@@ -4,4 +4,5 @@
  * so non-React code (bot, tests, scripts) can import the controller alone.
  */
 export * from "./match-context";
+export * from "./online";
 export * from "../derive";

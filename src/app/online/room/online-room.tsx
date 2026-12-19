@@ -1,0 +1,241 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { Seat } from "@/lib/sim/engine";
+import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
+import {
+  PROTOCOL_VERSION,
+  type MatchSnapshot,
+  type RoomView,
+  type ServerMessage,
+} from "@/lib/sim/online";
+import {
+  connectOnline,
+  type ConnectionStatus,
+  type OnlineConnection,
+} from "@/lib/sim/online/connection";
+import {
+  ONLINE_ROOM_CODE,
+  clearOnlineSession,
+  onlineWsUrl,
+  readOnlineName,
+  readOnlineSession,
+  writeOnlineSession,
+} from "../online-session";
+import { OnlineLobby } from "../online-lobby";
+import { OnlineTable } from "../online-table";
+import styles from "../online.module.css";
+
+export interface OnlineRoomProps {
+  readonly code: string;
+}
+
+export function OnlineRoom({ code }: OnlineRoomProps) {
+  const router = useRouter();
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [room, setRoom] = useState<RoomView | null>(null);
+  const [seat, setSeat] = useState<Seat | null>(null);
+  const [controller, setController] = useState<RemoteMatchController | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  const seatRef = useRef<Seat | null>(null);
+  const connectionRef = useRef<OnlineConnection | null>(null);
+  const controllerRef = useRef<RemoteMatchController | null>(null);
+  const disposedRef = useRef(false);
+  const validCode = ONLINE_ROOM_CODE.test(code);
+
+  useEffect(() => {
+    if (!validCode) return;
+    disposedRef.current = false;
+    const saved = readOnlineSession(code);
+    tokenRef.current = saved?.token ?? null;
+    seatRef.current = saved?.seat ?? null;
+    setSeat(seatRef.current);
+    const preferredName = readOnlineName();
+
+    const attachSnapshot = (snapshot: MatchSnapshot, activeSeat: Seat) => {
+      const connection = connectionRef.current;
+      if (connection === null) return;
+      const next = createRemoteMatchController({
+        connection,
+        roomCode: code,
+        seat: activeSeat,
+        initial: snapshot,
+      });
+      controllerRef.current = next;
+      setController(next);
+    };
+
+    const onMessage = (message: ServerMessage) => {
+      switch (message.type) {
+        case "welcome": {
+          if (message.seat !== undefined) {
+            seatRef.current = message.seat;
+            setSeat(message.seat);
+            if (message.token !== undefined) {
+              tokenRef.current = message.token;
+              writeOnlineSession(code, message.token, message.seat);
+            }
+          }
+          setRoom(message.room);
+          setError(null);
+          if (message.snapshot !== undefined && seatRef.current !== null) {
+            attachSnapshot(message.snapshot, seatRef.current);
+          } else {
+            controllerRef.current = null;
+            setController(null);
+          }
+          return;
+        }
+        case "room": {
+          setRoom(message.room);
+          return;
+        }
+        case "matchStart": {
+          if (seatRef.current !== null) attachSnapshot(message.snapshot, seatRef.current);
+          return;
+        }
+        case "state": {
+          controllerRef.current?.applyServerMessage(message);
+          return;
+        }
+        case "rejected":
+        case "presence":
+        case "rematch": {
+          controllerRef.current?.applyServerMessage(message);
+          return;
+        }
+        case "error": {
+          setError(message.message);
+          return;
+        }
+        case "queue":
+        case "pong":
+          return;
+        default: {
+          const unreachable: never = message;
+          void unreachable;
+        }
+      }
+    };
+
+    const connection = connectOnline({
+      url: onlineWsUrl(),
+      hello: () => {
+        const token = tokenRef.current;
+        if (token !== null) {
+          return {
+            type: "hello",
+            v: PROTOCOL_VERSION,
+            action: "resume",
+            roomCode: code,
+            token,
+          };
+        }
+        return {
+          type: "hello",
+          v: PROTOCOL_VERSION,
+          action: "join",
+          roomCode: code,
+          ...(preferredName === undefined ? {} : { name: preferredName }),
+        };
+      },
+      handlers: {
+        onMessage,
+        onStatus(next, info) {
+          setStatus(next);
+          if (next === "closed" && !disposedRef.current) {
+            if (info?.code === 4001 || info?.reason === "replaced") {
+              setError("This seat was opened in another tab.");
+            }
+          }
+        },
+      },
+    });
+    connectionRef.current = connection;
+    return () => {
+      disposedRef.current = true;
+      connection.dispose();
+      connectionRef.current = null;
+      controllerRef.current = null;
+    };
+  }, [code, validCode]);
+
+  const sendReady = (ready: boolean) => {
+    const sent = connectionRef.current?.send({ type: "ready", v: PROTOCOL_VERSION, ready });
+    if (!sent) setError("Not connected to the game server.");
+    else setError(null);
+  };
+
+  const leaveRoom = () => {
+    disposedRef.current = true;
+    connectionRef.current?.dispose();
+    connectionRef.current = null;
+    clearOnlineSession(code);
+    router.push("/online");
+  };
+
+  if (!validCode) {
+    return (
+      <main className={styles.message}>
+        <h1 className={styles.heading}>Room not found</h1>
+        <p className={styles.error} role="alert">
+          That room code is not valid.
+        </p>
+        <Link href="/online" className={styles.backLink}>
+          Back to online
+        </Link>
+      </main>
+    );
+  }
+
+  if (room !== null && seat !== null && controller !== null) {
+    return (
+      <OnlineTable
+        controller={controller}
+        seat={seat}
+        room={room}
+        connection={status}
+        onLeaveRoom={leaveRoom}
+      />
+    );
+  }
+
+  if (room !== null && seat !== null) {
+    return (
+      <OnlineLobby
+        room={room}
+        seat={seat}
+        connection={status}
+        error={error}
+        onReady={sendReady}
+        onLeaveRoom={leaveRoom}
+      />
+    );
+  }
+
+  if (error !== null) {
+    return (
+      <main className={styles.message} data-testid="online-room-error">
+        <h1 className={styles.heading}>Could not join the room</h1>
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+        <Link href="/online" className={styles.backLink}>
+          Back to online
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className={styles.message} data-testid="online-room-loading">
+      <h1 className={styles.heading}>Joining room {code}…</h1>
+      <p className={styles.status} role="status">
+        {status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
+      </p>
+    </main>
+  );
+}

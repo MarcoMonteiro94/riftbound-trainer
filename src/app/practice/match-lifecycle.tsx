@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
+import type { RematchView } from "@/lib/sim/online";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
 import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import { Card, previewOf } from "@/components/table";
@@ -36,6 +37,12 @@ function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
 
 const opponentOf = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
+export interface OnlineLifecycle {
+  readonly rematch: RematchView;
+  readonly onRematch: () => void;
+  readonly onLeaveRoom: () => void;
+}
+
 export interface MatchLifecycleProps {
   /**
    * O assento que a tela joga agora (hot-seat, #123): "You" nos textos. Por
@@ -44,6 +51,10 @@ export interface MatchLifecycleProps {
   readonly seat?: Seat;
   /** O assento que o bot joga (#132), ou nada no hot-seat: a mão dele nunca aparece. */
   readonly botSeat?: Seat;
+  /** The other human seat online: wait without projecting their view. */
+  readonly remoteSeat?: Seat;
+  /** Online result actions (Rematch/Leave room) instead of practice rematch links. */
+  readonly online?: OnlineLifecycle;
   /** "Replay same shuffle" (#666): same seed, same opening hands. */
   readonly onRematch?: () => void;
   /** "New game": a fresh seed (#677). */
@@ -66,6 +77,8 @@ function useActiveSeat(seat: Seat | undefined): Seat {
 export function MatchLifecycle({
   seat,
   botSeat,
+  remoteSeat,
+  online,
   onRematch,
   onNewGame,
   resultMinimized,
@@ -77,6 +90,7 @@ export function MatchLifecycle({
     return (
       <GameResult
         seat={viewer}
+        online={online}
         onRematch={onRematch}
         onNewGame={onNewGame}
         resultMinimized={resultMinimized}
@@ -88,18 +102,38 @@ export function MatchLifecycle({
     // #725: keyed on the viewer's own pick, not on seq: the opponent's secret pick
     // must not remount the step (it would close a card opened large and move focus).
     const picked = view.setup?.picked[viewer] ?? false;
-    return <BattlefieldStep key={`${viewer}:${picked}`} viewer={viewer} botSeat={botSeat} />;
+    return (
+      <BattlefieldStep
+        key={`${viewer}:${picked}`}
+        viewer={viewer}
+        waiting={botSeat !== undefined || remoteSeat !== undefined}
+      />
+    );
   }
   if (view.turn.phase === "turnOrder") {
-    return <TurnOrderStep key={`${view.seq}:${viewer}`} viewer={viewer} botSeat={botSeat} />;
+    return (
+      <TurnOrderStep
+        key={`${view.seq}:${viewer}`}
+        viewer={viewer}
+        botSeat={botSeat}
+        remoteSeat={remoteSeat}
+      />
+    );
   }
   const deciding = view.turn.mulliganSeat;
   if (deciding !== null && deciding === botSeat) return <BotMulligan />;
+  if (deciding !== null && deciding === remoteSeat) return <RemoteMulligan />;
   if (deciding !== null) {
     return <Mulligan key={`${view.seq}:${deciding}`} seat={deciding} viewer={viewer} />;
   }
   if (view.turn.phase === "ready") {
-    return <ReadyToStart viewer={viewer} botStarts={view.turn.firstPlayer === botSeat} />;
+    return (
+      <ReadyToStart
+        viewer={viewer}
+        botStarts={view.turn.firstPlayer === botSeat}
+        remoteStarts={view.turn.firstPlayer === remoteSeat}
+      />
+    );
   }
   return null;
 }
@@ -109,7 +143,7 @@ export function MatchLifecycle({
  * then the coin toss winner picks the turn order. Same popover as the result
  * card, so it never scrolls: 1440x900, 390x844 and 844x390.
  */
-function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
+function BattlefieldStep({ viewer, waiting }: { viewer: Seat; waiting: boolean }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const dispatch = useDispatch();
@@ -134,7 +168,7 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
           Battlefield chosen
         </h2>
         <p className={styles.muted} role="status">
-          {botSeat ? `Waiting for ${opponentName} to choose a battlefield…` : "Waiting…"}
+          {waiting ? `Waiting for ${opponentName} to choose a battlefield…` : "Waiting…"}
         </p>
       </section>
     );
@@ -255,7 +289,15 @@ function Identities({ viewer }: { viewer: Seat }) {
 }
 
 /** The coin toss result and, for the winner, the first-or-second choice. */
-function TurnOrderStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
+function TurnOrderStep({
+  viewer,
+  botSeat,
+  remoteSeat,
+}: {
+  viewer: Seat;
+  botSeat?: Seat;
+  remoteSeat?: Seat;
+}) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const dispatch = useDispatch();
@@ -278,7 +320,11 @@ function TurnOrderStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
           {opponentName} won the coin toss
         </h2>
         <p className={styles.muted} role="status">
-          {botSeat ? `${opponentName} is choosing who goes first…` : "Waiting…"}
+          {botSeat
+            ? `${opponentName} is choosing who goes first…`
+            : remoteSeat
+              ? `Waiting for ${opponentName} to choose who goes first…`
+              : "Waiting…"}
         </p>
       </section>
     );
@@ -321,6 +367,25 @@ function BotMulligan() {
       </h2>
       <p className={styles.muted} role="status">
         The bot is choosing its mulligan…
+      </p>
+    </section>
+  );
+}
+
+/** Online: the other human decides its mulligan; never project their hand. */
+function RemoteMulligan() {
+  const opponentName = useOpponentName();
+  return (
+    <section
+      className={styles.lifecycle}
+      aria-labelledby="remote-mulligan-title"
+      data-testid="remote-mulligan"
+    >
+      <h2 id="remote-mulligan-title" className={styles.title}>
+        {possessive(opponentName)} mulligan
+      </h2>
+      <p className={styles.muted} role="status">
+        Waiting for {opponentName} to choose their mulligan…
       </p>
     </section>
   );
@@ -444,7 +509,15 @@ function TurnBadge({ first }: { first: boolean }) {
   );
 }
 
-function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean }) {
+function ReadyToStart({
+  viewer,
+  botStarts,
+  remoteStarts,
+}: {
+  viewer: Seat;
+  botStarts: boolean;
+  remoteStarts: boolean;
+}) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const dispatch = useDispatch();
@@ -500,6 +573,10 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
             <p className={styles.muted} role="status">
               The bot goes first and is starting the game…
             </p>
+          ) : remoteStarts ? (
+            <p className={styles.muted} role="status">
+              Waiting for {opponentName} to start…
+            </p>
           ) : (
             <button type="button" className={styles.primary} onClick={start}>
               Start game
@@ -542,6 +619,7 @@ export function endReason(view: GameState, log: readonly LogEntry[]): string {
 
 function GameResult({
   seat: viewer,
+  online,
   onRematch,
   onNewGame,
   resultMinimized = false,
@@ -576,6 +654,15 @@ function GameResult({
           : "Your opponent conceded."
         : "You conceded."
       : `${endReason(view, log)}.`;
+  const onlineResult = online
+    ? {
+        youVoted: online.rematch.votes.includes(viewer),
+        opponentVoted: online.rematch.votes.includes(opponent),
+        status: online.rematch.status,
+        onRematch: online.onRematch,
+        onLeaveRoom: online.onLeaveRoom,
+      }
+    : undefined;
   return (
     <ResultCard
       won={won}
@@ -587,6 +674,7 @@ function GameResult({
       turns={playerTurnNumber(view.turn)}
       onRematch={onRematch}
       onNewGame={onNewGame}
+      online={onlineResult}
       onMinimize={onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined}
     />
   );
@@ -602,6 +690,13 @@ interface ResultCardProps {
   readonly turns: number;
   readonly onRematch?: () => void;
   readonly onNewGame?: () => void;
+  readonly online?: {
+    readonly youVoted: boolean;
+    readonly opponentVoted: boolean;
+    readonly status: RematchView["status"];
+    readonly onRematch: () => void;
+    readonly onLeaveRoom: () => void;
+  };
   readonly onMinimize?: () => void;
 }
 
@@ -621,6 +716,7 @@ function ResultCard({
   turns,
   onRematch,
   onNewGame,
+  online,
   onMinimize,
 }: ResultCardProps) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
@@ -682,47 +778,83 @@ function ResultCard({
           </div>
         </dl>
       </div>
-      <div className={styles.resultActions}>
-        {onNewGame ? (
-          <button
-            type="button"
-            className={`${styles.primary} ${styles.resultPrimary}`}
-            data-primary="true"
-            title="Same decks, new shuffle"
-            onClick={onNewGame}
-          >
-            New game
-          </button>
-        ) : onRematch ? (
-          <button
-            type="button"
-            className={`${styles.primary} ${styles.resultPrimary}`}
-            data-primary="true"
-            title="Same decks and the same shuffle"
-            onClick={onRematch}
-          >
-            Replay same shuffle
-          </button>
-        ) : null}
-        <div className={styles.resultSecondary} data-testid="result-secondary">
-          {onNewGame && onRematch && (
+      {online ? (
+        <div className={styles.resultActions}>
+          {online.opponentVoted && !online.youVoted ? (
+            <p className={styles.muted} data-testid="online-rematch-hint" role="status">
+              Opponent wants a rematch.
+            </p>
+          ) : null}
+          {online.status === "starting" ? (
+            <p className={styles.muted} data-testid="online-rematch-starting" role="status">
+              Starting rematch…
+            </p>
+          ) : (
             <button
               type="button"
-              className={`${styles.secondary} ${styles.resultReplay}`}
+              className={`${styles.primary} ${styles.resultPrimary}`}
+              data-primary="true"
+              data-testid="online-rematch"
+              disabled={online.youVoted}
+              onClick={online.onRematch}
+            >
+              {online.youVoted ? "Waiting for Opponent…" : "Rematch"}
+            </button>
+          )}
+          <div className={styles.resultSecondary} data-testid="result-secondary">
+            <button
+              type="button"
+              className={styles.secondary}
+              data-testid="online-leave"
+              onClick={online.onLeaveRoom}
+            >
+              Leave room
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.resultActions}>
+          {onNewGame ? (
+            <button
+              type="button"
+              className={`${styles.primary} ${styles.resultPrimary}`}
+              data-primary="true"
+              title="Same decks, new shuffle"
+              onClick={onNewGame}
+            >
+              New game
+            </button>
+          ) : onRematch ? (
+            <button
+              type="button"
+              className={`${styles.primary} ${styles.resultPrimary}`}
+              data-primary="true"
               title="Same decks and the same shuffle"
               onClick={onRematch}
             >
               Replay same shuffle
             </button>
-          )}
-          <Link href="/play#saved-decks" className={styles.secondary}>
-            Change deck
-          </Link>
-          <Link href="/play" className={styles.secondary}>
-            Back to Play
-          </Link>
+          ) : null}
+          <div className={styles.resultSecondary} data-testid="result-secondary">
+            {onNewGame && onRematch && (
+              <button
+                type="button"
+                className={`${styles.secondary} ${styles.resultReplay}`}
+                title="Same decks and the same shuffle"
+                onClick={onRematch}
+              >
+                Replay same shuffle
+              </button>
+            )}
+            <Link href="/play#saved-decks" className={styles.secondary}>
+              Change deck
+            </Link>
+            <Link href="/play" className={styles.secondary}>
+              Back to Play
+            </Link>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

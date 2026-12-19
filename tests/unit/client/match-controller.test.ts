@@ -8,6 +8,7 @@ import {
   projectState,
   replay,
   SEATS,
+  type Intent,
   type IntentInput,
   type Seat,
 } from "@/lib/sim/engine";
@@ -98,7 +99,7 @@ describe("createMatchController", () => {
     step(controller, 12);
     const replayed = replay(
       OPTIONS.config,
-      controller.getLog().map((entry) => entry.intent),
+      controller.getLog().map((entry) => entry.intent as Intent),
       DECK_DEFS,
     );
     expect(hashState(controller.getState())).toBe(hashState(replayed.state));
@@ -300,7 +301,7 @@ describe("history timeline", () => {
     expect(controller.getLog()).toEqual(first.entries);
     const expectedFirst = replay(
       OPTIONS.config,
-      first.entries.map((entry) => entry.intent),
+      first.entries.map((entry) => entry.intent as Intent),
       DECK_DEFS,
     );
     expect(hashState(controller.getState())).toBe(hashState(expectedFirst.state));
@@ -354,7 +355,7 @@ describe("history timeline", () => {
     expect(after.steps.every((s) => s.applied)).toBe(true);
     const replayed = replay(
       OPTIONS.config,
-      controller.getLog().map((entry) => entry.intent),
+      controller.getLog().map((entry) => entry.intent as Intent),
       DECK_DEFS,
     );
     expect(hashState(controller.getState())).toBe(hashState(replayed.state));

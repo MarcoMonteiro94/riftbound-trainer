@@ -76,9 +76,12 @@ export interface ResumeHistory {
   readonly applied: number;
 }
 
+/** The slice of an intent a log entry needs to group/label lines (online entries carry no more). */
+export type LogIntent = Pick<Intent, "type" | "seat">;
+
 /** One applied intent, in the canonical form the schema parsed, with its events. */
 export interface LogEntry {
-  readonly intent: Intent;
+  readonly intent: LogIntent;
   readonly events: readonly GameEvent[];
   /**
    * What each seat saw of the cards the events name, right before and after
@@ -125,11 +128,13 @@ export interface MatchHistory {
 }
 
 /** A rejected intent is a value, not an exception. */
+export type DispatchErrorCode = IllegalIntentCode | "offline";
+
 export type DispatchResult =
-  | { readonly ok: true; readonly error?: undefined }
+  | { readonly ok: true; readonly queued?: true; readonly error?: undefined }
   | {
       readonly ok: false;
-      readonly error: { readonly code: IllegalIntentCode; readonly message: string };
+      readonly error: { readonly code: DispatchErrorCode; readonly message: string };
     };
 
 export type MatchListener = () => void;
@@ -152,6 +157,8 @@ export interface AttachBotOptions {
 
 export interface MatchController {
   readonly viewer: Seat;
+  /** True for the remote online controller (F7): no undo/redo/history or local bots. */
+  readonly online?: boolean;
   /** The match config the controller was created with, for UI hints such as the Rune Deck art. */
   readonly config?: GameConfigInput;
   /** The card definitions and rules the match runs with, for UI previews (cost, payment). */
@@ -425,7 +432,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     if (target === appliedCount) return;
     const records =
       direction === "back" ? history.slice(0, target) : history.slice(appliedCount, target);
-    const intents = records.map((record) => record.entry.intent);
+    const intents = records.map((record) => record.entry.intent as Intent);
     const next =
       direction === "back" ? apply(baseline.state, intents).state : apply(state, intents).state;
     appliedCount = target;
@@ -530,7 +537,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     canRedo: () => !conceded() && historyOf().position < historyOf().total,
     getHistory: () => historyOf(),
     exportHistory: () => ({
-      intents: history.map((record) => record.entry.intent),
+      intents: history.map((record) => record.entry.intent as Intent),
       applied: appliedCount,
     }),
     goToStep(step) {

@@ -36,10 +36,7 @@ const EMPTY_BATCH: FeedbackBatch = { events: [], nonce: -1 };
  * fica guardado para o texto relativo ao assento ("Your turn") acompanhar a
  * troca automática de assento do hot-seat no mesmo commit da jogada.
  */
-export function useMatchFeedback(
-  seat: Seat,
-  opponentName: "Opponent" | "Bot" = "Opponent",
-): MatchFeedback {
+export function useMatchFeedback(seat: Seat, opponentName: string = "Opponent"): MatchFeedback {
   const log = useLog();
   const view = useView(seat);
   const { defs } = useMatchController();

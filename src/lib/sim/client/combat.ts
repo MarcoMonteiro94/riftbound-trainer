@@ -19,7 +19,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 
-type Who = "You" | "Opponent" | "Bot";
+type Who = string;
 
 export interface ShowdownSummary {
   readonly battlefield: CardInstanceId;
@@ -41,7 +41,7 @@ export function showdownSummary(
   view: GameState,
   defs: CardDefinitionMap,
   viewer: Seat,
-  opponentName: "Opponent" | "Bot" = "Opponent",
+  opponentName: string = "Opponent",
 ): ShowdownSummary | null {
   const showdown = view.showdown;
   if (showdown === null) return null;

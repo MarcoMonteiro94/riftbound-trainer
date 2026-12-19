@@ -330,8 +330,9 @@ export function tutorialStepOf(
   let state = initial;
   let index = advanceTutorial(0, null, state, defs);
   for (const entry of log) {
-    state = applyIntent(state, entry.intent, defs, DEFAULT_RULES).state;
-    index = advanceTutorial(index, entry.intent, state, defs);
+    const intent = entry.intent as Intent;
+    state = applyIntent(state, intent, defs, DEFAULT_RULES).state;
+    index = advanceTutorial(index, intent, state, defs);
   }
   return index;
 }
@@ -376,8 +377,9 @@ export function createTutorialController(base: MatchController): TutorialControl
     let { state, index } = cursor;
     for (let i = cursor.length; i < log.length; i++) {
       const entry = log[i]!;
-      state = applyIntent(state, entry.intent, defs, base.rules).state;
-      index = advanceTutorial(index, entry.intent, state, defs);
+      const intent = entry.intent as Intent;
+      state = applyIntent(state, intent, defs, base.rules).state;
+      index = advanceTutorial(index, intent, state, defs);
     }
     cursor = { length: log.length, state, index };
     return index;

@@ -1,0 +1,14 @@
+import type { Metadata } from "next";
+import { OnlineHub } from "./online-hub";
+
+export const metadata: Metadata = { title: "Online · Riftbound Trainer" };
+
+export default async function OnlinePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ seed?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const seed = typeof params.seed === "string" ? params.seed : undefined;
+  return <OnlineHub seedParam={seed} />;
+}

@@ -2,8 +2,8 @@
 
 import { createContext, useContext } from "react";
 
-/** Como o outro assento se chama na UI: "Bot" numa partida contra o bot (#749, #759). */
-export type OpponentName = "Opponent" | "Bot";
+/** Como o outro assento se chama na UI: "Bot" contra o bot, "Opponent" ou o nome online. */
+export type OpponentName = string;
 
 const OpponentNameContext = createContext<OpponentName>("Opponent");
 

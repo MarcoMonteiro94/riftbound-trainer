@@ -110,7 +110,7 @@ export function buildMatchFeedback(
   defs: CardDefinitionMap,
   viewer: Seat,
   nonceBase: number,
-  opponentName: "Opponent" | "Bot" = "Opponent",
+  opponentName: string = "Opponent",
 ): MatchFeedback {
   const cards = new Map<string, CardFeedback>();
   const battlefields = new Map<string, BattlefieldFeedback>();
