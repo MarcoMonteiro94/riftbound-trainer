@@ -102,17 +102,22 @@ describe("OnlineLobby decks", () => {
     expect(container.querySelector('[data-testid="online-lobby-source"]')?.textContent).toContain(
       "Room ROOM2345 · Seed 7",
     );
-    const select = container.querySelector<HTMLSelectElement>(
-      '[data-testid="online-deck-select"]',
-    )!;
-    expect(select.options).toHaveLength(3);
+    expect(container.querySelector('[data-testid="selected-deck-name"]')?.textContent).toBe(
+      "Annie – Dark Child",
+    );
     expect(container.textContent).toContain("Garen - Commander");
-    act(() => {
-      select.value = "saved:deck-1";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="deck-change"]')!.click());
+    expect(container.querySelector('[data-testid="deck-picker"]')).not.toBeNull();
+    expect(container.querySelectorAll('[role="radio"]').length).toBe(3);
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="deck-option-saved-deck-1"]')!
+        .click(),
+    );
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="deck-use"]')!.click());
     expect(choices).toHaveLength(1);
     expect(deckChoiceOf(choices[0]!)).toEqual({ kind: "saved", id: "deck-1" });
+    expect(container.querySelector('[data-testid="deck-picker"]')).toBeNull();
   });
 
   it("blocks Ready and lists the issues when the deck is invalid", () => {

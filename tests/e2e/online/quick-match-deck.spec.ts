@@ -130,42 +130,72 @@ function hiddenNames(deck: ReturnType<typeof starter>): Set<string> {
 }
 
 async function expectDeckSelector(page: Page, label: string): Promise<void> {
-  const select = page.getByTestId("quick-match-deck");
-  await expect(select, `${label}: deck select`).toBeVisible();
-  await expect(select, `${label}: default deck`).toHaveValue("starter:annie");
-  const values = await select.locator("option").evaluateAll((options) =>
-    options.map((option) => ({
-      value: (option as HTMLOptionElement).value,
-      text: option.textContent ?? "",
-    })),
+  const summary = page.getByTestId("deck-summary");
+  await expect(summary, `${label}: deck summary`).toBeVisible();
+  await expect(page.getByTestId("selected-deck-name"), `${label}: default deck`).toHaveText(
+    "Annie – Dark Child",
   );
-  expect(
-    values.map((option) => option.value),
-    `${label}: starters listed`,
-  ).toEqual(expect.arrayContaining(["starter:annie", "starter:garen"]));
-  for (const option of values) {
-    expect(option.value, `${label}: option kind`).toMatch(/^(starter|saved):/);
-    expect(option.text, `${label}: illegal deck shown`).not.toMatch(/\(invalid\)|Draft/i);
-  }
-  const box = await select.boundingBox();
-  expect(box, `${label}: deck box`).not.toBeNull();
-  expect(box!.height, `${label}: deck touch height`).toBeGreaterThanOrEqual(44);
-  expect(box!.width, `${label}: deck width`).toBeGreaterThanOrEqual(44);
+  const change = page.getByTestId("deck-change");
+  await expect(change, `${label}: change deck`).toBeVisible();
+  await expect(change, `${label}: change deck accessible name`).toHaveAttribute(
+    "aria-label",
+    "Change deck",
+  );
+  const box = await change.boundingBox();
+  expect(box, `${label}: change deck box`).not.toBeNull();
+  expect(box!.height, `${label}: change deck touch height`).toBeGreaterThanOrEqual(44);
+  expect(box!.width, `${label}: change deck width`).toBeGreaterThanOrEqual(44);
   expect(box!.x, `${label}: deck starts on screen`).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width, `${label}: deck ends on screen`).toBeLessThanOrEqual(
     page.viewportSize()!.width,
   );
+  await change.click();
+  const picker = page.getByTestId("deck-picker");
+  await expect(picker, `${label}: deck picker`).toBeVisible();
+  const options = picker.getByRole("radio");
+  const values = await options.evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      testId: node.getAttribute("data-testid") ?? "",
+      text: node.textContent ?? "",
+      checked: node.getAttribute("aria-checked"),
+    })),
+  );
+  expect(
+    values.map((option) => option.testId),
+    `${label}: starters listed`,
+  ).toEqual(expect.arrayContaining(["deck-option-starter-annie", "deck-option-starter-garen"]));
+  for (const option of values) {
+    expect(option.testId, `${label}: option testid`).toMatch(/^deck-option-(starter|saved)-/);
+    expect(option.text, `${label}: option legality`).toMatch(/Legal|Not legal/);
+  }
+  const firstBox = await options.first().boundingBox();
+  expect(firstBox, `${label}: option box`).not.toBeNull();
+  expect(firstBox!.height, `${label}: option touch height`).toBeGreaterThanOrEqual(44);
+  expect(firstBox!.width, `${label}: option width`).toBeGreaterThanOrEqual(44);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow, `${label}: horizontal overflow`).toBeLessThanOrEqual(0);
+  await page.getByTestId("deck-cancel").click();
+  await expect(picker).toHaveCount(0);
 }
 
 async function chooseDeck(page: Page, value: string, mobile = false): Promise<void> {
-  const select = page.getByTestId("quick-match-deck");
-  if (mobile) await select.scrollIntoViewIfNeeded();
-  await select.selectOption(value);
-  await expect(select).toHaveValue(value);
+  const slug = value.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  const change = page.getByTestId("deck-change");
+  if (mobile) await change.scrollIntoViewIfNeeded();
+  if (mobile) await change.tap();
+  else await change.click();
+  const option = page.getByTestId(`deck-option-${slug}`);
+  await expect(option).toBeVisible();
+  if (mobile) await option.tap();
+  else await option.click();
+  const use = page.getByTestId("deck-use");
+  if (mobile) await use.tap();
+  else await use.click();
+  await expect(page.getByTestId("selected-deck-name")).toHaveText(
+    value === "starter:garen" ? "Garen – Might of Demacia" : "Annie – Dark Child",
+  );
 }
 
 async function startQuickMatch(page: Page, mobile: boolean): Promise<void> {
@@ -173,7 +203,7 @@ async function startQuickMatch(page: Page, mobile: boolean): Promise<void> {
   await button.scrollIntoViewIfNeeded();
   if (mobile) await button.tap();
   else await button.click();
-  await expect(page.getByTestId("quick-match-waiting")).toBeVisible();
+  await expect(page.getByTestId("queue-status")).toBeVisible();
 }
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);

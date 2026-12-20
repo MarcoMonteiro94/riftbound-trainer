@@ -8,7 +8,7 @@
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -175,6 +175,7 @@ test("two votes start a rematch with a fresh seed while one vote only waits", as
 
   // A creates a room with a fixed seed; B joins by room code.
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await pageA.getByTestId("online-create").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -321,6 +322,7 @@ test("a rematch voter sees the opponent leave, the vote is cancelled and can lea
 
   // A creates a room with a fixed seed; B joins by room code.
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await pageA.getByTestId("online-create").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

@@ -1,21 +1,48 @@
 "use client";
 
+/**
+ * Hub online (craft #996, Opção A — Match Finder): escolher deck → Casual ou
+ * Ranked → fila, com sala privada, entrar por código e assistir como caminhos
+ * secundários. Guest joga Casual sem conta; Ranked fica visível e mostra o
+ * aviso de conta ao ser escolhido. O cliente de fila é o `connectQuickMatch`
+ * existente; contas/rating e o backend ranqueado ficam fora deste PR (#1003).
+ */
+
+import { ChevronLeft, ChevronRight, Eye, Lock, Plus, RefreshCw, Search, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  connectQuickMatch,
+  queueJoinMessage,
+  type QuickMatchClient,
+} from "@/lib/sim/client/online/extensions/queue";
 import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connection";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
-import type { OnlineDeckOption } from "./online-decks";
+import {
+  GUEST_ACCOUNT,
+  MatchModeChoice,
+  type MatchMode,
+  type OnlineAccount,
+} from "./match-mode-choice";
+import {
+  deckChoiceOf,
+  deckMeta,
+  deckOptionKey,
+  defaultHubDeckKey,
+  type OnlineDeckOption,
+} from "./online-decks";
+import { DeckArt, DeckBadge, OnlineDeckPicker } from "./online-deck-picker";
+import { QueueBar, QueuePanel, type QueueViewState } from "./queue-panel";
 import {
   ONLINE_ROOM_CODE,
   onlineWsUrl,
+  readOnlineAuthToken,
+  readOnlineName,
   writeOnlineName,
   writeOnlineSession,
 } from "./online-session";
-import type { MatchMode } from "@/lib/sim/online";
-import { QuickMatchEntry } from "./slots/quick-match-entry";
-import { WatchEntry } from "./slots/watch-entry";
 import styles from "./online.module.css";
 
 export interface OnlineHubProps {
@@ -23,10 +50,21 @@ export interface OnlineHubProps {
   readonly seedParam?: string;
   /** `?notice=room-closed` shows why the hub brought the player back. */
   readonly noticeParam?: string;
-  /** Starters and legal saved decks offered to Quick match (default Annie). */
+  /** Starters and saved decks offered in the hub (invalid saved decks included). */
   readonly decks?: readonly OnlineDeckOption[];
+  /** Account known to the hub; today the app only has guest (auth is #1003). */
+  readonly account?: OnlineAccount;
   /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
   readonly modeParam?: string;
+}
+
+type View = "home" | "private";
+
+type QueueFailure =
+  { readonly kind: "network" } | { readonly kind: "server"; readonly message: string };
+
+interface QueueState extends QueueViewState {
+  readonly deckKey: string;
 }
 
 function parseSeed(raw: string | undefined): { readonly seed?: number; readonly error?: string } {
@@ -43,46 +81,326 @@ function parseSeed(raw: string | undefined): { readonly seed?: number; readonly 
 }
 
 const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
+const CANCEL_NOTICE = "Search cancelled.";
+const ROOM_CODE_ERROR = "Enter a room code (4–16 uppercase letters and digits).";
+const RANKED_AVAILABLE = true;
+const subscribeAuthToken = () => () => {};
+const authTokenSnapshot = (): string | undefined => readOnlineAuthToken();
+const authTokenServerSnapshot = (): string | undefined => undefined;
 
-export function OnlineHub({ seedParam, noticeParam, decks, modeParam }: OnlineHubProps) {
+/** The queue failure copy per failure kind; server rejections keep the engine/server message. */
+export function queueErrorCopy(failure: QueueFailure): { title: string; text: string } {
+  if (failure.kind === "network") {
+    return {
+      title: "Could not reach the game server",
+      text: "Check your connection and try again.",
+    };
+  }
+  return { title: "Could not start the search", text: failure.message };
+}
+
+export function OnlineHub({
+  seedParam,
+  noticeParam,
+  decks = [],
+  account = GUEST_ACCOUNT,
+  modeParam,
+}: OnlineHubProps) {
   const router = useRouter();
   const online = useIsOnline();
+  const mainRef = useRef<HTMLElement | null>(null);
+  const connectionRef = useRef<OnlineConnection | null>(null);
+  const clientRef = useRef<QuickMatchClient | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+
+  const [view, setView] = useState<View>("home");
+  const [mode, setMode] = useState<MatchMode>(modeParam === "ranked" ? "ranked" : "casual");
+  const authToken = useSyncExternalStore(
+    subscribeAuthToken,
+    authTokenSnapshot,
+    authTokenServerSnapshot,
+  );
+  const [deckKey, setDeckKey] = useState<string>(() => defaultHubDeckKey(decks) ?? "");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerDraft, setPickerDraft] = useState<string | undefined>(undefined);
+  const [queue, setQueue] = useState<QueueState | null>(null);
+  const [queueError, setQueueError] = useState<QueueFailure | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    noticeParam === "room-closed" ? ROOM_CLOSED_NOTICE : null,
+  );
+  const [pendingFocus, setPendingFocus] = useState<string | null>(null);
+
   const [name, setName] = useState("");
   const [joinName, setJoinName] = useState("");
   const [code, setCode] = useState("");
+  const [inlineJoinCode, setInlineJoinCode] = useState("");
+  const [inlineJoinError, setInlineJoinError] = useState<string | null>(null);
+  const [watchCode, setWatchCode] = useState("");
+  const [watchError, setWatchError] = useState<string | null>(null);
   const [seedText, setSeedText] = useState(seedParam ?? "");
   const [practice, setPractice] = useState(false);
   const [busy, setBusy] = useState<"create" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const connectionRef = useRef<OnlineConnection | null>(null);
-  const hubMode: MatchMode = modeParam === "ranked" ? "ranked" : "casual";
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
+
   const parsedSeed = parseSeed(seedText);
   const seedError = parsedSeed.error ?? null;
-  const notice = noticeParam === "room-closed" ? ROOM_CLOSED_NOTICE : null;
+  const selectedDeck = decks.find((option) => deckOptionKey(option) === deckKey);
+  const effectiveAccount: OnlineAccount =
+    account.kind === "guest" && authToken !== undefined
+      ? { kind: "signed-in", name: "Player" }
+      : account;
+  const guest = effectiveAccount.kind === "guest";
+  const rankedLocked = guest && mode === "ranked";
+  const rankedUnavailable = !guest && mode === "ranked" && !RANKED_AVAILABLE;
 
   useEffect(() => {
-    if (notice !== null) window.history.replaceState(null, "", window.location.pathname);
-  }, [notice]);
+    if (noticeParam === "room-closed")
+      window.history.replaceState(null, "", window.location.pathname);
+  }, [noticeParam]);
+
+  useEffect(() => {
+    const root = mainRef.current;
+    if (pendingFocus === null || root === null) return;
+    const target = root.querySelector<HTMLElement>(`[data-testid="${pendingFocus}"]`);
+    target?.focus({ preventScroll: true });
+    setPendingFocus(null);
+  }, [pendingFocus]);
+
+  const timerActive = queue !== null && !queue.paused && !queue.hidden;
+
+  useEffect(() => {
+    if (!timerActive) return;
+    const startedAt = startedAtRef.current;
+    if (startedAt === null) return;
+    const tick = () => {
+      const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+      setQueue((current) =>
+        current === null || current.paused ? current : { ...current, elapsedSeconds: elapsed },
+      );
+    };
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [timerActive]);
+
+  const disposeClient = useCallback(() => {
+    clientRef.current?.dispose();
+    clientRef.current = null;
+    startedAtRef.current = null;
+  }, []);
 
   useEffect(() => {
     return () => {
       connectionRef.current?.dispose();
       connectionRef.current = null;
+      disposeClient();
     };
-  }, []);
+  }, [disposeClient]);
+
+  const clearFeedback = () => {
+    setQueueError(null);
+    setNotice(null);
+  };
+
+  const startSearch = useCallback(
+    (kind: MatchMode, key: string) => {
+      if (!online) {
+        setQueueError({
+          kind: "server",
+          message: "You're offline. Quick match needs a connection.",
+        });
+        setPendingFocus("retry-match");
+        return;
+      }
+      const option = decks.find((candidate) => deckOptionKey(candidate) === key);
+      if (option?.isLegal === false) return;
+      if (kind === "ranked" && (guest || !RANKED_AVAILABLE)) return;
+      disposeClient();
+      setQueueError(null);
+      setNotice(null);
+      const startedAt = Date.now();
+      startedAtRef.current = startedAt;
+      setQueue({
+        kind,
+        deckKey: key,
+        deck: option,
+        elapsedSeconds: 0,
+        hidden: false,
+        paused: false,
+        cancelling: false,
+      });
+      setPendingFocus("queue-cancel");
+
+      const nameValue = readOnlineName();
+      const deck = option === undefined ? undefined : deckChoiceOf(option);
+      const token = readOnlineAuthToken();
+      const joinMessage = queueJoinMessage({
+        mode: kind,
+        ...(nameValue === undefined ? {} : { name: nameValue }),
+        ...(deck === undefined ? {} : { deck }),
+        ...(token === undefined ? {} : { authToken: token }),
+      });
+      let opened = false;
+      const fail = (failure: QueueFailure) => {
+        disposeClient();
+        setQueue(null);
+        setQueueError(failure);
+        setPendingFocus("retry-match");
+      };
+      try {
+        const client = connectQuickMatch({
+          url: onlineWsUrl(),
+          onStatus(status) {
+            if (clientRef.current !== client) return;
+            if (status === "connected") {
+              opened = true;
+              if (!client.send(joinMessage)) fail({ kind: "network" });
+            } else if (status === "closed") {
+              if (!opened) {
+                fail({ kind: "network" });
+                return;
+              }
+              disposeClient();
+              setQueue((current) =>
+                current === null ? current : { ...current, paused: true, cancelling: false },
+              );
+              setPendingFocus("queue-retry");
+            }
+          },
+          onQueue(message) {
+            if (clientRef.current !== client) return;
+            if (
+              message.state === "matched" &&
+              message.roomCode !== undefined &&
+              message.seat !== undefined &&
+              message.token !== undefined
+            ) {
+              const { roomCode, seat, token } = message;
+              disposeClient();
+              writeOnlineSession(roomCode, token, seat);
+              setQueue(null);
+              router.push(`/online/room/${roomCode}`);
+            } else if (message.state === "cancelled") {
+              disposeClient();
+              setQueue(null);
+              setNotice(CANCEL_NOTICE);
+              setPendingFocus("quick-match");
+            } else if (message.state === "waiting") {
+              setQueue((current) =>
+                current === null || current.cancelling
+                  ? current
+                  : {
+                      ...current,
+                      cancelling: false,
+                      ...(message.rating === undefined ? {} : { rating: message.rating.rating }),
+                      ...(message.position === undefined ? {} : { position: message.position }),
+                    },
+              );
+            }
+          },
+          onError(message) {
+            if (clientRef.current !== client) return;
+            fail({ kind: "server", message: message.message });
+          },
+        });
+        clientRef.current = client;
+      } catch {
+        startedAtRef.current = null;
+        setQueueError({ kind: "network" });
+        setPendingFocus("retry-match");
+      }
+    },
+    [decks, disposeClient, guest, online, router],
+  );
+
+  const cancelSearch = () => {
+    const client = clientRef.current;
+    if (client === null) {
+      setQueue(null);
+      return;
+    }
+    if (!client.cancel()) {
+      disposeClient();
+      setQueue(null);
+      setNotice(CANCEL_NOTICE);
+      setPendingFocus("quick-match");
+      return;
+    }
+    setQueue((current) => (current === null ? current : { ...current, cancelling: true }));
+  };
+
+  const hideQueue = () => {
+    setQueue((current) => (current === null ? current : { ...current, hidden: true }));
+    setPendingFocus("queue-show");
+  };
+
+  const showQueue = () => {
+    setQueue((current) => (current === null ? current : { ...current, hidden: false }));
+    setPendingFocus("queue-hide");
+  };
+
+  const retryQueue = () => {
+    if (queue !== null) {
+      startSearch(queue.kind, queue.deckKey);
+      return;
+    }
+    startSearch(mode, deckKey);
+  };
+
+  const chooseMode = (next: MatchMode) => {
+    setMode(next);
+    setQueueError(null);
+    setNotice(null);
+  };
+
+  const openPicker = () => {
+    setPickerDraft(deckKey);
+    setPickerOpen(true);
+    clearFeedback();
+  };
+
+  const closePicker = (focusKey = "deck-change") => {
+    setPickerOpen(false);
+    setPickerDraft(undefined);
+    setPendingFocus(focusKey);
+  };
+
+  const applyDeck = (option: OnlineDeckOption) => {
+    setDeckKey(deckOptionKey(option));
+    setPickerOpen(false);
+    setPickerDraft(undefined);
+    clearFeedback();
+    setPendingFocus(rankedLocked || rankedUnavailable ? "mode-ranked" : "quick-match");
+  };
+
+  const goHome = () => {
+    setView("home");
+    setJoinError(null);
+    setInlineJoinError(null);
+    setWatchError(null);
+    setCreateError(null);
+    setNotice(null);
+  };
+
+  const openPrivate = () => {
+    setView("private");
+    setJoinError(null);
+    setInlineJoinError(null);
+    setWatchError(null);
+    setNotice(null);
+    setPendingFocus("online-create-name");
+  };
 
   const createRoom = (event: React.FormEvent) => {
     event.preventDefault();
     if (!online) {
-      setError("You're offline. Online play needs a connection.");
+      setCreateError("You're offline. Online play needs a connection.");
       return;
     }
-    if (seedError !== null) {
-      setError(seedError);
-      return;
-    }
+    if (seedError !== null) return;
     if (busy !== null) return;
-    setError(null);
+    connectionRef.current?.dispose();
+    setCreateError(null);
     setBusy("create");
     const trimmed = name.trim();
     let settled = false;
@@ -101,7 +419,7 @@ export function OnlineHub({ seedParam, noticeParam, decks, modeParam }: OnlineHu
           if (!settled && (status === "reconnecting" || status === "closed")) {
             settled = true;
             setBusy(null);
-            setError("Could not reach the game server.");
+            setCreateError("Could not reach the game server.");
             connection.dispose();
           }
         },
@@ -118,7 +436,7 @@ export function OnlineHub({ seedParam, noticeParam, decks, modeParam }: OnlineHu
           } else if (message.type === "error") {
             settled = true;
             setBusy(null);
-            setError(message.message);
+            setCreateError(message.message);
             connection.dispose();
           }
         },
@@ -127,169 +445,591 @@ export function OnlineHub({ seedParam, noticeParam, decks, modeParam }: OnlineHu
     connectionRef.current = connection;
   };
 
+  const goToRoom = (rawCode: string, nameValue: string | undefined) => {
+    const normalized = rawCode.trim().toUpperCase();
+    if (!ONLINE_ROOM_CODE.test(normalized)) return { ok: false as const, error: ROOM_CODE_ERROR };
+    if (nameValue !== undefined) writeOnlineName(nameValue);
+    router.push(`/online/room/${normalized}`);
+    return { ok: true as const, code: normalized };
+  };
+
   const joinRoom = (event: React.FormEvent) => {
     event.preventDefault();
     if (!online) {
-      setError("You're offline. Online play needs a connection.");
+      setJoinError("You're offline. Online play needs a connection.");
       return;
     }
-    setError(null);
-    const normalized = code.trim().toUpperCase();
-    if (!ONLINE_ROOM_CODE.test(normalized)) {
-      setError("Enter a room code (4–16 uppercase letters and digits).");
+    setJoinError(null);
+    const result = goToRoom(code, joinName);
+    if (!result.ok) {
+      setJoinError(result.error);
+      setPendingFocus("online-join-code");
       return;
     }
-    writeOnlineName(joinName);
-    router.push(`/online/room/${normalized}`);
+    setCode(result.code);
   };
 
-  return (
-    <main className={styles.hub}>
-      <header className={styles.hubHead}>
-        <Link href="/play" className={styles.backLink}>
-          Back to Play
+  const joinInline = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!online) {
+      setInlineJoinError("You're offline. Online play needs a connection.");
+      return;
+    }
+    setInlineJoinError(null);
+    const result = goToRoom(inlineJoinCode, undefined);
+    if (!result.ok) {
+      setInlineJoinError(result.error);
+      setPendingFocus("join-code-inline");
+      return;
+    }
+    setInlineJoinCode(result.code);
+  };
+
+  const watchRoom = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!online) {
+      setWatchError("You're offline. Watching a room needs a connection.");
+      return;
+    }
+    const normalized = watchCode.trim().toUpperCase();
+    if (!ONLINE_ROOM_CODE.test(normalized)) {
+      setWatchError(ROOM_CODE_ERROR);
+      setPendingFocus("watch-room-code-input");
+      return;
+    }
+    setWatchError(null);
+    setWatchCode(normalized);
+    router.push(`/online/watch/${normalized}`);
+  };
+
+  const offlineBanner = !online ? (
+    <p className={styles.banner} role="status" data-testid="online-offline-banner">
+      You&apos;re offline. Online play needs a connection — practice vs the bot still works offline
+      from Play.
+    </p>
+  ) : null;
+
+  const accountChip =
+    effectiveAccount.kind === "guest" ? (
+      <div className={styles.account} data-testid="account-chip" data-account="guest">
+        <span className={styles.accountAvatar} aria-hidden="true">
+          <User size={18} strokeWidth={1.8} />
+        </span>
+        <span className={styles.accountText}>
+          <span className={styles.accountName}>Guest</span>
+          <span className={styles.accountSub}>Casual needs no account</span>
+        </span>
+        <Link href="/login" className={styles.secondary} data-testid="account-signin">
+          Sign in
         </Link>
-        <p className={styles.kicker}>Play online</p>
-        <h1 className={styles.heading}>Online 1v1</h1>
-        <p className={styles.lede}>
-          Create a room and share the link, or join a friend with their room code. Both players use
-          the same table you know from practice.
-        </p>
-      </header>
-
-      {!online ? (
-        <p className={styles.banner} role="status" data-testid="online-offline-banner">
-          You&apos;re offline. Online play needs a connection — practice vs the bot still works
-          offline from Play.
-        </p>
-      ) : null}
-      {notice !== null ? (
-        <p className={styles.banner} role="status" data-testid="online-hub-notice">
-          {notice}
-        </p>
-      ) : null}
-      {seedError !== null ? (
-        <p className={styles.error} role="alert" data-testid="online-seed-error">
-          {seedError}
-        </p>
-      ) : null}
-      {error !== null ? (
-        <p className={styles.error} role="alert" data-testid="online-hub-error">
-          {error}
-        </p>
-      ) : null}
-
-      <div className={styles.hubGrid}>
-        <section className={styles.card} aria-labelledby="online-create-title">
-          <h2 id="online-create-title" className={styles.cardTitle}>
-            Create room
-          </h2>
-          <p className={styles.cardText}>You take Player 1. Your friend joins with the link.</p>
-          <form className={styles.form} onSubmit={createRoom}>
-            <label className={styles.field}>
-              <span className={styles.label}>Your name</span>
-              <input
-                className={styles.input}
-                data-testid="online-create-name"
-                name="name"
-                value={name}
-                maxLength={24}
-                placeholder="Player 1"
-                autoComplete="off"
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Seed (optional)</span>
-              <input
-                className={`${styles.input} ${styles.codeInput}`}
-                data-testid="online-seed"
-                name="seed"
-                inputMode="numeric"
-                value={seedText}
-                placeholder="Random"
-                autoComplete="off"
-                aria-invalid={seedError !== null || undefined}
-                onChange={(event) => setSeedText(event.target.value.replace(/[^0-9]/g, ""))}
-              />
-            </label>
-            <label className={styles.checkField}>
-              <input
-                type="checkbox"
-                className={styles.checkbox}
-                data-testid="online-practice"
-                name="practice"
-                checked={practice}
-                onChange={(event) => setPractice(event.target.checked)}
-              />
-              <span>
-                <span className={styles.checkLabel}>Practice room (Undo)</span>
-                <span className={styles.checkHint}>
-                  Both seats can undo and redo moves. Standard rooms play without Undo.
-                </span>
-              </span>
-            </label>
-            <button
-              type="submit"
-              className={styles.primary}
-              data-testid="online-create"
-              disabled={busy !== null || seedError !== null || !online}
-            >
-              {busy === "create" ? "Creating room…" : "Create room"}
-            </button>
-          </form>
-        </section>
-
-        <section className={styles.card} aria-labelledby="online-join-title">
-          <h2 id="online-join-title" className={styles.cardTitle}>
-            Join with code
-          </h2>
-          <p className={styles.cardText}>Enter the 8-character code from the room link.</p>
-          <form className={styles.form} onSubmit={joinRoom}>
-            <label className={styles.field}>
-              <span className={styles.label}>Your name</span>
-              <input
-                className={styles.input}
-                data-testid="online-join-name"
-                name="join-name"
-                value={joinName}
-                maxLength={24}
-                placeholder="Player 2"
-                autoComplete="off"
-                onChange={(event) => setJoinName(event.target.value)}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Room code</span>
-              <input
-                className={`${styles.input} ${styles.codeInput}`}
-                data-testid="online-join-code"
-                name="room-code"
-                value={code}
-                maxLength={16}
-                placeholder="ABCD2345"
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setCode(event.target.value.toUpperCase())}
-              />
-            </label>
-            <button
-              type="submit"
-              className={styles.secondary}
-              data-testid="online-join"
-              disabled={!online}
-            >
-              Join room
-            </button>
-          </form>
-        </section>
       </div>
+    ) : (
+      <div className={styles.account} data-testid="account-chip" data-account="signed-in">
+        <span className={styles.accountAvatar} aria-hidden="true">
+          <User size={18} strokeWidth={1.8} />
+        </span>
+        <span className={styles.accountText}>
+          <span className={styles.accountName}>{effectiveAccount.name}</span>
+          <span className={styles.accountSub}>
+            {effectiveAccount.rating === undefined
+              ? "Signed in"
+              : `Ranked ${effectiveAccount.rating}`}
+          </span>
+        </span>
+      </div>
+    );
 
-      <section className={styles.coming} aria-label="More ways to play">
-        <QuickMatchEntry decks={decks} mode={hubMode} />
-        <WatchEntry />
+  const deckSummary =
+    selectedDeck === undefined ? null : (
+      <div className={styles.deckRow} data-testid="deck-summary">
+        <DeckArt option={selectedDeck} size="row" />
+        <span className={styles.deckInfo}>
+          <span className={styles.eyebrow}>Your deck</span>
+          <span className={styles.deckName} data-testid="selected-deck-name">
+            {selectedDeck.name}
+          </span>
+          <span className={styles.deckMeta}>{deckMeta(selectedDeck)}</span>
+        </span>
+        <DeckBadge legal={selectedDeck.isLegal} />
+        <button
+          type="button"
+          className={styles.secondary}
+          data-testid="deck-change"
+          aria-label="Change deck"
+          disabled={queue !== null}
+          onClick={openPicker}
+        >
+          <RefreshCw aria-hidden="true" size={15} />
+          Change
+        </button>
+      </div>
+    );
+
+  const lockedNotice = rankedLocked ? (
+    <div
+      id="ranked-note"
+      className={`${styles.notice} ${styles.noticeGold}`}
+      data-testid="ranked-locked"
+    >
+      <span className={styles.noticeIcon} aria-hidden="true">
+        <Lock size={16} strokeWidth={1.8} />
+      </span>
+      <div className={styles.noticeBody}>
+        <p className={styles.noticeTitle}>Ranked needs an account</p>
+        <p className={styles.noticeText}>
+          Ranked uses your account and rating. Sign in to play Ranked — Casual works without an
+          account.
+        </p>
+        <div className={styles.noticeActions}>
+          <Link href="/login" className={styles.primary} data-testid="signin-ranked">
+            Sign in to play Ranked
+          </Link>
+          <button
+            type="button"
+            className={styles.secondary}
+            data-testid="play-casual"
+            onClick={() => {
+              chooseMode("casual");
+              setPendingFocus("mode-casual");
+            }}
+          >
+            Play Casual instead
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const unavailableNotice = rankedUnavailable ? (
+    <div
+      className={`${styles.notice} ${styles.noticeGold}`}
+      id="ranked-note"
+      data-testid="ranked-unavailable"
+    >
+      <span className={styles.noticeIcon} aria-hidden="true">
+        <Lock size={16} strokeWidth={1.8} />
+      </span>
+      <div className={styles.noticeBody}>
+        <p className={styles.noticeTitle}>Ranked isn&apos;t available yet</p>
+        <p className={styles.noticeText}>
+          Ranked play needs the rating service. Play Casual while Ranked is on the way.
+        </p>
+        <div className={styles.noticeActions}>
+          <button
+            type="button"
+            className={styles.primary}
+            data-testid="play-casual"
+            onClick={() => {
+              chooseMode("casual");
+              setPendingFocus("mode-casual");
+            }}
+          >
+            Play Casual instead
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const errorBody =
+    queueError === null ? null : (
+      <div className={styles.alert} role="alert" data-testid="queue-error">
+        <p className={styles.alertTitle}>{queueErrorCopy(queueError).title}</p>
+        <p className={styles.alertText}>{queueErrorCopy(queueError).text}</p>
+      </div>
+    );
+
+  const findBody = (() => {
+    if (pickerOpen) {
+      return (
+        <OnlineDeckPicker
+          decks={decks}
+          selectedKey={pickerDraft ?? deckKey}
+          onSelect={setPickerDraft}
+          onUse={applyDeck}
+          onCancel={() => closePicker()}
+        />
+      );
+    }
+    if (queue !== null && !queue.hidden) {
+      return (
+        <QueuePanel
+          view={queue}
+          cancelRef={undefined}
+          onHide={hideQueue}
+          onCancel={cancelSearch}
+          onRetry={retryQueue}
+        />
+      );
+    }
+    if (queueError !== null) {
+      return (
+        <div className={styles.stack}>
+          {deckSummary}
+          <MatchModeChoice mode={mode} account={effectiveAccount} onChange={chooseMode} />
+          {errorBody}
+          <div className={styles.ctaRow}>
+            <button
+              type="button"
+              className={styles.primary}
+              data-testid="retry-match"
+              onClick={retryQueue}
+            >
+              <RefreshCw aria-hidden="true" size={15} />
+              Try again
+            </button>
+            <p className={styles.hint}>Your deck and mode are kept.</p>
+          </div>
+        </div>
+      );
+    }
+    const ctaLabel = mode === "ranked" ? "Find Ranked match" : "Find Casual match";
+    return (
+      <>
+        {deckSummary}
+        <MatchModeChoice
+          mode={mode}
+          account={effectiveAccount}
+          rankedLocked={rankedLocked}
+          onChange={chooseMode}
+        />
+        {lockedNotice}
+        {unavailableNotice}
+        {rankedLocked || rankedUnavailable ? null : (
+          <div className={styles.ctaRow}>
+            <button
+              type="button"
+              className={styles.primary}
+              data-testid="quick-match"
+              disabled={selectedDeck?.isLegal === false || !online}
+              aria-disabled={!online || undefined}
+              onClick={() => startSearch(mode, deckKey)}
+            >
+              <Search aria-hidden="true" size={16} strokeWidth={1.8} />
+              {ctaLabel}
+            </button>
+            <p className={styles.hint}>You can cancel any time.</p>
+            {notice !== null && notice !== ROOM_CLOSED_NOTICE ? (
+              <p className={styles.hint} role="status" data-testid="online-hub-notice">
+                {notice}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </>
+    );
+  })();
+
+  const queueBar =
+    queue !== null && queue.hidden ? (
+      <QueueBar view={queue} onShow={showQueue} onCancel={cancelSearch} onRetry={retryQueue} />
+    ) : null;
+
+  const friendCards = (
+    <div className={styles.friendGrid}>
+      <section className={styles.card} aria-labelledby="private-title">
+        <h2 id="private-title" className={styles.friendTitle}>
+          Private room
+        </h2>
+        <p className={styles.friendText}>Join with a code or create a room.</p>
+        <form className={styles.inlineForm} onSubmit={joinInline}>
+          <label className={styles.field}>
+            <span className={styles.label}>Room code</span>
+            <input
+              className={`${styles.input} ${styles.codeInput}`}
+              data-testid="join-code-inline"
+              name="join-code-inline"
+              value={inlineJoinCode}
+              maxLength={16}
+              placeholder="ABCD2345"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={inlineJoinError !== null || undefined}
+              aria-describedby={inlineJoinError !== null ? "join-error-inline" : undefined}
+              onChange={(event) => setInlineJoinCode(event.target.value.toUpperCase())}
+            />
+          </label>
+          <button
+            type="submit"
+            className={styles.secondary}
+            data-testid="join-room-inline"
+            disabled={!online}
+          >
+            Join room
+          </button>
+        </form>
+        {inlineJoinError !== null ? (
+          <p
+            className={styles.alert}
+            id="join-error-inline"
+            role="alert"
+            data-testid="join-error-inline"
+          >
+            {inlineJoinError}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className={styles.secondary}
+          data-testid="open-private"
+          disabled={!online}
+          onClick={openPrivate}
+        >
+          <Plus aria-hidden="true" size={15} />
+          Create a room
+        </button>
       </section>
+      <section className={styles.card} aria-labelledby="watch-title">
+        <h2 id="watch-title" className={styles.friendTitle}>
+          Watch a match
+        </h2>
+        <p className={styles.friendText}>Enter a room code to watch.</p>
+        <form className={styles.inlineForm} onSubmit={watchRoom} aria-label="Watch a room">
+          <label className={styles.field}>
+            <span className={styles.label}>Room code to watch</span>
+            <input
+              className={`${styles.input} ${styles.codeInput}`}
+              data-testid="watch-room-code-input"
+              name="watch-room-code"
+              value={watchCode}
+              maxLength={16}
+              placeholder="ABCD2345"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={watchError !== null || undefined}
+              aria-describedby={watchError !== null ? "watch-entry-error" : undefined}
+              onChange={(event) => setWatchCode(event.target.value.toUpperCase())}
+            />
+          </label>
+          <button
+            type="submit"
+            className={styles.secondary}
+            data-testid="watch-room"
+            disabled={!online}
+            aria-disabled={!online}
+          >
+            <Eye aria-hidden="true" size={15} />
+            Watch
+          </button>
+        </form>
+        {watchError !== null ? (
+          <p
+            className={styles.alert}
+            id="watch-entry-error"
+            role="alert"
+            data-testid="watch-entry-error"
+          >
+            {watchError}
+          </p>
+        ) : null}
+      </section>
+    </div>
+  );
+
+  if (view === "private") {
+    return (
+      <main ref={mainRef} className={styles.hub} data-testid="online-hub" data-view="private">
+        <div className={styles.hubInner}>
+          <button
+            type="button"
+            className={styles.backLink}
+            data-testid="back-home"
+            onClick={goHome}
+          >
+            <ChevronLeft aria-hidden="true" size={15} />
+            Back to play
+          </button>
+          <header className={styles.pageHead}>
+            <div className={styles.pageHeadCopy}>
+              <p className={styles.kicker}>Play online</p>
+              <h1 className={styles.pageTitle}>Private room</h1>
+              <p className={styles.lede}>
+                Create a room and share the code, or join a friend&apos;s room.
+              </p>
+            </div>
+            {accountChip}
+          </header>
+          {offlineBanner}
+          <div className={styles.subgrid}>
+            <section className={styles.card} aria-labelledby="create-title">
+              <h2 id="create-title" className={styles.friendTitle}>
+                Create a room
+              </h2>
+              <p className={styles.friendText}>
+                You take Player 1. Your friend joins with the link.
+              </p>
+              <form className={styles.form} onSubmit={createRoom}>
+                <label className={styles.field}>
+                  <span className={styles.label}>Your name</span>
+                  <input
+                    className={styles.input}
+                    data-testid="online-create-name"
+                    name="name"
+                    value={name}
+                    maxLength={24}
+                    placeholder="Player 1"
+                    autoComplete="off"
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <details className={styles.details}>
+                  <summary>
+                    <ChevronRight aria-hidden="true" size={14} />
+                    Room options
+                  </summary>
+                  <div className={styles.detailsBody}>
+                    <label className={styles.field}>
+                      <span className={styles.label}>Seed (optional)</span>
+                      <input
+                        className={`${styles.input} ${styles.codeInput}`}
+                        data-testid="online-seed"
+                        name="seed"
+                        inputMode="numeric"
+                        value={seedText}
+                        placeholder="Random"
+                        autoComplete="off"
+                        aria-invalid={seedError !== null || undefined}
+                        aria-describedby={seedError !== null ? "online-seed-error" : undefined}
+                        onChange={(event) => setSeedText(event.target.value.replace(/[^0-9]/g, ""))}
+                      />
+                    </label>
+                    {seedError !== null ? (
+                      <p
+                        className={styles.alert}
+                        id="online-seed-error"
+                        role="alert"
+                        data-testid="online-seed-error"
+                      >
+                        {seedError}
+                      </p>
+                    ) : null}
+                    <label className={styles.checkField}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        data-testid="online-practice"
+                        name="practice"
+                        checked={practice}
+                        onChange={(event) => setPractice(event.target.checked)}
+                      />
+                      <span>
+                        <span className={styles.checkLabel}>Practice room (Undo)</span>
+                        <span className={styles.checkHint}>
+                          Both seats can undo and redo moves. Standard rooms play without Undo.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </details>
+                {createError !== null ? (
+                  <p className={styles.alert} role="alert" data-testid="online-hub-error">
+                    {createError}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  className={styles.primary}
+                  data-testid="online-create"
+                  disabled={busy !== null || seedError !== null || !online}
+                >
+                  {busy === "create" ? "Creating room…" : "Create room"}
+                </button>
+              </form>
+            </section>
+            <section className={styles.card} aria-labelledby="join-title">
+              <h2 id="join-title" className={styles.friendTitle}>
+                Join with code
+              </h2>
+              <p className={styles.friendText}>Enter the code from the room link.</p>
+              <form className={styles.form} onSubmit={joinRoom}>
+                <label className={styles.field}>
+                  <span className={styles.label}>Your name</span>
+                  <input
+                    className={styles.input}
+                    data-testid="online-join-name"
+                    name="join-name"
+                    value={joinName}
+                    maxLength={24}
+                    placeholder="Player 2"
+                    autoComplete="off"
+                    onChange={(event) => setJoinName(event.target.value)}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Room code</span>
+                  <input
+                    className={`${styles.input} ${styles.codeInput}`}
+                    data-testid="online-join-code"
+                    name="room-code"
+                    value={code}
+                    maxLength={16}
+                    placeholder="ABCD2345"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={joinError !== null || undefined}
+                    aria-describedby={joinError !== null ? "join-error" : undefined}
+                    onChange={(event) => setCode(event.target.value.toUpperCase())}
+                  />
+                </label>
+                {joinError !== null ? (
+                  <p className={styles.alert} id="join-error" role="alert" data-testid="join-error">
+                    {joinError}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  className={styles.secondary}
+                  data-testid="online-join"
+                  disabled={!online}
+                >
+                  Join room
+                </button>
+              </form>
+            </section>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main ref={mainRef} className={styles.hub} data-testid="online-hub" data-view="home">
+      <div className={styles.hubInner}>
+        <header className={styles.pageHead}>
+          <div className={styles.pageHeadCopy}>
+            <p className={styles.kicker}>Online</p>
+            <h1 className={styles.pageTitle}>Play online</h1>
+            <p className={styles.lede}>
+              Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+            </p>
+          </div>
+          {accountChip}
+        </header>
+        {offlineBanner}
+        {notice === ROOM_CLOSED_NOTICE ? (
+          <p className={styles.banner} role="status" data-testid="online-hub-notice">
+            {notice}
+          </p>
+        ) : null}
+        {queueBar}
+        {queue !== null && queue.hidden ? null : (
+          <section className={styles.card} aria-labelledby="find-title" data-testid="find-panel">
+            <div className={styles.panelHead}>
+              <h2 id="find-title" className={styles.cardTitle}>
+                Find a match
+              </h2>
+              <span className={styles.hint}>
+                {pickerOpen ? "Choose a deck." : "Choose a deck, then a mode."}
+              </span>
+            </div>
+            {findBody}
+          </section>
+        )}
+        {friendCards}
+      </div>
     </main>
   );
 }

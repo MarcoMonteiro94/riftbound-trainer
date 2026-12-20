@@ -5,6 +5,7 @@
  * normal do Playwright (porta 3100).
  */
 
+import { expect, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 
@@ -96,4 +97,24 @@ export async function startOnlineFixture(
   }
 
   return { port, httpUrl, wsUrl, logs: () => output, stop };
+}
+
+/** Opens the hub's secondary Private room view (create room + join with code). */
+export async function openPrivateRoom(page: Page): Promise<void> {
+  await page.getByTestId("open-private").click();
+  await expect(page.getByTestId("online-create-name")).toBeVisible();
+}
+
+/** Opens Room options (seed + Practice room) in the private create form. */
+export async function openRoomOptions(page: Page): Promise<void> {
+  await page.getByText("Room options", { exact: true }).click();
+}
+
+/** Picks a deck in the lobby's shared deck picker (`starter:annie`, `saved:<id>`...). */
+export async function selectLobbyDeck(page: Page, key: string): Promise<void> {
+  const slug = key.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  await page.getByTestId("deck-change").click();
+  await page.getByTestId(`deck-option-${slug}`).click();
+  await page.getByTestId("deck-use").click();
+  await expect(page.getByTestId("deck-picker")).toHaveCount(0);
 }

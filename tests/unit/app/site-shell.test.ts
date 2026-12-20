@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   hidesSiteShell,
   isActivePath,
+  isNavActive,
   MOBILE_TAB_ITEMS,
   NAV_ITEMS,
   sectionLabel,
@@ -39,6 +40,13 @@ describe("shell navigation", () => {
     expect(isActivePath("/play", "/cards")).toBe(false);
     expect(isActivePath("/", "/")).toBe(true);
     expect(isActivePath("/play", "/")).toBe(false);
+  });
+
+  it("marks Play as the active nav item on the online hub", () => {
+    expect(isNavActive("/online", "/play")).toBe(true);
+    expect(isNavActive("/online/room/ABCD", "/play")).toBe(true);
+    expect(isNavActive("/cards", "/play")).toBe(false);
+    expect(isNavActive("/online", "/cards")).toBe(false);
   });
 
   it("keeps the global shell off focus mode, login and dev previews", () => {

@@ -11,7 +11,12 @@
  */
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -301,12 +306,14 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
   try {
     // A creates a fixed-seed room; B joins by code with a name; C watches.
     await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 
     await pageB.goto("/online");
+    await openPrivateRoom(pageB);
     await pageB.getByTestId("online-join-name").fill("Bia");
     await pageB.getByTestId("online-join-code").fill(code);
     await pageB.getByTestId("online-join").click();
@@ -315,8 +322,8 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     await pageC.goto(`/online/watch/${code}`);
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
 
-    await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-    await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+    await selectLobbyDeck(pageA, "starter:annie");
+    await selectLobbyDeck(pageB, "starter:garen");
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();

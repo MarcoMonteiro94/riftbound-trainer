@@ -10,7 +10,13 @@
  */
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+  openRoomOptions,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -224,7 +230,9 @@ test("practice room enables Undo/Redo for both seats and the spectator, survives
 
     // A creates a Practice room from the hub (checkbox on).
     await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
+    await openRoomOptions(pageA);
     await expect(pageA.getByTestId("online-practice")).toBeVisible();
     await pageA.getByTestId("online-practice").check();
     await pageA.getByTestId("online-create").click();
@@ -242,8 +250,8 @@ test("practice room enables Undo/Redo for both seats and the spectator, survives
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
     await expect(pageC.getByTestId("watch-lobby-status")).toContainText("Match not started yet");
 
-    await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-    await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+    await selectLobbyDeck(pageA, "starter:annie");
+    await selectLobbyDeck(pageB, "starter:garen");
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();
@@ -436,7 +444,9 @@ test("normal room shows no Undo/Redo controls on desktop or mobile", async ({ br
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
+    await openRoomOptions(pageA);
     await expect(pageA.getByTestId("online-practice")).not.toBeChecked();
     await pageA.getByTestId("online-create").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

@@ -17,7 +17,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   hidesSiteShell,
-  isActivePath,
+  isNavActive,
   MOBILE_TAB_ITEMS,
   NAV_ITEMS,
   sectionLabel,
@@ -100,7 +100,7 @@ function Sidebar({ pathname }: { readonly pathname: string }) {
         <p className={styles.sideLabel}>Workspace</p>
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.icon];
-          const active = isActivePath(pathname, item.href);
+          const active = isNavActive(pathname, item.href);
           return (
             <Link
               key={item.href}
@@ -175,7 +175,7 @@ function MobileTabBar({ pathname }: { readonly pathname: string }) {
   return (
     <nav aria-label="Primary" className={styles.tabBar} data-testid="mobile-tab-bar">
       {MOBILE_TAB_ITEMS.map((item) => {
-        const active = isActivePath(pathname, item.href);
+        const active = isNavActive(pathname, item.href);
         const className = item.elevated
           ? [styles.tabLink, styles.tabPlay, active ? styles.tabLinkActive : ""]
               .filter(Boolean)

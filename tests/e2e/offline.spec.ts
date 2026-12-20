@@ -285,7 +285,7 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
   await expect(offlineHub).toBeVisible();
   await expect(offlineHub).toHaveAttribute("role", "status");
   await expect(offlineHub).toContainText("Online play needs a connection");
-  for (const testId of ["online-create", "online-join", "quick-match", "watch-room"]) {
+  for (const testId of ["quick-match", "watch-room", "join-room-inline", "open-private"]) {
     await expect(page.getByTestId(testId)).toBeDisabled();
   }
   await expect(page.getByTestId("online-hub-error")).toHaveCount(0);

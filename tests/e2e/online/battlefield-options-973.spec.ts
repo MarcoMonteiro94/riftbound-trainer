@@ -13,7 +13,12 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -238,6 +243,7 @@ async function startSetup(
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await click(pageA.getByTestId("online-create"), mobile);
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -245,8 +251,8 @@ async function startSetup(
 
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-  await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+  await selectLobbyDeck(pageA, "starter:annie");
+  await selectLobbyDeck(pageB, "starter:garen");
   await click(pageA.getByTestId("online-ready"), mobile);
   await click(pageB.getByTestId("online-ready"), mobile);
 

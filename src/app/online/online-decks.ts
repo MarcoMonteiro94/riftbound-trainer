@@ -1,7 +1,7 @@
 /**
- * Opções de deck do lobby de sala e do Quick match no hub online: só starters
- * e decks salvos (o Quick match mostra apenas os legais), com os helpers de
- * chave e `DeckChoice` compartilhados pelas duas telas.
+ * Opções de deck do hub, do lobby de sala e do Quick match online: starters e
+ * decks salvos (inclusive os inválidos, com issues para o picker), com os
+ * helpers de chave e `DeckChoice` compartilhados pelas telas.
  */
 
 import type { PlayDeckView } from "@/app/play/play-decks";
@@ -15,6 +15,12 @@ export interface OnlineDeckOption {
   readonly name: string;
   readonly legend: string;
   readonly isLegal: boolean;
+  /** Legend/Champion art from the catalog; empty when the catalog has no art. */
+  readonly artUrls?: readonly (string | null)[];
+  /** English deck construction issues (empty when legal). */
+  readonly issues?: readonly string[];
+  /** Deck editor route for "Fix in deck editor". */
+  readonly editHref?: string;
 }
 
 export function onlineDeckOptions(
@@ -31,6 +37,9 @@ export function onlineDeckOptions(
         name: deck.name,
         legend: deck.legendName,
         isLegal: deck.isLegal,
+        artUrls: deck.artUrls,
+        issues: deck.issues,
+        ...(deck.editHref === undefined ? {} : { editHref: deck.editHref }),
       },
     ];
   });
@@ -38,6 +47,14 @@ export function onlineDeckOptions(
 
 export function deckOptionKey(option: Pick<OnlineDeckOption, "kind" | "id">): string {
   return `${option.kind}:${option.id}`;
+}
+
+export function deckOptionSlug(key: string): string {
+  return key.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+}
+
+export function deckMeta(option: Pick<OnlineDeckOption, "kind" | "legend">): string {
+  return option.kind === "starter" ? "Starter deck" : `Saved deck · ${option.legend}`;
 }
 
 export function deckChoiceOf(option: OnlineDeckOption): DeckChoice {
@@ -49,4 +66,12 @@ export function deckChoiceOf(option: OnlineDeckOption): DeckChoice {
 
 export function defaultDeckOptionKey(seat: Seat): string {
   return seat === "p1" ? "starter:annie" : "starter:garen";
+}
+
+/** The hub's default deck: Annie when present, otherwise the first legal option. */
+export function defaultHubDeckKey(decks: readonly OnlineDeckOption[]): string | undefined {
+  const annie = decks.find((option) => deckOptionKey(option) === "starter:annie");
+  if (annie !== undefined) return deckOptionKey(annie);
+  const legal = decks.find((option) => option.isLegal);
+  return legal === undefined ? undefined : deckOptionKey(legal);
 }

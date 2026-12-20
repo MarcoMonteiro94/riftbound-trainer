@@ -196,13 +196,13 @@ test("casual guest: cancel, pair, setup and concede without ranked rating", asyn
 
     // Cancelar na espera volta ao botão de Quick match sem erro.
     await pageA.getByTestId("quick-match").click();
-    await expect(pageA.getByTestId("quick-match-waiting")).toBeVisible();
-    await pageA.getByTestId("quick-match-cancel").click();
+    await expect(pageA.getByTestId("queue-status")).toBeVisible();
+    await pageA.getByTestId("queue-cancel").click();
     await expect(pageA.getByTestId("quick-match")).toBeVisible();
-    await expect(pageA.getByTestId("quick-match-error")).toHaveCount(0);
+    await expect(pageA.getByTestId("queue-error")).toHaveCount(0);
 
     await pageA.getByTestId("quick-match").click();
-    await expect(pageA.getByTestId("quick-match-waiting")).toBeVisible();
+    await expect(pageA.getByTestId("queue-status")).toBeVisible();
     await pageB.getByTestId("quick-match").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -242,17 +242,18 @@ test("casual guest: cancel, pair, setup and concede without ranked rating", asyn
   }
 });
 
-test("ranked guest gets the clear account requirement error", async ({ browser }) => {
+test("ranked guest sees the inline account gate instead of a queue button", async ({ browser }) => {
   const context: BrowserContext = await browser.newContext();
   await initOnlineContext(context);
   try {
     const page = await context.newPage();
     await page.goto("/online?mode=ranked");
-    await page.getByTestId("quick-match").click();
-    const error = page.getByTestId("quick-match-error");
-    await expect(error).toBeVisible();
-    await expect(error).toContainText("Sign in to play Ranked");
-    await expect(page.getByTestId("quick-match")).toBeVisible();
+    const locked = page.getByTestId("ranked-locked");
+    await expect(locked).toBeVisible();
+    await expect(locked).toContainText("Ranked needs an account");
+    await expect(locked).toContainText("Sign in to play Ranked");
+    await expect(page.getByTestId("signin-ranked")).toHaveAttribute("href", "/login");
+    await expect(page.getByTestId("quick-match")).toHaveCount(0);
     await expect(page).toHaveURL(/\/online\?mode=ranked$/);
   } finally {
     await context.close();
@@ -286,13 +287,13 @@ test("ranked accounts: cancel, pair, reconnect, concede and update own rating", 
 
     // Cancelar ranked durante a espera volta ao hub sem erro.
     await pageA.getByTestId("quick-match").click();
-    await expect(pageA.getByTestId("quick-match-waiting")).toBeVisible();
-    await pageA.getByTestId("quick-match-cancel").click();
+    await expect(pageA.getByTestId("queue-status")).toBeVisible();
+    await pageA.getByTestId("queue-cancel").click();
     await expect(pageA.getByTestId("quick-match")).toBeVisible();
-    await expect(pageA.getByTestId("quick-match-error")).toHaveCount(0);
+    await expect(pageA.getByTestId("queue-error")).toHaveCount(0);
 
     await pageA.getByTestId("quick-match").click();
-    await expect(pageA.getByTestId("quick-match-waiting")).toBeVisible();
+    await expect(pageA.getByTestId("queue-status")).toBeVisible();
     await screenshot(testInfo, "ranked-waiting", pageA);
     await pageB.getByTestId("quick-match").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

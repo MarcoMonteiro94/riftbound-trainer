@@ -6,7 +6,12 @@
  */
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -102,6 +107,7 @@ test("a phone in an online match answers a decision on the table, not on the tab
   const pageB = await contextB.newPage();
 
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await pageA.getByTestId("online-create").tap();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -112,8 +118,8 @@ test("a phone in an online match answers a decision on the table, not on the tab
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 
   // Fixed starters: Annie (p1) × Garen (p2), seed 7.
-  await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-  await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+  await selectLobbyDeck(pageA, "starter:annie");
+  await selectLobbyDeck(pageB, "starter:garen");
   await pageA.getByTestId("online-ready").tap();
   await pageB.getByTestId("online-ready").tap();
   await expect(pageA.getByTestId("match-table")).toBeVisible();
@@ -253,6 +259,7 @@ for (const viewport of [
     const pageB = await contextB.newPage();
 
     await pageA.goto("/online?seed=9");
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").tap();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -263,8 +270,8 @@ for (const viewport of [
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 
     // Seed 9, Annie × Annie.
-    await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-    await pageB.getByTestId("online-deck-select").selectOption("starter:annie");
+    await selectLobbyDeck(pageA, "starter:annie");
+    await selectLobbyDeck(pageB, "starter:annie");
     await pageA.getByTestId("online-ready").tap();
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();

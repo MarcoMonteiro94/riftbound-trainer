@@ -7,7 +7,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -140,6 +140,7 @@ test("two contexts create/join, ready with default starters, reach the table and
 
   // A creates a room with a fixed seed from the hub.
   await pageA.goto("/online?seed=7");
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await pageA.getByTestId("online-create").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

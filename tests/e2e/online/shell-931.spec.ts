@@ -6,7 +6,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -72,6 +72,7 @@ for (const viewport of VIEWPORTS) {
       }
 
       // Create a room; the room route (lobby and match) owns the viewport.
+      await openPrivateRoom(pageA);
       await pageA.getByTestId("online-create-name").fill("Ana");
       await pageA.getByTestId("online-create").click();
       await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

@@ -15,7 +15,12 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -131,6 +136,7 @@ async function startRoom(browser: Browser, shape: Shape) {
   const pageB = await contextB.newPage();
 
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await press(pageA.getByTestId("online-create"), shape.mobile);
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -140,8 +146,8 @@ async function startRoom(browser: Browser, shape: Shape) {
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 
-  await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-  await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+  await selectLobbyDeck(pageA, "starter:annie");
+  await selectLobbyDeck(pageB, "starter:garen");
   await press(pageA.getByTestId("online-ready"), shape.mobile);
   await press(pageB.getByTestId("online-ready"), shape.mobile);
   await expect(pageA.getByTestId("match-table")).toBeVisible();
