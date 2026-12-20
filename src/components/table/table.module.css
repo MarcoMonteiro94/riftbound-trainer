@@ -3946,3 +3946,65 @@
       "base base";
   }
 }
+
+/* ---- #1073: phone boards keep the hand and the bands in place ---- */
+/* A crowded Base (Gold/tokens/units) used to take a full-width row above the
+   runes and push the hand under the bottom rails. On phones it stays in its
+   base band beside the runes/corner, packs to 2px gaps in one row and scrolls
+   sideways inside the band when it truly overflows, so the band height never
+   moves the hand or the bottom controls. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table .handZone {
+    --fan-drop-scale: 0;
+  }
+
+  .playerYou .playerRow:has(.baseBand .fan[data-wide="rows"]) {
+    grid-template-columns: 44% minmax(0, 1fr);
+    grid-template-areas:
+      "runes base"
+      "runes corner";
+  }
+
+  .playerOpponent .playerRow:has(.baseBand .fan[data-wide="rows"]) {
+    grid-template-columns: minmax(0, 1fr) 44%;
+    grid-template-areas:
+      "base runes"
+      "corner runes";
+  }
+
+  .baseBand .fan[data-wide="rows"] {
+    --base-gap: 2px;
+    flex-wrap: nowrap;
+    gap: 4px 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .baseBand .fan[data-wide="rows"] > .cardSlot + .cardSlot {
+    margin-left: 0;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .playerYou .playerRow:has(.baseBand .fan[data-wide="rows"]) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "runes base corner";
+  }
+
+  .playerOpponent .playerRow:has(.baseBand .fan[data-wide="rows"]) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "corner base runes";
+  }
+
+  .baseBand .fan[data-wide="rows"] {
+    --base-gap: 2px;
+    flex-wrap: nowrap;
+    gap: 4px 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .baseBand .fan[data-wide="rows"] > .cardSlot + .cardSlot {
+    margin-left: 0;
+  }
+}
