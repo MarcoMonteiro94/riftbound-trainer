@@ -1,0 +1,44 @@
+- main:
+  - button "Leave match": Leave
+  - heading "Online" [level=1]
+  - text: Turn 3 · Your decision You 0 0 Bia First to 8 Room 7K2M · Seed 7
+  - button "Sound cues on": Sound cues
+  - status:
+    - paragraph: Your decision
+    - paragraph: You have a decision to make. Answer the decision to continue.
+    - text: Decision
+  - group "Bia": Bia Waiting 1:42
+  - text: Base Legion Rearguard Pouty Poro Runes Fury Rune Legend
+  - heading "Void Gate" [level=2]
+  - text: Uncontrolled
+  - img "Void Gate"
+  - paragraph: Units can move here from anywhere.
+  - heading "Baron Pit" [level=2]
+  - text: Uncontrolled
+  - img "Baron Pit"
+  - paragraph: 2 points on Hold.
+  - group "You, taking the turn": You Your decision 1:58
+  - text: Base Traveling Merchant Runes Fury Rune Fury Rune Legend
+  - paragraph: Decision · Your answer
+  - list "Cards in your hand":
+    - listitem "Tibbers"
+    - listitem "Pouty Poro"
+    - listitem "Daring Poro"
+    - listitem "Mystic Poro"
+    - listitem "Traveling Merchant"
+  - complementary "Match panel":
+    - heading "Turn 3" [level=2]
+    - paragraph: Decision · Waiting for you
+    - region "Decision":
+      - heading "Decision" [level=2]
+      - paragraph: "Annie - Dark Child: ready up to 2 runes"
+      - paragraph: Choose up to 2 runes to ready.
+      - 'button "Fury Rune #1" [pressed]'
+      - 'button "Fury Rune #2"'
+      - button "Confirm"
+    - region "Turn log":
+      - heading "Turn log" [level=2]
+      - list:
+        - listitem: Turn 3 · You You ended the turn.
+        - listitem: Turn 3 · You Annie - Dark Child asks a question.
+        - listitem: Turn 3 · Bia Bia is waiting.

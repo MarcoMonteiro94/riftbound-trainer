@@ -1,0 +1,39 @@
+- main:
+  - button "Leave match": Leave
+  - heading "Online" [level=1]
+  - text: Turn 3 · Bia's turn · Main phase You 0 0 Bia First to 8 Room 7K2M · Seed 7
+  - button "Sound cues on": Sound cues
+  - status:
+    - paragraph: Waiting for Bia
+    - paragraph: Bia has the turn. The table updates when Bia acts.
+    - text: Waiting
+  - group "Bia, taking the turn": Bia Taking the turn 1:42
+  - text: Base Legion Rearguard Pouty Poro Runes Fury Rune Legend
+  - heading "Void Gate" [level=2]
+  - text: "Contested · Focus: Bia"
+  - img "Void Gate"
+  - img "Pouty Poro"
+  - paragraph: Units can move here from anywhere.
+  - heading "Baron Pit" [level=2]
+  - text: Uncontrolled
+  - img "Baron Pit"
+  - paragraph: 2 points on Hold.
+  - group "You": You Waiting 1:58
+  - text: Base Traveling Merchant Runes Fury Rune Fury Rune Legend
+  - button "Waiting" [disabled]
+  - paragraph: Main phase · Bia
+  - list "Cards in your hand":
+    - listitem "Traveling Merchant"
+    - listitem "Tibbers"
+    - listitem "Pouty Poro"
+    - listitem "Daring Poro"
+    - listitem "Mystic Poro"
+  - complementary "Match panel":
+    - heading "Turn 3" [level=2]
+    - paragraph: Bia's turn · Main phase
+    - region "Turn log":
+      - heading "Turn log" [level=2]
+      - list:
+        - listitem: Turn 3 · You You played Tibbers to Base.
+        - listitem: Turn 3 · You You ended the turn.
+        - listitem: Turn 3 · Bia Bia is taking the turn.

@@ -1,0 +1,4956 @@
+{
+  "generatedAt": "2026-12-19T23:30:46.230Z",
+  "screenshots": [
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "priority",
+      "file": "screenshots/option-a/desktop-1440-priority.png",
+      "ariaFile": "evidence/aria/option-a-desktop-1440-priority.txt"
+    },
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "sound-settings",
+      "file": "screenshots/option-a/desktop-1440-sound-settings.png"
+    },
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "decision",
+      "file": "screenshots/option-a/desktop-1440-decision.png",
+      "ariaFile": "evidence/aria/option-a-desktop-1440-decision.txt"
+    },
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "waiting",
+      "file": "screenshots/option-a/desktop-1440-waiting.png",
+      "ariaFile": "evidence/aria/option-a-desktop-1440-waiting.txt"
+    },
+    {
+      "option": "a",
+      "viewport": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "state": "priority",
+      "file": "screenshots/option-a/mobile-390-priority.png",
+      "ariaFile": "evidence/aria/option-a-mobile-390-priority.txt"
+    },
+    {
+      "option": "a",
+      "viewport": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "state": "decision",
+      "file": "screenshots/option-a/mobile-390-decision.png",
+      "ariaFile": "evidence/aria/option-a-mobile-390-decision.txt"
+    },
+    {
+      "option": "a",
+      "viewport": "landscape-844",
+      "width": 844,
+      "height": 390,
+      "state": "priority",
+      "file": "screenshots/option-a/landscape-844-priority.png",
+      "ariaFile": "evidence/aria/option-a-landscape-844-priority.txt"
+    },
+    {
+      "option": "a",
+      "viewport": "landscape-844",
+      "width": 844,
+      "height": 390,
+      "state": "decision",
+      "file": "screenshots/option-a/landscape-844-decision.png",
+      "ariaFile": "evidence/aria/option-a-landscape-844-decision.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "priority",
+      "file": "screenshots/option-b/desktop-1440-priority.png",
+      "ariaFile": "evidence/aria/option-b-desktop-1440-priority.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "sound-settings",
+      "file": "screenshots/option-b/desktop-1440-sound-settings.png"
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "decision",
+      "file": "screenshots/option-b/desktop-1440-decision.png",
+      "ariaFile": "evidence/aria/option-b-desktop-1440-decision.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "waiting",
+      "file": "screenshots/option-b/desktop-1440-waiting.png",
+      "ariaFile": "evidence/aria/option-b-desktop-1440-waiting.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "state": "priority",
+      "file": "screenshots/option-b/mobile-390-priority.png",
+      "ariaFile": "evidence/aria/option-b-mobile-390-priority.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "state": "decision",
+      "file": "screenshots/option-b/mobile-390-decision.png",
+      "ariaFile": "evidence/aria/option-b-mobile-390-decision.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "landscape-844",
+      "width": 844,
+      "height": 390,
+      "state": "priority",
+      "file": "screenshots/option-b/landscape-844-priority.png",
+      "ariaFile": "evidence/aria/option-b-landscape-844-priority.txt"
+    },
+    {
+      "option": "b",
+      "viewport": "landscape-844",
+      "width": 844,
+      "height": 390,
+      "state": "decision",
+      "file": "screenshots/option-b/landscape-844-decision.png",
+      "ariaFile": "evidence/aria/option-b-landscape-844-decision.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "priority",
+      "file": "screenshots/option-c/desktop-1440-priority.png",
+      "ariaFile": "evidence/aria/option-c-desktop-1440-priority.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "sound-settings",
+      "file": "screenshots/option-c/desktop-1440-sound-settings.png"
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "decision",
+      "file": "screenshots/option-c/desktop-1440-decision.png",
+      "ariaFile": "evidence/aria/option-c-desktop-1440-decision.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "state": "waiting",
+      "file": "screenshots/option-c/desktop-1440-waiting.png",
+      "ariaFile": "evidence/aria/option-c-desktop-1440-waiting.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "state": "priority",
+      "file": "screenshots/option-c/mobile-390-priority.png",
+      "ariaFile": "evidence/aria/option-c-mobile-390-priority.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "state": "decision",
+      "file": "screenshots/option-c/mobile-390-decision.png",
+      "ariaFile": "evidence/aria/option-c-mobile-390-decision.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "landscape-844",
+      "width": 844,
+      "height": 390,
+      "state": "priority",
+      "file": "screenshots/option-c/landscape-844-priority.png",
+      "ariaFile": "evidence/aria/option-c-landscape-844-priority.txt"
+    },
+    {
+      "option": "c",
+      "viewport": "landscape-844",
+      "width": 844,
+      "height": 390,
+      "state": "decision",
+      "file": "screenshots/option-c/landscape-844-decision.png",
+      "ariaFile": "evidence/aria/option-c-landscape-844-decision.txt"
+    }
+  ],
+  "pages": [
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Turn 3 · Your Priority · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 17,
+            "width": 931,
+            "height": 18
+          },
+          "text": "Turn 3 · Your Priority · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 53,
+            "width": 1440,
+            "height": 40
+          },
+          "text": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.183069 0.178229 0.136027 / 0.416275)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "lineHeight": "13.8px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 699.2,
+            "width": 148,
+            "height": 54
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 21,
+        "min": 5.82,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Your Priority · Chain 1",
+        "cueStatus": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1"
+      }
+    },
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 1185,
+            "y": 240.8,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 1274,
+            "y": 240.8,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 1185,
+            "y": 290.8,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Turn 3 · Your decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 17,
+            "width": 931,
+            "height": 18
+          },
+          "text": "Turn 3 · Your decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 53,
+            "width": 1440,
+            "height": 40
+          },
+          "text": "Your decision You have a decision to make. Answer the decision to continue. Decision",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.183069 0.178229 0.136027 / 0.416275)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-card": {
+          "rect": {
+            "x": 1173,
+            "y": 164,
+            "width": 262,
+            "height": 181.8
+          },
+          "text": "Decision Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 1185,
+            "y": 290.8,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 699.2,
+            "width": 148,
+            "height": 54
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 26,
+        "min": 5.82,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "Your decision You have a decision to make. Answer the decision to continue. Decision"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Your decision",
+        "cueStatus": "Your decision You have a decision to make. Answer the decision to continue. Decision"
+      }
+    },
+    {
+      "option": "a",
+      "viewport": "desktop-1440",
+      "state": "waiting",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Waiting",
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "disabled": true
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Turn 3 · Bia's turn · Main phase You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 17,
+            "width": 931,
+            "height": 18
+          },
+          "text": "Turn 3 · Bia's turn · Main phase",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 53,
+            "width": 1440,
+            "height": 40
+          },
+          "text": "Waiting for Bia Bia has the turn. The table updates when Bia acts. Waiting",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0842353 0.129726 0.157804)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "text": "Waiting",
+          "display": "flex",
+          "color": "rgb(152, 168, 170)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "10px",
+          "fontWeight": "600",
+          "lineHeight": "11.5px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 132.3,
+            "width": 148,
+            "height": 54
+          },
+          "text": "Bia Taking the turn 1:42",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 21,
+        "min": 5.82,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "Waiting for Bia Bia has the turn. The table updates when Bia acts. Waiting"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Bia's turn · Main phase",
+        "cueStatus": "Waiting for Bia Bia has the turn. The table updates when Bia acts. Waiting"
+      }
+    },
+    {
+      "option": "a",
+      "viewport": "mobile-390",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "scrollWidth": 390,
+        "scrollHeight": 844,
+        "bodyScrollWidth": 390,
+        "bodyScrollHeight": 844,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 340,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 278.6,
+            "y": 639.9,
+            "width": 101.4,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Log",
+          "rect": {
+            "x": 141,
+            "y": 798,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave",
+          "rect": {
+            "x": 193,
+            "y": 798,
+            "width": 56,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 53
+          },
+          "text": "Leave Online Turn 3 · Your Priority · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 17,
+            "width": 158,
+            "height": 18
+          },
+          "text": "Turn 3 · Your Priority · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 53,
+            "width": 390,
+            "height": 55.3
+          },
+          "text": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.183069 0.178229 0.136027 / 0.416275)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 278.6,
+            "y": 639.9,
+            "width": 101.4,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "lineHeight": "13.8px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 10,
+            "y": 645,
+            "width": 128,
+            "height": 46
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 18,
+        "min": 6.65,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Your Priority · Chain 1",
+        "cueStatus": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1"
+      }
+    },
+    {
+      "option": "a",
+      "viewport": "mobile-390",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "scrollWidth": 390,
+        "scrollHeight": 844,
+        "bodyScrollWidth": 390,
+        "bodyScrollHeight": 844,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 7,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 340,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Log",
+          "rect": {
+            "x": 141,
+            "y": 798,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave",
+          "rect": {
+            "x": 193,
+            "y": 798,
+            "width": 56,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 12,
+            "y": 690,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 101,
+            "y": 690,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 12,
+            "y": 740,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 53
+          },
+          "text": "Leave Online Turn 3 · Your decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 17,
+            "width": 158,
+            "height": 18
+          },
+          "text": "Turn 3 · Your decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 53,
+            "width": 390,
+            "height": 55.3
+          },
+          "text": "Your decision You have a decision to make. Answer the decision to continue. Decision",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.183069 0.178229 0.136027 / 0.416275)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-sheet": {
+          "rect": {
+            "x": 0,
+            "y": 608,
+            "width": 390,
+            "height": 188
+          },
+          "text": "Decision Decision Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(24, 37, 45)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "auto"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 12,
+            "y": 740,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 10,
+            "y": 457,
+            "width": 128,
+            "height": 46
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 24,
+        "min": 6.65,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "Your decision You have a decision to make. Answer the decision to continue. Decision"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Your decision",
+        "cueStatus": "Your decision You have a decision to make. Answer the decision to continue. Decision"
+      }
+    },
+    {
+      "option": "a",
+      "viewport": "landscape-844",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "scrollWidth": 844,
+        "scrollHeight": 390,
+        "bodyScrollWidth": 844,
+        "bodyScrollHeight": 390,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 0,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 794,
+            "y": 0,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 743,
+            "y": 284,
+            "width": 93,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 45
+          },
+          "text": "Leave Online Turn 3 · Your Priority · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 13,
+            "width": 612,
+            "height": 18
+          },
+          "text": "Turn 3 · Your Priority · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 45,
+            "width": 844,
+            "height": 36
+          },
+          "text": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.183069 0.178229 0.136027 / 0.416275)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 743,
+            "y": 284,
+            "width": 93,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "10.5px",
+          "fontWeight": "700",
+          "lineHeight": "12.075px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 8,
+            "y": 294.5,
+            "width": 104,
+            "height": 34
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 18,
+        "min": 6.65,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Your Priority · Chain 1",
+        "cueStatus": "You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Chain 1"
+      }
+    },
+    {
+      "option": "a",
+      "viewport": "landscape-844",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "scrollWidth": 844,
+        "scrollHeight": 390,
+        "bodyScrollWidth": 844,
+        "bodyScrollHeight": 390,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 0,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 794,
+            "y": 0,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 10,
+            "y": 288,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 99,
+            "y": 288,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 10,
+            "y": 338,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 45
+          },
+          "text": "Leave Online Turn 3 · Your decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 13,
+            "width": 612,
+            "height": 18
+          },
+          "text": "Turn 3 · Your decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-rail": {
+          "rect": {
+            "x": 0,
+            "y": 45,
+            "width": 844,
+            "height": 36
+          },
+          "text": "Your decision You have a decision to make. Answer the decision to continue. Decision",
+          "display": "grid",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.183069 0.178229 0.136027 / 0.416275)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-sheet": {
+          "rect": {
+            "x": 0,
+            "y": 210,
+            "width": 844,
+            "height": 180
+          },
+          "text": "Decision Decision Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(24, 37, 45)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "auto"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 10,
+            "y": 338,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 8,
+            "y": 294.5,
+            "width": 104,
+            "height": 34
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 24,
+        "min": 6.65,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "focus-rail",
+          "text": "Your decision You have a decision to make. Answer the decision to continue. Decision"
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Turn 3 · Your decision",
+        "cueStatus": "Your decision You have a decision to make. Answer the decision to continue. Decision"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Your PriorityTurn 3 · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 7.7,
+            "width": 931,
+            "height": 36.7
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 139,
+            "y": 7.7,
+            "width": 127,
+            "height": 36.7
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-hero": {
+          "rect": {
+            "x": 1173,
+            "y": 124,
+            "width": 262,
+            "height": 130
+          },
+          "text": "Focus You have Priority You have Priority on the Chain. Respond, or Resolve the top item. Respond, or Resolve the top item.",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "lineHeight": "13.8px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 699.2,
+            "width": 148,
+            "height": 54
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 23,
+        "min": 5.82,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "You have Priority. You have Priority on the Chain. Respond, or Resolve the top item."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your PriorityTurn 3 · Chain 1",
+        "cueStatus": "Your PriorityTurn 3 · Chain 1"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 1185,
+            "y": 330.8,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 1274,
+            "y": 330.8,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 1185,
+            "y": 380.8,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Your decisionTurn 3 · Decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 7.7,
+            "width": 931,
+            "height": 36.7
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 139,
+            "y": 7.7,
+            "width": 135,
+            "height": 36.7
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-hero": {
+          "rect": {
+            "x": 1173,
+            "y": 124,
+            "width": 262,
+            "height": 130
+          },
+          "text": "Focus Your Decision You have a decision to make. Answer the decision to continue. Answer the decision to continue.",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-card": {
+          "rect": {
+            "x": 1173,
+            "y": 254,
+            "width": 262,
+            "height": 181.8
+          },
+          "text": "Decision Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 1185,
+            "y": 380.8,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 699.2,
+            "width": 148,
+            "height": 54
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 28,
+        "min": 5.82,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your decisionTurn 3 · Decision",
+        "cueStatus": "Your decisionTurn 3 · Decision"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "desktop-1440",
+      "state": "waiting",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Waiting",
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "disabled": true
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Waiting for BiaTurn 3 · Bia's turn You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 7.7,
+            "width": 931,
+            "height": 36.7
+          },
+          "text": "Waiting for BiaTurn 3 · Bia's turn",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 139,
+            "y": 7.7,
+            "width": 141,
+            "height": 36.7
+          },
+          "text": "Waiting for BiaTurn 3 · Bia's turn",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(29, 44, 53)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".focus-hero": {
+          "rect": {
+            "x": 1173,
+            "y": 124,
+            "width": 262,
+            "height": 130
+          },
+          "text": "Focus Waiting for Bia Bia has the turn. The table updates when Bia acts. You'll get Priority if Bia passes.",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "text": "Waiting",
+          "display": "flex",
+          "color": "rgb(152, 168, 170)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "10px",
+          "fontWeight": "600",
+          "lineHeight": "11.5px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 92.3,
+            "width": 148,
+            "height": 54
+          },
+          "text": "Bia Taking the turn 1:42",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 23,
+        "min": 5.82,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Waiting for Bia. Bia has the turn. The table updates when Bia acts."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Waiting for BiaTurn 3 · Bia's turn",
+        "cueStatus": "Waiting for BiaTurn 3 · Bia's turn"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "mobile-390",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "scrollWidth": 390,
+        "scrollHeight": 844,
+        "bodyScrollWidth": 390,
+        "bodyScrollHeight": 844,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 340,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 278.6,
+            "y": 639.9,
+            "width": 101.4,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Log",
+          "rect": {
+            "x": 141,
+            "y": 798,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave",
+          "rect": {
+            "x": 193,
+            "y": 798,
+            "width": 56,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 53
+          },
+          "text": "Leave Online Your PriorityTurn 3 · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 7.7,
+            "width": 158,
+            "height": 36.7
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 79,
+            "y": 7.7,
+            "width": 127,
+            "height": 36.7
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 278.6,
+            "y": 639.9,
+            "width": 101.4,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "lineHeight": "13.8px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 10,
+            "y": 645,
+            "width": 128,
+            "height": 46
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 16,
+        "min": 6.2,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "You have Priority. You have Priority on the Chain. Respond, or Resolve the top item."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your PriorityTurn 3 · Chain 1",
+        "cueStatus": "Your PriorityTurn 3 · Chain 1"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "mobile-390",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "scrollWidth": 390,
+        "scrollHeight": 844,
+        "bodyScrollWidth": 390,
+        "bodyScrollHeight": 844,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 7,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 340,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Log",
+          "rect": {
+            "x": 141,
+            "y": 798,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave",
+          "rect": {
+            "x": 193,
+            "y": 798,
+            "width": 56,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 12,
+            "y": 690,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 101,
+            "y": 690,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 12,
+            "y": 740,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 53
+          },
+          "text": "Leave Online Your decisionTurn 3 · Decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 7.7,
+            "width": 158,
+            "height": 36.7
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 79,
+            "y": 7.7,
+            "width": 135,
+            "height": 36.7
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-sheet": {
+          "rect": {
+            "x": 0,
+            "y": 608,
+            "width": 390,
+            "height": 188
+          },
+          "text": "Decision Decision Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(24, 37, 45)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "auto"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 12,
+            "y": 740,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 10,
+            "y": 457,
+            "width": 128,
+            "height": 46
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 22,
+        "min": 6.2,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your decisionTurn 3 · Decision",
+        "cueStatus": "Your decisionTurn 3 · Decision"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "landscape-844",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "scrollWidth": 844,
+        "scrollHeight": 390,
+        "bodyScrollWidth": 844,
+        "bodyScrollHeight": 390,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 0,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 794,
+            "y": 0,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 743,
+            "y": 284,
+            "width": 93,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 45
+          },
+          "text": "Leave Online Your PriorityTurn 3 · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 3.7,
+            "width": 612,
+            "height": 36.7
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 79,
+            "y": 3.7,
+            "width": 127,
+            "height": 36.7
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 743,
+            "y": 284,
+            "width": 93,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "10.5px",
+          "fontWeight": "700",
+          "lineHeight": "12.075px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 8,
+            "y": 294.5,
+            "width": 104,
+            "height": 34
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 16,
+        "min": 6.2,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "You have Priority. You have Priority on the Chain. Respond, or Resolve the top item."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your PriorityTurn 3 · Chain 1",
+        "cueStatus": "Your PriorityTurn 3 · Chain 1"
+      }
+    },
+    {
+      "option": "b",
+      "viewport": "landscape-844",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "scrollWidth": 844,
+        "scrollHeight": 390,
+        "bodyScrollWidth": 844,
+        "bodyScrollHeight": 390,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 0,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 794,
+            "y": 0,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 10,
+            "y": 288,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 99,
+            "y": 288,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 10,
+            "y": 338,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 45
+          },
+          "text": "Leave Online Your decisionTurn 3 · Decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 3.7,
+            "width": 612,
+            "height": 36.7
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".spotlight-chip": {
+          "rect": {
+            "x": 79,
+            "y": 3.7,
+            "width": 135,
+            "height": 36.7
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-sheet": {
+          "rect": {
+            "x": 0,
+            "y": 210,
+            "width": 844,
+            "height": 180
+          },
+          "text": "Decision Decision Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(24, 37, 45)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "auto"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 10,
+            "y": 338,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 8,
+            "y": 294.5,
+            "width": 104,
+            "height": 34
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 22,
+        "min": 6.2,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your decisionTurn 3 · Decision",
+        "cueStatus": "Your decisionTurn 3 · Decision"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Your PriorityTurn 3 · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 15.5,
+            "width": 931,
+            "height": 21
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 139,
+            "y": 15.5,
+            "width": 188,
+            "height": 21
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-panel": {
+          "rect": {
+            "x": 1173,
+            "y": 124,
+            "width": 262,
+            "height": 110.3
+          },
+          "text": "You You have PriorityYou have Priority on the Chain. Respond, or Resolve the top item. Bia WaitingWaiting for you.",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "lineHeight": "13.8px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 699.2,
+            "width": 148,
+            "height": 54
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 25,
+        "min": 5.71,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "You have Priority. You have Priority on the Chain. Respond, or Resolve the top item."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your PriorityTurn 3 · Chain 1",
+        "cueStatus": "Your PriorityTurn 3 · Chain 1"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 1185,
+            "y": 344.1,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 1274,
+            "y": 344.1,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 1185,
+            "y": 394.1,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Your decisionTurn 3 · Decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 15.5,
+            "width": 931,
+            "height": 21
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 139,
+            "y": 15.5,
+            "width": 204,
+            "height": 21
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-panel": {
+          "rect": {
+            "x": 1173,
+            "y": 124,
+            "width": 262,
+            "height": 110.3
+          },
+          "text": "You Your DecisionYou have a decision to make. Answer the decision to continue. Bia WaitingWaiting for you.",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-alert": {
+          "rect": {
+            "x": 1185,
+            "y": 265.3,
+            "width": 238,
+            "height": 25
+          },
+          "text": "Your decision — answer to continue.",
+          "display": "flex",
+          "color": "rgb(214, 164, 70)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "11px",
+          "fontWeight": "600",
+          "lineHeight": "15px",
+          "role": "alert",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-card": {
+          "rect": {
+            "x": 1173,
+            "y": 234.3,
+            "width": 262,
+            "height": 214.8
+          },
+          "text": "Decision Your decision — answer to continue. Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 1185,
+            "y": 394.1,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 699.2,
+            "width": 148,
+            "height": 54
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 31,
+        "min": 5.71,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+        },
+        {
+          "tag": "p",
+          "role": "alert",
+          "ariaLive": null,
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "",
+          "text": "Your decision — answer to continue."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your decisionTurn 3 · Decision",
+        "cueStatus": "Your decisionTurn 3 · Decision"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "desktop-1440",
+      "state": "waiting",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "bodyScrollWidth": 1440,
+        "bodyScrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 8,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 1388,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Waiting",
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "disabled": true
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 53
+          },
+          "text": "Leave Online Waiting for BiaTurn 3 · Bia's turn You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 139,
+            "y": 15.5,
+            "width": 931,
+            "height": 21
+          },
+          "text": "Waiting for BiaTurn 3 · Bia's turn",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 139,
+            "y": 15.5,
+            "width": 212,
+            "height": 21
+          },
+          "text": "Waiting for BiaTurn 3 · Bia's turn",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(29, 44, 53)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-panel": {
+          "rect": {
+            "x": 1173,
+            "y": 124,
+            "width": 262,
+            "height": 95.9
+          },
+          "text": "You WaitingThe table updates when Bia acts. Bia Taking the turnBia has the turn.",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 1049,
+            "y": 698.1,
+            "width": 104,
+            "height": 44
+          },
+          "text": "Waiting",
+          "display": "flex",
+          "color": "rgb(152, 168, 170)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "10px",
+          "fontWeight": "600",
+          "lineHeight": "11.5px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 19,
+            "y": 92.3,
+            "width": 148,
+            "height": 54
+          },
+          "text": "Bia Taking the turn 1:42",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 25,
+        "min": 5.71,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Waiting for Bia. Bia has the turn. The table updates when Bia acts."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Waiting for BiaTurn 3 · Bia's turn",
+        "cueStatus": "Waiting for BiaTurn 3 · Bia's turn"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "mobile-390",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "scrollWidth": 390,
+        "scrollHeight": 844,
+        "bodyScrollWidth": 390,
+        "bodyScrollHeight": 844,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 340,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 276.6,
+            "y": 639.9,
+            "width": 103.4,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Log",
+          "rect": {
+            "x": 141,
+            "y": 798,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave",
+          "rect": {
+            "x": 193,
+            "y": 798,
+            "width": 56,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 53
+          },
+          "text": "Leave Online Your PriorityTurn 3 · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 9.2,
+            "width": 158,
+            "height": 33.5
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 79,
+            "y": 9.2,
+            "width": 158,
+            "height": 33.5
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 276.6,
+            "y": 639.9,
+            "width": 103.4,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "lineHeight": "13.8px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 10,
+            "y": 645,
+            "width": 128,
+            "height": 46
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 16,
+        "min": 6.2,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "You have Priority. You have Priority on the Chain. Respond, or Resolve the top item."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your PriorityTurn 3 · Chain 1",
+        "cueStatus": "Your PriorityTurn 3 · Chain 1"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "mobile-390",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "scrollWidth": 390,
+        "scrollHeight": 844,
+        "bodyScrollWidth": 390,
+        "bodyScrollHeight": 844,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 7,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 4,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 340,
+            "y": 4,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Log",
+          "rect": {
+            "x": 141,
+            "y": 798,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave",
+          "rect": {
+            "x": 193,
+            "y": 798,
+            "width": 56,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 12,
+            "y": 690,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 101,
+            "y": 690,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 12,
+            "y": 740,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 53
+          },
+          "text": "Leave Online Your decisionTurn 3 · Decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 9.2,
+            "width": 158,
+            "height": 33.5
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 79,
+            "y": 9.2,
+            "width": 158,
+            "height": 33.5
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-alert": {
+          "rect": {
+            "x": 12,
+            "y": 611.2,
+            "width": 366,
+            "height": 25
+          },
+          "text": "Your decision — answer to continue.",
+          "display": "flex",
+          "color": "rgb(214, 164, 70)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "11px",
+          "fontWeight": "600",
+          "lineHeight": "15px",
+          "role": "alert",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-sheet": {
+          "rect": {
+            "x": 0,
+            "y": 575,
+            "width": 390,
+            "height": 221
+          },
+          "text": "Decision Decision Your decision — answer to continue. Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(24, 37, 45)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "auto"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 12,
+            "y": 740,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 10,
+            "y": 424,
+            "width": 128,
+            "height": 46
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 23,
+        "min": 5.8,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+        },
+        {
+          "tag": "p",
+          "role": "alert",
+          "ariaLive": null,
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "",
+          "text": "Your decision — answer to continue."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your decisionTurn 3 · Decision",
+        "cueStatus": "Your decisionTurn 3 · Decision"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "landscape-844",
+      "state": "priority",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "scrollWidth": 844,
+        "scrollHeight": 390,
+        "bodyScrollWidth": 844,
+        "bodyScrollHeight": 390,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 3,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 0,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 794,
+            "y": 0,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "primary-action",
+          "label": "primary-action",
+          "rect": {
+            "x": 741,
+            "y": 284,
+            "width": 95,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 45
+          },
+          "text": "Leave Online Your PriorityTurn 3 · Chain 1 You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 11.5,
+            "width": 612,
+            "height": 21
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 79,
+            "y": 11.5,
+            "width": 188,
+            "height": 21
+          },
+          "text": "Your PriorityTurn 3 · Chain 1",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".action-btn": {
+          "rect": {
+            "x": 741,
+            "y": 284,
+            "width": 95,
+            "height": 44
+          },
+          "text": "Resolve",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "10.5px",
+          "fontWeight": "700",
+          "lineHeight": "12.075px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 8,
+            "y": 294.5,
+            "width": 104,
+            "height": 34
+          },
+          "text": "You Your Priority 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 16,
+        "min": 6.2,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "You have Priority. You have Priority on the Chain. Respond, or Resolve the top item."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your PriorityTurn 3 · Chain 1",
+        "cueStatus": "Your PriorityTurn 3 · Chain 1"
+      }
+    },
+    {
+      "option": "c",
+      "viewport": "landscape-844",
+      "state": "decision",
+      "errors": [],
+      "scroll": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "scrollWidth": 844,
+        "scrollHeight": 390,
+        "bodyScrollWidth": 844,
+        "bodyScrollHeight": 390,
+        "overflowX": false,
+        "overflowY": false
+      },
+      "targetsCount": 5,
+      "targets": [
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Leave match",
+          "rect": {
+            "x": 6,
+            "y": 0,
+            "width": 67,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "cue-settings-toggle",
+          "label": "Sound cues on",
+          "rect": {
+            "x": 794,
+            "y": 0,
+            "width": 44,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #1",
+          "rect": {
+            "x": 10,
+            "y": 288,
+            "width": 85,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Fury Rune #2",
+          "rect": {
+            "x": 99,
+            "y": 288,
+            "width": 87,
+            "height": 44
+          },
+          "disabled": false
+        },
+        {
+          "tag": "button",
+          "testid": "",
+          "label": "Confirm",
+          "rect": {
+            "x": 10,
+            "y": 338,
+            "width": 100,
+            "height": 44
+          },
+          "disabled": false
+        }
+      ],
+      "smallTargets": [],
+      "surfaces": {
+        ".header": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 844,
+            "height": 45
+          },
+          "text": "Leave Online Your decisionTurn 3 · Decision You0 – 0Bia First to 8 Room 7K2M · Seed 7 Sound cues",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0616471 0.0945882 0.115137)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".header-status": {
+          "rect": {
+            "x": 79,
+            "y": 11.5,
+            "width": 612,
+            "height": 21
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".ledger-status": {
+          "rect": {
+            "x": 79,
+            "y": 11.5,
+            "width": 204,
+            "height": 21
+          },
+          "text": "Your decisionTurn 3 · Decision",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "lineHeight": "18px",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-alert": {
+          "rect": {
+            "x": 10,
+            "y": 209.2,
+            "width": 824,
+            "height": 25
+          },
+          "text": "Your decision — answer to continue.",
+          "display": "flex",
+          "color": "rgb(214, 164, 70)",
+          "backgroundColor": "rgba(214, 164, 70, 0.1)",
+          "fontSize": "11px",
+          "fontWeight": "600",
+          "lineHeight": "15px",
+          "role": "alert",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".decision-sheet": {
+          "rect": {
+            "x": 0,
+            "y": 177,
+            "width": 844,
+            "height": 213
+          },
+          "text": "Decision Decision Your decision — answer to continue. Annie - Dark Child: ready up to 2 runes Choose up to 2 runes to ready. Fury Rune #1Fury Rune #2 Confirm",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "rgb(24, 37, 45)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "auto"
+        },
+        ".decision-confirm": {
+          "rect": {
+            "x": 10,
+            "y": 338,
+            "width": 100,
+            "height": 44
+          },
+          "text": "Confirm",
+          "display": "flex",
+          "color": "rgb(23, 18, 8)",
+          "backgroundColor": "rgb(214, 164, 70)",
+          "fontSize": "14.5px",
+          "fontWeight": "700",
+          "lineHeight": "normal",
+          "role": null,
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        },
+        ".plate[data-active='true']": {
+          "rect": {
+            "x": 8,
+            "y": 294.5,
+            "width": 104,
+            "height": 34
+          },
+          "text": "You Your decision 1:58",
+          "display": "flex",
+          "color": "rgb(233, 229, 218)",
+          "backgroundColor": "color(srgb 0.0431373 0.0705882 0.0862745 / 0.82)",
+          "fontSize": "14.5px",
+          "fontWeight": "400",
+          "lineHeight": "normal",
+          "role": "group",
+          "ariaLive": null,
+          "ariaHidden": null,
+          "animationName": "none",
+          "overflow": "visible"
+        }
+      },
+      "clipped": [],
+      "outOfBounds": [],
+      "overlaps": [],
+      "offViewport": [],
+      "contrast": {
+        "checked": 23,
+        "min": 5.8,
+        "failures": []
+      },
+      "liveRegions": [
+        {
+          "tag": "div",
+          "role": "status",
+          "ariaLive": "polite",
+          "ariaAtomic": "true",
+          "ariaLabel": null,
+          "testid": "cue-live",
+          "text": "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+        },
+        {
+          "tag": "p",
+          "role": "alert",
+          "ariaLive": null,
+          "ariaAtomic": null,
+          "ariaLabel": null,
+          "testid": "",
+          "text": "Your decision — answer to continue."
+        }
+      ],
+      "ariaSnapshotSource": {
+        "headerStatus": "Your decisionTurn 3 · Decision",
+        "cueStatus": "Your decisionTurn 3 · Decision"
+      }
+    }
+  ],
+  "interactions": {
+    "results": {
+      "a": {
+        "dialogOpen": true,
+        "initialChecked": "true",
+        "disabledStored": "false",
+        "enabledStored": "true",
+        "volumeStored": "0.7",
+        "volumeOutput": "70%",
+        "audioStatus": "Audio ready. Cues play on focus changes.",
+        "afterTestCue": "Your Decision · 08:31:01 PM",
+        "lastCueDataset": "your-decision",
+        "dialogClosed": true,
+        "persistedChecked": "true",
+        "persistedVolume": "70",
+        "afterAction": "your-priority"
+      },
+      "b": {
+        "dialogOpen": true,
+        "initialChecked": "true",
+        "disabledStored": "false",
+        "enabledStored": "true",
+        "volumeStored": "0.7",
+        "volumeOutput": "70%",
+        "audioStatus": "Audio ready. Cues play on focus changes.",
+        "afterTestCue": "Your Decision · 08:31:02 PM",
+        "lastCueDataset": "your-decision",
+        "dialogClosed": true,
+        "persistedChecked": "true",
+        "persistedVolume": "70",
+        "afterAction": "your-priority"
+      },
+      "c": {
+        "dialogOpen": true,
+        "initialChecked": "true",
+        "disabledStored": "false",
+        "enabledStored": "true",
+        "volumeStored": "0.7",
+        "volumeOutput": "70%",
+        "audioStatus": "Audio ready. Cues play on focus changes.",
+        "afterTestCue": "Your Decision · 08:31:03 PM",
+        "lastCueDataset": "your-decision",
+        "dialogClosed": true,
+        "persistedChecked": "true",
+        "persistedVolume": "70",
+        "afterAction": "your-priority"
+      }
+    },
+    "errors": []
+  },
+  "reducedMotion": {
+    "a": {
+      "priority": {
+        "focusRail": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "action": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "decisionConfirm": null,
+        "plate": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        }
+      },
+      "decision": {
+        "focusRail": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "action": null,
+        "decisionConfirm": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "plate": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        }
+      }
+    },
+    "b": {
+      "priority": {
+        "focusRail": null,
+        "action": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "decisionConfirm": null,
+        "plate": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        }
+      },
+      "decision": {
+        "focusRail": null,
+        "action": null,
+        "decisionConfirm": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "plate": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        }
+      }
+    },
+    "c": {
+      "priority": {
+        "focusRail": null,
+        "action": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "decisionConfirm": null,
+        "plate": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        }
+      },
+      "decision": {
+        "focusRail": null,
+        "action": null,
+        "decisionConfirm": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        },
+        "plate": {
+          "animationName": "none",
+          "animationDuration": "0s",
+          "transitionDuration": "0s"
+        }
+      }
+    }
+  },
+  "lightTheme": {
+    "a": {
+      "minContrast": 4.79,
+      "contrastFailures": [],
+      "overflow": false
+    },
+    "b": {
+      "minContrast": 4.57,
+      "contrastFailures": [],
+      "overflow": false
+    },
+    "c": {
+      "minContrast": 4.57,
+      "contrastFailures": [],
+      "overflow": false
+    }
+  }
+}
