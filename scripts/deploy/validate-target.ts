@@ -123,6 +123,11 @@ const REQUIRED_DEPLOY_DOC = [
   "ws.riftbound.prizecard.app",
   "NEXT_PUBLIC_ONLINE_WS_URL=wss://ws.riftbound.prizecard.app/ws",
   "DIRECT_DATABASE_URL",
+  "DATABASE_URL_POOLER",
+  "DATABASE_URL_SESSION",
+  "~/.config/riftbound/supabase.env",
+  "aws-1-sa-east-1.pooler.supabase.com:6543",
+  "aws-1-sa-east-1.pooler.supabase.com:5432",
   "pnpm db:migrate",
   "pnpm online:flow",
   "fly certs add ws.riftbound.prizecard.app",
@@ -133,7 +138,10 @@ const REQUIRED_ENV_EXAMPLE = [
   "DIRECT_DATABASE_URL=",
   "ONLINE_CLIENT_IP_HEADER=",
   "sslmode=require",
-  "pooler.supabase.com:6543",
+  "DATABASE_URL_POOLER",
+  "DATABASE_URL_SESSION",
+  "aws-1-sa-east-1.pooler.supabase.com:6543",
+  "aws-1-sa-east-1.pooler.supabase.com:5432",
 ] as const;
 
 function validateFlyToml(content: string): string[] {
@@ -171,6 +179,7 @@ function validateFlyToml(content: string): string[] {
     if (env[key] !== expected)
       issues.push(`fly.toml: [env] ${key} must be "${expected}" (got "${env[key] ?? ""}")`);
   }
+  if (content.includes("aws-0-")) issues.push("fly.toml: use the aws-1-sa-east-1 pooler host");
   if (env.DATABASE_URL !== undefined)
     issues.push("fly.toml: DATABASE_URL must be a Fly secret, not [env] DATABASE_URL");
   if (/postgres(?:ql)?:\/\/[^\s"'#]+@/.test(content))
@@ -183,6 +192,7 @@ function validateEnvExample(content: string): string[] {
   for (const required of REQUIRED_ENV_EXAMPLE)
     if (!content.includes(required))
       issues.push(`.env.example: missing deploy contract reference ${required}`);
+  if (content.includes("aws-0-")) issues.push(".env.example: use the aws-1-sa-east-1 pooler host");
   const credentials = [
     ...content.matchAll(/postgres(?:ql)?:\/\/[^\s"'#]+:([^\s"'@]+)@([^\s"'/:]+)/g),
   ];
@@ -201,6 +211,8 @@ function validateDeployDocs(content: string): string[] {
   const issues: string[] = [];
   for (const required of REQUIRED_DEPLOY_DOC)
     if (!content.includes(required)) issues.push(`docs/DEPLOY.md: missing ${required}`);
+  if (content.includes("aws-0-"))
+    issues.push("docs/DEPLOY.md: use the aws-1-sa-east-1 pooler host");
   const vercel = content.indexOf("Vercel");
   const compose = content.indexOf("Docker Compose");
   if (vercel < 0 || compose < 0 || vercel > compose)
