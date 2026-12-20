@@ -359,6 +359,68 @@ test("board: action bar de Confirm play/View card abre, é topmost, >=44px e o z
   }
 });
 
+test("board: Play here do battlefield lotado é topmost, >=44px e conclui a jogada em todos os viewports/temas (#1078)", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await page.goto("/practice?scenario=crowded-field-1078");
+      await expect(page.getByTestId("match-table")).toBeVisible();
+      await page
+        .getByRole("list", { name: "Cards in your hand" })
+        .getByRole("button", { name: /^Select Sneaky Deckhand/ })
+        .click();
+      const here = page.getByRole("button", { name: "Play here: Bandle Scouts' Academy" });
+      await expect(here).toBeVisible();
+      const layout = await here.evaluate((el) => {
+        const button = el as HTMLButtonElement;
+        const rect = button.getBoundingClientRect();
+        const label = button.querySelector("span")!.getBoundingClientRect();
+        const field = button.closest('[data-area="battlefield"]')!;
+        const center = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        const labelHit = document.elementFromPoint(
+          label.left + label.width / 2,
+          label.top + label.height / 2,
+        );
+        return {
+          width: rect.width,
+          height: rect.height,
+          centerSelf: center !== null && (center === button || button.contains(center)),
+          labelSelf: labelHit !== null && (labelHit === button || button.contains(labelHit)),
+          units: field.querySelectorAll("[data-card-id]").length,
+          recruits: field.querySelectorAll('[role="img"][aria-label^="Recruit,"]').length,
+        };
+      });
+      expect(layout.width, `${viewport.name} ${theme}: width`).toBeGreaterThanOrEqual(44);
+      expect(layout.height, `${viewport.name} ${theme}: height`).toBeGreaterThanOrEqual(44);
+      expect(layout.units, `${viewport.name} ${theme}: crowded battlefield`).toBeGreaterThanOrEqual(
+        9,
+      );
+      expect(layout.recruits, `${viewport.name} ${theme}: Recruit x4`).toBe(4);
+      expect(layout.centerSelf, `${viewport.name} ${theme}: centre topmost`).toBe(true);
+      expect(layout.labelSelf, `${viewport.name} ${theme}: label topmost`).toBe(true);
+      await clickCentre(here);
+      await expect(page.getByRole("button", { name: /^Play here:/ })).toHaveCount(0);
+      await expect(page.locator("[data-play]")).toHaveCount(0);
+      await expect(
+        page
+          .getByRole("region", { name: "Battlefield Bandle Scouts' Academy" })
+          .getByRole("img", { name: /^Sneaky Deckhand/ }),
+      ).toHaveCount(3);
+      const overflow = await page.evaluate(
+        () => document.scrollingElement!.scrollWidth - innerWidth,
+      );
+      expect(overflow, `${viewport.name} ${theme}: horizontal overflow`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test("board: no touch a action bar mantém View card >=44px e abre o zoom (#1045)", async ({
   page,
 }, testInfo) => {
