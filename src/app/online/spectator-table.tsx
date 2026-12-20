@@ -48,7 +48,12 @@ function turnStatus(view: GameState): string {
   const phase = view.turn.phase;
   if (phase === "battlefield") return "Choose battlefield";
   if (phase === "turnOrder") return "Turn order";
-  if (phase === "mulligan") return "Mulligan";
+  if (phase === "mulligan") {
+    const pending = view.turn.mulliganPending;
+    return `Mulligan · Player 1 ${pending.p1 ? "choosing" : "locked in"} · Player 2 ${
+      pending.p2 ? "choosing" : "locked in"
+    }`;
+  }
   if (phase === "ready") return "Ready to start";
   return `Turn ${playerTurnNumber(view.turn)} · ${seatLabel(view.turn.turnPlayer)} · ${PHASES[phase]} phase`;
 }

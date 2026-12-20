@@ -11,7 +11,7 @@
  * cancelam todos os timers.
  */
 
-import type { Seat } from "@/lib/sim/engine";
+import type { Seat, TurnPhase } from "@/lib/sim/engine";
 import { chooseTimeoutIntent, type MatchClocks } from "@/lib/sim/online";
 import { applyIntentEnvelope } from "../room-match";
 import { SEATS } from "../room-support";
@@ -22,6 +22,7 @@ import type { RoomExtension } from "./types";
 interface TimerState {
   matchId: string | null;
   seq: number | null;
+  phase: TurnPhase | null;
   timers: Partial<Record<Seat, RoomScheduleHandle>>;
   deadlines: Partial<Record<Seat, number>>;
 }
@@ -36,7 +37,7 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
   function stateOf(room: ActiveRoom): TimerState {
     let state = states.get(room);
     if (state === undefined) {
-      state = { matchId: null, seq: null, timers: {}, deadlines: {} };
+      state = { matchId: null, seq: null, phase: null, timers: {}, deadlines: {} };
       states.set(room, state);
     }
     return state;
@@ -66,19 +67,20 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
           if (current === undefined) return;
           const session = room.session;
           if (room.status !== "playing" || session === null) return;
-          if (session.matchId !== matchId || session.seq !== seq) return;
+          if (session.matchId !== matchId) return;
           if (room.conns[seat] === undefined) return;
           if (current.deadlines[seat] !== deadline) return;
           delete current.timers[seat];
           delete current.deadlines[seat];
+          const seqNow = session.seq;
           const intent = chooseTimeoutIntent(session.state, seat, session.defs);
           if (intent === null) {
             sync(room);
             return;
           }
           const outcome = await applyIntentEnvelope(rt, room, seat, {
-            intentId: `timeout:${matchId}:${seq}:${seat}`,
-            expectedSeq: seq,
+            intentId: `timeout:${matchId}:${seq}:${seat}:${deadline}`,
+            expectedSeq: seqNow,
             intent,
           });
           if (!outcome.ok) {
@@ -104,15 +106,22 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
       clearTimers(state);
       state.matchId = null;
       state.seq = null;
+      state.phase = null;
       return emptyClocks();
     }
     const matchId = session.matchId;
     const seq = session.seq;
-    if (state.matchId !== matchId || state.seq !== seq) {
+    const phase = session.state.turn.phase;
+    // #1030: no mulligan simultâneo cada assento pendente mantém o seu prazo
+    // quando o outro assenta uma escolha; fora dele cada ação reinicia os clocks.
+    const keepMulliganTimers =
+      state.matchId === matchId && state.phase === "mulligan" && phase === "mulligan";
+    if (state.matchId !== matchId || (state.seq !== seq && !keepMulliganTimers)) {
       clearTimers(state);
-      state.matchId = matchId;
-      state.seq = seq;
     }
+    state.matchId = matchId;
+    state.seq = seq;
+    state.phase = phase;
     const wanted = new Set<Seat>();
     for (const seat of SEATS) {
       if (room.conns[seat] === undefined) continue;

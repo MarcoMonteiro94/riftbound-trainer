@@ -12,7 +12,14 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import type { RematchView } from "@/lib/sim/online";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
-import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
+import {
+  useDispatch,
+  useIntentRejection,
+  useLog,
+  useMatchController,
+  useOnlineConnection,
+  useView,
+} from "@/lib/sim/client/react";
 import { Card, previewOf } from "@/components/table";
 import { CardControlContext } from "@/components/table/card-control";
 import { CardImage, useCardPreview, ViewCardButton } from "@/components/cards";
@@ -129,13 +136,18 @@ export function MatchLifecycle({
       />
     );
   }
-  const deciding = view.turn.mulliganSeat;
-  if (deciding !== null && deciding === botSeat) return <BotMulligan />;
-  if (deciding !== null && deciding === remoteSeat) {
-    return <RemoteMulligan notice={online?.slots?.waiting} />;
-  }
-  if (deciding !== null) {
-    return <Mulligan key={`${view.seq}:${deciding}`} seat={deciding} viewer={viewer} />;
+  if (view.turn.phase === "mulligan") {
+    const other = opponentOf(viewer);
+    const pending = view.turn.mulliganPending;
+    if (pending[viewer]) {
+      return <Mulligan key={`${viewer}:${viewer}`} seat={viewer} viewer={viewer} />;
+    }
+    if (pending[other]) {
+      if (other === botSeat) return <BotMulligan />;
+      if (other === remoteSeat) return <RemoteMulligan notice={online?.slots?.waiting} />;
+      // Hot-seat: the other seat is still pending and this screen chooses for it.
+      return <Mulligan key={`${viewer}:${other}`} seat={other} viewer={viewer} />;
+    }
   }
   if (view.turn.phase === "ready") {
     return (
@@ -387,12 +399,16 @@ function TurnOrderStep({
 function BotMulligan() {
   const opponentName = useOpponentName();
   return (
-    <section className={styles.lifecycle} aria-labelledby="bot-mulligan-title">
+    <section
+      className={`${styles.lifecycle} ${styles.prompt}`}
+      aria-labelledby="bot-mulligan-title"
+      data-testid="bot-mulligan"
+    >
       <h2 id="bot-mulligan-title" className={styles.title}>
         {possessive(opponentName)} mulligan
       </h2>
       <p className={styles.muted} role="status">
-        The bot is choosing its mulligan…
+        Your mulligan is locked in. The bot is choosing its mulligan…
       </p>
     </section>
   );
@@ -403,7 +419,7 @@ function RemoteMulligan({ notice }: { readonly notice?: ReactNode }) {
   const opponentName = useOpponentName();
   return (
     <section
-      className={styles.lifecycle}
+      className={`${styles.lifecycle} ${styles.prompt}`}
       aria-labelledby="remote-mulligan-title"
       data-testid="remote-mulligan"
     >
@@ -411,7 +427,7 @@ function RemoteMulligan({ notice }: { readonly notice?: ReactNode }) {
         {possessive(opponentName)} mulligan
       </h2>
       <p className={styles.muted} role="status">
-        Waiting for {opponentName} to choose their mulligan…
+        Your mulligan is locked in. Waiting for {opponentName} to choose their mulligan…
       </p>
       {notice}
     </section>
@@ -431,11 +447,18 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
   const opponentName = useOpponentName();
   const view = useView(seat);
   const dispatch = useDispatch();
+  const online = useOnlineConnection();
+  const rejection = useIntentRejection();
   const [selected, setSelected] = useState<string[]>([]);
+  const [sendingNonce, setSendingNonce] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const rejectionNonce = rejection?.nonce ?? 0;
   const { defs } = useMatchController();
   const hand = buildTableView(view, defs, seat).you.hand;
   const full = selected.length >= MAX_MULLIGAN;
+  // A rejection advances the nonce, so the pending guard clears without an effect.
+  const busy =
+    (sendingNonce !== null && sendingNonce === rejectionNonce) || online.pendingIntentId !== null;
 
   const toggle = (id: string) =>
     setSelected((ids) =>
@@ -447,7 +470,12 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
     );
   const confirm = () => {
     const result = dispatch({ type: "mulligan", seat, cardIds: selected });
-    if (!result.ok) setError(`Couldn't confirm the mulligan: ${result.error.message}`);
+    if (!result.ok) {
+      setSendingNonce(null);
+      setError(`Couldn't confirm the mulligan: ${result.error.message}`);
+    } else if (result.queued) {
+      setSendingNonce(rejectionNonce);
+    }
   };
 
   const opponent = opponentOf(seat);
@@ -486,7 +514,7 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
                   data-card-id={card.id}
                   aria-label={card.label}
                   aria-pressed={isSelected}
-                  disabled={full && !isSelected}
+                  disabled={busy || (full && !isSelected)}
                   onClick={() => toggle(card.id)}
                 >
                   <CardControlContext.Provider value={true}>
@@ -501,7 +529,7 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
         <TurnBadge first={first === seat} />
       </div>
       <div className={styles.setupActions}>
-        <button type="button" className={styles.primary} onClick={confirm}>
+        <button type="button" className={styles.primary} onClick={confirm} disabled={busy}>
           {selected.length === 0 ? "Keep hand" : "Confirm mulligan"}
         </button>
         <p className={styles.muted} aria-live="polite">

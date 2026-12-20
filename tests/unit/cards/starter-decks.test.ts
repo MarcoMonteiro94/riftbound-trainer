@@ -106,7 +106,7 @@ describe("starterConfig", () => {
   it("is accepted by createGame and reaches the mulligan", () => {
     const state = createGame(starterConfig(7), starterDefinitionMap());
     expect(state.turn.phase).toBe("mulligan");
-    expect(state.turn.mulliganSeat).toBe(state.turn.firstPlayer);
+    expect(state.turn.mulliganPending).toEqual({ p1: true, p2: true });
     for (const seat of SEATS) {
       const zones = state.players[seat];
       expect(zones.hand).toHaveLength(OPENING_HAND_SIZE);

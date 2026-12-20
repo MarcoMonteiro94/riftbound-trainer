@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
+import { seatToAct } from "@/lib/sim/client";
 import { MatchTable } from "@/app/practice/match-table";
 import { createPracticeController } from "@/app/practice/practice-params";
 import { cardInstanceId } from "@/lib/sim/engine";
@@ -217,7 +218,8 @@ describe("hot-seat (#123)", () => {
 
   it("the mulligan and Concede follow the active seat", () => {
     const controller = renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
-    const deciding = controller.getState().turn.mulliganSeat!;
+    const deciding = seatToAct(controller.getState())!;
+    expect(deciding).toBe("p1");
     expect(table()?.dataset.seat).toBe(deciding);
     expect(container.textContent).toContain("Your mulligan");
     act(() => button("Concede")!.click());

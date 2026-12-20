@@ -60,6 +60,13 @@ export function playStarterMatch(
       p2: legalIntents(state, "p2", defs, rules),
     };
     const acting = SEATS.filter((seat) => legal[seat].some((intent) => intent.type !== "concede"));
+    // Simultaneous setup steps (#1030): both seats may act; p1 goes first deterministically.
+    if (
+      acting.length === 2 &&
+      (state.turn.phase === "battlefield" || state.turn.phase === "mulligan")
+    ) {
+      acting.splice(1);
+    }
     if (acting.length !== 1) {
       throw new Error(`seed ${seed}, step ${log.length}: ${acting.length} seats can act`);
     }

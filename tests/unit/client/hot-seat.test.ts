@@ -15,7 +15,7 @@ import { starterConfig, starterMatchSetup } from "@/lib/sim/cards";
 import type { GameState } from "@/lib/sim/engine";
 
 describe("seatToAct", () => {
-  it("is the seat whose mulligan is pending", () => {
+  it("is the seat whose mulligan is still pending, in seat order", () => {
     const controller = createMatchController({
       config: duelConfig(1),
       defs: DECK_DEFS,
@@ -23,7 +23,11 @@ describe("seatToAct", () => {
     });
     const state = controller.getState();
     expect(state.turn.phase).toBe("mulligan");
-    expect(seatToAct(state)).toBe(state.turn.mulliganSeat);
+    expect(state.turn.mulliganPending).toEqual({ p1: true, p2: true });
+    expect(seatToAct(state)).toBe("p1");
+    expect(controller.dispatch({ type: "mulligan", seat: "p1", cardIds: [] }).ok).toBe(true);
+    expect(seatToAct(controller.getView("p1"))).toBe("p2");
+    expect(controller.dispatch({ type: "mulligan", seat: "p2", cardIds: [] }).ok).toBe(true);
   });
 
   it("is the First Player once both mulligans are done", () => {
@@ -32,10 +36,8 @@ describe("seatToAct", () => {
       defs: DECK_DEFS,
       viewer: "p1",
     });
-    for (let i = 0; i < 2; i++) {
-      const seat = controller.getState().turn.mulliganSeat!;
-      expect(controller.dispatch({ type: "mulligan", seat, cardIds: [] }).ok).toBe(true);
-    }
+    expect(controller.dispatch({ type: "mulligan", seat: "p1", cardIds: [] }).ok).toBe(true);
+    expect(controller.dispatch({ type: "mulligan", seat: "p2", cardIds: [] }).ok).toBe(true);
     const state = controller.getState();
     expect(state.turn.phase).toBe("ready");
     expect(seatToAct(state)).toBe(state.turn.firstPlayer);

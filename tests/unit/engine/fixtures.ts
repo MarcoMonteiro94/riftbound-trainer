@@ -158,7 +158,7 @@ export function makeState(seed = 42): GameState {
       firstPlayer: "p1",
       phase: "main",
       step: null,
-      mulliganSeat: null,
+      mulliganPending: { p1: false, p2: false },
       turnsStarted: { p1: 1, p2: 0 },
     },
     status: { kind: "playing" },

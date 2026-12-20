@@ -87,7 +87,11 @@ function play(test: Case) {
     };
     const acting = SEATS.filter((s) => legal[s].some((i) => i.type !== "concede"));
     // Escolha de battlefield (setup interativo): os dois agem, p1 primeiro.
-    if (acting.length === 2 && state.turn.phase === "battlefield") acting.splice(1);
+    if (
+      acting.length === 2 &&
+      (state.turn.phase === "battlefield" || state.turn.phase === "mulligan")
+    )
+      acting.splice(1);
     if (acting.length !== 1) {
       throw new Error(
         `${label}: dead end at step ${log.length}, no legal intent besides concede; ` +

@@ -41,12 +41,17 @@ function click(text: string) {
 const cards = () => [...container.querySelectorAll<HTMLButtonElement>("button[data-card-id]")];
 it("exchanges exactly the two selected cards, preserving the other opening cards", () => {
   const controller = mount();
-  const seat = controller.getState().turn.mulliganSeat!;
-  const original = [...controller.getView(seat).players[seat].hand];
+  const original = [...controller.getView("p1").players.p1.hand];
   act(() => cards()[0]!.click());
   act(() => cards()[1]!.click());
   click("Confirm mulligan");
-  const hand = controller.getView(seat).players[seat].hand;
+  // p1 locked in; the choice stays hidden until p2 also chooses (#1030).
+  expect(controller.getState().turn.phase).toBe("mulligan");
+  expect(controller.getState().turn.mulliganPending).toEqual({ p1: false, p2: true });
+  expect(controller.getView("p1").players.p1.hand).toEqual(original);
+  expect(container.textContent).toContain("Opponent's mulligan");
+  click("Keep hand");
+  const hand = controller.getView("p1").players.p1.hand;
   expect(hand).toHaveLength(original.length);
   expect(hand).toEqual(expect.arrayContaining(original.slice(2)));
   expect(hand).not.toContain(original[0]);
@@ -218,8 +223,11 @@ it("walks the interactive setup: battlefield pick, coin toss, turn order, mullig
   expect(container.textContent).toContain("You won the coin toss");
   click("Go second");
   expect(controller.getState().turn.firstPlayer).toBe("p2");
-  expect(container.querySelector('[data-testid="mulligan"]')).toBeNull();
-  expect(container.textContent).toContain("Opponent's mulligan");
+  // Simultaneous mulligan (#1030): p1 still gets its own prompt immediately.
+  expect(controller.getState().turn.mulliganPending).toEqual({ p1: true, p2: true });
+  expect(controller.getState().turn.phase).toBe("mulligan");
+  expect(container.querySelector('[data-testid="mulligan"]')).not.toBeNull();
+  expect(container.textContent).toContain("Your mulligan");
 });
 
 it("#666: the finished board shows no turn indicator nor priority controls; the actions say what they do", () => {

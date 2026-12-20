@@ -418,7 +418,7 @@ describe("triggers of the turn walk go on the chain in the step they trigger in"
       firstPlayer: "p1",
       phase: "main",
       step: null,
-      mulliganSeat: null,
+      mulliganPending: { p1: false, p2: false },
       turnsStarted: { p1: 1, p2: 1 },
     });
   });

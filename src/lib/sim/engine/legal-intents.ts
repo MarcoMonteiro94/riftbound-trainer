@@ -154,7 +154,7 @@ function setupCandidates(state: GameState, seat: Seat): IntentInput[] {
 
 /** 117.1: every subset of 0 to 2 hand cards, smallest first, in hand order. */
 function mulliganCandidates(state: GameState, seat: Seat): IntentInput[] {
-  if (state.turn.phase !== "mulligan" || state.turn.mulliganSeat !== seat) return [];
+  if (state.turn.phase !== "mulligan" || !state.turn.mulliganPending[seat]) return [];
   const hand = state.players[seat].hand;
   const subsets: CardInstanceId[][] = [[]];
   for (let size = 1; size <= MAX_MULLIGAN; size++) {

@@ -95,7 +95,10 @@ describe("guided tutorial (#688)", () => {
       error: { code: "restricted" },
     });
     expect(tutorial.getStep()).toBe(0);
-    expect(tutorial.getLog()).toHaveLength(0);
+    // #1030: the scripted opponent already locked in its own mulligan in parallel.
+    expect(tutorial.getLog().map((entry) => entry.intent)).toEqual([
+      { type: "mulligan", seat: "p2", cardIds: [] },
+    ]);
   });
 
   it("advances only on the right action: ending the turn early is refused", async () => {

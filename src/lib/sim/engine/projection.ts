@@ -441,8 +441,9 @@ function projectFor(state: GameState, viewer: Seat | null, openSpectator = false
   // Everything but `cards` goes through the generic walk, so a new field is
   // hidden by default. Handles are not ids of the match, so the projected
   // zones pass through unchanged.
-  const { hiddenFinalizedCards, ...publicState } = state;
+  const { hiddenFinalizedCards, hiddenMulligan, ...publicState } = state;
   void hiddenFinalizedCards;
+  void hiddenMulligan;
   const swept = mapCardIds(
     {
       ...publicState,
@@ -679,6 +680,7 @@ function projectEventsForVisible(
       case "battlefieldChosen":
       case "coinToss":
       case "turnOrderChosen":
+      case "mulliganChosen":
       case "mulligan":
       case "decisionRequested":
       case "decided":

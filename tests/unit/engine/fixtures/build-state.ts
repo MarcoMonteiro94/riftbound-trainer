@@ -119,7 +119,7 @@ export function buildState(options: BuildOptions = {}): GameState {
       firstPlayer: number % 2 === 1 ? turnPlayer : opponentOf(turnPlayer),
       phase: "main",
       step: null,
-      mulliganSeat: null,
+      mulliganPending: { p1: false, p2: false },
       turnsStarted: {
         [turnPlayer]: Math.ceil(number / 2),
         [opponentOf(turnPlayer)]: Math.floor(number / 2),

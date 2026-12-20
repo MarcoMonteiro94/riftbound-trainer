@@ -25,12 +25,14 @@ const OPTIONS: MatchControllerOptions = {
   viewer: "p1",
 };
 
-/** The seat that may act now: exactly one in a Duel. */
+/** The deterministic seat to play now: p1 first during the simultaneous mulligan (#1030). */
 function actingSeat(controller: MatchController): Seat {
   const seats = SEATS.filter((seat) =>
     controller.legalIntents(seat).some((intent) => intent.type !== "concede"),
   );
-  expect(seats).toHaveLength(1);
+  expect(seats.length).toBeGreaterThanOrEqual(1);
+  if (controller.getState().turn.phase === "mulligan") expect(seats.length).toBeLessThanOrEqual(2);
+  else expect(seats).toHaveLength(1);
   return seats[0]!;
 }
 

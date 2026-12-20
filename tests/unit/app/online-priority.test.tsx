@@ -57,8 +57,6 @@ class FakeConnection implements OnlineConnection {
   }
 }
 
-const other = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
-
 function scenarioSession(id: keyof typeof SCENARIOS): MatchSession {
   const scenario = SCENARIOS[id];
   return MatchSession.fromConfig(scenario.config, scenario.defs, undefined, {
@@ -387,10 +385,20 @@ describe("deriveLifecycleWaiting / deriveLifecycleResult", () => {
 
     const mulligan = {
       ...base,
-      turn: { ...base.turn, phase: "mulligan" as const, mulliganSeat: "p2" as const },
+      turn: {
+        ...base.turn,
+        phase: "mulligan" as const,
+        mulliganPending: { p1: false, p2: true },
+      },
     };
     expect(deriveLifecycleWaiting(mulligan, "p1")).toEqual({ seat: "p2", reason: "mulligan" });
     expect(deriveLifecycleWaiting(mulligan, "p2")).toBeNull();
+    const both = {
+      ...mulligan,
+      turn: { ...mulligan.turn, mulliganPending: { p1: true, p2: true } },
+    };
+    expect(deriveLifecycleWaiting(both, "p1")).toBeNull();
+    expect(deriveLifecycleWaiting(both, "p2")).toBeNull();
 
     const ready = {
       ...base,
@@ -506,8 +514,14 @@ describe("PriorityNotice component", () => {
 describe("lifecycle notices", () => {
   it("shows waiting only for the seat that waits on the opponent's mulligan", () => {
     const session = scenarioSession("opening");
-    const deciding = session.state.turn.mulliganSeat!;
-    const viewer = other(deciding);
+    // p1 locked in first; p2 still has to choose (#1030).
+    const applied = session.apply("p1", {
+      intentId: "m-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "mulligan", seat: "p1", cardIds: [] },
+    });
+    expect(applied.ok).toBe(true);
+    const viewer = "p1";
     const waitingController = remoteController(session, viewer);
     const views = spyViews(waitingController);
     renderNotice(waitingController, viewer, "Bia", <LifecycleWaitingNotice />);
@@ -518,8 +532,8 @@ describe("lifecycle notices", () => {
     expect(notice?.textContent).toContain("Bia");
     expect(views.every((seat) => seat === viewer)).toBe(true);
 
-    const actingController = remoteController(session, deciding);
-    renderNotice(actingController, deciding, "Bia", <LifecycleWaitingNotice />);
+    const actingController = remoteController(session, "p2");
+    renderNotice(actingController, "p2", "Bia", <LifecycleWaitingNotice />);
     expect(container.querySelector('[data-testid="online-lifecycle-waiting"]')).toBeNull();
   });
 

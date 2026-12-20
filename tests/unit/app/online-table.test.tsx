@@ -2,7 +2,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Seat } from "@/lib/sim/engine";
 import { SCENARIOS } from "@/lib/sim/client/scenarios";
 import { createRemoteMatchController } from "@/lib/sim/client";
 import {
@@ -53,8 +52,6 @@ class FakeConnection implements OnlineConnection {
     this.status = "closed";
   }
 }
-
-const other = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
 function scenarioSession(id: keyof typeof SCENARIOS): MatchSession {
   const scenario = SCENARIOS[id];
@@ -167,12 +164,11 @@ describe("OnlineRoomPanel", () => {
 });
 
 describe("MatchLifecycle online", () => {
-  it("waits for the remote mulligan without projecting the opponent's view", () => {
+  it("shows both prompts at once and waits for the remote mulligan after locking in (#1030)", () => {
     const session = scenarioSession("opening");
-    const state = session.state;
-    const deciding = state.turn.mulliganSeat;
-    expect(deciding).not.toBeNull();
-    const viewer = other(deciding!);
+    expect(session.state.turn.mulliganPending).toEqual({ p1: true, p2: true });
+    const viewer = "p1";
+    const remote = "p2";
     const snapshot = session.snapshotFor(viewer);
     const connection = new FakeConnection();
     const controller = createRemoteMatchController({
@@ -181,17 +177,124 @@ describe("MatchLifecycle online", () => {
       seat: viewer,
       initial: snapshot,
     });
-    expect(() => controller.getView(deciding!)).toThrow();
+    expect(() => controller.getView(remote)).toThrow();
     act(() =>
       root.render(
         <MatchProvider controller={controller}>
-          <MatchLifecycle seat={viewer} remoteSeat={deciding ?? undefined} />
+          <MatchLifecycle seat={viewer} remoteSeat={remote} />
+        </MatchProvider>,
+      ),
+    );
+    // The viewer sees its own prompt immediately; the opponent is never projected.
+    expect(container.querySelector('[data-testid="mulligan"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="remote-mulligan"]')).toBeNull();
+
+    // p1 locks in while p2 has not answered: p1's swap stays hidden and it waits.
+    const applied = session.apply(viewer, {
+      intentId: "m-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "mulligan", seat: viewer, cardIds: [] },
+    });
+    expect(applied.ok).toBe(true);
+    expect(session.state.turn.phase).toBe("mulligan");
+    expect(session.state.turn.mulliganPending).toEqual({ p1: false, p2: true });
+    const locked = session.snapshotFor(viewer);
+    const connection2 = new FakeConnection();
+    const controller2 = createRemoteMatchController({
+      connection: connection2,
+      roomCode: ROOM.code,
+      seat: viewer,
+      initial: locked,
+    });
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller2}>
+          <MatchLifecycle seat={viewer} remoteSeat={remote} />
         </MatchProvider>,
       ),
     );
     const waiting = container.querySelector('[data-testid="remote-mulligan"]');
-    expect(waiting?.textContent).toContain("Waiting for Opponent to choose their mulligan…");
+    expect(waiting?.textContent).toContain(
+      "Your mulligan is locked in. Waiting for Opponent to choose their mulligan…",
+    );
     expect(container.querySelector('[data-testid="mulligan"]')).toBeNull();
+  });
+
+  it("keeps the viewer's selection and prompt when the opponent locks in first (#1030)", () => {
+    const session = scenarioSession("opening");
+    const viewer = "p1";
+    const remote = "p2";
+    const connection = new FakeConnection();
+    const controller = createRemoteMatchController({
+      connection,
+      roomCode: ROOM.code,
+      seat: viewer,
+      initial: session.snapshotFor(viewer),
+    });
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller}>
+          <MatchLifecycle seat={viewer} remoteSeat={remote} />
+        </MatchProvider>,
+      ),
+    );
+    const cards = () => [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="mulligan"] button[data-card-id]',
+      ),
+    ];
+    expect(cards().length).toBeGreaterThan(0);
+    act(() => cards()[0]!.click());
+    expect(cards()[0]!.getAttribute("aria-pressed")).toBe("true");
+
+    // The opponent locks in first: the server only moves the public pending flag.
+    const applied = session.apply(remote, {
+      intentId: "p2-m-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "mulligan", seat: remote, cardIds: [] },
+    });
+    expect(applied.ok).toBe(true);
+    const next = session.snapshotFor(viewer);
+    const entry = next.log.at(-1)!;
+    act(() =>
+      controller.applyServerMessage({
+        type: "state",
+        v: PROTOCOL_VERSION,
+        matchId: next.matchId,
+        seq: next.seq,
+        view: next.view,
+        legal: next.legal,
+        defsAdded: {},
+        entry,
+        clocks: next.clocks,
+        presence: next.presence,
+        rematch: next.rematch,
+      }),
+    );
+    // p1 keeps its own prompt and the in-progress selection; nothing was reset.
+    expect(container.querySelector('[data-testid="mulligan"]')).not.toBeNull();
+    expect(container.textContent).toContain("Your mulligan");
+    expect(container.querySelector('[data-testid="remote-mulligan"]')).toBeNull();
+    expect(cards()[0]!.getAttribute("aria-pressed")).toBe("true");
+
+    // The seat that locked in sees the waiting panel instead of the prompt.
+    const p2Controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: remote,
+      initial: session.snapshotFor(remote),
+    });
+    act(() =>
+      root.render(
+        <MatchProvider controller={p2Controller}>
+          <MatchLifecycle seat={remote} remoteSeat={viewer} />
+        </MatchProvider>,
+      ),
+    );
+    expect(container.querySelector('[data-testid="mulligan"]')).toBeNull();
+    expect(container.querySelector('[data-testid="remote-mulligan"]')?.textContent).toContain(
+      "Your mulligan is locked in. Waiting for Opponent to choose their mulligan…",
+    );
   });
 
   it("shows online result actions with rematch votes and leave room", () => {

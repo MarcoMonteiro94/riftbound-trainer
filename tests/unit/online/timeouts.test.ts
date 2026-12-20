@@ -106,29 +106,28 @@ describe("chooseTimeoutIntent", () => {
       DECK_DEFS,
     ).state;
     expect(state.turn.phase).toBe("mulligan");
-    const mulliganSeat = state.turn.mulliganSeat!;
-    expect(chooseTimeoutIntent(state, mulliganSeat, DECK_DEFS)).toEqual({
+    // #1030: both seats are pending at the same time and each times out on its own.
+    expect(state.turn.mulliganPending).toEqual({ p1: true, p2: true });
+    expect(chooseTimeoutIntent(state, "p1", DECK_DEFS)).toEqual({
       type: "mulligan",
-      seat: mulliganSeat,
+      seat: "p1",
       cardIds: [],
     });
-    expect(chooseTimeoutIntent(state, otherSeat(mulliganSeat), DECK_DEFS)).toBeNull();
-    state = applyIntent(
-      state,
-      { type: "mulligan", seat: mulliganSeat, cardIds: [] },
-      DECK_DEFS,
-    ).state;
-    const secondSeat = otherSeat(mulliganSeat);
-    expect(chooseTimeoutIntent(state, secondSeat, DECK_DEFS)).toEqual({
+    expect(chooseTimeoutIntent(state, "p2", DECK_DEFS)).toEqual({
       type: "mulligan",
-      seat: secondSeat,
+      seat: "p2",
       cardIds: [],
     });
-    state = applyIntent(
-      state,
-      { type: "mulligan", seat: secondSeat, cardIds: [] },
-      DECK_DEFS,
-    ).state;
+    state = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DECK_DEFS).state;
+    expect(state.turn.phase).toBe("mulligan");
+    expect(state.turn.mulliganPending).toEqual({ p1: false, p2: true });
+    expect(chooseTimeoutIntent(state, "p1", DECK_DEFS)).toBeNull();
+    expect(chooseTimeoutIntent(state, "p2", DECK_DEFS)).toEqual({
+      type: "mulligan",
+      seat: "p2",
+      cardIds: [],
+    });
+    state = applyIntent(state, { type: "mulligan", seat: "p2", cardIds: [] }, DECK_DEFS).state;
     expect(state.turn.phase).toBe("ready");
     const firstPlayer = state.turn.firstPlayer!;
     expect(chooseTimeoutIntent(state, firstPlayer, DECK_DEFS)).toEqual({

@@ -449,6 +449,10 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         }
         break;
       }
+      case "mulliganChosen":
+        seat = event.seat;
+        text = `${who(event.seat)} locked in ${own(event.seat)} mulligan`;
+        break;
       case "mulligan":
         seat = event.seat;
         text =

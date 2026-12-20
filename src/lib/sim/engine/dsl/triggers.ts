@@ -171,6 +171,7 @@ export const UNTRIGGERABLE_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
   "playedCardEntered",
   "decisionRequested",
   "decided",
+  "mulliganChosen",
 ]);
 
 /** Events whose objects leave the board: their sources look back (383.2.c.3). */

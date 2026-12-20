@@ -26,6 +26,7 @@ const GAME_EVENT_KINDS = [
   "attached",
   "abilityActivated",
   "cardsDrawn",
+  "mulliganChosen",
   "mulligan",
   "battlefieldChosen",
   "battlefieldsRevealed",

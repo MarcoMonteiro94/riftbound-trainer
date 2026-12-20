@@ -114,6 +114,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     item: chainItemId("i2"),
   },
   cardsDrawn: { kind: "cardsDrawn", seat: "p2", cards: [id("c902")] },
+  mulliganChosen: { kind: "mulliganChosen", seat: "p1" },
   mulligan: { kind: "mulligan", seat: "p1", count: 2 },
   battlefieldChosen: { kind: "battlefieldChosen", seat: "p1" },
   battlefieldsRevealed: { kind: "battlefieldsRevealed", battlefields: [] },
@@ -376,6 +377,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   attached: "You attached a card to a card",
   abilityActivated: "You used an ability of a card",
   cardsDrawn: "Opponent drew 1 card",
+  mulliganChosen: "You locked in your mulligan",
   mulligan: "You mulliganed 2 cards",
   battlefieldChosen: "You chose a battlefield",
   battlefieldsRevealed: "Battlefields revealed",
@@ -527,6 +529,12 @@ describe("formatEvents in English (#150)", () => {
     );
     expect(one({ kind: "mulligan", seat: "p2", count: 0 }).text).toBe(
       "Opponent kept their opening hand",
+    );
+    expect(one({ kind: "mulliganChosen", seat: "p2" }, "p2").text).toBe(
+      "You locked in your mulligan",
+    );
+    expect(one({ kind: "mulliganChosen", seat: "p2" }).text).toBe(
+      "Opponent locked in their mulligan",
     );
   });
 

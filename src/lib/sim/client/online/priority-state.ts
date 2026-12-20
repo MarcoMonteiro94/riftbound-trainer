@@ -242,7 +242,11 @@ export function deriveLifecycleWaiting(view: GameState, seat: Seat): LifecycleWa
   if (view.turn.phase === "turnOrder" && setup?.coinWinner === other) {
     return { seat: other, reason: "turnOrder" };
   }
-  if (view.turn.phase === "mulligan" && view.turn.mulliganSeat === other) {
+  if (
+    view.turn.phase === "mulligan" &&
+    view.turn.mulliganPending[seat] === false &&
+    view.turn.mulliganPending[other] === true
+  ) {
     return { seat: other, reason: "mulligan" };
   }
   if (view.turn.phase === "ready" && view.turn.firstPlayer === other) {

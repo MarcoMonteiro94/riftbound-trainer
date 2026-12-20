@@ -50,12 +50,18 @@ export interface MatchResult {
 
 /**
  * The seat expected to act now: the one with a legal intent besides
- * `concede`. The engine gives exactly one such seat in a running match.
+ * `concede`. The engine gives one such seat in a running match, or both in the
+ * simultaneous setup steps (battlefield pick, #1030 mulligan), where p1 goes
+ * first deterministically.
  */
 function actingSeat(state: GameState, legal: Record<Seat, IntentInput[]>): Seat {
   const acting = SEATS.filter((seat) => legal[seat].some((intent) => intent.type !== "concede"));
-  // Escolha de battlefield (interactive setup): os dois assentos agem; p1 escolhe antes.
-  if (acting.length === 2 && state.turn.phase === "battlefield") return acting[0]!;
+  if (
+    acting.length === 2 &&
+    (state.turn.phase === "battlefield" || state.turn.phase === "mulligan")
+  ) {
+    return acting[0]!;
+  }
   if (acting.length !== 1) {
     throw new Error(`playMatch: expected one seat to act, got [${acting.join(", ")}]`);
   }

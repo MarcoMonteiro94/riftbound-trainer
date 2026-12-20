@@ -242,8 +242,9 @@ describe("action timers extension (I6a)", () => {
       if (current.phase === "main") break;
       const beforeSeq = current.seq;
       await f.timers.advance(TIMEOUT, () => f.manager.drain());
-      expect(latest(f.p1)!.seq).toBe(beforeSeq + 1);
-      expect(latest(f.p2)!.seq).toBe(beforeSeq + 1);
+      // #1030: both pending mulligans may time out in the same tick (seq + 2).
+      expect(latest(f.p1)!.seq).toBeGreaterThan(beforeSeq);
+      expect(latest(f.p2)!.seq).toBe(latest(f.p1)!.seq);
     }
     const current = latest(f.p1)!;
     expect(current.phase).toBe("main");
@@ -360,6 +361,51 @@ describe("action timers extension (I6a)", () => {
       },
       disconnectDeadlineAt: {},
     });
+  });
+
+  it("keeps each pending mulligan seat's own deadline independent (#1030)", async () => {
+    const f = await fixture();
+    await startMatch(f);
+    const bf1 = latest(f.p1)!.legal.find((intent) => intent.type === "chooseBattlefield")!;
+    await sendIntent(f, f.p1, latest(f.p1)!, bf1, "bf-p1");
+    const bf2 = latest(f.p2)!.legal.find((intent) => intent.type === "chooseBattlefield")!;
+    await sendIntent(f, f.p2, latest(f.p2)!, bf2, "bf-p2");
+    const coin = latest(f.p1)!.legal.some((intent) => intent.type === "chooseTurnOrder")
+      ? f.p1
+      : f.p2;
+    const order = latest(coin)!.legal.find((intent) => intent.type === "chooseTurnOrder")!;
+    await sendIntent(f, coin, latest(coin)!, order, "order");
+    const mulligan = latest(f.p1)!;
+    expect(mulligan.phase).toBe("mulligan");
+    const deadline = f.timers.now + TIMEOUT;
+    expect(mulligan.clocks).toEqual({
+      actionDeadlineAt: { p1: deadline, p2: deadline },
+      disconnectDeadlineAt: {},
+    });
+
+    // Halfway through, p1 locks in; p2's deadline stays the original one.
+    await f.timers.advance(TIMEOUT / 2, () => f.manager.drain());
+    const p1Keep = latest(f.p1)!.legal.find(
+      (intent) => intent.type === "mulligan" && intent.cardIds.length === 0,
+    )!;
+    await sendIntent(f, f.p1, latest(f.p1)!, p1Keep, "p1-keep");
+    const afterP1 = latest(f.p1)!;
+    expect(afterP1.phase).toBe("mulligan");
+    expect(afterP1.clocks).toEqual({
+      actionDeadlineAt: { p2: deadline },
+      disconnectDeadlineAt: {},
+    });
+    expect(afterP1.legal.some((intent) => intent.type === "mulligan")).toBe(false);
+
+    // p2 times out on its own deadline (empty mulligan), resolving both atomically.
+    await f.timers.advance(TIMEOUT / 2, () => f.manager.drain());
+    const ready = latest(f.p1)!;
+    expect(ready.phase).toBe("ready");
+    expect(latest(f.p2)!.phase).toBe("ready");
+    const log = activeRoom(f).session!.reconstructIntents();
+    expect(log.at(-1)).toMatchObject({ type: "mulligan", seat: "p2", cardIds: [] });
+    expect(log.some((intent) => intent.type === "concede")).toBe(false);
+    expect(ready.seq).toBe(mulligan.seq + 2);
   });
 
   it("does not arm deadlines for attribute-less lobby or finished snapshots", async () => {

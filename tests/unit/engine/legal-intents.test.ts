@@ -37,29 +37,32 @@ function expectAllAccepted(
 }
 
 describe("legalIntents in setup", () => {
-  it("offers the mulligan seat every subset of 0 to 2 hand cards, and concede", () => {
+  it("offers both seats every subset of 0 to 2 hand cards, and concede (#1030)", () => {
     const state = createGame(duelConfig(1), DEFS);
-    const seat = state.turn.mulliganSeat!;
-    const intents = expectAllAccepted(state, seat);
-    const mulligans = intents.filter((i) => i.type === "mulligan");
-    // 4 cards in hand: 1 + 4 + 6 subsets.
-    expect(mulligans).toHaveLength(11);
-    expect(mulligans[0]).toEqual({ type: "mulligan", seat, cardIds: [] });
-    expect(types(intents)).toEqual(["mulligan", "concede"]);
+    expect(state.turn.mulliganPending).toEqual({ p1: true, p2: true });
+    for (const seat of ["p1", "p2"] as const) {
+      const intents = expectAllAccepted(state, seat);
+      const mulligans = intents.filter((i) => i.type === "mulligan");
+      // 4 cards in hand: 1 + 4 + 6 subsets.
+      expect(mulligans).toHaveLength(11);
+      expect(mulligans[0]).toEqual({ type: "mulligan", seat, cardIds: [] });
+      expect(types(intents)).toEqual(["mulligan", "concede"]);
+    }
   });
 
-  it("offers the other seat only concede while it is not their mulligan", () => {
+  it("offers the seat that already chose only concede while the other is still pending", () => {
     const state = createGame(duelConfig(1), DEFS);
-    const other = state.turn.mulliganSeat === "p1" ? "p2" : "p1";
-    expect(expectAllAccepted(state, other)).toEqual([{ type: "concede", seat: other }]);
+    const next = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DEFS).state;
+    expect(next.turn.phase).toBe("mulligan");
+    expect(next.turn.mulliganPending).toEqual({ p1: false, p2: true });
+    expect(expectAllAccepted(next, "p1")).toEqual([{ type: "concede", seat: "p1" }]);
+    expect(types(expectAllAccepted(next, "p2"))).toEqual(["mulligan", "concede"]);
   });
 
   it("offers startGame to the First Player once both mulligans are done", () => {
     let state = createGame(duelConfig(1), DEFS);
-    for (let i = 0; i < 2; i++) {
-      const seat = state.turn.mulliganSeat!;
-      state = applyIntent(state, { type: "mulligan", seat, cardIds: [] }, DEFS).state;
-    }
+    state = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DEFS).state;
+    state = applyIntent(state, { type: "mulligan", seat: "p2", cardIds: [] }, DEFS).state;
     const first = state.turn.firstPlayer;
     expect(expectAllAccepted(state, first)).toEqual([
       { type: "startGame", seat: first },
