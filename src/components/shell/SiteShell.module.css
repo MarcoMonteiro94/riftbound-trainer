@@ -390,6 +390,10 @@
 .content {
   flex: 1 1 auto;
   min-width: 0;
+  /* Reserve the viewport height (#1035): the footer stays below the fold while
+     streamed page content arrives, so it is never pushed offscreen after paint. */
+  min-height: calc(100dvh - var(--topbar-height));
+  box-sizing: border-box;
 }
 
 /* #928: an online match table owns the viewport like /practice. While it is on
@@ -407,6 +411,7 @@
 
 .shell:has([data-testid="match-table"]) .content {
   padding: 0;
+  min-height: 0;
 }
 
 /* ---------- footer ---------- */

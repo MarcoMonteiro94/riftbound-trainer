@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
+import { OnlineRoomSkeleton } from "@/components/states/Skeletons";
 import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
 import {
   PROTOCOL_VERSION,
@@ -309,11 +310,9 @@ export function OnlineRoom({
   }
 
   return (
-    <main className={styles.message} data-testid="online-room-loading">
-      <h1 className={styles.heading}>Joining room {code}…</h1>
-      <p className={styles.status} role="status">
-        {status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
-      </p>
-    </main>
+    <OnlineRoomSkeleton
+      code={code}
+      connectionLabel={status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
+    />
   );
 }

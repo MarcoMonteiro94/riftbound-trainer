@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
+import { OnlineWatchSkeleton } from "@/components/states/Skeletons";
 import type { RoomView } from "@/lib/sim/online";
 import {
   connectOnline,
@@ -59,12 +60,10 @@ export function OnlineWatchView({
       );
     }
     return (
-      <main className={styles.message} data-testid="online-watch-loading">
-        <h1 className={styles.heading}>Joining room {code}…</h1>
-        <p className={styles.status} role="status">
-          {connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}
-        </p>
-      </main>
+      <OnlineWatchSkeleton
+        code={code}
+        connectionLabel={connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}
+      />
     );
   }
   if (controller !== null) {
