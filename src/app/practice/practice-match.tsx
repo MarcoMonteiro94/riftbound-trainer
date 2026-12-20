@@ -76,13 +76,20 @@ const isHydratedOnClient = () => true;
 const isHydratedOnServer = () => false;
 
 /**
- * `/practice` is query-driven on the client: render the skeleton during SSR and
- * hydration and only read the query after mount, so the cached offline shell
- * (no query) and a streamed query response hydrate identically (#997, #1026).
+ * Offline the cached `/practice` HTML has no query string, while the browser
+ * URL may carry `?seed=...`: during offline hydration render the skeleton (the
+ * cached no-query markup) and only read the query after mount (#997, #1026).
+ * If the service worker served a query response streamed with the match table
+ * instead, hydrate that markup so the client tree matches the server.
  */
 export function PracticeMatch(props: SavedDeckProps) {
   const hydrated = useSyncExternalStore(subscribeHydration, isHydratedOnClient, isHydratedOnServer);
-  if (!hydrated) return <PracticeSkeleton />;
+  const offlineClient = typeof window !== "undefined" && navigator.onLine === false;
+  if (offlineClient && !hydrated) {
+    const streamedMatch =
+      typeof document !== "undefined" && document.querySelector('[data-testid="match-table"]');
+    if (streamedMatch === null) return <PracticeSkeleton />;
+  }
   return <PracticeMatchClient {...props} />;
 }
 
