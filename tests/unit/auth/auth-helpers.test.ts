@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { ACCOUNTS_UNAVAILABLE_MESSAGE, authErrorMessage } from "@/lib/auth/errors";
 import { safeNextPath } from "@/lib/auth/redirect";

@@ -55,12 +55,8 @@
           "name": "deck_cards_deck_id_decks_id_fk",
           "tableFrom": "deck_cards",
           "tableTo": "decks",
-          "columnsFrom": [
-            "deck_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deck_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -68,11 +64,7 @@
       "compositePrimaryKeys": {
         "deck_cards_deck_id_slot_card_name_pk": {
           "name": "deck_cards_deck_id_slot_card_name_pk",
-          "columns": [
-            "deck_id",
-            "slot",
-            "card_name"
-          ]
+          "columns": ["deck_id", "slot", "card_name"]
         }
       },
       "uniqueConstraints": {},
@@ -300,12 +292,8 @@
           "name": "online_matches_room_id_online_rooms_id_fk",
           "tableFrom": "online_matches",
           "tableTo": "online_rooms",
-          "columnsFrom": [
-            "room_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["room_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -425,9 +413,7 @@
         "online_rooms_code_unique": {
           "name": "online_rooms_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -749,10 +735,7 @@
       "compositePrimaryKeys": {
         "ranked_profiles_account_id_season_pk": {
           "name": "ranked_profiles_account_id_season_pk",
-          "columns": [
-            "account_id",
-            "season"
-          ]
+          "columns": ["account_id", "season"]
         }
       },
       "uniqueConstraints": {},
