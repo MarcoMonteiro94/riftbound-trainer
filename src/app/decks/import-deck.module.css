@@ -103,10 +103,11 @@
   padding: 0 var(--space-3);
 }
 
-/* On phones a shorter paste box keeps the preview (status, Save) in the first screens. */
-@media (max-width: 719px) {
+/* On phones (and short landscape screens) a shorter paste box keeps the save bar,
+   counters and legality status in the first screen. */
+@media (max-width: 719px), (max-height: 500px) {
   .textarea {
-    height: 10rem;
+    height: 7rem;
     min-height: 0;
   }
 }
@@ -207,15 +208,34 @@
   color: var(--color-text-muted);
 }
 
+/* Save bar sits before the list and preview (#1040): Name and Save are in the first
+   viewport on phone and desktop, and a long Cards read preview never pushes them away. */
 .save {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.saveRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.saveRow .field {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .primary {
+  flex: none;
+  min-width: 7rem;
   min-height: var(--touch-min);
   box-sizing: border-box;
   padding: 0 var(--space-3);
@@ -253,6 +273,18 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+/* Keeps the save bar's height steady while the hint changes or clears. */
+.hintSlot {
+  min-height: var(--leading-small);
 }
 
 /* Feedback line under the Save button: keeps one line of height so a message never shifts the page. */

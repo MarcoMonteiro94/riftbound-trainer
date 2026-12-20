@@ -73,6 +73,39 @@ describe("ImportDeck", () => {
     expect(button("Save deck").getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("puts the deck name and Save action before the list box and preview (#1040)", () => {
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    const name = host.querySelector('input[placeholder="Name your deck"]') as HTMLInputElement;
+    const save = button("Save deck");
+    const textarea = byId("import-text");
+    const preview = byId("import-preview");
+    const follows = (before: Node, after: Node) =>
+      Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(name, textarea)).toBe(true);
+    expect(follows(save, textarea)).toBe(true);
+    expect(follows(name, preview)).toBe(true);
+    expect(preview.contains(name)).toBe(false);
+    expect(preview.contains(save)).toBe(false);
+    const back = [...host.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/decks");
+    expect(back).toBeTruthy();
+    expect(follows(back!, textarea)).toBe(true);
+    expect(byId("import-save").contains(name)).toBe(true);
+    expect(byId("import-save").contains(save)).toBe(true);
+  });
+
+  it("keeps the name hint next to the action until the list is ready and named", () => {
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    const name = host.querySelector('input[placeholder="Name your deck"]') as HTMLInputElement;
+    expect(byId("import-save-hint").textContent).toBe("Paste a list to import it.");
+    expect(name.getAttribute("aria-describedby")).toBe("import-save-hint");
+    paste(formatDeckText(annie));
+    expect(byId("import-save-hint").textContent).toBe("Name the deck to save.");
+    expect(button("Save deck").getAttribute("aria-disabled")).toBe("true");
+    nameDeck("Mine");
+    expect(byId("import-save-hint")).toBeNull();
+    expect(button("Save deck").getAttribute("aria-disabled")).toBe("false");
+  });
+
   it("shows a legal preview for a starter list", () => {
     render(<ImportDeck catalog={getCardCatalog()} />);
     paste(formatDeckText(annie));
