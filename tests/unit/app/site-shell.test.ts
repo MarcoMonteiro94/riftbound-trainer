@@ -56,9 +56,16 @@ describe("shell navigation", () => {
     expect(hidesSiteShell("/login")).toBe(true);
     expect(hidesSiteShell("/dev/table")).toBe(true);
     expect(hidesSiteShell("/")).toBe(false);
+    expect(hidesSiteShell("/", true)).toBe(false);
     expect(hidesSiteShell("/play")).toBe(false);
     expect(hidesSiteShell("/cards")).toBe(false);
     expect(hidesSiteShell("/decks/abc")).toBe(false);
+  });
+
+  it("leaves guests on the public landing without the workspace shell (#1043)", () => {
+    expect(hidesSiteShell("/", false)).toBe(true);
+    expect(hidesSiteShell("/play", false)).toBe(false);
+    expect(hidesSiteShell("/login", false)).toBe(true);
   });
 
   it("keeps the global shell off online rooms and spectator watches but on the hub", () => {

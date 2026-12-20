@@ -10,11 +10,13 @@ test("public allowlist is reachable without a session and its CTAs point to logi
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByTestId("landing")).toBeVisible();
-  await expect(page.getByTestId("landing-primary-cta")).toHaveAttribute(
+  await expect(page.getByTestId("public-landing")).toBeVisible();
+  await expect(page.getByTestId("public-landing-sign-in-cta")).toHaveAttribute("href", "/login");
+  await expect(page.getByTestId("public-landing-create-cta")).toHaveAttribute(
     "href",
-    "/login?next=%2Fonline",
+    "/login?mode=create",
   );
+  await expect(page.getByTestId("public-landing-google-cta")).toBeVisible();
   await page.goto("/login");
   await expect(page.getByTestId("login-screen")).toBeVisible();
   await expect(page.getByTestId("login-guest")).toHaveCount(0);
