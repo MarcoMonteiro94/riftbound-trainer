@@ -46,6 +46,7 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
   const [joinName, setJoinName] = useState("");
   const [code, setCode] = useState("");
   const [seedText, setSeedText] = useState(seedParam ?? "");
+  const [practice, setPractice] = useState(false);
   const [busy, setBusy] = useState<"create" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
@@ -83,6 +84,7 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
         action: "create",
         ...(trimmed === "" ? {} : { name: trimmed }),
         ...(parsedSeed.seed === undefined ? {} : { seed: parsedSeed.seed }),
+        ...(practice ? { practice: true } : {}),
       }),
       handlers: {
         onStatus(status) {
@@ -190,6 +192,22 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
                 aria-invalid={seedError !== null || undefined}
                 onChange={(event) => setSeedText(event.target.value.replace(/[^0-9]/g, ""))}
               />
+            </label>
+            <label className={styles.checkField}>
+              <input
+                type="checkbox"
+                className={styles.checkbox}
+                data-testid="online-practice"
+                name="practice"
+                checked={practice}
+                onChange={(event) => setPractice(event.target.checked)}
+              />
+              <span>
+                <span className={styles.checkLabel}>Practice room (Undo)</span>
+                <span className={styles.checkHint}>
+                  Both seats can undo and redo moves. Standard rooms play without Undo.
+                </span>
+              </span>
             </label>
             <button
               type="submit"

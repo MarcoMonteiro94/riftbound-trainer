@@ -47,6 +47,8 @@ const SNAPSHOT: MatchSnapshot = {
     spectators: 2,
   },
   rematch: { status: "idle", votes: [] },
+  practice: false,
+  history: { canUndo: false, canRedo: false, position: 0, total: 0 },
 };
 
 const ROOM: RoomView = {
@@ -66,6 +68,7 @@ const ROOM: RoomView = {
   rematch: { status: "idle", votes: [] },
   spectatorCount: 0,
   canSpectate: true,
+  practice: false,
 };
 
 const CLIENT_MESSAGES: readonly ClientMessage[] = [
@@ -76,6 +79,7 @@ const CLIENT_MESSAGES: readonly ClientMessage[] = [
     name: "Ada",
     deck: { kind: "starter", id: "annie" },
     seed: 7,
+    practice: true,
   },
   { type: "hello", v: 1, action: "join", roomCode: "ABCD2345" },
   { type: "hello", v: 1, action: "resume", roomCode: "ABCD2345", token: "token-1" },
@@ -90,6 +94,8 @@ const CLIENT_MESSAGES: readonly ClientMessage[] = [
     expectedSeq: 3,
     intent: { type: "concede", seat: "p1" },
   },
+  { type: "undo", v: 1, intentId: "undo-1", expectedSeq: 3 },
+  { type: "redo", v: 1, intentId: "redo-1", expectedSeq: 4 },
   { type: "rematch", v: 1 },
   { type: "leave", v: 1 },
   {
@@ -133,7 +139,9 @@ const SERVER_MESSAGES: readonly ServerMessage[] = [
     clocks: SNAPSHOT.clocks,
     presence: SNAPSHOT.presence,
     rematch: SNAPSHOT.rematch,
+    history: SNAPSHOT.history,
   },
+  { type: "stateSync", v: 1, snapshot: SNAPSHOT },
   {
     type: "rejected",
     v: 1,

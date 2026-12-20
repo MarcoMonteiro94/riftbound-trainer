@@ -90,6 +90,7 @@ const ROOM: RoomView = {
   rematch: REMATCH,
   spectatorCount: 0,
   canSpectate: false,
+  practice: false,
 };
 
 function sessionSnapshot(session: MatchSession, seat: Seat) {

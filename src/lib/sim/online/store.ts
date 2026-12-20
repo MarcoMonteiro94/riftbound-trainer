@@ -25,6 +25,8 @@ export interface RoomRecord {
   readonly code: string;
   readonly hostSeat: Seat;
   readonly seats: Partial<Record<Seat, { readonly name: string; readonly tokenHash: string }>>;
+  /** Practice room: both seats may Undo/Redo moves from the shared history. */
+  readonly practice: boolean;
   readonly currentMatchId: string | null;
   readonly rematchVotes: readonly Seat[];
   readonly createdAt: number;
@@ -40,6 +42,8 @@ export interface MatchRecord {
   readonly deckLists: Readonly<Record<Seat, DeckList>>;
   readonly defsHash: string;
   readonly intents: readonly Intent[];
+  /** Undone future intents still available for Redo (practice rooms). */
+  readonly undoneIntents: readonly Intent[];
   readonly seq: number;
   readonly status: "playing" | "finished";
   readonly result: { readonly winner: Seat; readonly reason: GameEndReason } | null;
@@ -56,13 +60,20 @@ export interface MatchProgress {
 
 export type NewMatchRecord = Omit<
   MatchRecord,
-  "seq" | "intents" | "status" | "result" | "finalHash" | "updatedAt"
+  "seq" | "intents" | "undoneIntents" | "status" | "result" | "finalHash" | "updatedAt"
 >;
 
 export type NewRoomRecord = Omit<
   RoomRecord,
-  "id" | "currentMatchId" | "rematchVotes" | "createdAt" | "updatedAt" | "expiresAt"
->;
+  "id" | "practice" | "currentMatchId" | "rematchVotes" | "createdAt" | "updatedAt" | "expiresAt"
+> & { readonly practice?: boolean };
+
+/** Progress of a history move (Undo/Redo): replaces the applied log and redo stack. */
+export interface HistoryProgress extends MatchProgress {
+  readonly seq: number;
+  readonly intents: readonly Intent[];
+  readonly undoneIntents: readonly Intent[];
+}
 
 export interface OnlineStore {
   createRoom(room: NewRoomRecord): Promise<RoomRecord>;
@@ -77,6 +88,8 @@ export interface OnlineStore {
     intent: Intent,
     progress: MatchProgress & { readonly seq: number },
   ): Promise<boolean>;
+  /** Replace the applied log and redo stack (Undo/Redo), guarded by `seq`. */
+  replaceHistory(matchId: string, expectedSeq: number, progress: HistoryProgress): Promise<boolean>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
   close?(): Promise<void>;
@@ -128,6 +141,7 @@ export class MemoryOnlineStore implements OnlineStore {
     const record: RoomRecord = {
       ...room,
       id: this.newId(),
+      practice: room.practice ?? false,
       currentMatchId: null,
       rematchVotes: [],
       createdAt: now,
@@ -175,6 +189,7 @@ export class MemoryOnlineStore implements OnlineStore {
       ...match,
       seq: 0,
       intents: [],
+      undoneIntents: [],
       status: "playing",
       result: null,
       finalHash: null,
@@ -199,6 +214,27 @@ export class MemoryOnlineStore implements OnlineStore {
     this.matches.set(matchId, {
       ...match,
       intents: [...match.intents, intent],
+      undoneIntents: [],
+      seq: progress.seq,
+      status: progress.status,
+      result: progress.result,
+      finalHash: progress.finalHash,
+      updatedAt: this.now(),
+    });
+    return true;
+  }
+
+  async replaceHistory(
+    matchId: string,
+    expectedSeq: number,
+    progress: HistoryProgress,
+  ): Promise<boolean> {
+    const match = this.matches.get(matchId);
+    if (match === undefined || match.seq !== expectedSeq) return false;
+    this.matches.set(matchId, {
+      ...match,
+      intents: [...progress.intents],
+      undoneIntents: [...progress.undoneIntents],
       seq: progress.seq,
       status: progress.status,
       result: progress.result,

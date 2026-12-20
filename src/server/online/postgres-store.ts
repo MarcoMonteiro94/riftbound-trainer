@@ -16,6 +16,7 @@ import {
   deleteExpiredRooms,
   findRoomByCode,
   getMatch,
+  replaceHistory,
   setFinalHash,
   updateMatchStatus,
   updateRoom,
@@ -26,6 +27,7 @@ import type { Intent } from "@/lib/sim/engine";
 import {
   DEFAULT_ROOM_TTL_MS,
   MemoryOnlineStore,
+  type HistoryProgress,
   type MatchProgress,
   type MatchRecord,
   type NewMatchRecord,
@@ -121,6 +123,16 @@ export class PostgresOnlineStore implements OnlineStore {
   ): Promise<boolean> {
     return this.run("appendIntent", () =>
       appendIntent(this.db, matchId, expectedSeq, intent, progress, this.now()),
+    );
+  }
+
+  replaceHistory(
+    matchId: string,
+    expectedSeq: number,
+    progress: HistoryProgress,
+  ): Promise<boolean> {
+    return this.run("replaceHistory", () =>
+      replaceHistory(this.db, matchId, expectedSeq, progress, this.now()),
     );
   }
 

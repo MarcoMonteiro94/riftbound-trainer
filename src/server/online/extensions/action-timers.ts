@@ -66,7 +66,7 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
           if (current === undefined) return;
           const session = room.session;
           if (room.status !== "playing" || session === null) return;
-          if (session.matchId !== matchId || session.state.seq !== seq) return;
+          if (session.matchId !== matchId || session.seq !== seq) return;
           if (room.conns[seat] === undefined) return;
           if (current.deadlines[seat] !== deadline) return;
           delete current.timers[seat];
@@ -107,7 +107,7 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
       return emptyClocks();
     }
     const matchId = session.matchId;
-    const seq = session.state.seq;
+    const seq = session.seq;
     if (state.matchId !== matchId || state.seq !== seq) {
       clearTimers(state);
       state.matchId = matchId;
@@ -143,6 +143,9 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
       sync(room);
     },
     onStateCommitted(room) {
+      sync(room);
+    },
+    onStateSynced(room) {
       sync(room);
     },
     onSeatConnected(room) {

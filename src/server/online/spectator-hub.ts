@@ -209,7 +209,7 @@ export class SpectatorHub {
         type: "state",
         v: PROTOCOL_VERSION,
         matchId: session.matchId,
-        seq: session.state.seq,
+        seq: session.seq,
         view,
         legal: [],
         defsAdded: addedDefs(defs, previous),
@@ -217,7 +217,19 @@ export class SpectatorHub {
         clocks,
         presence,
         rematch,
+        history: session.historyView(),
       });
+    }
+  }
+
+  broadcastStateSync(rt: RoomRuntime, room: ActiveRoom, session: MatchSession): void {
+    const map = this.rooms.get(room);
+    if (map === undefined || map.size === 0) return;
+    const snapshot = this.snapshotFor(rt, room, session);
+    const message: ServerMessage = { type: "stateSync", v: PROTOCOL_VERSION, snapshot };
+    for (const connection of [...map.keys()]) {
+      map.set(connection, snapshot.defs);
+      rt.send(connection, message);
     }
   }
 
@@ -235,6 +247,7 @@ export class SpectatorHub {
       clocks: rt.clocks(room),
       presence: rt.presenceFor(room),
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
+      practice: room.record.practice === true,
     });
   }
 }

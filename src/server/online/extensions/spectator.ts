@@ -20,6 +20,8 @@ const READ_ONLY_MESSAGES: ReadonlySet<MessageType> = new Set<MessageType>([
   "rematch",
   "leave",
   "queue",
+  "undo",
+  "redo",
 ]);
 
 export function createSpectatorExtension(rt: RoomRuntime): RoomExtension {
@@ -56,6 +58,9 @@ export function createSpectatorExtension(rt: RoomRuntime): RoomExtension {
     },
     onStateCommitted(room, info) {
       hub.broadcastState(rt, room, info.session);
+    },
+    onStateSynced(room, session) {
+      hub.broadcastStateSync(rt, room, session);
     },
     onConnectionClosed(connection) {
       const room = hub.remove(connection);

@@ -9,6 +9,7 @@ import {
   hashValue,
   type CardDefinitionMap,
   type GameConfigInput,
+  type Intent,
   type IntentInput,
   type Seat,
 } from "@/lib/sim/engine";
@@ -16,6 +17,7 @@ import {
   MatchSession,
   PROTOCOL_VERSION,
   idleRematch,
+  type HistoryProgress,
   type MatchProgress,
   type RejectionCode,
   type RoomRecord,
@@ -42,6 +44,33 @@ export interface IntentEnvelopeInput {
   readonly intentId: string;
   readonly expectedSeq: number;
   readonly intent: IntentInput;
+}
+
+export interface HistoryEnvelopeInput {
+  readonly kind: "undo" | "redo";
+  readonly intentId: string;
+  readonly expectedSeq: number;
+}
+
+interface SavedSessionHistory {
+  readonly intents: readonly Intent[];
+  readonly undoneIntents: readonly Intent[];
+  readonly seq: number;
+}
+
+function restoreSession(session: MatchSession, saved: SavedSessionHistory): MatchSession {
+  return MatchSession.fromPersisted(
+    {
+      id: session.matchId,
+      config: session.config,
+      intents: saved.intents,
+      undoneIntents: saved.undoneIntents,
+      seq: saved.seq,
+      status: "playing",
+      finalHash: null,
+    },
+    session.defs,
+  );
 }
 
 export interface StartMatchOptions {
@@ -75,6 +104,7 @@ export function stateMessageFor(
     clocks: delta.clocks,
     presence: delta.presence,
     rematch: delta.rematch,
+    history: delta.history,
   };
 }
 
@@ -155,7 +185,12 @@ export async function applyIntentEnvelope(
     return { ok: false, code: "not_ready", message: "The match has not started", seq: 0 };
   }
 
-  const beforeSeq = session.state.seq;
+  const beforeSeq = session.seq;
+  const saved: SavedSessionHistory = {
+    intents: session.reconstructIntents(),
+    undoneIntents: session.undoneIntents(),
+    seq: session.seq,
+  };
   const result = session.apply(seat, {
     intentId: envelope.intentId,
     expectedSeq: envelope.expectedSeq,
@@ -187,13 +222,7 @@ export async function applyIntentEnvelope(
   }
   if (!stored) {
     // Write-through: roll the in-memory session back to the state before this intent.
-    if (room.session === session) {
-      const intents = session.reconstructIntents();
-      room.session = MatchSession.fromConfig(session.config, session.defs, undefined, {
-        initialIntents: intents.slice(0, -1),
-        matchId: session.matchId,
-      });
-    }
+    if (room.session === session) room.session = restoreSession(session, saved);
     return {
       ok: false,
       code: "storage_error",
@@ -220,5 +249,78 @@ export async function applyIntentEnvelope(
     intent: applied,
   });
   if (finished) rt.releaseRoomIfEmpty(room);
+  return { ok: true, seq: result.seq, duplicate: false };
+}
+
+/**
+ * Applies an Undo or Redo in a practice room (server-authoritative, shared
+ * history): validates the envelope, moves `MatchSession` deterministically,
+ * persists the new applied log + redo stack with the seq guard, and broadcasts
+ * a full `stateSync` snapshot (monotonic seq) to both seats and spectators.
+ */
+export async function applyHistoryEnvelope(
+  rt: RoomRuntime,
+  room: ActiveRoom,
+  envelope: HistoryEnvelopeInput,
+): Promise<ApplyIntentOutcome> {
+  const session = room.session;
+  if (session === null) {
+    return { ok: false, code: "not_ready", message: "The match has not started", seq: 0 };
+  }
+  if (room.record.practice !== true) {
+    return {
+      ok: false,
+      code: "not_allowed",
+      message: "Undo and Redo are only available in practice rooms",
+      seq: session.seq,
+    };
+  }
+  if (room.status !== "playing" || session.state.status.kind === "finished") {
+    return {
+      ok: false,
+      code: "not_allowed",
+      message: "Undo and Redo are only available while the match is playing",
+      seq: session.seq,
+    };
+  }
+  const saved: SavedSessionHistory = {
+    intents: session.reconstructIntents(),
+    undoneIntents: session.undoneIntents(),
+    seq: session.seq,
+  };
+  const result =
+    envelope.kind === "undo"
+      ? session.undo({ intentId: envelope.intentId, expectedSeq: envelope.expectedSeq })
+      : session.redo({ intentId: envelope.intentId, expectedSeq: envelope.expectedSeq });
+  if (!result.ok) {
+    return { ok: false, code: result.code, message: result.message, seq: result.seq };
+  }
+  if (result.duplicate) return { ok: true, seq: result.seq, duplicate: true };
+
+  const progress: HistoryProgress = {
+    seq: result.seq,
+    status: "playing",
+    result: null,
+    finalHash: null,
+    intents: session.reconstructIntents(),
+    undoneIntents: session.undoneIntents(),
+  };
+  let stored: boolean;
+  try {
+    stored = await rt.store.replaceHistory(session.matchId, envelope.expectedSeq, progress);
+  } catch (error) {
+    rt.onError(error);
+    stored = false;
+  }
+  if (!stored) {
+    if (room.session === session) room.session = restoreSession(session, saved);
+    return {
+      ok: false,
+      code: "storage_error",
+      message: "The match could not be saved",
+      seq: saved.seq,
+    };
+  }
+  await rt.broadcastStateSync(room);
   return { ok: true, seq: result.seq, duplicate: false };
 }

@@ -7,6 +7,7 @@
 import type { ClientMessage } from "@/lib/sim/online";
 import type { RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
+import { handleHistory } from "./history";
 import { handleIntent } from "./intents";
 import { handleLeave } from "./leave";
 import { handleCreate, handleDeck, handleJoinOrResume, handlePing, handleReady } from "./lifecycle";
@@ -45,6 +46,8 @@ export function createRoomHandlers(): RoomHandlers {
       deck: handleDeck,
       ready: handleReady,
       intent: handleIntent,
+      undo: handleHistory,
+      redo: handleHistory,
       ping: handlePing,
       rematch: handleRematch,
       leave: handleLeave,

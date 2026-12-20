@@ -215,6 +215,7 @@ describe("OnlineWatchView component", () => {
     rematch: { status: "idle", votes: [] },
     spectatorCount: 1,
     canSpectate: true,
+    practice: false,
   };
 
   it("shows 'Match not started yet' in lobby without board or action controls", () => {

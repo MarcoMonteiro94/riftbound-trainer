@@ -120,11 +120,19 @@ export function createSpectatorMatchController(
           clocks: message.clocks,
           presence: message.presence,
           rematch: message.rematch,
+          ...(message.history === undefined ? {} : { history: message.history }),
         };
         snapshot = next;
         defs = { ...next.defs };
         notify();
         onSnapshot?.(next);
+        return;
+      }
+      case "stateSync": {
+        const incoming = message.snapshot;
+        if (incoming.matchId !== snapshot.matchId) return;
+        if (incoming.seq <= snapshot.seq) return;
+        setSnapshot({ ...incoming, legal: [] });
         return;
       }
       case "presence": {

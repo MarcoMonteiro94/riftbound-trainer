@@ -89,6 +89,8 @@ function messageSeq(message: ServerMessage, state: SeqState): boolean {
       return acceptSnapshot(message.snapshot.matchId, message.snapshot.seq, state);
     case "state":
       return acceptSnapshot(message.matchId, message.seq, state);
+    case "stateSync":
+      return acceptSnapshot(message.snapshot.matchId, message.snapshot.seq, state);
     default:
       return true;
   }

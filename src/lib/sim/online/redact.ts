@@ -27,12 +27,20 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import type {
+  HistoryView,
   MatchClocks,
   MatchSnapshot,
   PresenceView,
   RematchView,
   WireLogEntry,
 } from "./protocol";
+
+export const EMPTY_HISTORY_VIEW: HistoryView = {
+  canUndo: false,
+  canRedo: false,
+  position: 0,
+  total: 0,
+};
 
 /**
  * The definitions the viewer knows: every visible card in its projected view,
@@ -215,6 +223,10 @@ export interface MatchSnapshotInputs {
   readonly clocks?: MatchClocks;
   readonly presence?: PresenceView;
   readonly rematch?: RematchView;
+  /** Monotonic wire seq (defaults to the engine state seq). */
+  readonly seq?: number;
+  readonly practice?: boolean;
+  readonly history?: HistoryView;
 }
 
 /** Builds one seat's `MatchSnapshot` from the server state and redacted pieces. */
@@ -222,7 +234,7 @@ export function buildMatchSnapshot(inputs: MatchSnapshotInputs): MatchSnapshot {
   const view = projectState(inputs.state, inputs.viewer);
   return {
     matchId: inputs.matchId,
-    seq: inputs.state.seq,
+    seq: inputs.seq ?? inputs.state.seq,
     view,
     defs: knownDefs(view, inputs.defs, seenFromLog(inputs.log)),
     legal: inputs.legal,
@@ -230,6 +242,8 @@ export function buildMatchSnapshot(inputs: MatchSnapshotInputs): MatchSnapshot {
     clocks: inputs.clocks ?? defaultClocks(),
     presence: inputs.presence ?? defaultPresence(),
     rematch: inputs.rematch ?? idleRematch(),
+    practice: inputs.practice ?? false,
+    history: inputs.history ?? EMPTY_HISTORY_VIEW,
   };
 }
 
@@ -259,6 +273,9 @@ export interface SpectatorSnapshotInputs {
   readonly clocks?: MatchClocks;
   readonly presence?: PresenceView;
   readonly rematch?: RematchView;
+  readonly seq?: number;
+  readonly practice?: boolean;
+  readonly history?: HistoryView;
 }
 
 /** Builds the read-only `MatchSnapshot` a spectator receives (`legal: []`, no `seen`). */
@@ -266,7 +283,7 @@ export function buildSpectatorSnapshot(inputs: SpectatorSnapshotInputs): MatchSn
   const view = projectSpectatorState(inputs.state);
   return {
     matchId: inputs.matchId,
-    seq: inputs.state.seq,
+    seq: inputs.seq ?? inputs.state.seq,
     view,
     defs: knownDefs(view, inputs.defs, {}),
     legal: [],
@@ -274,5 +291,7 @@ export function buildSpectatorSnapshot(inputs: SpectatorSnapshotInputs): MatchSn
     clocks: inputs.clocks ?? defaultClocks(),
     presence: inputs.presence ?? defaultPresence(),
     rematch: inputs.rematch ?? idleRematch(),
+    practice: inputs.practice ?? false,
+    history: inputs.history ?? EMPTY_HISTORY_VIEW,
   };
 }

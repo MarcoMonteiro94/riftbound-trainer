@@ -28,6 +28,8 @@ export interface RoomExtension {
   onMatchStarted?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
   onMatchFinished?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
   onStateCommitted?(room: ActiveRoom, info: StateCommittedInfo): void | Promise<void>;
+  /** Undo/Redo moved the shared history; resync timers and observer projections. */
+  onStateSynced?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
   onSeatConnected?(room: ActiveRoom, seat: Seat): void;
   onSeatDisconnected?(room: ActiveRoom, seat: Seat): void;
   onConnectionClosed?(connection: RoomConnection): void;

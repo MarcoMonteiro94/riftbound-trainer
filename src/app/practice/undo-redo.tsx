@@ -54,6 +54,9 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
   const toggleRef = useRef<HTMLButtonElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const who = viewer ?? controller.viewer;
+  // The remote online practice room only offers sequential Undo/Redo (no
+  // random-access step jump), so it hides the local timeline popover.
+  const showHistory = controller.online !== true;
   const timeline = useMemo(
     () =>
       historyTimeline(history, {
@@ -147,22 +150,24 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
         </svg>
         <span className={styles.label}>Undo</span>
       </button>
-      <button
-        type="button"
-        ref={toggleRef}
-        className={styles.historyButton}
-        data-testid="history-toggle"
-        aria-label={`History, step ${history.position} of ${history.total}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls="history-timeline"
-        title="Match history"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className={styles.position} data-testid="history-position">
-          {history.position} / {history.total}
-        </span>
-      </button>
+      {showHistory ? (
+        <button
+          type="button"
+          ref={toggleRef}
+          className={styles.historyButton}
+          data-testid="history-toggle"
+          aria-label={`History, step ${history.position} of ${history.total}`}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls="history-timeline"
+          title="Match history"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className={styles.position} data-testid="history-position">
+            {history.position} / {history.total}
+          </span>
+        </button>
+      ) : null}
       <button
         type="button"
         className={styles.button}
@@ -182,7 +187,7 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
           />
         </svg>
       </button>
-      {open ? (
+      {showHistory && open ? (
         <div
           ref={timelineRef}
           id="history-timeline"

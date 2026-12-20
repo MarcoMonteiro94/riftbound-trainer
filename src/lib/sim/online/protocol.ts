@@ -90,6 +90,15 @@ export interface RematchView {
   readonly votes: readonly Seat[];
 }
 
+/** History controls exposed by the server for practice rooms (Undo/Redo). */
+export interface HistoryView {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  /** Applied steps among the undoable history (0 = at the locked baseline). */
+  readonly position: number;
+  readonly total: number;
+}
+
 export interface MatchSnapshot {
   readonly matchId: string;
   readonly seq: number;
@@ -100,6 +109,8 @@ export interface MatchSnapshot {
   readonly clocks: MatchClocks;
   readonly presence: PresenceView;
   readonly rematch: RematchView;
+  readonly practice: boolean;
+  readonly history: HistoryView;
 }
 
 export interface RoomView {
@@ -112,6 +123,7 @@ export interface RoomView {
   readonly rematch: RematchView;
   readonly spectatorCount: number;
   readonly canSpectate: boolean;
+  readonly practice: boolean;
 }
 
 export interface SeatView {
@@ -132,6 +144,8 @@ export type ClientMessage =
       readonly name?: string;
       readonly deck?: DeckChoice;
       readonly seed?: number;
+      /** Practice room: both seats can Undo/Redo moves (default false). */
+      readonly practice?: boolean;
     }
   | {
       readonly type: "deck";
@@ -145,6 +159,18 @@ export type ClientMessage =
       readonly intentId: string;
       readonly expectedSeq: number;
       readonly intent: IntentInput;
+    }
+  | {
+      readonly type: "undo";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly intentId: string;
+      readonly expectedSeq: number;
+    }
+  | {
+      readonly type: "redo";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly intentId: string;
+      readonly expectedSeq: number;
     }
   | { readonly type: "rematch"; readonly v: typeof PROTOCOL_VERSION }
   | { readonly type: "leave"; readonly v: typeof PROTOCOL_VERSION }
@@ -186,6 +212,13 @@ export type ServerMessage =
       readonly clocks: MatchClocks;
       readonly presence: PresenceView;
       readonly rematch: RematchView;
+      readonly history?: HistoryView;
+    }
+  | {
+      /** Full snapshot resync after Undo/Redo (seq keeps increasing monotonically). */
+      readonly type: "stateSync";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly snapshot: MatchSnapshot;
     }
   | {
       readonly type: "rejected";
@@ -281,6 +314,12 @@ const seqSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const nonceSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const deadlineSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const messageTextSchema = z.string().min(1).max(4096);
+const historyViewSchema = z.strictObject({
+  canUndo: z.boolean(),
+  canRedo: z.boolean(),
+  position: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  total: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
 const deckCardNameSchema = z.string().min(1).max(120);
 
 const deckListEntrySchema = z.strictObject({
@@ -392,6 +431,7 @@ export const roomViewSchema = z.strictObject({
   rematch: rematchViewSchema,
   spectatorCount: z.number().int().min(0),
   canSpectate: z.boolean(),
+  practice: z.boolean(),
 });
 
 export const matchSnapshotSchema = z.strictObject({
@@ -404,6 +444,8 @@ export const matchSnapshotSchema = z.strictObject({
   clocks: matchClocksSchema,
   presence: presenceViewSchema,
   rematch: rematchViewSchema,
+  practice: z.boolean(),
+  history: historyViewSchema,
 });
 
 export const clientHelloMessageSchema = z.strictObject({
@@ -415,6 +457,7 @@ export const clientHelloMessageSchema = z.strictObject({
   name: nameSchema.optional(),
   deck: deckChoiceSchema.optional(),
   seed: seedSchema.optional(),
+  practice: z.boolean().optional(),
 });
 
 export const clientDeckMessageSchema = z.strictObject({
@@ -435,6 +478,20 @@ export const clientIntentMessageSchema = z.strictObject({
   intentId: intentIdSchema,
   expectedSeq: expectedSeqSchema,
   intent: intentInputSchema,
+});
+
+export const clientUndoMessageSchema = z.strictObject({
+  type: z.literal("undo"),
+  v: z.literal(PROTOCOL_VERSION),
+  intentId: intentIdSchema,
+  expectedSeq: expectedSeqSchema,
+});
+
+export const clientRedoMessageSchema = z.strictObject({
+  type: z.literal("redo"),
+  v: z.literal(PROTOCOL_VERSION),
+  intentId: intentIdSchema,
+  expectedSeq: expectedSeqSchema,
 });
 
 export const clientRematchMessageSchema = z.strictObject({
@@ -473,6 +530,8 @@ export const clientMessageSchema = withMessageLimit(
     clientDeckMessageSchema,
     clientReadyMessageSchema,
     clientIntentMessageSchema,
+    clientUndoMessageSchema,
+    clientRedoMessageSchema,
     clientRematchMessageSchema,
     clientLeaveMessageSchema,
     clientQueueMessageSchema,
@@ -516,6 +575,13 @@ export const stateMessageSchema = z.strictObject({
   clocks: matchClocksSchema,
   presence: presenceViewSchema,
   rematch: rematchViewSchema,
+  history: historyViewSchema.optional(),
+});
+
+export const stateSyncMessageSchema = z.strictObject({
+  type: z.literal("stateSync"),
+  v: z.literal(PROTOCOL_VERSION),
+  snapshot: matchSnapshotSchema,
 });
 
 export const rejectedMessageSchema = z.strictObject({
@@ -575,6 +641,7 @@ export const serverMessageSchema = withMessageLimit(
     roomMessageSchema,
     matchStartMessageSchema,
     stateMessageSchema,
+    stateSyncMessageSchema,
     rejectedMessageSchema,
     serverRematchMessageSchema,
     presenceMessageSchema,

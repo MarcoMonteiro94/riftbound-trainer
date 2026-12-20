@@ -69,7 +69,7 @@ function OnlineMatch({
       <MatchTable
         sourceLabel={sourceLabel}
         sourceKind="deck"
-        undoEnabled={false}
+        undoEnabled={room.practice === true}
         online={{
           title: "Online",
           roomCode: room.code,

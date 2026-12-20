@@ -163,6 +163,7 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
               return;
             }
             case "state":
+            case "stateSync":
             case "presence":
             case "rematch": {
               controllerRef.current?.applyServerMessage(message);
