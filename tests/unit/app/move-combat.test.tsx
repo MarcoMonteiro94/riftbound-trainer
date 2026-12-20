@@ -7,6 +7,7 @@ import { createScenarioController, type MatchController } from "@/lib/sim/client
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { PlayTable } from "@/components/table/PlayTable";
 import { CombatDamagePanel } from "@/components/table/CombatDamagePanel";
+import { OpponentNameProvider } from "@/components/table/opponent-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -152,7 +153,17 @@ describe("assigning combat damage", () => {
       createScenarioController("assign-damage"),
       <CombatDamagePanel seat="p2" defs={DECK_DEFS} />,
     );
-    expect(container.textContent).toBe("Waiting for the Opponent to assign combat damage.");
+    expect(container.textContent).toBe("Waiting for Opponent to assign combat damage.");
     expect(buttons("Confirm damage")).toHaveLength(0);
+  });
+
+  it("names the opponent without an article while assigning combat damage (#1036)", () => {
+    render(
+      createScenarioController("assign-damage"),
+      <OpponentNameProvider value="Ana">
+        <CombatDamagePanel seat="p2" defs={DECK_DEFS} />
+      </OpponentNameProvider>,
+    );
+    expect(container.textContent).toBe("Waiting for Ana to assign combat damage.");
   });
 });

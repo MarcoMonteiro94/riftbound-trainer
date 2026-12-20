@@ -121,7 +121,7 @@ test("the Opponent's decision: you wait and no other action is enabled", async (
   await controls(page).getByRole("button", { name: "Player 1" }).click();
   await closeSetup(page);
   await expect(page.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
-  await expect(decision(page)).toContainText("Waiting for the Opponent to decide.");
+  await expect(decision(page)).toContainText("Waiting for Opponent to decide.");
   await expect(decision(page).getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("chain-action")).toBeDisabled();
   const hand = page.getByRole("region", { name: "Your hand" });

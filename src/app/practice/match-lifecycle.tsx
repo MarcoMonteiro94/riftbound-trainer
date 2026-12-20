@@ -47,6 +47,76 @@ function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
 
 const opponentOf = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Result over the finished board is a modal dialog: focus stays inside and goes back on close. */
+function useResultDialog() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = ref.current;
+    if (section === null) return;
+    const main = section.closest<HTMLElement>('[data-testid="match-table"]') ?? document.body;
+    const active = document.activeElement;
+    const previous =
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      !section.contains(active)
+        ? active
+        : null;
+    const inerted: HTMLElement[] = [];
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = [...section.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (element) => !element.closest("[inert]"),
+      );
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const current = document.activeElement;
+      const index = items.indexOf(current as HTMLElement);
+      if (index === -1) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && current === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && current === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    let node: HTMLElement | null = section;
+    while (node !== null && node !== main) {
+      const parent: HTMLElement | null = node.parentElement;
+      if (parent === null) break;
+      for (const child of Array.from(parent.children)) {
+        if (child === node || !(child instanceof HTMLElement)) continue;
+        if (child.hasAttribute("inert")) continue;
+        child.inert = true;
+        child.setAttribute("inert", "");
+        inerted.push(child);
+      }
+      node = parent;
+    }
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      for (const element of inerted) {
+        element.inert = false;
+        element.removeAttribute("inert");
+      }
+      if (previous !== null && previous.isConnected && !previous.hasAttribute("disabled")) {
+        previous.focus({ preventScroll: true });
+      } else if (main instanceof HTMLElement) {
+        main.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+  return ref;
+}
+
 export interface OnlineLifecycle {
   readonly rematch: RematchView;
   readonly onRematch: () => void;
@@ -782,9 +852,13 @@ function ResultCard({
   onMinimize,
 }: ResultCardProps) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
+  const dialog = useResultDialog();
   return (
     <section
+      ref={dialog}
       className={`${styles.lifecycle} ${styles.result} ${won ? styles.resultWin : styles.resultLoss}`}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="result-title"
       data-testid="game-result"
       data-outcome={won ? "win" : "loss"}

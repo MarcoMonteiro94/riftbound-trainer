@@ -108,7 +108,7 @@ export function DecisionHost({ seat, defs, panels = decisionPanels }: DecisionHo
   if (decision.seat !== seat) {
     return (
       <p className={styles.muted} role="status" data-testid="decision-waiting">
-        Waiting for the {opponentName} to {WAITING_FOR[decision.kind] ?? "decide"}.
+        Waiting for {opponentName} to {WAITING_FOR[decision.kind] ?? "decide"}.
       </p>
     );
   }

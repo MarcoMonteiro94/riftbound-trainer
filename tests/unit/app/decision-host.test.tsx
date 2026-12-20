@@ -6,6 +6,7 @@ import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController, type MatchController } from "@/lib/sim/client";
 import { DecisionHost, decisionPanels } from "@/components/table/DecisionHost";
 import { cardInstanceId, type Seat } from "@/lib/sim/engine";
+import { OpponentNameProvider } from "@/components/table/opponent-name";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -156,9 +157,26 @@ describe("DecisionHost", () => {
 
   it("the other seat sees that it is waiting, with no panel", () => {
     render(createScenarioController("decision-opponent"), "p1");
-    expect(container.textContent).toBe("Waiting for the Opponent to decide.");
+    expect(container.textContent).toBe("Waiting for Opponent to decide.");
     expect(container.querySelectorAll("button")).toHaveLength(0);
   });
+
+  it.each(["Ana", "Player 2"])(
+    "names %s in the waiting text without an article (#1036)",
+    (name) => {
+      const controller = createScenarioController("decision-opponent");
+      act(() =>
+        root.render(
+          <MatchProvider controller={controller}>
+            <OpponentNameProvider value={name}>
+              <DecisionHost seat="p1" defs={controller.defs} />
+            </OpponentNameProvider>
+          </MatchProvider>,
+        ),
+      );
+      expect(container.textContent).toBe(`Waiting for ${name} to decide.`);
+    },
+  );
 
   it("playing as the Opponent answers the Opponent's decision", () => {
     const c = render(createScenarioController("decision-opponent"), "p2");
