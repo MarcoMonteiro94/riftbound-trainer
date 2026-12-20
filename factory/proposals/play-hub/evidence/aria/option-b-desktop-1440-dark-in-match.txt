@@ -1,0 +1,38 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+  - text: Guest Not signed in
+  - button "Sign in"
+  - paragraph: Sign in to keep decks and history across visits. Local play needs no account.
+- banner:
+  - text: Workspace Online
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Back to play"
+  - paragraph: Online match
+  - heading "Match in progress" [level=1]
+  - paragraph: Your room is still open. Return to the table to keep playing.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Casual match":
+    - heading "Casual match" [level=2]
+    - text: Room ABCD2345
+    - paragraph: You vs Bia
+    - paragraph: Return to the table to keep playing, or leave the room when you're done.
+    - button "Return to table"
+    - button "Leave room"
+- button "Switch to light theme"

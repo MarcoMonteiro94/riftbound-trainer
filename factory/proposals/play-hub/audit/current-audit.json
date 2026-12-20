@@ -1,0 +1,422 @@
+[
+  {
+    "viewport": "desktop-1440",
+    "width": 1440,
+    "height": 900,
+    "theme": "dark",
+    "errors": [],
+    "scroll": {
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 1237,
+      "overflowX": false,
+      "overflowY": true
+    },
+    "interactiveTargets": 31,
+    "smallTargets": [
+      {
+        "tag": "input",
+        "testid": "online-practice",
+        "label": "",
+        "width": 20,
+        "height": 20
+      }
+    ],
+    "headings": [
+      {
+        "tag": "h1",
+        "text": "Online 1v1"
+      },
+      {
+        "tag": "h2",
+        "text": "Create room"
+      },
+      {
+        "tag": "h2",
+        "text": "Join with code"
+      },
+      {
+        "tag": "h2",
+        "text": "Play"
+      },
+      {
+        "tag": "h2",
+        "text": "Library"
+      },
+      {
+        "tag": "h2",
+        "text": "Decks"
+      },
+      {
+        "tag": "h2",
+        "text": "About & legal"
+      }
+    ],
+    "liveRegions": [],
+    "hubTop": 54,
+    "hubHeight": 900,
+    "quickMatchTop": 639,
+    "quickMatchBelowFold": false,
+    "footerTop": 954,
+    "hasRanked": false,
+    "hasAccountChip": false,
+    "hubText": "Back to PlayPlay onlineOnline 1v1Create a room and share the link, or join a friend with their room code. Both players use the same table you know from practice.Create roomYou take Player 1. Your friend joins with the link.Your nameSeed (optional)Practice room (Undo)Both seats can undo and redo moves. Standard rooms play without Undo.Create roomJoin with codeEnter the 8-character code from the room link.Your nameRoom codeJoin roomYour deckAnnie – Dark ChildGaren – Might of DemaciaQuick matchRoom code to watchWatch a room",
+    "quickMatchAfterClick": {
+      "error": "Lost the connection to the game server.",
+      "waiting": null,
+      "cancel": false,
+      "hasTimer": false
+    }
+  },
+  {
+    "viewport": "desktop-1440",
+    "width": 1440,
+    "height": 900,
+    "theme": "light",
+    "errors": [],
+    "scroll": {
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 1237,
+      "overflowX": false,
+      "overflowY": true
+    },
+    "interactiveTargets": 31,
+    "smallTargets": [
+      {
+        "tag": "input",
+        "testid": "online-practice",
+        "label": "",
+        "width": 20,
+        "height": 20
+      }
+    ],
+    "headings": [
+      {
+        "tag": "h1",
+        "text": "Online 1v1"
+      },
+      {
+        "tag": "h2",
+        "text": "Create room"
+      },
+      {
+        "tag": "h2",
+        "text": "Join with code"
+      },
+      {
+        "tag": "h2",
+        "text": "Play"
+      },
+      {
+        "tag": "h2",
+        "text": "Library"
+      },
+      {
+        "tag": "h2",
+        "text": "Decks"
+      },
+      {
+        "tag": "h2",
+        "text": "About & legal"
+      }
+    ],
+    "liveRegions": [],
+    "hubTop": 54,
+    "hubHeight": 900,
+    "quickMatchTop": 639,
+    "quickMatchBelowFold": false,
+    "footerTop": 954,
+    "hasRanked": false,
+    "hasAccountChip": false,
+    "hubText": "Back to PlayPlay onlineOnline 1v1Create a room and share the link, or join a friend with their room code. Both players use the same table you know from practice.Create roomYou take Player 1. Your friend joins with the link.Your nameSeed (optional)Practice room (Undo)Both seats can undo and redo moves. Standard rooms play without Undo.Create roomJoin with codeEnter the 8-character code from the room link.Your nameRoom codeJoin roomYour deckAnnie – Dark ChildGaren – Might of DemaciaQuick matchRoom code to watchWatch a room",
+    "quickMatchAfterClick": {
+      "error": "Lost the connection to the game server.",
+      "waiting": null,
+      "cancel": false,
+      "hasTimer": false
+    }
+  },
+  {
+    "viewport": "mobile-390",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "errors": [],
+    "scroll": {
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1993,
+      "overflowX": false,
+      "overflowY": true
+    },
+    "interactiveTargets": 29,
+    "smallTargets": [
+      {
+        "tag": "input",
+        "testid": "online-practice",
+        "label": "",
+        "width": 20,
+        "height": 20
+      }
+    ],
+    "headings": [
+      {
+        "tag": "h1",
+        "text": "Online 1v1"
+      },
+      {
+        "tag": "h2",
+        "text": "Create room"
+      },
+      {
+        "tag": "h2",
+        "text": "Join with code"
+      },
+      {
+        "tag": "h2",
+        "text": "Play"
+      },
+      {
+        "tag": "h2",
+        "text": "Library"
+      },
+      {
+        "tag": "h2",
+        "text": "Decks"
+      },
+      {
+        "tag": "h2",
+        "text": "About & legal"
+      }
+    ],
+    "liveRegions": [],
+    "hubTop": 54,
+    "hubHeight": 1123,
+    "quickMatchTop": 972,
+    "quickMatchBelowFold": true,
+    "footerTop": 1257,
+    "hasRanked": false,
+    "hasAccountChip": false,
+    "hubText": "Back to PlayPlay onlineOnline 1v1Create a room and share the link, or join a friend with their room code. Both players use the same table you know from practice.Create roomYou take Player 1. Your friend joins with the link.Your nameSeed (optional)Practice room (Undo)Both seats can undo and redo moves. Standard rooms play without Undo.Create roomJoin with codeEnter the 8-character code from the room link.Your nameRoom codeJoin roomYour deckAnnie – Dark ChildGaren – Might of DemaciaQuick matchRoom code to watchWatch a room",
+    "quickMatchAfterClick": {
+      "error": "Lost the connection to the game server.",
+      "waiting": null,
+      "cancel": false,
+      "hasTimer": false
+    }
+  },
+  {
+    "viewport": "mobile-390",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "errors": [],
+    "scroll": {
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 1993,
+      "overflowX": false,
+      "overflowY": true
+    },
+    "interactiveTargets": 29,
+    "smallTargets": [
+      {
+        "tag": "input",
+        "testid": "online-practice",
+        "label": "",
+        "width": 20,
+        "height": 20
+      }
+    ],
+    "headings": [
+      {
+        "tag": "h1",
+        "text": "Online 1v1"
+      },
+      {
+        "tag": "h2",
+        "text": "Create room"
+      },
+      {
+        "tag": "h2",
+        "text": "Join with code"
+      },
+      {
+        "tag": "h2",
+        "text": "Play"
+      },
+      {
+        "tag": "h2",
+        "text": "Library"
+      },
+      {
+        "tag": "h2",
+        "text": "Decks"
+      },
+      {
+        "tag": "h2",
+        "text": "About & legal"
+      }
+    ],
+    "liveRegions": [],
+    "hubTop": 54,
+    "hubHeight": 1123,
+    "quickMatchTop": 972,
+    "quickMatchBelowFold": true,
+    "footerTop": 1257,
+    "hasRanked": false,
+    "hasAccountChip": false,
+    "hubText": "Back to PlayPlay onlineOnline 1v1Create a room and share the link, or join a friend with their room code. Both players use the same table you know from practice.Create roomYou take Player 1. Your friend joins with the link.Your nameSeed (optional)Practice room (Undo)Both seats can undo and redo moves. Standard rooms play without Undo.Create roomJoin with codeEnter the 8-character code from the room link.Your nameRoom codeJoin roomYour deckAnnie – Dark ChildGaren – Might of DemaciaQuick matchRoom code to watchWatch a room",
+    "quickMatchAfterClick": {
+      "error": "Lost the connection to the game server.",
+      "waiting": null,
+      "cancel": false,
+      "hasTimer": false
+    }
+  },
+  {
+    "viewport": "landscape-844",
+    "width": 844,
+    "height": 390,
+    "theme": "dark",
+    "errors": [],
+    "scroll": {
+      "innerWidth": 844,
+      "innerHeight": 390,
+      "scrollWidth": 844,
+      "scrollHeight": 1563,
+      "overflowX": false,
+      "overflowY": true
+    },
+    "interactiveTargets": 29,
+    "smallTargets": [
+      {
+        "tag": "input",
+        "testid": "online-practice",
+        "label": "",
+        "width": 20,
+        "height": 20
+      }
+    ],
+    "headings": [
+      {
+        "tag": "h1",
+        "text": "Online 1v1"
+      },
+      {
+        "tag": "h2",
+        "text": "Create room"
+      },
+      {
+        "tag": "h2",
+        "text": "Join with code"
+      },
+      {
+        "tag": "h2",
+        "text": "Play"
+      },
+      {
+        "tag": "h2",
+        "text": "Library"
+      },
+      {
+        "tag": "h2",
+        "text": "Decks"
+      },
+      {
+        "tag": "h2",
+        "text": "About & legal"
+      }
+    ],
+    "liveRegions": [],
+    "hubTop": 54,
+    "hubHeight": 723,
+    "quickMatchTop": 643,
+    "quickMatchBelowFold": true,
+    "footerTop": 857,
+    "hasRanked": false,
+    "hasAccountChip": false,
+    "hubText": "Back to PlayPlay onlineOnline 1v1Create a room and share the link, or join a friend with their room code. Both players use the same table you know from practice.Create roomYou take Player 1. Your friend joins with the link.Your nameSeed (optional)Practice room (Undo)Both seats can undo and redo moves. Standard rooms play without Undo.Create roomJoin with codeEnter the 8-character code from the room link.Your nameRoom codeJoin roomYour deckAnnie – Dark ChildGaren – Might of DemaciaQuick matchRoom code to watchWatch a room",
+    "quickMatchAfterClick": {
+      "error": "Lost the connection to the game server.",
+      "waiting": null,
+      "cancel": false,
+      "hasTimer": false
+    }
+  },
+  {
+    "viewport": "landscape-844",
+    "width": 844,
+    "height": 390,
+    "theme": "light",
+    "errors": [],
+    "scroll": {
+      "innerWidth": 844,
+      "innerHeight": 390,
+      "scrollWidth": 844,
+      "scrollHeight": 1563,
+      "overflowX": false,
+      "overflowY": true
+    },
+    "interactiveTargets": 29,
+    "smallTargets": [
+      {
+        "tag": "input",
+        "testid": "online-practice",
+        "label": "",
+        "width": 20,
+        "height": 20
+      }
+    ],
+    "headings": [
+      {
+        "tag": "h1",
+        "text": "Online 1v1"
+      },
+      {
+        "tag": "h2",
+        "text": "Create room"
+      },
+      {
+        "tag": "h2",
+        "text": "Join with code"
+      },
+      {
+        "tag": "h2",
+        "text": "Play"
+      },
+      {
+        "tag": "h2",
+        "text": "Library"
+      },
+      {
+        "tag": "h2",
+        "text": "Decks"
+      },
+      {
+        "tag": "h2",
+        "text": "About & legal"
+      }
+    ],
+    "liveRegions": [],
+    "hubTop": 54,
+    "hubHeight": 723,
+    "quickMatchTop": 643,
+    "quickMatchBelowFold": true,
+    "footerTop": 857,
+    "hasRanked": false,
+    "hasAccountChip": false,
+    "hubText": "Back to PlayPlay onlineOnline 1v1Create a room and share the link, or join a friend with their room code. Both players use the same table you know from practice.Create roomYou take Player 1. Your friend joins with the link.Your nameSeed (optional)Practice room (Undo)Both seats can undo and redo moves. Standard rooms play without Undo.Create roomJoin with codeEnter the 8-character code from the room link.Your nameRoom codeJoin roomYour deckAnnie – Dark ChildGaren – Might of DemaciaQuick matchRoom code to watchWatch a room",
+    "quickMatchAfterClick": {
+      "error": "Lost the connection to the game server.",
+      "waiting": null,
+      "cancel": false,
+      "hasTimer": false
+    }
+  }
+]

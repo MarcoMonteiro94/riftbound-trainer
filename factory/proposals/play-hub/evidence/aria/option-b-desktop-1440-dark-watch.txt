@@ -1,0 +1,39 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+  - text: Guest Not signed in
+  - button "Sign in"
+  - paragraph: Sign in to keep decks and history across visits. Local play needs no account.
+- banner:
+  - text: Workspace Online
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Back to play"
+  - paragraph: Play online
+  - heading "Watch a match" [level=1]
+  - paragraph: Enter a room code to open the table read-only.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Room code":
+    - heading "Room code" [level=2]
+    - text: Read-only view Room code to watch
+    - textbox "Room code to watch":
+      - /placeholder: ABCD2345
+      - text: ABCD2345
+    - button "Watch room"
+    - paragraph: Opens the table read-only. You can leave at any time.
+- button "Switch to light theme"

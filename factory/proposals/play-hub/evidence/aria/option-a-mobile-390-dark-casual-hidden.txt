@@ -1,0 +1,39 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - paragraph: Online
+  - heading "Play online" [level=1]
+  - paragraph: Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - status: Searching for a Casual opponent…
+  - paragraph: Casual · No rating
+  - timer "Elapsed 0:14": 0:14
+  - button "Show"
+  - button "Cancel search"
+  - region "Private room":
+    - heading "Private room" [level=2]
+    - paragraph: Join with a code or create a room.
+    - text: Room code
+    - textbox "Room code":
+      - /placeholder: ABCD2345
+    - button "Join room"
+    - button "Create a room"
+  - region "Watch a match":
+    - heading "Watch a match" [level=2]
+    - paragraph: Enter a room code to watch.
+    - text: Room code
+    - textbox "Room code":
+      - /placeholder: ABCD2345
+    - button "Watch"
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"

@@ -1,0 +1,52 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+  - text: Marco Signed in
+  - paragraph: Sign in to keep decks and history across visits. Local play needs no account.
+- banner:
+  - text: Workspace Online
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - paragraph: Online
+  - heading "Play online" [level=1]
+  - paragraph: Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+  - text: Marco Ranked 1240
+  - heading "Find a match" [level=2]
+  - text: Choose a deck, then a mode. Your deck Annie – Dark Child Starter deck Legal
+  - button "Change deck": Change
+  - radiogroup "Match mode":
+    - radio "Casual Play a stranger · No rating No account needed" [checked]
+    - radio "Ranked Play for rating · 1240 Matched near your rating"
+  - button "Find Casual match"
+  - paragraph: You can cancel any time.
+  - heading "With a friend" [level=2]
+  - region "Private room":
+    - heading "Private room" [level=3]
+    - paragraph: Create a room and share the link, or join with a code.
+    - button "Create a room"
+    - text: Room code
+    - textbox "Room code":
+      - /placeholder: ABCD2345
+    - button "Join room"
+  - region "Watch a match":
+    - heading "Watch a match" [level=3]
+    - paragraph: Enter a room code to open the table read-only.
+    - text: Room code
+    - textbox "Room code":
+      - /placeholder: ABCD2345
+    - button "Watch"
+- button "Switch to light theme"

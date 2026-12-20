@@ -1,0 +1,38 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - button "Back to play"
+  - paragraph: Play online
+  - heading "Private room" [level=1]
+  - paragraph: Create a room and share the code, or join a friend's room.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Create a room":
+    - heading "Create a room" [level=2]
+    - paragraph: You take Player 1. Your friend joins with the link.
+    - text: Your name
+    - textbox "Your name":
+      - /placeholder: Player 1
+    - group: Room options
+    - button "Create room"
+  - region "Join with code":
+    - heading "Join with code" [level=2]
+    - paragraph: Enter the code from the room link.
+    - text: Your name
+    - textbox "Your name":
+      - /placeholder: Player 2
+    - text: Room code
+    - textbox "Room code":
+      - /placeholder: ABCD2345
+    - button "Join room"
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"

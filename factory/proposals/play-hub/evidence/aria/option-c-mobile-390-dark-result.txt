@@ -1,0 +1,29 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - button "Back to play"
+  - paragraph: Online match
+  - heading "Match result" [level=1]
+  - paragraph: The result is final for both players.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Final score":
+    - heading "Final score" [level=2]
+    - text: Room ABCD2345
+    - paragraph: Victory
+    - paragraph: You 8 – 5 Bia
+    - paragraph: Casual match · No rating change
+    - button "Rematch"
+    - button "Back to play"
+    - status: A rematch starts a fresh match with the same decks.
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"

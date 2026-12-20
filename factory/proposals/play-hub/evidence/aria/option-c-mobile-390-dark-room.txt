@@ -1,0 +1,34 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - button "Back to play"
+  - paragraph: Online lobby
+  - heading "Room" [level=1]
+  - paragraph: Share the code or invite link. The match starts when both players are ready.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Private room":
+    - heading "Private room" [level=2]
+    - text: Standard room Room code
+    - strong: ABCD2345
+    - button "Copy invite link"
+    - paragraph: riftbound.local/online/room/ABCD2345
+    - status: Share the link or code with your friend.
+    - list "Seats":
+      - listitem: You · Player 1 Player 1 Connected · Not ready
+      - listitem: Opponent Waiting for opponent Empty seat. Share the invite link.
+    - text: Your deck Annie – Dark Child Starter deck Legal
+    - button "Ready"
+    - button "Leave room"
+    - status: Press Ready when you're set. The match starts when both players are ready.
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"
