@@ -56,6 +56,10 @@ describe("Fly.io deploy target (issue #1001)", () => {
   it("never commits DATABASE_URL or credentials in fly.toml", () => {
     expect(parsed.values.env).not.toHaveProperty("DATABASE_URL");
     expect(flyToml).not.toMatch(/postgres(?:ql)?:\/\/[^\s"']+@/);
+    expect(flyToml).toContain("aws-1-sa-east-1.pooler.supabase.com");
+    expect(flyToml).toContain("6543");
+    expect(flyToml).toContain("prepare:false");
+    expect(flyToml).not.toContain("aws-0-");
   });
 
   it("passes the validate:deploy script on the repository files", () => {
@@ -87,7 +91,11 @@ describe("environment and deploy docs contract (issue #1001)", () => {
     expect(envExample).toContain("DIRECT_DATABASE_URL=");
     expect(envExample).toContain("ONLINE_CLIENT_IP_HEADER=");
     expect(envExample).toContain("sslmode=require");
-    expect(envExample).toContain("pooler.supabase.com:6543");
+    expect(envExample).toContain("aws-1-sa-east-1.pooler.supabase.com:6543");
+    expect(envExample).toContain("aws-1-sa-east-1.pooler.supabase.com:5432");
+    expect(envExample).toContain("DATABASE_URL_POOLER");
+    expect(envExample).toContain("DATABASE_URL_SESSION");
+    expect(envExample).not.toContain("aws-0-");
   });
 
   it("keeps Vercel + Fly + Supabase as the main runbook path and VPS as fallback", () => {
@@ -101,6 +109,11 @@ describe("environment and deploy docs contract (issue #1001)", () => {
       "ws.riftbound.prizecard.app",
       "NEXT_PUBLIC_ONLINE_WS_URL=wss://ws.riftbound.prizecard.app/ws",
       "DIRECT_DATABASE_URL",
+      "DATABASE_URL_POOLER",
+      "DATABASE_URL_SESSION",
+      "~/.config/riftbound/supabase.env",
+      "aws-1-sa-east-1.pooler.supabase.com:6543",
+      "aws-1-sa-east-1.pooler.supabase.com:5432",
       "pnpm db:migrate",
       "pnpm online:flow",
       "fly certs add ws.riftbound.prizecard.app",
@@ -109,6 +122,7 @@ describe("environment and deploy docs contract (issue #1001)", () => {
       expect(deploy, `docs/DEPLOY.md mentions ${required}`).toContain(required);
     }
     expect(deploy.indexOf("Vercel")).toBeLessThan(deploy.indexOf("Docker Compose"));
+    expect(deploy).not.toContain("aws-0-");
   });
 });
 

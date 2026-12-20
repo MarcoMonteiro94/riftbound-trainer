@@ -6,9 +6,10 @@ Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
 
 > **Escopo:** este repositório entrega artefatos, configuração, validação,
 > testes e o runbook. **Não** provisiona recursos pagos nem grava segredos. O
-> projeto Supabase real, o login no Fly.io e as envs/segredos de produção
-> dependem do item 660 (Marco/Nasus). O alvo VPS + Docker Compose do #995
-> continua documentado no fim como alternativa/fallback.
+> projeto Supabase já foi provisionado em `sa-east-1` com as credenciais fora do
+> git em `~/.config/riftbound/supabase.env`; o login no Fly.io e as
+> envs/segredos de produção dependem do item 660 (Marco/Nasus). O alvo VPS +
+> Docker Compose do #995 continua documentado no fim como alternativa/fallback.
 
 ## Arquitetura e arquivos
 
@@ -16,7 +17,7 @@ Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
 | ------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | App web             | Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`)                            | Next em runtime serverless; domínio custom `https://riftbound.prizecard.app`; build padrão (sem standalone).  |
 | Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `gru`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.    |
-| Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pelo direct/session 5432 (6543 não).   |
+| Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pela session pooler 5432 (6543 não).   |
 | Cliente Postgres    | `src/lib/db/connection.ts`, `src/lib/db/index.ts`, `drizzle.config.ts` | Detecta pooler/SSL, `prepare:false`, pool 1 no serverless; migrations usam `DIRECT_DATABASE_URL`.             |
 | Proxy/allowlist     | `src/server/online/config.ts`, `security.ts`, `server.ts`              | Origin allowlist e IP real por `X-Forwarded-For` (Caddy) ou `Fly-Client-IP` (Fly, `ONLINE_CLIENT_IP_HEADER`). |
 | Validação local     | `scripts/deploy/validate-target.ts` (`pnpm deploy:validate`)           | Confere `fly.toml`, `.env.example`, este runbook e o standalone opt-in do `next.config.ts`; roda nos testes.  |
@@ -31,31 +32,36 @@ inclua `wss://ws.riftbound.prizecard.app` em `connect-src`.
 
 **Vercel (Production; repita em Preview se quiser testar online no preview):**
 
-| Variável                    | Valor                                                                                                              | Nota                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_ONLINE_WS_URL` | `wss://ws.riftbound.prizecard.app/ws`                                                                              | **Build-time** (entra no bundle do cliente); mudar exige redeploy.          |
-| `SITE_URL`                  | `https://riftbound.prizecard.app`                                                                                  | Metadata/og:image e origem pública.                                         |
-| `DATABASE_URL`              | `postgresql://postgres.<project-ref>:<password>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require` | Transaction pooler do Supabase; runtime serverless.                         |
-| `DIRECT_DATABASE_URL`       | opcional                                                                                                           | Não é usado como runtime; só migrations/scripts locais (`pnpm db:migrate`). |
+| Variável                    | Valor                                                                                                              | Nota                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_ONLINE_WS_URL` | `wss://ws.riftbound.prizecard.app/ws`                                                                              | **Build-time** (entra no bundle do cliente); mudar exige redeploy.            |
+| `SITE_URL`                  | `https://riftbound.prizecard.app`                                                                                  | Metadata/og:image e origem pública.                                           |
+| `DATABASE_URL`              | `postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require` | Transaction pooler do Supabase; runtime serverless (`= DATABASE_URL_POOLER`). |
+| `DIRECT_DATABASE_URL`       | `postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require` | Só migrations/scripts (`pnpm db:migrate`, `= DATABASE_URL_SESSION`).          |
 
 **Fly.io (segredos via `fly secrets set`, nunca em `fly.toml`):**
 
-| Variável                                                                                                                                          | Origem                     | Nota                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                                                                                    | secret (`fly secrets set`) | Connection string do Supabase pooler (6543) com `?sslmode=require`; o servidor usa `prepare:false`. |
-| `ONLINE_STORE=postgres`                                                                                                                           | `[env]` do `fly.toml`      | Persistência das salas/partidas.                                                                    |
-| `ALLOWED_ORIGINS=https://riftbound.prizecard.app`                                                                                                 | `[env]`                    | Allowlist de Origin do upgrade `/ws` (igual a `SITE_URL`, sem barra final).                         |
-| `ONLINE_TRUST_PROXY=1`                                                                                                                            | `[env]`                    | Confia no proxy da Fly.                                                                             |
-| `ONLINE_CLIENT_IP_HEADER=fly-client-ip`                                                                                                           | `[env]`                    | Usa `Fly-Client-IP` (não forjável), ignorando o `X-Forwarded-For` enviado pelo cliente.             |
-| `ONLINE_HOST=0.0.0.0` / `ONLINE_PORT=3011`                                                                                                        | `[env]`                    | O `internal_port` do `fly.toml` também é 3011.                                                      |
-| Limites/timeouts (`MAX_CONNECTIONS`, `MAX_CONNECTIONS_PER_IP`, `MAX_ROOMS_PER_IP`, `ONLINE_RATE_LIMIT_*`, `ONLINE_ACTION_RATE_LIMIT_*`, timeouts) | `[env]`                    | Defaults do #995/#998; todos presentes no `fly.toml`.                                               |
+| Variável                                                                                                                                          | Origem                     | Nota                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                                                                                                    | secret (`fly secrets set`) | Supabase transaction pooler (`aws-1-sa-east-1.pooler.supabase.com:6543`, `?sslmode=require`, `= DATABASE_URL_POOLER`); o servidor usa `prepare:false`. |
+| `ONLINE_STORE=postgres`                                                                                                                           | `[env]` do `fly.toml`      | Persistência das salas/partidas.                                                                                                                       |
+| `ALLOWED_ORIGINS=https://riftbound.prizecard.app`                                                                                                 | `[env]`                    | Allowlist de Origin do upgrade `/ws` (igual a `SITE_URL`, sem barra final).                                                                            |
+| `ONLINE_TRUST_PROXY=1`                                                                                                                            | `[env]`                    | Confia no proxy da Fly.                                                                                                                                |
+| `ONLINE_CLIENT_IP_HEADER=fly-client-ip`                                                                                                           | `[env]`                    | Usa `Fly-Client-IP` (não forjável), ignorando o `X-Forwarded-For` enviado pelo cliente.                                                                |
+| `ONLINE_HOST=0.0.0.0` / `ONLINE_PORT=3011`                                                                                                        | `[env]`                    | O `internal_port` do `fly.toml` também é 3011.                                                                                                         |
+| Limites/timeouts (`MAX_CONNECTIONS`, `MAX_CONNECTIONS_PER_IP`, `MAX_ROOMS_PER_IP`, `ONLINE_RATE_LIMIT_*`, `ONLINE_ACTION_RATE_LIMIT_*`, timeouts) | `[env]`                    | Defaults do #995/#998; todos presentes no `fly.toml`.                                                                                                  |
 
 **Supabase Postgres (`sa-east-1`):** guarde a senha do banco fora do git.
-Use a URL **transaction pooler** (porta `6543`, host
-`*.pooler.supabase.com`, `?sslmode=require`) no runtime da Vercel e da Fly, e a
-URL **direct** (`db.<project-ref>.supabase.co:5432`) ou **session pooler**
-(`*.pooler.supabase.com:5432`) para `drizzle-kit migrate`/scripts
-(`DIRECT_DATABASE_URL`). O helper `src/lib/db/connection.ts` desliga
+O arquivo local `~/.config/riftbound/supabase.env` (`chmod 600`, fora do git)
+guarda `SUPABASE_PROJECT_REF`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`,
+`DATABASE_URL_POOLER` (transaction, 6543), `DATABASE_URL_SESSION` (session, 5432) e `DATABASE_URL_DIRECT` (direct, IPv6-only). Use `DATABASE_URL_POOLER`
+como `DATABASE_URL` de runtime (`aws-1-sa-east-1.pooler.supabase.com:6543`,
+`?sslmode=require`) na Vercel e na Fly, e `DATABASE_URL_SESSION` como
+`DIRECT_DATABASE_URL` das migrations/scripts (`aws-1-sa-east-1.pooler.supabase.com:5432`).
+O host direct `db.<project-ref>.supabase.co` é IPv6-only e pode não resolver em
+runners IPv4; prefira a session pooler na 5432 (o transaction pooler 6543 não
+serve para `drizzle-kit migrate`). O helper `src/lib/db/connection.ts` desliga
 prepared statements (`prepare:false`) em todo cliente, limita a 1 conexão por
 instância serverless da Vercel (ou pooler) e liga TLS automaticamente em hosts
 Supabase sem `sslmode` explícito; dev local/túnel seguem sem TLS, como antes.
@@ -66,27 +72,34 @@ Supabase sem `sslmode` explícito; dev local/túnel seguem sem TLS, como antes.
    **South America (São Paulo) — `sa-east-1`** com senha longa e aleatória
    (item 660; não commite a senha).
 2. Em **Project Settings → Database → Connection string**, copie:
-   - **Transaction pooler** (porta 6543): será o `DATABASE_URL` de runtime na
-     Vercel e o secret da Fly;
-   - **Direct connection** (porta 5432) ou **Session pooler** (5432): será o
-     `DIRECT_DATABASE_URL` das migrations.
+   - **Transaction pooler** (porta 6543, `aws-1-sa-east-1.pooler.supabase.com`):
+     será o `DATABASE_URL` de runtime na Vercel e o secret da Fly
+     (`= DATABASE_URL_POOLER` no arquivo local);
+   - **Session pooler** (porta 5432, `aws-1-sa-east-1.pooler.supabase.com`):
+     será o `DIRECT_DATABASE_URL` das migrations (`= DATABASE_URL_SESSION` no
+     arquivo local), pois o host direct `db.<project-ref>.supabase.co` é
+     IPv6-only.
 
    Acrescente `?sslmode=require` se a URL copiada não trouxer. Exemplos:
 
    ```dotenv
-   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require
-   DIRECT_DATABASE_URL=postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres?sslmode=require
+   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require
+   DIRECT_DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require
    ```
 
-3. Aplique as migrations de `supabase/migrations/` no banco novo usando a
-   conexão direta:
+3. Aplique as migrations de `supabase/migrations/` no banco usando a session
+   pooler (porta 5432, `?sslmode=require`):
 
    ```sh
-   DIRECT_DATABASE_URL='postgresql://...:5432/postgres?sslmode=require' pnpm db:migrate
+   DIRECT_DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require' pnpm db:migrate
    ```
 
    Depois confira em **Table Editor** (ou `psql "$DIRECT_DATABASE_URL"`) que
-   existem `decks`, `deck_cards`, `online_rooms` e `online_matches`.
+   existem `decks`, `deck_cards`, `online_rooms` e `online_matches`. As
+   migrations deste repo já foram aplicadas nesse projeto via session pooler, e
+   o helper validou `select 1` na transaction pooler (`6543`, `prepare:false`,
+   `max:1`) e na session pooler (`5432`, `prepare:false`) com as quatro tabelas
+   visíveis.
 
 4. O CI já prova que as migrations aplicam do zero num Postgres 17 limpo em
    `pnpm test:db` (cada execução cria um banco novo, roda as migrations e o
@@ -149,8 +162,12 @@ mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
 
    ```sh
    fly secrets set --app riftbound-online \
-     DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require'
+     DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require'
    ```
+
+   Use `DATABASE_URL_POOLER` do arquivo local (transaction pooler 6543); o
+   servidor já aplica `prepare:false`. Não use a session/direct na Fly como
+   `DATABASE_URL` de runtime.
 
    O resto (`ONLINE_STORE=postgres`, `ALLOWED_ORIGINS`, `ONLINE_TRUST_PROXY=1`,
    `ONLINE_CLIENT_IP_HEADER=fly-client-ip`, `ONLINE_HOST=0.0.0.0`,
@@ -258,9 +275,11 @@ Troubleshooting:
   `DATABASE_URL`/senha/SSL errados; teste a URL via `psql` e confira o secret
   na Fly (`fly secrets list`).
 - **Erro de prepared statement / muitas conexões:** verifique se o runtime usa
-  a porta **6543** do pooler com `?sslmode=require` (o app já fixa
-  `prepare:false` e pool 1 na Vercel). Migrations devem usar
-  `DIRECT_DATABASE_URL` na **5432**, não o pooler de transação.
+  a transaction pooler em `aws-1-sa-east-1.pooler.supabase.com:6543` com
+  `?sslmode=require` (o app já fixa `prepare:false` e pool 1 na Vercel).
+  Migrations devem usar `DIRECT_DATABASE_URL`/`DATABASE_URL_SESSION` na **5432**
+  (session pooler), não o pooler de transação; o host direct
+  `db.<project-ref>.supabase.co` é IPv6-only.
 - **WebSocket não conecta / fecha 1006:** certificate ainda propagando (`fly certs show`),
   CNAME `ws` ausente/errado, `force_https` ok mas URL do cliente ainda é a antiga
   (rebuild/redeploy do app) ou socket aberto sem `hello`/`queue` em 10 s
@@ -311,8 +330,8 @@ Troubleshooting:
 
 ## 8. Pendente de credenciais/execução real (item 660)
 
-- Criar o projeto Supabase `sa-east-1`, copiar as URLs de pooler/direct e
-  rodar as migrations; guardar a senha só nos secrets.
+- Projeto Supabase `sa-east-1` já provisionado/migrado; confirmar as envs
+  `DATABASE_URL`/`DIRECT_DATABASE_URL` nos secrets e manter a senha fora do git.
 - Cadastrar as envs na Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`), adicionar o
   domínio `riftbound.prizecard.app` e redeployar.
 - `fly auth login`, criar o app `riftbound-online`, gravar o secret

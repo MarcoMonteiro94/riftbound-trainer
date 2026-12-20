@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { databaseUrlFor, inspectDatabaseUrl, postgresClientOptions } from "@/lib/db/connection";
 
 const POOLER_URL =
-  "postgresql://postgres.abcdefghijklmnop:secret@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require";
+  "postgresql://postgres.abcdefghijklmnop:secret@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require";
 const DIRECT_URL =
   "postgresql://postgres:secret@db.abcdefghijklmnop.supabase.co:5432/postgres?sslmode=require";
 const LOCAL_URL = "postgresql://postgres:postgres@127.0.0.1:55422/postgres";
@@ -10,7 +10,7 @@ const LOCAL_URL = "postgresql://postgres:postgres@127.0.0.1:55422/postgres";
 describe("inspectDatabaseUrl", () => {
   it("recognizes the Supabase transaction pooler on port 6543", () => {
     expect(inspectDatabaseUrl(POOLER_URL)).toEqual({
-      host: "aws-0-sa-east-1.pooler.supabase.com",
+      host: "aws-1-sa-east-1.pooler.supabase.com",
       port: 6543,
       transactionPooler: true,
       pooler: true,
@@ -35,9 +35,23 @@ describe("inspectDatabaseUrl", () => {
     });
   });
 
+  it("recognizes the session pooler on 5432 as pooled but not transactional", () => {
+    expect(
+      inspectDatabaseUrl(
+        "postgresql://postgres.abcdefghijklmnop:secret@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require",
+      ),
+    ).toEqual({
+      host: "aws-1-sa-east-1.pooler.supabase.com",
+      port: 5432,
+      transactionPooler: false,
+      pooler: true,
+      supabase: true,
+    });
+  });
+
   it("treats pgbouncer=true as a transaction pooler even on another port", () => {
     const info = inspectDatabaseUrl(
-      "postgresql://postgres.abcdefghijklmnop:secret@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?pgbouncer=true",
+      "postgresql://postgres.abcdefghijklmnop:secret@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?pgbouncer=true",
     );
     expect(info.transactionPooler).toBe(true);
     expect(info.pooler).toBe(true);
