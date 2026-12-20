@@ -8,7 +8,18 @@
  * existente; contas/rating e o backend ranqueado ficam fora deste PR (#1003).
  */
 
-import { ChevronLeft, ChevronRight, Eye, Lock, Plus, RefreshCw, Search, User } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Lock,
+  LogIn,
+  Plus,
+  RefreshCw,
+  Search,
+  User,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -546,19 +557,19 @@ export function OnlineHub({
 
   const deckSummary =
     selectedDeck === undefined ? null : (
-      <div className={styles.deckRow} data-testid="deck-summary">
-        <DeckArt option={selectedDeck} size="row" />
+      <div className={`${styles.deckRow} ${styles.findDeckRow}`} data-testid="deck-summary">
+        <DeckArt option={selectedDeck} size="feature" />
         <span className={styles.deckInfo}>
           <span className={styles.eyebrow}>Your deck</span>
           <span className={styles.deckName} data-testid="selected-deck-name">
             {selectedDeck.name}
           </span>
           <span className={styles.deckMeta}>{deckMeta(selectedDeck)}</span>
+          <DeckBadge legal={selectedDeck.isLegal} />
         </span>
-        <DeckBadge legal={selectedDeck.isLegal} />
         <button
           type="button"
-          className={styles.secondary}
+          className={`${styles.secondary} ${styles.deckChange}`}
           data-testid="deck-change"
           aria-label="Change deck"
           disabled={queue !== null}
@@ -669,59 +680,67 @@ export function OnlineHub({
     }
     if (queueError !== null) {
       return (
-        <div className={styles.stack}>
-          {deckSummary}
-          <MatchModeChoice mode={mode} account={effectiveAccount} onChange={chooseMode} />
-          {errorBody}
-          <div className={styles.ctaRow}>
-            <button
-              type="button"
-              className={styles.primary}
-              data-testid="retry-match"
-              onClick={retryQueue}
-            >
-              <RefreshCw aria-hidden="true" size={15} />
-              Try again
-            </button>
-            <p className={styles.hint}>Your deck and mode are kept.</p>
+        <div className={styles.findGrid}>
+          {selectedDeck === undefined ? null : (
+            <div className={styles.findDeckCol}>{deckSummary}</div>
+          )}
+          <div className={styles.findControls}>
+            <MatchModeChoice mode={mode} account={effectiveAccount} onChange={chooseMode} />
+            {errorBody}
+            <div className={styles.ctaRow}>
+              <button
+                type="button"
+                className={styles.primary}
+                data-testid="retry-match"
+                onClick={retryQueue}
+              >
+                <RefreshCw aria-hidden="true" size={15} />
+                Try again
+              </button>
+              <p className={styles.hint}>Your deck and mode are kept.</p>
+            </div>
           </div>
         </div>
       );
     }
     const ctaLabel = mode === "ranked" ? "Find Ranked match" : "Find Casual match";
     return (
-      <>
-        {deckSummary}
-        <MatchModeChoice
-          mode={mode}
-          account={effectiveAccount}
-          rankedLocked={rankedLocked}
-          onChange={chooseMode}
-        />
-        {lockedNotice}
-        {unavailableNotice}
-        {rankedLocked || rankedUnavailable ? null : (
-          <div className={styles.ctaRow}>
-            <button
-              type="button"
-              className={styles.primary}
-              data-testid="quick-match"
-              disabled={selectedDeck?.isLegal === false || !online}
-              aria-disabled={!online || undefined}
-              onClick={() => startSearch(mode, deckKey)}
-            >
-              <Search aria-hidden="true" size={16} strokeWidth={1.8} />
-              {ctaLabel}
-            </button>
-            <p className={styles.hint}>You can cancel any time.</p>
-            {notice !== null && notice !== ROOM_CLOSED_NOTICE ? (
-              <p className={styles.hint} role="status" data-testid="online-hub-notice">
-                {notice}
-              </p>
-            ) : null}
-          </div>
+      <div className={styles.findGrid}>
+        {selectedDeck === undefined ? null : (
+          <div className={styles.findDeckCol}>{deckSummary}</div>
         )}
-      </>
+        <div className={styles.findControls}>
+          <MatchModeChoice
+            mode={mode}
+            account={effectiveAccount}
+            rankedLocked={rankedLocked}
+            onChange={chooseMode}
+          />
+          {lockedNotice}
+          {unavailableNotice}
+          {rankedLocked || rankedUnavailable ? null : (
+            <div className={styles.ctaRow}>
+              <button
+                type="button"
+                className={styles.primary}
+                data-testid="quick-match"
+                disabled={selectedDeck?.isLegal === false || !online}
+                aria-disabled={!online || undefined}
+                onClick={() => startSearch(mode, deckKey)}
+              >
+                <Search aria-hidden="true" size={16} strokeWidth={1.8} />
+                {ctaLabel}
+              </button>
+              <p className={styles.hint}>You can cancel any time.</p>
+              {notice !== null && notice !== ROOM_CLOSED_NOTICE ? (
+                <p className={styles.hint} role="status" data-testid="online-hub-notice">
+                  {notice}
+                </p>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
     );
   })();
 
@@ -732,11 +751,20 @@ export function OnlineHub({
 
   const friendCards = (
     <div className={styles.friendGrid}>
-      <section className={styles.card} aria-labelledby="private-title">
-        <h2 id="private-title" className={styles.friendTitle}>
-          Private room
-        </h2>
-        <p className={styles.friendText}>Join with a code or create a room.</p>
+      <section className={`${styles.card} ${styles.friendCard}`} aria-labelledby="private-title">
+        <div className={styles.friendHead}>
+          <span className={styles.friendIcon} aria-hidden="true">
+            <Users size={18} strokeWidth={1.8} />
+          </span>
+          <div className={styles.friendCopy}>
+            <h2 id="private-title" className={styles.friendTitle}>
+              Private room
+            </h2>
+            <p className={styles.friendText}>
+              Join with a room code, or create one to invite a friend.
+            </p>
+          </div>
+        </div>
         <form className={styles.inlineForm} onSubmit={joinInline}>
           <label className={styles.field}>
             <span className={styles.label}>Room code</span>
@@ -776,7 +804,7 @@ export function OnlineHub({
         ) : null}
         <button
           type="button"
-          className={styles.secondary}
+          className={`${styles.secondary} ${styles.friendAction}`}
           data-testid="open-private"
           disabled={!online}
           onClick={openPrivate}
@@ -785,11 +813,18 @@ export function OnlineHub({
           Create a room
         </button>
       </section>
-      <section className={styles.card} aria-labelledby="watch-title">
-        <h2 id="watch-title" className={styles.friendTitle}>
-          Watch a match
-        </h2>
-        <p className={styles.friendText}>Enter a room code to watch.</p>
+      <section className={`${styles.card} ${styles.friendCard}`} aria-labelledby="watch-title">
+        <div className={styles.friendHead}>
+          <span className={styles.friendIcon} aria-hidden="true">
+            <Eye size={18} strokeWidth={1.8} />
+          </span>
+          <div className={styles.friendCopy}>
+            <h2 id="watch-title" className={styles.friendTitle}>
+              Watch a match
+            </h2>
+            <p className={styles.friendText}>Enter a room code to watch.</p>
+          </div>
+        </div>
         <form className={styles.inlineForm} onSubmit={watchRoom} aria-label="Watch a room">
           <label className={styles.field}>
             <span className={styles.label}>Room code to watch</span>
@@ -829,6 +864,7 @@ export function OnlineHub({
             {watchError}
           </p>
         ) : null}
+        <p className={styles.friendHint}>Spectating is read-only — no seat needed.</p>
       </section>
     </div>
   );
@@ -858,13 +894,23 @@ export function OnlineHub({
           </header>
           {offlineBanner}
           <div className={styles.subgrid}>
-            <section className={styles.card} aria-labelledby="create-title">
-              <h2 id="create-title" className={styles.friendTitle}>
-                Create a room
-              </h2>
-              <p className={styles.friendText}>
-                You take Player 1. Your friend joins with the link.
-              </p>
+            <section
+              className={`${styles.card} ${styles.createCard}`}
+              aria-labelledby="create-title"
+            >
+              <div className={styles.friendHead}>
+                <span className={styles.friendIcon} aria-hidden="true">
+                  <Plus size={18} strokeWidth={1.9} />
+                </span>
+                <div className={styles.friendCopy}>
+                  <h2 id="create-title" className={styles.friendTitle}>
+                    Create a room
+                  </h2>
+                  <p className={styles.friendText}>
+                    You take Player 1 and share the invite when the lobby opens.
+                  </p>
+                </div>
+              </div>
               <form className={styles.form} onSubmit={createRoom}>
                 <label className={styles.field}>
                   <span className={styles.label}>Your name</span>
@@ -944,10 +990,17 @@ export function OnlineHub({
               </form>
             </section>
             <section className={styles.card} aria-labelledby="join-title">
-              <h2 id="join-title" className={styles.friendTitle}>
-                Join with code
-              </h2>
-              <p className={styles.friendText}>Enter the code from the room link.</p>
+              <div className={styles.friendHead}>
+                <span className={styles.friendIcon} aria-hidden="true">
+                  <LogIn size={18} strokeWidth={1.8} />
+                </span>
+                <div className={styles.friendCopy}>
+                  <h2 id="join-title" className={styles.friendTitle}>
+                    Join with code
+                  </h2>
+                  <p className={styles.friendText}>Enter the code from the room link.</p>
+                </div>
+              </div>
               <form className={styles.form} onSubmit={joinRoom}>
                 <label className={styles.field}>
                   <span className={styles.label}>Your name</span>

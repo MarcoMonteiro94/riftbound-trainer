@@ -2,7 +2,7 @@
 
 /** Escolha de modo (Casual/Ranked) com tiles acessíveis, compartilhada pelo hub. */
 
-import { Trophy, Users } from "lucide-react";
+import { Check, Trophy, Users } from "lucide-react";
 import styles from "./online.module.css";
 
 export type MatchMode = "casual" | "ranked";
@@ -57,6 +57,9 @@ export function MatchModeChoice({
           <span className={styles.modeSub}>Play a stranger · No rating</span>
           <span className={styles.modeNote}>No account needed</span>
         </span>
+        {mode === "casual" ? (
+          <Check className={styles.modeCheckIcon} aria-hidden="true" size={15} strokeWidth={2.4} />
+        ) : null}
       </button>
       <button
         type="button"
@@ -78,6 +81,9 @@ export function MatchModeChoice({
             {guest ? "Needs an account" : "Matched near your rating"}
           </span>
         </span>
+        {mode === "ranked" ? (
+          <Check className={styles.modeCheckIcon} aria-hidden="true" size={15} strokeWidth={2.4} />
+        ) : null}
       </button>
     </div>
   );

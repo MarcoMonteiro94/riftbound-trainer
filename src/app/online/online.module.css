@@ -11,17 +11,51 @@
 }
 
 .hub {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   max-width: 1040px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-8) var(--space-8);
+  overflow-x: clip;
+}
+
+.hub::before,
+.hub::after {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+}
+
+.hub::before {
+  height: 230px;
+  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+.hub::after {
+  height: 320px;
+  background: radial-gradient(70% 100% at 88% 0%, var(--color-primary-soft), transparent 72%);
 }
 
 .hubInner {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .hubHead {
@@ -65,10 +99,10 @@
 .pageTitle {
   margin: 2px 0 4px;
   font-family: var(--font-display);
-  font-size: var(--text-display);
+  font-size: clamp(32px, 2.8vw, 38px);
   font-weight: 700;
-  line-height: var(--leading-display);
-  letter-spacing: -0.01em;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
   color: var(--color-text);
 }
 
@@ -77,6 +111,11 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .accountAvatar {
@@ -93,22 +132,27 @@
 
 .accountText {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   line-height: 1.25;
   min-width: 0;
 }
 
 .accountName {
+  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .accountSub {
+  overflow: hidden;
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   color: var(--color-text-muted);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -120,6 +164,7 @@
   color: var(--color-text-muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+  overflow-wrap: anywhere;
 }
 
 .backLink {
@@ -185,6 +230,58 @@
   gap: 6px 12px;
 }
 
+.findCard {
+  gap: var(--space-4);
+  padding: 20px;
+  border-top: 2px solid var(--color-primary-line);
+}
+
+.findCard .cardTitle {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 26px;
+  text-transform: none;
+  color: var(--color-text);
+}
+
+.findGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: var(--space-4);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.findDeckCol,
+.findControls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.findControls {
+  gap: var(--space-3);
+}
+
+.findDeckCol .findDeckRow {
+  flex: 1 1 auto;
+}
+
+.findDeckRow {
+  align-content: center;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  gap: 10px 12px;
+}
+
+.deckChange {
+  flex: none;
+}
+
 .hint {
   margin: 0;
   color: var(--color-text-muted);
@@ -213,6 +310,10 @@
   min-width: 0;
 }
 
+.form .field {
+  flex: 0 0 auto;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -239,7 +340,7 @@
   background: var(--color-bg-deep);
   color: var(--color-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.2;
 }
 
@@ -283,8 +384,10 @@
 }
 
 .details {
-  border-top: 1px solid var(--color-divider);
-  padding-top: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
 }
 
 .details summary {
@@ -315,7 +418,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-top: 4px;
+  padding: 4px 0 12px;
 }
 
 .primary,
@@ -330,7 +433,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.1;
   cursor: pointer;
@@ -601,6 +704,19 @@
   background: var(--color-bg-deep);
 }
 
+.deckArtFeatureFrame {
+  width: 68px;
+  flex: none;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-deep);
+}
+
+.deckInfo .badge {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 .deckArtFallback {
   display: block;
   width: 100%;
@@ -650,11 +766,12 @@
 }
 
 .modeTile {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  min-height: 70px;
-  padding: 10px 12px;
+  gap: 12px;
+  min-height: 78px;
+  padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-fill-1);
@@ -662,6 +779,14 @@
   text-align: left;
   cursor: pointer;
   transition: border-color var(--dur-quick) var(--ease);
+}
+
+.modeCheckIcon {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: var(--color-primary);
+  pointer-events: none;
 }
 
 @media (hover: hover) {
@@ -685,8 +810,8 @@
 .modeIcon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   flex: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -708,9 +833,9 @@
 
 .modeTitle {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 22px;
   color: var(--color-text);
 }
 
@@ -735,7 +860,9 @@
 }
 
 .ctaRow .primary {
-  min-width: 184px;
+  min-width: 210px;
+  min-height: 48px;
+  font-size: 15px;
 }
 
 /* queue panel and hidden bar */
@@ -1057,13 +1184,39 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.friendHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.friendIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-primary);
+}
+
+.friendCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .friendTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 22px;
   color: var(--color-text);
@@ -1076,25 +1229,148 @@
   line-height: var(--leading-small);
 }
 
+.friendHint {
+  margin: auto 0 0;
+  padding-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.friendAction {
+  width: 100%;
+}
+
+.createCard {
+  border-color: var(--color-primary-line);
+  background: linear-gradient(180deg, var(--color-surface), var(--color-bg-2));
+}
+
+.createCard .form {
+  flex: 1 1 auto;
+}
+
+.createCard .form .primary {
+  margin-top: auto;
+}
+
+.form .primary,
+.form .secondary {
+  width: 100%;
+  min-height: 48px;
+}
+
 .subgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .lobby {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
+  padding: var(--space-6) var(--space-8) var(--space-8);
 }
 
 .lobbyHead {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.lobbyIntro {
+  display: flex;
+  flex: 1 1 280px;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lobbyHead .heading {
+  margin: 2px 0 4px;
+  font-size: clamp(32px, 2.8vw, 38px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.lobbyMeta {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.metaChip {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: var(--leading-caption);
+}
+
+.metaChipGold {
+  border-color: var(--color-primary-line);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.inviteCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--color-surface), var(--color-bg-2));
+}
+
+.inviteCopy {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inviteCard .roomCode {
+  font-size: clamp(22px, 6vw, 34px);
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.inviteHint {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.inviteCard .copyBlock {
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.lobbyGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
 }
 
 .roomCodeRow {
@@ -1111,6 +1387,13 @@
   color: var(--color-primary);
 }
 
+.copyBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .copyRow {
   display: flex;
   flex-wrap: wrap;
@@ -1118,15 +1401,34 @@
   gap: var(--space-2);
 }
 
-.copyFallback {
+.copyButton {
+  width: 100%;
+  min-width: 176px;
+}
+
+.copyError {
+  margin: 0;
+  color: var(--color-danger-text);
   font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.inviteLink {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-deep);
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
   overflow-wrap: anywhere;
 }
 
 .seats {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -1136,8 +1438,9 @@
 .seat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
+  gap: 3px;
+  min-width: 0;
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-fill-1);
@@ -1145,6 +1448,7 @@
 
 .seat[data-you="true"] {
   border-color: var(--color-primary-line);
+  background: var(--color-surface);
 }
 
 .seat[data-ready="true"] {
@@ -1152,12 +1456,21 @@
 }
 
 .seatName {
-  font-size: var(--text-caption);
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
 .seatMember {
-  font-size: var(--text-body);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
 }
 
 .readyActions,
@@ -1168,9 +1481,22 @@
   gap: var(--space-2);
 }
 
+.readyActions {
+  padding-top: 2px;
+}
+
+.readyStatus {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+}
+
 .lobbyFooter {
   align-items: center;
   justify-content: space-between;
+  padding-top: 2px;
 }
 
 .panel {
@@ -1242,8 +1568,14 @@
 
 @media (max-width: 720px) {
   .friendGrid,
+  .findGrid,
   .subgrid,
+  .lobbyGrid,
   .pickerList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seats {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1251,6 +1583,27 @@
 @media (max-width: 480px) {
   .hub {
     padding: 12px;
+  }
+
+  .lobby {
+    padding: var(--space-4) 12px var(--space-6);
+  }
+
+  .account {
+    width: 100%;
+  }
+
+  .findCard {
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .findDeckRow {
+    padding: 10px;
+  }
+
+  .findDeckRow .deckChange {
+    flex: 1 1 100%;
   }
 
   .friendGrid .secondary,
@@ -1284,6 +1637,10 @@
     width: 40px;
   }
 
+  .deckArtFeatureFrame {
+    width: 56px;
+  }
+
   .deckRow .deckName {
     font-size: 15px;
     line-height: 19px;
@@ -1299,8 +1656,27 @@
   }
 
   .modeIcon {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .lobbyHead .heading {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .inviteCard {
+    padding: 12px;
+    gap: var(--space-3);
+  }
+
+  .inviteCard .copyBlock {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .inviteCard .copyButton {
+    width: 100%;
   }
 
   .modeNote {
