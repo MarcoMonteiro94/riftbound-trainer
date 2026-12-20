@@ -120,6 +120,10 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   expect(container.querySelector('[aria-label="Opening hand"]')).toBeNull();
   const result = container.querySelector('[data-testid="game-result"]')!;
   expect(result.getAttribute("data-outcome")).toBe("loss");
+  expect(result.getAttribute("role")).toBe("dialog");
+  expect(result.getAttribute("aria-modal")).toBe("true");
+  expect(result.getAttribute("aria-labelledby")).toBe("result-title");
+  expect(container.querySelector("#result-title")?.textContent).toBe("Opponent wins");
   expect(result.textContent).toContain("Match complete · Defeat");
   const summary = result.querySelector('[aria-label="Match summary"]')!;
   expect(summary.textContent).toContain("First to8");

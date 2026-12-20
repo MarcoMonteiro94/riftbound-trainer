@@ -1990,15 +1990,15 @@
     height: var(--panel-head);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: 44px 26px 22px 36px;
+    grid-template-rows: 44px 24px 20px 44px;
     grid-template-areas:
       "turn turn back"
       "score score score"
       "source level seat"
       "actions actions concede";
     align-content: start;
-    gap: 6px 4px;
-    padding: 6px 8px 8px 10px;
+    gap: 4px 4px;
+    padding: 4px 8px 4px 10px;
     border: 0;
     border-bottom: 1px solid var(--color-divider);
     border-radius: 11px 11px 0 0;
@@ -2076,8 +2076,9 @@
   .header > .source {
     grid-area: source;
     align-self: center;
-    justify-self: start;
-    max-width: 100%;
+    justify-self: stretch;
+    box-sizing: border-box;
+    max-width: none;
     min-width: 0;
   }
   .header > .level {
@@ -2102,10 +2103,30 @@
   .header .headerActions > button,
   .header [data-testid="undo-redo"] > button,
   .header .concedeArea > button {
+    position: relative;
     min-width: 34px;
     min-height: 34px;
     height: 34px;
     padding: 0 6px;
+  }
+  /* Online has no Undo/History group: the three controls fit at 44x44. */
+  .header[data-online="true"] .headerActions > button,
+  .header[data-online="true"] .concedeArea > button {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    height: var(--touch-min);
+  }
+  /* Practice keeps its compact icon row, with the same 44x44 clickable area. */
+  .header .headerActions > button::after,
+  .header [data-testid="undo-redo"] > button::after,
+  .header .concedeArea > button::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--touch-min));
+    height: max(100%, var(--touch-min));
+    content: "";
+    translate: -50% -50%;
   }
   .header [data-label] {
     display: none;
@@ -2377,7 +2398,7 @@
     margin-bottom: var(--space-1);
   }
   .logDrawer [role="toolbar"] > button {
-    min-height: 28px;
+    min-height: var(--touch-min);
     padding: 0 var(--space-2);
     font-size: var(--text-small);
     line-height: var(--leading-small);

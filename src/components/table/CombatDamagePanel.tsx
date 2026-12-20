@@ -40,7 +40,7 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
   if (decision === null || decision.kind !== "assignCombatDamage") return null;
   const pending = combatAssignmentOf(decision);
   if (pending === null || pending.seat !== seat) {
-    const who = decision.seat === seat ? "You" : `the ${opponentName}`;
+    const who = decision.seat === seat ? "You" : opponentName;
     return (
       <p className={styles.muted} role="status">
         Waiting for {who} to assign combat damage.

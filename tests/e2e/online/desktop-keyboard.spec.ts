@@ -100,6 +100,12 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
   const contextB: BrowserContext = await browser.newContext({ ...DESKTOP });
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
+  for (const page of [pageA, pageB]) {
+    await page.addInitScript((wsUrl: string) => {
+      (window as Window & { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
+        wsUrl;
+    }, fixture.wsUrl);
+  }
 
   await pageA.goto(`/online?seed=${SEED}`);
   await openPrivateRoom(pageA);
@@ -121,6 +127,15 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
   await passInteractiveSetup(pageA, pageB);
   await expect(pageA.getByTestId("match-header").getByText(/^Turn 1/)).toBeVisible();
 
+  // #1036: online desktop chrome keeps Help, Setup and Concede at 44x44.
+  const headerA = pageA.getByTestId("match-header");
+  for (const name of ["Help", "Setup", "Concede"] as const) {
+    const box = await headerA.getByRole("button", { name, exact: true }).boundingBox();
+    expect(box, `${name} bbox`).not.toBeNull();
+    expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
+    expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+  }
+
   // Turn 1: p1 plays Traveling Merchant so Annie's trigger asks which runes to ready.
   await playCardFromHand(pageA, "Traveling Merchant");
   await expect(pageB.getByRole("region", { name: "Ana's Base" })).toContainText(
@@ -136,6 +151,12 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
   const decision = pageA.getByTestId("decision");
   await expect(decision).toContainText("Annie - Dark Child: ready up to 2 runes");
   await expect(decision).toBeVisible();
+
+  // #1036: the other seat reads the waiting state with the player name, no article.
+  await expect(pageB.getByTestId("decision")).toHaveCount(0);
+  await expect(pageB.getByTestId("spotlight-chip")).toContainText("Waiting for Ana");
+  await expect(pageB.getByTestId("online-priority-notice")).toContainText("Waiting for Ana");
+  await expect(pageB.getByTestId("match-table")).not.toContainText("the Ana");
 
   const opened = await pageA.evaluate(() => {
     const sheet = document.querySelector('[data-testid="decision"]');
