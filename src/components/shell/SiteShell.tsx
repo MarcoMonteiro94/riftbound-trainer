@@ -346,7 +346,7 @@ export function SiteShell({
   readonly viewer?: ShellViewer | null;
 }) {
   const pathname = usePathname() ?? "/";
-  if (hidesSiteShell(pathname)) return <>{children}</>;
+  if (hidesSiteShell(pathname, viewer !== null)) return <>{children}</>;
 
   return (
     <div className={styles.shell}>

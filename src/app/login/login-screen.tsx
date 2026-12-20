@@ -48,6 +48,8 @@ export interface LoginScreenProps {
   readonly nextPath?: string | undefined;
   /** Provider Google no Supabase; desligado/indisponível mostra estado claro. */
   readonly googleStatus?: GoogleOAuthStatus | undefined;
+  /** Aba inicial (`/login?mode=create` abre "Create account" a partir da landing). */
+  readonly initialMode?: Mode | undefined;
   /** Erro devolvido pelo callback OAuth (`/login?authError=...`). */
   readonly initialError?: string | undefined;
   readonly signInAction: (input: AuthCredentials) => Promise<AuthActionResult>;
@@ -136,6 +138,7 @@ export function LoginScreen({
   starterDeckCount,
   nextPath = "/",
   googleStatus = "enabled",
+  initialMode = "signin",
   initialError,
   signInAction,
   signUpAction,
@@ -143,7 +146,7 @@ export function LoginScreen({
   navigateTo,
 }: LoginScreenProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);

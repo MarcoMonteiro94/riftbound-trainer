@@ -51,7 +51,9 @@ test("shell links to the full-bleed login screen and back home", async ({ page }
 
   await page.getByTestId("login-back").click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("site-header")).toBeVisible();
+  // #1043: guests are back on the public landing, without the workspace shell.
+  await expect(page.getByTestId("public-landing")).toBeVisible();
+  await expect(page.getByTestId("site-header")).toHaveCount(0);
 });
 
 test("login starts empty with the disabled primary and focuses the email", async ({ page }) => {
@@ -146,10 +148,8 @@ test("real sign in shows loading, lands on the safe next path and keeps the sess
     await expect(page.getByTestId("shell-account")).toContainText("player@riftbound.gg");
     await page.getByTestId("shell-sign-out").click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId("shell-account")).toHaveCount(0);
-    await expect(
-      page.getByTestId("site-sidebar").getByRole("link", { name: "Sign in" }),
-    ).toBeVisible();
+    await expect(page.getByTestId("public-landing")).toBeVisible();
+    await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   } else {
     await page.goto("/account");
     await expect(page.getByTestId("account-screen")).toBeVisible();
@@ -177,9 +177,8 @@ test("session cookies are httpOnly and a tampered cookie is never trusted", asyn
   await page.reload();
   if (!isMobile(page)) {
     await expect(page.getByTestId("shell-account")).toHaveCount(0);
-    await expect(
-      page.getByTestId("site-sidebar").getByRole("link", { name: "Sign in" }),
-    ).toBeVisible();
+    await expect(page.getByTestId("public-landing")).toBeVisible();
+    await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   } else {
     await page.goto("/login");
     await expect(page.getByTestId("login-screen")).toBeVisible();

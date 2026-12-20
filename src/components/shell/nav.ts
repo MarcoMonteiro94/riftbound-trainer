@@ -45,9 +45,12 @@ export function isNavActive(pathname: string, href: string): boolean {
 /**
  * Routes that own the viewport: the match table (focus mode, also the guided
  * tutorial), the online room/spectator board and the full-bleed login screen
- * do not render the workspace shell.
+ * do not render the workspace shell. Guests at `/` see the public landing
+ * (#1043), whose header/footer have only public links; signed-in users keep
+ * the workspace shell on `/`.
  */
-export function hidesSiteShell(pathname: string): boolean {
+export function hidesSiteShell(pathname: string, signedIn = true): boolean {
+  if (pathname === "/" && !signedIn) return true;
   return (
     isActivePath(pathname, "/practice") ||
     isActivePath(pathname, "/tutorial") ||
