@@ -173,9 +173,12 @@ function offlineFallbackHtml() {
 
 async function cachedRouteFor(request, url) {
   const shell = await caches.open(SHELL_CACHE);
+  const byPath = await shell.match(`${url.origin}${url.pathname}`);
+  // `/practice` is query-driven on the client: always serve the canonical
+  // no-query shell offline so hydration is deterministic (#997).
+  if (url.pathname === "/practice" && byPath) return byPath;
   const exact = await shell.match(request);
   if (exact) return exact;
-  const byPath = await shell.match(`${url.origin}${url.pathname}`);
   if (byPath) return byPath;
   const anywhere = await caches.match(request, { ignoreSearch: true });
   if (anywhere) return anywhere;
@@ -191,7 +194,10 @@ async function navigationStrategy(request, url) {
       if (isRsc) {
         await cacheResponse(shell, request, response);
       } else {
-        await cacheResponse(shell, `${url.origin}${url.pathname}`, response);
+        const key = url.search
+          ? `${url.origin}${url.pathname}${url.search}`
+          : `${url.origin}${url.pathname}`;
+        await cacheResponse(shell, key, response);
       }
     }
     return response;
