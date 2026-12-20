@@ -331,12 +331,19 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     notify();
     const input = botInput(state, seat, defs, {
       // The secret battlefield pick (#606) and the simultaneous mulligan (#1030) do not
-      // depend on when the other seat acts: `seq` changes with the arrival order, so both
-      // stay out of the rng.
+      // depend on when the other seat acts: `seq` changes with the arrival order. The
+      // mulligan keeps the setup salt of the sequential flow (0 for the First Player, 1
+      // for the other seat) so seeded bots keep the same opening choice.
       rng: botRng(
         slot.botSeed,
         seat,
-        state.turn.phase === "battlefield" || state.turn.phase === "mulligan" ? 0 : state.seq,
+        state.turn.phase === "battlefield"
+          ? 0
+          : state.turn.phase === "mulligan"
+            ? state.turn.firstPlayer === seat
+              ? 0
+              : 1
+            : state.seq,
       ),
       rules,
       legal,
