@@ -33,11 +33,24 @@ import { FeedbackContext } from "@/components/table/feedback";
 import { botLevelLabel, type PracticeOpponent } from "./practice-params";
 import type { ScoreFeedback } from "@/lib/sim/client/feedback";
 import {
+  useLegalIntents,
+  useLog,
   usePendingDecision,
   useMatchController,
+  useRematch,
   useUndoRedo,
   useView,
 } from "@/lib/sim/client/react";
+import {
+  deriveSpotlight,
+  showdownBattlefieldName,
+  type SpotlightState,
+} from "@/lib/sim/client/online/focus-cues";
+import { FocusHero, SpotlightChip } from "@/components/focus/Spotlight";
+import { FocusSpotlightProvider } from "@/components/focus/focus-context";
+import { usePhoneLayout } from "@/components/focus/use-phone-layout";
+import { CueProvider, useFocusCueEngine } from "@/components/audio/CueProvider";
+import { CueSettingsButton } from "@/components/audio/CueSettings";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider, usePick } from "@/components/table/pick-interaction";
 import { objectBounds, seatToAct, targetSides, type PracticeDecks } from "@/lib/sim/client";
@@ -71,9 +84,9 @@ import {
   SEEN_TIPS_EVENT,
 } from "@/lib/sim/client/onboarding-store";
 import { OnboardingTip } from "@/components/table/help/OnboardingTip";
+import { BoardTextSizeControl } from "@/components/table/BoardTextSizeControl";
 import { HelpDrawer } from "@/components/table/help/HelpDrawer";
 import { HelpOverlay } from "@/components/table/help/HelpOverlay";
-import { BoardTextSizeControl } from "@/components/table/BoardTextSizeControl";
 import {
   OpponentNameProvider,
   possessive,
@@ -276,6 +289,36 @@ export function MatchTable({
   // Against the bot and online the screen is always the human's seat.
   const seat = onlineMode ? viewer : bot ? viewer : handSeat;
   const view = useView(seat);
+  const legalIntents = useLegalIntents(seat);
+  const log = useLog();
+  const rematch = useRematch();
+  const phoneChrome = usePhoneLayout();
+  const spotlight = deriveSpotlight({
+    seat,
+    view,
+    legalIntents,
+    opponentName: opponentLabel,
+    battlefieldName: showdownBattlefieldName(view, defs),
+  });
+  const cues = useFocusCueEngine({
+    seat,
+    view,
+    log,
+    rematchVotes: rematch.votes,
+    opponentName: opponentLabel,
+    opponentIsBot: bot,
+    reconnecting: online !== undefined && online.connection !== "connected",
+  });
+  const headerSpotlight = phoneChrome && !onlineMode ? null : spotlight;
+  const soundTop = phoneChrome && onlineMode ? <CueSettingsButton /> : null;
+  const showPracticeHero =
+    !phoneChrome &&
+    online === undefined &&
+    spotlight !== null &&
+    spotlight.status === "turn" &&
+    spotlight.chainSize === 0;
+  const soundHero = showPracticeHero ? <CueSettingsButton /> : null;
+  const soundMenu = !onlineMode && phoneChrome ? <CueSettingsButton /> : null;
   const feedback = useMatchFeedback(seat, opponentLabel);
   const pendingDecision = usePendingDecision(seat);
   const pending = pendingDecision !== null;
@@ -442,387 +485,418 @@ export function MatchTable({
     </button>
   );
   return (
-    <OpponentNameProvider value={opponentLabel}>
-      <FeedbackContext.Provider value={feedback}>
-        <HighlightContext.Provider value={highlighted}>
-          <main
-            className={styles.table}
-            data-testid="match-table"
-            tabIndex={-1}
-            data-seq={view.seq}
-            data-seat={seat}
-            data-playing={playing ? "true" : undefined}
-            data-decision={pending ? "pending" : undefined}
-            data-status={view.status.kind}
-            data-tip-muted={view.turn.number > 1 ? "true" : undefined}
-            style={
-              tip !== null && tipHeight > 0
-                ? ({ "--tip-height": `${tipHeight}px` } as React.CSSProperties)
-                : undefined
-            }
-          >
-            <MatchHeader
-              sourceLabel={sourceLabel}
-              sourceKind={sourceKind}
-              status={matchStatus(view, seat, mobileSheet, opponentLabel)}
-              heading={turnHeading(view, seat, opponentLabel)}
-              side={side}
-              phase={view.status.kind === "finished" ? "over" : view.turn.phase}
-              seat={seat}
-              bot={bot ? botSeat : null}
-              scoreFeedback={feedback.score}
-              botLevel={botLevel}
-              you={view.players[seat].points}
-              opponent={view.players[opponent].points}
-              victoryScore={view.victoryScore}
-              logOpen={logOpen}
-              helpOpen={helpOpen}
-              undoEnabled={undoEnabled && !finished}
-              menuOpen={menuOpen}
-              setupButton={modalDecision ? null : setupButton}
-              onToggleMenu={() => setMenuOpen((open) => !open)}
-              onCloseMenu={() => setMenuOpen(false)}
-              onToggleLog={() => setLogOpen((open) => !open)}
-              onPlayLinkClick={protectPlayLink}
-              onOpenHelp={openHelp}
-              concede={coach === undefined}
-              online={online}
-            />
-            {online !== undefined && online.connection !== "connected" ? (
-              <div
-                className={styles.onlineBanner}
-                role="status"
-                data-testid="online-connection-banner"
-                data-connection={online.connection}
+    <CueProvider controller={cues.controller}>
+      <FocusSpotlightProvider state={spotlight}>
+        <OpponentNameProvider value={opponentLabel}>
+          <FeedbackContext.Provider value={feedback}>
+            <HighlightContext.Provider value={highlighted}>
+              <main
+                className={styles.table}
+                data-testid="match-table"
+                tabIndex={-1}
+                data-seq={view.seq}
+                data-seat={seat}
+                data-playing={playing ? "true" : undefined}
+                data-decision={pending ? "pending" : undefined}
+                data-status={view.status.kind}
+                data-online={onlineMode ? "true" : undefined}
+                data-last-cue={cues.lastCueId ?? ""}
+                data-focus-status={spotlight?.status}
+                data-focus-you={spotlight === null ? undefined : spotlight.yours ? "true" : "false"}
+                data-tip-muted={view.turn.number > 1 ? "true" : undefined}
+                style={
+                  tip !== null && tipHeight > 0
+                    ? ({ "--tip-height": `${tipHeight}px` } as React.CSSProperties)
+                    : undefined
+                }
               >
-                {online.connection === "reconnecting"
-                  ? "Reconnecting…"
-                  : online.connection === "connecting"
-                    ? "Connecting…"
-                    : "Offline"}
-              </div>
-            ) : null}
-            {online !== undefined && online.pendingIntent ? (
-              <div
-                className={styles.onlineBanner}
-                role="status"
-                data-testid="online-pending"
-                data-connection="pending"
-              >
-                Sending…
-              </div>
-            ) : null}
-            {online?.slots?.banners}
-            {leave && guarded && (
-              <AbandonConfirmation
-                confirmLabel={leave.confirmLabel}
-                onKeepPlaying={() => setLeave(null)}
-                onAbandon={abandon}
-              />
-            )}
-            {tip !== null ? (
-              <div className={styles.tipOverlay} ref={observeTip}>
-                <OnboardingTip
-                  key={tip}
-                  tip={tip}
-                  context={tips}
+                <MatchHeader
+                  sourceLabel={sourceLabel}
+                  sourceKind={sourceKind}
+                  status={matchStatus(view, seat, mobileSheet, opponentLabel)}
+                  heading={turnHeading(view, seat, opponentLabel)}
+                  side={side}
+                  phase={view.status.kind === "finished" ? "over" : view.turn.phase}
                   seat={seat}
-                  onDismiss={(id) => markTipSeen(id)}
+                  bot={bot ? botSeat : null}
+                  scoreFeedback={feedback.score}
+                  botLevel={botLevel}
+                  you={view.players[seat].points}
+                  opponent={view.players[opponent].points}
+                  victoryScore={view.victoryScore}
+                  logOpen={logOpen}
+                  helpOpen={helpOpen}
+                  undoEnabled={undoEnabled && !finished}
+                  menuOpen={menuOpen}
+                  setupButton={modalDecision ? null : setupButton}
+                  onToggleMenu={() => setMenuOpen((open) => !open)}
+                  onCloseMenu={() => setMenuOpen(false)}
+                  onToggleLog={() => setLogOpen((open) => !open)}
+                  onPlayLinkClick={protectPlayLink}
+                  onOpenHelp={openHelp}
+                  concede={coach === undefined}
+                  online={online}
+                  spotlight={headerSpotlight}
+                  soundTop={soundTop}
+                  soundMenu={soundMenu}
                 />
-              </div>
-            ) : null}
-            {coach !== undefined ? <div className={styles.coachOverlay}>{coach}</div> : null}
-            <PickProvider seat={seat}>
-              <div className={styles.body}>
-                {/* #502: the final board stays; the engine offers no intent once the
-                  game is over, and it is inert while the result covers it. */}
-                <div
-                  ref={observeField}
-                  className={styles.field}
-                  data-area="field"
-                  data-frozen={finished ? "true" : undefined}
-                  data-turn={side ?? undefined}
-                  inert={finished && !resultMinimized}
-                >
-                  <PlayTable
-                    seat={seat}
-                    reveal={onlineMode ? false : prefs.reveal}
-                    opponentName={opponentLabel}
-                    onSelectedPreview={setSelectedPreview}
-                    turnAction={
-                      <TurnColumn
-                        seat={seat}
-                        side={side}
-                        phase={playing ? PHASES[view.turn.phase as GamePhase] : null}
-                        onSwitchSeat={
-                          !bot && !onlineMode && live
-                            ? () => setSeat(seat === "p1" ? "p2" : "p1")
-                            : undefined
-                        }
-                      />
-                    }
-                  />
-                </div>
-                <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-                  {bot ? (
-                    <BotStatus
-                      viewer={seat}
-                      bot={botSeat}
-                      skipAnimation={prefs.skipBotDelay}
-                      onSkipAnimationChange={(skip) => setPrefs({ ...prefs, skipBotDelay: skip })}
-                    />
-                  ) : null}
-                  {online?.slots?.panel}
-                  <ChainPanel key={seat} seat={seat} defs={defs} />
-                  <BattlefieldPrompt
-                    key={`prompt-${seat}`}
-                    seat={seat}
-                    defs={defs}
-                    conquest={feedback.conquest}
-                  />
-                  <DecisionSection seat={seat} setupButton={modalDecision ? setupButton : null} />
-                  {selectedPreview !== null && !finished ? (
-                    <section
-                      className={`${styles.panelSection} ${styles.railPreview}`}
-                      aria-label="Selected card"
-                    >
-                      <h2 className={styles.panelTitle}>Selected card</h2>
-                      <div className={styles.railPreviewBody}>
-                        <div className={styles.railPreviewArt}>
-                          <CardImage
-                            src={selectedPreview.imageUrl}
-                            sizes="120px"
-                            landscape={selectedPreview.landscape}
-                            fallback={
-                              <span className={styles.railPreviewFallback}>
-                                {selectedPreview.name}
-                              </span>
-                            }
-                          />
-                        </div>
-                        <div className={styles.railPreviewText}>
-                          <strong>{selectedPreview.name}</strong>
-                          {selectedPreview.typeLine ? (
-                            <span>{selectedPreview.typeLine}</span>
-                          ) : null}
-                          {selectedPreview.rulesText.length > 0 ? (
-                            <RulesText lines={selectedPreview.rulesText} />
-                          ) : null}
-                        </div>
-                      </div>
-                    </section>
-                  ) : null}
-                  <section
-                    className={styles.logDrawer}
-                    id="practice-turn-log"
-                    aria-label="Turn log"
-                    data-testid="log-section"
-                    data-open={logOpen ? "true" : undefined}
-                  >
-                    <div className={styles.logHead}>
-                      <h2 className={styles.panelTitle}>Turn log</h2>
-                      <button
-                        type="button"
-                        className={styles.logClose}
-                        onClick={() => setLogOpen(false)}
-                      >
-                        Close log
-                      </button>
-                    </div>
-                    <TurnLog viewer={seat} bot={bot ? botSeat : null} onHighlight={setPointed} />
-                  </section>
-                </aside>
-                <div className={styles.lifecycleLayer}>
-                  <MatchLifecycle
-                    seat={seat}
-                    botSeat={bot ? botSeat : undefined}
-                    remoteSeat={online?.opponentSeat}
-                    online={
-                      online === undefined
-                        ? undefined
-                        : {
-                            rematch: online.rematch,
-                            onRematch: online.onRematch,
-                            onLeaveRoom: online.onLeaveRoom,
-                            ...(online.slots?.lifecycle === undefined
-                              ? {}
-                              : { slots: online.slots.lifecycle }),
-                          }
-                    }
-                    onRematch={guardedRematch}
-                    onNewGame={guardedNewGame}
-                    resultMinimized={resultMinimized}
-                    onResultMinimizedChange={setResultMinimized}
-                  />
-                </div>
-                {setupOpen ? (
+                {online !== undefined && online.connection !== "connected" ? (
                   <div
-                    className={styles.drawerBackdrop}
-                    onMouseDown={(event) => {
-                      if (event.target === event.currentTarget) setSetupOpen(false);
-                    }}
+                    className={styles.onlineBanner}
+                    role="status"
+                    data-testid="online-connection-banner"
+                    data-connection={online.connection}
                   >
-                    <aside
-                      className={styles.drawer}
-                      id="practice-setup"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-labelledby="practice-setup-title"
-                    >
-                      <div className={styles.drawerHead}>
-                        <h2 id="practice-setup-title" className={styles.panelTitle}>
-                          Setup
-                        </h2>
-                        <button
-                          type="button"
-                          className={styles.logClose}
-                          onClick={() => setSetupOpen(false)}
-                        >
-                          Close setup
-                        </button>
-                      </div>
-                      <BoardTextSizeControl />
-                      <div
-                        className={styles.setupBody}
-                        data-panel-section={onlineMode ? "online" : "practice"}
-                        data-testid="setup-section"
-                      >
-                        {onlineMode ? (
-                          online.lobbyPanel
-                        ) : (
-                          <PracticeControls
-                            seat={seat}
-                            vs={vs}
-                            onVsChange={guardedVsChange}
-                            level={botLevel}
-                            onLevelChange={
-                              onLevelChange
-                                ? (level) => {
-                                    setSetupOpen(false);
-                                    onLevelChange(level);
-                                  }
-                                : undefined
-                            }
-                            onSeatChange={setSeat}
-                            prefs={prefs}
-                            onPrefsChange={setPrefs}
-                            seeded={seeded}
-                            onDecksChange={guardedDecksChange}
-                            onRestart={guardedRestart}
-                            onNewSeed={seeded ? guardedNewGame : undefined}
-                          />
-                        )}
-                      </div>
-                    </aside>
+                    {online.connection === "reconnecting"
+                      ? "Reconnecting…"
+                      : online.connection === "connecting"
+                        ? "Connecting…"
+                        : "Offline"}
                   </div>
                 ) : null}
-              </div>
-            </PickProvider>
-            {/* Phones (#504): the bottom rail holds pills in groups, the turn's
+                {online !== undefined && online.pendingIntent ? (
+                  <div
+                    className={styles.onlineBanner}
+                    role="status"
+                    data-testid="online-pending"
+                    data-connection="pending"
+                  >
+                    Sending…
+                  </div>
+                ) : null}
+                {online?.slots?.banners}
+                {leave && guarded && (
+                  <AbandonConfirmation
+                    confirmLabel={leave.confirmLabel}
+                    onKeepPlaying={() => setLeave(null)}
+                    onAbandon={abandon}
+                  />
+                )}
+                {tip !== null ? (
+                  <div className={styles.tipOverlay} ref={observeTip}>
+                    <OnboardingTip
+                      key={tip}
+                      tip={tip}
+                      context={tips}
+                      seat={seat}
+                      onDismiss={(id) => markTipSeen(id)}
+                    />
+                  </div>
+                ) : null}
+                {coach !== undefined ? <div className={styles.coachOverlay}>{coach}</div> : null}
+                <PickProvider seat={seat}>
+                  <div className={styles.body}>
+                    {/* #502: the final board stays; the engine offers no intent once the
+                  game is over, and it is inert while the result covers it. */}
+                    <div
+                      ref={observeField}
+                      className={styles.field}
+                      data-area="field"
+                      data-frozen={finished ? "true" : undefined}
+                      data-turn={side ?? undefined}
+                      inert={finished && !resultMinimized}
+                    >
+                      <PlayTable
+                        seat={seat}
+                        reveal={onlineMode ? false : prefs.reveal}
+                        opponentName={opponentLabel}
+                        onSelectedPreview={setSelectedPreview}
+                        turnAction={
+                          <TurnColumn
+                            seat={seat}
+                            side={side}
+                            phase={playing ? PHASES[view.turn.phase as GamePhase] : null}
+                            onSwitchSeat={
+                              !bot && !onlineMode && live
+                                ? () => setSeat(seat === "p1" ? "p2" : "p1")
+                                : undefined
+                            }
+                          />
+                        }
+                      />
+                    </div>
+                    <aside className={styles.panel} aria-label="Match panel" data-area="panel">
+                      {bot ? (
+                        <BotStatus
+                          viewer={seat}
+                          bot={botSeat}
+                          skipAnimation={prefs.skipBotDelay}
+                          onSkipAnimationChange={(skip) =>
+                            setPrefs({ ...prefs, skipBotDelay: skip })
+                          }
+                        />
+                      ) : null}
+                      {online?.slots?.panel}
+                      {showPracticeHero ? (
+                        <FocusHero
+                          state={spotlight}
+                          className={styles.panelSection}
+                          testId="focus-hero"
+                          titleTestId="focus-hero-title"
+                          detailTestId="focus-hero-detail"
+                          hintTestId="focus-hero-hint"
+                          action={soundHero}
+                        />
+                      ) : null}
+                      <ChainPanel key={seat} seat={seat} defs={defs} />
+                      <BattlefieldPrompt
+                        key={`prompt-${seat}`}
+                        seat={seat}
+                        defs={defs}
+                        conquest={feedback.conquest}
+                      />
+                      <DecisionSection
+                        seat={seat}
+                        setupButton={modalDecision ? setupButton : null}
+                      />
+                      {selectedPreview !== null && !finished ? (
+                        <section
+                          className={`${styles.panelSection} ${styles.railPreview}`}
+                          aria-label="Selected card"
+                        >
+                          <h2 className={styles.panelTitle}>Selected card</h2>
+                          <div className={styles.railPreviewBody}>
+                            <div className={styles.railPreviewArt}>
+                              <CardImage
+                                src={selectedPreview.imageUrl}
+                                sizes="120px"
+                                landscape={selectedPreview.landscape}
+                                fallback={
+                                  <span className={styles.railPreviewFallback}>
+                                    {selectedPreview.name}
+                                  </span>
+                                }
+                              />
+                            </div>
+                            <div className={styles.railPreviewText}>
+                              <strong>{selectedPreview.name}</strong>
+                              {selectedPreview.typeLine ? (
+                                <span>{selectedPreview.typeLine}</span>
+                              ) : null}
+                              {selectedPreview.rulesText.length > 0 ? (
+                                <RulesText lines={selectedPreview.rulesText} />
+                              ) : null}
+                            </div>
+                          </div>
+                        </section>
+                      ) : null}
+                      <section
+                        className={styles.logDrawer}
+                        id="practice-turn-log"
+                        aria-label="Turn log"
+                        data-testid="log-section"
+                        data-open={logOpen ? "true" : undefined}
+                      >
+                        <div className={styles.logHead}>
+                          <h2 className={styles.panelTitle}>Turn log</h2>
+                          <button
+                            type="button"
+                            className={styles.logClose}
+                            onClick={() => setLogOpen(false)}
+                          >
+                            Close log
+                          </button>
+                        </div>
+                        <TurnLog
+                          viewer={seat}
+                          bot={bot ? botSeat : null}
+                          onHighlight={setPointed}
+                        />
+                      </section>
+                    </aside>
+                    <div className={styles.lifecycleLayer}>
+                      <MatchLifecycle
+                        seat={seat}
+                        botSeat={bot ? botSeat : undefined}
+                        remoteSeat={online?.opponentSeat}
+                        online={
+                          online === undefined
+                            ? undefined
+                            : {
+                                rematch: online.rematch,
+                                onRematch: online.onRematch,
+                                onLeaveRoom: online.onLeaveRoom,
+                                ...(online.slots?.lifecycle === undefined
+                                  ? {}
+                                  : { slots: online.slots.lifecycle }),
+                              }
+                        }
+                        onRematch={guardedRematch}
+                        onNewGame={guardedNewGame}
+                        resultMinimized={resultMinimized}
+                        onResultMinimizedChange={setResultMinimized}
+                      />
+                    </div>
+                    {setupOpen ? (
+                      <div
+                        className={styles.drawerBackdrop}
+                        onMouseDown={(event) => {
+                          if (event.target === event.currentTarget) setSetupOpen(false);
+                        }}
+                      >
+                        <aside
+                          className={styles.drawer}
+                          id="practice-setup"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-labelledby="practice-setup-title"
+                        >
+                          <div className={styles.drawerHead}>
+                            <h2 id="practice-setup-title" className={styles.panelTitle}>
+                              Setup
+                            </h2>
+                            <button
+                              type="button"
+                              className={styles.logClose}
+                              onClick={() => setSetupOpen(false)}
+                            >
+                              Close setup
+                            </button>
+                          </div>
+                          <BoardTextSizeControl />
+                          <div
+                            className={styles.setupBody}
+                            data-panel-section={onlineMode ? "online" : "practice"}
+                            data-testid="setup-section"
+                          >
+                            {onlineMode ? (
+                              online.lobbyPanel
+                            ) : (
+                              <PracticeControls
+                                seat={seat}
+                                vs={vs}
+                                onVsChange={guardedVsChange}
+                                level={botLevel}
+                                onLevelChange={
+                                  onLevelChange
+                                    ? (level) => {
+                                        setSetupOpen(false);
+                                        onLevelChange(level);
+                                      }
+                                    : undefined
+                                }
+                                onSeatChange={setSeat}
+                                prefs={prefs}
+                                onPrefsChange={setPrefs}
+                                seeded={seeded}
+                                onDecksChange={guardedDecksChange}
+                                onRestart={guardedRestart}
+                                onNewSeed={seeded ? guardedNewGame : undefined}
+                              />
+                            )}
+                          </div>
+                        </aside>
+                      </div>
+                    ) : null}
+                  </div>
+                </PickProvider>
+                {/* Phones (#504): the bottom rail holds pills in groups, the turn's
               actions and the tools; the icon column at the top right holds
               Log, Help and Setup under the Menu. Desktop shows neither. */}
-            <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
-              <RailUndoRedo enabled={undoEnabled && !finished} />
-              <div className={styles.railGroup} role="group" aria-label="Tools">
-                {online !== undefined ? (
+                <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
+                  <RailUndoRedo enabled={undoEnabled && !finished} />
+                  <div className={styles.railGroup} role="group" aria-label="Tools">
+                    {online !== undefined ? (
+                      <button
+                        type="button"
+                        className={styles.boardRailButton}
+                        data-testid="board-leave"
+                        onClick={online.onLeaveRoom}
+                      >
+                        Leave
+                      </button>
+                    ) : (
+                      <Link
+                        href="/play"
+                        className={styles.boardRailButton}
+                        data-testid="board-leave"
+                        onClick={protectPlayLink}
+                      >
+                        Leave
+                      </Link>
+                    )}
+                  </div>
+                </nav>
+                <nav className={styles.icons} aria-label="Board tools" data-testid="board-icons">
                   <button
                     type="button"
-                    className={styles.boardRailButton}
-                    data-testid="board-leave"
-                    onClick={online.onLeaveRoom}
+                    className={styles.boardIcon}
+                    aria-label="Board log"
+                    aria-expanded={logOpen}
+                    aria-controls="practice-turn-log"
+                    onClick={() => setLogOpen((open) => !open)}
                   >
-                    Leave
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+                      <path
+                        d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span>Log</span>
                   </button>
-                ) : (
-                  <Link
-                    href="/play"
-                    className={styles.boardRailButton}
-                    data-testid="board-leave"
-                    onClick={protectPlayLink}
+                  <button
+                    type="button"
+                    className={styles.boardIcon}
+                    aria-label="Board help"
+                    aria-haspopup="dialog"
+                    onClick={openHelp}
                   >
-                    Leave
-                  </Link>
-                )}
-              </div>
-            </nav>
-            <nav className={styles.icons} aria-label="Board tools" data-testid="board-icons">
-              <button
-                type="button"
-                className={styles.boardIcon}
-                aria-label="Board log"
-                aria-expanded={logOpen}
-                aria-controls="practice-turn-log"
-                onClick={() => setLogOpen((open) => !open)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
-                  <path
-                    d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
+                    <span aria-hidden="true" className={styles.boardIconMark}>
+                      ?
+                    </span>
+                    <span>Help</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.boardIcon}
+                    aria-label="Board setup"
+                    aria-expanded={setupOpen}
+                    aria-controls="practice-setup"
+                    onClick={() => setSetupOpen((open) => !open)}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+                      <path
+                        d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span>Setup</span>
+                  </button>
+                </nav>
+                <div className={styles.toasts} data-testid="match-toasts">
+                  <MatchNotice notices={feedback.notices} />
+                  {bot && (
+                    <LogToast
+                      viewer={seat}
+                      bot={botSeat}
+                      logOpen={logOpen}
+                      onOpen={() => setLogOpen(true)}
+                    />
+                  )}
+                </div>
+                {helpView === "overlay" ? (
+                  <HelpOverlay
+                    tip={tip !== null ? tipContent(tip, tips, seat) : null}
+                    onClose={closeHelp}
+                    onOpenGlossary={openGlossary}
+                    onReplayTips={replay}
                   />
-                </svg>
-                <span>Log</span>
-              </button>
-              <button
-                type="button"
-                className={styles.boardIcon}
-                aria-label="Board help"
-                aria-haspopup="dialog"
-                onClick={openHelp}
-              >
-                <span aria-hidden="true" className={styles.boardIconMark}>
-                  ?
-                </span>
-                <span>Help</span>
-              </button>
-              <button
-                type="button"
-                className={styles.boardIcon}
-                aria-label="Board setup"
-                aria-expanded={setupOpen}
-                aria-controls="practice-setup"
-                onClick={() => setSetupOpen((open) => !open)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
-                  <path
-                    d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span>Setup</span>
-              </button>
-            </nav>
-            <div className={styles.toasts} data-testid="match-toasts">
-              <MatchNotice notices={feedback.notices} />
-              {bot && (
-                <LogToast
-                  viewer={seat}
-                  bot={botSeat}
-                  logOpen={logOpen}
-                  onOpen={() => setLogOpen(true)}
-                />
-              )}
-            </div>
-            {helpView === "overlay" ? (
-              <HelpOverlay
-                tip={tip !== null ? tipContent(tip, tips, seat) : null}
-                onClose={closeHelp}
-                onOpenGlossary={openGlossary}
-                onReplayTips={replay}
-              />
-            ) : null}
-            {helpView === "glossary" ? (
-              <HelpDrawer onClose={closeHelp} onReplayTips={replay} />
-            ) : null}
-          </main>
-        </HighlightContext.Provider>
-      </FeedbackContext.Provider>
-    </OpponentNameProvider>
+                ) : null}
+                {helpView === "glossary" ? (
+                  <HelpDrawer onClose={closeHelp} onReplayTips={replay} />
+                ) : null}
+              </main>
+            </HighlightContext.Provider>
+          </FeedbackContext.Provider>
+        </OpponentNameProvider>
+      </FocusSpotlightProvider>
+    </CueProvider>
   );
 }
 
@@ -967,6 +1041,9 @@ function MatchHeader({
   onOpenHelp,
   concede,
   online,
+  spotlight,
+  soundTop,
+  soundMenu,
 }: {
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
@@ -994,6 +1071,10 @@ function MatchHeader({
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
   online?: OnlineTableChrome;
+  /** Spotlight (#988): chip do header e estado do foco. */
+  spotlight: SpotlightState | null;
+  soundTop?: React.ReactNode;
+  soundMenu?: React.ReactNode;
 }) {
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const opponentLabel = useOpponentName();
@@ -1005,6 +1086,9 @@ function MatchHeader({
       data-source-kind={sourceKind}
       data-turn={side ?? undefined}
       data-phase={phase}
+      data-online={online === undefined ? undefined : "true"}
+      data-focus-status={spotlight?.status}
+      data-focus-you={spotlight === null ? undefined : spotlight.yours ? "true" : "false"}
     >
       {/* Desktop (#503): the head of the side panel, the turn in large type
           with a bar in the active player's colour. CSS draws its words from
@@ -1019,10 +1103,14 @@ function MatchHeader({
         aria-hidden="true"
       >
         <span className={styles.turnBar} />
-        <span className={styles.turnText}>
-          <span className={styles.turnTitle} data-title={heading.title} />
-          <span className={styles.turnDetail} data-detail={heading.detail} />
-        </span>
+        {spotlight !== null ? (
+          <SpotlightChip state={spotlight} className={styles.headerChip} />
+        ) : (
+          <span className={styles.turnText}>
+            <span className={styles.turnTitle} data-title={heading.title} />
+            <span className={styles.turnDetail} data-detail={heading.detail} />
+          </span>
+        )}
       </div>
       {online !== undefined ? (
         <button type="button" className={styles.back} onClick={online.onLeaveRoom}>
@@ -1040,8 +1128,10 @@ function MatchHeader({
         </Link>
       )}
       <h1 className={styles.title}>{online?.title ?? "Practice"}</h1>
-      <p className={styles.status} aria-live="polite">
-        {status}
+      <p className={styles.status} aria-live="polite" aria-atomic="true" data-testid="focus-status">
+        {spotlight !== null
+          ? `${spotlight.announcement}${spotlight.yours ? ` ${spotlight.sub}.` : ""}`
+          : status}
       </p>
       <div className={styles.score} aria-label="Score">
         <span
@@ -1069,6 +1159,9 @@ function MatchHeader({
         </span>
         <span className={styles.victory}>First to {victoryScore}</span>
       </div>
+      {soundTop !== undefined && soundTop !== null ? (
+        <div className={styles.soundSlot}>{soundTop}</div>
+      ) : null}
       <span className={styles.source} data-testid="match-source">
         {sourceLabel}
       </span>
@@ -1110,6 +1203,7 @@ function MatchHeader({
         }}
       >
         <div className={styles.headerActions}>
+          {soundMenu}
           <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
           <button
             type="button"

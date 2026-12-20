@@ -170,6 +170,16 @@
   min-width: 0;
 }
 
+.soundSlot {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.headerChip {
+  min-width: 0;
+}
+
 .headerActions > div {
   gap: var(--space-1);
 }
@@ -564,6 +574,10 @@
     max-width: calc(100vw - 68px);
     padding: 4px var(--space-2);
     translate: -50% 0;
+  }
+  /* Um toast no topo (ex.: Choose target) não pode tampar "Show decision". */
+  .table:has([data-top-toast]) .sheetCollapsed {
+    top: calc(52px + env(safe-area-inset-top));
   }
   .panel > .panelSection:not(.sheet) {
     display: none;
@@ -2752,4 +2766,98 @@ a.boardRailButton {
 .onlineBanner[data-connection="pending"] {
   background: var(--color-primary-soft);
   color: var(--color-primary);
+}
+
+/* ---- #988: online phone/landscape header becomes a full spotlight bar ---- */
+@media (max-width: 899.98px) and (min-height: 501px), (max-height: 500px) and (min-width: 640px) {
+  .header[data-online="true"] {
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: 50;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    width: 100%;
+    height: auto;
+    min-height: calc(var(--touch-min) + env(safe-area-inset-top));
+    padding: calc(1px + env(safe-area-inset-top)) var(--space-2) 1px;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-bg) 92%, var(--color-surface));
+  }
+  .header[data-online="true"] > .turnBlock {
+    position: static;
+    top: auto;
+    right: auto;
+    left: auto;
+    z-index: auto;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    pointer-events: none;
+  }
+  .header[data-online="true"] > .turnBlock > .turnBar,
+  .header[data-online="true"] > .turnBlock > .turnText,
+  .header[data-online="true"] > .turnBlock::after {
+    display: none;
+  }
+  .header[data-online="true"] > .turnBlock > [data-testid="spotlight-chip"] {
+    position: static;
+    display: inline-flex;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 3px 10px 3px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .header[data-online="true"] > .turnBlock > [data-testid="spotlight-chip"][data-you="true"] {
+    border-color: var(--color-primary-line);
+    background-color: var(--color-primary-soft);
+  }
+  .header[data-online="true"] > .score,
+  .header[data-online="true"] > .soundSlot {
+    position: static;
+    display: inline-flex;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: nowrap;
+  }
+  .header[data-online="true"] > .score {
+    flex: none;
+    align-items: center;
+  }
+  .header[data-online="true"] > .soundSlot {
+    flex: none;
+    align-items: center;
+  }
+  .header[data-online="true"] > .status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .header[data-online="true"] > .menuToggle {
+    flex: none;
+  }
+  .header[data-online="true"] > .menuToggle[aria-expanded="true"] {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-soft);
+  }
+  .header[data-online="true"] > .headerMenu[data-open="true"] {
+    top: calc(var(--header-height, 48px) + 4px);
+  }
 }

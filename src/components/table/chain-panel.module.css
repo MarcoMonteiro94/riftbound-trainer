@@ -793,3 +793,57 @@
     height: 44px;
   }
 }
+
+/* ---- Spotlight (#988): beacon curto no botão primário ---- */
+.action[data-cued="true"] {
+  position: relative;
+  border-color: var(--color-primary);
+}
+
+.action[data-beacon="true"] {
+  animation: spotlightBeacon 1400ms var(--ease) 1;
+}
+
+.action[data-beacon="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--color-primary);
+  border-radius: inherit;
+  opacity: 0;
+  animation: spotlightBeaconRing 1400ms var(--ease) 1;
+  pointer-events: none;
+}
+
+@keyframes spotlightBeacon {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes spotlightBeaconRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action[data-beacon="true"],
+  .action[data-beacon="true"]::after {
+    animation: none;
+  }
+  .action[data-beacon="true"]::after {
+    display: none;
+  }
+}

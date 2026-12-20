@@ -1,0 +1,1753 @@
+{
+  "generatedAt": "2026-12-20T01:52:37.978Z",
+  "baseUrl": "http://localhost:3100",
+  "screenshots": [
+    "factory/proposals/focus-cue/screenshots/implemented/desktop-1440-decision.png",
+    "factory/proposals/focus-cue/screenshots/implemented/desktop-1440-priority.png",
+    "factory/proposals/focus-cue/screenshots/implemented/desktop-1440-sound-settings.png",
+    "factory/proposals/focus-cue/screenshots/implemented/desktop-1440-waiting.png",
+    "factory/proposals/focus-cue/screenshots/implemented/landscape-844-decision.png",
+    "factory/proposals/focus-cue/screenshots/implemented/landscape-844-priority.png",
+    "factory/proposals/focus-cue/screenshots/implemented/mobile-390-decision.png",
+    "factory/proposals/focus-cue/screenshots/implemented/mobile-390-priority.png"
+  ],
+  "minContrast": 4.53,
+  "contrast": {
+    "dark": {
+      "your chip/hero title": 5.78,
+      "your chip/hero title (mobile header)": 6.82,
+      "your chip sub": 5.32,
+      "your chip sub (mobile header)": 6.28,
+      "your hero detail": 5.32,
+      "waiting chip title": 11.4,
+      "waiting chip sub": 5.82,
+      "waiting hero detail": 6.35,
+      "plate active task": 15,
+      "plate inactive task": 7.66
+    },
+    "light": {
+      "your chip/hero title": 4.97,
+      "your chip/hero title (mobile header)": 4.53,
+      "your chip sub": 5.08,
+      "your chip sub (mobile header)": 4.63,
+      "your hero detail": 5.08,
+      "waiting chip title": 12.59,
+      "waiting chip sub": 5.07,
+      "waiting hero detail": 6.03,
+      "plate active task": 12.24,
+      "plate inactive task": 4.93
+    }
+  },
+  "dialog": {
+    "box": {
+      "x": 429,
+      "y": 33,
+      "w": 582,
+      "h": 834
+    },
+    "controlsUnder44": [],
+    "scroll": {
+      "sw": 1440,
+      "sh": 900,
+      "iw": 1440,
+      "ih": 900
+    }
+  },
+  "metrics": [
+    {
+      "label": "turn",
+      "viewport": "desktop-1440",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 117,
+          "h": 36
+        },
+        "status": "turn",
+        "you": "true",
+        "text": "Your turnTurn 1 · Your turn"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "turn",
+      "viewport": "desktop-1440",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 117,
+          "h": 36
+        },
+        "status": "turn",
+        "you": "true",
+        "text": "Your turnTurn 1 · Your turn"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "turn",
+      "viewport": "desktop-1440",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 136,
+          "h": 36
+        },
+        "status": "turn",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Ana's turn"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "turn",
+      "viewport": "desktop-1440",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 136,
+          "h": 36
+        },
+        "status": "turn",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Ana's turn"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "turn",
+      "viewport": "desktop-1440",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1199,
+          "y": 15,
+          "w": 137,
+          "h": 36
+        },
+        "status": "turn",
+        "you": "false",
+        "text": "Player 1's turnTurn 1 · Player 1's turn"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "turn",
+      "viewport": "desktop-1440",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1199,
+          "y": 15,
+          "w": 137,
+          "h": 36
+        },
+        "status": "turn",
+        "you": "false",
+        "text": "Player 1's turnTurn 1 · Player 1's turn"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "mobile-390",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 128,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "true",
+        "text": "Your DecisionTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "mobile-390",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 128,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "true",
+        "text": "Your DecisionTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "mobile-390",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "decision",
+      "viewport": "mobile-390",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "decision",
+      "viewport": "mobile-390",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 144,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Player 1 decidesTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "mobile-390",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 144,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Player 1 decidesTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "landscape-844",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 128,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "true",
+        "text": "Your DecisionTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "landscape-844",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 128,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "true",
+        "text": "Your DecisionTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "landscape-844",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "decision",
+      "viewport": "landscape-844",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "decision",
+      "viewport": "landscape-844",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 144,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Player 1 decidesTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "landscape-844",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 144,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Player 1 decidesTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "desktop-1440",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 128,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "true",
+        "text": "Your DecisionTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "desktop-1440",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 128,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "true",
+        "text": "Your DecisionTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "desktop-1440",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 136,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 158
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "decision",
+      "viewport": "desktop-1440",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 136,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 158
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "decision",
+      "viewport": "desktop-1440",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1199,
+          "y": 15,
+          "w": 144,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Player 1 decidesTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 158
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "decision",
+      "viewport": "desktop-1440",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1199,
+          "y": 15,
+          "w": 144,
+          "h": 36
+        },
+        "status": "decision",
+        "you": "false",
+        "text": "Player 1 decidesTurn 1 · Decision"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 158
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "mobile-390",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 119,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "true",
+        "text": "Your PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "mobile-390",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 119,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "true",
+        "text": "Your PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "mobile-390",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "priority",
+      "viewport": "mobile-390",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 290,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "priority",
+      "viewport": "mobile-390",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 151,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Player 1's PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "mobile-390",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 390,
+        "sh": 844,
+        "iw": 390,
+        "ih": 844
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 151,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Player 1's PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "landscape-844",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 119,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "true",
+        "text": "Your PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "landscape-844",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 119,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "true",
+        "text": "Your PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "landscape-844",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "priority",
+      "viewport": "landscape-844",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 8,
+          "y": 5,
+          "w": 136,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": {
+        "x": 744,
+        "y": 1,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "priority",
+      "viewport": "landscape-844",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 151,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Player 1's PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "landscape-844",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 844,
+        "sh": 390,
+        "iw": 844,
+        "ih": 390
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 68,
+          "y": 5,
+          "w": 151,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Player 1's PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": false,
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "desktop-1440",
+      "role": "p1",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 119,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "true",
+        "text": "Your PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "desktop-1440",
+      "role": "p1",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 119,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "true",
+        "text": "Your PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "desktop-1440",
+      "role": "p2",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 136,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "priority",
+      "viewport": "desktop-1440",
+      "role": "p2",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1211,
+          "y": 15,
+          "w": 136,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Waiting for AnaTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": {
+        "x": 1379,
+        "y": 173,
+        "w": 44,
+        "h": 44
+      },
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:true", "you:false"]
+    },
+    {
+      "label": "priority",
+      "viewport": "desktop-1440",
+      "role": "spectator",
+      "theme": "dark",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1199,
+          "y": 15,
+          "w": 151,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Player 1's PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    },
+    {
+      "label": "priority",
+      "viewport": "desktop-1440",
+      "role": "spectator",
+      "theme": "light",
+      "scroll": {
+        "sw": 1440,
+        "sh": 900,
+        "iw": 1440,
+        "ih": 900
+      },
+      "chip": {
+        "visible": true,
+        "box": {
+          "x": 1199,
+          "y": 15,
+          "w": 151,
+          "h": 36
+        },
+        "status": "priority",
+        "you": "false",
+        "text": "Player 1's PriorityTurn 1 · Chain 1"
+      },
+      "hero": {
+        "visible": true,
+        "box": {
+          "x": 1189,
+          "y": 161,
+          "w": 246,
+          "h": 140
+        }
+      },
+      "sound": null,
+      "clipped": [],
+      "overlaps": [],
+      "activeSides": ["opponent:false", "you:true"]
+    }
+  ],
+  "problems": []
+}

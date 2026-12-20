@@ -82,9 +82,15 @@ function Piles({ player }: { readonly player: PlayerView }) {
 export function PlayerArea({
   player,
   spectator = false,
+  active = false,
+  task,
 }: {
   readonly player: PlayerView;
   readonly spectator?: boolean;
+  /** Spotlight (#988): this side owns the current focus/priority/decision/turn. */
+  readonly active?: boolean;
+  /** Short task line for this seat's plate. */
+  readonly task?: string;
 }) {
   const opponentName = useOpponentName();
   const name = spectator ? spectatorSeatName(player.seat) : player.isViewer ? "You" : opponentName;
@@ -134,6 +140,8 @@ export function PlayerArea({
       className={`${styles.player} ${player.isViewer ? styles.playerYou : styles.playerOpponent}`}
       data-seat={player.seat}
       data-area={player.isViewer ? "you" : "opponent"}
+      data-active={active ? "true" : "false"}
+      data-task={task}
       data-testid={spectator ? `spectator-player-${player.seat}` : undefined}
     >
       <div className={styles.playerRow}>
