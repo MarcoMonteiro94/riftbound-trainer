@@ -87,6 +87,35 @@ describe("OnlineDecisionDialog (#1031)", () => {
     });
   }
 
+  const FOOTER_SCENARIOS: readonly (readonly [
+    string,
+    Parameters<typeof createScenarioController>[0],
+    readonly string[],
+  ])[] = [
+    ["yesNo", "decision-yes-no", ["Yes", "No"]],
+    ["chooseMode", "decision-choose-mode", ["Confirm"]],
+    ["chooseNumber", "decision-choose-number", ["Confirm"]],
+    ["chooseObjects", "decision-choose-objects", ["Confirm"]],
+    ["orderItems", "decision-order-items", ["Confirm order"]],
+    ["distribute", "decision-distribute", ["Confirm"]],
+    ["chooseName", "decision-choose-name", ["Confirm"]],
+    ["assignCombatDamage", "assign-damage", ["Auto-assign", "Confirm damage"]],
+  ];
+
+  for (const [kind, scenario, actions] of FOOTER_SCENARIOS) {
+    it(`(#1093) keeps ${kind} actions in one footer inside the dialog`, () => {
+      renderDialog(createScenarioController(scenario));
+      const element = dialog()!;
+      const footers = element.querySelectorAll<HTMLElement>('[data-testid="decision-footer"]');
+      expect(footers).toHaveLength(1);
+      const footer = footers[0]!;
+      expect(footer.hasAttribute("data-decision-footer")).toBe(true);
+      for (const name of actions) {
+        expect(footer.textContent).toContain(name);
+      }
+    });
+  }
+
   it("hides the rest of the table with inert/aria-hidden for a non-board decision", () => {
     renderDialog(createScenarioController("decision-yes-no"));
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
