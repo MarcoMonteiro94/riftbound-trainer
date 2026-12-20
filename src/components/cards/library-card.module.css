@@ -120,6 +120,7 @@
 }
 
 .body {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -146,13 +147,16 @@
   text-decoration: none;
 }
 
-/* Touch: the name is a link, so its row is a 44px target. */
-@media (pointer: coarse) {
-  .nameLink {
-    display: flex;
-    align-items: center;
-    min-height: var(--touch-min);
-  }
+/* The title block keeps its 16px text look while an invisible 44px-tall hit area
+   covers the title row below the art button (containing block: .body, so the
+   line-clamp overflow of the heading does not clip it). */
+.nameLink::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(100%, var(--touch-min));
+  height: var(--touch-min);
+  content: "";
 }
 
 .nameLink:focus-visible {

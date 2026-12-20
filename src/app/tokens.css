@@ -23,7 +23,7 @@
   --color-text: #e9e5da;
   --color-text-muted: #98a8aa;
   --color-text-placeholder: #8fa2a7;
-  --color-text-disabled: #5d6f76;
+  --color-text-disabled: #72868d;
   --color-on-primary: #171208;
   --color-on-success: #171208;
   /* grounds */
@@ -87,7 +87,7 @@
   --color-text: #1d272c;
   --color-text-muted: #56646a;
   --color-text-placeholder: #596468;
-  --color-text-disabled: #9aa4a8;
+  --color-text-disabled: #6d787c;
   --color-on-primary: #ffffff;
   /* AA (4.65:1) on solid success and 6.24:1 on the 78% setup mix (#1067). */
   --color-on-success: #050a0d;

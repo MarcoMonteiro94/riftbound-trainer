@@ -234,6 +234,8 @@ function useSeenTips(): ReadonlySet<TipId> {
 }
 
 export interface MatchTableProps {
+  /** The accessible page heading, e.g. "Practice" or "Tutorial". */
+  readonly title?: string;
   /** Where the match came from, e.g. "Seed 1" or "Scenario main-phase". */
   readonly sourceLabel: string;
   /** A deck match shows its source label on phones; a scenario keeps the compact header. */
@@ -293,6 +295,7 @@ function useHotSeat(autoSwitch: boolean) {
 }
 
 export function MatchTable({
+  title = "Practice",
   sourceLabel,
   sourceKind = "deck",
   vs = "hotseat",
@@ -701,6 +704,7 @@ export function MatchTable({
             <HighlightContext.Provider value={highlighted}>
               <main
                 className={styles.table}
+                aria-label={online?.title ?? title}
                 data-testid="match-table"
                 tabIndex={-1}
                 data-seq={view.seq}
@@ -720,6 +724,7 @@ export function MatchTable({
                 }
               >
                 <MatchHeader
+                  title={title}
                   sourceLabel={sourceLabel}
                   sourceKind={sourceKind}
                   status={matchStatus(view, seat, mobileSheet, opponentLabel)}
@@ -1229,6 +1234,7 @@ function TurnColumn({
 }
 
 function MatchHeader({
+  title,
   sourceLabel,
   sourceKind,
   status,
@@ -1259,6 +1265,7 @@ function MatchHeader({
   soundMenu,
   notice,
 }: {
+  title: string;
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
   status: string;
@@ -1344,7 +1351,7 @@ function MatchHeader({
           Play
         </Link>
       )}
-      <h1 className={styles.title}>{online?.title ?? "Practice"}</h1>
+      <h1 className={styles.title}>{online?.title ?? title}</h1>
       <p
         className={styles.status}
         aria-live={response?.open === true ? "off" : "polite"}

@@ -1347,6 +1347,16 @@
   }
 }
 
+@media (max-width: 719.98px) {
+  .featGrid {
+    grid-auto-rows: 1fr;
+  }
+
+  .featName {
+    min-height: 2.6em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page *,
   .page *::before,
