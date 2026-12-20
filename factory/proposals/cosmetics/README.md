@@ -37,8 +37,12 @@ neste estudo: **não há auth nem pagamento**; o flag `premium` é o contrato do
 **Opção A — Wardrobe na conta**, com escolhas conservadoras:
 
 1. **Onde ficam os cosméticos**: numa entrada **Cosmetics** no menu de conta/perfil (no mockup,
-   `You › Cosmetics`; na base atual o `SiteShell` tem a linha de conta e a tab mobile “You”, e o
-   `/login` é a única rota de conta — o #1003 ainda não está mergeado nesta base). O resumo
+   `You › Cosmetics`). A base atual já tem as contas do #1003/#1006: `src/lib/auth/profile.ts`
+   (`premium` de `profiles.premium`, flag manual), o chip/badge de conta no `SiteShell`
+   (`src/components/shell/SiteShell.tsx`) e a `AccountScreen` em `/login`
+   (`src/app/login/account-screen.tsx`); a implementação adiciona a entrada Cosmetics ao lado
+   dessa conta (rota nova ou seção na `AccountScreen`, linkada do `SiteShell`/tab “You”), sem
+   criar outro chrome. O resumo
    mostra os três blocos (Playmat, Card back, Alt art in decks) com thumbnails reais, chip
    `Premium`, preview “On the table” com mini mesa e **Reset cosmetics**. **Alt art mora no
    editor de deck**: cada linha do deck ganha uma ação **Art** (`Card art for <nome>`) que abre
@@ -320,9 +324,10 @@ implementação.
   assets, ferramentas, evidências). A implementação vem em outro PR, com teste E2E Playwright no
   CI (perfil/pickers/alt art em 1440×900 e 390×844, mesa prática/online sem scroll, alvos 44 px,
   card back em carta oculta sem vazar nome, reset/zoom/teclado).
-- **Auth/billing/premium**: `profiles.premium` é flag manual do #1003 (branch
-  `feat/i1003-supabase-accounts`, ainda não mergeada nesta base). Nada de Supabase Auth nem
-  pagamento aqui; os estados guest/free/premium são contrato de UI.
+- **Auth/billing/premium**: as contas e o `profiles.premium` já existem na base (#1003/#1006:
+  `src/lib/auth/profile.ts`, `src/lib/db/profiles.ts`, migration 0005); continuam sendo flag
+  manual, sem billing. Este PR não toca auth/pagamento: os estados guest/free/premium são
+  contrato de UI consumindo `viewer.premium` na implementação.
 - **Arte por impressão**: o catálogo atual não guarda URL de arte por `CardPrint`; a
   implementação precisa adicionar isso (importador/schema) ou um resolvedor oficial, além de
   escolher quais impressões têm arte distinta (a flag `alternateArt` sozinha não cobre 222
