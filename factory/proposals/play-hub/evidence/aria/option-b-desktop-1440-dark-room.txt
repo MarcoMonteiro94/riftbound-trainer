@@ -1,0 +1,45 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+  - text: Guest Not signed in
+  - button "Sign in"
+  - paragraph: Sign in to keep decks and history across visits. Local play needs no account.
+- banner:
+  - text: Workspace Online
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Back to play"
+  - paragraph: Online lobby
+  - heading "Room" [level=1]
+  - paragraph: Share the code or invite link. The match starts when both players are ready.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Private room":
+    - heading "Private room" [level=2]
+    - text: Standard room Room code
+    - strong: ABCD2345
+    - button "Copy invite link"
+    - paragraph: riftbound.local/online/room/ABCD2345
+    - status: Share the link or code with your friend.
+    - list "Seats":
+      - listitem: You · Player 1 Player 1 Connected · Not ready
+      - listitem: Opponent Waiting for opponent Empty seat. Share the invite link.
+    - text: Your deck Annie – Dark Child Starter deck Legal
+    - button "Ready"
+    - button "Leave room"
+    - status: Press Ready when you're set. The match starts when both players are ready.
+- button "Switch to light theme"

@@ -1,0 +1,79 @@
+{
+  "screenshots": 108,
+  "auditedPages": 108,
+  "options": 3,
+  "states": 16,
+  "problems": [],
+  "perViewport": {
+    "desktop-1440-dark": {
+      "pages": 48,
+      "maxScrollNeeded": 0,
+      "maxScrollHeight": 900,
+      "minContrast": 5.23
+    },
+    "desktop-1440-light": {
+      "pages": 12,
+      "maxScrollNeeded": 0,
+      "maxScrollHeight": 900,
+      "minContrast": 4.51
+    },
+    "mobile-390-dark": {
+      "pages": 36,
+      "maxScrollNeeded": 338,
+      "maxScrollHeight": 1182,
+      "minContrast": 5.23
+    },
+    "mobile-390-light": {
+      "pages": 6,
+      "maxScrollNeeded": 103,
+      "maxScrollHeight": 947,
+      "minContrast": 4.51
+    },
+    "landscape-844-dark": {
+      "pages": 6,
+      "maxScrollNeeded": 378,
+      "maxScrollHeight": 768,
+      "minContrast": 5.34
+    }
+  },
+  "lowestContrast": [
+    {
+      "key": "a/desktop-1440/light/casual-queue",
+      "min": 4.51
+    },
+    {
+      "key": "a/mobile-390/light/casual-queue",
+      "min": 4.51
+    },
+    {
+      "key": "b/desktop-1440/light/casual-queue",
+      "min": 4.51
+    },
+    {
+      "key": "b/mobile-390/light/casual-queue",
+      "min": 4.51
+    },
+    {
+      "key": "c/desktop-1440/light/home",
+      "min": 4.51
+    }
+  ],
+  "interactions": {
+    "a": {
+      "problems": 0,
+      "errors": 0
+    },
+    "b": {
+      "problems": 0,
+      "errors": 0
+    },
+    "c": {
+      "problems": 0,
+      "errors": 0
+    },
+    "b-mobile-tabs": {
+      "problems": 0,
+      "errors": 0
+    }
+  }
+}

@@ -1,0 +1,31 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - paragraph: Online
+  - heading "Play online" [level=1]
+  - paragraph: Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - tablist "Ways to play":
+    - tab "Play" [selected]
+    - tab "Private"
+    - tab "Watch"
+  - heading "Find a match" [level=2]
+  - text: Choose a deck, then a mode. Your deck Annie – Dark Child Starter deck Legal
+  - button "Change deck": Change
+  - radiogroup "Match mode":
+    - radio "Casual Play a stranger · No rating" [checked]
+    - radio "Ranked Play for rating"
+  - button "Find Casual match"
+  - paragraph: You can cancel any time.
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"

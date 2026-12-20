@@ -1,0 +1,46 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+  - text: Guest Not signed in
+  - button "Sign in"
+  - paragraph: Sign in to keep decks and history across visits. Local play needs no account.
+- banner:
+  - text: Workspace Online
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - paragraph: Online
+  - heading "Play online" [level=1]
+  - paragraph: Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - heading "Find a match" [level=2]
+  - text: Searching with your selected deck.
+  - status: Searching for a Casual opponent…
+  - paragraph: Usually under a minute. Casual
+  - timer "Elapsed 0:14":
+    - text: Elapsed
+    - strong: 0:14
+  - text: Your deck Annie – Dark Child Starter deck Legal
+  - button "Hide"
+  - button "Cancel search"
+  - paragraph: Cancel search to change your deck or mode.
+  - region "More ways to play":
+    - heading "More ways to play" [level=2]
+    - text: Create a room, join by code or watch.
+    - button "Private room"
+    - button "Watch a match"
+- button "Switch to light theme"

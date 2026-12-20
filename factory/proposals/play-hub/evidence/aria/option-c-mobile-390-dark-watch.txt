@@ -1,0 +1,28 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - button "Back to play"
+  - paragraph: Play online
+  - heading "Watch a match" [level=1]
+  - paragraph: Enter a room code to open the table read-only.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Room code":
+    - heading "Room code" [level=2]
+    - text: Read-only view Room code to watch
+    - textbox "Room code to watch":
+      - /placeholder: ABCD2345
+      - text: ABCD2345
+    - button "Watch room"
+    - paragraph: Opens the table read-only. You can leave at any time.
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"

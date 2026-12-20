@@ -1,0 +1,40 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+  - text: Guest Not signed in
+  - button "Sign in"
+  - paragraph: Sign in to keep decks and history across visits. Local play needs no account.
+- banner:
+  - text: Workspace Online
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Back to play"
+  - paragraph: Online match
+  - heading "Match result" [level=1]
+  - paragraph: The result is final for both players.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - region "Final score":
+    - heading "Final score" [level=2]
+    - text: Room ABCD2345
+    - paragraph: Victory
+    - paragraph: You 8 – 5 Bia
+    - paragraph: Casual match · No rating change
+    - button "Rematch"
+    - button "Back to play"
+    - status: A rematch starts a fresh match with the same decks.
+- button "Switch to light theme"

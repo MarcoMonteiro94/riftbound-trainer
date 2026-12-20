@@ -1,0 +1,39 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - paragraph: Online
+  - heading "Play online" [level=1]
+  - paragraph: Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+  - text: Guest Casual needs no account
+  - button "Sign in"
+  - tablist "Ways to play":
+    - tab "Play" [selected]
+    - tab "Private"
+    - tab "Watch"
+  - heading "Find a match" [level=2]
+  - text: Choose a deck.
+  - heading "Choose a deck" [level=3]
+  - text: Starters and saved decks
+  - radiogroup "Choose a deck":
+    - radio "Annie – Dark Child Starter deck Legal"
+    - radio "Garen – Might of Demacia Starter deck Legal"
+    - radio "Spellstorm Control Saved deck · Annie – Dark Child Legal"
+    - radio "Budget Aggro Saved deck · Garen – Might of Demacia Not legal" [checked]
+  - status:
+    - paragraph: This deck isn't legal.
+    - list:
+      - listitem: The Main Deck has 38 cards with the Chosen Champion; the minimum is 40.
+    - button "Fix in deck editor"
+  - button "Use deck" [disabled]
+  - button "Cancel"
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- button "Switch to light theme"
