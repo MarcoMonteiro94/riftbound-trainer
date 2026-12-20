@@ -1,46 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  answer,
-  endTurn,
-  passChain,
-  playFromHand,
-  startMatch,
-  type DeckFile,
-} from "../../scripts/play/driver";
+import { reachTrashWithFiveCards } from "./support/overlay-fixtures";
 
 // #1080: the Trash pile viewer (and any pile viewer) is a topmost modal over
 // the whole board. Reproduced in a real seeded match against the bot (no
 // injected state): Death Mark and Blood Rush leave 5 real cards in the Trash
-// on turn 2. The overlay is measured in the DOM (elementFromPoint, boxes,
-// inert/aria-hidden, focus, overflow), not by reading screenshots.
-
-// Zed (fury/chaos): seed 12 opens with Death Mark + Blood Rush. Death Mark
-// burns/fills the Trash to 4 cards, then Blood Rush (Repeat = No) brings it to 5.
-const TRASH_DEATH_MARK_DECK: DeckFile = {
-  legend: "Zed - Master of Shadows",
-  champion: "Zed - From the Shadows",
-  mainDeck: [
-    { name: "Death Mark", count: 3 },
-    { name: "Pouty Poro", count: 3 },
-    { name: "Mystic Poro", count: 3 },
-    { name: "Sneaky Deckhand", count: 3 },
-    { name: "Maddened Marauder", count: 3 },
-    { name: "Sai Scout", count: 3 },
-    { name: "Blood Rush", count: 3 },
-    { name: "Cleave", count: 3 },
-    { name: "Hextech Ray", count: 3 },
-    { name: "Gust", count: 3 },
-    { name: "Flash", count: 3 },
-    { name: "Incinerate", count: 3 },
-    { name: "Morbid Return", count: 2 },
-    { name: "Disintegrate", count: 2 },
-  ],
-  runes: [
-    { name: "Fury Rune", count: 6 },
-    { name: "Chaos Rune", count: 6 },
-  ],
-  battlefields: ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"],
-};
+// on turn 2. The fixture lives in support/overlay-fixtures.ts (#1051); this
+// spec measures the DOM (elementFromPoint, boxes, inert/aria-hidden, focus,
+// overflow, AA contrast), never reading screenshots.
 
 const TABLE = '[data-testid="match-table"]';
 const VIEWER = '[data-testid="pile-viewer"]';
@@ -56,36 +22,6 @@ async function setTheme(page: Page, theme: "dark" | "light"): Promise<void> {
     }
   }, theme);
   await page.waitForTimeout(30);
-}
-
-async function reachTrashWithFiveCards(page: Page): Promise<void> {
-  await startMatch(page, { deck: TRASH_DEATH_MARK_DECK, seed: 12, skipAnimation: true });
-  await playFromHand(page, "Death Mark");
-  await page.waitForTimeout(400);
-  await passChain(page);
-  await expect
-    .poll(
-      async () =>
-        (await page
-          .locator(TRASH_TRIGGER)
-          .getAttribute("aria-label")
-          .catch(() => "")) ?? "",
-    )
-    .toContain("4 cards");
-  await endTurn(page);
-  await playFromHand(page, "Blood Rush");
-  await page.waitForTimeout(300);
-  await answer(page, false);
-  await passChain(page);
-  await expect
-    .poll(
-      async () =>
-        (await page
-          .locator(TRASH_TRIGGER)
-          .getAttribute("aria-label")
-          .catch(() => "")) ?? "",
-    )
-    .toContain("5 cards");
 }
 
 const CHROME_SELECTORS = [
