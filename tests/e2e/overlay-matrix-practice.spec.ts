@@ -59,10 +59,6 @@ async function activeIsVisibleControl(page: Page): Promise<boolean> {
 test("board: Setup é sheet modal acima do chrome (T2/Menu), inerte, com foco e Escape (#1041)", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    true,
-    "aguardando #1041 (PR #1070: Setup sheet acima do chrome, inert/Escape) — issue filha #1076",
-  );
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
@@ -169,6 +165,68 @@ test("board: Trash com 5 cartas reais é o topo (modal/portal), inerte, rola int
   }
 });
 
+test("board: Trash em paisagem 844x390 fica acima do toast do bot (#1076)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await reachTrashWithFiveCards(page);
+  const trigger = page.locator('[data-pile="trash"][aria-label^="You: Trash,"]');
+  await expect(trigger).toHaveAttribute("aria-label", /5 cards/);
+  for (const theme of OVERLAY_THEMES) {
+    await resizeAndTheme(page, { width: 844, height: 390 }, theme);
+    // Ending a turn makes the bot act, raising a fresh log toast over the board.
+    if ((await page.getByTestId("log-toast").count()) === 0) await endTurn(page);
+    await expect(page.getByTestId("log-toast")).toBeVisible();
+    await trigger.click();
+    const viewer = page.locator('[data-testid="pile-viewer"]');
+    await expect(viewer).toBeVisible();
+    await expect(viewer).toContainText("Trash · 5 cards");
+    await assertOverlay(page, {
+      name: `Trash 844x390 ${theme} over toast`,
+      root: '[data-testid="pile-viewer"]',
+      panel: '[data-testid="pile-viewer"]',
+      dialog: '[data-testid="pile-viewer"]',
+      actions: ["Close Trash"],
+      modal: true,
+      requireInert: true,
+    });
+    const stacking = await page.evaluate(() => {
+      const dialog = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]');
+      const backdrop = dialog?.parentElement ?? null;
+      const toast = document.querySelector<HTMLElement>('[data-testid="log-toast"]');
+      if (dialog === null || toast === null) return null;
+      const toastBox = toast.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        toastBox.x + toastBox.width / 2,
+        toastBox.y + toastBox.height / 2,
+      );
+      return {
+        toastVisible: toastBox.width > 0 && toastBox.height > 0,
+        toastInert: toast.closest("[inert]") !== null,
+        toastAriaHidden: toast.closest('[aria-hidden="true"]') !== null,
+        toastCovered:
+          hit !== null &&
+          (hit === backdrop ||
+            (backdrop?.contains(hit) ?? false) ||
+            hit === dialog ||
+            dialog.contains(hit)),
+        overflowX: document.documentElement.scrollWidth - innerWidth,
+        overflowY: document.documentElement.scrollHeight - innerHeight,
+      };
+    });
+    expect(stacking, `Trash 844x390 ${theme}: toast under viewer`).toEqual({
+      toastVisible: true,
+      toastInert: true,
+      toastAriaHidden: true,
+      toastCovered: true,
+      overflowX: 0,
+      overflowY: 0,
+    });
+    await viewer.getByRole("button", { name: "Close Trash" }).click();
+    await expect(viewer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("board: hot-seat Main Deck revelado é um pile viewer topmost e fecha (#1080)", async ({
   page,
 }, testInfo) => {
@@ -197,6 +255,43 @@ test("board: hot-seat Main Deck revelado é um pile viewer topmost e fecha (#108
         actions: ["Close Main Deck"],
         modal: true,
         requireInert: true,
+      });
+      const stacking = await page.evaluate(() => {
+        const dialog = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]');
+        const backdrop = dialog?.parentElement ?? null;
+        const field = document.querySelector<HTMLElement>('[data-area="field"]');
+        if (dialog === null || field === null) return null;
+        const dialogBox = dialog.getBoundingClientRect();
+        const fieldBox = field.getBoundingClientRect();
+        const center = document.elementFromPoint(
+          dialogBox.x + dialogBox.width / 2,
+          dialogBox.y + dialogBox.height / 2,
+        );
+        const fieldCenter = document.elementFromPoint(
+          Math.max(0, Math.min(innerWidth - 1, fieldBox.x + fieldBox.width / 2)),
+          Math.max(0, Math.min(innerHeight - 1, fieldBox.y + fieldBox.height / 2)),
+        );
+        return {
+          viewerCenterTopmost: center !== null && (center === dialog || dialog.contains(center)),
+          fieldInert: field.closest("[inert]") !== null,
+          fieldAriaHidden: field.closest('[aria-hidden="true"]') !== null,
+          fieldCenterCovered:
+            fieldCenter !== null &&
+            (fieldCenter === backdrop ||
+              (backdrop?.contains(fieldCenter) ?? false) ||
+              fieldCenter === dialog ||
+              dialog.contains(fieldCenter)),
+          overflowX: document.documentElement.scrollWidth - innerWidth,
+          overflowY: document.documentElement.scrollHeight - innerHeight,
+        };
+      });
+      expect(stacking, `Main Deck ${viewport.name} ${theme}: battlefield under viewer`).toEqual({
+        viewerCenterTopmost: true,
+        fieldInert: true,
+        fieldAriaHidden: true,
+        fieldCenterCovered: true,
+        overflowX: 0,
+        overflowY: 0,
       });
       await viewer.getByRole("button", { name: "Close Main Deck" }).click();
       await expect(viewer).toHaveCount(0);
@@ -640,7 +735,6 @@ test("board: resultado da partida é overlay topmost com ações >=44px e rematc
 test("board: resultado expõe role dialog/aria-modal e mantém foco/board inerte (#1036)", async ({
   page,
 }, testInfo) => {
-  test.fixme(true, "aguardando #1036 (PR #1054: role dialog no resultado) — issue filha #1076");
   await page.setViewportSize({ width: 390, height: 844 });
   await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
   await clickHeaderButton(page, "Concede");

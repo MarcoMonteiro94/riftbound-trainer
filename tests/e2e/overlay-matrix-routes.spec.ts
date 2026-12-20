@@ -221,13 +221,10 @@ test("ui/site: card preview em /cards é dialog topmost, com Close dentro do mod
   }
 });
 
-// #1068 (fix de scroll lock/inert do preview em /cards): caso temporariamente
-// fixme enquanto o fix não está na main; será reativado no rebase quando mergear.
 test("ui/site: card preview bloqueia scroll do fundo e marca main inert (#1068)", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "a matriz define os próprios viewports");
-  test.fixme(true, "aguardando #1068 (preview scroll lock/inert) — issue filha #1076");
   await serveImages(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/cards?q=Abandon");

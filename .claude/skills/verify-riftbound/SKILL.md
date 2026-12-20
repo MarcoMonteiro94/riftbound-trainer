@@ -106,9 +106,9 @@ Playwright traces on failure; keep manual/visual review for contrast, CLS, motio
 
 Coverage limits: online response modal (#992) and online decision modals (#1031) stay with `tests/e2e/online/` and
 `verify-online`; logged-in/Free/Premium recipes use the local mock Supabase and Postgres (`login.spec.ts` /
-`cosmetics-1019.spec.ts`), never production. Deferred cases are `test.fixme` with the issue number
-(#1041/#1050/#1068 and the landscape Trash toast overlap child issue #1076) and must be re-enabled on rebase
-once the fix lands.
+`cosmetics-1019.spec.ts`), never production. The overlay/site matrix has no `test.fixme` remaining: Setup
+(#1041), orderItems (#1050), `/cards` preview inert/scroll lock (#1068), result dialog ARIA (#1036), Trash in
+landscape above the bot toast and the hot-seat Main Deck viewer (#1080/#1082) are active and green.
 
 ## Helpers
 
