@@ -115,7 +115,8 @@ test("Trash: every public card can be inspected without playing it", async ({ pa
   }
   await expect(preview(page)).toBeVisible();
   await expect(preview(page).locator("h3")).toHaveText("a-flow");
-  await expect(trash.getByRole("img")).toHaveCount(1);
+  // The modal preview inerts/aria-hides the table (#1068); count the card in the DOM.
+  await expect(trash.locator('[role="img"]')).toHaveCount(1);
 });
 
 test("catalog: the entire preview fits when its trigger is near the viewport bottom", async ({

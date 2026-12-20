@@ -365,3 +365,135 @@ describe("card preview: modal focus (#275)", () => {
     expect(document.activeElement).toBe(card);
   });
 });
+
+describe("card preview: modal scroll lock and background isolation (#1068)", () => {
+  const openModal = (card: Element) => {
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    expect(preview()?.getAttribute("data-mode")).toBe("touch");
+    return document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!;
+  };
+
+  it("locks document scroll, hides the rest of the app and restores everything on close", () => {
+    const shell = document.createElement("div");
+    const main = document.createElement("main");
+    main.textContent = "Cards";
+    shell.append(main);
+    document.body.append(shell);
+    const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    let scrollY = 180;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => scrollY });
+    const originalScrollTo = window.scrollTo;
+    const scrollTo = vi.fn((_x: number, next: number) => {
+      scrollY = next;
+    });
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+    try {
+      const el = render(<Card card={view()} />);
+      const card = el.querySelector('[role="img"]')!;
+      expect(shell.hasAttribute("inert")).toBe(false);
+      expect(main.hasAttribute("inert")).toBe(false);
+
+      const backdrop = openModal(card);
+      expect(document.body.style.position).toBe("fixed");
+      expect(document.body.style.top).toBe("-180px");
+      expect(document.documentElement.style.overflow).toBe("hidden");
+      expect(document.body.style.overflow).toBe("hidden");
+      expect(shell.getAttribute("inert")).toBe("");
+      expect(shell.getAttribute("aria-hidden")).toBe("true");
+      expect(main.getAttribute("inert")).toBe("");
+      expect(main.getAttribute("aria-hidden")).toBe("true");
+      expect(el.getAttribute("inert")).toBe("");
+      expect(el.getAttribute("aria-hidden")).toBe("true");
+
+      const wheel = new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 600,
+      });
+      backdrop.dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(true);
+      const touch = new Event("touchmove", { bubbles: true, cancelable: true });
+      backdrop.dispatchEvent(touch);
+      expect(touch.defaultPrevented).toBe(true);
+
+      act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+      expect(preview()).toBeNull();
+      expect(document.body.style.position).toBe("");
+      expect(document.body.style.top).toBe("");
+      expect(document.documentElement.style.overflow).toBe("");
+      expect(document.body.style.overflow).toBe("");
+      expect(shell.hasAttribute("inert")).toBe(false);
+      expect(shell.getAttribute("aria-hidden")).toBeNull();
+      expect(main.hasAttribute("inert")).toBe(false);
+      expect(main.getAttribute("aria-hidden")).toBeNull();
+      expect(el.hasAttribute("inert")).toBe(false);
+      expect(el.getAttribute("aria-hidden")).toBeNull();
+      expect(scrollTo).toHaveBeenCalledWith(0, 180);
+    } finally {
+      window.scrollTo = originalScrollTo;
+      if (originalScrollY) Object.defineProperty(window, "scrollY", originalScrollY);
+    }
+  });
+
+  it("keeps an already inert overlay underneath inert and restores it after closing", () => {
+    const under = document.createElement("div");
+    under.setAttribute("inert", "");
+    under.setAttribute("aria-hidden", "true");
+    const visible = document.createElement("div");
+    visible.setAttribute("aria-hidden", "false");
+    document.body.append(under, visible);
+    const el = render(<Card card={view()} />);
+    const backdrop = openModal(el.querySelector('[role="img"]')!);
+    expect(under.getAttribute("inert")).toBe("");
+    expect(under.getAttribute("aria-hidden")).toBe("true");
+    expect(visible.getAttribute("aria-hidden")).toBe("true");
+    advance(500);
+    act(() => void backdrop.click());
+    expect(preview()).toBeNull();
+    expect(under.getAttribute("inert")).toBe("");
+    expect(under.getAttribute("aria-hidden")).toBe("true");
+    expect(visible.hasAttribute("inert")).toBe(false);
+    expect(visible.getAttribute("aria-hidden")).toBe("false");
+  });
+
+  it("leaves the page unlocked and live for hover and peek previews", () => {
+    const shell = document.createElement("div");
+    const main = document.createElement("main");
+    shell.append(main);
+    document.body.append(shell);
+    const el = render(<Card card={view()} />);
+    const card = el.querySelector('[role="img"]')!;
+    pointer(card, "pointerover", "mouse");
+    advance(400);
+    expect(preview()?.getAttribute("data-mode")).toBe("hover");
+    expect(document.body.style.position).toBe("");
+    expect(shell.hasAttribute("inert")).toBe(false);
+    expect(main.hasAttribute("inert")).toBe(false);
+    pointer(card, "pointerout", "mouse", { relatedTarget: document.body });
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(100);
+    pointer(card, "pointerup", "touch");
+    advance(700);
+    expect(preview()?.getAttribute("data-mode")).toBe("peek");
+    expect(document.body.style.position).toBe("");
+    expect(shell.hasAttribute("inert")).toBe(false);
+    expect(main.hasAttribute("inert")).toBe(false);
+  });
+
+  it("cleans the lock and attributes when it unmounts while open", () => {
+    const shell = document.createElement("div");
+    const main = document.createElement("main");
+    shell.append(main);
+    document.body.append(shell);
+    const el = render(<Card card={view()} />);
+    openModal(el.querySelector('[role="img"]')!);
+    expect(main.getAttribute("inert")).toBe("");
+    act(() => mounted.at(-1)!.root.unmount());
+    expect(preview()).toBeNull();
+    expect(document.body.style.position).toBe("");
+    expect(shell.hasAttribute("inert")).toBe(false);
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(main.getAttribute("aria-hidden")).toBeNull();
+  });
+});
