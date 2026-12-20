@@ -125,6 +125,11 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
       for (let attempt = 1; attempt <= INGEST_ATTEMPTS; attempt += 1) {
         try {
           await rt.store.recordMatchHistory(input);
+          rt.logger.info("stats_ingest_recorded", {
+            matchId,
+            mode: input.mode,
+            season: input.season,
+          });
           return;
         } catch (error) {
           lastError = error;
@@ -133,6 +138,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
       }
       rt.logger.error("stats_ingest_failed", {
         matchId,
+        reason: "store_error",
         error: errorSummary(lastError),
       });
     },

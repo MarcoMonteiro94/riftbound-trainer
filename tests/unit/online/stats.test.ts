@@ -285,7 +285,12 @@ describe("stats ingestion extension (#1046)", () => {
         createdAt: 6_500,
       }),
     );
-    expect(f.logs.filter((entry) => entry.event.startsWith("stats_ingest"))).toEqual([]);
+    expect(f.logs).toContainEqual({
+      level: "info",
+      event: "stats_ingest_recorded",
+      fields: { matchId: snapshot.matchId, mode: "casual", season: "1970-01" },
+    });
+    expect(JSON.stringify(f.logs)).not.toMatch(/Alice|Bob|tok-a|tok-b/);
     expect(await f.store.getMatchHistory(snapshot.matchId)).toEqual(row);
     expect(await f.store.getMatchHistorySummary({ accountId: ACCOUNTS.a })).toEqual({
       games: 1,
@@ -449,7 +454,10 @@ describe("stats ingestion extension (#1046)", () => {
     expect(await failing.listMatchHistory()).toEqual([]);
     const failure = f.logs.find((entry) => entry.event === "stats_ingest_failed");
     expect(failure).toMatchObject({ level: "error" });
-    expect(failure?.fields.matchId).toBe(latestSnapshot(room.p1).matchId);
+    expect(failure?.fields).toMatchObject({
+      matchId: latestSnapshot(room.p1).matchId,
+      reason: "store_error",
+    });
     const serialized = JSON.stringify(f.logs);
     expect(serialized).not.toMatch(/Alice|Bob|tok-a|tok-b/);
     expect(serialized).not.toContain(ACCOUNTS.a);
