@@ -764,6 +764,40 @@
   overflow-wrap: anywhere;
 }
 
+/* discreet Ranked leaderboard link */
+.leaderboardRow {
+  margin: -4px 0 0;
+}
+
+.leaderboardLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+  padding: 0 2px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--dur-quick) var(--ease);
+}
+
+.leaderboardLink svg {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .leaderboardLink:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.leaderboardLink:active {
+  color: var(--color-text);
+}
+
 /* match mode tiles */
 .modes {
   display: grid;
