@@ -826,9 +826,53 @@ export async function runFlowMatch(
     return session;
   };
 
+  const answerPendingDecision = async (page: Page): Promise<boolean> => {
+    const decision = page.getByTestId("decision");
+    if (!(await visible(decision))) return false;
+    for (const name of [
+      "Confirm",
+      "Resolve",
+      "Pass",
+      "Pass Focus",
+      "Keep hand",
+      "No",
+      "Yes",
+      "Continue",
+      "Done",
+    ]) {
+      const button = decision.getByRole("button", { name, exact: true }).first();
+      if ((await visible(button)) && (await button.isEnabled().catch(() => false))) {
+        await clickWithProgress({ role: "p1", name, locator: button, kind: "setup" });
+        return true;
+      }
+    }
+    const candidates = await collectCandidates(page, "p1");
+    const choice =
+      candidates.find(
+        (candidate) =>
+          candidate.kind === "decision" ||
+          candidate.kind === "confirm" ||
+          candidate.kind === "choose",
+      ) ?? candidates[0];
+    if (choice === undefined) return false;
+    const locator = await pickClickableLocator(page, choice.name);
+    if (!(await visible(locator))) return false;
+    await clickWithProgress({ role: "p1", name: choice.name, locator, kind: "setup" });
+    return true;
+  };
+
   const concede = async (session: PlayerSession): Promise<void> => {
     const page = session.page;
     throwIfErrors();
+    const concedeButton = page
+      .getByTestId("match-header")
+      .getByRole("button", { name: "Concede", exact: true });
+    // A pending decision makes the match header inert (#1031); answer it first
+    // so the header control is back in the accessibility tree before conceding.
+    for (let guard = 0; guard < 20; guard += 1) {
+      if (await visible(concedeButton)) break;
+      if (!(await answerPendingDecision(page))) break;
+    }
     const toggle = page.getByTestId("match-menu-toggle");
     if (await visible(toggle)) {
       if ((await toggle.getAttribute("aria-expanded")) !== "true") {
@@ -863,9 +907,6 @@ export async function runFlowMatch(
         }
       }
     }
-    const concedeButton = page
-      .getByTestId("match-header")
-      .getByRole("button", { name: "Concede", exact: true });
     await waitVisible(
       concedeButton,
       options.actionTimeoutMs,

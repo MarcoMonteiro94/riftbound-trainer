@@ -19,6 +19,8 @@ import {
 } from "../../../scripts/online-flow/core";
 import {
   newAuthedContext,
+  e2eAccountToken,
+  E2E_WS_AUTH_SECRET,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -277,7 +279,15 @@ async function probeSpectatorWelcomeBytes(wsUrl: string, code: string): Promise<
       reject(new Error("Spectator probe timed out"));
     }, 10_000);
     ws.on("open", () => {
-      ws.send(JSON.stringify({ type: "hello", v: 1, action: "spectate", roomCode: code }));
+      ws.send(
+        JSON.stringify({
+          type: "hello",
+          v: 1,
+          action: "spectate",
+          roomCode: code,
+          authToken: e2eAccountToken("acct-spectator-probe"),
+        }),
+      );
     });
     ws.on("message", (data) => {
       const text = typeof data === "string" ? data : data.toString("utf8");
@@ -328,6 +338,7 @@ test.beforeAll(async () => {
     env: {
       ONLINE_ACTION_TIMEOUT_MS: "300000",
       ONLINE_DISCONNECT_GRACE_MS: "30000",
+      ONLINE_TEST_AUTH_SECRET: E2E_WS_AUTH_SECRET,
     },
   });
 });
