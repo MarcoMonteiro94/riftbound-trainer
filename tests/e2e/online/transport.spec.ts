@@ -12,7 +12,13 @@ import type {
   MatchSnapshot,
   ServerMessage,
 } from "../../../src/lib/sim/online/protocol";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  newAuthedContext,
+  e2eAccountToken,
+  E2E_WS_AUTH_SECRET,
+  startOnlineFixture,
+  type OnlineFixture,
+} from "./fixture";
 
 type LatestBrowser = {
   matchId: string;
@@ -43,7 +49,7 @@ let fixture: OnlineFixture | undefined;
 let baseURL: string;
 
 test.beforeAll(async () => {
-  fixture = await startOnlineFixture();
+  fixture = await startOnlineFixture({ env: { ONLINE_TEST_AUTH_SECRET: E2E_WS_AUTH_SECRET } });
 });
 
 test.afterAll(async () => {
@@ -57,10 +63,10 @@ function hello(
   return { type: "hello", v: V, action, ...extra };
 }
 
-async function openHarness(page: Page, wsUrl: string): Promise<void> {
+async function openHarness(page: Page, wsUrl: string, authToken: string): Promise<void> {
   await page.goto(new URL("/", baseURL).toString(), { waitUntil: "domcontentloaded" });
   await page.evaluate(
-    ({ url }) => {
+    ({ url, authToken }) => {
       const messages: ServerMessage[] = [];
       const harness: BrowserHarness = {
         ws: new WebSocket(url),
@@ -69,7 +75,12 @@ async function openHarness(page: Page, wsUrl: string): Promise<void> {
         messages,
         current: null,
         send(message) {
-          harness.ws.send(JSON.stringify(message));
+          const outgoing =
+            (message.type === "hello" || message.type === "queue") &&
+            message.authToken === undefined
+              ? { ...message, authToken }
+              : message;
+          harness.ws.send(JSON.stringify(outgoing));
         },
       };
       harness.ws.onopen = () => {
@@ -116,7 +127,7 @@ async function openHarness(page: Page, wsUrl: string): Promise<void> {
       };
       window.__onlineTransport = harness;
     },
-    { url: wsUrl },
+    { url: wsUrl, authToken },
   );
   await page.waitForFunction(() => window.__onlineTransport?.open === true, null, {
     timeout: 8_000,
@@ -363,21 +374,24 @@ test("transport: handshake, seats, wire redaction, race/duplicate and reconnect"
 }) => {
   test.setTimeout(90_000);
   baseURL = test.info().project.use.baseURL ?? "http://localhost:3100";
-  const contextA: BrowserContext = await browser.newContext({
+  const contextA: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextB: BrowserContext = await browser.newContext({
+  const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextC: BrowserContext = await browser.newContext();
+  const contextC: BrowserContext = await newAuthedContext(browser);
 
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     if (fixture === undefined) throw new Error("Online fixture did not start");
     const wsUrl = fixture.wsUrl;
-    await openHarness(pageA, wsUrl);
-    await openHarness(pageB, wsUrl);
+    const wsTokenA = e2eAccountToken("acct-e2e-a");
+    const wsTokenB = e2eAccountToken("acct-e2e-b");
+    const wsTokenC = e2eAccountToken("acct-e2e-c");
+    await openHarness(pageA, wsUrl, wsTokenA);
+    await openHarness(pageB, wsUrl, wsTokenB);
 
     // Context A creates a room with a fixed seed; B joins by code.
     await sendMessage(pageA, hello("create", { name: "Alice", seed: 7 }));
@@ -396,7 +410,7 @@ test("transport: handshake, seats, wire redaction, race/duplicate and reconnect"
 
     // Third context: room full and wrong token are rejected.
     const pageC = await contextC.newPage();
-    await openHarness(pageC, wsUrl);
+    await openHarness(pageC, wsUrl, wsTokenC);
     await sendMessage(pageC, hello("join", { roomCode: code, name: "Carol" }));
     const full = await waitForError(pageC);
     expect(full.code).toBe("room_full");
@@ -576,7 +590,7 @@ test("transport: handshake, seats, wire redaction, race/duplicate and reconnect"
 
     // Reconnect in context B: resume by token gets the snapshot at the final seq.
     const pageBResumed = await contextB.newPage();
-    await openHarness(pageBResumed, wsUrl);
+    await openHarness(pageBResumed, wsUrl, wsTokenB);
     await sendMessage(pageBResumed, hello("resume", { roomCode: code, token: tokenB }));
     const welcomeResumed = await waitForWelcomeSnapshot(pageBResumed, finalSeq);
     expect(welcomeResumed.seat).toBe("p2");
@@ -588,7 +602,7 @@ test("transport: handshake, seats, wire redaction, race/duplicate and reconnect"
 
     // A second socket with the same token replaces the first with 4001.
     const pageBReplacement = await contextB.newPage();
-    await openHarness(pageBReplacement, wsUrl);
+    await openHarness(pageBReplacement, wsUrl, wsTokenB);
     const beforeReplacement = await messageCount(pageBReplacement);
     await sendMessage(pageBReplacement, hello("resume", { roomCode: code, token: tokenB }));
     await waitForWelcomeSnapshot(pageBReplacement, finalSeq, beforeReplacement);

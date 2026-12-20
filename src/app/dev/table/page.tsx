@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import shell from "@/app/practice/match-table.module.css";
@@ -26,6 +27,7 @@ export default async function TablePreviewPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requirePageUser("/dev/table");
   if (process.env.NEXT_PUBLIC_E2E !== "1") notFound();
   const { scenario, you, opponent, clock, youRunes, opponentRunes, youHand } = await searchParams;
   const id = isTablePreviewId(scenario) ? scenario : "full-board";

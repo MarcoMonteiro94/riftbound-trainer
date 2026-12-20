@@ -16,6 +16,7 @@ import {
   type Page,
 } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -124,8 +125,8 @@ async function startRoom(browser: Browser, shape: Shape) {
     hasTouch: shape.mobile,
     deviceScaleFactor: shape.mobile ? 2 : 1,
   };
-  const contextA: BrowserContext = await browser.newContext(options);
-  const contextB: BrowserContext = await browser.newContext(options);
+  const contextA: BrowserContext = await newAuthedContext(browser, options);
+  const contextB: BrowserContext = await newAuthedContext(browser, options);
   for (const context of [contextA, contextB]) {
     await context.addInitScript((url) => {
       (window as Window & { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
@@ -238,7 +239,7 @@ for (const shape of SHAPES) {
       await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-seq", seqBefore!);
 
       if (shape.name === "desktop-1440x900") {
-        const contextC: BrowserContext = await browser.newContext({
+        const contextC: BrowserContext = await newAuthedContext(browser, {
           viewport: { width: shape.width, height: shape.height },
         });
         try {

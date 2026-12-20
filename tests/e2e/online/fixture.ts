@@ -5,7 +5,15 @@
  * normal do Playwright (porta 3100).
  */
 
-import { expect, type Page } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
+import { AUTH_STATE_PATHS, MOCK_SUPABASE_ANON_KEY, MOCK_SUPABASE_URL } from "../support/auth-state";
+import { createHmac } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 
@@ -13,6 +21,35 @@ export const ONLINE_E2E_PORT = 3001;
 const fixturePort = (): number =>
   Number(process.env.ONLINE_E2E_PORT ?? ONLINE_E2E_PORT) || ONLINE_E2E_PORT;
 export const ONLINE_E2E_HOST = "127.0.0.1";
+
+let nextAccountSlot = 1;
+
+/** Um storageState de conta de teste distinto a cada contexto (dois assentos não podem ser a mesma conta). */
+export function nextTestAuthState(): string {
+  const pool = AUTH_STATE_PATHS.length > 1 ? AUTH_STATE_PATHS.slice(1) : AUTH_STATE_PATHS;
+  const statePath = pool[(nextAccountSlot - 1) % pool.length]!;
+  nextAccountSlot += 1;
+  return statePath;
+}
+
+/** Novo contexto autenticado (sessão de teste do projeto `auth`), para specs com 2+ browsers. */
+export function newAuthedContext(
+  browser: Browser,
+  options: BrowserContextOptions = {},
+): Promise<BrowserContext> {
+  const storageState = options.storageState ?? nextTestAuthState();
+  return browser.newContext({ ...options, storageState });
+}
+
+/** Segredo HMAC local do servidor E2E (nunca em produção). */
+export const E2E_WS_AUTH_SECRET = "e2e-online-ws-local-secret";
+
+/** Token de conta de teste no formato do verifier HMAC local (`signTestAccountToken`). */
+export function e2eAccountToken(accountId: string): string {
+  const encoded = Buffer.from(accountId, "utf8").toString("base64url");
+  const signature = createHmac("sha256", E2E_WS_AUTH_SECRET).update(encoded).digest("hex");
+  return `${encoded}.${signature}`;
+}
 
 export interface OnlineFixture {
   readonly port: number;
@@ -62,6 +99,9 @@ export async function startOnlineFixture(
       ...process.env,
       ONLINE_PORT: String(port),
       ONLINE_HOST: host,
+      // O servidor WS valida o access token da sessão Supabase no GoTrue local.
+      NEXT_PUBLIC_SUPABASE_URL: MOCK_SUPABASE_URL,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
       // Postgres when DATABASE_URL is present (CI e2e-online job), memory otherwise.
       ONLINE_STORE: process.env.ONLINE_STORE ?? (process.env.DATABASE_URL ? "postgres" : "memory"),
       ...options.env,

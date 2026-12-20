@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { oauthCallbackErrorCode, oauthCallbackErrorMessage } from "@/lib/auth/errors";
 import { googleProviderStatus } from "@/lib/auth/oauth";
 import { getViewer } from "@/lib/auth/profile";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { safeLoginNext } from "@/lib/auth/routes";
 import type { GoogleOAuthStatus } from "@/lib/auth/types";
 import { findCatalogCard, getCardCatalog, libraryCardCount, STARTER_DECKS } from "@/lib/sim/cards";
-import { AccountScreen } from "./account-screen";
 import { signInAction, signUpAction, startGoogleAuthAction } from "./actions";
 import { LoginScreen, type LoginArtCard } from "./login-screen";
 
@@ -32,17 +32,10 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
-  const nextPath = safeNextPath(rawNext);
+  const nextPath = safeLoginNext(rawNext, "/");
   const viewer = await getViewer();
   if (viewer) {
-    const displayName =
-      viewer.profile?.displayName ??
-      viewer.user.displayName ??
-      viewer.user.email?.split("@")[0] ??
-      null;
-    return (
-      <AccountScreen email={viewer.user.email} displayName={displayName} premium={viewer.premium} />
-    );
+    redirect(nextPath);
   }
   const rawAuthError = Array.isArray(params.authError) ? params.authError[0] : params.authError;
   const authErrorCode = oauthCallbackErrorCode(rawAuthError);

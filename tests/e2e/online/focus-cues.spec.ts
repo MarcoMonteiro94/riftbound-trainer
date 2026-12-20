@@ -12,6 +12,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -291,13 +292,13 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
   browser,
 }, testInfo) => {
   test.setTimeout(300_000);
-  const contextA: BrowserContext = await browser.newContext({
+  const contextA: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextB: BrowserContext = await browser.newContext({
+  const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextC: BrowserContext = await browser.newContext({
+  const contextC: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
   const pageA = await contextA.newPage();

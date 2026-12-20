@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 // #632: Guardian Angel replaces the death of its equipped unit in combat: the
 // Equipment dies instead and the unit is healed, exhausted and recalled.
@@ -10,12 +10,21 @@ test("Guardian Angel dies instead of its unit in combat and recalls the unit exh
   const confirm = panel.getByRole("button", { name: "Confirm damage" });
   await expect(panel).toContainText("Assign 3 damage");
 
+  const assigned = panel.getByTestId("damage-assigned");
   const more = panel.getByRole("button", { name: "More damage to b-unit-1" });
-  // Guardian Angel's printed +1 Might (#777): 2 lethal to the first, 1 to the second.
-  await more.nth(0).click();
-  await more.nth(0).click();
-  await more.nth(1).click();
-  await expect(panel.getByTestId("damage-assigned")).toHaveText("Assigned 3 of 3");
+  // A click before hydration is lost: retry each step until the total moves
+  // (#882 parallel runs). Guardian Angel's printed +1 Might (#777): 2 lethal
+  // to the first unit, 1 to the second.
+  const clickUntil = async (button: Locator, expected: string) => {
+    await expect(async () => {
+      if ((await assigned.textContent()) === expected) return;
+      if ((await button.count()) > 0) await button.click({ timeout: 1_000 }).catch(() => {});
+      await expect(assigned).toHaveText(expected, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+  };
+  await clickUntil(more.nth(0), "Assigned 1 of 3");
+  await clickUntil(more.nth(0), "Assigned 2 of 3");
+  await clickUntil(more.nth(1), "Assigned 3 of 3");
   await expect(confirm).toBeEnabled();
   await confirm.click();
 

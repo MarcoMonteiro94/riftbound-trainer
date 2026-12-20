@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { requirePageUser } from "@/lib/auth/guard";
+import { loginRedirectPath } from "@/lib/auth/routes";
 import { getViewer } from "@/lib/auth/profile";
 import { DEFAULT_CARDBACK_ID, DEFAULT_PLAYMAT_ID, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { getDb } from "@/lib/db";
@@ -12,13 +15,15 @@ export const dynamic = "force-dynamic";
 
 /** `/cosmetics` (You › Cosmetics): Wardrobe da conta (Opção A do craft #1015). */
 export default async function CosmeticsPage() {
+  await requirePageUser("/cosmetics");
   let viewer = null;
   try {
     viewer = await getViewer();
   } catch {
     viewer = null;
   }
-  const state = viewer === null ? "guest" : viewer.premium ? "premium" : "free";
+  if (viewer === null) redirect(loginRedirectPath("/cosmetics"));
+  const state = viewer.premium ? "premium" : "free";
   const name =
     viewer?.profile?.displayName ??
     viewer?.user.displayName ??
@@ -29,7 +34,7 @@ export default async function CosmeticsPage() {
     cardback: viewer?.profile?.cardbackId ?? DEFAULT_CARDBACK_ID,
   });
   const altArtDecks: { id: string; name: string; count: number }[] = [];
-  if (state === "premium" && viewer !== null) {
+  if (state === "premium") {
     try {
       const userId = viewer.user.id;
       const decks = await readWithDeadline(() => listSavedDecks(getDb(), userId), {
@@ -54,7 +59,7 @@ export default async function CosmeticsPage() {
       <CosmeticsScreen
         account={state}
         displayName={name}
-        email={viewer?.user.email ?? null}
+        email={viewer.user.email}
         initialCosmetics={cosmetics}
         altArtDecks={altArtDecks}
         sampleAltArtUrl={sampleAltArt}

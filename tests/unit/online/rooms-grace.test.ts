@@ -5,12 +5,14 @@ import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { RoomScheduleHandle } from "@/server/online/room-types";
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -192,7 +194,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
     await pickBattlefield(fixture.manager, fixture.p1, "p1-pick");
     expect(latest(fixture.p1)?.seq).toBe(1);
 
-    const resumed = new TestConnection("p2-resumed");
+    const resumed = new TestConnection("p2-resumed", "test-p2");
     await fixture.manager.handleMessage(
       resumed,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
@@ -231,7 +233,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
     expect(stored?.result).toEqual({ winner: "p1", reason: "concede" });
 
     // A finished match never schedules another grace.
-    const resumed = new TestConnection("p2-late");
+    const resumed = new TestConnection("p2-late", "test-p2");
     await fixture.manager.handleMessage(
       resumed,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
@@ -303,7 +305,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
       sweepIntervalMs: 0,
       disconnectGraceMs: 2_500,
     });
-    const resumed = new TestConnection("p1-restarted");
+    const resumed = new TestConnection("p1-restarted", "test-p1");
     await restarted.handleMessage(
       resumed,
       hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
@@ -341,7 +343,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
       sweepIntervalMs: 0,
       disconnectGraceMs: 2_500,
     });
-    const finishedResume = new TestConnection("p1-finished");
+    const finishedResume = new TestConnection("p1-finished", "test-p1");
     await restartedAgain.handleMessage(
       finishedResume,
       hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
@@ -368,7 +370,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
       sweepIntervalMs: 0,
       disconnectGraceMs: 2_500,
     });
-    const resumed1 = new TestConnection("p1-restarted");
+    const resumed1 = new TestConnection("p1-restarted", "test-p1");
     await restarted.handleMessage(
       resumed1,
       hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
@@ -378,7 +380,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
     ).toMatchObject({ disconnectDeadlineAt: { p2: 12_500 } });
 
     clock.advance(1_000);
-    const resumed2 = new TestConnection("p2-restarted");
+    const resumed2 = new TestConnection("p2-restarted", "test-p2");
     await restarted.handleMessage(
       resumed2,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
@@ -406,7 +408,7 @@ describe("RoomManager disconnect grace (I6b)", () => {
       sweepIntervalMs: 0,
       disconnectGraceMs: 2_500,
     });
-    const resumed2 = new TestConnection("p2-restarted");
+    const resumed2 = new TestConnection("p2-restarted", "test-p2");
     await restarted.handleMessage(
       resumed2,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),

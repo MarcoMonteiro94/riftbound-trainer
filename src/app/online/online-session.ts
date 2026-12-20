@@ -92,14 +92,17 @@ type WindowWithOnlineWsOverride = Window & { __RIFTBOUND_ONLINE_WS_URL__?: unkno
 type WindowWithOnlineAuthOverride = Window & { __RIFTBOUND_ONLINE_AUTH_TOKEN__?: unknown };
 
 /**
- * Runtime auth-token override for E2E/flow harnesses (before page scripts),
- * mirroring `__RIFTBOUND_ONLINE_WS_URL__`. Production auth (#1003/#1005) will
- * pass the real token through the account layer; this never persists anything.
+ * Access token do handshake WS: a página protegida passa o token da sessão
+ * Supabase (lido no servidor) como `fallback`; harrenses E2E podem sobrescrever
+ * via `__RIFTBOUND_ONLINE_AUTH_TOKEN__` (nunca persistido).
  */
-export function readOnlineAuthToken(): string | undefined {
-  if (typeof window === "undefined") return undefined;
-  const override = (window as WindowWithOnlineAuthOverride).__RIFTBOUND_ONLINE_AUTH_TOKEN__;
-  return typeof override === "string" && override.trim() !== "" ? override.trim() : undefined;
+export function readOnlineAuthToken(fallback?: string): string | undefined {
+  if (typeof window !== "undefined") {
+    const override = (window as WindowWithOnlineAuthOverride).__RIFTBOUND_ONLINE_AUTH_TOKEN__;
+    if (typeof override === "string" && override.trim() !== "") return override.trim();
+  }
+  const token = fallback?.trim();
+  return token === undefined || token === "" ? undefined : token;
 }
 
 /**

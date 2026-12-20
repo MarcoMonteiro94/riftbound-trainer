@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
+// Guest browser: o arquivo testa o fluxo público de login/cadastro (#1042).
+test.use({ storageState: { cookies: [], origins: [] } });
+
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 
 const overflow = (page: Page) =>
@@ -40,7 +43,7 @@ test("shell links to the full-bleed login screen and back home", async ({ page }
   const entry = page.locator("a:visible", { hasText: /^(Sign in|You)$/ }).first();
   await expect(entry).toBeVisible();
   await entry.click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login(\?.*)?$/);
   await expect(page.getByTestId("login-screen")).toBeVisible();
   await expect(page.getByTestId("site-header")).toHaveCount(0);
   await expect(page.getByTestId("site-footer")).toHaveCount(0);
@@ -59,7 +62,7 @@ test("login starts empty with the disabled primary and focuses the email", async
   await expect(submit).toBeDisabled();
   await expect(submit).toContainText("Sign in to the archive");
   await expect(page.getByTestId("login-mode-signin")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("login-guest")).toHaveAttribute("href", "/play");
+  await expect(page.getByTestId("login-guest")).toHaveCount(0);
   await expect(page.getByTestId("login-back")).toHaveAttribute("href", "/");
 
   await page.getByTestId("login-email").fill("marco@riftbound.gg");
@@ -142,12 +145,13 @@ test("real sign in shows loading, lands on the safe next path and keeps the sess
     await expect(page.getByTestId("shell-account")).toContainText("Player One");
     await expect(page.getByTestId("shell-account")).toContainText("player@riftbound.gg");
     await page.getByTestId("shell-sign-out").click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId("shell-account")).toHaveCount(0);
     await expect(
       page.getByTestId("site-sidebar").getByRole("link", { name: "Sign in" }),
     ).toBeVisible();
   } else {
-    await page.goto("/login");
+    await page.goto("/account");
     await expect(page.getByTestId("account-screen")).toBeVisible();
     await expect(page.getByTestId("account-screen")).toContainText("player@riftbound.gg");
     await page.getByTestId("account-sign-out").click();
@@ -220,7 +224,7 @@ test("create account confirms by email, rejects duplicates and signs up with a s
   await expect(page.getByTestId("login-notice")).toContainText(
     "Check your email to confirm your account",
   );
-  await expect(page.getByTestId("login-notice-cta")).toHaveAttribute("href", "/play");
+  await expect(page.getByTestId("login-notice-cta")).toHaveAttribute("href", "/");
 
   await fillValidForm(page, "player@riftbound.gg");
   await page.getByTestId("login-submit").click();
@@ -235,7 +239,7 @@ test("create account confirms by email, rejects duplicates and signs up with a s
   if (!isMobile(page)) {
     await expect(page.getByTestId("shell-account")).toContainText(email);
   }
-  await page.goto("/login");
+  await page.goto("/account");
   await expect(page.getByTestId("account-screen")).toContainText(email);
   await page.getByTestId("account-sign-out").click();
   await expect(page).toHaveURL(/\/$/);
@@ -245,7 +249,7 @@ test("Forgot password stays an honest placeholder", async ({ page }) => {
   await page.goto("/login");
   await page.getByTestId("login-forgot").click();
   await expect(page.getByTestId("login-notice")).toContainText(
-    "Password recovery isn't available yet — continue as guest or ask an admin to reset it.",
+    "Password recovery isn't available yet — ask an admin to reset it.",
   );
 });
 
@@ -258,7 +262,7 @@ test("signed-in account shows the Premium badge and can sign out", async ({ page
   if (!isMobile(page)) {
     await expect(page.getByTestId("shell-premium-badge")).toContainText("Premium");
   }
-  await page.goto("/login");
+  await page.goto("/account");
   await expect(page.getByTestId("account-screen")).toBeVisible();
   await expect(page.getByTestId("account-premium-badge")).toContainText("Premium");
   await expect(page.getByTestId("account-sign-out")).toBeVisible();
@@ -283,7 +287,7 @@ test("art panel stacks five real cards on desktop and becomes a compact band on 
   await page.goto("/login");
   await expect(page.getByText("1113")).toBeVisible();
   await expect(page.getByText("starter decks")).toBeVisible();
-  await expect(page.getByText("Local play, no account")).toBeVisible();
+  await expect(page.getByText("One account for every mode")).toBeVisible();
   const art = page.getByTestId("login-art");
   if (isMobile(page)) {
     await expect(art).toBeHidden();

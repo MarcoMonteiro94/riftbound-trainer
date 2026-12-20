@@ -4,12 +4,14 @@ import { MemoryOnlineStore } from "@/lib/sim/online";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {

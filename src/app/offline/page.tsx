@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "Offline · Riftbound Trainer" };
 
 /** Fallback page when a route is not in the offline cache (#997). */
-export default function OfflinePage() {
+export default async function OfflinePage() {
+  await requirePageUser("/offline");
   return (
     <main data-testid="offline-page">
       <p className="overline">Connection</p>

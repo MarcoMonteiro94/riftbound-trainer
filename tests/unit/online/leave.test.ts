@@ -4,12 +4,14 @@ import { MemoryOnlineStore } from "@/lib/sim/online";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -84,7 +86,7 @@ describe("online leave handler (#874)", () => {
     expect(storeAfter?.seats).toEqual(storeBefore?.seats);
 
     // The token still resumes the same seat and snapshot.
-    const resumed = new TestConnection("p1-resumed");
+    const resumed = new TestConnection("p1-resumed", "test-p1");
     await manager.handleMessage(resumed, hello("resume", { roomCode: code, token: tokenP1 }));
     const welcome = resumed.messages.find((message) => message.type === "welcome");
     expect(welcome?.type).toBe("welcome");
@@ -158,7 +160,7 @@ describe("online leave handler (#874)", () => {
     expect(match?.intents.at(-1)).toMatchObject({ type: "concede", seat: "p1" });
 
     // The full log of a resumed snapshot is redacted to {type, seat} intents.
-    const resumed = new TestConnection("p1-resumed");
+    const resumed = new TestConnection("p1-resumed", "test-p1");
     await manager.handleMessage(resumed, hello("resume", { roomCode: code, token: tokenP1 }));
     const welcome = resumed.messages.find((message) => message.type === "welcome");
     if (welcome?.type !== "welcome" || welcome.snapshot === undefined) {
@@ -226,7 +228,7 @@ describe("online leave in lobby (#949)", () => {
     expect(welcome.room.seats.p2?.name).toBe("Cara");
     expect(lastMessage(p1, "room").room.seats.p2?.name).toBe("Cara");
 
-    const stale = new TestConnection("p2-stale");
+    const stale = new TestConnection("p2-stale", "test-p2");
     await manager.handleMessage(stale, hello("resume", { roomCode: code, token: tokenP2 }));
     expect(stale.messages.at(-1)).toMatchObject({ type: "error", code: "unauthorized" });
   });
@@ -249,7 +251,7 @@ describe("online leave in lobby (#949)", () => {
     expect(fresh.messages.at(-1)).toMatchObject({ type: "error", code: "room_not_found" });
     expect(fresh.messages.some((message) => message.type === "welcome")).toBe(false);
 
-    const hostResume = new TestConnection("host-resume");
+    const hostResume = new TestConnection("host-resume", "test-p1");
     await manager.handleMessage(hostResume, hello("resume", { roomCode: code, token: tokenP1 }));
     expect(hostResume.messages.at(-1)).toMatchObject({ type: "error", code: "room_not_found" });
   });

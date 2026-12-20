@@ -23,6 +23,7 @@ import {
   type Page,
 } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -400,8 +401,8 @@ async function startRoom(
     hasTouch: shape.mobile,
     deviceScaleFactor: shape.mobile ? 2 : 1,
   };
-  const contextA: BrowserContext = await browser.newContext(contextOptions);
-  const contextB: BrowserContext = await browser.newContext(contextOptions);
+  const contextA: BrowserContext = await newAuthedContext(browser, contextOptions);
+  const contextB: BrowserContext = await newAuthedContext(browser, contextOptions);
   for (const context of [contextA, contextB]) {
     await context.addInitScript((url) => {
       (window as Window & { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
@@ -640,7 +641,7 @@ for (const shape of SHAPES) {
 
       if (shape.name === "desktop-1440x900") {
         // Spectator has no Respond dialog or pill.
-        contextC = await browser.newContext({
+        contextC = await newAuthedContext(browser, {
           viewport: { width: shape.width, height: shape.height },
         });
         await contextC.addInitScript((url) => {

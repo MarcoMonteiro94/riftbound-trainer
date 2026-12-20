@@ -1,7 +1,7 @@
 /**
  * E2E online dos cosméticos (#1019): dois contextos reais + espectador.
  * p1 entra com conta premium (playmat Fury, card back Chaos) e deck salvo com
- * alt art em todas as cartas; p2 guest usa deck salvo guest com alt art. A mesa
+ * alt art em todas as cartas; p2 (conta logada) usa deck salvo do jogador com alt art. A mesa
  * de p1/p2 mostra o playmat/verso de cada assento e a alt art só das cartas
  * visíveis; o verso do oponente não vaza identidade; o espectador open-hand
  * (#929) vê as duas mãos, os dois playmats e as artes; frames de WS seguem sem
@@ -11,8 +11,9 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 import { cardArtChoices, getCardCatalog, validateDeck, type DeckList } from "@/lib/sim/cards";
-import { startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
 
 const E2E_AUTH_SECRET = "e2e-cosmetics-local-secret";
 const PREMIUM_ID = "22222222-2222-4222-8222-222222222222";
@@ -231,11 +232,13 @@ test("online board and spectator show seat playmats/card backs and only visible 
       set premium = true, display_name = 'Premium Patron', playmat_id = 'playmat-fury', cardback_id = 'cardback-chaos'
       where id = ${PREMIUM_ID}`;
     await seed(sql, PREMIUM_DECK_ID, PREMIUM_ID, "Premium Alt Art", list, cardArts);
-    await seed(sql, GUEST_DECK_ID, null, "Guest Alt Art", list, cardArts);
+    await seed(sql, GUEST_DECK_ID, E2E_PLAYER_ID, "Player Alt Art", list, cardArts);
 
-    const contextA = await browser.newContext();
-    const contextB = await browser.newContext();
-    const contextC = await browser.newContext();
+    const contextA = await newAuthedContext(browser, {
+      storageState: { cookies: [], origins: [] },
+    });
+    const contextB = await newAuthedContext(browser, { storageState: AUTH_STATE_PATH });
+    const contextC = await newAuthedContext(browser);
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     const pageC = await contextC.newPage();

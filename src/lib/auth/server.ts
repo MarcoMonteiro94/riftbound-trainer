@@ -69,6 +69,19 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   }
 });
 
+/** Access token da sessão atual (para o handshake autenticado do WS online). */
+export const getSessionAccessToken = cache(async (): Promise<string | null> => {
+  if (readSupabasePublicConfig() === null) return null;
+  try {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token) return null;
+    return data.session.access_token;
+  } catch {
+    return null;
+  }
+});
+
 /** Dono dos decks desta request: id do usuário logado ou `null` (guest/global). */
 export async function getOwnerId(): Promise<string | null> {
   const user = await getSessionUser();

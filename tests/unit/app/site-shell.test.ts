@@ -28,7 +28,7 @@ describe("shell navigation", () => {
       "/cards",
       "/play",
       "/decks",
-      "/login",
+      "/account",
     ]);
     expect(MOBILE_TAB_ITEMS.find((item) => item.elevated)?.label).toBe("Play");
   });

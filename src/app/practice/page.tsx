@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { requirePageUser } from "@/lib/auth/guard";
 import { getOwnerId } from "@/lib/auth/server";
 import { getViewer } from "@/lib/auth/profile";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
@@ -17,7 +18,8 @@ import { PracticeMatch } from "./practice-match";
 
 export const dynamic = "force-dynamic";
 
-export default function PracticePage() {
+export default async function PracticePage() {
+  await requirePageUser("/practice");
   return (
     <Suspense fallback={<PracticeSkeleton />}>
       <SavedDeckPractice />

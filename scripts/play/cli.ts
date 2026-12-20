@@ -10,6 +10,7 @@
  *         click:<botão> · confirm · see:<texto> · snapshot[:<arquivo>]
  * Sai com código 1 se um passo falhar (o snapshot do estado final é gravado mesmo assim).
  */
+import { authStateExists, authStatePath } from "./auth-state";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, expect, type Page } from "@playwright/test";
@@ -121,6 +122,7 @@ async function main(): Promise<void> {
     baseURL,
     viewport: { width: w!, height: h! },
     recordVideo: { dir: out, size: { width: w!, height: h! } },
+    ...(authStateExists() ? { storageState: authStatePath() } : {}),
   });
   const page = await context.newPage();
   const log: string[] = [];

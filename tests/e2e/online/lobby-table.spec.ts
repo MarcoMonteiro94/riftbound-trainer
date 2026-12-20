@@ -7,7 +7,12 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -131,8 +136,8 @@ async function hiddenOpponentInDom(page: Page, seat: "p1" | "p2"): Promise<void>
 test("two contexts create/join, ready with default starters, reach the table and resume after reload", async ({
   browser,
 }) => {
-  const contextA: BrowserContext = await browser.newContext();
-  const contextB: BrowserContext = await browser.newContext();
+  const contextA: BrowserContext = await newAuthedContext(browser);
+  const contextB: BrowserContext = await newAuthedContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const framesA = recordFrames(pageA);

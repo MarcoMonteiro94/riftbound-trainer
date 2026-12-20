@@ -115,10 +115,9 @@ describe("LoginScreen", () => {
     expect(host.textContent).toContain("cards indexed");
     expect(host.textContent).toContain("2");
     expect(host.textContent).toContain("starter decks");
-    expect(host.textContent).toContain("Local play, no account");
+    expect(host.textContent).toContain("One account for every mode");
     expect(host.querySelector("h1")!.textContent).toBe("Sign in");
     expect(byTestId("login-back")!.getAttribute("href")).toBe("/");
-    expect(byTestId("login-guest")!.getAttribute("href")).toBe("/play");
   });
 
   it("starts with the empty form disabled and the email focused", () => {
@@ -260,7 +259,7 @@ describe("LoginScreen", () => {
     expect(byTestId("login-notice")!.textContent).toContain(
       "Check your email to confirm your account",
     );
-    expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/play");
+    expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/");
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -369,7 +368,7 @@ describe("LoginScreen", () => {
     expect((byTestId("login-google") as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("disables Google with a clear status when the provider is off and keeps guest working", async () => {
+  it("disables Google with a clear status when the provider is off", async () => {
     const { startGoogleAuthAction } = screen({ googleStatus: "disabled" });
     const google = byTestId("login-google") as HTMLButtonElement;
     expect(google.disabled).toBe(true);
@@ -377,7 +376,6 @@ describe("LoginScreen", () => {
     const status = byTestId("login-google-status")!;
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent).toContain(GOOGLE_OAUTH_MESSAGES.providerDisabled);
-    expect(byTestId("login-guest")!.getAttribute("href")).toBe("/play");
     await click(google);
     expect(startGoogleAuthAction).not.toHaveBeenCalled();
   });

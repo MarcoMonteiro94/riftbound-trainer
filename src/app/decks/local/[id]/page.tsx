@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import { getCardCatalog, toCatalogIndex } from "@/lib/sim/cards";
 import { LocalDeckLoader } from "../../local-deck-loader";
 
@@ -12,6 +13,7 @@ export default async function LocalDeckPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ saved?: string; add?: string }>;
 }) {
+  await requirePageUser("/decks");
   const { id } = await params;
   const { saved, add } = await searchParams;
   return (

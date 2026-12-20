@@ -63,7 +63,27 @@ export function useOfflineUpdate(): OfflineContextValue {
 const NO_INTERCEPT =
   '[data-testid="match-table"], [data-testid="deck-editor"], [data-testid="online-lobby"], [data-testid="deck-import"], [data-no-offline-intercept]';
 
-export function OfflineProvider({ children }: { readonly children: ReactNode }) {
+function serviceWorkerEnabled(): boolean {
+  if (process.env.NODE_ENV !== "production") return false;
+  // E2E sets NEXT_PUBLIC_E2E=1 on the production build for dev hooks: keep the
+  // service worker off there except for the offline spec's explicit opt-in.
+  if (
+    process.env.NEXT_PUBLIC_E2E === "1" &&
+    (window as Window & { __RIFTBOUND_E2E_SW__?: unknown }).__RIFTBOUND_E2E_SW__ !== true
+  ) {
+    return false;
+  }
+  return typeof navigator !== "undefined" && "serviceWorker" in navigator;
+}
+
+export function OfflineProvider({
+  children,
+  signedIn = false,
+}: {
+  readonly children: ReactNode;
+  /** Sessão logada atual (#1042): o SW só serve shell protegido offline quando true. */
+  readonly signedIn?: boolean;
+}) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const waitingRef = useRef<ServiceWorker | null>(null);
   const reloadingRef = useRef(false);
@@ -91,16 +111,7 @@ export function OfflineProvider({ children }: { readonly children: ReactNode }) 
   }, []);
 
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") return;
-    // E2E sets NEXT_PUBLIC_E2E=1 on the production build for dev hooks: keep the
-    // service worker off there except for the offline spec's explicit opt-in.
-    if (
-      process.env.NEXT_PUBLIC_E2E === "1" &&
-      (window as Window & { __RIFTBOUND_E2E_SW__?: unknown }).__RIFTBOUND_E2E_SW__ !== true
-    ) {
-      return;
-    }
-    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    if (!serviceWorkerEnabled()) return;
     let disposed = false;
 
     const markWaiting = (worker: ServiceWorker | null) => {
@@ -139,6 +150,35 @@ export function OfflineProvider({ children }: { readonly children: ReactNode }) 
       disposed = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!serviceWorkerEnabled()) return;
+    let disposed = false;
+    const send = (worker: ServiceWorker | null | undefined) => {
+      if (worker === null || worker === undefined) return;
+      try {
+        worker.postMessage({ type: "AUTH_STATE", signedIn });
+      } catch {
+        // Worker went away; the next load posts the state again.
+      }
+    };
+    const post = async () => {
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        if (disposed) return;
+        send(navigator.serviceWorker.controller ?? registration.active);
+      } catch {
+        // No registration yet.
+      }
+    };
+    void post();
+    const onChange = () => void post();
+    navigator.serviceWorker.addEventListener("controllerchange", onChange);
+    return () => {
+      disposed = true;
+      navigator.serviceWorker.removeEventListener("controllerchange", onChange);
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     if (online) return;

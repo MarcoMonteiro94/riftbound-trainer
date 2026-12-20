@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Phone: the header controls (Undo, Help, Log, Setup, Concede) live behind Menu. */
 export async function openMenu(page: Page): Promise<void> {
@@ -33,57 +33,65 @@ export async function closeSetup(page: Page): Promise<void> {
 /** Phone: the practice controls collapse behind the Setup toggle (#272). */
 export async function openSetup(page: Page): Promise<void> {
   await page.getByTestId("match-table").waitFor({ state: "visible" });
-  if (
-    await page
-      .locator("#practice-setup")
-      .isVisible()
-      .catch(() => false)
-  )
-    return;
-  // Phones keep the Setup icon in the board column (also usable after the game
-  // result, where the header Menu closes itself); desktop uses the header button.
-  const boardSetup = page.getByRole("button", { name: "Board setup" });
-  const boardSetupCount = await boardSetup.count().catch(() => 0);
-  const boardSetupReady =
-    boardSetupCount > 0
-      ? await boardSetup
-          .first()
-          .evaluate((element) => {
-            if (element.closest("[inert]") !== null) return false;
-            const rect = element.getBoundingClientRect();
-            if (rect.width === 0 || rect.height === 0) return false;
-            const top = document.elementFromPoint(
-              rect.x + rect.width / 2,
-              rect.y + rect.height / 2,
-            );
-            return top !== null && (top === element || element.contains(top));
-          })
-          .catch(() => false)
-      : false;
-  if (boardSetupReady) {
-    await boardSetup.first().click();
-    await expect(page.locator("#practice-setup")).toBeVisible();
-    return;
-  }
-  let toggle = page.getByTestId("setup-toggle");
-  const menu = page.getByTestId("match-menu-toggle");
-  // A modal decision sheet carries its own Setup button and makes the header
-  // (and its Menu) inert: wait until either Setup shows or Menu is usable.
-  for (let attempt = 0; attempt < 25; attempt++) {
-    if (await toggle.isVisible().catch(() => false)) break;
-    const menuUsable = await menu
-      .evaluate((element) => element.closest("[inert]") === null)
+  const setup = page.locator("#practice-setup");
+  if (await setup.isVisible().catch(() => false)) return;
+
+  // The board starts as a modal decision sheet before hydration, then moves
+  // Setup into that sheet and marks the header/board tools inert. Re-check
+  // actionability per attempt and retry short clicks instead of losing a race
+  // against that transition or a slow hydration.
+  const usable = async (target: Locator): Promise<boolean> => {
+    if ((await target.count().catch(() => 0)) === 0) return false;
+    if (
+      !(await target
+        .first()
+        .isVisible()
+        .catch(() => false))
+    )
+      return false;
+    return target
+      .first()
+      .evaluate((element) => {
+        if (element.closest("[inert]") !== null) return false;
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return top !== null && (top === element || element.contains(top));
+      })
       .catch(() => false);
-    if (attempt >= 2 && menuUsable) {
-      await openMenu(page);
-      break;
+  };
+  const clickAndWait = async (target: Locator): Promise<boolean> => {
+    if (!(await usable(target))) return false;
+    await target
+      .first()
+      .click({ timeout: 1_000 })
+      .catch(() => {});
+    try {
+      await setup.waitFor({ state: "visible", timeout: 1_500 });
+      return true;
+    } catch {
+      return false;
     }
-    await page.waitForTimeout(40);
+  };
+
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (await setup.isVisible().catch(() => false)) return;
+    // A modal decision sheet carries its own Setup button and is the only
+    // usable trigger while the header and board tools are inert.
+    if (await clickAndWait(page.locator('[data-testid="decision"] [data-testid="setup-toggle"]')))
+      return;
+    // Phones keep the Setup icon in the board column (also usable after the game
+    // result, where the header Menu closes itself); desktop uses the header button.
+    if (await clickAndWait(page.getByRole("button", { name: "Board setup" }))) return;
+    if (await clickAndWait(page.getByTestId("setup-toggle"))) return;
+    const menu = page.getByTestId("match-menu-toggle");
+    if (await usable(menu)) {
+      await openMenu(page);
+      if (await clickAndWait(page.getByTestId("setup-toggle"))) return;
+    }
+    await page.waitForTimeout(100);
   }
-  toggle = page.getByTestId("setup-toggle");
-  if (!(await toggle.isVisible().catch(() => false))) return;
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(page.locator("#practice-setup")).toBeVisible();
+  await expect(setup).toBeVisible();
 }
 
 /** Phone: toggle the Setup sheet from the header menu (#1041: modal, closes with its button). */

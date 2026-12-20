@@ -4,11 +4,11 @@
  * (waiting/matched/cancelled) com roomCode/seat/token, e limpar tickets em
  * cancel/close/timeout/shutdown.
  *
- * Casual: compatível com o Quick match antigo (ausência de `mode` = casual),
- * aceita guest e conta, sem efeito em rating. Ranked: exige `accountId`
- * verificado no servidor (`connection.accountId`, nunca o corpo do cliente);
- * sem conta → `account_required` sem enfileirar. A fila não expõe identidade,
- * token nem rating de terceiros: o `rating` enviado é só o do próprio jogador.
+ * Casual: ausência de `mode` = casual, sem efeito em rating. Ranked: exige
+ * `accountId` verificado no servidor (`connection.accountId`, nunca o corpo do
+ * cliente). Desde a #1042 o `RoomManager` rejeita conexões sem sessão antes de
+ * chegar aqui; a fila não expõe identidade, token nem rating de terceiros: o
+ * `rating` enviado é só o do próprio jogador.
  *
  * Fila por conexão (`connection.id`) e por conta (uma conta por vez, com rate
  * limit de ações por conta), então abrir conexões novas não fura os limites.

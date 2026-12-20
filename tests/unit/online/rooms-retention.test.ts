@@ -8,12 +8,14 @@ import {
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -114,7 +116,7 @@ async function resume(
   f: Pick<Fixture, "code" | "token1">,
   id = "resume",
 ): Promise<TestConnection> {
-  const connection = new TestConnection(id);
+  const connection = new TestConnection(id, "test-p1");
   await manager.handleMessage(connection, hello("resume", { roomCode: f.code, token: f.token1 }));
   return connection;
 }
@@ -246,7 +248,7 @@ describe("online room retention and cleanup (#946)", () => {
     await manager.drain();
     expect((await store.findRoomByCode(code))?.expiresAt).toBe(3_000);
 
-    const resumed = new TestConnection("room-p1");
+    const resumed = new TestConnection("room-p1", "test-hub-p1");
     await manager.handleMessage(resumed, hello("resume", { roomCode: code, token }));
     const resumedWelcome = resumed.messages.find((message) => message.type === "welcome");
     expect(resumedWelcome?.type).toBe("welcome");

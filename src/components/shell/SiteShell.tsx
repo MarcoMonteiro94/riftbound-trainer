@@ -39,6 +39,11 @@ export interface ShellViewer {
   readonly premium: boolean;
 }
 
+/** Links de área logada no shell público apontam para login com `next` (#1042). */
+function protectedHref(href: string, signedIn: boolean): string {
+  return signedIn ? href : `/login?next=${encodeURIComponent(href)}`;
+}
+
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
   play: Play,
@@ -106,19 +111,23 @@ function Sidebar({
   readonly pathname: string;
   readonly viewer: ShellViewer | null;
 }) {
+  const signedIn = viewer !== null;
   return (
     <aside className={styles.sidebar} aria-label="Workspace" data-testid="site-sidebar">
       <Brand />
       <div className={styles.sideActions}>
         <Link
-          href="/online"
+          href={protectedHref("/online", signedIn)}
           className={`btn btn-outline ${styles.sideCta}`}
           data-testid="shell-play-online"
         >
           <Play aria-hidden="true" size={16} strokeWidth={2.2} />
           Play online
         </Link>
-        <Link href="/decks/new" className={`btn btn-secondary ${styles.sideCta}`}>
+        <Link
+          href={protectedHref("/decks/new", signedIn)}
+          className={`btn btn-secondary ${styles.sideCta}`}
+        >
           <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
           Build a deck
         </Link>
@@ -131,7 +140,7 @@ function Sidebar({
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={protectedHref(item.href, signedIn)}
               aria-current={active ? "page" : undefined}
               className={active ? `${styles.sideLink} ${styles.sideLinkActive}` : styles.sideLink}
             >
@@ -143,7 +152,7 @@ function Sidebar({
       </nav>
       <div className={styles.sideFoot}>
         <Link
-          href="/cosmetics"
+          href={protectedHref("/cosmetics", signedIn)}
           className={
             isActivePath(pathname, "/cosmetics")
               ? `${styles.sideLink} ${styles.sideLinkActive}`
@@ -182,9 +191,7 @@ function Sidebar({
               className={`btn btn-secondary ${styles.sideSignIn}`}
               testId="shell-sign-out"
             />
-            <p className={styles.sideNote}>
-              Decks saved while signed in stay with this account. Local play needs no account.
-            </p>
+            <p className={styles.sideNote}>Decks, matches and cosmetics stay with this account.</p>
           </>
         ) : (
           <>
@@ -201,9 +208,7 @@ function Sidebar({
               <LogIn aria-hidden="true" size={15} strokeWidth={1.8} />
               Sign in
             </Link>
-            <p className={styles.sideNote}>
-              Sign in to keep decks and history across visits. Local play needs no account.
-            </p>
+            <p className={styles.sideNote}>Sign in to play, build decks and keep your progress.</p>
           </>
         )}
       </div>
@@ -211,7 +216,7 @@ function Sidebar({
   );
 }
 
-function TopBar({ pathname }: { readonly pathname: string }) {
+function TopBar({ pathname, signedIn }: { readonly pathname: string; readonly signedIn: boolean }) {
   const section = sectionLabel(pathname);
   return (
     <header className={styles.topbar} data-testid="site-header">
@@ -228,7 +233,11 @@ function TopBar({ pathname }: { readonly pathname: string }) {
           </>
         )}
       </div>
-      <Link href="/cards" className={styles.topSearch} aria-label="Search the library">
+      <Link
+        href={protectedHref("/cards", signedIn)}
+        className={styles.topSearch}
+        aria-label="Search the library"
+      >
         <Search aria-hidden="true" size={15} strokeWidth={1.8} />
         <span>Search the library…</span>
       </Link>
@@ -241,7 +250,13 @@ function TabIcon({ icon }: { readonly icon: NavIcon }) {
   return <Icon aria-hidden="true" size={20} strokeWidth={1.8} />;
 }
 
-function MobileTabBar({ pathname }: { readonly pathname: string }) {
+function MobileTabBar({
+  pathname,
+  signedIn,
+}: {
+  readonly pathname: string;
+  readonly signedIn: boolean;
+}) {
   return (
     <nav aria-label="Primary" className={styles.tabBar} data-testid="mobile-tab-bar">
       {MOBILE_TAB_ITEMS.map((item) => {
@@ -254,7 +269,7 @@ function MobileTabBar({ pathname }: { readonly pathname: string }) {
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={protectedHref(item.href, signedIn)}
             aria-current={active ? "page" : undefined}
             className={className}
           >
@@ -273,7 +288,7 @@ function MobileTabBar({ pathname }: { readonly pathname: string }) {
   );
 }
 
-function SiteFooter() {
+function SiteFooter({ signedIn }: { readonly signedIn: boolean }) {
   return (
     <footer className={styles.footer} data-testid="site-footer">
       <div className={styles.footerInner}>
@@ -289,7 +304,7 @@ function SiteFooter() {
             <ul className={styles.footerList}>
               {column.links.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className={styles.footerLink}>
+                  <Link href={protectedHref(link.href, signedIn)} className={styles.footerLink}>
                     {link.label}
                   </Link>
                 </li>
@@ -348,14 +363,14 @@ export function SiteShell({
         <ThemeToggle />
       </div>
       <div className={styles.main}>
-        <TopBar pathname={pathname} />
+        <TopBar pathname={pathname} signedIn={viewer !== null} />
         <OfflineStatusBanner />
         <div id="main-content" className={styles.content} tabIndex={-1}>
           {children}
         </div>
-        <SiteFooter />
+        <SiteFooter signedIn={viewer !== null} />
       </div>
-      <MobileTabBar pathname={pathname} />
+      <MobileTabBar pathname={pathname} signedIn={viewer !== null} />
     </div>
   );
 }

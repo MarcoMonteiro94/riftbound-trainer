@@ -132,32 +132,17 @@ async function expectCompactPlay(page: Page, wrap: Locator, row: Locator, play: 
 }
 
 test.describe("cosmetics notice actions on mobile and desktop (#1038)", () => {
-  test("guest Sign in + Back to profile are two equal buttons filling the card", async ({
-    page,
-  }) => {
-    for (const viewport of viewportsForProject()) {
-      await page.setViewportSize(viewport);
-      await page.goto("/cosmetics");
-      const notice = page.getByTestId("cosmetics-notice");
-      await expect(notice).toBeVisible();
-      const actions = page.getByTestId("cosmetics-notice-actions");
-      const primary = actions.getByTestId("cosmetics-sign-in");
-      const secondary = actions.getByTestId("cosmetics-back-to-profile");
-      await expect(secondary).toHaveText("Back to profile");
-      await expect(secondary).toHaveAttribute("href", "/login");
-      await expectEqualActionRow(page, primary, secondary, actions);
-    }
+  test("guest /cosmetics redirects to login instead of showing the notice", async ({ page }) => {
+    await page.context().clearCookies();
+    await page.goto("/cosmetics");
+    await expect(page).toHaveURL(/\/login\?next=%2Fcosmetics$/);
+    await expect(page.getByTestId("cosmetics-notice")).toHaveCount(0);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
   });
 
   test("free Get Premium + Back to profile match the full-width Try again row", async ({
     page,
   }) => {
-    await page.goto("/login");
-    await page.getByTestId("login-email").fill("player@riftbound.gg");
-    await page.getByTestId("login-password").fill("correcthorse");
-    await page.getByTestId("login-submit").click();
-    await expect(page).not.toHaveURL(/\/login$/, { timeout: 15_000 });
-
     for (const viewport of viewportsForProject()) {
       await page.setViewportSize(viewport);
       await page.goto("/cosmetics");
@@ -167,6 +152,7 @@ test.describe("cosmetics notice actions on mobile and desktop (#1038)", () => {
       const secondary = actions.getByTestId("cosmetics-back-to-profile");
       await expect(primary).toHaveAttribute("aria-describedby", "premium-note");
       await expect(secondary).toHaveText("Back to profile");
+      await expect(secondary).toHaveAttribute("href", "/account");
       await expectEqualActionRow(page, primary, secondary, actions);
 
       await primary.click();

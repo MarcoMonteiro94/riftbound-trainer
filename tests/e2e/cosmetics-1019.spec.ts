@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { E2E_PLAYER_ID } from "./support/auth-state";
 import {
   STARTER_DECKS,
   cardArtChoices,
@@ -46,6 +47,7 @@ async function seedPremiumProfile(
 }
 
 async function signInPremium(page: Page) {
+  await page.context().clearCookies();
   await page.goto("/login");
   await page.getByTestId("login-email").fill("premium@riftbound.gg");
   await page.getByTestId("login-password").fill("correcthorse");
@@ -136,32 +138,17 @@ function artAltDeckList(): DeckList {
   };
 }
 
-test.describe("cosmetics guest and free", () => {
-  test("guest sees the Premium notice, Sign in CTA and locked previews", async ({ page }) => {
+test.describe("cosmetics account gate and free", () => {
+  test("guest is redirected from /cosmetics to login preserving next", async ({ page }) => {
+    await page.context().clearCookies();
     await page.goto("/cosmetics");
-    await expect(page.getByRole("heading", { level: 1, name: "Cosmetics" })).toBeVisible();
-    await expect(page.getByText("Cosmetics are a Premium feature")).toBeVisible();
-    const signIn = page.getByTestId("cosmetics-sign-in");
-    await expect(signIn).toHaveAttribute("href", "/login?next=/cosmetics");
-    await expect(page.locator('[aria-label="Locked"]')).toHaveCount(3);
-    await expect(page.getByRole("radiogroup")).toHaveCount(0);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-    const targets = page.locator(
-      '[data-testid="cosmetics-screen"] a, [data-testid="cosmetics-screen"] button',
-    );
-    for (let i = 0; i < (await targets.count()); i++) {
-      const target = targets.nth(i);
-      if (!(await target.isVisible())) continue;
-      const box = (await target.boundingBox())!;
-      expect(box.height, `target ${i}`).toBeGreaterThanOrEqual(44);
-      expect(box.width, `target ${i}`).toBeGreaterThanOrEqual(44);
-    }
+    await expect(page).toHaveURL(/\/login\?next=%2Fcosmetics$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
+    await expect(page.getByTestId("cosmetics-screen")).toHaveCount(0);
   });
 
   test("free account explains Premium and Get Premium stays honest", async ({ page }) => {
+    await page.context().clearCookies();
     await page.goto("/login");
     await page.getByTestId("login-email").fill("player@riftbound.gg");
     await page.getByTestId("login-password").fill("correcthorse");
@@ -242,7 +229,12 @@ test.describe.serial("cosmetics premium and alt art", () => {
     const sql = await db();
     test.skip(sql === null, "needs DATABASE_URL for the saved deck");
     const list = artAltDeckList();
-    await seedDeck(sql!, { id: GUEST_DECK_ID, ownerId: null, name: "Alt Art Proof", list });
+    await seedDeck(sql!, {
+      id: GUEST_DECK_ID,
+      ownerId: E2E_PLAYER_ID,
+      name: "Alt Art Proof",
+      list,
+    });
     await stubImages(page);
     await page.goto(`/decks/${GUEST_DECK_ID}`);
     await expect(page.getByRole("heading", { level: 1, name: "Edit deck" })).toBeVisible();

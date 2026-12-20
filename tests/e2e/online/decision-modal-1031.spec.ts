@@ -22,7 +22,13 @@ import {
   type Page,
 } from "@playwright/test";
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
-import { startOnlineFixture, type OnlineFixture, selectLobbyDeck } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  selectLobbyDeck,
+} from "./fixture";
+import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 
 let fixture: OnlineFixture;
 
@@ -85,7 +91,7 @@ async function seedDeck(sql: postgres.Sql): Promise<void> {
   await sql`delete from decks where id = ${SAVED_DECK_ID}`;
   await sql`
     insert into decks (id, owner_id, name, legend, champion, format, is_legal)
-    values (${SAVED_DECK_ID}, null, 'Modal decision Irelia', ${SAVED_DECK_LIST.legend}, ${SAVED_DECK_LIST.champion}, 'standard', true)`;
+    values (${SAVED_DECK_ID}, ${E2E_PLAYER_ID}, 'Modal decision Irelia', ${SAVED_DECK_LIST.legend}, ${SAVED_DECK_LIST.champion}, 'standard', true)`;
   const rows: { name: string; slot: string; count: number }[] = [];
   const add = (slot: string, name: string, count: number) => {
     const found = rows.find((row) => row.slot === slot && row.name === name);
@@ -112,12 +118,17 @@ interface Shape {
 const DESKTOP: Shape = { name: "desktop-1440x900", width: 1440, height: 900, mobile: false };
 const MOBILE: Shape = { name: "mobile-390x844", width: 390, height: 844, mobile: true };
 
-async function newContext(browser: Browser, shape: Shape): Promise<BrowserContext> {
-  const context = await browser.newContext({
+async function newContext(
+  browser: Browser,
+  shape: Shape,
+  storageState?: string,
+): Promise<BrowserContext> {
+  const context = await newAuthedContext(browser, {
     viewport: { width: shape.width, height: shape.height },
     isMobile: shape.mobile,
     hasTouch: shape.mobile,
     deviceScaleFactor: shape.mobile ? 2 : 1,
+    ...(storageState === undefined ? {} : { storageState }),
   });
   await context.addInitScript(
     ({ wsUrl }) => {
@@ -593,7 +604,7 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
     "needs DATABASE_URL for the fixed saved deck (CI online job has Postgres)",
   );
   test.setTimeout(240_000);
-  const contextA = await newContext(browser, DESKTOP);
+  const contextA = await newContext(browser, DESKTOP, AUTH_STATE_PATH);
   const contextB = await newContext(browser, DESKTOP);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();

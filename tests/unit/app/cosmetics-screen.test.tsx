@@ -45,17 +45,6 @@ const buttonExact = (testId: string) =>
   document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!;
 
 describe("Cosmetics screen (#1019)", () => {
-  it("guest sees the Premium notice, Sign in CTA and locked previews", () => {
-    render({ account: "guest", displayName: null, email: null, altArtDecks: [] });
-    expect(document.querySelector("h1")?.textContent).toBe("Cosmetics");
-    expect(document.body.textContent).toContain("Cosmetics are a Premium feature");
-    const signIn = document.querySelector<HTMLAnchorElement>('[data-testid="cosmetics-sign-in"]')!;
-    expect(signIn.getAttribute("href")).toBe("/login?next=/cosmetics");
-    expect(document.querySelectorAll('[aria-label="Locked"]')).toHaveLength(3);
-    expect(document.querySelector('[role="radiogroup"]')).toBeNull();
-    expect(document.querySelector('[data-account="guest"]')).not.toBeNull();
-  });
-
   it("free account explains Premium and Get Premium stays honest (no billing)", () => {
     render({ account: "free", altArtDecks: [] });
     expect(document.body.textContent).toContain("Premium isn't active on this account");
@@ -76,7 +65,7 @@ describe("Cosmetics screen (#1019)", () => {
     expect(getPremium?.tagName).toBe("BUTTON");
     expect(getPremium?.getAttribute("aria-describedby")).toBe("premium-note");
     expect(document.getElementById("premium-note")).not.toBeNull();
-    expect(back?.getAttribute("href")).toBe("/login");
+    expect(back?.getAttribute("href")).toBe("/account");
     expect(back?.textContent).toBe("Back to profile");
     expect(actions!.children).toHaveLength(2);
 
@@ -87,17 +76,6 @@ describe("Cosmetics screen (#1019)", () => {
     expect(document.querySelector('[data-testid="premium-info"]')?.getAttribute("role")).toBe(
       "status",
     );
-  });
-
-  it("keeps guest Sign in + Back to profile in the same action row (#1038)", () => {
-    render({ account: "guest", displayName: null, email: null, altArtDecks: [] });
-    const actions = document.querySelector('[data-testid="cosmetics-notice-actions"]')!;
-    expect(actions.querySelector('[data-testid="cosmetics-sign-in"]')?.getAttribute("href")).toBe(
-      "/login?next=/cosmetics",
-    );
-    expect(
-      actions.querySelector('[data-testid="cosmetics-back-to-profile"]')?.getAttribute("href"),
-    ).toBe("/login");
   });
 
   it("premium shows the summary, On the table preview and alt art count", () => {

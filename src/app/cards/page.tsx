@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import { Suspense } from "react";
 import {
   CARD_PAGE_SIZE,
@@ -55,6 +56,7 @@ export default async function CardsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requirePageUser("/cards");
   const params = toSearchParams(await searchParams);
   const catalog = getCardCatalog();
   const { decks, unavailable } = await loadEditableDecks();

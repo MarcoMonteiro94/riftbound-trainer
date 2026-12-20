@@ -15,6 +15,7 @@ import {
   type Page,
 } from "@playwright/test";
 import {
+  newAuthedContext,
   openPrivateRoom,
   selectLobbyDeck,
   startOnlineFixture,
@@ -96,8 +97,8 @@ async function createAndJoin(
   readonly code: string;
 }> {
   const options = mobile ? { viewport, isMobile: true, hasTouch: true } : { viewport };
-  const contextA = await browser.newContext(options);
-  const contextB = await browser.newContext(options);
+  const contextA = await newAuthedContext(browser, options);
+  const contextB = await newAuthedContext(browser, options);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   await pageA.addInitScript((url) => {
@@ -152,7 +153,7 @@ test("two desktop players see both prompts at once, lock in without waiting, and
     width: 1440,
     height: 900,
   });
-  const contextC = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const contextC = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   const pageC = await contextC.newPage();
   await pageC.addInitScript((url) => {
     (window as Window & { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ = url;

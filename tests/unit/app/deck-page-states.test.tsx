@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getDeckAction = vi.fn();
 const notFound = vi.fn();
 
+vi.mock("@/lib/auth/guard", () => ({
+  requirePageUser: async () => ({ id: "test", email: null, displayName: null }),
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
   useRouter: () => ({ refresh: () => {} }),

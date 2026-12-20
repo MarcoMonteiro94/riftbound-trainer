@@ -9,7 +9,7 @@ import {
   GOOGLE_OAUTH_MESSAGES,
 } from "@/lib/auth/errors";
 import { authRequestOrigin, googleCallbackUrl, googleProviderStatus } from "@/lib/auth/oauth";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { safeLoginNext } from "@/lib/auth/routes";
 import { clearSupabaseAuthCookies, createServerSupabase } from "@/lib/auth/server";
 import type {
   AuthActionResult,
@@ -59,7 +59,7 @@ export async function signInAction(input: unknown): Promise<AuthActionResult> {
     });
     if (error) return { ok: false, error: authErrorMessage(error) };
     revalidatePath("/", "layout");
-    return { ok: true, status: "signed_in", next: safeNextPath(parsed.value.next) };
+    return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
   } catch {
     return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   }
@@ -91,12 +91,11 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
       return {
         ok: true,
         status: "confirm_email",
-        message:
-          "Check your email to confirm your account, then sign in. You can keep playing as a guest meanwhile.",
+        message: "Check your email to confirm your account, then sign in.",
       };
     }
     revalidatePath("/", "layout");
-    return { ok: true, status: "signed_in", next: safeNextPath(parsed.value.next) };
+    return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
   } catch {
     return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   }
@@ -105,7 +104,7 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
 function parseNextInput(input: unknown): string {
   if (typeof input !== "object" || input === null) return "/";
   const record = input as Record<string, unknown>;
-  return safeNextPath(typeof record.next === "string" ? record.next : undefined);
+  return safeLoginNext(typeof record.next === "string" ? record.next : undefined, "/");
 }
 
 async function requestOrigin(): Promise<string> {

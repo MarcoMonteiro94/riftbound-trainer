@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import { notFound } from "next/navigation";
 import { findCardBySlug, getCardCatalog, tokenVariants, toCatalogIndex } from "@/lib/sim/cards";
 import { getOwnerId } from "@/lib/auth/server";
@@ -35,6 +36,7 @@ async function loadEditableDecks(): Promise<{ decks: EditableDeck[]; unavailable
 
 /** `/cards/<slug>`: one card in full, with a URL of its own (#667). */
 export default async function CardDetailPage({ params }: { params: Params }) {
+  await requirePageUser("/cards");
   const catalog = getCardCatalog();
   const card = findCardBySlug(catalog, (await params).slug);
   if (!card) notFound();

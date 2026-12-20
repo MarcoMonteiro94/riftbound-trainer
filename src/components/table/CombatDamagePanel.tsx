@@ -49,9 +49,19 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
   }
 
   const amounts = draft?.id === pending.decisionId ? draft.amounts : {};
-  const set = (id: string, value: number) => {
+  const set = (id: string, update: number | ((current: number) => number)) => {
     setError(null);
-    setDraft({ id: pending.decisionId, amounts: { ...amounts, [id]: Math.max(0, value) } });
+    // Functional updates keep rapid clicks from collapsing onto the same
+    // rendered value (the buttons read the amount from the last render).
+    setDraft((previous) => {
+      const currentAmounts = previous?.id === pending.decisionId ? previous.amounts : {};
+      const current = currentAmounts[id] ?? 0;
+      const value = typeof update === "function" ? update(current) : update;
+      return {
+        id: pending.decisionId,
+        amounts: { ...currentAmounts, [id]: Math.max(0, value) },
+      };
+    });
   };
   const assigned = pending.targets.reduce((sum, t) => sum + (amounts[t.id] ?? 0), 0);
   const problem = assignmentProblem(pending.total, pending.targets, amounts);
@@ -121,7 +131,7 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
                   type="button"
                   aria-label={`Less damage to ${name}`}
                   disabled={amount === 0}
-                  onClick={() => set(target.id, amount - 1)}
+                  onClick={() => set(target.id, (current) => current - 1)}
                 >
                   −
                 </button>
@@ -141,7 +151,7 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
                 <button
                   type="button"
                   aria-label={`More damage to ${name}`}
-                  onClick={() => set(target.id, amount + 1)}
+                  onClick={() => set(target.id, (current) => current + 1)}
                 >
                   +
                 </button>

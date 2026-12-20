@@ -11,6 +11,9 @@ import { DB_READ_TIMEOUT_MS } from "@/lib/db/read";
 
 const listSavedDecks = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ getOwnerId: async () => null }));
+vi.mock("@/lib/auth/guard", () => ({
+  requirePageUser: async () => ({ id: "test", email: null, displayName: null }),
+}));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/db/decks", () => ({
   listSavedDecks: (db: unknown, ownerId: unknown) => listSavedDecks(db, ownerId),

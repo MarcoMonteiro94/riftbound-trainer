@@ -219,8 +219,8 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
     await manager.handleMessage(guest, queue({ mode: "ranked", name: "Guest" }));
     expect(guest.messages.at(-1)).toMatchObject({
       type: "error",
-      code: "account_required",
-      message: "Sign in to play Ranked",
+      code: "unauthorized",
+      message: "Sign in to play online",
     });
 
     const forged = new TestConnection("forged");

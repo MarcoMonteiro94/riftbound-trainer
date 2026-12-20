@@ -4,6 +4,7 @@
  * com as ações jogadas. `replay` repete uma sequência de ações (para encolher e para reproduzir).
  */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { authStatePath } from "./auth-state";
 import { startMatch } from "./driver";
 import { checkInvariants } from "./invariants";
 import {
@@ -56,6 +57,7 @@ export async function newPlayContext(browser: Browser, v: ViewportSpec): Promise
     hasTouch: v.mobile,
     deviceScaleFactor: v.mobile ? 2 : 1,
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
+    storageState: authStatePath(),
   });
 }
 

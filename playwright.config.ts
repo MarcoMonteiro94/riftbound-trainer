@@ -1,4 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
+import {
+  AUTH_STATE_PATH,
+  MOCK_SUPABASE_ANON_KEY,
+  MOCK_SUPABASE_PORT,
+  MOCK_SUPABASE_URL,
+} from "./tests/e2e/support/auth-state";
 
 /**
  * `E2E_BASE_URL` points the suite at a server that is already running; nothing
@@ -6,9 +12,9 @@ import { defineConfig, devices } from "@playwright/test";
  * (`pnpm build` first) on port 3100 so it never clashes with `pnpm dev`.
  */
 const customBaseURL = process.env.E2E_BASE_URL;
-const port = 3100;
+const port = Number(process.env.E2E_APP_PORT ?? 3100) || 3100;
 const baseURL = customBaseURL ?? `http://localhost:${port}`;
-const noDbPort = 3101;
+const noDbPort = Number(process.env.E2E_NO_DB_PORT ?? 3101) || 3101;
 const noDbBaseURL = process.env.E2E_NO_DB_BASE_URL ?? `http://localhost:${noDbPort}`;
 const noDbSpec = /decks-unavailable\.spec\.ts/;
 // Cenários de jogo real (#778) rodam em job próprio (E2E_REAL_PLAY=1, `pnpm test:e2e:real`).
@@ -28,8 +34,8 @@ const skip = [
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
 // workers instead of serializing (#882).
-const mockSupabasePort = 54399;
-const mockSupabaseUrl = `http://127.0.0.1:${mockSupabasePort}`;
+const mockSupabasePort = MOCK_SUPABASE_PORT;
+const mockSupabaseUrl = MOCK_SUPABASE_URL;
 const ciWorkers = Number(process.env.E2E_WORKERS ?? 3) || 3;
 const onlineWorkers = 1;
 
@@ -49,17 +55,24 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    storageState: AUTH_STATE_PATH,
   },
   // Every spec runs on both: the board is first-class on laptop and phone.
   // Both use Chromium (the only browser CI installs); mobile is a Pixel 7 at 390x844.
   projects: [
     {
+      name: "auth",
+      testMatch: /support\/auth\.setup\.ts/,
+    },
+    {
       name: "desktop",
+      dependencies: ["auth"],
       testIgnore: skip,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
       name: "mobile",
+      dependencies: ["auth"],
       testIgnore: skip,
       use: {
         ...devices["Pixel 7"],
@@ -70,6 +83,7 @@ export default defineConfig({
       ? [
           {
             name: "online",
+            dependencies: ["auth"],
             testMatch: onlineSpec,
             use: {
               ...devices["Desktop Chrome"],
@@ -83,6 +97,7 @@ export default defineConfig({
       : [
           {
             name: "no-db",
+            dependencies: ["auth"],
             testMatch: noDbSpec,
             use: {
               ...devices["Desktop Chrome"],
@@ -112,7 +127,7 @@ export default defineConfig({
           env: {
             NEXT_PUBLIC_E2E: "1",
             NEXT_PUBLIC_SUPABASE_URL: mockSupabaseUrl,
-            NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
           },
         },
         {
@@ -121,7 +136,12 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
           // A second server without a database, for the honest persistence states.
-          env: { NEXT_PUBLIC_E2E: "1", DATABASE_URL: "" },
+          env: {
+            NEXT_PUBLIC_E2E: "1",
+            DATABASE_URL: "",
+            NEXT_PUBLIC_SUPABASE_URL: mockSupabaseUrl,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
+          },
         },
       ],
 });

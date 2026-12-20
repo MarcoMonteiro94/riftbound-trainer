@@ -1,3 +1,4 @@
+import { requireApiUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import { readWithDeadline } from "@/lib/db/read";
@@ -18,6 +19,8 @@ const addList = (names: Set<string>, list: DeckList) => {
  * card art, so created tokens keep their art without a connection.
  */
 export async function GET(request: Request): Promise<Response> {
+  const auth = await requireApiUser();
+  if (auth.response !== null) return auth.response;
   const params = new URL(request.url).searchParams;
   const requested = [params.get("p1"), params.get("p2")].filter(
     (id): id is string => id !== null && id !== "",
@@ -34,9 +37,9 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const savedIds = requested.filter((id) => !STARTER_DECKS.some((deck) => deck.id === id));
-  if (savedIds.length > 0) {
+  if (savedIds.length > 0 && auth.user !== null) {
     try {
-      const saved = await readWithDeadline(() => listSavedDecks(getDb()), {
+      const saved = await readWithDeadline(() => listSavedDecks(getDb(), auth.user!.id), {
         label: "Saved decks",
       });
       for (const deck of saved) {

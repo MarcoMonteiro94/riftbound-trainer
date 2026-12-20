@@ -46,12 +46,15 @@ export interface OnlineRoomProps {
   readonly code: string;
   readonly decks?: readonly OnlineDeckOption[];
   readonly seatCosmetics?: SeatCosmetics;
+  /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
+  readonly authToken?: string;
 }
 
 export function OnlineRoom({
   code,
   decks = [],
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
+  authToken: serverAuthToken,
 }: OnlineRoomProps) {
   const router = useRouter();
   const online = useIsOnline();
@@ -165,6 +168,7 @@ export function OnlineRoom({
       url: onlineWsUrl(),
       hello: () => {
         const token = tokenRef.current;
+        const authToken = readOnlineAuthToken(serverAuthToken);
         if (token !== null) {
           return {
             type: "hello",
@@ -172,9 +176,9 @@ export function OnlineRoom({
             action: "resume",
             roomCode: code,
             token,
+            ...(authToken === undefined ? {} : { authToken }),
           };
         }
-        const authToken = readOnlineAuthToken();
         return {
           type: "hello",
           v: PROTOCOL_VERSION,
@@ -203,7 +207,7 @@ export function OnlineRoom({
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode, router, online]);
+  }, [code, validCode, router, online, serverAuthToken]);
 
   const sendReady = (ready: boolean) => {
     if (ready && deckError !== null) return;

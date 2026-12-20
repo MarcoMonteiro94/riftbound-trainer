@@ -26,8 +26,7 @@ export function isLoginFormEmpty(email: string, password: string): boolean {
 }
 
 export const LOGIN_NOTICES = {
-  recovery:
-    "Password recovery isn't available yet — continue as guest or ask an admin to reset it.",
+  recovery: "Password recovery isn't available yet — ask an admin to reset it.",
 } as const;
 
 export type LoginNoticeSource = keyof typeof LOGIN_NOTICES;

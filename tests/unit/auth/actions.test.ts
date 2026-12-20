@@ -176,22 +176,21 @@ describe("auth server actions", () => {
     settings(false);
     await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
       ok: false,
-      error: "Google sign-in isn't enabled yet — use email and password or continue as guest.",
+      error: "Google sign-in isn't enabled yet — use email and password.",
     });
     expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
 
     mocks.settingsFetch.mockRejectedValue(new Error("offline"));
     await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
       ok: false,
-      error:
-        "Google sign-in is unavailable right now — use email and password or continue as guest.",
+      error: "Google sign-in is unavailable right now — use email and password.",
     });
     expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
 
     mocks.configured = false;
     await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
       ok: false,
-      error: "Accounts are unavailable right now. Try again later or continue as guest.",
+      error: "Accounts are unavailable right now. Try again later.",
     });
     expect(mocks.settingsFetch).toHaveBeenCalledTimes(2);
     expect(mocks.signInWithOAuth).not.toHaveBeenCalled();

@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth/guard", () => ({
+  requireApiUser: async () => ({
+    user: { id: "test", email: null, displayName: null },
+    response: null,
+  }),
+}));
 import {
   CARD_PAGE_SIZE,
   DECK_PAGE_SIZE,

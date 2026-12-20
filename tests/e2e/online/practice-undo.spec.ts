@@ -11,6 +11,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -216,9 +217,9 @@ test("practice room enables Undo/Redo for both seats and the spectator, survives
   test.setTimeout(180_000);
   const desktop = { viewport: { width: 1440, height: 900 } };
   const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-  const contextA: BrowserContext = await browser.newContext(desktop);
-  const contextB: BrowserContext = await browser.newContext(mobile);
-  const contextC: BrowserContext = await browser.newContext(desktop);
+  const contextA: BrowserContext = await newAuthedContext(browser, desktop);
+  const contextB: BrowserContext = await newAuthedContext(browser, mobile);
+  const contextC: BrowserContext = await newAuthedContext(browser, desktop);
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
@@ -432,10 +433,10 @@ test("practice room enables Undo/Redo for both seats and the spectator, survives
 
 test("normal room shows no Undo/Redo controls on desktop or mobile", async ({ browser }) => {
   test.setTimeout(120_000);
-  const contextA: BrowserContext = await browser.newContext({
+  const contextA: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextB: BrowserContext = await browser.newContext({
+  const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,

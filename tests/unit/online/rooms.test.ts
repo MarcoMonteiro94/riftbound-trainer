@@ -16,12 +16,14 @@ import {
 } from "@/server/online/rooms";
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -429,7 +431,7 @@ describe("RoomManager", () => {
     const oldP2 = fixture.p2;
     const beforeOldCount = oldP2.messages.length;
 
-    const newP2 = new TestConnection("p2-new");
+    const newP2 = new TestConnection("p2-new", "test-p2");
     await fixture.manager.handleMessage(
       newP2,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
@@ -485,7 +487,7 @@ describe("RoomManager", () => {
     expect(latest(fixture.p1)?.view.turn.phase).toBe("ending");
     expect(fixture.p2.messages).toHaveLength(oldP2Count);
 
-    const resumed = new TestConnection("p2-resumed");
+    const resumed = new TestConnection("p2-resumed", "test-p2");
     await fixture.manager.handleMessage(
       resumed,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),

@@ -5,6 +5,8 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 
 async function sessionCookies(page: Page) {
@@ -38,7 +40,7 @@ test("Google OAuth signs in through the PKCE callback, keeps next and signs out"
     await expect(page.getByTestId("shell-account")).toContainText("google@riftbound.gg");
   }
 
-  await page.goto("/login");
+  await page.goto("/account");
   const account = page.getByTestId("account-screen");
   await expect(account).toBeVisible();
   await expect(account).toContainText("Google Player");
@@ -63,7 +65,7 @@ test("Google OAuth ignores an external next destination and stays on the site", 
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("Google OAuth callback errors show clear messages and keep the guest path", async ({
+test("Google OAuth callback errors show clear messages without a guest bypass", async ({
   page,
 }) => {
   await page.goto("/auth/callback?next=%2Fonline");
@@ -72,7 +74,7 @@ test("Google OAuth callback errors show clear messages and keep the guest path",
   await expect(missing).toBeVisible();
   await expect(missing).toHaveAttribute("role", "alert");
   await expect(missing).toContainText("Google sign-in didn't complete.");
-  await expect(page.getByTestId("login-guest")).toHaveAttribute("href", "/play");
+  await expect(page.getByTestId("login-guest")).toHaveCount(0);
   await expect(page.getByTestId("login-google")).toBeEnabled();
 
   await page.goto("/auth/callback?error=access_denied&next=%2Fdecks");

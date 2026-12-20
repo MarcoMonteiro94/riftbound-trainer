@@ -15,12 +15,14 @@ const TIMEOUT = 10_000;
 const GRACE = 90_000;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -303,7 +305,7 @@ describe("action timers extension (I6a)", () => {
     expect(latest(f.p1)!.seq).toBe(1);
 
     // p2 resumes: its deadline is armed again from the resume time.
-    const resumed = new TestConnection("p2-resumed");
+    const resumed = new TestConnection("p2-resumed", "test-p2");
     await f.manager.handleMessage(resumed, hello("resume", { roomCode: f.code, token: f.token2 }));
     const welcome = resumed.messages.find((message) => message.type === "welcome");
     expect(welcome?.type).toBe("welcome");

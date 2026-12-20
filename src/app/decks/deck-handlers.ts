@@ -46,7 +46,7 @@ export const updateDeckInputSchema = createDeckInputSchema.extend({ id: z.uuid()
 
 export const deckIdSchema = z.uuid();
 
-export type DeckErrorCode = "invalid" | "not_found" | "unavailable";
+export type DeckErrorCode = "invalid" | "not_found" | "unauthorized" | "unavailable";
 
 export type DeckActionResult<T> =
   | { ok: true; value: T }

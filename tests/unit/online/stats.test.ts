@@ -375,17 +375,23 @@ describe("stats ingestion extension (#1046)", () => {
     });
   });
 
-  it("skips guests, missing accounts and equal accounts without leaking PII", async () => {
+  it("rejects guests and skips equal accounts without leaking PII", async () => {
     const guest = furniture();
-    const guestRoom = await createPrivate(guest.manager, { p1Token: "tok-a" });
-    await readyBoth(guest.manager, guestRoom.p1, guestRoom.p2);
-    await concede(guest.manager, guestRoom.p1, "p1");
+    const guestP1 = new TestConnection("guest-p1");
+    await guest.manager.handleMessage(
+      guestP1,
+      hello("create", { name: "Alice", seed: 7, authToken: "tok-a" }),
+    );
+    const guestWelcome = guestP1.messages.find((message) => message.type === "welcome");
+    expect(guestWelcome?.type).toBe("welcome");
+    if (guestWelcome?.type !== "welcome") return;
+    const guestP2 = new TestConnection("guest-p2");
+    await guest.manager.handleMessage(
+      guestP2,
+      hello("join", { roomCode: guestWelcome.roomCode, name: "Bob" }),
+    );
+    expect(guestP2.messages.at(-1)).toMatchObject({ type: "error", code: "unauthorized" });
     expect(await guest.store.listMatchHistory()).toEqual([]);
-    const guestSkip = guest.logs.find((entry) => entry.event === "stats_ingest_skipped");
-    expect(guestSkip).toMatchObject({
-      level: "info",
-      fields: { matchId: latestSnapshot(guestRoom.p1).matchId, reason: "missing_account" },
-    });
     expect(JSON.stringify(guest.logs)).not.toMatch(/Alice|Bob|tok-a|tok-b/);
     expect(JSON.stringify(guest.logs)).not.toContain(ACCOUNTS.a);
 
@@ -537,9 +543,15 @@ describe("stats ingestion extension (#1046)", () => {
       verifyAccessToken: verify,
     });
     const p1 = new TestConnection("restart-p1");
-    await restarted.handleMessage(p1, hello("resume", { roomCode: room.code, token: room.token1 }));
+    await restarted.handleMessage(
+      p1,
+      hello("resume", { roomCode: room.code, token: room.token1, authToken: "tok-a" }),
+    );
     const p2 = new TestConnection("restart-p2");
-    await restarted.handleMessage(p2, hello("resume", { roomCode: room.code, token: room.token2 }));
+    await restarted.handleMessage(
+      p2,
+      hello("resume", { roomCode: room.code, token: room.token2, authToken: "tok-b" }),
+    );
     const view = restarted.runtime.roomView(restarted.runtime.roomsByCode.get(room.code)!);
     expect(view.seats.p1?.deck).toEqual({
       name: "My Saved Deck",

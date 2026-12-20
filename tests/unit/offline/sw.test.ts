@@ -36,6 +36,9 @@ class FakeCache {
   async delete(input: unknown): Promise<boolean> {
     return this.entries.delete(normalize(input));
   }
+  async keys(): Promise<string[]> {
+    return [...this.entries.keys()];
+  }
 }
 
 class FakeCaches {
@@ -185,6 +188,16 @@ async function loadWorker(routes: Record<string, RouteHandler>) {
 
 function appRoutes(overrides: Record<string, RouteHandler> = {}): Record<string, RouteHandler> {
   return {
+    "/": () =>
+      new Response(
+        '<html><script src="/_next/static/chunks/play.js"></script><link rel="stylesheet" href="/_next/static/css/app.css"></html>',
+        { status: 200, headers: { "Content-Type": "text/html" } },
+      ),
+    "/login": () =>
+      new Response("<html>login shell</html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
     "/play": () =>
       new Response(
         '<html><script src="/_next/static/chunks/play.js"></script><link rel="stylesheet" href="/_next/static/css/app.css"></html>',
@@ -244,9 +257,9 @@ describe("service worker (#997)", () => {
       };
     };
     const info = helpers.__riftboundOffline;
-    expect(info.VERSION).toBe("v1");
-    expect(info.CACHE_NAMES.shell).toBe("riftbound-shell-v1");
-    expect(info.CACHE_NAMES.api).toBe("riftbound-api-v1");
+    expect(info.VERSION).toBe("v2");
+    expect(info.CACHE_NAMES.shell).toBe("riftbound-shell-v2");
+    expect(info.CACHE_NAMES.api).toBe("riftbound-api-v2");
     expect(info.SHELL_ROUTES).toEqual(
       expect.arrayContaining(["/play", "/practice", "/cards", "/decks/new", "/offline"]),
     );
@@ -256,26 +269,32 @@ describe("service worker (#997)", () => {
     expect(info.isCacheableApi(new URL("https://app.test/api/other"))).toBe(false);
   });
 
-  it("precaches shell routes, static chunks, CSS media and icons on install", async () => {
+  it("precaches only public shell routes, static chunks, CSS media and icons on install", async () => {
     const worker = await loadWorker(appRoutes());
     await worker.install();
-    expect(await worker.caches.has("riftbound-shell-v1", `${ORIGIN}/play`)).toBe(true);
-    expect(await worker.caches.has("riftbound-shell-v1", `${ORIGIN}/offline`)).toBe(true);
-    expect(await worker.caches.has("riftbound-shell-v1", `${ORIGIN}/manifest.webmanifest`)).toBe(
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/`)).toBe(true);
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/login`)).toBe(true);
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/play`)).toBe(false);
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/offline`)).toBe(false);
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/manifest.webmanifest`)).toBe(
       true,
     );
     expect(
-      await worker.caches.has("riftbound-assets-v1", `${ORIGIN}/_next/static/chunks/play.js`),
+      await worker.caches.has("riftbound-assets-v2", `${ORIGIN}/_next/static/chunks/play.js`),
     ).toBe(true);
     expect(
-      await worker.caches.has("riftbound-assets-v1", `${ORIGIN}/_next/static/media/font.woff2`),
+      await worker.caches.has("riftbound-assets-v2", `${ORIGIN}/_next/static/media/font.woff2`),
     ).toBe(true);
     expect(
       await worker.caches.has(
-        "riftbound-assets-v1",
+        "riftbound-assets-v2",
         `${ORIGIN}/_next/static/chunks/turbopack-worker-x.js`,
       ),
     ).toBe(true);
+
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/play`)).toBe(true);
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/offline`)).toBe(true);
   });
 
   it("cleans old versioned caches and claims clients on activate", async () => {
@@ -302,10 +321,11 @@ describe("service worker (#997)", () => {
     if (result.handled) expect(await result.response.text()).toBe("console.log('play')");
   });
 
-  it("uses network-first navigation and falls back to the cached route ignoring the query", async () => {
+  it("uses network-first navigation and falls back to the cached route ignoring the query when signed in", async () => {
     const routes = appRoutes({ "/play": () => new Response("<html>old shell</html>") });
     const worker = await loadWorker(routes);
     await worker.install();
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
     routes["/play"] = () => new Response("<html>fresh shell</html>");
     const online = await worker.fetchEvent({ url: `${ORIGIN}/play`, mode: "navigate" });
     expect(online.handled).toBe(true);
@@ -320,10 +340,31 @@ describe("service worker (#997)", () => {
     if (offline.handled) expect(await offline.response.text()).toBe("<html>shell route</html>");
   });
 
+  it("redirects a guest offline away from protected routes and clears them on sign-out", async () => {
+    const routes = appRoutes();
+    const worker = await loadWorker(routes);
+    await worker.install();
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/play`)).toBe(true);
+
+    await worker.message({ type: "AUTH_STATE", signedIn: false });
+    expect(await worker.caches.has("riftbound-shell-v2", `${ORIGIN}/play`)).toBe(false);
+    routes["/play"] = () => new Error("offline");
+    routes["*"] = () => new Error("offline");
+    const offline = await worker.fetchEvent({ url: `${ORIGIN}/play?seed=7`, mode: "navigate" });
+    expect(offline.handled).toBe(true);
+    if (!offline.handled) return;
+    expect(offline.response.status).toBe(302);
+    expect(offline.response.headers.get("location")).toBe(
+      `${ORIGIN}/login?next=${encodeURIComponent("/play?seed=7")}`,
+    );
+  });
+
   it("falls back to the offline page for an uncached navigation while offline", async () => {
     const routes = appRoutes();
     const worker = await loadWorker(routes);
     await worker.install();
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
     routes["*"] = () => new Error("offline");
     const result = await worker.fetchEvent({
       url: `${ORIGIN}/decks/some-uncached-id`,
@@ -347,12 +388,22 @@ describe("service worker (#997)", () => {
       "/api/other": () => new Response("other", { status: 200 }),
     });
     const worker = await loadWorker(routes);
+    await worker.install();
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
     const online = await worker.fetchEvent({ url: `${ORIGIN}/api/cards?offset=0` });
     expect(online.handled).toBe(true);
     routes["/api/cards"] = () => new Error("offline");
     const offline = await worker.fetchEvent({ url: `${ORIGIN}/api/cards?offset=0` });
     expect(offline.handled).toBe(true);
     if (offline.handled) expect(await offline.response.json()).toEqual({ total: 1, entries: [] });
+
+    await worker.message({ type: "AUTH_STATE", signedIn: false });
+    const guestOffline = await worker.fetchEvent({ url: `${ORIGIN}/api/cards?offset=0` });
+    expect(guestOffline.handled).toBe(true);
+    if (guestOffline.handled) {
+      expect(guestOffline.response.status).toBe(401);
+      expect(await guestOffline.response.json()).toMatchObject({ error: "unauthorized" });
+    }
 
     const post = await worker.fetchEvent({ url: `${ORIGIN}/api/cards`, method: "POST" });
     expect(post.handled).toBe(false);
@@ -376,7 +427,7 @@ describe("service worker (#997)", () => {
     })) as { cached: number };
     expect(reply.cached).toBe(1);
     const canonical = `${ORIGIN}/_next/image?url=${encodeURIComponent(remote)}&w=744&q=90`;
-    expect(await worker.caches.has("riftbound-images-v1", canonical)).toBe(true);
+    expect(await worker.caches.has("riftbound-images-v2", canonical)).toBe(true);
 
     routes["/_next/image"] = () => new Error("offline");
     const optimizer = `${ORIGIN}/_next/image?url=${encodeURIComponent(remote)}&w=192&q=90`;
@@ -405,10 +456,10 @@ describe("service worker (#997)", () => {
     expect(cachedReply.requestId).toBe(1);
     expect(cachedReply.cached).toBe(2);
     expect(cachedReply.failed).toEqual([`${ORIGIN}/api/private`]);
-    expect(await worker.caches.has("riftbound-api-v1", `${ORIGIN}/api/offline/catalog`)).toBe(true);
+    expect(await worker.caches.has("riftbound-api-v2", `${ORIGIN}/api/offline/catalog`)).toBe(true);
     expect(
       await worker.caches.has(
-        "riftbound-images-v1",
+        "riftbound-images-v2",
         `${ORIGIN}/_next/image?url=${encodeURIComponent("https://images.rifthunt.com/cards/art.webp")}&w=744&q=90`,
       ),
     ).toBe(true);
@@ -417,8 +468,8 @@ describe("service worker (#997)", () => {
       cleared: boolean;
     };
     expect(cleared.cleared).toBe(true);
-    expect(worker.caches.caches.has("riftbound-api-v1")).toBe(false);
-    expect(worker.caches.caches.has("riftbound-images-v1")).toBe(false);
+    expect(worker.caches.caches.has("riftbound-api-v2")).toBe(false);
+    expect(worker.caches.caches.has("riftbound-images-v2")).toBe(false);
 
     await worker.message({ type: "SKIP_WAITING" });
     expect(worker.skipped).toEqual([true]);

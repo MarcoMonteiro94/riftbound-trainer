@@ -13,12 +13,14 @@ import type { IntentInput } from "@/lib/sim/engine";
 const V = PROTOCOL_VERSION;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -198,7 +200,7 @@ describe("simultaneous mulligan on the online server (#1030)", () => {
 
     // p1 drops before p2 chooses; resuming with its token preserves the locked choice.
     await manager.handleDisconnect(p1);
-    const resumed = new TestConnection("p1-resumed");
+    const resumed = new TestConnection("p1-resumed", "test-p1");
     await manager.handleMessage(resumed, hello("resume", { roomCode: code, token: token1 }));
     const welcome = resumed.messages.find((message) => message.type === "welcome");
     expect(welcome?.type).toBe("welcome");
@@ -219,7 +221,7 @@ describe("simultaneous mulligan on the online server (#1030)", () => {
 
     // p2 drops before choosing too; its reconnect still has the mulligan prompt.
     await manager.handleDisconnect(p2);
-    const resumedP2 = new TestConnection("p2-resumed");
+    const resumedP2 = new TestConnection("p2-resumed", "test-p2");
     await manager.handleMessage(resumedP2, hello("resume", { roomCode: code, token: token2 }));
     const welcomeP2 = resumedP2.messages.find((message) => message.type === "welcome");
     expect(welcomeP2?.type).toBe("welcome");

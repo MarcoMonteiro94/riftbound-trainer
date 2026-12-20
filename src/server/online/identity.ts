@@ -108,17 +108,26 @@ export function createTestTokenVerifier(secret: string): AccessTokenVerifier {
 }
 
 /**
- * Server-side verifier for the online process: Supabase when configured,
- * otherwise the local E2E HMAC secret when explicitly set, otherwise undefined
- * (guests still work; any `authToken` is rejected cleanly).
+ * Server-side verifier for the online process (#1042): Supabase when
+ * configured; the local E2E HMAC secret is accepted in addition only when
+ * explicitly set (never in production). When neither is configured, returns
+ * undefined and every guest/unverified connection is rejected (fail closed).
  */
 export function createOnlineAccessTokenVerifier(
   env: Env = process.env,
   fetchImpl: typeof fetch = fetch,
 ): AccessTokenVerifier | undefined {
   const supabase = readSupabasePublicConfig(env);
-  if (supabase !== null) return createSupabaseTokenVerifier(supabase, fetchImpl);
+  const supabaseVerifier =
+    supabase === null ? undefined : createSupabaseTokenVerifier(supabase, fetchImpl);
   const testSecret = trimmed(env, "ONLINE_TEST_AUTH_SECRET");
-  if (testSecret !== "") return createTestTokenVerifier(testSecret);
-  return undefined;
+  const testVerifier = testSecret === "" ? undefined : createTestTokenVerifier(testSecret);
+  if (supabaseVerifier !== undefined && testVerifier !== undefined) {
+    return async (token: string) => {
+      const account = await supabaseVerifier(token);
+      if (account !== null) return account;
+      return testVerifier(token);
+    };
+  }
+  return supabaseVerifier ?? testVerifier;
 }

@@ -8,7 +8,12 @@
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
-import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -115,8 +120,8 @@ test("one seat concedes, both see the redacted result, and Leave room returns to
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const contextA: BrowserContext = await browser.newContext();
-  const contextB: BrowserContext = await browser.newContext();
+  const contextA: BrowserContext = await newAuthedContext(browser);
+  const contextB: BrowserContext = await newAuthedContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const framesA = recordFrames(pageA);

@@ -6,7 +6,12 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -42,10 +47,10 @@ for (const viewport of VIEWPORTS) {
   test(`${viewport.name} online room is full-bleed and /online keeps the shell (#931)`, async ({
     browser,
   }) => {
-    const contextA: BrowserContext = await browser.newContext({
+    const contextA: BrowserContext = await newAuthedContext(browser, {
       viewport: { width: viewport.width, height: viewport.height },
     });
-    const contextB: BrowserContext = await browser.newContext({
+    const contextB: BrowserContext = await newAuthedContext(browser, {
       viewport: { width: viewport.width, height: viewport.height },
     });
     try {

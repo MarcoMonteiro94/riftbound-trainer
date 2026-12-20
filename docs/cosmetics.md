@@ -6,7 +6,7 @@ conta (`profiles.playmat_id` / `credentials.cardback_id`), alt art oficial fica 
 
 ## Superfícies
 
-- **`/cosmetics`** (`src/app/cosmetics/`): guest vê o aviso “Cosmetics are a Premium feature” com
+- **`/cosmetics`** (`src/app/cosmetics/`): rota protegida (#1042; guest vai para `/login?next=/cosmetics`); conta free vê o aviso “Premium isn't active on this account” com
   CTA **Sign in** e previews bloqueados; conta free vê “Premium isn't active on this account” e
   **Get Premium** só mostra um status honesto (sem billing/checkout); conta premium vê o resumo
   (`Playmat`, `Card back`, `Alt art in decks`), o preview “On the table”, o picker de playmat e
@@ -79,6 +79,6 @@ premium; contas free continuam com Archive Gold na mesa.
   `tests/unit/app/card-art-panel.test.tsx`, `tests/unit/app/table-cosmetics.test.tsx`,
   `tests/unit/online/cosmetics.test.ts`.
 - Banco: `tests/db/cosmetics.test.ts` (`pnpm test:db`) cobre RLS/grants/premium/`deck_card_arts`.
-- E2E: `tests/e2e/cosmetics-1019.spec.ts` (guest/free/premium, picker salvar/reset, editor de
+- E2E: `tests/e2e/cosmetics-1019.spec.ts` (guest redirecionado ao login, free/premium, picker salvar/reset, editor de
   deck salvar/reset, mesa de prática com playmat/card back/alt art e ocultas) e
   `tests/e2e/online/cosmetics-1019.spec.ts` (dois assentos + espectador, frames sem vazamento).

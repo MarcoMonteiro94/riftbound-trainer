@@ -12,7 +12,13 @@ import type {
   ServerMessage,
   WireLogEntry,
 } from "../../../src/lib/sim/online/protocol";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  newAuthedContext,
+  e2eAccountToken,
+  E2E_WS_AUTH_SECRET,
+  startOnlineFixture,
+  type OnlineFixture,
+} from "./fixture";
 
 type LatestBrowser = {
   matchId: string;
@@ -49,10 +55,10 @@ function hello(
   return { type: "hello", v: V, action, ...extra };
 }
 
-async function openHarness(page: Page, wsUrl: string): Promise<void> {
+async function openHarness(page: Page, wsUrl: string, authToken: string): Promise<void> {
   await page.goto(new URL("/", baseURL).toString(), { waitUntil: "domcontentloaded" });
   await page.evaluate(
-    ({ url }) => {
+    ({ url, authToken }) => {
       const messages: ServerMessage[] = [];
       const harness: BrowserHarness = {
         ws: new WebSocket(url),
@@ -61,7 +67,12 @@ async function openHarness(page: Page, wsUrl: string): Promise<void> {
         messages,
         current: null,
         send(message) {
-          harness.ws.send(JSON.stringify(message));
+          const outgoing =
+            (message.type === "hello" || message.type === "queue") &&
+            message.authToken === undefined
+              ? { ...message, authToken }
+              : message;
+          harness.ws.send(JSON.stringify(outgoing));
         },
       };
       const fromSnapshot = (snapshot: MatchSnapshot): LatestBrowser => ({
@@ -104,7 +115,7 @@ async function openHarness(page: Page, wsUrl: string): Promise<void> {
       };
       window.__onlinePersist = harness;
     },
-    { url: wsUrl },
+    { url: wsUrl, authToken },
   );
   await page.waitForFunction(() => window.__onlinePersist?.open === true, null, {
     timeout: 8_000,
@@ -282,23 +293,26 @@ test("persist: restart with only one seat resuming concedes the absent seat afte
   test.setTimeout(120_000);
   baseURL = test.info().project.use.baseURL ?? "http://localhost:3100";
   const env = {
+    ONLINE_TEST_AUTH_SECRET: E2E_WS_AUTH_SECRET,
     ONLINE_STORE: storeKind,
     ONLINE_DISCONNECT_GRACE_MS: "2500",
     ONLINE_ACTION_TIMEOUT_MS: "60000",
   };
   let fixture: OnlineFixture = await startOnlineFixture({ env });
-  const contextA: BrowserContext = await browser.newContext({
+  const contextA: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextB: BrowserContext = await browser.newContext({
+  const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
 
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
-    await openHarness(pageA, fixture.wsUrl);
-    await openHarness(pageB, fixture.wsUrl);
+    const wsTokenA = e2eAccountToken("acct-persist-a");
+    const wsTokenB = e2eAccountToken("acct-persist-b");
+    await openHarness(pageA, fixture.wsUrl, wsTokenA);
+    await openHarness(pageB, fixture.wsUrl, wsTokenB);
 
     await sendMessage(pageA, hello("create", { name: "Alice", seed: 600 }));
     const welcomeA = await waitForWelcome(pageA);
@@ -324,10 +338,10 @@ test("persist: restart with only one seat resuming concedes the absent seat afte
     await fixture.stop();
     fixture = await startOnlineFixture({ env });
 
-    const reopenedA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const reopenedA = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
     try {
       const resumedPage = await reopenedA.newPage();
-      await openHarness(resumedPage, fixture.wsUrl);
+      await openHarness(resumedPage, fixture.wsUrl, wsTokenA);
       await sendMessage(resumedPage, hello("resume", { roomCode: code, token: tokenA }));
       const resumed = await waitForWelcome(resumedPage);
       expect(resumed.seat).toBe("p1");
@@ -361,19 +375,23 @@ test("persist: two contexts play, close/reopen (resume) and see the same state",
 }) => {
   test.setTimeout(120_000);
   baseURL = test.info().project.use.baseURL ?? "http://localhost:3100";
-  let fixture: OnlineFixture = await startOnlineFixture({ env: { ONLINE_STORE: storeKind } });
-  const contextA: BrowserContext = await browser.newContext({
+  let fixture: OnlineFixture = await startOnlineFixture({
+    env: { ONLINE_STORE: storeKind, ONLINE_TEST_AUTH_SECRET: E2E_WS_AUTH_SECRET },
+  });
+  const contextA: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextB: BrowserContext = await browser.newContext({
+  const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
 
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
-    await openHarness(pageA, fixture.wsUrl);
-    await openHarness(pageB, fixture.wsUrl);
+    const wsTokenA = e2eAccountToken("acct-persist-2a");
+    const wsTokenB = e2eAccountToken("acct-persist-2b");
+    await openHarness(pageA, fixture.wsUrl, wsTokenA);
+    await openHarness(pageB, fixture.wsUrl, wsTokenB);
 
     await sendMessage(pageA, hello("create", { name: "Alice", seed: 7 }));
     const welcomeA = await waitForWelcome(pageA);
@@ -410,14 +428,16 @@ test("persist: two contexts play, close/reopen (resume) and see the same state",
     await contextB.close();
     if (storeKind === "postgres") {
       await fixture.stop();
-      fixture = await startOnlineFixture({ env: { ONLINE_STORE: "postgres" } });
+      fixture = await startOnlineFixture({
+        env: { ONLINE_STORE: "postgres", ONLINE_TEST_AUTH_SECRET: E2E_WS_AUTH_SECRET },
+      });
     }
 
-    const reopenedA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const reopenedB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const reopenedA = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
+    const reopenedB = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
     try {
       const resumedPageA = await reopenedA.newPage();
-      await openHarness(resumedPageA, fixture.wsUrl);
+      await openHarness(resumedPageA, fixture.wsUrl, wsTokenA);
       await sendMessage(resumedPageA, hello("resume", { roomCode: code, token: tokenA }));
       const resumedA = await waitForWelcome(resumedPageA);
       expect(resumedA.seat).toBe("p1");
@@ -425,7 +445,7 @@ test("persist: two contexts play, close/reopen (resume) and see the same state",
       expect(observable(resumedA.snapshot!)).toEqual(observable(beforeP1));
 
       const resumedPageB = await reopenedB.newPage();
-      await openHarness(resumedPageB, fixture.wsUrl);
+      await openHarness(resumedPageB, fixture.wsUrl, wsTokenB);
       await sendMessage(resumedPageB, hello("resume", { roomCode: code, token: tokenB }));
       const resumedB = await waitForWelcome(resumedPageB);
       expect(resumedB.seat).toBe("p2");

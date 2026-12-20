@@ -17,12 +17,14 @@ import { RoomManager, type RoomConnection, type RoomManagerOptions } from "@/ser
 const V = PROTOCOL_VERSION;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -605,7 +607,7 @@ describe("RoomManager practice room undo/redo", () => {
       sweepIntervalMs: 0,
       actionTimeoutMs: 60_000,
     });
-    const resumed = new TestConnection("resumed");
+    const resumed = new TestConnection("resumed", "test-p1");
     await restarted.handleMessage(
       resumed,
       hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
@@ -645,7 +647,7 @@ describe("RoomManager practice room undo/redo", () => {
       sweepIntervalMs: 0,
       actionTimeoutMs: 60_000,
     });
-    const resumedP2 = new TestConnection("resumed-p2");
+    const resumedP2 = new TestConnection("resumed-p2", "test-p2");
     await restartedAgain.handleMessage(
       resumedP2,
       hello("resume", { roomCode: fixture.code, token: fixture.token2 }),

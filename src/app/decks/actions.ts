@@ -1,6 +1,6 @@
 "use server";
 
-import { getOwnerId } from "@/lib/auth/server";
+import { getSessionUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db";
 import {
   createDeckHandler,
@@ -8,34 +8,54 @@ import {
   getDeckHandler,
   listDecksHandler,
   updateDeckHandler,
+  type DeckActionResult,
+  type DeckListItem,
+  type SaveDeckResult,
 } from "./deck-handlers";
+import { DECKS_UNAUTHORIZED_MESSAGE } from "./messages";
 
-/** Dono validado no servidor; qualquer falha de auth vira guest (owner null). */
+/** Sessão validada no servidor (#1042): decks são sempre de uma conta. */
 async function ownerId(): Promise<string | null> {
   try {
-    return await getOwnerId();
+    return (await getSessionUser())?.id ?? null;
   } catch {
     return null;
   }
 }
 
-/** Cria um deck do usuário logado (ou guest/global); nunca aceita ownerId do cliente. */
-export async function createDeckAction(input: unknown) {
-  return createDeckHandler(getDb, input, await ownerId());
+function unauthorized<T>(): DeckActionResult<T> {
+  return { ok: false, code: "unauthorized", error: DECKS_UNAUTHORIZED_MESSAGE };
 }
 
-export async function updateDeckAction(input: unknown) {
-  return updateDeckHandler(getDb, input, await ownerId());
+/** Cria um deck do usuário logado; nunca aceita ownerId do cliente. */
+export async function createDeckAction(input: unknown): Promise<SaveDeckResult> {
+  const owner = await ownerId();
+  if (owner === null) return unauthorized();
+  return createDeckHandler(getDb, input, owner);
 }
 
-export async function deleteDeckAction(id: unknown) {
-  return deleteDeckHandler(getDb, id, await ownerId());
+export async function updateDeckAction(input: unknown): Promise<SaveDeckResult> {
+  const owner = await ownerId();
+  if (owner === null) return unauthorized();
+  return updateDeckHandler(getDb, input, owner);
 }
 
-export async function getDeckAction(id: unknown) {
-  return getDeckHandler(getDb, id, await ownerId());
+export async function deleteDeckAction(id: unknown): Promise<DeckActionResult<null>> {
+  const owner = await ownerId();
+  if (owner === null) return unauthorized();
+  return deleteDeckHandler(getDb, id, owner);
 }
 
-export async function listDecksAction() {
-  return listDecksHandler(getDb, await ownerId());
+export async function getDeckAction(
+  id: unknown,
+): Promise<Awaited<ReturnType<typeof getDeckHandler>>> {
+  const owner = await ownerId();
+  if (owner === null) return unauthorized();
+  return getDeckHandler(getDb, id, owner);
+}
+
+export async function listDecksAction(): Promise<DeckActionResult<DeckListItem[]>> {
+  const owner = await ownerId();
+  if (owner === null) return unauthorized();
+  return listDecksHandler(getDb, owner);
 }

@@ -35,7 +35,6 @@ const ROUTES: readonly RouteCase[] = [
   { path: "/decks/import", ready: '[data-testid="import-preview"]', h1: /Import list/ },
   { path: "/cosmetics", ready: '[data-testid="cosmetics-screen"]', h1: /Cosmetics/ },
   { path: "/online", ready: '[data-testid="online-hub"]', h1: /Play online/ },
-  { path: "/login", ready: '[data-testid="login-screen"]', h1: /Sign in|Create account/ },
   {
     path: "/practice?seed=1&vs=bot&setup=auto&first=p1",
     ready: '[data-testid="match-table"]',
@@ -151,6 +150,36 @@ for (const viewport of OVERLAY_VIEWPORTS) {
     });
   });
 }
+
+test("ui/site login: rota pública sem overflow e com ARIA básica em dark/light", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "a matriz define os próprios viewports");
+  test.setTimeout(120_000);
+  await page.context().clearCookies();
+  await serveImages(page);
+  const failures: string[] = [];
+  for (const viewport of OVERLAY_VIEWPORTS) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await page.goto("/login");
+      await page
+        .locator('[data-testid="login-screen"]')
+        .waitFor({ state: "visible", timeout: 20_000 });
+      const heading = page
+        .locator("h1")
+        .filter({ hasText: /Sign in|Create account/ })
+        .first();
+      await expect(heading).toBeVisible({ timeout: 10_000 });
+      const audit = await auditRoute(page);
+      const where = `/login ${viewport.name} ${theme}`;
+      if (audit.overflowX > 0) failures.push(`${where}: horizontal overflow ${audit.overflowX}px`);
+      if (audit.unnamed.length > 0)
+        failures.push(`${where}: unnamed controls ${audit.unnamed.join(" | ")}`);
+    }
+  }
+  expect(failures, failures.join("\n")).toEqual([]);
+});
 
 test("ui/site: card preview em /cards é dialog topmost, com Close dentro do modal e foco preso", async ({
   page,

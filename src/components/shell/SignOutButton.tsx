@@ -25,7 +25,7 @@ export function SignOutButton({ className, testId = "sign-out", redirectTo }: Si
       // The cookies are cleared server-side even if the network call fails.
     }
     setPending(false);
-    if (redirectTo) router.replace(redirectTo);
+    router.replace(redirectTo ?? "/");
     router.refresh();
   }
 
