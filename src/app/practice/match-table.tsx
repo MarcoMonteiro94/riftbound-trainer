@@ -104,6 +104,7 @@ export interface OnlineTableSlots {
   readonly banners?: React.ReactNode;
   readonly panel?: React.ReactNode;
   readonly lifecycle?: OnlineLifecycle["slots"];
+  readonly decision?: React.ReactNode;
 }
 
 export interface OnlineTableChrome {
@@ -669,10 +670,14 @@ export function MatchTable({
                         defs={defs}
                         conquest={feedback.conquest}
                       />
-                      <DecisionSection
-                        seat={seat}
-                        setupButton={modalDecision ? setupButton : null}
-                      />
+                      {online?.slots?.decision !== undefined ? (
+                        online.slots.decision
+                      ) : (
+                        <DecisionSection
+                          seat={seat}
+                          setupButton={modalDecision ? setupButton : null}
+                        />
+                      )}
                       {selectedPreview !== null && !finished ? (
                         <section
                           className={`${styles.panelSection} ${styles.railPreview}`}

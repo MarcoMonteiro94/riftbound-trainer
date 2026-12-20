@@ -1,0 +1,308 @@
+/* #1031: modal/overlay de decisão do online. Reusa os painéis do DecisionHost
+   e o padrão visual do modal de resposta (#992); tokens de tokens.css apenas. */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--color-overlay);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-strong);
+  animation: decisionIn 180ms var(--ease) 1;
+  box-sizing: border-box;
+}
+
+@keyframes decisionIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--color-divider);
+  background: color-mix(in srgb, var(--color-surface-2) 55%, var(--color-surface));
+}
+
+.headCopy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.headTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  outline: none;
+}
+
+.headTitle:focus-visible {
+  outline: none;
+}
+
+.sourceName {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.headTools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timer[data-muted="true"] {
+  color: var(--color-text-muted);
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+}
+
+/* Looked-at cards (#474): the cards need a known height for their container queries. */
+.dialog[data-off-board="true"] .body {
+  display: flex;
+  height: min(62dvh, 520px);
+  overflow: hidden;
+}
+
+.dialog[data-off-board="true"] .body > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Board targets (chooseObjects): the scrim dims but lets clicks reach the table
+   and the dialog docks to the edge away from the legal targets. */
+.layer[data-passthrough="true"] {
+  pointer-events: none;
+  display: block;
+  padding: 0;
+  background: color-mix(in srgb, var(--color-overlay) 35%, transparent);
+}
+
+.dialog[data-passthrough="true"] {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  width: min(560px, calc(100vw - 16px));
+  max-height: min(36dvh, 360px);
+  transform: translateX(-50%);
+  animation: decisionDock 160ms var(--ease) 1;
+}
+
+.dialog[data-passthrough="true"][data-placement="top"] {
+  top: calc(8px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+.dialog[data-passthrough="true"][data-placement="bottom"] {
+  top: auto;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+@keyframes decisionDock {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dialog[data-passthrough="true"] .head {
+  padding: 5px 10px 5px 12px;
+}
+
+.dialog[data-passthrough="true"] .kicker {
+  display: none;
+}
+
+.dialog[data-passthrough="true"] .headTitle {
+  font-size: 15px;
+}
+
+.dialog[data-passthrough="true"] .body {
+  padding: 8px 12px 10px;
+}
+
+/* #118 panels already bring the 44px controls and the touched/disabled styles. */
+.body :global([role="group"]),
+.body form {
+  width: 100%;
+}
+
+@media (max-width: 899.98px) {
+  .layer {
+    padding: 8px;
+  }
+
+  .dialog {
+    width: min(620px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+  }
+
+  .head {
+    padding: 6px 8px 6px 12px;
+  }
+
+  .headTitle {
+    font-size: 16px;
+  }
+
+  .body {
+    padding: 10px 10px 12px;
+  }
+
+  .dialog[data-passthrough="true"] {
+    width: calc(100vw - 16px);
+    max-height: min(28dvh, 240px);
+    border-radius: var(--radius-lg);
+  }
+
+  .dialog[data-passthrough="true"][data-placement="top"] {
+    top: calc(4px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+
+  .dialog[data-passthrough="true"][data-placement="bottom"] {
+    top: auto;
+    bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+
+  .dialog[data-passthrough="true"] .head {
+    padding: 4px 8px 4px 10px;
+  }
+
+  .dialog[data-passthrough="true"] .body {
+    padding: 6px 10px 8px;
+  }
+}
+
+@media (max-height: 500px) {
+  .layer {
+    padding: 6px;
+  }
+
+  .dialog {
+    width: min(620px, calc(100vw - 12px));
+    max-height: calc(100dvh - 12px);
+  }
+
+  .head {
+    padding: 4px 8px 4px 10px;
+  }
+
+  .kicker {
+    display: none;
+  }
+
+  .headTitle {
+    font-size: 15px;
+  }
+
+  .body {
+    padding: 8px 10px 10px;
+  }
+
+  .dialog[data-passthrough="true"] {
+    width: min(560px, calc(100vw - 16px));
+    max-height: min(52dvh, 210px);
+  }
+
+  .dialog[data-passthrough="true"][data-placement="top"] {
+    top: calc(4px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+
+  .dialog[data-passthrough="true"][data-placement="bottom"] {
+    top: auto;
+    bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+
+  .dialog[data-passthrough="true"] .body {
+    padding: 4px 8px 6px;
+  }
+
+  .dialog[data-off-board="true"] .body {
+    height: min(70dvh, 300px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .layer {
+    animation: none !important;
+    transition: none !important;
+  }
+}

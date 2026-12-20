@@ -188,7 +188,8 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
   });
 
   await pageA.keyboard.press("Enter");
-  await expect(decision).not.toContainText("ready up to 2 runes");
+  // #1031: online decisions are a modal for the deciding seat; answering closes it.
+  await expect(decision).toHaveCount(0);
   await expect(pageA.getByTestId("chain-action")).toHaveText("Resolve");
   await expect(pageA.getByTestId("chain-action")).toBeFocused();
 
