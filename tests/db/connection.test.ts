@@ -23,9 +23,15 @@ afterAll(async () => {
 describe("database connection helper against a real Postgres", () => {
   it("aborts a hung query with QUERY_TIMEOUT and recovers on the next query", async () => {
     const started = Date.now();
-    await expect(db.execute(rawSql`select pg_sleep(10)`)).rejects.toMatchObject({
-      code: "QUERY_TIMEOUT",
-    });
+    let failure: unknown;
+    try {
+      await db.execute(rawSql`select pg_sleep(10)`);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeDefined();
+    const cause = (failure as { cause?: { code?: string } }).cause;
+    expect(cause?.code).toBe("QUERY_TIMEOUT");
     expect(Date.now() - started).toBeLessThan(5000);
     const rows = await db.execute(rawSql`select 1 as ok`);
     expect(Number(rows[0]!.ok)).toBe(1);

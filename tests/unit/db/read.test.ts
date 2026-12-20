@@ -51,6 +51,12 @@ describe("isTransientDatabaseError", () => {
     }
   });
 
+  it("reads wrapped DrizzleQueryError causes", () => {
+    const wrapped = new Error("Failed query: select 1");
+    (wrapped as Error & { cause?: unknown }).cause = new FakeDbError("QUERY_TIMEOUT");
+    expect(isTransientDatabaseError(wrapped)).toBe(true);
+  });
+
   it("does not treat config or generic application errors as transient", () => {
     expect(isTransientDatabaseError(new Error("DATABASE_URL is not set"))).toBe(false);
     expect(isTransientDatabaseError(new FakeDbError("42P01"))).toBe(false);

@@ -20,14 +20,16 @@ export class DatabaseTimeoutError extends Error {
   }
 }
 
-function codeOf(error: unknown): string {
-  if (typeof error !== "object" || error === null) return "";
-  const record = error as { code?: unknown; name?: unknown };
-  return typeof record.code === "string"
-    ? record.code
-    : typeof record.name === "string"
-      ? record.name
-      : "";
+function codesOf(error: unknown): string[] {
+  const codes: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
+    const record = current as { code?: unknown; name?: unknown; cause?: unknown };
+    if (typeof record.code === "string") codes.push(record.code);
+    else if (typeof record.name === "string") codes.push(record.name);
+    current = record.cause;
+  }
+  return codes;
 }
 
 const TRANSIENT_DB_CODES = new Set([
@@ -52,10 +54,8 @@ const TRANSIENT_DB_CODES = new Set([
 
 /** A stale warm connection / cancelled query is worth one short retry; config errors are not. */
 export function isTransientDatabaseError(error: unknown): boolean {
-  const code = codeOf(error);
-  if (TRANSIENT_DB_CODES.has(code)) return true;
-  // SQLSTATE class 08 = connection exception (postgres.js surfaces it on `code`).
-  return code.startsWith("08");
+  // Drizzle wraps the postgres.js error in DrizzleQueryError.cause, so walk the chain.
+  return codesOf(error).some((code) => TRANSIENT_DB_CODES.has(code) || code.startsWith("08"));
 }
 
 function sleep(ms: number): Promise<void> {
