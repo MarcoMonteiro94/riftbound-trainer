@@ -7,7 +7,12 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { openPrivateRoom, startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  newAuthedContext,
+  openPrivateRoom,
+  startOnlineFixture,
+  type OnlineFixture,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -171,14 +176,16 @@ async function mainBox(page: Page) {
 test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)", async ({
   browser,
 }) => {
-  const hostContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const hostContext = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   await useFixtureSocket(hostContext);
   const host = await hostContext.newPage();
   const code = await createRoom(host, "Ana");
 
   try {
     // Spectator watch lobby: skeleton -> lobby keeps the centered 720px column.
-    const watchContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const watchContext = await newAuthedContext(browser, {
+      viewport: { width: 1440, height: 900 },
+    });
     await useFixtureSocket(watchContext);
     await watchContext.addInitScript((key) => {
       try {
@@ -203,7 +210,9 @@ test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)"
     await watchContext.close();
 
     // Room join: skeleton -> lobby, then reconnect to the live table.
-    const guestContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const guestContext = await newAuthedContext(browser, {
+      viewport: { width: 1440, height: 900 },
+    });
     await useFixtureSocket(guestContext);
     await guestContext.addInitScript((key) => {
       try {
@@ -232,7 +241,9 @@ test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)"
     await expect(guest.getByTestId("match-table")).toBeVisible();
 
     // Live spectator: skeleton -> spectator table keeps zero load shift.
-    const liveWatchContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const liveWatchContext = await newAuthedContext(browser, {
+      viewport: { width: 1440, height: 900 },
+    });
     await useFixtureSocket(liveWatchContext);
     await liveWatchContext.addInitScript((key) => {
       try {
@@ -273,12 +284,12 @@ test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)"
 test("the lobby fits phone viewports without page scroll and keeps touch targets (#1035)", async ({
   browser,
 }) => {
-  const hostContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const hostContext = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   await useFixtureSocket(hostContext);
   const host = await hostContext.newPage();
   const code = await createRoom(host, "Ana");
 
-  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phoneContext = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   await useFixtureSocket(phoneContext);
   const phone = await phoneContext.newPage();
   try {
