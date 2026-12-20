@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
+import { databaseUrlFor } from "./src/lib/db/connection";
 
 config({ path: ".env.local" });
 
@@ -8,7 +9,9 @@ export default defineConfig({
   out: "./supabase/migrations",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55422/postgres",
+    url:
+      databaseUrlFor(process.env, "migrations") ??
+      "postgresql://postgres:postgres@127.0.0.1:55422/postgres",
   },
   schemaFilter: ["public"],
 });

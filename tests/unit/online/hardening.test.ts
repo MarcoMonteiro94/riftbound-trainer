@@ -68,6 +68,7 @@ describe("loadOnlineConfig", () => {
       MAX_CONNECTIONS_PER_IP: "12",
       MAX_ROOMS_PER_IP: "4",
       ONLINE_TRUST_PROXY: "true",
+      ONLINE_CLIENT_IP_HEADER: "fly-client-ip",
       ONLINE_RATE_LIMIT_MAX: "30",
       ONLINE_RATE_LIMIT_WINDOW_MS: "500",
       ONLINE_ACTION_RATE_LIMIT_MAX: "8",
@@ -87,6 +88,7 @@ describe("loadOnlineConfig", () => {
       maxConnectionsPerIp: 12,
       maxRoomsPerIp: 4,
       trustProxy: true,
+      clientIpHeader: "fly-client-ip",
       rateLimit: { maxMessages: 30, windowMs: 500 },
       actionRateLimit: { maxActions: 8, windowMs: 2500 },
       handshakeTimeoutMs: 2000,
@@ -227,6 +229,42 @@ describe("structured logging", () => {
   it("redacts common secret key/value patterns", () => {
     expect(redactSensitiveText("Authorization: Bearer abc.def token=xyz")).toBe(
       "Authorization: Bearer [redacted] token=[redacted]",
+    );
+  });
+});
+
+describe("Fly.io proxy Client-IP header (#1001)", () => {
+  it("uses Fly-Client-IP only when configured and never trusts a forged X-Forwarded-For", () => {
+    const req = {
+      socket: { remoteAddress: "6pn:internal" },
+      headers: {
+        "fly-client-ip": "203.0.113.44",
+        "x-forwarded-for": "198.51.100.1",
+      },
+    };
+    // Default behind Caddy keeps using the overwritten X-Forwarded-For.
+    expect(resolveClientIp(req, true)).toBe("198.51.100.1");
+    // Fly mode reads Fly-Client-IP and ignores the client-supplied X-Forwarded-For chain.
+    expect(resolveClientIp(req, true, "fly-client-ip")).toBe("203.0.113.44");
+    // The header is only honored behind a trusted proxy.
+    expect(resolveClientIp(req, false, "fly-client-ip")).toBe("6pn:internal");
+  });
+
+  it("falls back to the socket address when Fly-Client-IP is malformed", () => {
+    const req = {
+      socket: { remoteAddress: "172.18.0.4" },
+      headers: { "fly-client-ip": "not-an-ip" },
+    };
+    expect(resolveClientIp(req, true, "fly-client-ip")).toBe("172.18.0.4");
+  });
+
+  it("parses ONLINE_CLIENT_IP_HEADER with a conservative default", () => {
+    expect(loadOnlineConfig({}).clientIpHeader).toBe("x-forwarded-for");
+    expect(loadOnlineConfig({ ONLINE_CLIENT_IP_HEADER: "Fly-Client-IP" }).clientIpHeader).toBe(
+      "fly-client-ip",
+    );
+    expect(() => loadOnlineConfig({ ONLINE_CLIENT_IP_HEADER: "x-real-ip" })).toThrow(
+      /ONLINE_CLIENT_IP_HEADER/,
     );
   });
 });

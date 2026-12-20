@@ -1,0 +1,51 @@
+# Fly.io: apenas o servidor online (WebSocket em /ws + /health + /readyz).
+# Runbook em docs/DEPLOY.md (issue #1001). DATABASE_URL é secret
+# (`fly secrets set DATABASE_URL=...`), nunca fica neste arquivo.
+app = "riftbound-online"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile.online"
+
+[env]
+  ONLINE_STORE = "postgres"
+  ONLINE_HOST = "0.0.0.0"
+  ONLINE_PORT = "3011"
+  ALLOWED_ORIGINS = "https://riftbound.prizecard.app"
+  ONLINE_TRUST_PROXY = "1"
+  ONLINE_CLIENT_IP_HEADER = "fly-client-ip"
+  MAX_CONNECTIONS = "500"
+  MAX_CONNECTIONS_PER_IP = "50"
+  MAX_ROOMS_PER_IP = "20"
+  ONLINE_RATE_LIMIT_MAX = "60"
+  ONLINE_RATE_LIMIT_WINDOW_MS = "1000"
+  ONLINE_ACTION_RATE_LIMIT_MAX = "60"
+  ONLINE_ACTION_RATE_LIMIT_WINDOW_MS = "10000"
+  ONLINE_HANDSHAKE_TIMEOUT_MS = "10000"
+  ONLINE_HEARTBEAT_INTERVAL_MS = "30000"
+  ONLINE_HTTP_KEEP_ALIVE_TIMEOUT_MS = "5000"
+  ONLINE_HTTP_HEADERS_TIMEOUT_MS = "15000"
+  ONLINE_HTTP_REQUEST_TIMEOUT_MS = "30000"
+  ONLINE_SHUTDOWN_TIMEOUT_MS = "10000"
+  ONLINE_ACTION_TIMEOUT_MS = "120000"
+  ONLINE_DISCONNECT_GRACE_MS = "90000"
+
+[http_service]
+  internal_port = 3011
+  force_https = true
+  # Mantém a máquina ligada para WebSockets e timers de sala/reconexão.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+[[http_service.checks]]
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "15s"
+  method = "GET"
+  path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

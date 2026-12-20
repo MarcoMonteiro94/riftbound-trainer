@@ -33,7 +33,7 @@ import { DEFAULT_ONLINE_CONFIG, isOriginAllowed } from "./config";
 import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
 import { RoomManager, type RoomConnection } from "./rooms";
 import { ensureQueueService, type QueueService } from "./queue-service";
-import { SlidingWindowLimiter, resolveClientIp } from "./security";
+import { SlidingWindowLimiter, resolveClientIp, type ClientIpHeader } from "./security";
 
 /** Headroom above `MAX_SERVER_MESSAGE_BYTES` so a long-match snapshot never trips backpressure. */
 export const DEFAULT_MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
@@ -71,8 +71,10 @@ export interface OnlineServerOptions {
   readonly maxConnectionsPerIp?: number;
   /** Active rooms a client IP may have created/joined (default 20). */
   readonly maxRoomsPerIp?: number;
-  /** Trust the first `X-Forwarded-For` hop (set behind Caddy, never on a public socket). */
+  /** Trust the proxy IP header (`clientIpHeader`; Caddy X-Forwarded-For or Fly-Client-IP), never on a public socket. */
   readonly trustProxy?: boolean;
+  /** Proxy header that carries the client IP when `trustProxy` is on. */
+  readonly clientIpHeader?: ClientIpHeader;
   readonly httpKeepAliveTimeoutMs?: number;
   readonly httpHeadersTimeoutMs?: number;
   readonly httpRequestTimeoutMs?: number;
@@ -213,6 +215,7 @@ export async function startOnlineServer(
   );
   const maxRoomsPerIp = Math.max(1, options.maxRoomsPerIp ?? defaults.maxRoomsPerIp);
   const trustProxy = options.trustProxy ?? defaults.trustProxy;
+  const clientIpHeader = options.clientIpHeader ?? defaults.clientIpHeader;
   const httpKeepAliveTimeoutMs = options.httpKeepAliveTimeoutMs ?? defaults.httpKeepAliveTimeoutMs;
   const httpHeadersTimeoutMs = options.httpHeadersTimeoutMs ?? defaults.httpHeadersTimeoutMs;
   const httpRequestTimeoutMs = options.httpRequestTimeoutMs ?? defaults.httpRequestTimeoutMs;
@@ -316,7 +319,7 @@ export async function startOnlineServer(
       socket.destroy();
       return;
     }
-    const ip = resolveClientIp(req, trustProxy);
+    const ip = resolveClientIp(req, trustProxy, clientIpHeader);
     const origin = requestedOrigin(req.headers.origin);
     if (!isOriginAllowed(origin, allowedOrigins)) {
       logger.warn("origin_rejected", { ip, origin: origin ?? null });
@@ -350,7 +353,7 @@ export async function startOnlineServer(
   wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
     const id = `conn-${nextConnectionId}`;
     nextConnectionId += 1;
-    const ip = resolveClientIp(req, trustProxy);
+    const ip = resolveClientIp(req, trustProxy, clientIpHeader);
     totalConnections += 1;
     connectionsByIp.set(ip, (connectionsByIp.get(ip) ?? 0) + 1);
     let pendingCreate = false;

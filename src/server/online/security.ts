@@ -65,6 +65,8 @@ export function normalizeIp(raw: string | undefined): string {
   return trimmed;
 }
 
+export type ClientIpHeader = "x-forwarded-for" | "fly-client-ip";
+
 export interface ClientAddressRequest {
   readonly socket: { readonly remoteAddress?: string | undefined };
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
@@ -77,14 +79,30 @@ function forwardedHeader(value: string | string[] | undefined): string | undefin
   return first.split(",")[0]?.trim();
 }
 
+function singleHeader(value: string | string[] | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const first = Array.isArray(value) ? value[0] : value;
+  const trimmed = first?.trim();
+  return trimmed === undefined || trimmed === "" ? undefined : trimmed;
+}
+
 /**
- * Resolves the client IP for limits. With `trustProxy`, uses the first valid
- * `X-Forwarded-For` entry (Caddy overwrites this header with `{remote_host}`,
- * so it cannot be spoofed by the client); otherwise the socket address.
+ * Resolves the client IP for limits. With `trustProxy`, reads the configured
+ * proxy header: `x-forwarded-for` behind Caddy (which overwrites it with
+ * `{remote_host}`) or `fly-client-ip` behind Fly.io (which overwrites
+ * `Fly-Client-IP` and ignores the client-supplied X-Forwarded-For chain).
+ * Otherwise the socket address.
  */
-export function resolveClientIp(req: ClientAddressRequest, trustProxy: boolean): string {
+export function resolveClientIp(
+  req: ClientAddressRequest,
+  trustProxy: boolean,
+  clientIpHeader: ClientIpHeader = "x-forwarded-for",
+): string {
   if (trustProxy) {
-    const candidate = forwardedHeader(req.headers["x-forwarded-for"]);
+    const candidate =
+      clientIpHeader === "fly-client-ip"
+        ? singleHeader(req.headers["fly-client-ip"])
+        : forwardedHeader(req.headers["x-forwarded-for"]);
     if (candidate !== undefined && isIP(candidate) !== 0) return normalizeIp(candidate);
   }
   return normalizeIp(req.socket.remoteAddress);

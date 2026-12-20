@@ -7,6 +7,7 @@
 
 import { MAX_SERVER_MESSAGE_BYTES } from "@/lib/sim/online";
 import { DEFAULT_TIMEOUT_POLICY } from "@/lib/sim/online";
+import type { ClientIpHeader } from "./security";
 
 export interface OnlineServerConfig {
   readonly port: number;
@@ -17,6 +18,8 @@ export interface OnlineServerConfig {
   readonly maxConnectionsPerIp: number;
   readonly maxRoomsPerIp: number;
   readonly trustProxy: boolean;
+  /** Proxy header carrying the real client IP when `trustProxy` is on. */
+  readonly clientIpHeader: ClientIpHeader;
   readonly rateLimit: { readonly maxMessages: number; readonly windowMs: number };
   readonly actionRateLimit: { readonly maxActions: number; readonly windowMs: number };
   readonly handshakeTimeoutMs: number;
@@ -40,6 +43,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   maxConnectionsPerIp: 200,
   maxRoomsPerIp: 20,
   trustProxy: false,
+  clientIpHeader: "x-forwarded-for",
   rateLimit: { maxMessages: 60, windowMs: 1000 },
   actionRateLimit: { maxActions: 60, windowMs: 10_000 },
   handshakeTimeoutMs: 10_000,
@@ -126,6 +130,16 @@ function parseEnvInt(
   return value;
 }
 
+/** Parses the proxy IP header; unknown values fail fast instead of weakening limits. */
+export function parseClientIpHeader(raw: string | undefined): ClientIpHeader {
+  const trimmed = raw?.trim().toLowerCase();
+  if (trimmed === undefined || trimmed === "") return DEFAULT_ONLINE_CONFIG.clientIpHeader;
+  if (trimmed === "x-forwarded-for" || trimmed === "fly-client-ip") return trimmed;
+  throw new Error(
+    `ONLINE_CLIENT_IP_HEADER "${raw}" is not supported (use x-forwarded-for or fly-client-ip)`,
+  );
+}
+
 function parseEnvBool(raw: string | undefined): boolean {
   if (raw === undefined) return false;
   const normalized = raw.trim().toLowerCase();
@@ -148,6 +162,7 @@ export function loadOnlineConfig(
     }),
     maxRoomsPerIp: parseEnvInt(env, "MAX_ROOMS_PER_IP", defaults.maxRoomsPerIp, { min: 1 }),
     trustProxy: parseEnvBool(env.ONLINE_TRUST_PROXY),
+    clientIpHeader: parseClientIpHeader(env.ONLINE_CLIENT_IP_HEADER),
     rateLimit: {
       maxMessages: parseEnvInt(env, "ONLINE_RATE_LIMIT_MAX", defaults.rateLimit.maxMessages, {
         min: 1,
