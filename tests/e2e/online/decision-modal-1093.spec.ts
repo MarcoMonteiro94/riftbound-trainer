@@ -21,11 +21,24 @@ import {
   type Page,
 } from "@playwright/test";
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
-import { startOnlineFixture, type OnlineFixture, selectLobbyDeck } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  selectLobbyDeck,
+} from "./fixture";
+import {
+  AUTH_STATE_PATH,
+  AUTH_STATE_PATHS,
+  E2E_EXTRA_ACCOUNTS,
+  E2E_PLAYER_ID,
+} from "../support/auth-state";
 
 let fixture: OnlineFixture;
 
 const SAVED_DECK_ID = "60316031-6031-4031-8031-609300010001";
+const SAVED_DECK_ID_P2 = "60316031-6031-4031-8031-609300010002";
+const P2_OWNER_ID = E2E_EXTRA_ACCOUNTS[0]!.id;
 const ORDER_DECK_LIST: DeckList = {
   legend: "Garen - Might of Demacia",
   champion: "Garen - Commander",
@@ -60,7 +73,8 @@ test.beforeAll(async () => {
   if (url !== undefined && url !== "") {
     const sql = postgres(url, { max: 1 });
     try {
-      await seedDeck(sql);
+      await seedDeck(sql, SAVED_DECK_ID, E2E_PLAYER_ID, "Modal order triggers Ana");
+      await seedDeck(sql, SAVED_DECK_ID_P2, P2_OWNER_ID, "Modal order triggers P2");
     } finally {
       await sql.end();
     }
@@ -73,6 +87,7 @@ test.afterAll(async () => {
     const sql = postgres(url, { max: 1 });
     try {
       await sql`delete from decks where id = ${SAVED_DECK_ID}`;
+      await sql`delete from decks where id = ${SAVED_DECK_ID_P2}`;
     } finally {
       await sql.end();
     }
@@ -80,11 +95,16 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-async function seedDeck(sql: postgres.Sql): Promise<void> {
-  await sql`delete from decks where id = ${SAVED_DECK_ID}`;
+async function seedDeck(
+  sql: postgres.Sql,
+  id: string,
+  ownerId: string,
+  name: string,
+): Promise<void> {
+  await sql`delete from decks where id = ${id}`;
   await sql`
     insert into decks (id, owner_id, name, legend, champion, format, is_legal)
-    values (${SAVED_DECK_ID}, null, 'Modal order triggers Irelia', ${ORDER_DECK_LIST.legend}, ${ORDER_DECK_LIST.champion}, 'standard', true)`;
+    values (${id}, ${ownerId}, ${name}, ${ORDER_DECK_LIST.legend}, ${ORDER_DECK_LIST.champion}, 'standard', true)`;
   const rows: { name: string; slot: string; count: number }[] = [];
   const add = (slot: string, name: string, count: number) => {
     const found = rows.find((row) => row.slot === slot && row.name === name);
@@ -97,7 +117,7 @@ async function seedDeck(sql: postgres.Sql): Promise<void> {
   for (const row of rows) {
     await sql`
       insert into deck_cards (deck_id, card_name, slot, count)
-      values (${SAVED_DECK_ID}, ${row.name}, ${row.slot}, ${row.count})`;
+      values (${id}, ${row.name}, ${row.slot}, ${row.count})`;
   }
 }
 
@@ -121,8 +141,11 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<voi
   await page.waitForTimeout(40);
 }
 
-async function newContext(browser: Browser): Promise<BrowserContext> {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 800 } });
+async function newContext(browser: Browser, storageState?: string): Promise<BrowserContext> {
+  const context = await newAuthedContext(browser, {
+    viewport: { width: 1600, height: 800 },
+    ...(storageState === undefined ? {} : { storageState }),
+  });
   await context.addInitScript((wsUrl) => {
     (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
       wsUrl;
@@ -184,9 +207,10 @@ async function startRoom(
   browser: Browser,
   seed: number,
   decks: readonly [string, string],
+  states: readonly [string | undefined, string | undefined] = [undefined, undefined],
 ): Promise<{ pageA: Page; pageB: Page; contexts: BrowserContext[] }> {
-  const contextA = await newContext(browser);
-  const contextB = await newContext(browser);
+  const contextA = await newContext(browser, states[0]);
+  const contextB = await newContext(browser, states[1]);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const code = await createRoom(pageA, seed);
@@ -869,10 +893,12 @@ test("desktop/landscape: a five-trigger orderItems decision scrolls inside the m
     "needs DATABASE_URL for the fixed saved deck (CI online job has Postgres)",
   );
   test.setTimeout(300_000);
-  const { pageA, pageB, contexts } = await startRoom(browser, 4187, [
-    `saved:${SAVED_DECK_ID}`,
-    `saved:${SAVED_DECK_ID}`,
-  ]);
+  const { pageA, pageB, contexts } = await startRoom(
+    browser,
+    4187,
+    [`saved:${SAVED_DECK_ID}`, `saved:${SAVED_DECK_ID_P2}`],
+    [AUTH_STATE_PATH, AUTH_STATE_PATHS[1]],
+  );
   try {
     await expect(pageA.getByTestId("match-header")).toContainText(/Turn 1/);
 
