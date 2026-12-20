@@ -105,18 +105,19 @@ test("catalog: the tile art previews the card with its rules text", async ({ pag
 
 test("Trash: every public card can be inspected without playing it", async ({ page, isMobile }) => {
   await page.goto("/practice?scenario=flow-from-trash");
-  const trash = page.locator('[data-area="trash"]').first();
-  await trash.locator("summary").click();
-  const card = trash.getByRole("img").first();
+  await page.locator('[data-pile="trash"][aria-label^="You: Trash,"]').click();
+  const dialog = page.getByTestId("pile-viewer");
+  await expect(dialog).toBeVisible();
+  const card = dialog.getByRole("img").first();
   if (isMobile) {
-    await longPress(page, '[data-area="trash"] [role="img"]');
+    await longPress(page, '[data-testid="pile-viewer"] [role="img"]');
   } else {
     await card.hover();
   }
   await expect(preview(page)).toBeVisible();
   await expect(preview(page).locator("h3")).toHaveText("a-flow");
   // The modal preview inerts/aria-hides the table (#1068); count the card in the DOM.
-  await expect(trash.locator('[role="img"]')).toHaveCount(1);
+  await expect(dialog.locator('[role="img"]')).toHaveCount(1);
 });
 
 test("catalog: the entire preview fits when its trigger is near the viewport bottom", async ({

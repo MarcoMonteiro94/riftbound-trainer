@@ -324,8 +324,11 @@ describe("chain, decisions, log and the revealed Main Deck", () => {
       mainDeckCount: 1,
     });
     render(<PlayerArea player={player} />);
+    act(() => document.querySelector<HTMLButtonElement>('[data-pile="main-deck"]')!.click());
     act(() => view("Top Card")!.click());
-    expect(dialog()?.getAttribute("aria-label")).toBe("Top Card, large preview");
+    expect(
+      document.querySelector('[data-testid="card-preview-backdrop"]')?.getAttribute("aria-label"),
+    ).toBe("Top Card, large preview");
   });
 });
 

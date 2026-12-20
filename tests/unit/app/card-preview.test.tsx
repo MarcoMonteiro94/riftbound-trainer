@@ -303,7 +303,10 @@ describe("card preview: Trash", () => {
         }}
       />,
     );
-    const trash = el.querySelector('details[data-area="trash"]');
+    const trigger = el.querySelector<HTMLButtonElement>('[data-pile="trash"]');
+    expect(trigger).not.toBeNull();
+    act(() => trigger!.click());
+    const trash = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]');
     expect(trash).not.toBeNull();
     expect(trash!.querySelectorAll('[role="img"]')).toHaveLength(2);
     pointer(trash!.querySelector('[role="img"]')!, "pointerover", "mouse");
