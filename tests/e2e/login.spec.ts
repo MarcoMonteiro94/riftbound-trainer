@@ -241,14 +241,8 @@ test("create account confirms by email, rejects duplicates and signs up with a s
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("Google and Forgot password stay honest placeholders", async ({ page }) => {
+test("Forgot password stays an honest placeholder", async ({ page }) => {
   await page.goto("/login");
-  await page.getByTestId("login-google").click();
-  await expect(page.getByTestId("login-google")).toHaveAttribute("aria-busy", "true");
-  await expect(page.getByTestId("login-notice")).toContainText(
-    "Google sign-in isn't available yet — use email and password or continue as guest.",
-  );
-
   await page.getByTestId("login-forgot").click();
   await expect(page.getByTestId("login-notice")).toContainText(
     "Password recovery isn't available yet — continue as guest or ask an admin to reset it.",

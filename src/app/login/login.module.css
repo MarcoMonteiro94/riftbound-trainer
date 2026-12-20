@@ -734,6 +734,15 @@
   height: 16px;
 }
 
+.googleStatus {
+  margin-top: 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .switch,
 .guest {
   margin-top: 8px;

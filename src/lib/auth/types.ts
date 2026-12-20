@@ -25,3 +25,10 @@ export type AuthActionResult =
 export interface SignOutResult {
   readonly ok: boolean;
 }
+
+/** Estado do provider Google no projeto Supabase (via `/auth/v1/settings`). */
+export type GoogleOAuthStatus = "enabled" | "disabled" | "unavailable";
+
+/** Resultado de iniciar o OAuth PKCE do Google numa server action. */
+export type GoogleAuthStartResult =
+  { readonly ok: true; readonly url: string } | { readonly ok: false; readonly error: string };

@@ -2,7 +2,8 @@
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthActionResult } from "@/lib/auth/types";
+import { GOOGLE_OAUTH_MESSAGES } from "@/lib/auth/errors";
+import type { AuthActionResult, GoogleAuthStartResult } from "@/lib/auth/types";
 import { LOGIN_NOTICES, isLoginFormEmpty, validateLoginFields } from "@/app/login/login-validation";
 import { LoginScreen, type LoginScreenProps } from "@/app/login/login-screen";
 
@@ -38,10 +39,16 @@ function type(el: HTMLInputElement, value: string) {
 const click = (el: HTMLElement) => act(async () => el.click());
 
 const signedIn: AuthActionResult = { ok: true, status: "signed_in", next: "/decks" };
+const googleUrl = "http://auth.local/authorize?provider=google";
 
 function screen(overrides: Partial<LoginScreenProps> = {}) {
   const signInAction = vi.fn(async () => signedIn);
   const signUpAction = vi.fn(async () => signedIn);
+  const startGoogleAuthAction = vi.fn(async (): Promise<GoogleAuthStartResult> => ({
+    ok: true,
+    url: googleUrl,
+  }));
+  const navigateTo = vi.fn();
   render(
     <LoginScreen
       artCards={[
@@ -56,10 +63,12 @@ function screen(overrides: Partial<LoginScreenProps> = {}) {
       nextPath="/decks"
       signInAction={signInAction}
       signUpAction={signUpAction}
+      startGoogleAuthAction={startGoogleAuthAction}
+      navigateTo={navigateTo}
       {...overrides}
     />,
   );
-  return { signInAction, signUpAction };
+  return { signInAction, signUpAction, startGoogleAuthAction, navigateTo };
 }
 
 beforeEach(() => {
@@ -323,16 +332,72 @@ describe("LoginScreen", () => {
     expect(host.querySelector("h1")!.textContent).toBe("Sign in");
   });
 
-  it("keeps Google sign-in honest with an unavailable notice", async () => {
-    vi.useFakeTimers();
-    screen();
-    await click(byTestId("login-google")!);
-    expect(byTestId("login-google")!.getAttribute("aria-busy")).toBe("true");
-    act(() => {
-      vi.advanceTimersByTime(600);
+  it("starts Google OAuth with loading state and navigates to the returned URL", async () => {
+    let resolveStart: (value: GoogleAuthStartResult) => void = () => {};
+    const pending = new Promise<GoogleAuthStartResult>((resolve) => {
+      resolveStart = resolve;
     });
-    expect(byTestId("login-notice")!.textContent).toContain(LOGIN_NOTICES.google);
-    expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/play");
+    const startGoogleAuthAction = vi.fn(() => pending);
+    const { navigateTo } = screen({ startGoogleAuthAction });
+    await click(byTestId("login-google")!);
+
+    const google = byTestId("login-google") as HTMLButtonElement;
+    expect(google.getAttribute("aria-busy")).toBe("true");
+    expect(google.textContent).toContain("Redirecting to Google…");
+    expect(google.disabled).toBe(true);
+    expect(startGoogleAuthAction).toHaveBeenCalledWith({ next: "/decks" });
+
+    await act(async () => {
+      resolveStart({ ok: true, url: googleUrl });
+      await pending;
+    });
+    expect(navigateTo).toHaveBeenCalledWith(googleUrl);
+    expect(google.disabled).toBe(false);
+  });
+
+  it("shows a clear alert when starting Google OAuth fails", async () => {
+    const startGoogleAuthAction = vi.fn(async (): Promise<GoogleAuthStartResult> => ({
+      ok: false,
+      error: GOOGLE_OAUTH_MESSAGES.providerDisabled,
+    }));
+    const { navigateTo } = screen({ startGoogleAuthAction });
+    await click(byTestId("login-google")!);
+    const error = byTestId("login-auth-error")!;
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.textContent).toContain(GOOGLE_OAUTH_MESSAGES.providerDisabled);
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect((byTestId("login-google") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("disables Google with a clear status when the provider is off and keeps guest working", async () => {
+    const { startGoogleAuthAction } = screen({ googleStatus: "disabled" });
+    const google = byTestId("login-google") as HTMLButtonElement;
+    expect(google.disabled).toBe(true);
+    expect(google.getAttribute("aria-describedby")).toBe("login-google-status");
+    const status = byTestId("login-google-status")!;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.textContent).toContain(GOOGLE_OAUTH_MESSAGES.providerDisabled);
+    expect(byTestId("login-guest")!.getAttribute("href")).toBe("/play");
+    await click(google);
+    expect(startGoogleAuthAction).not.toHaveBeenCalled();
+  });
+
+  it("shows the unavailable Google status when provider settings cannot be read", () => {
+    screen({ googleStatus: "unavailable" });
+    const google = byTestId("login-google") as HTMLButtonElement;
+    expect(google.disabled).toBe(true);
+    expect(byTestId("login-google-status")!.textContent).toContain(
+      GOOGLE_OAUTH_MESSAGES.unavailable,
+    );
+  });
+
+  it("shows a callback error from the URL and clears it on edit", async () => {
+    screen({ initialError: GOOGLE_OAUTH_MESSAGES.cancelled });
+    const error = byTestId("login-auth-error")!;
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.textContent).toContain(GOOGLE_OAUTH_MESSAGES.cancelled);
+    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+    expect(byTestId("login-auth-error")).toBeNull();
   });
 
   it("answers Forgot password with an honest notice", async () => {

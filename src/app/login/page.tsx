@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { readSupabasePublicConfig } from "@/lib/auth/config";
+import { oauthCallbackErrorCode, oauthCallbackErrorMessage } from "@/lib/auth/errors";
+import { googleProviderStatus } from "@/lib/auth/oauth";
 import { getViewer } from "@/lib/auth/profile";
+import { safeNextPath } from "@/lib/auth/redirect";
+import type { GoogleOAuthStatus } from "@/lib/auth/types";
 import { findCatalogCard, getCardCatalog, libraryCardCount, STARTER_DECKS } from "@/lib/sim/cards";
 import { AccountScreen } from "./account-screen";
-import { signInAction, signUpAction } from "./actions";
+import { signInAction, signUpAction, startGoogleAuthAction } from "./actions";
 import { LoginScreen, type LoginArtCard } from "./login-screen";
 
 export const metadata: Metadata = { title: "Sign in · Riftbound Trainer" };
@@ -21,7 +25,10 @@ const ART_CARD_NAMES = [
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] | undefined }>;
+  searchParams: Promise<{
+    next?: string | string[] | undefined;
+    authError?: string | string[] | undefined;
+  }>;
 }) {
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
@@ -37,6 +44,13 @@ export default async function LoginPage({
       <AccountScreen email={viewer.user.email} displayName={displayName} premium={viewer.premium} />
     );
   }
+  const rawAuthError = Array.isArray(params.authError) ? params.authError[0] : params.authError;
+  const authErrorCode = oauthCallbackErrorCode(rawAuthError);
+  const initialError =
+    authErrorCode === null ? undefined : oauthCallbackErrorMessage(authErrorCode);
+  const config = readSupabasePublicConfig();
+  const googleStatus: GoogleOAuthStatus =
+    config === null ? "unavailable" : await googleProviderStatus(config);
   const catalog = getCardCatalog();
   const artCards: LoginArtCard[] = ART_CARD_NAMES.map((name) => {
     const card = findCatalogCard(name);
@@ -48,8 +62,11 @@ export default async function LoginPage({
       cardCount={libraryCardCount(catalog)}
       starterDeckCount={STARTER_DECKS.length}
       nextPath={nextPath}
+      googleStatus={googleStatus}
+      initialError={initialError}
       signInAction={signInAction}
       signUpAction={signUpAction}
+      startGoogleAuthAction={startGoogleAuthAction}
     />
   );
 }

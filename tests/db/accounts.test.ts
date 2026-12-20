@@ -85,6 +85,23 @@ describe("profiles schema, trigger and premium protection", () => {
     expect(b).toMatchObject({ id: fromEmail.id, displayName: "nasus", premium: false });
   });
 
+  it("creates a free profile for Google OAuth metadata using full_name/name (#1024)", async () => {
+    const google = await createAuthUser({
+      full_name: "Google Player",
+      name: "Google Player",
+      avatar_url: "https://lh3.googleusercontent.com/a/example",
+      email_verified: true,
+    });
+    expect(await getProfile(db, google.id)).toMatchObject({
+      id: google.id,
+      displayName: "Google Player",
+      premium: false,
+    });
+
+    const fullOnly = await createAuthUser({ full_name: "Full Name Only" });
+    expect((await getProfile(db, fullOnly.id))?.displayName).toBe("Full Name Only");
+  });
+
   it("deletes the profile when the auth user is deleted (cascade)", async () => {
     const user = await createAuthUser();
     expect(await getProfile(db, user.id)).not.toBeNull();

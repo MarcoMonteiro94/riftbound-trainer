@@ -17,6 +17,97 @@ export const AUTH_ERROR_MESSAGES = {
   network: ACCOUNTS_UNAVAILABLE_MESSAGE,
 } as const;
 
+/** Mensagens do login com Google (#1024), em inglês e sem detalhes internos. */
+export const GOOGLE_OAUTH_MESSAGES = {
+  providerDisabled:
+    "Google sign-in isn't enabled yet — use email and password or continue as guest.",
+  unavailable:
+    "Google sign-in is unavailable right now — use email and password or continue as guest.",
+  missingCode: "Google sign-in didn't complete. Try again or use email and password.",
+  cancelled: "Google sign-in was cancelled. You can try again or use email and password.",
+  expired: "Google sign-in expired. Try again or use email and password.",
+  failed: "Google sign-in couldn't be completed. Try again or use email and password.",
+} as const;
+
+export const OAUTH_CALLBACK_ERROR_CODES = [
+  "missing_code",
+  "cancelled",
+  "provider_disabled",
+  "expired",
+  "failed",
+  "accounts_unavailable",
+] as const;
+
+export type OAuthCallbackErrorCode = (typeof OAUTH_CALLBACK_ERROR_CODES)[number];
+
+/** Só aceita os códigos conhecidos na query `authError` (nunca ecoa texto cru). */
+export function oauthCallbackErrorCode(raw: unknown): OAuthCallbackErrorCode | null {
+  if (typeof raw !== "string") return null;
+  return (OAUTH_CALLBACK_ERROR_CODES as readonly string[]).includes(raw)
+    ? (raw as OAuthCallbackErrorCode)
+    : null;
+}
+
+export function oauthCallbackErrorMessage(code: OAuthCallbackErrorCode): string {
+  switch (code) {
+    case "missing_code":
+      return GOOGLE_OAUTH_MESSAGES.missingCode;
+    case "cancelled":
+      return GOOGLE_OAUTH_MESSAGES.cancelled;
+    case "provider_disabled":
+      return GOOGLE_OAUTH_MESSAGES.providerDisabled;
+    case "expired":
+      return GOOGLE_OAUTH_MESSAGES.expired;
+    case "failed":
+      return GOOGLE_OAUTH_MESSAGES.failed;
+    case "accounts_unavailable":
+      return ACCOUNTS_UNAVAILABLE_MESSAGE;
+  }
+}
+
+export interface OAuthCallbackErrorInput {
+  readonly code?: string | null | undefined;
+  readonly error?: string | null | undefined;
+  readonly errorCode?: string | null | undefined;
+  readonly errorDescription?: string | null | undefined;
+}
+
+/**
+ * Classifica o retorno do callback OAuth (query do GoTrue/provider ou erro do
+ * `exchangeCodeForSession`) em um código interno. `null` quando há um `code`
+ * para trocar e nenhum erro.
+ */
+export function classifyOAuthCallbackError(
+  input: OAuthCallbackErrorInput,
+): OAuthCallbackErrorCode | null {
+  const code = input.code?.trim() ?? "";
+  const error = input.error?.trim() ?? "";
+  const errorCode = input.errorCode?.trim() ?? "";
+  const description = input.errorDescription?.trim() ?? "";
+  const hasError = error !== "" || errorCode !== "" || description !== "";
+  if (hasError) {
+    const combined = `${error} ${errorCode} ${description}`.toLowerCase();
+    if (/access_denied|cancel(l)?ed|user denied|denied/.test(combined)) return "cancelled";
+    const providerIssue = /provider/.test(combined) || /unsupported/.test(combined);
+    if (
+      providerIssue &&
+      /(not enabled|disabled|unsupported|provider_disabled|provider_not_enabled)/.test(combined)
+    ) {
+      return "provider_disabled";
+    }
+    if (
+      /verifier|flow[ _-]?state|expired|invalid[ _-]?grant|invalid[ _-]?flow|auth[ _-]?code/.test(
+        combined,
+      )
+    ) {
+      return "expired";
+    }
+    return "failed";
+  }
+  if (code === "") return "missing_code";
+  return null;
+}
+
 export interface AuthErrorLike {
   readonly code?: string | undefined;
   readonly message?: string | undefined;
