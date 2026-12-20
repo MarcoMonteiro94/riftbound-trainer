@@ -10,6 +10,7 @@ import { createQueueExtension } from "./queue";
 import { createRankedExtension } from "./ranked";
 import { createRematchExtension } from "./rematch";
 import { createSpectatorExtension } from "./spectator";
+import { createStatsExtension } from "./stats";
 import type { RoomExtension } from "./types";
 import type { RoomRuntime } from "../room-runtime";
 
@@ -19,6 +20,7 @@ export function createRoomExtensions(rt: RoomRuntime): readonly RoomExtension[] 
     createDisconnectGraceExtension(rt),
     createQueueExtension(rt),
     createRankedExtension(rt),
+    createStatsExtension(rt),
     createRematchExtension(rt),
     createSpectatorExtension(rt),
   ];

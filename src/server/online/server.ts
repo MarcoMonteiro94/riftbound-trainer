@@ -276,6 +276,7 @@ export async function startOnlineServer(
       ...(options.disconnectGraceMs === undefined
         ? {}
         : { disconnectGraceMs: options.disconnectGraceMs }),
+      logger,
       onError: (error) => logger.error("room_error", { error: errorSummary(error) }),
     });
   const now = options.now ?? (() => Date.now());

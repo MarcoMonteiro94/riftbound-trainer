@@ -12,6 +12,12 @@ import postgres from "postgres";
 import { postgresClientOptions } from "@/lib/db/connection";
 import { getDeck } from "@/lib/db/decks";
 import {
+  getMatchHistory as getMatchHistoryRow,
+  getMatchHistorySummary as getMatchHistorySummaryRow,
+  listMatchHistory as listMatchHistoryRows,
+  recordMatchHistory as recordMatchHistoryRow,
+} from "@/lib/db/history";
+import {
   getRankedProfile as getRankedProfileRow,
   listRankedLeaderboard as listRankedLeaderboardRows,
   listRankedMatches as listRankedMatchesRows,
@@ -36,6 +42,10 @@ import {
   DEFAULT_ROOM_TTL_MS,
   MemoryOnlineStore,
   type HistoryProgress,
+  type MatchHistoryFilter,
+  type MatchHistoryInput,
+  type MatchHistoryRecord,
+  type MatchHistorySummary,
   type MatchProgress,
   type MatchRecord,
   type NewMatchRecord,
@@ -179,6 +189,22 @@ export class PostgresOnlineStore implements OnlineStore {
 
   listRankedMatches(filter?: RankedMatchFilter): Promise<RankedMatchRecord[]> {
     return this.run("listRankedMatches", () => listRankedMatchesRows(this.db, filter));
+  }
+
+  recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord> {
+    return this.run("recordMatchHistory", () => recordMatchHistoryRow(this.db, input));
+  }
+
+  listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]> {
+    return this.run("listMatchHistory", () => listMatchHistoryRows(this.db, filter));
+  }
+
+  getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null> {
+    return this.run("getMatchHistory", () => getMatchHistoryRow(this.db, matchId));
+  }
+
+  getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary> {
+    return this.run("getMatchHistorySummary", () => getMatchHistorySummaryRow(this.db, filter));
   }
 
   sweep(now = this.now()): Promise<number> {

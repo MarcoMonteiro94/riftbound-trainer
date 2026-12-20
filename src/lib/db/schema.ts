@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "../sim/engine";
 import type { DeckList } from "../sim/cards/deck-list";
+import type { DeckMeta } from "../sim/online/decks";
 import type { RoomRecord } from "../sim/online/store";
 
 /**
@@ -157,6 +158,8 @@ export const onlineMatches = pgTable(
         Record<Seat, { readonly playmat: string; readonly cardback: string }>
       >(),
     cardArts: jsonb("card_arts").$type<Record<Seat, Readonly<Record<string, string>>>>(),
+    /** Snapshot do deck por assento no início da partida (#1046); nullable em partidas antigas. */
+    deckMeta: jsonb("deck_meta").$type<Record<Seat, DeckMeta>>(),
     defsHash: text("defs_hash").notNull(),
     intents: jsonb("intents")
       .$type<Intent[]>()
@@ -180,6 +183,78 @@ export const onlineMatches = pgTable(
     index("online_matches_room_created_idx").on(t.roomId, t.createdAt),
     check("online_matches_status_check", sql`${t.status} in ('playing', 'finished')`),
     check("online_matches_seq_check", sql`${t.seq} >= 0`),
+  ],
+);
+
+/**
+ * Histórico persistente de partidas online finalizadas (#1044/#1046): tabela
+ * desacoplada de `online_rooms`/`online_matches`/`decks` (sem FK), com PK
+ * `match_id` para idempotência. Guarda só metadados e snapshot dos decks;
+ * nunca intents/logs nem nome/e-mail dos jogadores.
+ */
+export const matchHistory = pgTable(
+  "match_history",
+  {
+    matchId: uuid("match_id").primaryKey(),
+    roomId: uuid("room_id").notNull(),
+    rematchOf: uuid("rematch_of"),
+    mode: text("mode").notNull(),
+    season: text("season").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }).notNull().defaultNow(),
+    durationMs: integer("duration_ms").notNull(),
+    endReason: text("end_reason").notNull(),
+    winnerSeat: text("winner_seat").notNull(),
+    p1AccountId: uuid("p1_account_id"),
+    p2AccountId: uuid("p2_account_id"),
+    winnerAccountId: uuid("winner_account_id").notNull(),
+    p1DeckSource: text("p1_deck_source").notNull(),
+    p1DeckId: uuid("p1_deck_id"),
+    p1DeckName: text("p1_deck_name").notNull(),
+    p1Legend: text("p1_legend").notNull(),
+    p1Champion: text("p1_champion").notNull(),
+    p2DeckSource: text("p2_deck_source").notNull(),
+    p2DeckId: uuid("p2_deck_id"),
+    p2DeckName: text("p2_deck_name").notNull(),
+    p2Legend: text("p2_legend").notNull(),
+    p2Champion: text("p2_champion").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("match_history_mode_check", sql`${t.mode} in ('casual', 'ranked')`),
+    check("match_history_season_check", sql`${t.season} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("match_history_duration_check", sql`${t.durationMs} >= 0`),
+    check("match_history_end_reason_check", sql`${t.endReason} in ('concede', 'victory')`),
+    check("match_history_winner_seat_check", sql`${t.winnerSeat} in ('p1', 'p2')`),
+    check(
+      "match_history_accounts_check",
+      sql`${t.p1AccountId} is null or ${t.p2AccountId} is null or ${t.p1AccountId} <> ${t.p2AccountId}`,
+    ),
+    check(
+      "match_history_winner_account_check",
+      sql`(${t.winnerSeat} = 'p1' and ${t.winnerAccountId} = ${t.p1AccountId}) or (${t.winnerSeat} = 'p2' and ${t.winnerAccountId} = ${t.p2AccountId})`,
+    ),
+    check(
+      "match_history_p1_deck_source_check",
+      sql`${t.p1DeckSource} in ('starter', 'saved', 'custom')`,
+    ),
+    check(
+      "match_history_p2_deck_source_check",
+      sql`${t.p2DeckSource} in ('starter', 'saved', 'custom')`,
+    ),
+    check(
+      "match_history_p1_deck_name_check",
+      sql`length(btrim(${t.p1DeckName})) > 0 and length(btrim(${t.p1Legend})) > 0 and length(btrim(${t.p1Champion})) > 0`,
+    ),
+    check(
+      "match_history_p2_deck_name_check",
+      sql`length(btrim(${t.p2DeckName})) > 0 and length(btrim(${t.p2Legend})) > 0 and length(btrim(${t.p2Champion})) > 0`,
+    ),
+    index("match_history_p1_finished_idx").on(t.p1AccountId, t.finishedAt.desc(), t.matchId.desc()),
+    index("match_history_p2_finished_idx").on(t.p2AccountId, t.finishedAt.desc(), t.matchId.desc()),
+    index("match_history_finished_idx").on(t.finishedAt.desc(), t.matchId.desc()),
+    index("match_history_mode_finished_idx").on(t.mode, t.finishedAt.desc()),
+    index("match_history_season_mode_idx").on(t.season, t.mode),
   ],
 );
 
