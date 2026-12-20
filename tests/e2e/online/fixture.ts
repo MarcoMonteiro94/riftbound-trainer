@@ -110,15 +110,8 @@ export async function openRoomOptions(page: Page): Promise<void> {
   await page.getByText("Room options", { exact: true }).click();
 }
 
-const STARTER_NAMES: Readonly<Record<string, string>> = {
-  "starter:annie": "Annie – Dark Child",
-  "starter:garen": "Garen – Might of Demacia",
-};
-
 /** Picks a deck in the lobby's shared deck picker (`starter:annie`, `saved:<id>`...). */
 export async function selectLobbyDeck(page: Page, key: string): Promise<void> {
-  const current = (await page.getByTestId("selected-deck-name").textContent())?.trim();
-  if (STARTER_NAMES[key] === current) return;
   const slug = key.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   await page.getByTestId("deck-change").click();
   await page.getByTestId(`deck-option-${slug}`).click();
