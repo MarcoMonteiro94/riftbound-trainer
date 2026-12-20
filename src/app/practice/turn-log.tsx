@@ -244,7 +244,13 @@ export function TurnLog({
           {copyStatus === "copied" ? "Copied." : copyStatus === "failed" ? "Couldn't copy." : ""}
         </span>
       </div>
-      <div className={styles.scroller} ref={scroller} onScroll={onScroll} data-testid="turn-log">
+      <div
+        className={styles.scroller}
+        ref={scroller}
+        onScroll={onScroll}
+        data-testid="turn-log"
+        data-scrollable=""
+      >
         {visibleSections.map((section) => (
           <section
             key={`${section.turn}-${section.chunks[0]?.action.index ?? section.title}`}
