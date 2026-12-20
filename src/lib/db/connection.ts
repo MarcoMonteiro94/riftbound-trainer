@@ -22,9 +22,27 @@ export interface PostgresClientOptions {
   readonly max: number;
   readonly idle_timeout: number;
   readonly connect_timeout: number;
+  /** Hard client-side cap for a query (seconds): cancels/destroys a hung pooler connection. */
+  readonly query_timeout: number;
+  /** Hard cap for waiting on a busy pool (seconds), so a stuck query never queues forever. */
+  readonly queue_timeout: number;
+  /** Seconds to wait for the server to cancel a timed-out query before closing its socket. */
+  readonly cancel_timeout: number;
+  /** Recycles long-lived connections (seconds). */
+  readonly max_lifetime: number;
+  /** Server-side statement timeout for direct/local connections (ignored by some poolers). */
+  readonly connection: { readonly statement_timeout: number };
   /** Só é definido quando a URL não traz `sslmode`; senão o postgres.js lê a URL. */
   readonly ssl?: "require";
 }
+
+/** Seconds for each hard bound shared by the app and online Postgres clients. */
+export const DB_CONNECT_TIMEOUT_SECONDS = 4;
+export const DB_QUERY_TIMEOUT_SECONDS = 2;
+export const DB_QUEUE_TIMEOUT_SECONDS = 4;
+export const DB_CANCEL_TIMEOUT_SECONDS = 1;
+export const DB_MAX_LIFETIME_SECONDS = 300;
+export const DB_STATEMENT_TIMEOUT_MS = DB_QUERY_TIMEOUT_SECONDS * 1000;
 
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -83,6 +101,8 @@ function envIsServerless(env: Readonly<Record<string, string | undefined>>): boo
  * Options for `postgres(url, options)`:
  * - always `prepare: false` (transaction pooler 6543/pgbouncer refuses named statements);
  * - one connection per serverless instance and a small pool on the transaction pooler;
+ * - hard query/queue/connect timeouts + short cancel timeout: a stale warm connection or a
+ *   stalled pooler rejects instead of hanging the whole serverless instance indefinitely;
  * - TLS for Supabase hosts when the URL does not already set `sslmode` (local/tunnel
  *   hosts stay non-TLS, preserving dev behavior).
  */
@@ -114,7 +134,12 @@ export function postgresClientOptions(
     prepare: false,
     max,
     idle_timeout: 20,
-    connect_timeout: 10,
+    connect_timeout: DB_CONNECT_TIMEOUT_SECONDS,
+    query_timeout: DB_QUERY_TIMEOUT_SECONDS,
+    queue_timeout: DB_QUEUE_TIMEOUT_SECONDS,
+    cancel_timeout: DB_CANCEL_TIMEOUT_SECONDS,
+    max_lifetime: DB_MAX_LIFETIME_SECONDS,
+    connection: { statement_timeout: DB_STATEMENT_TIMEOUT_MS },
     ...(ssl === undefined ? {} : { ssl }),
   };
 }

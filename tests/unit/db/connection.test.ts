@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { databaseUrlFor, inspectDatabaseUrl, postgresClientOptions } from "@/lib/db/connection";
+import {
+  databaseUrlFor,
+  DB_CANCEL_TIMEOUT_SECONDS,
+  DB_CONNECT_TIMEOUT_SECONDS,
+  DB_MAX_LIFETIME_SECONDS,
+  DB_QUERY_TIMEOUT_SECONDS,
+  DB_QUEUE_TIMEOUT_SECONDS,
+  DB_STATEMENT_TIMEOUT_MS,
+  inspectDatabaseUrl,
+  postgresClientOptions,
+} from "@/lib/db/connection";
 
 const POOLER_URL =
   "postgresql://postgres.abcdefghijklmnop:secret@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require";
@@ -69,8 +79,13 @@ describe("postgresClientOptions", () => {
     expect(options).toMatchObject({
       prepare: false,
       max: 1,
-      connect_timeout: 10,
+      connect_timeout: DB_CONNECT_TIMEOUT_SECONDS,
       idle_timeout: 20,
+      query_timeout: DB_QUERY_TIMEOUT_SECONDS,
+      queue_timeout: DB_QUEUE_TIMEOUT_SECONDS,
+      cancel_timeout: DB_CANCEL_TIMEOUT_SECONDS,
+      max_lifetime: DB_MAX_LIFETIME_SECONDS,
+      connection: { statement_timeout: DB_STATEMENT_TIMEOUT_MS },
     });
     // sslmode=require is already in the URL: postgres.js parses it and we must not override it.
     expect(options).not.toHaveProperty("ssl");

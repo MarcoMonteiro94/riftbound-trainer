@@ -4,6 +4,7 @@ import { findCardBySlug, getCardCatalog, tokenVariants, toCatalogIndex } from "@
 import { getOwnerId } from "@/lib/auth/server";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
+import { readWithDeadline } from "@/lib/db/read";
 import type { EditableDeck } from "../editable-decks";
 import { CardDetail } from "./card-detail";
 
@@ -19,7 +20,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 async function loadEditableDecks(): Promise<{ decks: EditableDeck[]; unavailable: boolean }> {
   try {
-    const saved = await listSavedDecks(getDb(), await getOwnerId());
+    const ownerId = await getOwnerId();
+    const saved = await readWithDeadline(() => listSavedDecks(getDb(), ownerId), {
+      label: "Saved decks",
+    });
     return {
       decks: saved.map(({ id, name, list }) => ({ id, name, list })),
       unavailable: false,

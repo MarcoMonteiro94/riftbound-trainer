@@ -4,6 +4,7 @@ import { getViewer } from "@/lib/auth/profile";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
+import { readWithDeadline } from "@/lib/db/read";
 import {
   DeckLegalityError,
   deckListToConfig,
@@ -29,7 +30,11 @@ async function SavedDeckPractice() {
   let unavailable = false;
   try {
     const catalog = getCardCatalog();
-    for (const { id, name, list, cardArts } of await listSavedDecks(getDb(), await getOwnerId())) {
+    const ownerId = await getOwnerId();
+    const saved = await readWithDeadline(() => listSavedDecks(getDb(), ownerId), {
+      label: "Saved decks",
+    });
+    for (const { id, name, list, cardArts } of saved) {
       try {
         const { config, defs, unscriptedCount } = deckListToConfig(list, catalog);
         const resolvedArts =

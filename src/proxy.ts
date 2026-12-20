@@ -7,6 +7,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
+import { fetchWithTimeout } from "@/lib/auth/fetch";
 
 export async function proxy(request: NextRequest) {
   const hasSessionCookie = request.cookies
@@ -18,6 +19,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const secure = process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_E2E !== "1";
   const supabase = createServerClient(config.url, config.anonKey, {
+    global: { fetch: fetchWithTimeout() },
     cookieOptions: { httpOnly: true, sameSite: "lax", path: "/", secure },
     cookies: {
       getAll() {
