@@ -6,14 +6,28 @@ CREATE TABLE "profiles" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
--- Local/CI Postgres sem Supabase: stub do schema auth para a migration aplicar do zero.
-CREATE SCHEMA IF NOT EXISTS "auth";
---> statement-breakpoint
-CREATE TABLE IF NOT EXISTS "auth"."users" (
-	"id" uuid PRIMARY KEY NOT NULL,
-	"email" text,
-	"raw_user_meta_data" jsonb DEFAULT '{}'::jsonb NOT NULL
-);
+-- Local/CI Postgres sem Supabase: stub do schema auth criado só quando ainda não existe.
+-- No Supabase o schema auth já existe e o role de migration não tem CREATE nele: os blocos
+-- abaixo consultam o catálogo antes de qualquer CREATE em auth.
+DO $do$
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') THEN
+		EXECUTE 'CREATE SCHEMA "auth"';
+	END IF;
+	IF NOT EXISTS (
+		SELECT 1
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'auth' AND c.relname = 'users' AND c.relkind IN ('r', 'p')
+	) THEN
+		EXECUTE 'CREATE TABLE "auth"."users" (
+			"id" uuid PRIMARY KEY NOT NULL,
+			"email" text,
+			"raw_user_meta_data" jsonb DEFAULT ''{}''::jsonb NOT NULL
+		)';
+	END IF;
+END
+$do$;
 --> statement-breakpoint
 DO $do$
 BEGIN
@@ -21,22 +35,30 @@ BEGIN
 		SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 		WHERE n.nspname = 'auth' AND p.proname = 'uid'
 	) THEN
-		CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $uid$
-			SELECT (NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
+		EXECUTE $uid$
+			CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $fn$
+				SELECT (NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
+			$fn$
 		$uid$;
 	END IF;
-	BEGIN
-		CREATE ROLE anon NOLOGIN NOINHERIT;
-	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
-	END;
-	BEGIN
-		CREATE ROLE authenticated NOLOGIN NOINHERIT;
-	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
-	END;
-	BEGIN
-		CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
-	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
-	END;
+	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+		BEGIN
+			EXECUTE 'CREATE ROLE anon NOLOGIN NOINHERIT';
+		EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+		END;
+	END IF;
+	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+		BEGIN
+			EXECUTE 'CREATE ROLE authenticated NOLOGIN NOINHERIT';
+		EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+		END;
+	END IF;
+	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+		BEGIN
+			EXECUTE 'CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS';
+		EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+		END;
+	END IF;
 END
 $do$;
 --> statement-breakpoint
