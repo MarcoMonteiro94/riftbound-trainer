@@ -45,6 +45,10 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
         : legal
           ? null
           : "It saves as a draft; fix it in the editor.";
+  const nameDescribedBy =
+    [saveHint ? "import-save-hint" : null, error ? "import-save-error" : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   // Sem banco (#759): o mesmo clique em "Save deck" já grava o rascunho local.
   function saveLocal() {
@@ -80,6 +84,53 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
         </Link>
         <h1 className={styles.title}>Import list</h1>
       </div>
+
+      <section className={styles.save} aria-label="Save imported deck" data-testid="import-save">
+        <div className={styles.saveRow}>
+          <label className={styles.field}>
+            <span className={styles.label}>Deck name</span>
+            <input
+              className={styles.nameInput}
+              value={name}
+              maxLength={DECK_NAME_MAX}
+              placeholder="Name your deck"
+              readOnly={pending}
+              aria-describedby={nameDescribedBy}
+              aria-invalid={error ? true : undefined}
+              autoComplete="off"
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className={styles.primary}
+            aria-disabled={saveBlocked}
+            onClick={() => {
+              if (!saveBlocked) onSave();
+            }}
+          >
+            {pending ? "Saving…" : "Save deck"}
+          </button>
+        </div>
+        <div className={styles.hintSlot}>
+          {saveHint && (
+            <p id="import-save-hint" className={styles.hint} data-testid="import-save-hint">
+              {saveHint}
+            </p>
+          )}
+        </div>
+        <p
+          id="import-save-error"
+          role={error ? "alert" : "status"}
+          className={`${error ? styles.error : styles.muted} ${styles.feedback}`}
+          data-testid="import-error"
+        >
+          {error}
+        </p>
+      </section>
 
       <div className={styles.layout}>
         <section className={styles.input} aria-label="Deck list">
@@ -280,41 +331,6 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
               )}
             </>
           )}
-
-          <div className={styles.save}>
-            <label className={styles.field}>
-              <span className={styles.label}>Deck name</span>
-              <input
-                className={styles.nameInput}
-                value={name}
-                maxLength={DECK_NAME_MAX}
-                placeholder="Name your deck"
-                readOnly={pending}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setError(null);
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              className={styles.primary}
-              aria-disabled={saveBlocked}
-              onClick={() => {
-                if (!saveBlocked) onSave();
-              }}
-            >
-              {pending ? "Saving…" : "Save deck"}
-            </button>
-            {saveHint && <p className={styles.muted}>{saveHint}</p>}
-            <p
-              role={error ? "alert" : "status"}
-              className={`${error ? styles.error : styles.muted} ${styles.feedback}`}
-              data-testid="import-error"
-            >
-              {error}
-            </p>
-          </div>
         </section>
       </div>
     </div>
