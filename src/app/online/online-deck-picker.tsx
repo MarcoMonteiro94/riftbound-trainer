@@ -19,14 +19,20 @@ export function DeckArt({
   size = "row",
 }: {
   readonly option: Pick<OnlineDeckOption, "artUrls" | "name">;
-  readonly size?: "row" | "small";
+  readonly size?: "row" | "small" | "feature";
 }) {
   const src = option.artUrls?.find((url): url is string => typeof url === "string" && url !== "");
+  const frame =
+    size === "small"
+      ? styles.deckArtSmallFrame
+      : size === "feature"
+        ? styles.deckArtFeatureFrame
+        : styles.deckArtFrame;
   return (
     <CardImage
       src={src ?? null}
-      sizes={size === "small" ? "32px" : "46px"}
-      frameClassName={size === "small" ? styles.deckArtSmallFrame : styles.deckArtFrame}
+      sizes={size === "small" ? "32px" : size === "feature" ? "68px" : "46px"}
+      frameClassName={frame}
       fallback={<span className={styles.deckArtFallback} aria-hidden="true" />}
     />
   );

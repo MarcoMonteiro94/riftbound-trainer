@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import type { RoomView, SeatView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
@@ -40,6 +40,10 @@ export interface OnlineDeckError {
 }
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
+
+const subscribeOrigin = () => () => {};
+const originSnapshot = (): string => (typeof window === "undefined" ? "" : window.location.origin);
+const originServerSnapshot = (): string => "";
 
 function seatSummary(member: SeatView | undefined): string {
   if (member === undefined) return "Empty";
@@ -91,14 +95,13 @@ export function OnlineLobby({
   const selected = decks.find((option) => deckOptionKey(option) === selectedDeck);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftKey, setDraftKey] = useState<string | undefined>(undefined);
+  const origin = useSyncExternalStore(subscribeOrigin, originSnapshot, originServerSnapshot);
   const selectedLabel =
     selected === undefined
       ? (self?.deck?.name ?? DEFAULT_STARTERS[seat])
       : `${selected.name} · ${selected.legend === selected.name ? selected.name : selected.legend}`;
   const deckBlocked = deckError !== null || selected?.isLegal === false;
-  const url =
-    inviteUrl ??
-    (typeof window === "undefined" ? "" : `${window.location.origin}/online/room/${room.code}`);
+  const url = inviteUrl ?? (origin === "" ? "" : `${origin}/online/room/${room.code}`);
   const status = (() => {
     if (connection !== "connected") {
       return connection === "reconnecting"
@@ -117,28 +120,38 @@ export function OnlineLobby({
   return (
     <main className={styles.lobby} data-testid="online-lobby">
       <header className={styles.lobbyHead}>
-        <p className={styles.kicker}>Online lobby</p>
-        <h1 className={styles.heading}>Room</h1>
-        <div className={styles.roomCodeRow}>
+        <div className={styles.lobbyIntro}>
+          <p className={styles.kicker}>Online lobby</p>
+          <h1 className={styles.heading}>Room</h1>
+          <p className={styles.lede}>Invite a friend, pick your deck, and get ready to play.</p>
+        </div>
+        <div className={styles.lobbyMeta}>
+          <p className={styles.metaChip} data-testid="online-lobby-source">
+            Room {room.code}
+            {room.seed !== undefined ? ` · Seed ${room.seed}` : ""}
+          </p>
+          <p
+            className={`${styles.metaChip} ${styles.metaChipGold}`}
+            data-testid="online-lobby-mode"
+            data-practice={room.practice ? "true" : "false"}
+          >
+            {room.practice ? "Practice room · Undo and Redo available" : "Standard room"}
+          </p>
+        </div>
+      </header>
+      <section className={styles.inviteCard} aria-label="Invite">
+        <div className={styles.inviteCopy}>
           <span className={styles.label}>Room code</span>
           <strong className={styles.roomCode} data-testid="online-room-code">
             {room.code}
           </strong>
+          <p className={styles.inviteHint}>
+            Share the code or link so your opponent can join this lobby.
+          </p>
         </div>
-        <p className={styles.seatMeta} data-testid="online-lobby-source">
-          Room {room.code}
-          {room.seed !== undefined ? ` · Seed ${room.seed}` : ""}
-        </p>
-        <p
-          className={styles.seatMeta}
-          data-testid="online-lobby-mode"
-          data-practice={room.practice ? "true" : "false"}
-        >
-          {room.practice ? "Practice room · Undo and Redo available" : "Standard room"}
-        </p>
-        <CopyInviteButton url={url} />
+        <CopyInviteButton url={url} showUrl />
         {slots?.header}
-      </header>
+      </section>
 
       {connection !== "connected" ? (
         <p
@@ -173,113 +186,115 @@ export function OnlineLobby({
       ) : null}
       {slots?.notices}
 
-      <section className={styles.lobbyBody} aria-labelledby="online-seats-title">
-        <h2 id="online-seats-title" className={styles.cardTitle}>
-          Seats
-        </h2>
-        <ul className={styles.seats}>
-          <LobbySeat seat="p1" viewer={seat} member={room.seats.p1} />
-          <LobbySeat seat="p2" viewer={seat} member={room.seats.p2} />
-        </ul>
-      </section>
+      <div className={styles.lobbyGrid}>
+        <section className={styles.lobbyBody} aria-labelledby="online-seats-title">
+          <h2 id="online-seats-title" className={styles.cardTitle}>
+            Seats
+          </h2>
+          <ul className={styles.seats}>
+            <LobbySeat seat="p1" viewer={seat} member={room.seats.p1} />
+            <LobbySeat seat="p2" viewer={seat} member={room.seats.p2} />
+          </ul>
+        </section>
 
-      <section className={styles.lobbyReady} aria-labelledby="online-ready-title">
-        <h2 id="online-ready-title" className={styles.cardTitle}>
-          Ready up
-        </h2>
-        {decks.length > 0 ? (
-          <div className={styles.deckRow} data-testid="lobby-deck-summary">
-            {selected === undefined ? null : (
-              <>
-                <DeckArt option={selected} size="row" />
-                <span className={styles.deckInfo}>
-                  <span className={styles.eyebrow}>Your deck</span>
-                  <span className={styles.deckName} data-testid="selected-deck-name">
-                    {selected.name}
+        <section className={styles.lobbyReady} aria-labelledby="online-ready-title">
+          <h2 id="online-ready-title" className={styles.cardTitle}>
+            Ready up
+          </h2>
+          {decks.length > 0 ? (
+            <div className={styles.deckRow} data-testid="lobby-deck-summary">
+              {selected === undefined ? null : (
+                <>
+                  <DeckArt option={selected} size="row" />
+                  <span className={styles.deckInfo}>
+                    <span className={styles.eyebrow}>Your deck</span>
+                    <span className={styles.deckName} data-testid="selected-deck-name">
+                      {selected.name}
+                    </span>
+                    <span className={styles.deckMeta}>{deckMeta(selected)}</span>
                   </span>
-                  <span className={styles.deckMeta}>{deckMeta(selected)}</span>
-                </span>
-                <DeckBadge legal={selected.isLegal} />
-              </>
-            )}
-            <button
-              type="button"
-              className={styles.secondary}
-              data-testid="deck-change"
-              aria-label="Change deck"
-              disabled={selfReady || connection !== "connected"}
-              onClick={() => {
-                setDraftKey(selectedDeck ?? defaultDeckOptionKey(seat));
-                setPickerOpen(true);
-              }}
-            >
-              Change
-            </button>
-          </div>
-        ) : null}
-        {pickerOpen ? (
-          <OnlineDeckPicker
-            decks={decks}
-            selectedKey={draftKey ?? selectedDeck ?? defaultDeckOptionKey(seat)}
-            onSelect={setDraftKey}
-            onUse={(option) => {
-              onSelectDeck?.(option);
-              setPickerOpen(false);
-              setDraftKey(undefined);
-            }}
-            onCancel={() => {
-              setPickerOpen(false);
-              setDraftKey(undefined);
-            }}
-          />
-        ) : null}
-        <p className={styles.cardText} data-testid="online-lobby-deck-label">
-          Your deck: <strong>{selectedLabel}</strong>
-        </p>
-        <p className={styles.cardText}>
-          Opponent&apos;s deck:{" "}
-          <strong>
-            {them?.deck === undefined
-              ? "Not chosen yet"
-              : `${them.deck.name} · ${them.deck.legend} · ${them.deck.champion}`}
-          </strong>
-        </p>
-        <div className={styles.readyActions}>
-          <button
-            type="button"
-            className={styles.primary}
-            data-testid="online-ready"
-            disabled={selfReady || connection !== "connected" || deckBlocked}
-            onClick={() => onReady(true)}
-          >
-            {selfReady ? "Ready" : "Ready"}
-          </button>
-          {selfReady ? (
-            <button
-              type="button"
-              className={styles.secondary}
-              data-testid="online-unready"
-              disabled={connection !== "connected"}
-              onClick={() => onReady(false)}
-            >
-              Cancel ready
-            </button>
+                  <DeckBadge legal={selected.isLegal} />
+                </>
+              )}
+              <button
+                type="button"
+                className={styles.secondary}
+                data-testid="deck-change"
+                aria-label="Change deck"
+                disabled={selfReady || connection !== "connected"}
+                onClick={() => {
+                  setDraftKey(selectedDeck ?? defaultDeckOptionKey(seat));
+                  setPickerOpen(true);
+                }}
+              >
+                Change
+              </button>
+            </div>
           ) : null}
-        </div>
-        <p
-          className={styles.status}
-          role="status"
-          data-testid="online-lobby-status"
-          data-self-ready={selfReady ? "true" : "false"}
-          data-opponent-ready={opponentReady ? "true" : "false"}
-        >
-          {status}
-        </p>
-        <p className={styles.seatMeta} data-testid="online-lobby-seats-summary">
-          {seatSummary(room.seats.p1)} | {seatSummary(room.seats.p2)}
-        </p>
-        {slots?.ready}
-      </section>
+          {pickerOpen ? (
+            <OnlineDeckPicker
+              decks={decks}
+              selectedKey={draftKey ?? selectedDeck ?? defaultDeckOptionKey(seat)}
+              onSelect={setDraftKey}
+              onUse={(option) => {
+                onSelectDeck?.(option);
+                setPickerOpen(false);
+                setDraftKey(undefined);
+              }}
+              onCancel={() => {
+                setPickerOpen(false);
+                setDraftKey(undefined);
+              }}
+            />
+          ) : null}
+          <p className={styles.cardText} data-testid="online-lobby-deck-label">
+            Your deck: <strong>{selectedLabel}</strong>
+          </p>
+          <p className={styles.cardText}>
+            Opponent&apos;s deck:{" "}
+            <strong>
+              {them?.deck === undefined
+                ? "Not chosen yet"
+                : `${them.deck.name} · ${them.deck.legend} · ${them.deck.champion}`}
+            </strong>
+          </p>
+          <div className={styles.readyActions}>
+            <button
+              type="button"
+              className={styles.primary}
+              data-testid="online-ready"
+              disabled={selfReady || connection !== "connected" || deckBlocked}
+              onClick={() => onReady(true)}
+            >
+              {selfReady ? "Ready" : "Ready"}
+            </button>
+            {selfReady ? (
+              <button
+                type="button"
+                className={styles.secondary}
+                data-testid="online-unready"
+                disabled={connection !== "connected"}
+                onClick={() => onReady(false)}
+              >
+                Cancel ready
+              </button>
+            ) : null}
+          </div>
+          <p
+            className={`${styles.status} ${styles.readyStatus}`}
+            role="status"
+            data-testid="online-lobby-status"
+            data-self-ready={selfReady ? "true" : "false"}
+            data-opponent-ready={opponentReady ? "true" : "false"}
+          >
+            {status}
+          </p>
+          <p className={styles.seatMeta} data-testid="online-lobby-seats-summary">
+            {seatSummary(room.seats.p1)} | {seatSummary(room.seats.p2)}
+          </p>
+          {slots?.ready}
+        </section>
+      </div>
 
       <footer className={styles.lobbyFooter}>
         {slots?.footer}
