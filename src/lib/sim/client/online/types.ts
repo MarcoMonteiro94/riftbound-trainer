@@ -5,8 +5,10 @@
 
 import type { Intent, Seat } from "@/lib/sim/engine";
 import type {
+  AltArtMap,
   ClientMessage,
   MatchClocks,
+  MatchCosmetics,
   MatchSnapshot,
   PresenceView,
   RematchView,
@@ -41,6 +43,8 @@ export interface RemoteMatchController extends MatchController {
   getClocks(): MatchClocks;
   getPresence(): PresenceView;
   getRematch(): RematchView;
+  getCosmetics(): MatchCosmetics;
+  getAltArt(): AltArtMap;
   requestRematch(): void;
 }
 

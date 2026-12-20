@@ -26,13 +26,23 @@ import {
   type IntentInput,
   type Seat,
 } from "@/lib/sim/engine";
+import { getCardCatalog, resolveCardArtMap, type CardArtMap } from "@/lib/sim/cards";
+import {
+  DEFAULT_CARDBACK_ID,
+  DEFAULT_PLAYMAT_ID,
+  normalizeSeatCosmetics,
+  type SeatCosmetics,
+} from "@/lib/cosmetics";
 import type {
+  AltArtMap,
   HistoryView,
   MatchClocks,
+  MatchCosmetics,
   MatchMode,
   MatchSnapshot,
   PresenceView,
   RematchView,
+  SeatCosmeticsView,
   WireLogEntry,
 } from "./protocol";
 
@@ -214,6 +224,52 @@ export function idleRematch(): RematchView {
   return { status: "idle", votes: [] };
 }
 
+/** Cosméticos de cada assento com fallback Archive Gold. */
+export function cosmeticsView(
+  source?: Partial<Record<Seat, SeatCosmetics>> | MatchCosmetics,
+): MatchCosmetics {
+  const normalized = (seat: Seat): SeatCosmeticsView =>
+    normalizeSeatCosmetics(source?.[seat] ?? undefined);
+  return { p1: normalized("p1"), p2: normalized("p2") };
+}
+
+export const DEFAULT_MATCH_COSMETICS: MatchCosmetics = Object.freeze({
+  p1: { playmat: DEFAULT_PLAYMAT_ID, cardback: DEFAULT_CARDBACK_ID },
+  p2: { playmat: DEFAULT_PLAYMAT_ID, cardback: DEFAULT_CARDBACK_ID },
+});
+
+/**
+ * Alt art visível para um viewer: só cartas cuja definição está na projeção
+ * (`HIDDEN_DEF_ID` nunca entra) e só a URL resolvida do dono. Nunca leva o
+ * mapa do deck oculto nem dados de carta oculta.
+ */
+export function visibleAltArt(
+  view: GameState,
+  defs: CardDefinitionMap,
+  seatUrls: Partial<Record<Seat, Readonly<Record<string, string>>>>,
+): AltArtMap {
+  const out: Record<Seat, Record<string, string>> = { p1: {}, p2: {} };
+  for (const card of Object.values(view.cards)) {
+    if (card.defId === HIDDEN_DEF_ID) continue;
+    const def = defs[card.defId];
+    if (def === undefined) continue;
+    const url = seatUrls[card.owner]?.[def.name];
+    if (url !== undefined) out[card.owner][def.name] = url;
+  }
+  return out;
+}
+
+/** Resolve os mapas de alt art por assento (nome → URL oficial) para o snapshot. */
+export function resolveSeatAltArts(
+  cardArts: Partial<Record<Seat, CardArtMap>> | undefined,
+): Partial<Record<Seat, Readonly<Record<string, string>>>> {
+  const catalog = getCardCatalog();
+  return {
+    ...(cardArts?.p1 === undefined ? {} : { p1: resolveCardArtMap(cardArts.p1, catalog) }),
+    ...(cardArts?.p2 === undefined ? {} : { p2: resolveCardArtMap(cardArts.p2, catalog) }),
+  };
+}
+
 export interface MatchSnapshotInputs {
   readonly matchId: string;
   readonly state: GameState;
@@ -229,6 +285,8 @@ export interface MatchSnapshotInputs {
   readonly practice?: boolean;
   readonly history?: HistoryView;
   readonly mode?: MatchMode;
+  readonly cosmetics?: MatchCosmetics | Partial<Record<Seat, SeatCosmetics>>;
+  readonly altArt?: AltArtMap;
 }
 
 /** Builds one seat's `MatchSnapshot` from the server state and redacted pieces. */
@@ -247,6 +305,8 @@ export function buildMatchSnapshot(inputs: MatchSnapshotInputs): MatchSnapshot {
     practice: inputs.practice ?? false,
     history: inputs.history ?? EMPTY_HISTORY_VIEW,
     mode: inputs.mode ?? "casual",
+    cosmetics: cosmeticsView(inputs.cosmetics),
+    altArt: inputs.altArt ?? { p1: {}, p2: {} },
   };
 }
 
@@ -280,6 +340,8 @@ export interface SpectatorSnapshotInputs {
   readonly practice?: boolean;
   readonly history?: HistoryView;
   readonly mode?: MatchMode;
+  readonly cosmetics?: MatchCosmetics | Partial<Record<Seat, SeatCosmetics>>;
+  readonly altArt?: AltArtMap;
 }
 
 /** Builds the read-only `MatchSnapshot` a spectator receives (`legal: []`, no `seen`). */
@@ -298,5 +360,7 @@ export function buildSpectatorSnapshot(inputs: SpectatorSnapshotInputs): MatchSn
     practice: inputs.practice ?? false,
     history: inputs.history ?? EMPTY_HISTORY_VIEW,
     mode: inputs.mode ?? "casual",
+    cosmetics: cosmeticsView(inputs.cosmetics),
+    altArt: inputs.altArt ?? { p1: {}, p2: {} },
   };
 }

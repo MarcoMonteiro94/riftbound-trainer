@@ -1,0 +1,60 @@
+import type { Metadata } from "next";
+import { getViewer } from "@/lib/auth/profile";
+import { DEFAULT_CARDBACK_ID, DEFAULT_PLAYMAT_ID, normalizeSeatCosmetics } from "@/lib/cosmetics";
+import { getDb } from "@/lib/db";
+import { listSavedDecks } from "@/lib/db/decks";
+import { cardArtChoices, findCatalogCard } from "@/lib/sim/cards";
+import { CosmeticsScreen } from "./cosmetics-screen";
+
+export const metadata: Metadata = { title: "Cosmetics · Riftbound Trainer" };
+export const dynamic = "force-dynamic";
+
+/** `/cosmetics` (You › Cosmetics): Wardrobe da conta (Opção A do craft #1015). */
+export default async function CosmeticsPage() {
+  let viewer = null;
+  try {
+    viewer = await getViewer();
+  } catch {
+    viewer = null;
+  }
+  const state = viewer === null ? "guest" : viewer.premium ? "premium" : "free";
+  const name =
+    viewer?.profile?.displayName ??
+    viewer?.user.displayName ??
+    viewer?.user.email?.split("@")[0] ??
+    null;
+  const cosmetics = normalizeSeatCosmetics({
+    playmat: viewer?.profile?.playmatId ?? DEFAULT_PLAYMAT_ID,
+    cardback: viewer?.profile?.cardbackId ?? DEFAULT_CARDBACK_ID,
+  });
+  const altArtDecks: { id: string; name: string; count: number }[] = [];
+  if (state === "premium" && viewer !== null) {
+    try {
+      const decks = await listSavedDecks(getDb(), viewer.user.id);
+      for (const deck of decks) {
+        const count = Object.keys(deck.cardArts ?? {}).length;
+        if (count > 0) altArtDecks.push({ id: deck.id, name: deck.name, count });
+      }
+    } catch {
+      // Sem banco: o resumo de alt art fica sem contagem.
+    }
+  }
+  const sample = findCatalogCard("Vi - Destructive") ?? findCatalogCard("Incinerate");
+  const sampleChoices = sample === undefined ? null : cardArtChoices(sample);
+  const sampleAltArt =
+    sampleChoices === null
+      ? null
+      : (sampleChoices.alternates[0]?.artUrl ?? sampleChoices.default.artUrl);
+  return (
+    <main>
+      <CosmeticsScreen
+        account={state}
+        displayName={name}
+        email={viewer?.user.email ?? null}
+        initialCosmetics={cosmetics}
+        altArtDecks={altArtDecks}
+        sampleAltArtUrl={sampleAltArt}
+      />
+    </main>
+  );
+}

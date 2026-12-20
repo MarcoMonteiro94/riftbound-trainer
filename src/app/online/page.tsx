@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId } from "@/lib/auth/server";
+import { getViewer } from "@/lib/auth/profile";
+import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { OnlineHub } from "./online-hub";
 import { onlineDeckOptions } from "./online-decks";
 
@@ -22,5 +24,25 @@ export default async function OnlinePage({
   const mode = typeof params.mode === "string" ? params.mode : undefined;
   const { decks } = await loadDeckCatalog(await getOwnerId());
   const options = onlineDeckOptions(decks);
-  return <OnlineHub seedParam={seed} noticeParam={notice} decks={options} modeParam={mode} />;
+  let seatCosmetics = DEFAULT_SEAT_COSMETICS;
+  try {
+    const viewer = await getViewer();
+    if (viewer?.premium && viewer.profile) {
+      seatCosmetics = normalizeSeatCosmetics({
+        playmat: viewer.profile.playmatId,
+        cardback: viewer.profile.cardbackId,
+      });
+    }
+  } catch {
+    seatCosmetics = DEFAULT_SEAT_COSMETICS;
+  }
+  return (
+    <OnlineHub
+      seedParam={seed}
+      noticeParam={notice}
+      decks={options}
+      modeParam={mode}
+      seatCosmetics={seatCosmetics}
+    />
+  );
 }

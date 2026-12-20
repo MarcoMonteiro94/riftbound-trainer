@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId } from "@/lib/auth/server";
+import { getViewer } from "@/lib/auth/profile";
+import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { OnlineRoom } from "../online-room";
 import { onlineDeckOptions } from "../../online-decks";
 
@@ -11,5 +13,23 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
   const { code } = await params;
   const { decks } = await loadDeckCatalog(await getOwnerId());
   const options = onlineDeckOptions(decks);
-  return <OnlineRoom code={decodeURIComponent(code).toUpperCase()} decks={options} />;
+  let seatCosmetics = DEFAULT_SEAT_COSMETICS;
+  try {
+    const viewer = await getViewer();
+    if (viewer?.premium && viewer.profile) {
+      seatCosmetics = normalizeSeatCosmetics({
+        playmat: viewer.profile.playmatId,
+        cardback: viewer.profile.cardbackId,
+      });
+    }
+  } catch {
+    seatCosmetics = DEFAULT_SEAT_COSMETICS;
+  }
+  return (
+    <OnlineRoom
+      code={decodeURIComponent(code).toUpperCase()}
+      decks={options}
+      seatCosmetics={seatCosmetics}
+    />
+  );
 }

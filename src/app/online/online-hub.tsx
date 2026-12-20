@@ -19,6 +19,7 @@ import {
 } from "@/lib/sim/client/online/extensions/queue";
 import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connection";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
 import {
   GUEST_ACCOUNT,
@@ -56,6 +57,8 @@ export interface OnlineHubProps {
   readonly account?: OnlineAccount;
   /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
   readonly modeParam?: string;
+  /** Cosméticos do assento (perfil premium); default Archive Gold. */
+  readonly seatCosmetics?: SeatCosmetics;
 }
 
 type View = "home" | "private";
@@ -105,6 +108,7 @@ export function OnlineHub({
   decks = [],
   account = GUEST_ACCOUNT,
   modeParam,
+  seatCosmetics = DEFAULT_SEAT_COSMETICS,
 }: OnlineHubProps) {
   const router = useRouter();
   const online = useIsOnline();
@@ -232,7 +236,7 @@ export function OnlineHub({
       setPendingFocus("queue-cancel");
 
       const nameValue = readOnlineName();
-      const deck = option === undefined ? undefined : deckChoiceOf(option);
+      const deck = option === undefined ? undefined : deckChoiceOf(option, seatCosmetics);
       const token = readOnlineAuthToken();
       const joinMessage = queueJoinMessage({
         mode: kind,
@@ -310,7 +314,7 @@ export function OnlineHub({
         setPendingFocus("retry-match");
       }
     },
-    [decks, disposeClient, guest, online, router],
+    [decks, disposeClient, guest, online, router, seatCosmetics],
   );
 
   const cancelSearch = () => {
@@ -413,6 +417,7 @@ export function OnlineHub({
         ...(trimmed === "" ? {} : { name: trimmed }),
         ...(parsedSeed.seed === undefined ? {} : { seed: parsedSeed.seed }),
         ...(practice ? { practice: true } : {}),
+        ...(authToken === undefined ? {} : { authToken }),
       }),
       handlers: {
         onStatus(status) {

@@ -18,6 +18,7 @@ import {
   type SavedPracticeDeck,
 } from "@/lib/sim/client";
 import type { BotLevel } from "@/lib/sim/ai";
+import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
 import { MatchTable } from "./match-table";
 import type { HotSeatPrefs } from "./practice-controls";
@@ -37,6 +38,8 @@ export interface PracticeSessionProps {
   readonly setup: PracticeSetup;
   readonly savedDecks?: readonly SavedPracticeDeck[];
   readonly savedDecksUnavailable?: boolean;
+  /** Cosméticos do assento p1 (perfil premium); o adversário usa Archive Gold. */
+  readonly viewerCosmetics?: SeatCosmetics;
   readonly onNewGame: () => void;
   /** A seeded match: pick another deck for a side (a new match). */
   readonly onDecksChange?: (decks: PracticeDecks) => void;
@@ -52,6 +55,7 @@ export function PracticeSession({
   setup,
   savedDecks = [],
   savedDecksUnavailable,
+  viewerCosmetics = DEFAULT_SEAT_COSMETICS,
   onNewGame,
   onDecksChange,
   onVsChange,
@@ -85,6 +89,14 @@ export function PracticeSession({
     if (p1Deck !== null) writeEquippedDeck(p1Deck);
   }, [p1Deck]);
   const label = practiceSourceLabel(setup, savedDecks);
+  const deckIds = setup.kind === "seed" ? setup.decks : undefined;
+  const cardArtsFor = (id: string | undefined) =>
+    savedDecks.find((deck) => deck.id === id)?.cardArts ?? {};
+  const tableCosmetics = { p1: viewerCosmetics, p2: DEFAULT_SEAT_COSMETICS };
+  const tableCardArts = {
+    p1: cardArtsFor(deckIds?.p1),
+    p2: cardArtsFor(deckIds?.p2),
+  };
   // The bot plays Player 2; in hot-seat each seat keeps its player number.
   const plates: SeatPlates =
     vs === "bot"
@@ -133,6 +145,8 @@ export function PracticeSession({
           onDecksChange={onDecksChange}
           prefs={prefs}
           onPrefsChange={onPrefsChange}
+          tableCosmetics={tableCosmetics}
+          tableCardArts={tableCardArts}
         />
       </PlayerNamesProvider>
     </MatchProvider>

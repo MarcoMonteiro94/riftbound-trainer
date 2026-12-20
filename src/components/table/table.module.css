@@ -124,11 +124,38 @@
 /* ---------- player bands ---------- */
 .player {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
   min-height: 0;
+}
+
+/* #1019: playmat cole no lado do assento, atrás do conteúdo, com véu do tema. */
+.playmat {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-lg);
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-bg) 74%, transparent),
+      color-mix(in srgb, var(--color-bg) 74%, transparent)
+    ),
+    var(--playmat-dark);
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+
+:global(html[data-theme="light"]) .playmat {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-bg) 74%, transparent),
+      color-mix(in srgb, var(--color-bg) 74%, transparent)
+    ),
+    var(--playmat-light);
 }
 
 .playerOpponent {
@@ -1169,11 +1196,13 @@
 }
 
 .cardBack {
-  background: repeating-linear-gradient(
-    45deg,
-    var(--color-fill-1) 0 6px,
-    var(--color-fill-2) 6px 12px
+  background-color: var(--color-fill-1);
+  background-image: var(
+    --cardback-tex,
+    repeating-linear-gradient(45deg, var(--color-fill-1) 0 6px, var(--color-fill-2) 6px 12px)
   );
+  background-size: cover;
+  background-position: center;
   border-color: var(--color-border-hover);
 }
 

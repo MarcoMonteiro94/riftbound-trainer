@@ -56,11 +56,13 @@ summary.pile::before {
 .back {
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(
-    45deg,
-    var(--color-fill-1) 0 6px,
-    var(--color-fill-2) 6px 12px
+  background-color: var(--color-fill-1);
+  background-image: var(
+    --cardback-tex,
+    repeating-linear-gradient(45deg, var(--color-fill-1) 0 6px, var(--color-fill-2) 6px 12px)
   );
+  background-size: cover;
+  background-position: center;
 }
 
 .art {

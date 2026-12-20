@@ -6,11 +6,12 @@
  */
 
 import { z } from "zod";
-import { deckListSchema, type DeckList } from "@/lib/sim/cards";
+import { deckListSchema, type CardArtMap, type DeckList } from "@/lib/sim/cards";
 
 export interface DeckDraft {
   readonly name: string;
   readonly list: DeckList;
+  readonly cardArts?: CardArtMap;
 }
 
 /** Um deck novo ainda pode não ter Legend nem Champion; o schema do catálogo exige os dois. */
@@ -66,11 +67,21 @@ export function parseDraft(raw: string | null): DeckDraft | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const record = parsed as { name?: unknown; list?: unknown };
+    const record = parsed as { name?: unknown; list?: unknown; cardArts?: unknown };
     if (typeof record.name !== "string") return null;
     const list = draftListSchema.safeParse(record.list);
     if (!list.success) return null;
-    return { name: record.name, list: list.data };
+    const rawArts = record.cardArts;
+    const cardArts =
+      typeof rawArts === "object" &&
+      rawArts !== null &&
+      !Array.isArray(rawArts) &&
+      Object.entries(rawArts).every(
+        ([key, value]) => typeof key === "string" && typeof value === "string",
+      )
+        ? (rawArts as Record<string, string>)
+        : undefined;
+    return { name: record.name, list: list.data, ...(cardArts === undefined ? {} : { cardArts }) };
   } catch {
     return null;
   }

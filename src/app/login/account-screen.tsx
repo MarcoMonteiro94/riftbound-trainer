@@ -60,6 +60,10 @@ export function AccountScreen({ email, displayName, premium }: AccountScreenProp
               <User aria-hidden="true" size={14} strokeWidth={1.8} />
               Continue playing
             </Link>
+            <Link href="/cosmetics" className={styles.switchAction} data-testid="account-cosmetics">
+              <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
+              Cosmetics
+            </Link>
           </div>
         </div>
       </section>

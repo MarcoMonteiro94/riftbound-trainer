@@ -12,12 +12,15 @@ import {
   deckListSchema,
   deckListToConfig,
   getCardCatalog,
+  validateCardArts,
   validateDeck,
+  type CardArtMap,
   type CatalogCard,
   type ConvertedDeck,
   type DeckIssue,
   type DeckList,
 } from "@/lib/sim/cards";
+import { normalizeSeatCosmetics, type SeatCosmetics } from "@/lib/cosmetics";
 import type { CardDefinitionMap, DeckConfig } from "@/lib/sim/engine";
 import type { DeckChoice } from "./protocol";
 
@@ -37,6 +40,7 @@ export class DeckChoiceError extends Error {
 export interface SavedDeck {
   readonly name: string;
   readonly list: DeckList;
+  readonly cardArts?: CardArtMap;
 }
 
 export type GetSavedDeck = (
@@ -68,6 +72,10 @@ export interface ResolvedDeck extends ConvertedDeck {
   readonly config: DeckConfig;
   readonly defs: CardDefinitionMap;
   readonly summary: PublicDeckSummary;
+  /** Cosméticos do assento (validados por enum; fallback Archive Gold). */
+  readonly cosmetics: SeatCosmetics;
+  /** Alt art validada do deck (nome → riftbound_id oficial). */
+  readonly cardArts: CardArtMap;
 }
 
 export function publicDeckSummary(list: DeckList, name: string): PublicDeckSummary {
@@ -148,12 +156,14 @@ export async function resolveDeckChoice(
 ): Promise<ResolvedDeck> {
   const catalog = options.catalog ?? getCardCatalog();
   let rawList: unknown;
+  let rawCardArts: unknown;
   let name: string;
 
   switch (choice.kind) {
     case "starter": {
       const starter = starterDeckList(choice.id);
       rawList = starter.list;
+      rawCardArts = choice.cardArts;
       name = starter.name;
       break;
     }
@@ -166,11 +176,13 @@ export async function resolveDeckChoice(
         throw new DeckChoiceError(`Saved deck "${choice.id}" was not found`);
       }
       rawList = saved.list;
+      rawCardArts = choice.cardArts ?? saved.cardArts;
       name = saved.name;
       break;
     }
     case "list": {
       rawList = choice.list;
+      rawCardArts = choice.cardArts;
       name = options.deckName ?? "Custom deck";
       break;
     }
@@ -205,11 +217,15 @@ export async function resolveDeckChoice(
     }
     throw error;
   }
+  const arts = validateCardArts(rawCardArts, list, catalog);
+  if (!arts.ok) throw new DeckChoiceError(`Invalid deck: ${arts.error}`);
   return {
     choice,
     name,
     list,
     ...converted,
     summary: publicDeckSummary(list, name),
+    cosmetics: normalizeSeatCosmetics(choice.cosmetics),
+    cardArts: arts.cardArts,
   };
 }

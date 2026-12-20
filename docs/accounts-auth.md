@@ -42,10 +42,12 @@ trata todo mundo como guest e a tela `/login` informa que as contas estão indis
 - **Google / recuperação de senha**: continuam como avisos honestos de indisponível (“use email
   and password or continue as guest”); fora do escopo desta issue.
 
-## Schema e RLS (`supabase/migrations/0005_accounts_auth.sql`)
+## Schema e RLS (`supabase/migrations/0005_accounts_auth.sql` e `0006_cosmetics_1019.sql`)
 
 - **`profiles`**: `id uuid pk` (FK `auth.users(id) on delete cascade`), `display_name text`,
-  `premium boolean not null default false`, `created_at`, `updated_at`.
+  `premium boolean not null default false`, `playmat_id`/`cardback_id` (enums do pack de
+  cosméticos #1019, default Archive Gold), `created_at`, `updated_at`. Veja
+  [`cosmetics.md`](./cosmetics.md).
 - **Trigger de signup**: `auth.users after insert` cria o profile em `public.profiles`, usando
   `raw_user_meta_data.display_name`/`name` ou o prefixo do e-mail; `on conflict do nothing`.
 - **RLS habilitado** em `profiles`, `decks` e `deck_cards`:

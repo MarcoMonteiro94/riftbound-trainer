@@ -105,6 +105,8 @@ export function stateMessageFor(
     presence: delta.presence,
     rematch: delta.rematch,
     history: delta.history,
+    cosmetics: delta.cosmetics,
+    altArt: delta.altArt,
   };
 }
 
@@ -127,13 +129,21 @@ export async function startMatch(
   const matchId = rt.newMatchId();
   const deckLists = structuredClone({ p1: p1.list, p2: p2.list });
   const frozenConfig = structuredClone(config);
-  const session = MatchSession.fromConfig(frozenConfig, defs, deckLists, { matchId });
+  const cosmetics = { p1: p1.cosmetics, p2: p2.cosmetics };
+  const cardArts = { p1: p1.cardArts, p2: p2.cardArts };
+  const session = MatchSession.fromConfig(frozenConfig, defs, deckLists, {
+    matchId,
+    cosmetics,
+    cardArts,
+  });
   await rt.store.createMatch({
     id: matchId,
     roomId: room.record.id,
     rematchOf: options.rematchOf ?? null,
     config: frozenConfig,
     deckLists,
+    cosmetics,
+    cardArts,
     defsHash: hashValue(defs),
     createdAt: rt.now(),
   });

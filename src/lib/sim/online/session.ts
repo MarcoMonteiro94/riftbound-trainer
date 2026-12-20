@@ -10,6 +10,8 @@
  */
 
 import type { DeckList } from "@/lib/sim/cards/deck-list";
+import type { CardArtMap } from "@/lib/sim/cards/printing-art";
+import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import {
   DEFAULT_RULES,
   applyIntent,
@@ -32,8 +34,10 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import type {
+  AltArtMap,
   HistoryView,
   MatchClocks,
+  MatchCosmetics,
   MatchMode,
   MatchSnapshot,
   PresenceView,
@@ -50,6 +54,8 @@ import {
   idleRematch,
   knownDefs,
   legalForSeat,
+  resolveSeatAltArts,
+  visibleAltArt,
   wireLogEntryFor,
   wireLogEntryForSpectator,
 } from "./redact";
@@ -77,6 +83,8 @@ export interface PersistedMatch {
   readonly finalHash?: string | null;
   readonly seq?: number;
   readonly status?: "playing" | "finished";
+  readonly cosmetics?: MatchCosmetics;
+  readonly cardArts?: Readonly<Record<Seat, CardArtMap>>;
 }
 
 export interface MatchSessionOptions {
@@ -87,12 +95,18 @@ export interface MatchSessionOptions {
   readonly initialIntents?: readonly IntentInput[];
   /** Defaults to a deterministic id derived from the config. */
   readonly matchId?: string;
+  /** Cosméticos por assento (#1019); default Archive Gold. */
+  readonly cosmetics?: MatchCosmetics | Partial<Record<Seat, SeatCosmetics>>;
+  /** Alt art validada por assento (#1019). */
+  readonly cardArts?: Readonly<Partial<Record<Seat, CardArtMap>>>;
 }
 
 export interface FromConfigOptions {
   readonly rules?: EngineRules;
   readonly initialIntents?: readonly IntentInput[];
   readonly matchId?: string;
+  readonly cosmetics?: MatchCosmetics | Partial<Record<Seat, SeatCosmetics>>;
+  readonly cardArts?: Readonly<Partial<Record<Seat, CardArtMap>>>;
 }
 
 export interface IntentEnvelope {
@@ -159,6 +173,8 @@ export interface StateDelta {
   readonly presence: PresenceView;
   readonly rematch: RematchView;
   readonly history: HistoryView;
+  readonly cosmetics: MatchCosmetics;
+  readonly altArt: AltArtMap;
 }
 
 /** Incremental pieces of one seat's `state` frame (no full log/history scan). */
@@ -214,6 +230,8 @@ export class MatchSession {
   private appliedCount = 0;
   private wireSeq = 0;
   private readonly baselineCount: number;
+  private readonly seatAltArts: Partial<Record<Seat, Readonly<Record<string, string>>>>;
+  private readonly seatCosmetics: MatchCosmetics;
   private readonly logBySeat: Record<Seat, WireLogEntry[]> = { p1: [], p2: [] };
   private readonly spectatorLog: WireLogEntry[] = [];
   private readonly intentLog: Intent[] = [];
@@ -230,6 +248,11 @@ export class MatchSession {
     this.defs = options.defs;
     this.rules = options.rules ?? DEFAULT_RULES;
     this.decks = options.decks;
+    this.seatAltArts = resolveSeatAltArts(options.cardArts);
+    this.seatCosmetics = {
+      p1: { ...(options.cosmetics?.p1 ?? DEFAULT_SEAT_COSMETICS) },
+      p2: { ...(options.cosmetics?.p2 ?? DEFAULT_SEAT_COSMETICS) },
+    };
     this.currentState = createGame(this.config, this.defs, this.rules);
     for (const intent of options.initialIntents ?? []) {
       const before = this.currentState;
@@ -320,6 +343,8 @@ export class MatchSession {
       ...(options.rules === undefined ? {} : { rules: options.rules }),
       ...(options.initialIntents === undefined ? {} : { initialIntents: options.initialIntents }),
       ...(options.matchId === undefined ? {} : { matchId: options.matchId }),
+      ...(options.cosmetics === undefined ? {} : { cosmetics: options.cosmetics }),
+      ...(options.cardArts === undefined ? {} : { cardArts: options.cardArts }),
     });
   }
 
@@ -332,7 +357,11 @@ export class MatchSession {
   static fromPersisted(
     record: PersistedMatch,
     defs: CardDefinitionMap,
-    options: { readonly rules?: EngineRules } = {},
+    options: {
+      readonly rules?: EngineRules;
+      readonly cosmetics?: MatchCosmetics;
+      readonly cardArts?: Readonly<Partial<Record<Seat, CardArtMap>>>;
+    } = {},
   ): MatchSession {
     const rules = options.rules ?? DEFAULT_RULES;
     if (
@@ -344,9 +373,13 @@ export class MatchSession {
     }
     let session: MatchSession;
     try {
+      const cosmetics = options.cosmetics ?? record.cosmetics;
+      const cardArts = options.cardArts ?? record.cardArts;
       session = MatchSession.fromConfig(record.config, defs, undefined, {
         rules,
         ...(record.id === undefined ? {} : { matchId: record.id }),
+        ...(cosmetics === undefined ? {} : { cosmetics }),
+        ...(cardArts === undefined ? {} : { cardArts }),
       });
       session.restoreHistory(record.intents, record.undoneIntents ?? [], record.seq);
     } catch (error) {
@@ -589,6 +622,7 @@ export class MatchSession {
   /** Full redacted snapshot of the match for `seat`; clocks/presence default to empty. */
   snapshotFor(seat: Seat, context: SnapshotContext = {}): MatchSnapshot {
     const log = [...this.logBySeat[seat]];
+    const view = projectState(this.currentState, seat);
     return buildMatchSnapshot({
       matchId: this.matchId,
       state: this.currentState,
@@ -600,6 +634,8 @@ export class MatchSession {
       practice: context.practice ?? false,
       history: this.historyView(),
       mode: context.mode ?? "casual",
+      cosmetics: this.seatCosmetics,
+      altArt: visibleAltArt(view, this.defs, this.seatAltArts),
       ...(context.clocks === undefined ? {} : { clocks: context.clocks }),
       ...(context.presence === undefined ? {} : { presence: context.presence }),
       ...(context.rematch === undefined ? {} : { rematch: context.rematch }),
@@ -631,6 +667,8 @@ export class MatchSession {
       presence: context.presence ?? defaultPresence(),
       rematch: context.rematch ?? idleRematch(),
       history: this.historyView(),
+      cosmetics: this.seatCosmetics,
+      altArt: visibleAltArt(view, this.defs, this.seatAltArts),
     };
   }
 
@@ -640,6 +678,7 @@ export class MatchSession {
    * defs of the cards visible in the open view.
    */
   snapshotForSpectator(context: SnapshotContext = {}): MatchSnapshot {
+    const view = projectSpectatorState(this.currentState);
     return buildSpectatorSnapshot({
       matchId: this.matchId,
       state: this.currentState,
@@ -649,10 +688,22 @@ export class MatchSession {
       practice: context.practice ?? false,
       history: this.historyView(),
       mode: context.mode ?? "casual",
+      cosmetics: this.seatCosmetics,
+      altArt: visibleAltArt(view, this.defs, this.seatAltArts),
       ...(context.clocks === undefined ? {} : { clocks: context.clocks }),
       ...(context.presence === undefined ? {} : { presence: context.presence }),
       ...(context.rematch === undefined ? {} : { rematch: context.rematch }),
     });
+  }
+
+  /** Cosméticos por assento do snapshot (enums fechados, fallback Archive Gold). */
+  cosmetics(): MatchCosmetics {
+    return this.seatCosmetics;
+  }
+
+  /** Alt art visível para o espectador open-hand (#929). */
+  spectatorAltArt(): AltArtMap {
+    return visibleAltArt(projectSpectatorState(this.currentState), this.defs, this.seatAltArts);
   }
 
   /**

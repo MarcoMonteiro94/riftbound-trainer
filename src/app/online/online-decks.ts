@@ -6,6 +6,7 @@
 
 import type { PlayDeckView } from "@/app/play/play-decks";
 import type { Seat } from "@/lib/sim/engine";
+import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import type { DeckChoice } from "@/lib/sim/online";
 
 /** One deck the online screens can submit as `DeckChoice` (starters and saved decks). */
@@ -57,11 +58,16 @@ export function deckMeta(option: Pick<OnlineDeckOption, "kind" | "legend">): str
   return option.kind === "starter" ? "Starter deck" : `Saved deck · ${option.legend}`;
 }
 
-export function deckChoiceOf(option: OnlineDeckOption): DeckChoice {
+export function deckChoiceOf(option: OnlineDeckOption, cosmetics?: SeatCosmetics): DeckChoice {
+  const isDefault =
+    cosmetics === undefined ||
+    (cosmetics.playmat === DEFAULT_SEAT_COSMETICS.playmat &&
+      cosmetics.cardback === DEFAULT_SEAT_COSMETICS.cardback);
+  const decor = isDefault ? {} : { cosmetics };
   if (option.kind === "starter") {
-    return { kind: "starter", id: option.id === "garen" ? "garen" : "annie" };
+    return { kind: "starter", id: option.id === "garen" ? "garen" : "annie", ...decor };
   }
-  return { kind: "saved", id: option.id };
+  return { kind: "saved", id: option.id, ...decor };
 }
 
 export function defaultDeckOptionKey(seat: Seat): string {

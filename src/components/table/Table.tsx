@@ -7,6 +7,8 @@ import { Battlefield } from "./Battlefield";
 import { PlayerArea } from "./PlayerArea";
 import { PlayerPlate } from "./PlayerPlate";
 import { ScoreTrack } from "./ScoreTrack";
+import { CosmeticsProvider } from "./cosmetics-context";
+import { DEFAULT_SEAT_COSMETICS } from "@/lib/cosmetics";
 import { boardTextScaleFactor } from "./board-text-scale";
 import { useBoardTextScale } from "./use-board-text-scale";
 import styles from "./table.module.css";
@@ -40,73 +42,80 @@ export function Table({
   const activeOpponent = activeFor(table.opponent.seat);
   const activeYou = activeFor(table.you.seat);
   return (
-    <div className={styles.board}>
-      <div
-        className={styles.table}
-        data-testid="table"
-        data-viewer={table.viewer}
-        lang="en"
-        style={{ "--board-text-scale": boardTextScaleFactor(textScale) } as CSSProperties}
-      >
-        <PlayerArea
-          player={table.opponent}
-          spectator={spectator}
-          active={activeOpponent}
-          task={taskOpponent}
-        />
-        <ScoreTrack
-          side="opponent"
-          points={table.opponent.points}
-          max={table.victoryScore}
-          className={`${styles.scoreTrack} ${styles.scoreTrackOpponent}`}
-          spectator={spectator}
-        />
-        <PlayerPlate
-          player={table.opponent}
-          active={activeOpponent}
-          task={taskOpponent}
-          className={`${styles.plateSlot} ${styles.plateOpponent}`}
-          spectator={spectator}
-        />
-        <section
-          data-area="battlefields"
-          data-bf-count={table.battlefields.length}
-          aria-label="Battlefields"
-          className={styles.battlefields}
+    <CosmeticsProvider
+      bySeat={{
+        [table.you.seat]: table.you.cosmetics ?? DEFAULT_SEAT_COSMETICS,
+        [table.opponent.seat]: table.opponent.cosmetics ?? DEFAULT_SEAT_COSMETICS,
+      }}
+    >
+      <div className={styles.board}>
+        <div
+          className={styles.table}
+          data-testid="table"
+          data-viewer={table.viewer}
+          lang="en"
+          style={{ "--board-text-scale": boardTextScaleFactor(textScale) } as CSSProperties}
         >
-          {table.battlefields.map((battlefield) => (
-            <Battlefield
-              key={battlefield.id}
-              battlefield={battlefield}
-              viewer={table.viewer}
-              spectator={spectator}
-            />
-          ))}
-        </section>
-        <ScoreTrack
-          side="you"
-          points={table.you.points}
-          max={table.victoryScore}
-          className={`${styles.scoreTrack} ${styles.scoreTrackYou}`}
-          spectator={spectator}
-        />
-        <PlayerPlate
-          player={table.you}
-          active={activeYou}
-          task={taskYou}
-          className={`${styles.plateSlot} ${styles.plateYou}`}
-          spectator={spectator}
-        />
-        <div className={styles.actionRow}>
-          {turnAction ? (
-            <div className={styles.turnActions} data-area="turn-actions">
-              {turnAction}
-            </div>
-          ) : null}
-          <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
+          <PlayerArea
+            player={table.opponent}
+            spectator={spectator}
+            active={activeOpponent}
+            task={taskOpponent}
+          />
+          <ScoreTrack
+            side="opponent"
+            points={table.opponent.points}
+            max={table.victoryScore}
+            className={`${styles.scoreTrack} ${styles.scoreTrackOpponent}`}
+            spectator={spectator}
+          />
+          <PlayerPlate
+            player={table.opponent}
+            active={activeOpponent}
+            task={taskOpponent}
+            className={`${styles.plateSlot} ${styles.plateOpponent}`}
+            spectator={spectator}
+          />
+          <section
+            data-area="battlefields"
+            data-bf-count={table.battlefields.length}
+            aria-label="Battlefields"
+            className={styles.battlefields}
+          >
+            {table.battlefields.map((battlefield) => (
+              <Battlefield
+                key={battlefield.id}
+                battlefield={battlefield}
+                viewer={table.viewer}
+                spectator={spectator}
+              />
+            ))}
+          </section>
+          <ScoreTrack
+            side="you"
+            points={table.you.points}
+            max={table.victoryScore}
+            className={`${styles.scoreTrack} ${styles.scoreTrackYou}`}
+            spectator={spectator}
+          />
+          <PlayerPlate
+            player={table.you}
+            active={activeYou}
+            task={taskYou}
+            className={`${styles.plateSlot} ${styles.plateYou}`}
+            spectator={spectator}
+          />
+          <div className={styles.actionRow}>
+            {turnAction ? (
+              <div className={styles.turnActions} data-area="turn-actions">
+                {turnAction}
+              </div>
+            ) : null}
+            <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
+          </div>
+          <PlayerArea player={table.you} spectator={spectator} active={activeYou} task={taskYou} />
         </div>
-        <PlayerArea player={table.you} spectator={spectator} active={activeYou} task={taskYou} />
       </div>
-    </div>
+    </CosmeticsProvider>
   );
 }

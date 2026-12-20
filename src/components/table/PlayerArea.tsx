@@ -12,6 +12,7 @@ import { AbilityCard } from "./ability-interaction";
 import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
 import { useOpponentName } from "./opponent-name";
+import { DEFAULT_SEAT_COSMETICS, cardbackAssetUrl, playmatAssetUrl } from "@/lib/cosmetics";
 
 /** Main Deck, Trash and (when it holds cards) Banishment: card piles with a count chip. */
 function Piles({ player }: { readonly player: PlayerView }) {
@@ -93,6 +94,17 @@ export function PlayerArea({
   readonly task?: string;
 }) {
   const opponentName = useOpponentName();
+  const cosmetics = player.cosmetics ?? DEFAULT_SEAT_COSMETICS;
+  const playmatLabel = spectator
+    ? `${spectatorSeatName(player.seat)} playmat`
+    : player.isViewer
+      ? "Your playmat"
+      : `${opponentName} playmat`;
+  const seatStyle = {
+    "--playmat-dark": `url(${playmatAssetUrl(cosmetics.playmat, "dark")})`,
+    "--playmat-light": `url(${playmatAssetUrl(cosmetics.playmat, "light")})`,
+    "--cardback-tex": `url(${cardbackAssetUrl(cosmetics.cardback)})`,
+  } as CSSProperties;
   const name = spectator ? spectatorSeatName(player.seat) : player.isViewer ? "You" : opponentName;
   const whose = spectator ? `${name}'s` : player.isViewer ? "Your" : `${opponentName}'s`;
   const handLabel = spectator
@@ -143,6 +155,9 @@ export function PlayerArea({
       data-active={active ? "true" : "false"}
       data-task={task}
       data-testid={spectator ? `spectator-player-${player.seat}` : undefined}
+      data-playmat={cosmetics.playmat}
+      data-cardback={cosmetics.cardback}
+      style={seatStyle}
     >
       <div className={styles.playerRow}>
         <RuneArea player={player} />
@@ -202,6 +217,12 @@ export function PlayerArea({
           <Piles player={player} />
         </div>
       </div>
+      <span
+        className={styles.playmat}
+        role="img"
+        aria-label={playmatLabel}
+        data-playmat={cosmetics.playmat}
+      />
       {hand}
     </section>
   );

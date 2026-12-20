@@ -218,6 +218,8 @@ export class SpectatorHub {
         presence,
         rematch,
         history: session.historyView(),
+        cosmetics: session.cosmetics(),
+        altArt: session.spectatorAltArt(),
       });
     }
   }

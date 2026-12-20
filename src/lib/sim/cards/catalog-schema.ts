@@ -70,6 +70,8 @@ export const cardPrintSchema = z.strictObject({
   rarity: z.string().min(1).optional(),
   /** Illustrator credit, when the source has it. */
   artist: z.string().min(1).optional(),
+  /** Official art for this exact printing (RiftHunt CDN), when the source has it. */
+  artUrl: z.url({ protocol: /^https$/ }).optional(),
 });
 export type CardPrint = z.infer<typeof cardPrintSchema>;
 

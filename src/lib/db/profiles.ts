@@ -4,6 +4,7 @@
  * máximo, o próprio usuário edita `display_name`.
  */
 import { eq, sql } from "drizzle-orm";
+import type { CardbackId, PlaymatId } from "@/lib/cosmetics";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { profiles } from "./schema";
 
@@ -13,6 +14,8 @@ export interface Profile {
   readonly id: string;
   readonly displayName: string | null;
   readonly premium: boolean;
+  readonly playmatId: PlaymatId;
+  readonly cardbackId: CardbackId;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -21,6 +24,8 @@ const toProfile = (row: typeof profiles.$inferSelect): Profile => ({
   id: row.id,
   displayName: row.displayName,
   premium: row.premium,
+  playmatId: row.playmatId as PlaymatId,
+  cardbackId: row.cardbackId as CardbackId,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
@@ -50,6 +55,20 @@ export async function updateDisplayName(
   const [row] = await db
     .update(profiles)
     .set({ displayName, updatedAt: sql`now()` })
+    .where(eq(profiles.id, userId))
+    .returning();
+  return row ? toProfile(row) : null;
+}
+
+/** Grava os cosméticos da conta (playmat/cardback); o servidor checa premium antes. */
+export async function updateCosmetics(
+  db: ProfilesDb,
+  userId: string,
+  cosmetics: { readonly playmat: PlaymatId; readonly cardback: CardbackId },
+): Promise<Profile | null> {
+  const [row] = await db
+    .update(profiles)
+    .set({ playmatId: cosmetics.playmat, cardbackId: cosmetics.cardback, updatedAt: sql`now()` })
     .where(eq(profiles.id, userId))
     .returning();
   return row ? toProfile(row) : null;

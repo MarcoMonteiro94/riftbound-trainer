@@ -13,6 +13,8 @@ import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
 import { baseIsWide, unitStackKey, unitStacks } from "./unit-stack";
+import { useSeatCosmetics } from "./cosmetics-context";
+import { cardbackAssetUrl } from "@/lib/cosmetics";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -148,14 +150,36 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
     peek: unplayableReason === null && !pickTarget,
   });
   const sizeClass = size === "hand" ? styles.cardHand : "";
+  const seatCosmetics = useSeatCosmetics(card.owner);
+  const backStyle = {
+    "--cardback-tex": `url(${cardbackAssetUrl(seatCosmetics.cardback)})`,
+  } as CSSProperties;
   if (card.hidden) {
     return (
       <div
         role="img"
         aria-label={card.label}
         className={`${styles.card} ${styles.cardBack} ${sizeClass}`}
+        style={backStyle}
         data-hidden="true"
         data-owner={card.owner}
+        data-cardback={seatCosmetics.cardback}
+      />
+    );
+  }
+  if (card.facedown) {
+    return (
+      <div
+        role="img"
+        aria-label={card.label}
+        title={card.label}
+        className={`${styles.card} ${styles.cardBack} ${styles.facedownCard} ${sizeClass}`}
+        style={backStyle}
+        data-owner={card.owner}
+        data-card-id={card.id}
+        data-facedown="true"
+        data-cardback={seatCosmetics.cardback}
+        {...highlight}
       />
     );
   }

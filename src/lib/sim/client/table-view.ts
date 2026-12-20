@@ -34,6 +34,7 @@ import {
   tokenCreatorCard,
   tokenFallbackRules,
 } from "@/lib/sim/cards";
+import { normalizeSeatCosmetics, type SeatCosmetics } from "@/lib/cosmetics";
 import { showdownSummary, spectatorSeatName } from "./combat";
 
 export interface MightView {
@@ -137,6 +138,8 @@ export interface PlayerView {
   readonly banishmentCount: number;
   /** The Banishment is public: its cards, so a playable one can be offered (420.1.a). */
   readonly banishment: readonly CardView[];
+  /** Cosméticos do assento (playmat/cardback), já com fallback Archive Gold. */
+  readonly cosmetics?: SeatCosmetics;
 }
 
 export type BattlefieldStatus = "controlled" | "contested" | "uncontrolled";
@@ -254,6 +257,8 @@ interface Ctx {
   readonly state: GameState;
   readonly defs: CardDefinitionMap;
   readonly providers: readonly EffectProvider[];
+  /** Alt art por assento: nome canônico → URL oficial (só do deck do assento). */
+  readonly cardArts?: Partial<Record<Seat, Readonly<Record<string, string>>>>;
 }
 
 function cardView(ctx: Ctx, id: CardInstanceId): CardView {
@@ -331,7 +336,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     controller: instance.controller,
     attachedTo: base.attachedTo,
     attachments: base.attachments,
-    imageUrl: printed?.imageUrl ?? null,
+    imageUrl: ctx.cardArts?.[instance.owner]?.[def.name] ?? printed?.imageUrl ?? null,
     rulesText: printed?.rulesText ?? (instance.token ? tokenFallbackRules(def.name) : []),
     ...(instance.token
       ? { token: true, tags: def.tags, ...(tokenBackdropUrl === null ? {} : { tokenBackdropUrl }) }
@@ -426,6 +431,7 @@ function playerView(
   runeDeckNames?: Partial<Record<Seat, string>>,
   opponentName: string = "Opponent",
   spectator = false,
+  cosmetics: SeatCosmetics = normalizeSeatCosmetics(undefined),
 ): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
@@ -457,6 +463,7 @@ function playerView(
     trash: zones.trash.map(view),
     banishmentCount: zones.banishment.length,
     banishment: zones.banishment.map(view),
+    cosmetics,
   };
 }
 
@@ -485,6 +492,10 @@ export interface TableViewOptions {
   readonly opponentName?: string;
   /** Spectator view (#929): neutral "Player 1"/"Player 2" labels, no "You"/"Opponent". */
   readonly spectator?: boolean;
+  /** Cosméticos dos assentos (playmat/cardback); default Archive Gold. */
+  readonly cosmetics?: Partial<Record<Seat, SeatCosmetics>>;
+  /** Alt art por assento: nome → URL oficial (nunca para cartas ocultas). */
+  readonly cardArts?: Partial<Record<Seat, Readonly<Record<string, string>>>>;
 }
 
 /**
@@ -499,7 +510,12 @@ export function buildTableView(
   providers: readonly EffectProvider[] = DEFAULT_RULES.effectProviders,
   options: TableViewOptions = {},
 ): TableView {
-  const ctx: Ctx = { state, defs, providers };
+  const ctx: Ctx = {
+    state,
+    defs,
+    providers,
+    ...(options.cardArts === undefined ? {} : { cardArts: options.cardArts }),
+  };
   const summary = showdownSummary(
     state,
     defs,
@@ -584,6 +600,7 @@ export function buildTableView(
       options.runeDeckNames,
       options.opponentName,
       options.spectator === true,
+      normalizeSeatCosmetics(options.cosmetics?.[viewer]),
     ),
     opponent: playerView(
       ctx,
@@ -593,6 +610,7 @@ export function buildTableView(
       options.runeDeckNames,
       options.opponentName,
       options.spectator === true,
+      normalizeSeatCosmetics(options.cosmetics?.[opponentOf(viewer)]),
     ),
     battlefields,
   };

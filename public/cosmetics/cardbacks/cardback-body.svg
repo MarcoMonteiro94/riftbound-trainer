@@ -1,0 +1,208 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 500 700"
+  width="500"
+  height="700"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="Body Grove card back — original geometric artwork for Riftbound Trainer (#1015)"
+>
+  <title>
+    Body Grove card back — original geometric artwork for Riftbound Trainer
+    (#1015)
+  </title>
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#121b12" />
+      <stop offset="1" stop-color="#0a100a" />
+    </linearGradient>
+    <pattern id="weave" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path
+        d="M22 0H0V22"
+        fill="none"
+        stroke="#72b25c"
+        stroke-opacity="0.07"
+        stroke-width="1"
+      />
+    </pattern>
+  </defs>
+  <rect width="500" height="700" rx="18" fill="url(#back)" />
+  <rect width="500" height="700" rx="18" fill="url(#weave)" />
+  <rect
+    x="18"
+    y="18"
+    width="464"
+    height="664"
+    rx="12"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.36"
+    stroke-width="1.4"
+  />
+  <rect
+    x="48"
+    y="48"
+    width="404"
+    height="604"
+    rx="12"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.75"
+    stroke-width="3"
+  />
+  <path
+    d="M84 150 C141.6 116 160.8 184 212 150"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.8"
+    stroke-width="2.6"
+  />
+  <path
+    d="M163.36 146 c18 -30 36 -30 54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M84 250 C157.8 216 182.39999999999998 284 248 250"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.7"
+    stroke-width="1.8"
+  />
+  <path
+    d="M185.68 246 c18 -30 36 -30 54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M84 350 C141.6 316 160.8 384 212 350"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.7"
+    stroke-width="2.6"
+  />
+  <path
+    d="M163.36 346 c18 -30 36 -30 54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M84 450 C157.8 416 182.39999999999998 484 248 450"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.6"
+    stroke-width="1.8"
+  />
+  <path
+    d="M185.68 446 c18 -30 36 -30 54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M84 550 C141.6 516 160.8 584 212 550"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.5"
+    stroke-width="2.6"
+  />
+  <path
+    d="M163.36 546 c18 -30 36 -30 54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M416 150 C358.4 116 339.2 184 288 150"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.8"
+    stroke-width="2.6"
+  />
+  <path
+    d="M336.64 146 c-18 -30 -36 -30 -54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M416 250 C342.2 216 317.6 284 252 250"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.7"
+    stroke-width="1.8"
+  />
+  <path
+    d="M314.32 246 c-18 -30 -36 -30 -54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M416 350 C358.4 316 339.2 384 288 350"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.7"
+    stroke-width="2.6"
+  />
+  <path
+    d="M336.64 346 c-18 -30 -36 -30 -54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M416 450 C342.2 416 317.6 484 252 450"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.6"
+    stroke-width="1.8"
+  />
+  <path
+    d="M314.32 446 c-18 -30 -36 -30 -54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M416 550 C358.4 516 339.2 584 288 550"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.5"
+    stroke-width="2.6"
+  />
+  <path
+    d="M336.64 546 c-18 -30 -36 -30 -54 -42"
+    fill="none"
+    stroke="#3f6b33"
+    stroke-opacity="0.8"
+    stroke-width="1.6"
+  />
+  <path
+    d="M250 232c48 60 48 124 0 184-48-60-48-124 0-184Z"
+    fill="#121b12"
+    fill-opacity="0.84"
+    stroke="#72b25c"
+    stroke-opacity="0.94"
+    stroke-width="2.8"
+  />
+  <path
+    d="M250 286v160M250 342c-30 -10 -44 -28 -48 -48M250 394c30 -10 44 -28 48 -48"
+    fill="none"
+    stroke="#72b25c"
+    stroke-opacity="0.92"
+    stroke-width="2"
+  />
+</svg>

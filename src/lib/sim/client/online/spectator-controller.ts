@@ -9,8 +9,9 @@
 import type { CardDefinitionMap, IntentInput } from "@/lib/sim/engine";
 import { DEFAULT_RULES } from "@/lib/sim/engine";
 import type { DeterminizePool } from "@/lib/sim/ai";
-import type { MatchSnapshot, ServerMessage } from "@/lib/sim/online";
+import type { AltArtMap, MatchCosmetics, MatchSnapshot, ServerMessage } from "@/lib/sim/online";
 import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
+import { DEFAULT_MATCH_COSMETICS, EMPTY_ALT_ART } from "../table-decor";
 import type { DispatchResult, LogEntry, MatchController, MatchHistory } from "../match-controller";
 
 const EMPTY_HISTORY: MatchHistory = { steps: [], position: 0, total: 0 };
@@ -42,6 +43,8 @@ export interface SpectatorMatchController extends MatchController {
   getClocks(): MatchSnapshot["clocks"];
   getPresence(): MatchSnapshot["presence"];
   getRematch(): MatchSnapshot["rematch"];
+  getCosmetics(): MatchCosmetics;
+  getAltArt(): AltArtMap;
   requestRematch(): void;
 }
 
@@ -121,6 +124,8 @@ export function createSpectatorMatchController(
           presence: message.presence,
           rematch: message.rematch,
           ...(message.history === undefined ? {} : { history: message.history }),
+          ...(message.cosmetics === undefined ? {} : { cosmetics: message.cosmetics }),
+          ...(message.altArt === undefined ? {} : { altArt: message.altArt }),
         };
         snapshot = next;
         defs = { ...next.defs };
@@ -212,6 +217,8 @@ export function createSpectatorMatchController(
     getClocks: () => snapshot.clocks,
     getPresence: () => snapshot.presence,
     getRematch: () => snapshot.rematch,
+    getCosmetics: () => snapshot.cosmetics ?? DEFAULT_MATCH_COSMETICS,
+    getAltArt: () => snapshot.altArt ?? EMPTY_ALT_ART,
     requestRematch() {
       // Espectador não vota rematch nem envia mensagens de ação.
     },

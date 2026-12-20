@@ -30,6 +30,9 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey(),
   displayName: text("display_name"),
   premium: boolean("premium").notNull().default(false),
+  /** Cosméticos da conta (F8 #1019): enum fechado do pack; default Archive Gold. */
+  playmatId: text("playmat_id").notNull().default("playmat-archive-gold"),
+  cardbackId: text("cardback_id").notNull().default("cardback-archive-gold"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -83,6 +86,26 @@ export const deckCards = pgTable(
 );
 
 /**
+ * Alt art cosmética por carta do deck (F8 #1019): `print_id` é o
+ * `riftbound_id` oficial da impressão escolhida; não altera legalidade, nome,
+ * export/import nem o texto do deck. RLS espelha `deck_cards` (dono ou guest).
+ */
+export const deckCardArts = pgTable(
+  "deck_card_arts",
+  {
+    deckId: uuid("deck_id")
+      .notNull()
+      .references(() => decks.id, { onDelete: "cascade" }),
+    cardName: text("card_name").notNull(),
+    printId: text("print_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.deckId, t.cardName] }),
+    index("deck_card_arts_deck_id_idx").on(t.deckId),
+  ],
+);
+
+/**
  * Salas online (F7 I3, seção 5.3): código público único, assentos com nome e
  * hash do token, partida atual e votos de rematch. `expires_at` é o TTL da
  * sala (24 h default); apagar uma sala apaga as partidas em cascata.
@@ -128,6 +151,12 @@ export const onlineMatches = pgTable(
     rematchOf: uuid("rematch_of"),
     config: jsonb("config").$type<GameConfigInput>().notNull(),
     deckLists: jsonb("deck_lists").$type<Record<Seat, DeckList>>().notNull(),
+    /** Cosméticos por assento e alt art validada (F8 #1019); nullable em partidas antigas. */
+    cosmetics:
+      jsonb("cosmetics").$type<
+        Record<Seat, { readonly playmat: string; readonly cardback: string }>
+      >(),
+    cardArts: jsonb("card_arts").$type<Record<Seat, Readonly<Record<string, string>>>>(),
     defsHash: text("defs_hash").notNull(),
     intents: jsonb("intents")
       .$type<Intent[]>()

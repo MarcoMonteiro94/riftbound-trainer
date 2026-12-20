@@ -64,5 +64,6 @@ export function sectionLabel(pathname: string): string {
     if (isActivePath(pathname, item.href)) return item.label;
   }
   if (isActivePath(pathname, "/online")) return "Online";
+  if (isActivePath(pathname, "/cosmetics")) return "Cosmetics";
   return "Workspace";
 }

@@ -41,7 +41,12 @@ export function LocalDeckLoader({
   return (
     <DeckEditor
       key={deck.id}
-      initial={{ id: deck.id, name: deck.name, list: deck.list }}
+      initial={{
+        id: deck.id,
+        name: deck.name,
+        list: deck.list,
+        ...(deck.cardArts === undefined ? {} : { cardArts: deck.cardArts }),
+      }}
       catalog={catalog}
       justCreated={justCreated}
       initialAdd={initialAdd}

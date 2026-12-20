@@ -1,0 +1,157 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1178 890"
+  width="1178"
+  height="890"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="Calm Tide playmat (dark) — original geometric artwork for Riftbound Trainer (#1015)"
+>
+  <title>
+    Calm Tide playmat (dark) — original geometric artwork for Riftbound Trainer
+    (#1015)
+  </title>
+
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f171c" />
+      <stop offset="1" stop-color="#0b1216" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0" stop-color="#45bfae" stop-opacity="0.16" />
+      <stop offset="0.62" stop-color="#45bfae" stop-opacity="0.05" />
+      <stop offset="1" stop-color="#45bfae" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="59" height="59" patternUnits="userSpaceOnUse">
+      <path
+        d="M59 0H0V59"
+        fill="none"
+        stroke="#ffffff"
+        stroke-opacity="0.05"
+        stroke-width="1"
+      />
+      <circle cx="0" cy="0" r="1.4" fill="#45bfae" fill-opacity="0.18" />
+    </pattern>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.1" />
+    </filter>
+  </defs>
+  <rect width="1178" height="890" fill="url(#field)" />
+  <rect width="1178" height="890" fill="url(#glow)" />
+  <rect width="1178" height="890" fill="url(#grid)" />
+  <rect
+    x="18"
+    y="18"
+    width="1142"
+    height="854"
+    rx="26"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.34"
+    stroke-width="2"
+  />
+  <rect
+    x="30"
+    y="30"
+    width="1118"
+    height="830"
+    rx="20"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.16"
+    stroke-width="1"
+  />
+  <path
+    d="M18 118V50a32 32 0 0 1 32-32h68M1060 18h68a32 32 0 0 1 32 32v68M1178 772v68a32 32 0 0 1-32 32h-68M118 890H50a32 32 0 0 1-32-32v-68"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.62"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+  <circle
+    cx="589"
+    cy="445"
+    r="140"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.5"
+    stroke-width="3"
+    stroke-dasharray="0"
+  />
+  <circle
+    cx="589"
+    cy="445"
+    r="236"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.4"
+    stroke-width="1.6"
+    stroke-dasharray="18 14"
+  />
+  <circle
+    cx="589"
+    cy="445"
+    r="332"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.4"
+    stroke-width="1.6"
+    stroke-dasharray="0"
+  />
+  <circle
+    cx="589"
+    cy="445"
+    r="428"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.3"
+    stroke-width="1.6"
+    stroke-dasharray="18 14"
+  />
+  <circle
+    cx="589"
+    cy="445"
+    r="524"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.2"
+    stroke-width="1.6"
+    stroke-dasharray="0"
+  />
+  <path
+    d="M84 168c110 -46 210 -46 320 0s210 46 320 0 210 -46 302 0"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.3"
+    stroke-width="2"
+  />
+  <path
+    d="M84 344c110 -46 210 -46 320 0s210 46 320 0 210 -46 302 0"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.3"
+    stroke-width="2"
+  />
+  <path
+    d="M84 520c110 -46 210 -46 320 0s210 46 320 0 210 -46 302 0"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.3"
+    stroke-width="2"
+  />
+  <path
+    d="M84 696c110 -46 210 -46 320 0s210 46 320 0 210 -46 302 0"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.3"
+    stroke-width="2"
+  />
+  <path
+    d="M399 445q190 -96 380 0M399 445q190 96 380 0"
+    fill="none"
+    stroke="#45bfae"
+    stroke-opacity="0.5"
+    stroke-width="2.4"
+  />
+</svg>

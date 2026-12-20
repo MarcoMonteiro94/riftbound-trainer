@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { BotLevel } from "@/lib/sim/ai";
-import { deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
+import { deckListToConfig, getCardCatalog, resolveCardArtMap } from "@/lib/sim/cards";
 import { DEFAULT_PRACTICE_DECKS, readActiveMatch, type SavedPracticeDeck } from "@/lib/sim/client";
+import type { SeatCosmetics } from "@/lib/cosmetics";
 import { isLocalDeckId, useLocalDecks } from "@/app/decks/local-deck";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
@@ -35,6 +36,7 @@ import styles from "./practice.module.css";
 interface SavedDeckProps {
   readonly savedDecks: readonly SavedPracticeDeck[];
   readonly savedDecksUnavailable: boolean;
+  readonly viewerCosmetics?: SeatCosmetics;
 }
 
 /** The level saved in localStorage, read after hydration (null on the server). */
@@ -86,7 +88,11 @@ export function PracticeMatch(props: SavedDeckProps) {
   return <PracticeMatchClient {...props} />;
 }
 
-function PracticeMatchClient({ savedDecks, savedDecksUnavailable }: SavedDeckProps) {
+function PracticeMatchClient({
+  savedDecks,
+  savedDecksUnavailable,
+  viewerCosmetics,
+}: SavedDeckProps) {
   const searchParams = useSearchParams();
   const localDecks = useLocalDecks();
   const localSavedDecks = useMemo<SavedPracticeDeck[]>(() => {
@@ -94,7 +100,20 @@ function PracticeMatchClient({ savedDecks, savedDecksUnavailable }: SavedDeckPro
     return (localDecks ?? []).flatMap((deck) => {
       try {
         const { config, defs, unscriptedCount } = deckListToConfig(deck.list, catalog);
-        return [{ id: deck.id, name: deck.name, list: config, defs, unscriptedCount }];
+        const resolvedArts =
+          deck.cardArts === undefined ? undefined : resolveCardArtMap(deck.cardArts, catalog);
+        return [
+          {
+            id: deck.id,
+            name: deck.name,
+            list: config,
+            defs,
+            unscriptedCount,
+            ...(resolvedArts === undefined || Object.keys(resolvedArts).length === 0
+              ? {}
+              : { cardArts: resolvedArts }),
+          },
+        ];
       } catch {
         return [];
       }
@@ -154,6 +173,7 @@ function PracticeMatchClient({ savedDecks, savedDecksUnavailable }: SavedDeckPro
       onLevelChange={selectLevel}
       savedDecks={allSavedDecks}
       savedDecksUnavailable={savedDecksUnavailable}
+      viewerCosmetics={viewerCosmetics}
     />
   );
 }
@@ -165,6 +185,7 @@ function PracticeTable({
   onLevelChange,
   savedDecks,
   savedDecksUnavailable,
+  viewerCosmetics,
 }: SavedDeckProps & {
   setup: PracticeSetup;
   prefs: HotSeatPrefs;
@@ -180,6 +201,7 @@ function PracticeTable({
       setup={setup}
       savedDecks={savedDecks}
       savedDecksUnavailable={savedDecksUnavailable}
+      viewerCosmetics={viewerCosmetics}
       onNewGame={() =>
         navigateTo(
           router,

@@ -22,6 +22,12 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { DECK_ISSUE_CODES, type DeckIssue, type DeckList } from "@/lib/sim/cards/deck-list";
+import {
+  cardbackIdSchema,
+  playmatIdSchema,
+  type CardbackId,
+  type PlaymatId,
+} from "@/lib/cosmetics";
 
 export const PROTOCOL_VERSION = 1 as const;
 /** Client→server frame limit (hello, intents, deck choices). */
@@ -70,10 +76,36 @@ export const rejectionCodeSchema = z.enum(REJECTION_CODES);
 
 export type Role = "player" | "spectator";
 
+/** Cosméticos de um assento (enum fechado do pack, nunca URL/path livre). */
+export interface SeatCosmeticsView {
+  readonly playmat: PlaymatId;
+  readonly cardback: CardbackId;
+}
+
+export type MatchCosmetics = Readonly<Record<Seat, SeatCosmeticsView>>;
+
+/** Alt art segura por viewer: assento → (nome da carta visível → URL oficial resolvida no servidor). */
+export type AltArtMap = Readonly<Record<Seat, Readonly<Record<string, string>>>>;
+
 export type DeckChoice =
-  | { readonly kind: "starter"; readonly id: "annie" | "garen" }
-  | { readonly kind: "saved"; readonly id: string }
-  | { readonly kind: "list"; readonly list: DeckList };
+  | {
+      readonly kind: "starter";
+      readonly id: "annie" | "garen";
+      readonly cosmetics?: SeatCosmeticsView;
+      readonly cardArts?: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly kind: "saved";
+      readonly id: string;
+      readonly cosmetics?: SeatCosmeticsView;
+      readonly cardArts?: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly kind: "list";
+      readonly list: DeckList;
+      readonly cosmetics?: SeatCosmeticsView;
+      readonly cardArts?: Readonly<Record<string, string>>;
+    };
 
 export interface WireLogEntry {
   readonly intent: { readonly type: IntentType; readonly seat: Seat };
@@ -128,6 +160,10 @@ export interface MatchSnapshot {
   readonly practice: boolean;
   readonly history: HistoryView;
   readonly mode: MatchMode;
+  /** Cosméticos por assento (default Archive Gold quando ausente, quadros antigos). */
+  readonly cosmetics?: MatchCosmetics;
+  /** Alt art visível para este viewer (nunca inclui carta oculta). */
+  readonly altArt?: AltArtMap;
 }
 
 export interface RoomView {
@@ -142,6 +178,8 @@ export interface RoomView {
   readonly canSpectate: boolean;
   readonly practice: boolean;
   readonly mode: MatchMode;
+  /** Cosméticos dos assentos (opcional em clientes antigos). */
+  readonly cosmetics?: MatchCosmetics;
 }
 
 export interface SeatView {
@@ -237,6 +275,8 @@ export type ServerMessage =
       readonly presence: PresenceView;
       readonly rematch: RematchView;
       readonly history?: HistoryView;
+      readonly cosmetics?: MatchCosmetics;
+      readonly altArt?: AltArtMap;
     }
   | {
       /** Full snapshot resync after Undo/Redo (seq keeps increasing monotonically). */
@@ -367,6 +407,25 @@ const deckListEntrySchema = z.strictObject({
   count: z.number().int().min(1).max(99),
 });
 
+export const seatCosmeticsViewSchema = z.strictObject({
+  playmat: playmatIdSchema,
+  cardback: cardbackIdSchema,
+});
+
+export const matchCosmeticsSchema = z.strictObject({
+  p1: seatCosmeticsViewSchema,
+  p2: seatCosmeticsViewSchema,
+});
+
+const altArtSeatSchema = z
+  .record(deckCardNameSchema, z.url({ protocol: /^https$/ }))
+  .refine((map) => Object.keys(map).length <= 200, "Too many alternate art entries");
+const altArtMapSchema = z.strictObject({ p1: altArtSeatSchema, p2: altArtSeatSchema });
+
+const cardArtOverridesSchema = z
+  .record(deckCardNameSchema, z.string().min(1).max(120))
+  .refine((map) => Object.keys(map).length <= 200, "Too many alternate art selections");
+
 const boundedDeckListSchema = z.strictObject({
   legend: deckCardNameSchema,
   champion: deckCardNameSchema,
@@ -377,9 +436,24 @@ const boundedDeckListSchema = z.strictObject({
 });
 
 export const deckChoiceSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("starter"), id: z.enum(["annie", "garen"]) }),
-  z.strictObject({ kind: z.literal("saved"), id: z.string().min(1).max(128) }),
-  z.strictObject({ kind: z.literal("list"), list: boundedDeckListSchema }),
+  z.strictObject({
+    kind: z.literal("starter"),
+    id: z.enum(["annie", "garen"]),
+    cosmetics: seatCosmeticsViewSchema.optional(),
+    cardArts: cardArtOverridesSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("saved"),
+    id: z.string().min(1).max(128),
+    cosmetics: seatCosmeticsViewSchema.optional(),
+    cardArts: cardArtOverridesSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("list"),
+    list: boundedDeckListSchema,
+    cosmetics: seatCosmeticsViewSchema.optional(),
+    cardArts: cardArtOverridesSchema.optional(),
+  }),
 ]);
 
 const roleSchema = z.enum(["player", "spectator"]);
@@ -473,6 +547,7 @@ export const roomViewSchema = z.strictObject({
   canSpectate: z.boolean(),
   practice: z.boolean(),
   mode: matchModeSchema.default("casual"),
+  cosmetics: matchCosmeticsSchema.optional(),
 });
 
 export const matchSnapshotSchema = z.strictObject({
@@ -488,6 +563,8 @@ export const matchSnapshotSchema = z.strictObject({
   practice: z.boolean(),
   history: historyViewSchema,
   mode: matchModeSchema.default("casual"),
+  cosmetics: matchCosmeticsSchema.optional(),
+  altArt: altArtMapSchema.optional(),
 });
 
 export const clientHelloMessageSchema = z.strictObject({
@@ -621,6 +698,8 @@ export const stateMessageSchema = z.strictObject({
   presence: presenceViewSchema,
   rematch: rematchViewSchema,
   history: historyViewSchema.optional(),
+  cosmetics: matchCosmeticsSchema.optional(),
+  altArt: altArtMapSchema.optional(),
 });
 
 export const stateSyncMessageSchema = z.strictObject({

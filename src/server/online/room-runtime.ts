@@ -40,6 +40,7 @@ import {
   type ServerMessage,
   type TransportErrorCode,
 } from "@/lib/sim/online";
+import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
 import type { RoomExtension, StateCommittedInfo } from "./extensions/types";
 import {
@@ -475,6 +476,10 @@ export class RoomRuntime {
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
       spectatorCount: 0,
       canSpectate: false,
+      cosmetics: {
+        p1: normalizeSeatCosmetics(room.resolvedDecks.p1?.cosmetics),
+        p2: normalizeSeatCosmetics(room.resolvedDecks.p2?.cosmetics),
+      },
     };
     for (const extension of this.extensions) {
       const next = extension.decorateRoomView?.(room, view);
@@ -627,7 +632,10 @@ export class RoomRuntime {
         const list = match.deckLists[seat];
         const config = match.config.players[seat];
         if (list === undefined || config === undefined) continue;
-        resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog);
+        resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog, {
+          cosmetics: match.cosmetics?.[seat],
+          cardArts: match.cardArts?.[seat],
+        });
       }
     }
 
