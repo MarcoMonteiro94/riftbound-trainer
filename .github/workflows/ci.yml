@@ -14,11 +14,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Um job só para os checks rápidos: libera slots de runner e evita 4 installs (#882).
+  # Checks rápidos sem build nem browser: format/lint/typecheck/test:db.
   checks:
-    name: checks (format, lint, typecheck, build, test:db, online, property)
+    name: checks (format, lint, typecheck, test:db)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:17
@@ -45,38 +45,30 @@ jobs:
       - run: pnpm check:real-play
       - run: pnpm typecheck
       # O teste cria um banco novo, aplica as migrations do zero e o descarta.
-      # O DATABASE_URL fica só nestes steps para o build manter o mesmo comportamento de antes.
       - run: pnpm test:db
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-      - run: pnpm db:migrate
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+
+  # Property em job próprio: ~2 min de teste, separado do build/online (#1074).
+  property:
+    name: property (Playwright random matches, seed 7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_PUBLIC_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
       # O build dos E2Es usa NEXT_PUBLIC_E2E=1 (páginas de dev e probe).
       - run: pnpm build
-        env:
-          NEXT_PUBLIC_E2E: "1"
-      - run: pnpm exec playwright install --with-deps chromium
-      # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
-      # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
-      # runs on 127.0.0.1:3001 with workers: 1 and no retries.
-      - run: pnpm test:e2e:online
-        env:
-          NEXT_PUBLIC_E2E: "1"
-          E2E_ONLINE: "1"
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: online-report
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 14
       - run: pnpm test:e2e:property
         env:
-          NEXT_PUBLIC_E2E: "1"
           E2E_PROPERTY: "1"
           # Fixed seed: the PR job is reproducible. The nightly workflow (property-nightly.yml) uses random seeds.
           PROP_SEED: "7"
@@ -93,15 +85,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  test:
-    name: test (${{ matrix.shard }}/4)
+  # Online em 2 shards: a suíte serial levava ~10 min e dominava o antigo job
+  # checks (18 min no pico). Cada shard tem próprio Postgres e roda em ~5 min (#1074).
+  online:
+    name: online (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # 4 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~5–6 min cada (#915).
-    timeout-minutes: 20
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
+    env:
+      NEXT_PUBLIC_E2E: "1"
+      E2E_ONLINE: "1"
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -110,14 +119,50 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm db:migrate
+      # O build dos E2Es usa NEXT_PUBLIC_E2E=1 (páginas de dev e probe).
+      - run: pnpm build
+      # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
+      # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
+      # runs on 127.0.0.1:3001 with workers: 1 and no retries. O shard separa os
+      # specs entre runners, então cada shard mantém workers: 1.
+      - run: pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: online-report-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  test:
+    name: test (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    # 3 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~6 min cada (#1074).
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
 
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})
     runs-on: ubuntu-latest
     # Desktops em 3 shards (~5 min cada) e mobile + no-db junto, cada um com
     # seu runner de 4 vCPU (#882/#911/#915).
-    timeout-minutes: 20
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -237,7 +282,7 @@ jobs:
     name: red-first (new real-play specs fail on main)
     if: "${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, 'Red-first: n/a') }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
