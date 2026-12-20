@@ -309,8 +309,10 @@ function SpectatorBoard({
         onToggleLog={() => setLogOpen((open) => !open)}
         spotlight={spotlight}
       />
-      <ConnectionBanner connection={connection} />
-      <PresenceNotices disconnected={disconnected} />
+      <div className={matchStyles.noticeRail} data-testid="watch-notice-rail">
+        <ConnectionBanner connection={connection} />
+        <PresenceNotices disconnected={disconnected} />
+      </div>
       <div className={`${matchStyles.body} ${watchStyles.body}`}>
         <div
           ref={observeField}

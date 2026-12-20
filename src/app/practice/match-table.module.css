@@ -2861,3 +2861,175 @@ a.boardRailButton {
     top: calc(var(--header-height, 48px) + 4px);
   }
 }
+
+/* ---- #1029: conditional notices never move the board ---- */
+/* Each viewport keeps a permanently reserved place for connection/pending/
+   disconnect notices, so showing or hiding them keeps the field, panel, hand
+   and controls at the same size and position without covering them: desktop
+   and spectator reserve a slim line above the board, a short landscape header
+   keeps a middle slot, and a portrait phone shares the bottom rail. */
+.noticeRail {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: 24px;
+  min-height: 24px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.table .noticeRail > * {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  width: auto;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 23px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  /* Desktop puts the header in the side panel; keep the notice line over the
+     board column so it never sits under the panel chrome. */
+  .noticeRail {
+    margin-right: calc(var(--rail) + 8px);
+  }
+}
+
+.table .headerNotice {
+  flex: 1 1 0;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The phone icon-column clip rule predates this slot: keep the landscape
+   notice in the header row instead of turning it into a clipped sr-only box. */
+.header[data-online="true"] > .headerNotice {
+  position: static;
+  display: flex;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  clip-path: none;
+  white-space: normal;
+}
+
+/* Short landscape: the header gives its free middle to the notice, keeping the
+   Spotlight chip, score and Menu where they are. The slot is always present,
+   so showing/hiding a notice never shifts those controls. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .header[data-online="true"] > .turnBlock {
+    flex: 0 0 176px;
+    width: 176px;
+    min-width: 0;
+    max-width: none;
+    overflow: hidden;
+  }
+}
+
+.table .headerNotice > * {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  line-height: 26px;
+  pointer-events: auto;
+}
+
+/* Portrait phone: the notice shares the existing bottom rail with Leave (and
+   Undo/Redo in a Practice room) instead of taking height from the board. */
+.table .railNotice {
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  min-height: 38px;
+  overflow: hidden;
+}
+
+.table .railNotice > * {
+  flex: 1 1 0;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+/* Practice offline status: a compact floating pill, never in the flow. */
+.fixedNotice {
+  position: fixed;
+  top: calc(var(--space-1) + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 54;
+  display: flex;
+  justify-content: center;
+  max-width: calc(100vw - 2 * var(--space-3));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.table .fixedNotice > * {
+  width: auto;
+  max-width: 100%;
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+/* Minimized Respond pill (#992): floats under the notice line without changing
+   the flow of the board. */
+.reopenLayer {
+  position: fixed;
+  top: calc(52px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  width: min(100vw - 16px, 440px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.reopenLayer > * {
+  max-width: 100%;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .reopenLayer {
+    top: 28px;
+  }
+}

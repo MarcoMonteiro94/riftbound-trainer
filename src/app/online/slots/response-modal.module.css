@@ -1,6 +1,6 @@
 /* #992 Respond dialog (Option A of #989): centered response surface + reopen
-   pill in the board flow. Tokens from tokens.css only; dark and light share
-   the same roles. */
+   pill floating over the board without shifting it (#1029). Tokens from
+   tokens.css only; dark and light share the same roles. */
 
 .layer {
   position: fixed;

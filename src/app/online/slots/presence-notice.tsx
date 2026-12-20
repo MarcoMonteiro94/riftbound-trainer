@@ -26,6 +26,7 @@ export function PresenceNotice({ room, seat, connection }: PresenceNoticeProps) 
   if (opponent === undefined) return null;
   const active = room.status === "playing" || room.status === "lobby";
   if (!active || opponent.connected) return null;
+  const text = `${opponent.name} disconnected. Waiting for them to reconnect…`;
   return (
     <p
       className={styles.banner}
@@ -33,8 +34,9 @@ export function PresenceNotice({ room, seat, connection }: PresenceNoticeProps) 
       data-testid="presence-notice"
       data-state="opponent-disconnected"
       data-seat={opponentSeat}
+      title={text}
     >
-      {opponent.name} disconnected. Waiting for them to reconnect…
+      {text}
     </p>
   );
 }

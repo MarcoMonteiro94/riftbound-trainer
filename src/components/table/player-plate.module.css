@@ -145,3 +145,13 @@
     transition: none;
   }
 }
+
+/* Landscape online (#1029): your plate sits at the bottom of the chain column,
+   so its clock pill (centred on the bottom edge) would clip past the viewport.
+   Lift the plate just enough to keep the timer whole; translate does not change
+   the layout flow. */
+@media (max-height: 500px) and (min-width: 640px) {
+  [data-testid="player-plate-you"]:has(.clock) {
+    translate: 0 -10px;
+  }
+}
