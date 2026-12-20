@@ -67,6 +67,39 @@ describe("Cosmetics screen (#1019)", () => {
     expect(document.body.textContent).toContain("enabled manually");
   });
 
+  it("keeps Get Premium + Back to profile in one action row and Try again out of it (#1038)", () => {
+    render({ account: "free", altArtDecks: [] });
+    const actions = document.querySelector('[data-testid="cosmetics-notice-actions"]');
+    expect(actions).not.toBeNull();
+    const getPremium = actions!.querySelector('[data-testid="cosmetics-get-premium"]');
+    const back = actions!.querySelector('[data-testid="cosmetics-back-to-profile"]');
+    expect(getPremium?.tagName).toBe("BUTTON");
+    expect(getPremium?.getAttribute("aria-describedby")).toBe("premium-note");
+    expect(document.getElementById("premium-note")).not.toBeNull();
+    expect(back?.getAttribute("href")).toBe("/login");
+    expect(back?.textContent).toBe("Back to profile");
+    expect(actions!.children).toHaveLength(2);
+
+    act(() => (getPremium as HTMLElement).click());
+    const retry = buttonExact("premium-try-again");
+    expect(retry.className).toContain("noticeRetry");
+    expect(retry.closest('[data-testid="cosmetics-notice-actions"]')).toBeNull();
+    expect(document.querySelector('[data-testid="premium-info"]')?.getAttribute("role")).toBe(
+      "status",
+    );
+  });
+
+  it("keeps guest Sign in + Back to profile in the same action row (#1038)", () => {
+    render({ account: "guest", displayName: null, email: null, altArtDecks: [] });
+    const actions = document.querySelector('[data-testid="cosmetics-notice-actions"]')!;
+    expect(actions.querySelector('[data-testid="cosmetics-sign-in"]')?.getAttribute("href")).toBe(
+      "/login?next=/cosmetics",
+    );
+    expect(
+      actions.querySelector('[data-testid="cosmetics-back-to-profile"]')?.getAttribute("href"),
+    ).toBe("/login");
+  });
+
   it("premium shows the summary, On the table preview and alt art count", () => {
     render();
     expect(document.body.textContent).toContain("Your table");
