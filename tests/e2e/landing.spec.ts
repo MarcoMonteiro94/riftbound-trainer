@@ -77,14 +77,14 @@ test("hero shows the headline and the two CTAs navigate", async ({ page }) => {
   const hero = page.getByTestId("landing-hero");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Study every card.");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Riftbound Trainer");
-  const play = hero.getByRole("link", { name: "Play now" });
+  const play = hero.getByRole("link", { name: "Play online" });
   const browse = hero.getByRole("link", { name: "Browse cards" });
   await expect(play).toBeVisible();
   await expect(browse).toBeVisible();
-  await expect(play).toHaveAttribute("href", "/play");
+  await expect(play).toHaveAttribute("href", "/online");
   await expect(browse).toHaveAttribute("href", "/cards");
   await play.click();
-  await expect(page).toHaveURL(/\/play$/);
+  await expect(page).toHaveURL(/\/online$/);
   await page.goto("/");
   await browse.click();
   await expect(page).toHaveURL(/\/cards$/);
@@ -183,10 +183,13 @@ test("the spotlight is deterministic and the play tiles point to real modes", as
     landing(page).getByRole("heading", { name: "Don't just collect: play" }),
   ).toBeVisible();
   const tiles = landing(page).getByTestId("landing-play-tile");
-  await expect(tiles).toHaveCount(3);
-  await expect(tiles.nth(0)).toHaveAttribute("href", "/practice?vs=bot");
-  await expect(tiles.nth(1)).toHaveAttribute("href", "/decks/new");
-  await expect(tiles.nth(2)).toHaveAttribute("href", "/practice?vs=hotseat");
+  await expect(tiles).toHaveCount(4);
+  await expect(tiles.nth(0)).toHaveAttribute("href", "/online");
+  await expect(tiles.nth(0)).toContainText("Online 1v1");
+  await expect(tiles.nth(0)).toContainText("Find a match");
+  await expect(tiles.nth(1)).toHaveAttribute("href", "/practice?vs=bot");
+  await expect(tiles.nth(2)).toHaveAttribute("href", "/decks/new");
+  await expect(tiles.nth(3)).toHaveAttribute("href", "/practice?vs=hotseat");
 
   await expect(landing(page).getByRole("link", { name: "Browse the library" })).toHaveAttribute(
     "href",

@@ -6,7 +6,6 @@ import {
   Info,
   Layers,
   LibraryBig,
-  Play,
   Search,
   Users,
 } from "lucide-react";
@@ -100,8 +99,8 @@ export default function HomePage() {
           </h1>
           <p className={styles.lead} data-testid="landing-lead">
             Riftbound Trainer is a free, fan-made simulator for the Riftbound TCG. Search all{" "}
-            {stats.cards} cards, build 40-card decks, and play full matches against the bot or a
-            friend — on desktop and phone.
+            {stats.cards} cards, build 40-card decks, and play 1v1 online or against the bot — on
+            desktop and phone.
           </p>
           <form className={styles.search} role="search" action="/cards" method="get">
             <label htmlFor="landing-search" className={styles.srOnly}>
@@ -129,9 +128,9 @@ export default function HomePage() {
             </button>
           </form>
           <div className={styles.heroCta}>
-            <Link href="/play" className="btn btn-primary" data-testid="landing-primary-cta">
-              <Play size={16} strokeWidth={1.9} aria-hidden="true" />
-              Play now
+            <Link href="/online" className="btn btn-primary" data-testid="landing-primary-cta">
+              <Users size={16} strokeWidth={1.9} aria-hidden="true" />
+              Play online
             </Link>
             <Link href="/cards" className="btn btn-secondary" data-testid="landing-secondary-cta">
               <LibraryBig size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -236,8 +235,8 @@ export default function HomePage() {
           <p className={styles.tip}>
             <Info className={styles.tipIcon} size={16} strokeWidth={1.8} aria-hidden="true" />
             <span>
-              <strong>No account needed to play.</strong> Pick a starter deck and the board walks
-              you through each phase.
+              <strong>No download needed to play online.</strong> Find a 1v1 match, or pick a
+              starter deck to practice against the bot.
             </span>
           </p>
         </div>
@@ -367,25 +366,23 @@ export default function HomePage() {
 
         <article className={`${styles.band} ${styles.bandLast}`}>
           <div className={styles.bandText}>
-            <p className="overline">03 — Play</p>
-            <h2 className={styles.bandTitle}>Practice, play the bot, or pass the phone.</h2>
+            <p className="overline">03 — Play online</p>
+            <h2 className={styles.bandTitle}>Find a match online, or practice solo.</h2>
             <p data-testid="landing-band-text">
-              A full rules engine with Chain, Showdown, Focus and a turn log that stays beside the
-              board. Undo a play, restart the same seed, or reveal both hands in hot-seat.
+              Play live 1v1 in the Match Finder: Casual or Ranked queue, private rooms and
+              spectating. Play vs Bot and hot-seat keep the full rules engine, undo and a live turn
+              log beside the board.
             </p>
-            <Link href="/play" className={styles.link}>
-              Choose a mode
-              <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
-            </Link>
-            <Link
-              href="/online"
-              className={styles.onlineTeaser}
-              data-testid="landing-online-teaser"
-            >
-              Online 1v1
-              <span className="chip chip-gold">Play online</span>
-              <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
-            </Link>
+            <div className={styles.bandActions}>
+              <Link href="/online" className={styles.link} data-testid="landing-online-teaser">
+                Play online
+                <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
+              </Link>
+              <Link href="/play" className={styles.link} data-testid="landing-modes-link">
+                Choose a mode
+                <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
           <div className={styles.bandViz} aria-hidden="true">
             <div className={`${styles.viz} ${styles.vizPlay}`}>
@@ -506,6 +503,21 @@ export default function HomePage() {
           </div>
         </div>
         <div className={styles.tiles}>
+          <Link
+            href="/online"
+            className={`${styles.tile} ${styles.tileFeatured}`}
+            data-testid="landing-play-tile"
+          >
+            <Users className={styles.tileIcon} size={20} strokeWidth={1.7} aria-hidden="true" />
+            <h3 className={styles.tileTitle}>Online 1v1</h3>
+            <p className={styles.tileText}>
+              Find a live opponent in the Match Finder, or open a private room and share the code.
+            </p>
+            <span className={styles.tileAction}>
+              Find a match
+              <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
+            </span>
+          </Link>
           <Link href="/practice?vs=bot" className={styles.tile} data-testid="landing-play-tile">
             <Bot className={styles.tileIcon} size={20} strokeWidth={1.7} aria-hidden="true" />
             <h3 className={styles.tileTitle}>Practice vs bot</h3>
@@ -550,17 +562,17 @@ export default function HomePage() {
             Ready for your first match?
           </h2>
           <p className={styles.ctaText}>
-            Pick a starter deck and take the board in under a minute. Free, no download, works on
-            phone.
+            Find a 1v1 match online in under a minute, or practice against the bot. Free, no
+            download, works on phone.
           </p>
         </div>
         <div className={styles.ctaActions}>
-          <Link href="/play" className="btn btn-outline">
-            <Play size={16} strokeWidth={1.9} aria-hidden="true" />
-            Play now
+          <Link href="/online" className="btn btn-outline">
+            <Users size={16} strokeWidth={1.9} aria-hidden="true" />
+            Play online
           </Link>
-          <Link href="/cards" className="btn btn-secondary">
-            Browse cards
+          <Link href="/practice?vs=bot" className="btn btn-secondary">
+            Practice vs bot
           </Link>
         </div>
       </section>

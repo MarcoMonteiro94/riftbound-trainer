@@ -49,7 +49,7 @@ export function GuidedTutorialBlock() {
       data-status={status}
     >
       <div className={styles.tutorialCopy}>
-        <p className={styles.overline}>Learn the basics</p>
+        <p className={styles.overline}>First steps · Guided</p>
         <h2 id="guided-tutorial-title" className={styles.tutorialTitle}>
           {copy.title}
         </h2>

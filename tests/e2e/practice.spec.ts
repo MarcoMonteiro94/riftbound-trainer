@@ -7,7 +7,10 @@ const table = (page: Page) => page.getByTestId("match-table");
 
 test("the home links to /practice", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /practice/i }).click();
+  await page
+    .getByRole("link", { name: /practice/i })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/practice/);
   await expect(table(page)).toBeVisible();
 });

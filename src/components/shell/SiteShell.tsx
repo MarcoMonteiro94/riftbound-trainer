@@ -51,7 +51,8 @@ const FOOTER_COLUMNS = [
   {
     title: "Play",
     links: [
-      { href: "/play", label: "Play a match" },
+      { href: "/online", label: "Play online" },
+      { href: "/play", label: "All play modes" },
       { href: "/practice?vs=bot", label: "Face the bot" },
       { href: "/practice?vs=hotseat", label: "Hot-seat" },
     ],
@@ -108,10 +109,20 @@ function Sidebar({
   return (
     <aside className={styles.sidebar} aria-label="Workspace" data-testid="site-sidebar">
       <Brand />
-      <Link href="/decks/new" className={`btn btn-outline ${styles.sideCta}`}>
-        <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
-        Build a deck
-      </Link>
+      <div className={styles.sideActions}>
+        <Link
+          href="/online"
+          className={`btn btn-outline ${styles.sideCta}`}
+          data-testid="shell-play-online"
+        >
+          <Play aria-hidden="true" size={16} strokeWidth={2.2} />
+          Play online
+        </Link>
+        <Link href="/decks/new" className={`btn btn-secondary ${styles.sideCta}`}>
+          <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
+          Build a deck
+        </Link>
+      </div>
       <nav aria-label="Main" className={styles.sideNav}>
         <p className={styles.sideLabel}>Workspace</p>
         {NAV_ITEMS.map((item) => {
