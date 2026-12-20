@@ -1,0 +1,23 @@
+- main:
+  - button "Leave match": Leave
+  - text: Waiting for Bia Turn 3 · Chain 1 You 0 0 Bia
+  - group "Bia": Bia Responding 1:42
+  - text: Base
+  - heading "Void Gate" [level=2]
+  - text: "Contested · Focus: You"
+  - img "Void Gate"
+  - heading "Baron Pit" [level=2]
+  - text: Uncontrolled
+  - img "Baron Pit"
+  - group "You": You Waiting 1:58
+  - text: Base
+  - paragraph: Chain 1 · Waiting for Bia
+  - list "Cards in your hand":
+    - listitem "Defy"
+    - listitem "Flash"
+    - listitem "Tibbers"
+    - listitem "Pouty Poro"
+    - listitem "Traveling Merchant"
+  - navigation "Board rail":
+    - button "Log"
+    - button "Leave"

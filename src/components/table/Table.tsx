@@ -1,10 +1,14 @@
-import type { ReactNode } from "react";
+"use client";
+
+import type { CSSProperties, ReactNode } from "react";
 import type { TableView } from "@/lib/sim/client";
 import type { Seat } from "@/lib/sim/engine";
 import { Battlefield } from "./Battlefield";
 import { PlayerArea } from "./PlayerArea";
 import { PlayerPlate } from "./PlayerPlate";
 import { ScoreTrack } from "./ScoreTrack";
+import { boardTextScaleFactor } from "./board-text-scale";
+import { useBoardTextScale } from "./use-board-text-scale";
 import styles from "./table.module.css";
 
 /** The whole table as one seat sees it, read-only. */
@@ -28,13 +32,22 @@ export function Table({
   readonly taskYou?: string;
   readonly taskOpponent?: string;
 }) {
+  // #990: the board text size is a per-browser preference; the spectator board
+  // reads the same stored value without showing controls.
+  const textScale = useBoardTextScale();
   const activeFor = (seat: Seat): boolean =>
     activeSeat === undefined ? table.turnPlayer === seat : activeSeat === seat;
   const activeOpponent = activeFor(table.opponent.seat);
   const activeYou = activeFor(table.you.seat);
   return (
     <div className={styles.board}>
-      <div className={styles.table} data-testid="table" data-viewer={table.viewer} lang="en">
+      <div
+        className={styles.table}
+        data-testid="table"
+        data-viewer={table.viewer}
+        lang="en"
+        style={{ "--board-text-scale": boardTextScaleFactor(textScale) } as CSSProperties}
+      >
         <PlayerArea
           player={table.opponent}
           spectator={spectator}

@@ -84,6 +84,7 @@ import {
   SEEN_TIPS_EVENT,
 } from "@/lib/sim/client/onboarding-store";
 import { OnboardingTip } from "@/components/table/help/OnboardingTip";
+import { BoardTextSizeControl } from "@/components/table/BoardTextSizeControl";
 import { HelpDrawer } from "@/components/table/help/HelpDrawer";
 import { HelpOverlay } from "@/components/table/help/HelpOverlay";
 import {
@@ -752,6 +753,7 @@ export function MatchTable({
                               Close setup
                             </button>
                           </div>
+                          <BoardTextSizeControl />
                           <div
                             className={styles.setupBody}
                             data-panel-section={onlineMode ? "online" : "practice"}

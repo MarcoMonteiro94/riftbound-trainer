@@ -1,0 +1,16 @@
+- dialog "Gust":
+  - paragraph: Respond to Bia's spell
+  - heading "Gust" [level=2]
+  - paragraph: Chaos · Spell · 1 Energy · Bia has the Chain
+  - timer "Time left 0:18": 0:18
+  - button "View the board without passing": View board
+  - img "Gust"
+  - paragraph: Chaos · Spell · 1 Energy
+  - paragraph: "[Reaction] Return a unit at a battlefield with 3 Might or less to its owner's hand."
+  - paragraph: You can respond with
+  - group "Legal responses":
+    - button "Defy Payable" [pressed]
+    - button "Flash Payable"
+  - button "Respond with Defy"
+  - button "Pass — let Gust resolve"
+  - text: Gust resolves without a response.
