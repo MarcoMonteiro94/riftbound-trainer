@@ -130,6 +130,23 @@ describe("online persistence schema and repository", () => {
     expect(rows.map((r) => r.table_name)).toEqual(["online_matches", "online_rooms"]);
   });
 
+  it("enables RLS with no policies on online_rooms and online_matches", async () => {
+    const flags = await sql<{ relname: string; relrowsecurity: boolean }[]>`
+      select relname, relrowsecurity from pg_class
+      where relname in ('online_rooms', 'online_matches')
+      order by relname
+    `;
+    expect(flags).toEqual([
+      { relname: "online_matches", relrowsecurity: true },
+      { relname: "online_rooms", relrowsecurity: true },
+    ]);
+    const policies = await sql<{ count: number }[]>`
+      select count(*)::int as count from pg_policies
+      where tablename in ('online_rooms', 'online_matches')
+    `;
+    expect(policies[0]?.count).toBe(0);
+  });
+
   it("round-trips RoomRecord, updates fields and rejects duplicate codes", async () => {
     const code = nextCode();
     const created = await createRoom(db, newRoomInput(code), {
