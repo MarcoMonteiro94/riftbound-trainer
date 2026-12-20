@@ -10,9 +10,9 @@ describe("Fly.io deploy target (issue #1001)", () => {
   const flyToml = read("fly.toml");
   const parsed = parseTomlSubset(flyToml);
 
-  it("uses the hardened Dockerfile.online with one small machine in gru", () => {
+  it("uses the hardened Dockerfile.online with one small machine in iad", () => {
     expect(parsed.values[""]?.app).toBeTruthy();
-    expect(parsed.values[""]?.primary_region).toBe("gru");
+    expect(parsed.values[""]?.primary_region).toBe("iad");
     expect(parsed.values.build?.dockerfile).toBe("Dockerfile.online");
     const vm = parsed.values.vm ?? parsed.arrays.vm?.[0];
     expect(vm?.size).toBe("shared-cpu-1x");

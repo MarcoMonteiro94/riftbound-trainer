@@ -15,7 +15,7 @@ Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
 | Peça                | Onde                                                                   | Papel                                                                                                         |
 | ------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | App web             | Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`)                            | Next em runtime serverless; domínio custom `https://riftbound.prizecard.app`; build padrão (sem standalone).  |
-| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `gru`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.    |
+| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `iad`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.    |
 | Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pelo direct/session 5432 (6543 não).   |
 | Cliente Postgres    | `src/lib/db/connection.ts`, `src/lib/db/index.ts`, `drizzle.config.ts` | Detecta pooler/SSL, `prepare:false`, pool 1 no serverless; migrations usam `DIRECT_DATABASE_URL`.             |
 | Proxy/allowlist     | `src/server/online/config.ts`, `security.ts`, `server.ts`              | Origin allowlist e IP real por `X-Forwarded-For` (Caddy) ou `Fly-Client-IP` (Fly, `ONLINE_CLIENT_IP_HEADER`). |
@@ -170,7 +170,7 @@ mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
 
    O `Dockerfile.online` empacota `src/server/online/main.ts` com esbuild num
    bundle non-root; o healthcheck usa `ONLINE_PORT`. O `fly.toml` fixa
-   `shared-cpu-1x`/512 MB em `gru`, `internal_port = 3011`, `force_https = true`,
+   `shared-cpu-1x`/512 MB em `iad`, `internal_port = 3011`, `force_https = true`,
    `min_machines_running = 1` e `auto_stop_machines = "off"` para WebSockets e
    timers continuarem vivos. O check HTTP da Fly bate em `/health`; `/readyz`
    é o readiness com `select 1` no banco.

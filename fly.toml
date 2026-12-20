@@ -2,7 +2,7 @@
 # Runbook em docs/DEPLOY.md (issue #1001). DATABASE_URL é secret
 # (`fly secrets set DATABASE_URL=...`), nunca fica neste arquivo.
 app = "riftbound-online"
-primary_region = "gru"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile.online"
