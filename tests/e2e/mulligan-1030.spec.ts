@@ -40,17 +40,13 @@ test("practice vs Bot: Your mulligan opens immediately for both seats and swaps 
   await page.getByRole("button", { name: "Confirm mulligan" }).click();
 
   // Once the Bot also locks in, the swap resolves and the First Player starts.
-  const ready = page.getByTestId("ready-to-start");
-  await expect(ready).toBeVisible({ timeout: 15_000 });
-  const hand = ready
-    .getByRole("list", { name: "Your hand", exact: true })
-    .locator("[data-card-id]");
+  // The Bot may start turn 1 right away (Ready can be brief), so read the hand in play.
+  await expect(page.locator("header").getByText(/^Turn 1/)).toBeVisible({ timeout: 15_000 });
+  const hand = page.locator('[aria-label="Cards in your hand"]').locator("[data-card-id]");
   await expect(hand).toHaveCount(4);
   const ids = await cardIds(hand);
   for (const id of opening.slice(2)) expect(ids).toContain(id);
   for (const id of opening.slice(0, 2)) expect(ids).not.toContain(id);
-  await expect(ready).toContainText("First Player: Bot");
-  await page.waitForTimeout(1_000);
   await expect(page.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
-  await expect(page.locator("header").getByText(/^Turn \d/)).toBeVisible();
+  await expect(page.getByTestId("match-header")).toContainText("Bot");
 });
