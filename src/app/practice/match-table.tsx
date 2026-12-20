@@ -73,6 +73,7 @@ import {
 import { OnboardingTip } from "@/components/table/help/OnboardingTip";
 import { HelpDrawer } from "@/components/table/help/HelpDrawer";
 import { HelpOverlay } from "@/components/table/help/HelpOverlay";
+import { BoardTextSizeControl } from "@/components/table/BoardTextSizeControl";
 import {
   OpponentNameProvider,
   possessive,
@@ -680,6 +681,7 @@ export function MatchTable({
                           Close setup
                         </button>
                       </div>
+                      <BoardTextSizeControl />
                       <div
                         className={styles.setupBody}
                         data-panel-section={onlineMode ? "online" : "practice"}

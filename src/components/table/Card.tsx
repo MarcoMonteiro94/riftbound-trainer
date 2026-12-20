@@ -260,7 +260,12 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
             ) : null}
             {card.buffs === 0 && (card.attachments?.length ?? 0) === 0 ? <span /> : null}
           </span>
-          <span className={`${styles.might} ${mightTone(card.might)}`}>{card.might.effective}</span>
+          <span
+            className={`${styles.might} ${mightTone(card.might)}`}
+            data-might={card.might.effective}
+          >
+            {card.might.effective}
+          </span>
         </span>
       ) : null}
       {card.exhausted && card.type !== "rune" ? (
@@ -269,7 +274,11 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
         <span className={styles.exhaustedCaption} data-exhausted-caption="" aria-hidden="true">
           <span className={styles.exhaustedName}>{card.name}</span>
           {card.might !== null ? (
-            <span className={`${styles.might} ${mightTone(card.might)}`} data-caption-might="">
+            <span
+              className={`${styles.might} ${mightTone(card.might)}`}
+              data-caption-might=""
+              data-might={card.might.effective}
+            >
               {card.might.effective}
             </span>
           ) : null}
