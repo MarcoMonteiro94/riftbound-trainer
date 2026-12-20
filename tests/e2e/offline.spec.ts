@@ -177,6 +177,19 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
     "garen",
   );
 
+  // Offline /play: the Online 1v1 card states the offline condition and its CTA lands on the
+  // honest offline state of /online; the solo modes stay available.
+  await expect(page.getByTestId("mode-online-offline")).toBeVisible();
+  await expect(page.getByTestId("mode-online-offline")).toHaveAttribute("role", "status");
+  await page.getByTestId("mode-online").getByRole("link", { name: "Play online" }).click();
+  await expect(page).toHaveURL(/\/online$/);
+  await settlePage(page);
+  await expect(page.getByTestId("online-offline-banner")).toBeVisible();
+  await expect(page.getByTestId("quick-match")).toBeDisabled();
+  await page.goto("/play", { waitUntil: "domcontentloaded" });
+  await waitVisibleSingle(page, "play-hub");
+  await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
+
   // Offline card library: initial shell renders, search falls back to the IndexedDB catalog.
   await page.goto("/cards");
   await settlePage(page);

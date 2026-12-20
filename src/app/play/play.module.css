@@ -1,5 +1,5 @@
 /* /play: "Choose your mode" hub. Roles from tokens.css only; one gold primary
-   on the screen (Play vs Bot), bordered pieces darken their border on hover. */
+   on the screen (Online 1v1), bordered pieces darken their border on hover. */
 
 .page {
   display: flex;
@@ -142,13 +142,13 @@
   background-color: var(--color-surface);
 }
 
-.modeBot {
+.modeOnline {
+  grid-column: 1 / -1;
   background-color: var(--color-primary-soft);
 }
 
-.modeOnline {
-  align-self: start;
-  background-color: var(--color-surface);
+.modeStarter {
+  grid-column: 1 / -1;
 }
 
 .modeIndex {
@@ -159,7 +159,7 @@
   letter-spacing: 0.04em;
 }
 
-.modeBot .modeIndex {
+.modeOnline .modeIndex {
   color: var(--color-primary);
 }
 
@@ -194,8 +194,15 @@
   line-height: var(--leading-small);
 }
 
-.modeOnline .modeDesc {
-  color: var(--color-text-muted);
+.offlineNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 .features {
@@ -358,6 +365,10 @@
   list-style: none;
 }
 
+.starterList > li {
+  min-width: 0;
+}
+
 .starterLink {
   display: flex;
   align-items: center;
@@ -413,7 +424,7 @@
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-lg);
-  background-color: var(--color-primary-soft);
+  background-color: var(--color-surface);
 }
 
 .tutorialCopy {
@@ -652,6 +663,25 @@
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
+}
+
+@media (min-width: 720px) {
+  .starterList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .modeOnline {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .modeOnline .modeMain {
+    flex: 1 1 480px;
+  }
 }
 
 @media (max-width: 899.98px) {

@@ -48,6 +48,7 @@ describe("PlayHub", () => {
   it("presents the modes, real starters and the three-step primer", () => {
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
     expect(container.querySelector("h1")?.textContent).toBe("Choose your mode");
+    expect(container.textContent).toContain("Play online 1v1 first");
     expect(container.textContent).toContain("Play vs Bot");
     expect(container.textContent).toContain("Practice · Hot-seat");
     expect(container.textContent).toContain("Annie – Dark Child");
@@ -60,6 +61,44 @@ describe("PlayHub", () => {
     const online = link("Play online");
     expect(online).toBeDefined();
     expect(online!.getAttribute("href")).toBe("/online");
+  });
+
+  it("puts Online 1v1 first with the primary CTA and keeps solo modes and tips after it", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    const order = [...container.querySelectorAll("[data-testid^='mode-']")].map((el) =>
+      el.getAttribute("data-testid"),
+    );
+    expect(order).toEqual(["mode-online", "mode-bot", "mode-hotseat", "mode-starters"]);
+    const online = container.querySelector('[data-testid="mode-online"]')!;
+    expect(online.querySelector("[aria-hidden='true']")?.textContent?.trim()).toBe("01");
+    const onlineCta = link("Play online")!;
+    expect(onlineCta.className).toMatch(/primary/);
+    const botCta = [...container.querySelectorAll<HTMLAnchorElement>("a")].find(
+      (candidate) => candidate.textContent === "Play vs Bot",
+    )!;
+    expect(botCta.className).not.toMatch(/primary/);
+    const tutorial = container.querySelector('[data-testid="tutorial-block"]')!;
+    const guided = container.querySelector('[data-testid="guided-tutorial"]')!;
+    expect(
+      online.compareDocumentPosition(tutorial) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(online.compareDocumentPosition(guided) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('[data-testid="mode-online-offline"]')).toBeNull();
+  });
+
+  it("explains the offline state on the Online 1v1 card while keeping solo modes available", () => {
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+    try {
+      act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+      const note = container.querySelector('[data-testid="mode-online-offline"]');
+      expect(note?.textContent).toContain("online play needs a connection");
+      expect(note?.getAttribute("role")).toBe("status");
+      expect(link("Play online")?.getAttribute("href")).toBe("/online");
+      expect(link("Play vs Bot")).toBeDefined();
+      expect(link("Start hot-seat practice")).toBeDefined();
+    } finally {
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    }
   });
 
   it("links the bot and hot-seat CTAs to the matching practice mode with the equipped deck", () => {

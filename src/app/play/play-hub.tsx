@@ -193,8 +193,8 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
           <p className={styles.overline}>Play</p>
           <h1>Choose your mode</h1>
           <p className={styles.sub}>
-            Pick how you want to train. Every mode runs on your equipped deck — swap it any time
-            from your saved decks.
+            Play online 1v1 first, or train offline against the bot and hot-seat. Every mode runs on
+            your equipped deck — swap it any time from your saved decks.
           </p>
           <p className={styles.stats}>
             <span className={styles.statNumber}>{starters.length}</span> starter decks ·{" "}
@@ -230,6 +230,172 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
 
       <MatchHistory />
 
+      <section aria-labelledby="modes-title" className={styles.modesSection}>
+        <h2 id="modes-title" className={styles.srOnly}>
+          Game modes
+        </h2>
+        <div className={styles.modes}>
+          <article
+            className={`${styles.mode} ${styles.modeOnline}`}
+            style={{ "--mode-accent": "var(--color-primary)" } as CSSProperties}
+            data-testid="mode-online"
+          >
+            <span className={styles.modeIndex} aria-hidden="true">
+              01
+            </span>
+            <div className={styles.modeMain}>
+              <div className={styles.modeTitle}>
+                <h3>Online 1v1</h3>
+                <span className={styles.chipGold}>Live 1v1</span>
+              </div>
+              <p className={styles.modeDesc}>
+                Play a live 1v1 over the internet: find a Casual opponent in the Match Finder, open
+                a private room, or spectate a friend&apos;s table. Ranked queues need an account.
+              </p>
+              <ul className={styles.features}>
+                <li>Casual matchmaking and Ranked queues</li>
+                <li>Private rooms with invite codes</li>
+                <li>Spectator view for friends</li>
+              </ul>
+              <div className={styles.tags}>
+                <span className={styles.chip}>No downloads</span>
+                <span className={styles.chip}>Casual · Ranked</span>
+                <span className={styles.chip}>Private rooms</span>
+              </div>
+              {!online && (
+                <p className={styles.offlineNote} role="status" data-testid="mode-online-offline">
+                  You&apos;re offline — online play needs a connection. Solo modes below still work.
+                </p>
+              )}
+            </div>
+            <div className={styles.modeCta}>
+              <Link href="/online" className={styles.primary}>
+                <Play aria-hidden="true" size={16} />
+                Play online
+              </Link>
+            </div>
+          </article>
+
+          <article className={`${styles.mode} ${styles.modeBot}`} data-testid="mode-bot">
+            <span className={styles.modeIndex} aria-hidden="true">
+              02
+            </span>
+            <div className={styles.modeMain}>
+              <div className={styles.modeTitle}>
+                <h3>Play vs Bot</h3>
+              </div>
+              <p className={styles.modeDesc}>
+                A full match against the bot with your equipped deck. Undo, a live turn log and
+                seeded restarts are built in.
+              </p>
+              <ul className={styles.features}>
+                <li>Full rules enforced by the engine</li>
+                <li>Undo, redo and same-seed restarts</li>
+                <li>Live turn log and card preview</li>
+              </ul>
+              <div className={styles.tags}>
+                <span className={styles.chip}>Solo</span>
+                <span className={styles.chip}>Full rules</span>
+                <span className={styles.chip}>Seed restarts</span>
+              </div>
+            </div>
+            <div className={styles.modeCta}>
+              <Link href={botHref} className={styles.outline}>
+                <Play aria-hidden="true" size={16} />
+                Play vs Bot
+              </Link>
+            </div>
+          </article>
+
+          <article
+            className={`${styles.mode} ${styles.modeHotseat}`}
+            style={{ "--mode-accent": "var(--color-domain-calm)" } as CSSProperties}
+            data-testid="mode-hotseat"
+          >
+            <span className={styles.modeIndex} aria-hidden="true">
+              03
+            </span>
+            <div className={styles.modeMain}>
+              <div className={styles.modeTitle}>
+                <h3>Practice · Hot-seat</h3>
+              </div>
+              <p className={styles.modeDesc}>
+                Play both sides on one device. Switch seats, reveal hands and step through a
+                position at your own pace.
+              </p>
+              <ul className={styles.features}>
+                <li>Play both sides locally on one screen</li>
+                <li>Undo, redo and rewind the turn log</li>
+                <li>Switch seats or reveal the opponent&apos;s hand</li>
+              </ul>
+              <div className={styles.tags}>
+                <span className={styles.chip}>2 players</span>
+                <span className={styles.chip}>Same device</span>
+                <span className={styles.chip}>Practice controls</span>
+              </div>
+            </div>
+            <div className={styles.modeCta}>
+              <Link
+                href={hotseatHref}
+                className={styles.outline}
+                aria-label="Start hot-seat practice"
+              >
+                <Users aria-hidden="true" size={16} />
+                Start practice
+              </Link>
+            </div>
+          </article>
+
+          <article
+            className={`${styles.mode} ${styles.modeStarter}`}
+            style={{ "--mode-accent": "var(--color-domain-order)" } as CSSProperties}
+            data-testid="mode-starters"
+          >
+            <span className={styles.modeIndex} aria-hidden="true">
+              04
+            </span>
+            <div className={styles.modeMain}>
+              <div className={styles.modeTitle}>
+                <h3>Starter decks</h3>
+              </div>
+              <p className={styles.modeDesc}>
+                Jump straight in with the two real starter decks: 40 main, 12 runes and 3
+                battlefields each.
+              </p>
+              <ul className={styles.starterList}>
+                {starters.map((deck) => (
+                  <li key={deck.id}>
+                    <Link
+                      href={hrefFor(deck.id)}
+                      className={styles.starterLink}
+                      aria-label={`Play ${deck.name}`}
+                    >
+                      <DeckCover artUrls={deck.artUrls} size="small" />
+                      <span className={styles.starterText}>
+                        <span className={styles.starterName}>{deck.name}</span>
+                        <span className={styles.starterMeta}>{domainList(deck.domains)}</span>
+                      </span>
+                      <ArrowRight aria-hidden="true" size={16} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.tags}>
+                <span className={styles.chip}>{starters.length} decks ready</span>
+                <span className={styles.chip}>Valid lists</span>
+                <span className={styles.chip}>Fury / Chaos · Body / Order</span>
+              </div>
+            </div>
+            <div className={styles.modeCta}>
+              <Link href="/decks" className={styles.outline}>
+                <LibraryBig aria-hidden="true" size={16} />
+                Browse decks
+              </Link>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <GuidedTutorialBlock />
 
       <section
@@ -238,7 +404,7 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
         data-testid="tutorial-block"
       >
         <div className={styles.tutorialCopy}>
-          <p className={styles.overline}>First match</p>
+          <p className={styles.overline}>First steps · First match</p>
           <h2 id="tutorial-title" className={styles.tutorialTitle}>
             {completedFirstMatch ? "Replay the first match" : "First match with tips"}
           </h2>
@@ -353,160 +519,6 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
             p2Label={opponent?.name}
             extraCardNames={localPackCards}
           />
-        </div>
-      </section>
-
-      <section aria-labelledby="modes-title" className={styles.modesSection}>
-        <h2 id="modes-title" className={styles.srOnly}>
-          Game modes
-        </h2>
-        <div className={styles.modes}>
-          <article
-            className={`${styles.mode} ${styles.modeBot}`}
-            style={{ "--mode-accent": "var(--color-primary)" } as CSSProperties}
-            data-testid="mode-bot"
-          >
-            <span className={styles.modeIndex} aria-hidden="true">
-              01
-            </span>
-            <div className={styles.modeMain}>
-              <div className={styles.modeTitle}>
-                <h3>Play vs Bot</h3>
-                <span className={styles.chipGold}>Recommended</span>
-              </div>
-              <p className={styles.modeDesc}>
-                A full match against the bot with your equipped deck. Undo, a live turn log and
-                seeded restarts are built in.
-              </p>
-              <ul className={styles.features}>
-                <li>Full rules enforced by the engine</li>
-                <li>Undo, redo and same-seed restarts</li>
-                <li>Live turn log and card preview</li>
-              </ul>
-              <div className={styles.tags}>
-                <span className={styles.chip}>Solo</span>
-                <span className={styles.chip}>Full rules</span>
-                <span className={styles.chip}>Seed restarts</span>
-              </div>
-            </div>
-            <div className={styles.modeCta}>
-              <Link href={botHref} className={styles.primary}>
-                <Play aria-hidden="true" size={16} />
-                Play vs Bot
-              </Link>
-            </div>
-          </article>
-
-          <article
-            className={`${styles.mode} ${styles.modeHotseat}`}
-            style={{ "--mode-accent": "var(--color-domain-calm)" } as CSSProperties}
-            data-testid="mode-hotseat"
-          >
-            <span className={styles.modeIndex} aria-hidden="true">
-              02
-            </span>
-            <div className={styles.modeMain}>
-              <div className={styles.modeTitle}>
-                <h3>Practice · Hot-seat</h3>
-              </div>
-              <p className={styles.modeDesc}>
-                Play both sides on one device. Switch seats, reveal hands and step through a
-                position at your own pace.
-              </p>
-              <ul className={styles.features}>
-                <li>Play both sides locally on one screen</li>
-                <li>Undo, redo and rewind the turn log</li>
-                <li>Switch seats or reveal the opponent&apos;s hand</li>
-              </ul>
-              <div className={styles.tags}>
-                <span className={styles.chip}>2 players</span>
-                <span className={styles.chip}>Same device</span>
-                <span className={styles.chip}>Practice controls</span>
-              </div>
-            </div>
-            <div className={styles.modeCta}>
-              <Link
-                href={hotseatHref}
-                className={styles.outline}
-                aria-label="Start hot-seat practice"
-              >
-                <Users aria-hidden="true" size={16} />
-                Start practice
-              </Link>
-            </div>
-          </article>
-
-          <article
-            className={`${styles.mode} ${styles.modeStarter}`}
-            style={{ "--mode-accent": "var(--color-domain-order)" } as CSSProperties}
-            data-testid="mode-starters"
-          >
-            <span className={styles.modeIndex} aria-hidden="true">
-              03
-            </span>
-            <div className={styles.modeMain}>
-              <div className={styles.modeTitle}>
-                <h3>Starter decks</h3>
-              </div>
-              <p className={styles.modeDesc}>
-                Jump straight in with the two real starter decks: 40 main, 12 runes and 3
-                battlefields each.
-              </p>
-              <ul className={styles.starterList}>
-                {starters.map((deck) => (
-                  <li key={deck.id}>
-                    <Link
-                      href={hrefFor(deck.id)}
-                      className={styles.starterLink}
-                      aria-label={`Play ${deck.name}`}
-                    >
-                      <DeckCover artUrls={deck.artUrls} size="small" />
-                      <span className={styles.starterText}>
-                        <span className={styles.starterName}>{deck.name}</span>
-                        <span className={styles.starterMeta}>{domainList(deck.domains)}</span>
-                      </span>
-                      <ArrowRight aria-hidden="true" size={16} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <div className={styles.tags}>
-                <span className={styles.chip}>{starters.length} decks ready</span>
-                <span className={styles.chip}>Valid lists</span>
-                <span className={styles.chip}>Fury / Chaos · Body / Order</span>
-              </div>
-            </div>
-            <div className={styles.modeCta}>
-              <Link href="/decks" className={styles.outline}>
-                <LibraryBig aria-hidden="true" size={16} />
-                Browse decks
-              </Link>
-            </div>
-          </article>
-
-          <article className={`${styles.mode} ${styles.modeOnline}`} data-testid="mode-online">
-            <span className={styles.modeIndex} aria-hidden="true">
-              04
-            </span>
-            <div className={styles.modeMain}>
-              <div className={styles.modeTitle}>
-                <h3>Online 1v1</h3>
-              </div>
-              <p className={styles.modeDesc}>
-                Challenge a friend over the internet. Create a private room or find an opponent with
-                Quick match.
-              </p>
-              <div className={styles.tags}>
-                <span className={styles.chipMuted}>No downloads</span>
-              </div>
-            </div>
-            <div className={styles.modeCta}>
-              <Link href="/online" className={styles.outline}>
-                <Play aria-hidden="true" size={16} />
-                Play online
-              </Link>
-            </div>
-          </article>
         </div>
       </section>
 
