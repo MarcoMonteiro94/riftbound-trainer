@@ -34,6 +34,8 @@ export async function handleCreate(
   const token = rt.newToken();
   const tokenHash = hashToken(token);
   const name = message.name ?? "Player 1";
+  const accountId = connection.accountId;
+  const p1Seat = { name, tokenHash, ...(accountId === undefined ? {} : { accountId }) };
   let record: RoomRecord | null = null;
   for (let attempt = 0; attempt < 20 && record === null; attempt += 1) {
     const code = rt.newCode();
@@ -41,8 +43,9 @@ export async function handleCreate(
       record = await rt.store.createRoom({
         code,
         hostSeat: "p1",
-        seats: { p1: { name, tokenHash } },
+        seats: { p1: p1Seat },
         practice: message.practice === true,
+        mode: "casual",
       });
     } catch (error) {
       if (messageOf(error).includes("already exists")) continue;
@@ -58,7 +61,7 @@ export async function handleCreate(
 
   const room: ActiveRoom = {
     record,
-    seats: { p1: { name, tokenHash } },
+    seats: { p1: p1Seat },
     conns: {},
     ready: {},
     resolvedDecks: deck === undefined ? {} : { p1: deck },
@@ -150,11 +153,13 @@ export async function handleJoinOrResume(
   const token = rt.newToken();
   const tokenHash = hashToken(token);
   const name = message.name ?? "Player 2";
+  const accountId = connection.accountId;
+  const p2Seat = { name, tokenHash, ...(accountId === undefined ? {} : { accountId }) };
   const nextRecord: RoomRecord = {
     ...room.record,
     seats: {
       ...room.record.seats,
-      p2: { name, tokenHash },
+      p2: p2Seat,
     },
   };
   try {
@@ -164,7 +169,7 @@ export async function handleJoinOrResume(
     rt.sendError(connection, "storage_error", "The room could not be updated");
     return;
   }
-  room.seats = { ...room.seats, p2: { name, tokenHash } };
+  room.seats = { ...room.seats, p2: p2Seat };
   room.record = nextRecord;
   if (deck !== undefined) {
     room.resolvedDecks.p2 = deck;
@@ -208,6 +213,32 @@ async function resumeSeat(
       old.close(4001, "replaced");
     } catch {
       // already closed
+    }
+  }
+  const existingSeat = room.seats[seat];
+  if (
+    existingSeat !== undefined &&
+    existingSeat.accountId === undefined &&
+    connection.accountId !== undefined
+  ) {
+    const updatedSeat = { ...existingSeat, accountId: connection.accountId };
+    const recordSeat = room.record.seats[seat];
+    const nextRecord: RoomRecord = {
+      ...room.record,
+      seats: {
+        ...room.record.seats,
+        [seat]:
+          recordSeat === undefined
+            ? updatedSeat
+            : { ...recordSeat, accountId: connection.accountId },
+      },
+    };
+    try {
+      await rt.store.updateRoom(nextRecord);
+      room.record = nextRecord;
+      room.seats = { ...room.seats, [seat]: updatedSeat };
+    } catch (error) {
+      rt.onError(error);
     }
   }
   rt.bindClient(connection, room, seat);

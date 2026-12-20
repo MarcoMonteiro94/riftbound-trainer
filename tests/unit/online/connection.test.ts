@@ -67,6 +67,7 @@ function snapshot(seq: number, matchId = "m1"): MatchSnapshot {
     },
     rematch: { status: "idle", votes: [] },
     practice: false,
+    mode: "casual",
     history: { canUndo: false, canRedo: false, position: 0, total: 0 },
   };
 }
@@ -82,6 +83,7 @@ function roomView(code = "ABCD2345") {
     spectatorCount: 0,
     canSpectate: false,
     practice: false,
+    mode: "casual" as const,
   };
 }
 

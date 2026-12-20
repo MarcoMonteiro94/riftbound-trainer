@@ -5,6 +5,7 @@
 
 import type { DeckIssue } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
+import type { AccessTokenVerifier } from "./identity";
 import type {
   GetSavedDeck,
   MatchSession,
@@ -18,6 +19,8 @@ import type {
 /** One connected client socket as the manager sees it. */
 export interface RoomConnection {
   readonly id: string;
+  /** Conta verificada no handshake (#1003/#1008); ausente para guest. */
+  accountId?: string;
   send(message: ServerMessage): void;
   close(code?: number, reason?: string): void;
 }
@@ -46,6 +49,8 @@ export interface RoomManagerOptions {
   readonly abandonedRoomTtlMs?: number;
   /** Saved-deck lookup; absent when no database is configured. */
   readonly getSavedDeck?: GetSavedDeck;
+  /** Verifica o access token opcional do handshake (#1003/#1008); ausente = sem contas. */
+  readonly verifyAccessToken?: AccessTokenVerifier;
   /** Action deadline per connected seat in ms (used by the I6a extension). */
   readonly actionTimeoutMs?: number;
   /** Disconnect grace in ms before the absent seat concedes (I6b extension). */
@@ -57,6 +62,8 @@ export interface RoomManagerOptions {
 export interface SeatRuntime {
   readonly name: string;
   readonly tokenHash: string;
+  /** Conta verificada associada ao assento (runtime; persistida em ranked). */
+  readonly accountId?: string;
 }
 
 export type RoomStatus = "lobby" | "playing" | "finished" | "closed";

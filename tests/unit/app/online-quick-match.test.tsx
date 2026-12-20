@@ -14,9 +14,13 @@ const pushMock = vi.fn();
 vi.mock("@/app/play/deck-catalog", () => ({
   loadDeckCatalog: () => loadDeckCatalogMock(),
 }));
-vi.mock("@/lib/sim/client/online/extensions/queue", () => ({
-  connectQuickMatch: (options: unknown) => connectQuickMatchMock(options),
-}));
+vi.mock("@/lib/sim/client/online/extensions/queue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/sim/client/online/extensions/queue")>();
+  return {
+    ...actual,
+    connectQuickMatch: (options: unknown) => connectQuickMatchMock(options),
+  };
+});
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: vi.fn(), refresh: vi.fn() }),
 }));

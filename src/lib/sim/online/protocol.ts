@@ -29,11 +29,17 @@ export const MAX_MESSAGE_BYTES = 64 * 1024;
 /** Server→client frame limit: welcome/resume/matchStart/state carry big snapshots. */
 export const MAX_SERVER_MESSAGE_BYTES = 1024 * 1024;
 export const MAX_NAME_LENGTH = 24;
+export const MAX_AUTH_TOKEN_LENGTH = 4096;
+
+/** Matchmaking modes (F8): casual is the backwards-compatible default. */
+export const MATCH_MODES = ["casual", "ranked"] as const;
+export type MatchMode = (typeof MATCH_MODES)[number];
 
 export const TRANSPORT_ERROR_CODES = [
   "invalid_message",
   "unsupported_version",
   "unauthorized",
+  "account_required",
   "room_not_found",
   "room_full",
   "not_ready",
@@ -80,6 +86,16 @@ export interface MatchClocks {
   readonly disconnectDeadlineAt: Partial<Record<Seat, number>>;
 }
 
+/** The player's own Ranked profile for one UTC-month season (never another account's). */
+export interface RankedProfileView {
+  readonly season: string;
+  readonly rating: number;
+  readonly peakRating: number;
+  readonly games: number;
+  readonly wins: number;
+  readonly losses: number;
+}
+
 export interface PresenceView {
   readonly seats: Record<Seat, { readonly connected: boolean; readonly name: string }>;
   readonly spectators: number;
@@ -111,6 +127,7 @@ export interface MatchSnapshot {
   readonly rematch: RematchView;
   readonly practice: boolean;
   readonly history: HistoryView;
+  readonly mode: MatchMode;
 }
 
 export interface RoomView {
@@ -124,6 +141,7 @@ export interface RoomView {
   readonly spectatorCount: number;
   readonly canSpectate: boolean;
   readonly practice: boolean;
+  readonly mode: MatchMode;
 }
 
 export interface SeatView {
@@ -146,6 +164,8 @@ export type ClientMessage =
       readonly seed?: number;
       /** Practice room: both seats can Undo/Redo moves (default false). */
       readonly practice?: boolean;
+      /** Supabase Auth access token optional (#1003), verified server-side. */
+      readonly authToken?: string;
     }
   | {
       readonly type: "deck";
@@ -180,6 +200,10 @@ export type ClientMessage =
       readonly action: "join" | "cancel";
       readonly deck?: DeckChoice;
       readonly name?: string;
+      /** Casual when omitted (old clients keep the Quick match flow). */
+      readonly mode?: MatchMode;
+      /** Supabase Auth access token optional (#1003), verified server-side. */
+      readonly authToken?: string;
     }
   | { readonly type: "ping"; readonly v: typeof PROTOCOL_VERSION; readonly nonce: number };
 
@@ -242,6 +266,11 @@ export type ServerMessage =
       readonly type: "queue";
       readonly v: typeof PROTOCOL_VERSION;
       readonly state: "waiting" | "matched" | "cancelled";
+      readonly mode: MatchMode;
+      /** 1-based position among waiting tickets of the same mode, on waiting only. */
+      readonly position?: number;
+      /** The player's own Ranked profile when authenticated (never an opponent's). */
+      readonly rating?: RankedProfileView;
       readonly roomCode?: string;
       readonly seat?: Seat;
       readonly token?: string;
@@ -321,6 +350,17 @@ const historyViewSchema = z.strictObject({
   total: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });
 const deckCardNameSchema = z.string().min(1).max(120);
+const authTokenSchema = z.string().min(1).max(MAX_AUTH_TOKEN_LENGTH);
+const matchModeSchema = z.enum(MATCH_MODES);
+const seasonSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Season must be YYYY-MM");
+const rankedProfileViewSchema = z.strictObject({
+  season: seasonSchema,
+  rating: z.number().int().min(0).max(1_000_000),
+  peakRating: z.number().int().min(0).max(1_000_000),
+  games: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  wins: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  losses: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
 
 const deckListEntrySchema = z.strictObject({
   name: deckCardNameSchema,
@@ -432,6 +472,7 @@ export const roomViewSchema = z.strictObject({
   spectatorCount: z.number().int().min(0),
   canSpectate: z.boolean(),
   practice: z.boolean(),
+  mode: matchModeSchema.default("casual"),
 });
 
 export const matchSnapshotSchema = z.strictObject({
@@ -446,6 +487,7 @@ export const matchSnapshotSchema = z.strictObject({
   rematch: rematchViewSchema,
   practice: z.boolean(),
   history: historyViewSchema,
+  mode: matchModeSchema.default("casual"),
 });
 
 export const clientHelloMessageSchema = z.strictObject({
@@ -458,6 +500,7 @@ export const clientHelloMessageSchema = z.strictObject({
   deck: deckChoiceSchema.optional(),
   seed: seedSchema.optional(),
   practice: z.boolean().optional(),
+  authToken: authTokenSchema.optional(),
 });
 
 export const clientDeckMessageSchema = z.strictObject({
@@ -510,6 +553,8 @@ export const clientQueueMessageSchema = z.strictObject({
   action: z.enum(["join", "cancel"]),
   deck: deckChoiceSchema.optional(),
   name: nameSchema.optional(),
+  mode: matchModeSchema.optional(),
+  authToken: authTokenSchema.optional(),
 });
 
 export const clientPingMessageSchema = z.strictObject({
@@ -609,10 +654,15 @@ export const serverQueueMessageSchema = z.strictObject({
   type: z.literal("queue"),
   v: z.literal(PROTOCOL_VERSION),
   state: z.enum(["waiting", "matched", "cancelled"]),
+  mode: matchModeSchema.default("casual"),
+  position: z.number().int().min(1).max(1_000_000).optional(),
+  rating: rankedProfileViewSchema.optional(),
   roomCode: roomCodeSchema.optional(),
   seat: seatSchema.optional(),
   token: tokenSchema.optional(),
 });
+
+export { matchModeSchema, rankedProfileViewSchema, seasonSchema };
 
 export const pongMessageSchema = z.strictObject({
   type: z.literal("pong"),

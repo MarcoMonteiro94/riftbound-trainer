@@ -372,3 +372,26 @@ dentro dele.
   celular 390x844 e paisagem 844x390: modal, Respond com Flash, Pass, zoom,
   minimizar/Escape, spectador sem modal, reconnect, Undo/Redo, sem scroll e
   alvos ≥44px).
+
+## Casual/Ranked, Elo e temporada mensal (#1008)
+
+A fila foi estendida com `mode: "casual" | "ranked"` (ausente = casual,
+compatível com Quick match/clientes antigos). Casual aceita guest/conta e mantém
+FIFO sem rating; Ranked exige `accountId` verificado no servidor (access token
+Supabase via verifier injetável, ou HMAC local só no E2E com
+`ONLINE_TEST_AUTH_SECRET`), recusa sem conta com `account_required`/`unauthorized`,
+tem um ticket por conta e pareia por Elo com janela que cresce com a espera do
+ticket mais antigo (base 100 + 25/s, menor diferença, timer `nextPairAt`, sem
+starvation). O rating é aplicado uma vez por partida ranked finalizada
+(`ranked_matches.match_id` PK + advisory lock/`FOR UPDATE`), em temporada mensal
+UTC (`YYYY-MM`, reset 1200, temporadas anteriores preservadas); casual nunca
+altera rating. Persistência em `ranked_profiles`/`ranked_matches` com RLS ligada
+sem policies para terceiros, fallback `MemoryOnlineStore` e
+`PostgresOnlineStore`. Protocolo: `mode`, `position` (1-based em `waiting`),
+`rating` só do próprio jogador (view sem `accountId`), `mode` em `RoomView` e
+`MatchSnapshot`, código `account_required`; `GET /ranked/me?season=YYYY-MM` exige
+Bearer e devolve o próprio perfil (CORS pela allowlist do #995). O cliente ganhou
+`queueJoinMessage`, `fetchOwnRankedProfile` e `useRankedProfile`, e `/online?mode=ranked`
+seleciona o modo sem redesenhar o hub (#1005). Rate limit por conta em ações de
+fila e mensagens autenticadas complementa o por IP/conexão do #995. Detalhes,
+decisões de rating e limitações em [docs/ranked.md](./ranked.md).

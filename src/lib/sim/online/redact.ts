@@ -29,6 +29,7 @@ import {
 import type {
   HistoryView,
   MatchClocks,
+  MatchMode,
   MatchSnapshot,
   PresenceView,
   RematchView,
@@ -227,6 +228,7 @@ export interface MatchSnapshotInputs {
   readonly seq?: number;
   readonly practice?: boolean;
   readonly history?: HistoryView;
+  readonly mode?: MatchMode;
 }
 
 /** Builds one seat's `MatchSnapshot` from the server state and redacted pieces. */
@@ -244,6 +246,7 @@ export function buildMatchSnapshot(inputs: MatchSnapshotInputs): MatchSnapshot {
     rematch: inputs.rematch ?? idleRematch(),
     practice: inputs.practice ?? false,
     history: inputs.history ?? EMPTY_HISTORY_VIEW,
+    mode: inputs.mode ?? "casual",
   };
 }
 
@@ -276,6 +279,7 @@ export interface SpectatorSnapshotInputs {
   readonly seq?: number;
   readonly practice?: boolean;
   readonly history?: HistoryView;
+  readonly mode?: MatchMode;
 }
 
 /** Builds the read-only `MatchSnapshot` a spectator receives (`legal: []`, no `seen`). */
@@ -293,5 +297,6 @@ export function buildSpectatorSnapshot(inputs: SpectatorSnapshotInputs): MatchSn
     rematch: inputs.rematch ?? idleRematch(),
     practice: inputs.practice ?? false,
     history: inputs.history ?? EMPTY_HISTORY_VIEW,
+    mode: inputs.mode ?? "casual",
   };
 }

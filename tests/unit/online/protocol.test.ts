@@ -48,6 +48,7 @@ const SNAPSHOT: MatchSnapshot = {
   },
   rematch: { status: "idle", votes: [] },
   practice: false,
+  mode: "casual",
   history: { canUndo: false, canRedo: false, position: 0, total: 0 },
 };
 
@@ -69,6 +70,7 @@ const ROOM: RoomView = {
   spectatorCount: 0,
   canSpectate: true,
   practice: false,
+  mode: "casual",
 };
 
 const CLIENT_MESSAGES: readonly ClientMessage[] = [
@@ -156,6 +158,7 @@ const SERVER_MESSAGES: readonly ServerMessage[] = [
     type: "queue",
     v: 1,
     state: "matched",
+    mode: "casual",
     roomCode: "ABCD2345",
     seat: "p2",
     token: "token-2",
@@ -438,6 +441,129 @@ describe("protocol v1", () => {
     }
     expect(parseClientMessage({ type: "hello", v: 1, action: "create", seed: 0xffffffff }).ok).toBe(
       true,
+    );
+  });
+});
+
+describe("protocol v1 Casual/Ranked additions (#1008)", () => {
+  const RANKED_PROFILE = {
+    season: "2026-12",
+    rating: 1216,
+    peakRating: 1216,
+    games: 1,
+    wins: 1,
+    losses: 0,
+  };
+
+  it("round-trips queue modes, own position/rating and auth tokens", () => {
+    const queueMessages: readonly ClientMessage[] = [
+      {
+        type: "queue",
+        v: 1,
+        action: "join",
+        name: "Ada",
+        deck: { kind: "starter", id: "annie" },
+        mode: "ranked",
+        authToken: "jwt",
+      },
+      { type: "queue", v: 1, action: "join", mode: "casual" },
+      { type: "hello", v: 1, action: "create", name: "Ada", authToken: "jwt" },
+    ];
+    for (const message of queueMessages) {
+      const parsed: ClientMessage = clientMessageSchema.parse(message);
+      expect(parsed).toEqual(message);
+      expect(parseClientMessage(JSON.stringify(message))).toEqual({ ok: true, message });
+    }
+    const serverQueueMessages: readonly ServerMessage[] = [
+      {
+        type: "queue",
+        v: 1,
+        state: "waiting",
+        mode: "ranked",
+        position: 2,
+        rating: RANKED_PROFILE,
+      },
+      { type: "queue", v: 1, state: "cancelled", mode: "casual" },
+      {
+        type: "queue",
+        v: 1,
+        state: "matched",
+        mode: "ranked",
+        roomCode: "ABCD2345",
+        seat: "p1",
+        token: "seat-token",
+      },
+    ];
+    for (const message of serverQueueMessages) {
+      expect(serverMessageSchema.parse(message)).toEqual(message);
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({ ok: true, message });
+    }
+  });
+
+  it("treats missing mode as casual for old clients and servers", () => {
+    const queue = parseClientMessage(
+      JSON.stringify({ type: "queue", v: 1, action: "join", name: "Ada" }),
+    );
+    expect(queue).toEqual({
+      ok: true,
+      message: { type: "queue", v: 1, action: "join", name: "Ada" },
+    });
+    const broadcast = parseServerMessage(
+      JSON.stringify({ type: "queue", v: 1, state: "matched", roomCode: "ABCD2345" }),
+    );
+    expect(broadcast.ok && broadcast.message.type === "queue" && broadcast.message.mode).toBe(
+      "casual",
+    );
+    const room = parseServerMessage(JSON.stringify({ type: "room", v: 1, room: ROOM }));
+    expect(room.ok && room.message.type === "room" && room.message.room.mode).toBe("casual");
+  });
+
+  it("rejects unknown modes, bad ratings/seasons/positions and oversized tokens", () => {
+    const malformedClient: readonly unknown[] = [
+      { type: "queue", v: 1, action: "join", mode: "pro" },
+      { type: "queue", v: 1, action: "join", authToken: "x".repeat(4097) },
+      { type: "hello", v: 1, action: "create", authToken: "x".repeat(4097) },
+    ];
+    for (const payload of malformedClient) {
+      expect(clientMessageSchema.safeParse(payload).success).toBe(false);
+    }
+    const malformedServer: readonly unknown[] = [
+      {
+        type: "queue",
+        v: 1,
+        state: "waiting",
+        mode: "ranked",
+        rating: { ...RANKED_PROFILE, season: "2026-13" },
+      },
+      {
+        type: "queue",
+        v: 1,
+        state: "waiting",
+        mode: "ranked",
+        rating: { ...RANKED_PROFILE, accountId: "acct-leak" },
+      },
+      { type: "queue", v: 1, state: "waiting", mode: "ranked", position: 0 },
+      { type: "queue", v: 1, state: "waiting", mode: "pro" },
+      { type: "room", v: 1, room: { ...ROOM, mode: "pro" } },
+    ];
+    for (const payload of malformedServer) {
+      expect(serverMessageSchema.safeParse(payload).success).toBe(false);
+    }
+  });
+
+  it("exposes account_required as a transport/rejection code", () => {
+    expect(transportErrorCodeSchema.safeParse("account_required").success).toBe(true);
+    expect(rejectionCodeSchema.safeParse("account_required").success).toBe(true);
+    const error = parseServerMessage(
+      JSON.stringify({
+        type: "error",
+        v: 1,
+        code: "account_required",
+        message: "Sign in to play Ranked",
+      }),
+    );
+    expect(error.ok && error.message.type === "error" && error.message.code).toBe(
+      "account_required",
     );
   });
 });

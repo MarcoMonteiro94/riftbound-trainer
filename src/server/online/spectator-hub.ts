@@ -248,6 +248,7 @@ export class SpectatorHub {
       presence: rt.presenceFor(room),
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
       practice: room.record.practice === true,
+      mode: room.record.mode,
     });
   }
 }

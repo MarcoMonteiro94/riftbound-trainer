@@ -12,6 +12,12 @@ import postgres from "postgres";
 import { postgresClientOptions } from "@/lib/db/connection";
 import { getDeck } from "@/lib/db/decks";
 import {
+  getRankedProfile as getRankedProfileRow,
+  listRankedLeaderboard as listRankedLeaderboardRows,
+  listRankedMatches as listRankedMatchesRows,
+  recordRankedMatch as recordRankedMatchRow,
+} from "@/lib/db/ranked";
+import {
   appendIntent,
   createMatch,
   createRoom,
@@ -35,6 +41,11 @@ import {
   type NewMatchRecord,
   type NewRoomRecord,
   type OnlineStore,
+  type RankedMatchFilter,
+  type RankedMatchInput,
+  type RankedMatchRecord,
+  type RankedMatchResult,
+  type RankedProfile,
   type RoomRecord,
 } from "@/lib/sim/online";
 
@@ -150,6 +161,24 @@ export class PostgresOnlineStore implements OnlineStore {
     return this.run("updateMatchStatus", () =>
       updateMatchStatus(this.db, matchId, status, result, this.now()),
     );
+  }
+
+  getRankedProfile(accountId: string, season: string): Promise<RankedProfile | null> {
+    return this.run("getRankedProfile", () => getRankedProfileRow(this.db, accountId, season));
+  }
+
+  recordRankedMatch(input: RankedMatchInput): Promise<RankedMatchResult> {
+    return this.run("recordRankedMatch", () => recordRankedMatchRow(this.db, input));
+  }
+
+  listRankedLeaderboard(season: string, limit?: number): Promise<RankedProfile[]> {
+    return this.run("listRankedLeaderboard", () =>
+      listRankedLeaderboardRows(this.db, season, limit),
+    );
+  }
+
+  listRankedMatches(filter?: RankedMatchFilter): Promise<RankedMatchRecord[]> {
+    return this.run("listRankedMatches", () => listRankedMatchesRows(this.db, filter));
   }
 
   sweep(now = this.now()): Promise<number> {

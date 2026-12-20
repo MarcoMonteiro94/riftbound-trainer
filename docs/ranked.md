@@ -1,0 +1,200 @@
+# Casual e Ranked: filas, Elo/MMR e temporada mensal (#1008)
+
+Contrato e decisões da Fase 8 (item 658). O hub novo (Match Finder, #1005) e as
+contas reais (#1003) consomem este backend; a fila existente de Quick match
+virou o modo **casual** compatível com clientes antigos.
+
+## Modos e compatibilidade
+
+- `MatchMode = "casual" | "ranked"` (`src/lib/sim/online/protocol.ts`).
+- Cliente antigo/Quick match: `queue join` sem `mode` é **casual**. O servidor
+  grava `mode: "casual"` em `RoomRecord`, `RoomView` e `MatchSnapshot`; salas
+  privadas e practice são sempre casuais.
+- **Casual**: aceita guest (token de assento atual) e conta autenticada; não
+  altera rating; pareamento FIFO de hoje; cancelar, sair/fechar socket, timeout
+  do ticket e reconexão do assento continuam iguais ao fluxo do Quick match;
+  `DeckChoice` (`starter`/`saved`/`list`) é validado como antes.
+- **Ranked**: exige conta verificada **no servidor** (`connection.accountId`,
+  obtido do access token; o cliente nunca envia `accountId`). Sem conta =>
+  `error { code: "account_required", message: "Sign in to play Ranked" }` sem
+  enfileirar. Token inválido/ausente com `authToken` enviado =>
+  `unauthorized` (`"Invalid account token"`); servidor sem verifier configurado
+  => `unauthorized` (`"Account sign-in is not configured on this server"`). A
+  fila/partida exige dois `accountId` distintos; nunca pareia a mesma conta
+  consigo. `accountId` é persistido em `online_rooms.seats` para sobreviver a
+  reconexão/restart e é usado no fechamento do resultado.
+- `queue cancel` devolve `cancelada` com o mesmo `mode`; fechar o socket remove
+  ticket/timer; o TTL do ticket continua `DEFAULT_TICKET_TTL_MS` (60 s).
+
+## Identidade e rate limits
+
+- `src/server/online/identity.ts`: `AccessTokenVerifier` injetável. Quando
+  `NEXT_PUBLIC_SUPABASE_URL`/`SUPABASE_URL` + chave pública estão configurados,
+  valida o token no GoTrue (`GET /auth/v1/user`, `apikey` + `Bearer`) sem logar
+  nem ecoar o token. Sem Supabase, `ONLINE_TEST_AUTH_SECRET` habilita tokens
+  HMAC locais (`signTestAccountToken`) **apenas para E2E hermético**; nunca
+  configure esse segredo em produção e nunca use credenciais reais no CI.
+- Rate limits do #995 continuam: por conexão, por IP em `create`/`join`/`queue`,
+  limites de conexões/salas. Além disso:
+  - `QueueService` limita ações de fila **por conta** (`SlidingWindowLimiter`),
+    então abrir conexões novas não reinicia o limite;
+  - o servidor limita mensagens **por conta** nas conexões autenticadas
+    (`accountRateLimit`, default igual ao `rateLimit`);
+  - uma conta tem no máximo um ticket de fila por vez (`not_allowed` em outra
+    conexão).
+- Nenhum frame leva `accountId`, `authToken` nem token de assento alheio; o
+  `rating` enviado é sempre o do próprio jogador (view pública sem `accountId`).
+
+## Pareamento
+
+- Casual: FIFO determinístico por ordem de entrada, sem aleatoriedade; nunca o
+  mesmo socket (e nunca a mesma conta, se ambos autenticados).
+- Ranked: Elo com janela expansível e determinística (`src/server/online/matchmaker.ts`):
+  - base `RANKED_BASE_WINDOW = 100` pontos;
+  - cresce `RANKED_WINDOW_GROWTH_PER_SECOND = 25` pontos por segundo de espera
+    do ticket mais antigo do par;
+  - entre todos os pares elegíveis do mesmo modo, escolhe o de menor diferença
+    de rating; empate desempata por ordem de entrada (determinístico);
+  - `nextPairAt()` calcula o próximo instante em que um par ranked passa a caber
+    na janela; o `QueueService` agenda um timer e reavalia sem depender de um
+    novo jogador entrar, evitando starvation. Se o par só ficaria elegível
+    depois do TTL, não agenda.
+- Posição: `position` (1-based, entre tickets ativos do mesmo modo) vai no
+  evento `queue waiting`. Não há estimativa de tempo inventada: o servidor não
+  envia número de espera estimado.
+
+## Elo/MMR e temporada
+
+Implementação pura em `src/lib/sim/online/ranked.ts`:
+
+- Rating inicial `BASE_RATING = 1200`, mínimo `MIN_RATING = 100`.
+- Média esperada Elo: `E = 1 / (1 + 10^((Rb - Ra) / 400))`.
+- K = 32 nas primeiras `PROVISIONAL_GAMES = 10` partidas **da temporada** e
+  K = 16 depois (`kFactorFor(games)`); cada jogador usa o próprio K.
+- Vitória vale `S = 1`, derrota `S = 0`; `rating' = max(100, round(rating + K * (S - E)))`
+  (`Math.round`). O engine não tem resultado de empate (`GameEndReason` é
+  `"concede" | "victory"` e o resultado tem `winner: Seat`); `ratingAfter` aceita
+  `score` em `[0, 1]` caso um empate exista no futuro.
+- **Temporada = mês UTC** (`seasonFor(now) => "YYYY-MM"`). Ao virar o mês, a
+  conta começa com uma linha nova de perfil em rating inicial 1200 (reset
+  claro, **sem carryover**); a linha da temporada anterior fica preservada em
+  `ranked_profiles`/`ranked_matches` para histórico e leaderboard. Não há
+  posicionamento nem bônus de temporada.
+- O resultado é aplicado server-side **uma única vez** por partida ranked
+  finalizada, na extensão `src/server/online/extensions/ranked.ts`
+  (`onMatchFinished`), cobrindo vitória/derrota, conceder, timeout que termine
+  e desconexão que concede. Salas casuais/privadas/practice nunca tocam o
+  rating. `ranked_matches.match_id` é chave primária e a transação usa advisory
+  lock pelo `match_id` + `FOR UPDATE` nos perfis, então reconexão,
+  double-finalize e finalizações concorrentes são idempotentes; um rematch cria
+  uma partida nova e conta como outra partida, sem duplicar a anterior.
+
+## Persistência e RLS
+
+Schema Drizzle em `src/lib/db/schema.ts`, repositório em `src/lib/db/ranked.ts`,
+migração em `supabase/migrations/` (`online_rooms.mode` + tabelas novas):
+
+- `ranked_profiles`: PK `(account_id, season)`, `rating`, `peak_rating`,
+  `games`, `wins`, `losses`, timestamps; checks de season `YYYY-MM`, rating
+  100..1000000, `peak_rating >= rating`, `games = wins + losses`; índice
+  `(season, rating)`.
+- `ranked_matches`: PK `match_id`, `season`, `account_p1`, `account_p2`,
+  `winner_seat`, `winner_account_id`, `reason`, ratings antes/depois dos dois
+  lados e `created_at`; checks de season, seat/vencedor coerentes, contas
+  diferentes, motivo e faixa de rating; índices por temporada/created_at e por
+  conta.
+- **RLS**: ligada nas duas tabelas, sem policies para `anon`/`authenticated`
+  (revoke condicional se os roles existirem) e grant só para `service_role`
+  quando presente. O servidor usa a conexão owner/service role; terceiros não
+  leem nem escrevem. A API pública de leaderboard não é exposta: o repositório
+  (`listRankedLeaderboard`, `listRankedMatches`) alimenta o uso server-side e o
+  futuro UI; só o próprio perfil sai por `GET /ranked/me`.
+- `MemoryOnlineStore` implementa o mesmo contrato (perfis por
+  `account_id+season`, partidas idempotentes por `match_id`, leaderboard e
+  histórico) para testes/fallback local. `PostgresOnlineStore` delega ao
+  repositório. `online_rooms.mode` (`casual`/`ranked`, default `casual`) e
+  `seats.accountId` opcional ficam no jsonb de assentos.
+
+## Protocolo e HTTP
+
+- Cliente `queue`: `mode?: "casual" | "ranked"` (ausente = casual) e
+  `authToken?: string` (1..4096; schema estrito). `hello` também aceita
+  `authToken?` para contas em salas privadas.
+- Servidor `queue`: ganhou `mode` (default `casual` no parse para compatibilidade),
+  `position?` (inteiro >= 1, só em `waiting`) e `rating?: RankedProfileView` (só
+  o próprio perfil, quando autenticado, em `waiting`). `RankedProfileView` =
+  `{ season, rating, peakRating, games, wins, losses }` (schema estrito; nunca
+  `accountId`).
+- `RoomView.mode` e `MatchSnapshot.mode` (`casual`/`ranked`) vão em `welcome`,
+  `room`, `matchStart`, `stateSync` e snapshots de espectador; o parse tolera
+  ausência como `casual`.
+- `TRANSPORT_ERROR_CODES` ganhou `account_required` (também em
+  `RejectionCode`/schemas de erro).
+- `GET /ranked/me?season=YYYY-MM` no servidor HTTP: exige
+  `Authorization: Bearer <accessToken>` (401 `unauthorized`/`not_configured`),
+  valida `season` (400 `invalid_request`) e devolve `RankedProfileView` do
+  próprio usuário (perfil fresco 1200 se ainda não jogou na temporada); sem
+  `season`, usa o mês UTC atual. `Cache-Control: no-store`; CORS reflete o
+  `Origin` permitido (allowlist do #995) e responde `OPTIONS` com
+  `Access-Control-Allow-Headers: authorization, content-type` para o hook no
+  navegador. Erro de banco vira 500 genérico, sem detalhe/token no corpo ou log.
+- Logs do servidor continuam estruturados e redigidos; o token nunca é logado.
+  `accountsConfigured: boolean` é logado no start, sem valor do segredo.
+
+## Contrato para o cliente / UI (#1005)
+
+- `src/lib/sim/client/online/extensions/queue.ts`: `queueJoinMessage({ name, deck,
+mode, authToken })` monta o `queue join` (omite `mode` no casual e
+  `authToken` vazio; `connectQuickMatch` e o cancelar continuam os mesmos).
+- `src/lib/sim/client/online/ranked-client.ts`: `fetchOwnRankedProfile({
+baseUrl, authToken, season?, fetchImpl?, signal? })` chama `GET /ranked/me`
+  com Bearer (nunca na URL), valida com `rankedProfileViewSchema` e devolve
+  `{ ok: true, profile }` ou `{ ok: false, code, message }` com códigos
+  `unauthorized | not_configured | invalid_request | server_error |
+invalid_response | network | aborted`.
+- `src/lib/sim/client/react/online-ranked.ts` (reexportado em
+  `react/online.ts`): `useRankedProfile({ baseUrl, authToken?, season?,
+fetchImpl? })` expõe `{ status: "guest" | "loading" | "ready" | "error",
+profile, error, code, refresh() }`; sem token fica `guest` e não busca.
+- Hub atual (sem redesenho; o Match Finder vem da #1005): `/online?mode=ranked`
+  seleciona o modo sem mudar o layout; `QuickMatchEntry` aceita `mode` e, para
+  E2E/harness, lê o token do override de runtime
+  `window.__RIFTBOUND_ONLINE_AUTH_TOKEN__` (`online-session.ts`), no mesmo padrão
+  do `__RIFTBOUND_ONLINE_WS_URL__`. `onlineHttpUrl()` deriva a origem HTTP do
+  servidor online para o hook. A integração real do token Supabase da #1003
+  deve alimentar `authToken` (não usar o override em produção).
+- Erros de UI: mostrar `message` do servidor (ex.: `"Sign in to play Ranked"`)
+  no alerta existente; `ok:false` do hook mostra `message`/código.
+
+## Testes
+
+- `tests/unit/online/ranked.test.ts`: Elo (esperado, K, piso, arredondamento,
+  peak), temporada UTC e view sem conta.
+- `tests/unit/online/matchmaker-modes.test.ts`: modos, `account_required`,
+  mesma conta, janela expansível, sem starvation, posição, determinismo.
+- `tests/unit/online/queue-modes.test.ts`: fila casual/ranked, rating aplicado
+  uma vez (concede, double-finalize, desconexão que concede), casual sem rating,
+  cancelar/timeout/close, rate limit por conta, sem leak de identidade/token.
+- `tests/unit/online/ranked-auth.test.ts`: verifiers Supabase (fetch fake) e
+  HMAC E2E, tokens em hello/queue, `GET /ranked/me`, CORS e rate limit de
+  mensagens por conta.
+- `tests/unit/client/online-ranked.test.ts` e
+  `tests/unit/client/online-ranked-hook.test.tsx`: builder, fetch/erros e hook.
+- `tests/unit/online/protocol.test.ts`: round-trip/validação dos campos novos.
+- `tests/db/ranked.test.ts`: persistência, idempotência concorrente, virada de
+  temporada, leaderboard, `PostgresOnlineStore`, RLS sem acesso de terceiros.
+- `tests/e2e/online/ranked-1008.spec.ts`: dois contextos reais cobrindo casual
+  guest (cancelar, parear, setup, resultado), ranked guest rejeitado, ranked com
+  contas de teste (parear, setup, reconnect, conceder, rating atualizado lido no
+  `/ranked/me`, frames sem leak de token/conta) e cancelar ranked.
+
+## Limitações conhecidas
+
+- Sem UI Match Finder (#1005) e sem login real (#1003) nesta entrega; o hub
+  atual só ganhou `?mode=ranked` e o token do harness.
+- Sem endpoint público de leaderboard (fica no repositório/servidor).
+- Sem estimativa de tempo de fila (não inventamos números).
+- Sem bloqueio de repetição imediata de oponente, sem placement/carryover e sem
+  suporte a empate no engine atual.
+- O segredo `ONLINE_TEST_AUTH_SECRET` existe só para E2E hermético; produção usa
+  o verifier Supabase.

@@ -8,6 +8,7 @@
  */
 
 import { loadOnlineConfig } from "./config";
+import { createOnlineAccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary } from "./log";
 import { startOnlineServer } from "./server";
 import { createPostgresSavedDeckLookup, selectOnlineStore } from "./postgres-store";
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
       : undefined;
   const pingStore = store.ping?.bind(store);
   const readyCheck = pingStore === undefined ? undefined : () => pingStore();
+  const verifyAccessToken = createOnlineAccessTokenVerifier();
   const server = await startOnlineServer({
     port: config.port,
     host: config.host,
@@ -47,6 +49,7 @@ async function main(): Promise<void> {
     ...(config.allowedOrigins === undefined ? {} : { allowedOrigins: config.allowedOrigins }),
     ...(readyCheck === undefined ? {} : { readyCheck }),
     ...(savedDecks === undefined ? {} : { getSavedDeck: savedDecks.getSavedDeck }),
+    ...(verifyAccessToken === undefined ? {} : { verifyAccessToken }),
     actionTimeoutMs: config.actionTimeoutMs,
     disconnectGraceMs: config.disconnectGraceMs,
   });
@@ -57,6 +60,7 @@ async function main(): Promise<void> {
     wsUrl: server.wsUrl,
     store: selection.kind,
     readyCheck: readyCheck !== undefined,
+    accountsConfigured: verifyAccessToken !== undefined,
     allowedOrigins: config.allowedOrigins?.length ?? null,
     maxConnections: config.maxConnections,
     maxConnectionsPerIp: config.maxConnectionsPerIp,

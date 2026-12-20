@@ -13,6 +13,7 @@ import {
   writeOnlineName,
   writeOnlineSession,
 } from "./online-session";
+import type { MatchMode } from "@/lib/sim/online";
 import { QuickMatchEntry } from "./slots/quick-match-entry";
 import { WatchEntry } from "./slots/watch-entry";
 import styles from "./online.module.css";
@@ -24,6 +25,8 @@ export interface OnlineHubProps {
   readonly noticeParam?: string;
   /** Starters and legal saved decks offered to Quick match (default Annie). */
   readonly decks?: readonly OnlineDeckOption[];
+  /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
+  readonly modeParam?: string;
 }
 
 function parseSeed(raw: string | undefined): { readonly seed?: number; readonly error?: string } {
@@ -41,7 +44,7 @@ function parseSeed(raw: string | undefined): { readonly seed?: number; readonly 
 
 const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
 
-export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
+export function OnlineHub({ seedParam, noticeParam, decks, modeParam }: OnlineHubProps) {
   const router = useRouter();
   const online = useIsOnline();
   const [name, setName] = useState("");
@@ -52,6 +55,7 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
   const [busy, setBusy] = useState<"create" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
+  const hubMode: MatchMode = modeParam === "ranked" ? "ranked" : "casual";
   const parsedSeed = parseSeed(seedText);
   const seedError = parsedSeed.error ?? null;
   const notice = noticeParam === "room-closed" ? ROOM_CLOSED_NOTICE : null;
@@ -283,7 +287,7 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
       </div>
 
       <section className={styles.coming} aria-label="More ways to play">
-        <QuickMatchEntry decks={decks} />
+        <QuickMatchEntry decks={decks} mode={hubMode} />
         <WatchEntry />
       </section>
     </main>

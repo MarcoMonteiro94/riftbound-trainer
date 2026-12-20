@@ -68,6 +68,7 @@ function room(practice: boolean): RoomView {
     spectatorCount: 0,
     canSpectate: false,
     practice,
+    mode: "casual",
   };
 }
 

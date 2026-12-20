@@ -9,6 +9,8 @@ import {
   PROTOCOL_VERSION,
   parseServerMessage,
   type ClientMessage,
+  type DeckChoice,
+  type MatchMode,
   type ServerMessage,
   type WebSocketFactory,
   type WebSocketLike,
@@ -22,6 +24,41 @@ export function createQueueExtension(): RemoteControllerExtension {
       return message.type === "queue";
     },
   };
+}
+
+export interface QueueJoinOptions {
+  readonly name?: string;
+  readonly deck?: DeckChoice;
+  /** Casual when omitted (keeps old Quick match clients byte-compatible). */
+  readonly mode?: MatchMode;
+  /** Access token for account-backed queues (ranked); omitted for guests. */
+  readonly authToken?: string;
+}
+
+/**
+ * Builds the `queue join` message for a mode. Casual is the default and omits
+ * `mode` so old servers/clients keep the same Quick match flow; an auth token
+ * is only included when present (never stored or logged here).
+ */
+export function queueJoinMessage(
+  options: QueueJoinOptions = {},
+): Extract<ClientMessage, { type: "queue" }> {
+  const mode = options.mode ?? "casual";
+  const token = options.authToken?.trim();
+  return {
+    type: "queue",
+    v: PROTOCOL_VERSION,
+    action: "join",
+    ...(mode === "casual" ? {} : { mode }),
+    ...(options.name === undefined ? {} : { name: options.name }),
+    ...(options.deck === undefined ? {} : { deck: options.deck }),
+    ...(token === undefined || token === "" ? {} : { authToken: token }),
+  };
+}
+
+/** Builds the `queue cancel` message for leaving a waiting queue. */
+export function queueCancelMessage(): Extract<ClientMessage, { type: "queue" }> {
+  return { type: "queue", v: PROTOCOL_VERSION, action: "cancel" };
 }
 
 export type QuickMatchConnectionStatus = "connecting" | "connected" | "closed";
@@ -114,13 +151,7 @@ export function connectQuickMatch(options: QuickMatchClientOptions): QuickMatchC
   const sendCancel = (): boolean => {
     if (disposed || status !== "connected" || socket.readyState !== OPEN) return false;
     try {
-      socket.send(
-        JSON.stringify({
-          type: "queue",
-          v: PROTOCOL_VERSION,
-          action: "cancel",
-        } satisfies ClientMessage),
-      );
+      socket.send(JSON.stringify(queueCancelMessage()));
       return true;
     } catch {
       return false;

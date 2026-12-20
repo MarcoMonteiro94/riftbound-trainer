@@ -12,3 +12,5 @@ export { useIntentRejection } from "./online-rejection";
 export { useMatchClocks } from "./online-clocks";
 export { usePresence } from "./online-presence";
 export { useRematch } from "./online-rematch";
+export { useRankedProfile } from "./online-ranked";
+export type { RankedProfileState, UseRankedProfileOptions } from "./online-ranked";
