@@ -382,6 +382,11 @@ export function MatchTable({
   // "Setup"; on desktop they stay at the top of the panel (#272).
   const [setupOpen, setSetupOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const setupOverlayRef = useRef<HTMLDivElement>(null);
+  const setupDialogRef = useRef<HTMLElement>(null);
+  const setupCloseRef = useRef<HTMLButtonElement>(null);
+  const setupOpener = useRef<HTMLElement | null>(null);
+  const setupWasOpen = useRef(false);
   const [selectedPreview, setSelectedPreview] = useState<PreviewCard | null>(null);
   if (finished && menuOpen) setMenuOpen(false);
   // #502: the result opens over the frozen final board and can fold away.
@@ -468,6 +473,121 @@ export function MatchTable({
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [menuOpen]);
+  // #1041: the Setup sheet is a modal overlay at the root of the table. While
+  // it is open every other area of the board is inert (the abandon
+  // confirmation stays live above it) and focus moves into the sheet; closing
+  // restores focus to the control that opened it, or to Menu when that control
+  // was folded away inside the header menu.
+  useEffect(() => {
+    if (!setupOpen) return;
+    const active = document.activeElement;
+    setupOpener.current =
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active !== document.documentElement
+        ? active
+        : null;
+    const overlay = setupOverlayRef.current;
+    const main = overlay?.closest<HTMLElement>('[data-testid="match-table"]') ?? null;
+    const changed: Array<{
+      readonly element: HTMLElement;
+      readonly ariaHidden: string | null;
+    }> = [];
+    if (main !== null && overlay !== null) {
+      for (const child of Array.from(main.children)) {
+        if (!(child instanceof HTMLElement) || child === overlay) continue;
+        if (child.getAttribute("data-testid") === "abandon-confirm") continue;
+        changed.push({
+          element: child,
+          ariaHidden: child.getAttribute("aria-hidden"),
+        });
+        // Own the inert state with a marker so the decision sheet (#275) and
+        // this modal never undo each other while both are closing/opening.
+        child.setAttribute("data-setup-inert", "true");
+        child.inert = true;
+        child.setAttribute("inert", "");
+        child.setAttribute("aria-hidden", "true");
+      }
+    }
+    setupCloseRef.current?.focus({ preventScroll: true });
+    return () => {
+      for (const { element, ariaHidden } of changed) {
+        element.removeAttribute("data-setup-inert");
+        if (ariaHidden === null) element.removeAttribute("aria-hidden");
+        else element.setAttribute("aria-hidden", ariaHidden);
+        if (element.getAttribute("data-decision-inert") === null) {
+          element.inert = false;
+          element.removeAttribute("inert");
+        }
+      }
+    };
+  }, [setupOpen]);
+  useEffect(() => {
+    if (setupOpen) {
+      setupWasOpen.current = true;
+      return;
+    }
+    if (!setupWasOpen.current) return;
+    setupWasOpen.current = false;
+    const opener = setupOpener.current;
+    setupOpener.current = null;
+    const visible = (element: HTMLElement | null): element is HTMLElement =>
+      element !== null &&
+      element.isConnected &&
+      (document.documentElement.clientWidth === 0 || element.getClientRects().length > 0);
+    let target: HTMLElement | null = visible(opener) ? opener : null;
+    if (target === null) {
+      const menu = document.querySelector<HTMLElement>('[data-testid="match-menu-toggle"]');
+      if (visible(menu)) target = menu;
+    }
+    if (target === null) {
+      const boardSetup = document.querySelector<HTMLElement>('[aria-label="Board setup"]');
+      if (visible(boardSetup)) target = boardSetup;
+    }
+    if (target === null) {
+      const headerSetup = document.querySelector<HTMLElement>('[data-testid="setup-toggle"]');
+      if (visible(headerSetup)) target = headerSetup;
+    }
+    if (target !== null) target.focus({ preventScroll: true });
+    else
+      setupOverlayRef.current
+        ?.closest<HTMLElement>('[data-testid="match-table"]')
+        ?.focus({ preventScroll: true });
+  }, [setupOpen]);
+  useEffect(() => {
+    if (!setupOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (leave !== null) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSetupOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = setupDialogRef.current;
+      if (dialog === null) return;
+      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (element) => element.tabIndex !== -1 && !element.closest("[inert]"),
+      );
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      const index = items.indexOf(active as HTMLElement);
+      if (index === -1) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [setupOpen, leave]);
 
   const seenTips = useSeenTips();
   const tips = tipContext(view);
@@ -547,6 +667,10 @@ export function MatchTable({
         {online.slots?.banners}
       </div>
     );
+  const toggleSetup = () => {
+    setMenuOpen(false);
+    setSetupOpen((open) => !open);
+  };
   const setupButton = (
     <button
       type="button"
@@ -555,7 +679,7 @@ export function MatchTable({
       aria-label="Setup"
       aria-expanded={setupOpen}
       aria-controls="practice-setup"
-      onClick={() => setSetupOpen((open) => !open)}
+      onClick={toggleSetup}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
         <path
@@ -725,6 +849,7 @@ export function MatchTable({
                       ) : (
                         <DecisionSection
                           seat={seat}
+                          setupOpen={setupOpen}
                           setupButton={modalDecision ? setupButton : null}
                         />
                       )}
@@ -806,67 +931,6 @@ export function MatchTable({
                         onResultMinimizedChange={setResultMinimized}
                       />
                     </div>
-                    {setupOpen ? (
-                      <div
-                        className={styles.drawerBackdrop}
-                        onMouseDown={(event) => {
-                          if (event.target === event.currentTarget) setSetupOpen(false);
-                        }}
-                      >
-                        <aside
-                          className={styles.drawer}
-                          id="practice-setup"
-                          role="dialog"
-                          aria-modal="true"
-                          aria-labelledby="practice-setup-title"
-                        >
-                          <div className={styles.drawerHead}>
-                            <h2 id="practice-setup-title" className={styles.panelTitle}>
-                              Setup
-                            </h2>
-                            <button
-                              type="button"
-                              className={styles.logClose}
-                              onClick={() => setSetupOpen(false)}
-                            >
-                              Close setup
-                            </button>
-                          </div>
-                          <BoardTextSizeControl />
-                          <div
-                            className={styles.setupBody}
-                            data-panel-section={onlineMode ? "online" : "practice"}
-                            data-testid="setup-section"
-                          >
-                            {onlineMode ? (
-                              online.lobbyPanel
-                            ) : (
-                              <PracticeControls
-                                seat={seat}
-                                vs={vs}
-                                onVsChange={guardedVsChange}
-                                level={botLevel}
-                                onLevelChange={
-                                  onLevelChange
-                                    ? (level) => {
-                                        setSetupOpen(false);
-                                        onLevelChange(level);
-                                      }
-                                    : undefined
-                                }
-                                onSeatChange={setSeat}
-                                prefs={prefs}
-                                onPrefsChange={setPrefs}
-                                seeded={seeded}
-                                onDecksChange={guardedDecksChange}
-                                onRestart={guardedRestart}
-                                onNewSeed={seeded ? guardedNewGame : undefined}
-                              />
-                            )}
-                          </div>
-                        </aside>
-                      </div>
-                    ) : null}
                   </div>
                 </PickProvider>
                 {/* Phones (#504): the bottom rail holds pills in groups, the turn's
@@ -935,7 +999,7 @@ export function MatchTable({
                     aria-label="Board setup"
                     aria-expanded={setupOpen}
                     aria-controls="practice-setup"
-                    onClick={() => setSetupOpen((open) => !open)}
+                    onClick={toggleSetup}
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
                       <path
@@ -970,6 +1034,75 @@ export function MatchTable({
                 ) : null}
                 {helpView === "glossary" ? (
                   <HelpDrawer onClose={closeHelp} onReplayTips={replay} />
+                ) : null}
+                {setupOpen ? (
+                  <div
+                    ref={setupOverlayRef}
+                    className={styles.drawerBackdrop}
+                    data-testid="setup-backdrop"
+                    onPointerDown={(event) => {
+                      if (event.target === event.currentTarget && leave === null) {
+                        setSetupOpen(false);
+                      }
+                    }}
+                  >
+                    <aside
+                      ref={setupDialogRef}
+                      className={styles.drawer}
+                      id="practice-setup"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="practice-setup-title"
+                    >
+                      <div className={styles.drawerHead}>
+                        <h2 id="practice-setup-title" className={styles.panelTitle}>
+                          Setup
+                        </h2>
+                        <button
+                          type="button"
+                          ref={setupCloseRef}
+                          className={styles.logClose}
+                          onClick={() => setSetupOpen(false)}
+                        >
+                          Close setup
+                        </button>
+                      </div>
+                      <div className={styles.drawerScroll}>
+                        <BoardTextSizeControl />
+                        <div
+                          className={styles.setupBody}
+                          data-panel-section={onlineMode ? "online" : "practice"}
+                          data-testid="setup-section"
+                        >
+                          {onlineMode ? (
+                            online.lobbyPanel
+                          ) : (
+                            <PracticeControls
+                              seat={seat}
+                              vs={vs}
+                              onVsChange={guardedVsChange}
+                              level={botLevel}
+                              onLevelChange={
+                                onLevelChange
+                                  ? (level) => {
+                                      setSetupOpen(false);
+                                      onLevelChange(level);
+                                    }
+                                  : undefined
+                              }
+                              onSeatChange={setSeat}
+                              prefs={prefs}
+                              onPrefsChange={setPrefs}
+                              seeded={seeded}
+                              onDecksChange={guardedDecksChange}
+                              onRestart={guardedRestart}
+                              onNewSeed={seeded ? guardedNewGame : undefined}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </aside>
+                  </div>
                 ) : null}
               </main>
             </HighlightContext.Provider>
@@ -1354,7 +1487,15 @@ function useMobileSheet(): boolean {
  * whose bottom padding (`data-decision`) leaves room to scroll every card,
  * the source on the chain included, above it.
  */
-function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: React.ReactNode }) {
+function DecisionSection({
+  seat,
+  setupOpen,
+  setupButton,
+}: {
+  seat: Seat;
+  setupOpen: boolean;
+  setupButton?: React.ReactNode;
+}) {
   const { defs } = useMatchController();
   const decision = usePendingDecision(seat);
   const pending = decision !== null;
@@ -1428,11 +1569,15 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   const desktopPreviousFocus = useRef<HTMLElement | null>(null);
   const desktopOpen = useRef(false);
   const desktopFocusId = useRef<string | null>(null);
+  const setupOpenRef = useRef(setupOpen);
+  useEffect(() => {
+    setupOpenRef.current = setupOpen;
+  }, [setupOpen]);
 
   // The modal sheet takes focus, keeps the rest of the table out of the tab
   // order (`inert`) and, when it resolves, gives focus back to where it was.
   useEffect(() => {
-    if (!modal) return;
+    if (!modal || setupOpen) return;
     const section = sectionRef.current;
     const main = section?.closest<HTMLElement>('[data-testid="match-table"]') ?? null;
     const active = document.activeElement;
@@ -1444,7 +1589,9 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
         ? active
         : null;
     const inerted: HTMLElement[] = [];
+    const marked: HTMLElement[] = [];
     const onKey = (event: KeyboardEvent) => {
+      if (setupOpenRef.current) return;
       if (event.key !== "Tab" || section === null) return;
       const items = [...section.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (element) => element.tabIndex !== -1 && !element.closest("[inert]"),
@@ -1477,6 +1624,8 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
         // even while a modal decision is open; the focus trap still keeps
         // keyboard focus inside the sheet.
         if (child.getAttribute("data-testid") === "setup-section") continue;
+        child.setAttribute("data-decision-inert", "true");
+        marked.push(child);
         if (child.hasAttribute("inert")) continue;
         child.inert = true;
         child.setAttribute("inert", "");
@@ -1486,19 +1635,23 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
     }
     return () => {
       document.removeEventListener("keydown", onKey);
+      for (const element of marked) element.removeAttribute("data-decision-inert");
       for (const element of inerted) {
-        element.inert = false;
-        element.removeAttribute("inert");
+        if (element.getAttribute("data-setup-inert") === null) {
+          element.inert = false;
+          element.removeAttribute("inert");
+        }
       }
       const target = previousFocus.current;
       previousFocus.current = null;
+      if (setupOpenRef.current) return;
       if (target !== null && target.isConnected && !target.hasAttribute("disabled")) {
         target.focus({ preventScroll: true });
       } else if (main !== null) {
         main.focus({ preventScroll: true });
       }
     };
-  }, [modal, tableStaysLive]);
+  }, [modal, tableStaysLive, setupOpen]);
 
   useEffect(() => {
     if (!modal) return;

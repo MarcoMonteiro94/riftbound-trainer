@@ -148,11 +148,18 @@ test("#990: the Display text size slider grows the board Might, persists and kee
   await expect(slider).toHaveValue("100");
   await expect(slider).toHaveAttribute("aria-valuetext", "100%");
   await expect(page.getByTestId("board-text-scale-value")).toHaveText("100%");
+  // #1041: while Setup is open the board is inert; close it to read the live change.
+  await page.getByRole("button", { name: "Close setup" }).click();
+  await expect(page.getByTestId("practice-setup")).toHaveCount(0);
   expect((await badgeMetrics(page)).fontSize).toBeCloseTo(10);
 
+  await openSetup(page);
+  const openedSlider = page.getByTestId("board-text-scale");
+  await expect(openedSlider).toHaveValue("100");
+  await openedSlider.focus();
   await page.keyboard.press("End");
-  await expect(slider).toHaveValue("160");
-  await expect(slider).toHaveAttribute("aria-valuetext", "160%");
+  await expect(openedSlider).toHaveValue("160");
+  await expect(openedSlider).toHaveAttribute("aria-valuetext", "160%");
   await expect(page.getByTestId("board-text-scale-value")).toHaveText("160%");
   expect(await page.evaluate(() => localStorage.getItem("riftbound.boardTextScale"))).toBe("160");
   await page.getByRole("button", { name: "Close setup" }).click();

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
-import { openSetup } from "./helpers";
+import { closeSetup, openSetup } from "./helpers";
 
 // #124: the practice mode plays the real starters (Annie × Garen) with their
 // catalog rules text (symbols as icons) and the Incinerate scenario with the
@@ -62,19 +62,20 @@ test("/practice?seed=1 deals the Annie and Garen starters in the hands", async (
   for (const name of p1) expect(annie.has(name)).toBe(true);
 
   // Keep both hands on the same seed in hot-seat and reveal Player 2's: Garen cards.
+  await page.getByRole("button", { name: "Keep hand" }).click();
   await openSetup(page);
   const controls = page.getByRole("region", { name: "Practice" });
-  await page.getByRole("button", { name: "Keep hand" }).click();
   await controls.getByRole("button", { name: "Hot-seat" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=1&setup=auto&vs=hotseat$/);
-  await openSetup(page);
   while (await page.getByRole("button", { name: "Keep hand" }).isVisible()) {
     await page.getByRole("button", { name: "Keep hand" }).click();
   }
   const start = page.getByRole("button", { name: "Start game" });
   if (await start.isVisible()) await start.click();
+  await openSetup(page);
   await controls.getByLabel("Reveal the opponent's hand and deck").check();
+  await closeSetup(page);
   const p2 = await cardNames(page.getByRole("list", { name: "Cards in the opponent's hand" }));
   expect(p2.length).toBeGreaterThan(0);
   for (const name of p2) expect(garen.has(name)).toBe(true);

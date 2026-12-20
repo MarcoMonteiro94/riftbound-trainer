@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
-import { openSetup, passSetup } from "./helpers";
+import { closeSetup, openSetup, passSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const unavailableCopy =
@@ -73,6 +73,7 @@ test("/decks/import can save a legal local draft and play it in practice", async
   await passSetup(page);
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(localId);
+  await closeSetup(page);
   const opening = page
     .getByRole("list", { name: "Opening hand" })
     .locator("button:not([data-view-card])");
@@ -110,6 +111,7 @@ test("pasted list → local draft → equipped on /play → bot match on Hard", 
     "aria-pressed",
     "true",
   );
+  await closeSetup(page);
   await expect(
     page.getByRole("list", { name: "Opening hand" }).locator("button:not([data-view-card])"),
   ).toHaveCount(4);

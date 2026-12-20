@@ -208,7 +208,7 @@ test("two votes start a rematch with a fresh seed while one vote only waits", as
   const panelA = pageA.getByTestId("online-room-panel");
   await expect(panelA).toBeVisible();
   await expect(panelA.getByTestId("online-rematch")).toHaveCount(0);
-  await pageA.getByTestId("setup-toggle").click();
+  await pageA.getByRole("button", { name: "Close setup" }).click();
   await expect.poll(() => seedShown(pageA)).toBe(SEED);
   await expect.poll(() => seedShown(pageB)).toBe(SEED);
   await expect.poll(() => matchStartsOf(framesA).length).toBe(1);

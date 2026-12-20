@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup, passSetup } from "./helpers";
+import { closeSetup, openSetup, passSetup } from "./helpers";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
@@ -104,8 +104,8 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await play.click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&p1=/);
   await passSetup(page);
-  await openSetup(page);
   await expect(page.getByTestId("match-source")).toContainText(name);
+  await openSetup(page);
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
   const p2 = page.getByLabel("Player 2 deck", { exact: true });
   await expect(p1).toHaveValue(savedId);
@@ -113,15 +113,17 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
     `${annie.legend} · ${annie.champion} · 40 cards`,
   );
   await expect(page.getByText(/without scripts? plays? without rules text/)).toHaveCount(0);
-  await expectAnnieOpeningHand(page);
   const practice = page.getByRole("region", { name: "Practice" });
   if (process.env.PRACTICE_SCREENSHOTS)
     await practice.screenshot({
       path: test.info().outputPath("practice-saved-deck.png"),
       scale: "css",
     });
+  await closeSetup(page);
+  await expectAnnieOpeningHand(page);
   await page.getByRole("button", { name: "Keep hand" }).click();
   await expect(page.getByRole("button", { name: "Keep hand" })).toHaveCount(0);
+  await openSetup(page);
   await practice.getByRole("button", { name: "Hot-seat" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/vs=hotseat/);
@@ -140,6 +142,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await page.reload();
   await openSetup(page);
   await expect(p2).toHaveValue(savedId);
+  await closeSetup(page);
   const mulligan = page.locator("[data-mulligan-seat]");
   if ((await mulligan.getAttribute("data-mulligan-seat")) === "p1")
     await page.getByRole("button", { name: "Keep hand" }).click();

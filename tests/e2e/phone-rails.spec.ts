@@ -152,9 +152,19 @@ for (const viewport of [
     );
     await page.getByRole("button", { name: "Board log" }).click();
     await page.getByRole("button", { name: "Board setup" }).click();
+    // #1041: Setup is a modal sheet; the icon column is inert behind it.
+    await expect(page.getByRole("dialog", { name: "Setup" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close setup" })).toBeVisible();
+    expect(
+      await page
+        .locator('[data-testid="board-icons"]')
+        .evaluate((element) => element.hasAttribute("inert")),
+    ).toBe(true);
+    await page.getByRole("button", { name: "Close setup" }).click();
+    await expect(page.getByRole("dialog", { name: "Setup" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Board setup" })).toHaveAttribute(
       "aria-expanded",
-      "true",
+      "false",
     );
   });
 }

@@ -22,9 +22,49 @@ export async function closeMenu(page: Page): Promise<void> {
   if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
 }
 
+/** Close the Setup sheet (#1041): it is a modal dialog with its own Close setup button. */
+export async function closeSetup(page: Page): Promise<void> {
+  const close = page.getByRole("button", { name: "Close setup" });
+  if (!(await close.isVisible().catch(() => false))) return;
+  await close.click();
+  await expect(page.locator("#practice-setup")).toHaveCount(0);
+}
+
 /** Phone: the practice controls collapse behind the Setup toggle (#272). */
 export async function openSetup(page: Page): Promise<void> {
   await page.getByTestId("match-table").waitFor({ state: "visible" });
+  if (
+    await page
+      .locator("#practice-setup")
+      .isVisible()
+      .catch(() => false)
+  )
+    return;
+  // Phones keep the Setup icon in the board column (also usable after the game
+  // result, where the header Menu closes itself); desktop uses the header button.
+  const boardSetup = page.getByRole("button", { name: "Board setup" });
+  const boardSetupCount = await boardSetup.count().catch(() => 0);
+  const boardSetupReady =
+    boardSetupCount > 0
+      ? await boardSetup
+          .first()
+          .evaluate((element) => {
+            if (element.closest("[inert]") !== null) return false;
+            const rect = element.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return false;
+            const top = document.elementFromPoint(
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2,
+            );
+            return top !== null && (top === element || element.contains(top));
+          })
+          .catch(() => false)
+      : false;
+  if (boardSetupReady) {
+    await boardSetup.first().click();
+    await expect(page.locator("#practice-setup")).toBeVisible();
+    return;
+  }
   let toggle = page.getByTestId("setup-toggle");
   const menu = page.getByTestId("match-menu-toggle");
   // A modal decision sheet carries its own Setup button and makes the header
@@ -43,13 +83,16 @@ export async function openSetup(page: Page): Promise<void> {
   toggle = page.getByTestId("setup-toggle");
   if (!(await toggle.isVisible().catch(() => false))) return;
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  else await closeMenu(page);
+  await expect(page.locator("#practice-setup")).toBeVisible();
 }
 
-/** Phone: toggle the Setup drawer from the header menu. */
+/** Phone: toggle the Setup sheet from the header menu (#1041: modal, closes with its button). */
 export async function toggleSetup(page: Page): Promise<void> {
-  await openMenu(page);
-  await page.getByTestId("setup-toggle").click();
+  if ((await page.locator("#practice-setup").count()) > 0) {
+    await closeSetup(page);
+    return;
+  }
+  await openSetup(page);
 }
 
 /** Phone: click a control inside the header menu; desktop clicks it directly. */

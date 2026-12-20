@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectChainEmpty, openSetup } from "./helpers";
+import { closeSetup, expectChainEmpty, openSetup } from "./helpers";
 
 // Decision scenarios (seed 7, p1 at the screen): a spell of the fixtures asks
 // its decision. "decision-yes-no": you may draw 1; "decision-choose-number":
@@ -119,6 +119,7 @@ test("the Opponent's decision: you wait and no other action is enabled", async (
   await openSetup(page);
   await controls(page).getByLabel("Switch to the player who acts").uncheck();
   await controls(page).getByRole("button", { name: "Player 1" }).click();
+  await closeSetup(page);
   await expect(page.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
   await expect(decision(page)).toContainText("Waiting for the Opponent to decide.");
   await expect(decision(page).getByRole("button")).toHaveCount(0);
@@ -131,7 +132,9 @@ test("the Opponent's decision: you wait and no other action is enabled", async (
   await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
 
   // At Player 2's seat it is answerable.
+  await openSetup(page);
   await controls(page).getByRole("button", { name: "Player 2" }).click();
+  await closeSetup(page);
   await decision(page).getByRole("button", { name: "No" }).click();
   await expect(decision(page)).toContainText("No decision pending.");
 });
