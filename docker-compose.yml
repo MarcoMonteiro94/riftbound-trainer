@@ -1,0 +1,157 @@
+# Deploy de produção do Riftbound Trainer (issue #995).
+# Runbook completo em docs/DEPLOY.md. Crie o `.env` a partir do `.env.example`
+# com DOMAIN, SITE_URL, NEXT_PUBLIC_ONLINE_WS_URL, ALLOWED_ORIGINS e
+# POSTGRES_PASSWORD (nenhum segredo é commitado).
+name: riftbound-trainer
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-riftbound}
+      POSTGRES_USER: ${POSTGRES_USER:-riftbound}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    logging: *default-logging
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    restart: "no"
+    command: ["pnpm", "db:migrate"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-riftbound}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-riftbound}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+  online:
+    build:
+      context: .
+      dockerfile: Dockerfile.online
+    restart: unless-stopped
+    environment:
+      ONLINE_HOST: 0.0.0.0
+      ONLINE_PORT: "3001"
+      ONLINE_STORE: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-riftbound}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-riftbound}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS=https://<DOMAIN> in .env}
+      MAX_CONNECTIONS: ${MAX_CONNECTIONS:-500}
+      MAX_CONNECTIONS_PER_IP: ${MAX_CONNECTIONS_PER_IP:-50}
+      MAX_ROOMS_PER_IP: ${MAX_ROOMS_PER_IP:-20}
+      ONLINE_RATE_LIMIT_MAX: ${ONLINE_RATE_LIMIT_MAX:-60}
+      ONLINE_RATE_LIMIT_WINDOW_MS: ${ONLINE_RATE_LIMIT_WINDOW_MS:-1000}
+      ONLINE_ACTION_RATE_LIMIT_MAX: ${ONLINE_ACTION_RATE_LIMIT_MAX:-60}
+      ONLINE_ACTION_RATE_LIMIT_WINDOW_MS: ${ONLINE_ACTION_RATE_LIMIT_WINDOW_MS:-10000}
+      ONLINE_HANDSHAKE_TIMEOUT_MS: ${ONLINE_HANDSHAKE_TIMEOUT_MS:-10000}
+      ONLINE_HEARTBEAT_INTERVAL_MS: ${ONLINE_HEARTBEAT_INTERVAL_MS:-30000}
+      ONLINE_HTTP_KEEP_ALIVE_TIMEOUT_MS: ${ONLINE_HTTP_KEEP_ALIVE_TIMEOUT_MS:-5000}
+      ONLINE_HTTP_HEADERS_TIMEOUT_MS: ${ONLINE_HTTP_HEADERS_TIMEOUT_MS:-15000}
+      ONLINE_HTTP_REQUEST_TIMEOUT_MS: ${ONLINE_HTTP_REQUEST_TIMEOUT_MS:-30000}
+      ONLINE_TRUST_PROXY: "1"
+      ONLINE_SHUTDOWN_TIMEOUT_MS: ${ONLINE_SHUTDOWN_TIMEOUT_MS:-10000}
+      ONLINE_ACTION_TIMEOUT_MS: ${ONLINE_ACTION_TIMEOUT_MS:-120000}
+      ONLINE_DISCONNECT_GRACE_MS: ${ONLINE_DISCONNECT_GRACE_MS:-90000}
+    expose:
+      - "3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/readyz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *default-logging
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        NEXT_PUBLIC_ONLINE_WS_URL: ${NEXT_PUBLIC_ONLINE_WS_URL:?set NEXT_PUBLIC_ONLINE_WS_URL=wss://<DOMAIN>/ws in .env}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      SITE_URL: ${SITE_URL:?set SITE_URL=https://<DOMAIN> in .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-riftbound}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-riftbound}
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      online:
+        condition: service_healthy
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      app:
+        condition: service_healthy
+      online:
+        condition: service_healthy
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

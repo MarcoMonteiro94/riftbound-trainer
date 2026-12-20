@@ -5,8 +5,11 @@
  * `bufferedAmount`, close `4001` ao substituir assento, rate limit simples e
  * `/health` para o fixture/E2E saber que o processo subiu.
  *
- * O transporte não conhece regras do jogo: valida o envelope Zod do protocolo
- * e passa a mensagem ao `RoomManager`.
+ * Hardening de exposição pública (#995): allowlist de Origin, limites globais e
+ * por IP de conexões/quartos, rate limit por IP em create/join/queue, timeouts
+ * HTTP/keepalive, `/readyz` com o banco, logs estruturados sem stack/token e
+ * erro interno genérico. O transporte não conhece regras do jogo: valida o
+ * envelope Zod do protocolo e passa a mensagem ao `RoomManager`.
  */
 
 import {
@@ -26,8 +29,11 @@ import {
   type TransportErrorCode,
 } from "@/lib/sim/online";
 import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
+import { DEFAULT_ONLINE_CONFIG, isOriginAllowed } from "./config";
+import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
 import { RoomManager, type RoomConnection } from "./rooms";
 import { ensureQueueService, type QueueService } from "./queue-service";
+import { SlidingWindowLimiter, resolveClientIp } from "./security";
 
 /** Headroom above `MAX_SERVER_MESSAGE_BYTES` so a long-match snapshot never trips backpressure. */
 export const DEFAULT_MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
@@ -36,6 +42,13 @@ export interface RateLimitOptions {
   /** Max messages accepted per connection inside `windowMs` (default 60). */
   readonly maxMessages?: number;
   /** Sliding window in ms (default 1000). */
+  readonly windowMs?: number;
+}
+
+export interface ActionRateLimitOptions {
+  /** Max create/join/queue actions per IP inside `windowMs` (default 60). */
+  readonly maxActions?: number;
+  /** Sliding window in ms (default 10 s). */
   readonly windowMs?: number;
 }
 
@@ -49,6 +62,23 @@ export interface OnlineServerOptions {
   readonly heartbeatIntervalMs?: number;
   readonly maxBufferedBytes?: number;
   readonly rateLimit?: RateLimitOptions;
+  readonly actionRateLimit?: ActionRateLimitOptions;
+  /** Normalized origins allowed on the upgrade; undefined allows any origin (dev default). */
+  readonly allowedOrigins?: readonly string[];
+  /** Global WebSocket connection cap (default 500). */
+  readonly maxConnections?: number;
+  /** WebSocket connections per client IP (default 200). */
+  readonly maxConnectionsPerIp?: number;
+  /** Active rooms a client IP may have created/joined (default 20). */
+  readonly maxRoomsPerIp?: number;
+  /** Trust the first `X-Forwarded-For` hop (set behind Caddy, never on a public socket). */
+  readonly trustProxy?: boolean;
+  readonly httpKeepAliveTimeoutMs?: number;
+  readonly httpHeadersTimeoutMs?: number;
+  readonly httpRequestTimeoutMs?: number;
+  /** Readiness probe for `/readyz` (rejects/false -> 503); absent means always ready. */
+  readonly readyCheck?: () => Promise<boolean | void>;
+  readonly logger?: OnlineLogger;
   readonly now?: () => number;
   /** Saved-deck lookup used by lobby `saved` choices. */
   readonly getSavedDeck?: GetSavedDeck;
@@ -124,12 +154,33 @@ function rawToString(data: unknown): string {
   return String(data);
 }
 
+function rejectUpgrade(
+  socket: { end(data: string): unknown },
+  statusCode: number,
+  statusText: string,
+): void {
+  try {
+    socket.end(
+      `HTTP/1.1 ${statusCode} ${statusText}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+    );
+  } catch {
+    // The peer may already have gone away.
+  }
+}
+
+function requestedOrigin(header: string | string[] | undefined): string | undefined {
+  if (header === undefined) return undefined;
+  return Array.isArray(header) ? header[0] : header;
+}
+
 /** Creates and starts an online server; port 0 asks the OS for an ephemeral port. */
 export async function startOnlineServer(
   options: OnlineServerOptions = {},
 ): Promise<RunningOnlineServer> {
+  const defaults = DEFAULT_ONLINE_CONFIG;
   const createdStore = options.store === undefined;
   const store = options.store ?? new MemoryOnlineStore();
+  const logger = options.logger ?? createStructuredLogger();
   const manager =
     options.manager ??
     new RoomManager({
@@ -142,22 +193,96 @@ export async function startOnlineServer(
       ...(options.disconnectGraceMs === undefined
         ? {}
         : { disconnectGraceMs: options.disconnectGraceMs }),
+      onError: (error) => logger.error("room_error", { error: errorSummary(error) }),
     });
   const queue = ensureQueueService(manager.runtime);
   const now = options.now ?? (() => Date.now());
   const maxPayload = options.maxPayload ?? MAX_MESSAGE_BYTES;
-  const handshakeTimeoutMs = options.handshakeTimeoutMs ?? 10_000;
-  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const handshakeTimeoutMs = options.handshakeTimeoutMs ?? defaults.handshakeTimeoutMs;
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? defaults.heartbeatIntervalMs;
   const maxBufferedBytes = options.maxBufferedBytes ?? DEFAULT_MAX_BUFFERED_BYTES;
-  const rateMax = options.rateLimit?.maxMessages ?? 60;
-  const rateWindow = options.rateLimit?.windowMs ?? 1000;
-  const host = options.host ?? "127.0.0.1";
+  const rateMax = options.rateLimit?.maxMessages ?? defaults.rateLimit.maxMessages;
+  const rateWindow = options.rateLimit?.windowMs ?? defaults.rateLimit.windowMs;
+  const actionMax = options.actionRateLimit?.maxActions ?? defaults.actionRateLimit.maxActions;
+  const actionWindow = options.actionRateLimit?.windowMs ?? defaults.actionRateLimit.windowMs;
+  const allowedOrigins = options.allowedOrigins;
+  const maxConnections = Math.max(1, options.maxConnections ?? defaults.maxConnections);
+  const maxConnectionsPerIp = Math.max(
+    1,
+    options.maxConnectionsPerIp ?? defaults.maxConnectionsPerIp,
+  );
+  const maxRoomsPerIp = Math.max(1, options.maxRoomsPerIp ?? defaults.maxRoomsPerIp);
+  const trustProxy = options.trustProxy ?? defaults.trustProxy;
+  const httpKeepAliveTimeoutMs = options.httpKeepAliveTimeoutMs ?? defaults.httpKeepAliveTimeoutMs;
+  const httpHeadersTimeoutMs = options.httpHeadersTimeoutMs ?? defaults.httpHeadersTimeoutMs;
+  const httpRequestTimeoutMs = options.httpRequestTimeoutMs ?? defaults.httpRequestTimeoutMs;
+  const readyCheck = options.readyCheck;
+  const host = options.host ?? defaults.host;
+
+  const actionLimiter = new SlidingWindowLimiter(actionMax, actionWindow);
+  let totalConnections = 0;
+  const connectionsByIp = new Map<string, number>();
+  const roomsByIp = new Map<string, Set<string>>();
+  const reservedRoomsByIp = new Map<string, number>();
+
+  const releaseRoomReservation = (ip: string): void => {
+    const count = reservedRoomsByIp.get(ip) ?? 0;
+    if (count <= 1) reservedRoomsByIp.delete(ip);
+    else reservedRoomsByIp.set(ip, count - 1);
+  };
+
+  const trackRoom = (ip: string, roomCode: string): void => {
+    let rooms = roomsByIp.get(ip);
+    if (rooms === undefined) {
+      rooms = new Set<string>();
+      roomsByIp.set(ip, rooms);
+    }
+    rooms.add(roomCode);
+  };
+
+  const pruneTrackedRooms = (ip: string): void => {
+    const rooms = roomsByIp.get(ip);
+    if (rooms === undefined) return;
+    for (const code of [...rooms]) {
+      if (!manager.runtime.roomsByCode.has(code)) rooms.delete(code);
+    }
+    if (rooms.size === 0) roomsByIp.delete(ip);
+  };
+
+  const activeRoomCount = (ip: string): number => {
+    pruneTrackedRooms(ip);
+    return (roomsByIp.get(ip)?.size ?? 0) + (reservedRoomsByIp.get(ip) ?? 0);
+  };
 
   const httpServer: HttpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
     if (req.method === "GET" && pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.method === "GET" && pathname === "/readyz") {
+      const respond = (ready: boolean): void => {
+        if (res.writableEnded || res.destroyed) return;
+        res.writeHead(ready ? 200 : 503, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        });
+        res.end(JSON.stringify({ ok: ready, ready }));
+      };
+      if (readyCheck === undefined) {
+        respond(true);
+        return;
+      }
+      void Promise.resolve()
+        .then(() => readyCheck())
+        .then(
+          (result) => respond(result !== false),
+          (error: unknown) => {
+            logger.error("readiness_failed", { error: errorSummary(error) });
+            respond(false);
+          },
+        );
       return;
     }
     if (req.method === "GET" && pathname === "/") {
@@ -168,11 +293,18 @@ export async function startOnlineServer(
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "not_found" }));
   });
+  httpServer.keepAliveTimeout = httpKeepAliveTimeoutMs;
+  httpServer.headersTimeout = httpHeadersTimeoutMs;
+  httpServer.requestTimeout = httpRequestTimeoutMs;
 
   const wss = new WebSocketServer({ noServer: true, maxPayload, clientTracking: true });
   const alive = new WeakMap<WebSocket, boolean>();
   let nextConnectionId = 1;
   let closed = false;
+
+  wss.on("error", (error) => {
+    logger.error("ws_server_error", { error: errorSummary(error) });
+  });
 
   httpServer.on("upgrade", (req, socket, head) => {
     if (closed) {
@@ -184,17 +316,58 @@ export async function startOnlineServer(
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit("connection", ws, req);
-    });
+    const ip = resolveClientIp(req, trustProxy);
+    const origin = requestedOrigin(req.headers.origin);
+    if (!isOriginAllowed(origin, allowedOrigins)) {
+      logger.warn("origin_rejected", { ip, origin: origin ?? null });
+      rejectUpgrade(socket, 403, "Forbidden");
+      return;
+    }
+    if (totalConnections >= maxConnections) {
+      logger.warn("connection_limit_rejected", { ip, limit: "global", max: maxConnections });
+      rejectUpgrade(socket, 503, "Service Unavailable");
+      return;
+    }
+    if ((connectionsByIp.get(ip) ?? 0) >= maxConnectionsPerIp) {
+      logger.warn("connection_limit_rejected", {
+        ip,
+        limit: "ip",
+        max: maxConnectionsPerIp,
+      });
+      rejectUpgrade(socket, 503, "Service Unavailable");
+      return;
+    }
+    try {
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit("connection", ws, req);
+      });
+    } catch (error) {
+      logger.error("ws_upgrade_failed", { error: errorSummary(error) });
+      socket.destroy();
+    }
   });
 
-  wss.on("connection", (ws: WebSocket) => {
+  wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
     const id = `conn-${nextConnectionId}`;
     nextConnectionId += 1;
+    const ip = resolveClientIp(req, trustProxy);
+    totalConnections += 1;
+    connectionsByIp.set(ip, (connectionsByIp.get(ip) ?? 0) + 1);
+    let pendingCreate = false;
+
     const connection: RoomConnection = {
       id,
       send(message: ServerMessage): void {
+        if (pendingCreate) {
+          if (message.type === "welcome") {
+            pendingCreate = false;
+            releaseRoomReservation(ip);
+          } else if (message.type === "error") {
+            pendingCreate = false;
+            releaseRoomReservation(ip);
+          }
+        }
+        if (message.type === "welcome") trackRoom(ip, message.roomCode);
         sendServerMessage(ws, message, maxBufferedBytes);
       },
       close(code?: number, reason?: string): void {
@@ -258,6 +431,53 @@ export async function startOnlineServer(
         );
         return;
       }
+
+      const isRateLimitedAction =
+        message.type === "queue" ||
+        (message.type === "hello" && (message.action === "create" || message.action === "join"));
+      if (isRateLimitedAction) {
+        const action =
+          message.type === "queue" ? `queue_${message.action}` : `hello_${message.action}`;
+        if (!actionLimiter.allow(ip, timestamp)) {
+          logger.warn("action_rate_limited", { ip, action });
+          sendError(ws, "rate_limited", "Too many room actions; slow down", maxBufferedBytes);
+          return;
+        }
+        if (
+          message.type === "hello" &&
+          message.action === "create" &&
+          !pendingCreate &&
+          manager.runtime.bindingOf(connection) === undefined
+        ) {
+          if (activeRoomCount(ip) >= maxRoomsPerIp) {
+            logger.warn("room_limit_rejected", { ip, max: maxRoomsPerIp });
+            sendError(
+              ws,
+              "rate_limited",
+              "Too many active rooms from this address; close one first",
+              maxBufferedBytes,
+            );
+            return;
+          }
+          pendingCreate = true;
+          reservedRoomsByIp.set(ip, (reservedRoomsByIp.get(ip) ?? 0) + 1);
+        } else if (message.type === "hello" && message.action === "join") {
+          pruneTrackedRooms(ip);
+          const alreadyTracked =
+            message.roomCode !== undefined && roomsByIp.get(ip)?.has(message.roomCode) === true;
+          if (!alreadyTracked && activeRoomCount(ip) >= maxRoomsPerIp) {
+            logger.warn("room_limit_rejected", { ip, max: maxRoomsPerIp, action: "join" });
+            sendError(
+              ws,
+              "rate_limited",
+              "Too many active rooms from this address; close one first",
+              maxBufferedBytes,
+            );
+            return;
+          }
+        }
+      }
+
       if (message.type === "hello") {
         helloed = true;
         if (handshakeTimer !== null) {
@@ -275,7 +495,10 @@ export async function startOnlineServer(
         sendError(ws, "unauthorized", "Expected a hello message first", maxBufferedBytes);
         return;
       }
-      void manager.handleMessage(connection, message);
+      void manager.handleMessage(connection, message).catch((error: unknown) => {
+        logger.error("room_handler_failed", { error: errorSummary(error) });
+        sendError(ws, "internal_error", "Something went wrong on the server", maxBufferedBytes);
+      });
     });
 
     ws.on("close", () => {
@@ -283,6 +506,14 @@ export async function startOnlineServer(
         clearTimeout(handshakeTimer);
         handshakeTimer = null;
       }
+      if (pendingCreate) {
+        pendingCreate = false;
+        releaseRoomReservation(ip);
+      }
+      totalConnections = Math.max(0, totalConnections - 1);
+      const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
+      if (remaining <= 0) connectionsByIp.delete(ip);
+      else connectionsByIp.set(ip, remaining);
       alive.delete(ws);
       void manager.handleDisconnect(connection);
     });
@@ -291,6 +522,9 @@ export async function startOnlineServer(
   const heartbeatTimer =
     heartbeatIntervalMs > 0
       ? setInterval(() => {
+          const timestamp = now();
+          actionLimiter.prune(timestamp);
+          for (const ip of [...roomsByIp.keys()]) pruneTrackedRooms(ip);
           for (const ws of wss.clients) {
             if (ws.readyState !== WebSocket.OPEN) continue;
             if (alive.get(ws) !== true) {
@@ -308,7 +542,7 @@ export async function startOnlineServer(
       : null;
   heartbeatTimer?.unref?.();
 
-  const port = options.port ?? 3001;
+  const port = options.port ?? defaults.port;
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => {
       httpServer.off("listening", onListening);
@@ -360,7 +594,22 @@ export async function startOnlineServer(
         timer.unref?.();
         wss.close(() => finish());
       });
-      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          httpServer.closeAllConnections();
+          finish();
+        }, 1000);
+        timer.unref?.();
+        httpServer.close(() => finish());
+        httpServer.closeIdleConnections();
+      });
       await manager.drain();
       if (createdStore) await store.close?.();
     },

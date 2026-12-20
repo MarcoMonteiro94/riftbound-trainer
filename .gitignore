@@ -26,3 +26,5 @@ npm-debug.log*
 pnpm-debug.log*
 .vercel
 .vitest/
+/dist/
+/backups/

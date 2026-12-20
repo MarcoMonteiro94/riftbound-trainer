@@ -34,6 +34,7 @@
     "bench:legal": "vitest bench --run tests/bench/legal-intents.bench.ts",
     "bench:combat": "vitest bench --run tests/bench/combat-large.bench.ts",
     "online:server": "tsx src/server/online/main.ts",
+    "online:build": "esbuild src/server/online/main.ts --bundle --platform=node --format=cjs --target=node22 --alias:@=./src --outfile=dist/online-server.cjs --log-level=warning",
     "test:e2e:online": "E2E_ONLINE=1 playwright test tests/e2e/online --project=online"
   },
   "dependencies": {
@@ -57,6 +58,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "^10.2.0",

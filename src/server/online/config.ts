@@ -1,0 +1,216 @@
+/**
+ * Configuração do servidor online para internet pública (issue #995): allowlist
+ * de Origin, limites de conexões/quartos por IP, rate limits, timeouts de
+ * socket/keepalive e shutdown. Os defaults preservam o comportamento local
+ * (dev, E2E, túnel) e podem ser endurecidos por ambiente no deploy.
+ */
+
+import { MAX_SERVER_MESSAGE_BYTES } from "@/lib/sim/online";
+import { DEFAULT_TIMEOUT_POLICY } from "@/lib/sim/online";
+
+export interface OnlineServerConfig {
+  readonly port: number;
+  readonly host: string;
+  /** Normalized origins allowed on the WebSocket upgrade; undefined allows any origin. */
+  readonly allowedOrigins: readonly string[] | undefined;
+  readonly maxConnections: number;
+  readonly maxConnectionsPerIp: number;
+  readonly maxRoomsPerIp: number;
+  readonly trustProxy: boolean;
+  readonly rateLimit: { readonly maxMessages: number; readonly windowMs: number };
+  readonly actionRateLimit: { readonly maxActions: number; readonly windowMs: number };
+  readonly handshakeTimeoutMs: number;
+  readonly heartbeatIntervalMs: number;
+  readonly maxBufferedBytes: number;
+  readonly httpKeepAliveTimeoutMs: number;
+  readonly httpHeadersTimeoutMs: number;
+  readonly httpRequestTimeoutMs: number;
+  readonly actionTimeoutMs: number;
+  readonly disconnectGraceMs: number;
+  readonly shutdownTimeoutMs: number;
+}
+
+export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
+  port: 3001,
+  host: "127.0.0.1",
+  allowedOrigins: undefined,
+  // 500 global sockets and 200 per IP keep the local load test (~51 sockets on
+  // loopback) green; production sets stricter values from .env/compose.
+  maxConnections: 500,
+  maxConnectionsPerIp: 200,
+  maxRoomsPerIp: 20,
+  trustProxy: false,
+  rateLimit: { maxMessages: 60, windowMs: 1000 },
+  actionRateLimit: { maxActions: 60, windowMs: 10_000 },
+  handshakeTimeoutMs: 10_000,
+  heartbeatIntervalMs: 30_000,
+  maxBufferedBytes: 2 * MAX_SERVER_MESSAGE_BYTES,
+  httpKeepAliveTimeoutMs: 5_000,
+  httpHeadersTimeoutMs: 15_000,
+  httpRequestTimeoutMs: 30_000,
+  actionTimeoutMs: DEFAULT_TIMEOUT_POLICY.actionTimeoutMs,
+  disconnectGraceMs: DEFAULT_TIMEOUT_POLICY.disconnectGraceMs,
+  shutdownTimeoutMs: 10_000,
+};
+
+/** Returns `scheme://host[:port]` normalized, or null when the input is not a bare origin. */
+export function normalizeOrigin(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  if (parsed.username !== "" || parsed.password !== "") return null;
+  if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "") return null;
+  if (parsed.origin === "null") return null;
+  return `${parsed.protocol}//${parsed.host}`;
+}
+
+/**
+ * Parses `ALLOWED_ORIGINS` (comma-separated). Empty or absent means no
+ * allowlist (local dev/E2E). An invalid entry fails fast instead of silently
+ * relaxing the allowlist.
+ */
+export function parseAllowedOrigins(raw: string | undefined): readonly string[] | undefined {
+  if (raw === undefined) return undefined;
+  const entries = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  if (entries.length === 0) return undefined;
+  const normalized: string[] = [];
+  for (const entry of entries) {
+    const origin = normalizeOrigin(entry);
+    if (origin === null) {
+      throw new Error(`ALLOWED_ORIGINS entry "${entry}" is not a valid origin`);
+    }
+    if (!normalized.includes(origin)) normalized.push(origin);
+  }
+  return normalized;
+}
+
+/**
+ * When an allowlist is configured (even an explicit empty list, though
+ * `parseAllowedOrigins` maps blank to undefined), every upgrade must present
+ * a listed Origin header. Missing Origin is rejected too: browsers always send
+ * it, and non-browser clients have no reason to bypass the allowlist.
+ */
+export function isOriginAllowed(
+  origin: string | undefined,
+  allowed: readonly string[] | undefined,
+): boolean {
+  if (allowed === undefined) return true;
+  if (origin === undefined || origin.trim() === "") return false;
+  const normalized = normalizeOrigin(origin);
+  return normalized !== null && allowed.includes(normalized);
+}
+
+function parseEnvInt(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+  fallback: number,
+  options: { readonly min: number; readonly max?: number },
+): number {
+  const raw = env[name];
+  if (raw === undefined) return fallback;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return fallback;
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) return fallback;
+  if (value < options.min) return fallback;
+  if (options.max !== undefined && value > options.max) return fallback;
+  return value;
+}
+
+function parseEnvBool(raw: string | undefined): boolean {
+  if (raw === undefined) return false;
+  const normalized = raw.trim().toLowerCase();
+  return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
+}
+
+/** Reads the transport/hardening config from env, falling back on malformed values. */
+export function loadOnlineConfig(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): OnlineServerConfig {
+  const defaults = DEFAULT_ONLINE_CONFIG;
+  const host = env.ONLINE_HOST?.trim();
+  return {
+    port: parseEnvInt(env, "ONLINE_PORT", defaults.port, { min: 0, max: 65535 }),
+    host: host === undefined || host === "" ? defaults.host : host,
+    allowedOrigins: parseAllowedOrigins(env.ALLOWED_ORIGINS),
+    maxConnections: parseEnvInt(env, "MAX_CONNECTIONS", defaults.maxConnections, { min: 1 }),
+    maxConnectionsPerIp: parseEnvInt(env, "MAX_CONNECTIONS_PER_IP", defaults.maxConnectionsPerIp, {
+      min: 1,
+    }),
+    maxRoomsPerIp: parseEnvInt(env, "MAX_ROOMS_PER_IP", defaults.maxRoomsPerIp, { min: 1 }),
+    trustProxy: parseEnvBool(env.ONLINE_TRUST_PROXY),
+    rateLimit: {
+      maxMessages: parseEnvInt(env, "ONLINE_RATE_LIMIT_MAX", defaults.rateLimit.maxMessages, {
+        min: 1,
+      }),
+      windowMs: parseEnvInt(env, "ONLINE_RATE_LIMIT_WINDOW_MS", defaults.rateLimit.windowMs, {
+        min: 1,
+      }),
+    },
+    actionRateLimit: {
+      maxActions: parseEnvInt(
+        env,
+        "ONLINE_ACTION_RATE_LIMIT_MAX",
+        defaults.actionRateLimit.maxActions,
+        { min: 1 },
+      ),
+      windowMs: parseEnvInt(
+        env,
+        "ONLINE_ACTION_RATE_LIMIT_WINDOW_MS",
+        defaults.actionRateLimit.windowMs,
+        { min: 1 },
+      ),
+    },
+    handshakeTimeoutMs: parseEnvInt(
+      env,
+      "ONLINE_HANDSHAKE_TIMEOUT_MS",
+      defaults.handshakeTimeoutMs,
+      { min: 0 },
+    ),
+    heartbeatIntervalMs: parseEnvInt(
+      env,
+      "ONLINE_HEARTBEAT_INTERVAL_MS",
+      defaults.heartbeatIntervalMs,
+      { min: 0 },
+    ),
+    maxBufferedBytes: parseEnvInt(env, "ONLINE_MAX_BUFFERED_BYTES", defaults.maxBufferedBytes, {
+      min: MAX_SERVER_MESSAGE_BYTES,
+    }),
+    httpKeepAliveTimeoutMs: parseEnvInt(
+      env,
+      "ONLINE_HTTP_KEEP_ALIVE_TIMEOUT_MS",
+      defaults.httpKeepAliveTimeoutMs,
+      { min: 0 },
+    ),
+    httpHeadersTimeoutMs: parseEnvInt(
+      env,
+      "ONLINE_HTTP_HEADERS_TIMEOUT_MS",
+      defaults.httpHeadersTimeoutMs,
+      { min: 0 },
+    ),
+    httpRequestTimeoutMs: parseEnvInt(
+      env,
+      "ONLINE_HTTP_REQUEST_TIMEOUT_MS",
+      defaults.httpRequestTimeoutMs,
+      { min: 0 },
+    ),
+    actionTimeoutMs: parseEnvInt(env, "ONLINE_ACTION_TIMEOUT_MS", defaults.actionTimeoutMs, {
+      min: 0,
+    }),
+    disconnectGraceMs: parseEnvInt(env, "ONLINE_DISCONNECT_GRACE_MS", defaults.disconnectGraceMs, {
+      min: 0,
+    }),
+    shutdownTimeoutMs: parseEnvInt(env, "ONLINE_SHUTDOWN_TIMEOUT_MS", defaults.shutdownTimeoutMs, {
+      min: 1,
+    }),
+  };
+}
