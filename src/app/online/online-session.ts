@@ -89,6 +89,19 @@ function withWsPath(url: string): string {
 
 type WindowWithOnlineWsOverride = Window & { __RIFTBOUND_ONLINE_WS_URL__?: unknown };
 
+type WindowWithOnlineAuthOverride = Window & { __RIFTBOUND_ONLINE_AUTH_TOKEN__?: unknown };
+
+/**
+ * Runtime auth-token override for E2E/flow harnesses (before page scripts),
+ * mirroring `__RIFTBOUND_ONLINE_WS_URL__`. Production auth (#1003/#1005) will
+ * pass the real token through the account layer; this never persists anything.
+ */
+export function readOnlineAuthToken(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const override = (window as WindowWithOnlineAuthOverride).__RIFTBOUND_ONLINE_AUTH_TOKEN__;
+  return typeof override === "string" && override.trim() !== "" ? override.trim() : undefined;
+}
+
 /**
  * Runtime override injected by flow/E2E harnesses (before page scripts) so a built app can point at
  * a local online server on an alternative port; `NEXT_PUBLIC_ONLINE_WS_URL` is build-time only.
@@ -113,3 +126,14 @@ export function onlineWsUrl(): string {
 }
 
 export const ONLINE_ROOM_CODE = /^[A-Z2-9]{4,16}$/;
+
+/** HTTP origin of the online server (for `/ranked/me` and other REST reads). */
+export function onlineHttpUrl(): string {
+  try {
+    const parsed = new URL(onlineWsUrl());
+    const protocol = parsed.protocol === "wss:" ? "https:" : "http:";
+    return `${protocol}//${parsed.host}`;
+  } catch {
+    return "http://localhost:3001";
+  }
+}

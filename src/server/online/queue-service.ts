@@ -1,30 +1,50 @@
 /**
- * Serviço da fila de Quick match (F7 I8b): liga o `Matchmaker` (I8a) ao
- * `RoomRuntime` para criar sala + partida no pareamento, responder
- * `queue matched` com `roomCode`/`seat`/`token` e limpar tickets em
+ * Serviço da fila de Casual/Ranked (F7 I8b + F8 #1008): liga o `Matchmaker` ao
+ * `RoomRuntime` para criar sala + partida no pareamento, responder `queue`
+ * (waiting/matched/cancelled) com roomCode/seat/token, e limpar tickets em
  * cancel/close/timeout/shutdown.
  *
- * A conexão é identificada pelo `connection.id` gerado pelo servidor, então
- * o mesmo socket nunca pareia consigo mesmo. O serviço é registrado por
- * `RoomRuntime` num WeakMap para o handler `queue` e a extensão de limpeza o
- * encontrarem sem alterar o núcleo congelado do refactor `#864`.
+ * Casual: compatível com o Quick match antigo (ausência de `mode` = casual),
+ * aceita guest e conta, sem efeito em rating. Ranked: exige `accountId`
+ * verificado no servidor (`connection.accountId`, nunca o corpo do cliente);
+ * sem conta → `account_required` sem enfileirar. A fila não expõe identidade,
+ * token nem rating de terceiros: o `rating` enviado é só o do próprio jogador.
+ *
+ * Fila por conexão (`connection.id`) e por conta (uma conta por vez, com rate
+ * limit de ações por conta), então abrir conexões novas não fura os limites.
  */
 
 import {
   DeckChoiceError,
   PROTOCOL_VERSION,
+  freshRankedProfile,
   idleRematch,
+  rankedProfileView,
+  seasonFor,
   type ClientMessage,
   type DeckChoice,
+  type MatchMode,
+  type RankedProfileView,
   type RoomRecord,
 } from "@/lib/sim/online";
-import { Matchmaker, type MatchmakerMatch, type MatchmakerTicket } from "./matchmaker";
+import {
+  Matchmaker,
+  MatchmakerError,
+  type MatchmakerMatch,
+  type MatchmakerTicket,
+} from "./matchmaker";
 import { startMatch } from "./room-match";
 import { hashToken, messageOf } from "./room-support";
+import { SlidingWindowLimiter } from "./security";
 import type { ActiveRoom, RoomConnection, RoomScheduleHandle } from "./room-types";
 import type { RoomRuntime } from "./room-runtime";
 
 type QueueMessage = Extract<ClientMessage, { type: "queue" }>;
+
+export interface RateLimitConfig {
+  readonly maxActions: number;
+  readonly windowMs: number;
+}
 
 export interface QueueServiceOptions {
   /** Clock forwarded to the matchmaker (default the runtime clock). */
@@ -34,17 +54,21 @@ export interface QueueServiceOptions {
   readonly newTicketId?: () => string;
   /** Injectable timer factory (default the runtime scheduler). */
   readonly schedule?: (callback: () => void, ms: number) => RoomScheduleHandle;
+  /** Per-account rate limit for queue join actions (default 60 / 10 s). */
+  readonly accountActionRateLimit?: RateLimitConfig;
 }
 
 interface PendingConnection {
   readonly connection: RoomConnection;
   readonly ticketId: string;
+  readonly mode: MatchMode;
 }
 
 const services = new WeakMap<RoomRuntime, QueueService>();
 
 const DEFAULT_DECK: DeckChoice = { kind: "starter", id: "annie" };
 const STUB_NOT_ALLOWED = "This action is not available yet";
+const DEFAULT_ACCOUNT_ACTION_LIMIT: RateLimitConfig = { maxActions: 60, windowMs: 10_000 };
 
 /** Existing queue service for a runtime, if any (used by cleanup/shutdown). */
 export function queueServiceFor(rt: RoomRuntime): QueueService | undefined {
@@ -52,18 +76,24 @@ export function queueServiceFor(rt: RoomRuntime): QueueService | undefined {
 }
 
 /** Creates the queue service lazily on a runtime (handler and server use this). */
-export function ensureQueueService(rt: RoomRuntime): QueueService {
+export function ensureQueueService(
+  rt: RoomRuntime,
+  options: QueueServiceOptions = {},
+): QueueService {
   const existing = services.get(rt);
   if (existing !== undefined) return existing;
-  return new QueueService(rt);
+  return new QueueService(rt, options);
 }
 
 export class QueueService {
   private readonly rt: RoomRuntime;
   private readonly matchmaker: Matchmaker;
   private readonly schedule: (callback: () => void, ms: number) => RoomScheduleHandle;
+  private readonly accountLimiter: SlidingWindowLimiter;
   private readonly connections = new Map<string, PendingConnection>();
   private readonly timers = new Map<string, RoomScheduleHandle>();
+  private pairTimer: RoomScheduleHandle | null = null;
+  private pairTimerAt: number | null = null;
   private closed = false;
 
   constructor(rt: RoomRuntime, options: QueueServiceOptions = {}) {
@@ -78,6 +108,8 @@ export class QueueService {
       },
     });
     this.schedule = options.schedule ?? ((callback, ms) => rt.schedule(callback, ms));
+    const accountLimit = options.accountActionRateLimit ?? DEFAULT_ACCOUNT_ACTION_LIMIT;
+    this.accountLimiter = new SlidingWindowLimiter(accountLimit.maxActions, accountLimit.windowMs);
     services.set(rt, this);
   }
 
@@ -99,20 +131,57 @@ export class QueueService {
       return;
     }
 
+    const mode: MatchMode = message.mode ?? "casual";
+    const accountId = connection.accountId;
+    if (mode === "ranked" && accountId === undefined) {
+      rt.sendError(connection, "account_required", "Sign in to play Ranked");
+      return;
+    }
+    if (accountId !== undefined && !this.accountLimiter.allow(accountId, rt.now())) {
+      rt.sendError(connection, "rate_limited", "Too many queue actions; slow down");
+      return;
+    }
+
+    let ownRating: RankedProfileView | undefined;
+    let ownRatingValue: number | undefined;
+    if (accountId !== undefined) {
+      const season = seasonFor(rt.now());
+      try {
+        const profile =
+          (await rt.store.getRankedProfile(accountId, season)) ??
+          freshRankedProfile(accountId, season);
+        ownRating = rankedProfileView(profile);
+        ownRatingValue = profile.rating;
+      } catch (error) {
+        rt.onError(error);
+        if (mode === "ranked") {
+          rt.sendError(connection, "storage_error", "Ranked rating is unavailable; try again");
+          return;
+        }
+      }
+    }
+
     let result;
     try {
       result = await this.matchmaker.enqueue({
         playerId: connection.id,
+        ...(accountId === undefined ? {} : { accountId }),
         ...(message.name === undefined ? {} : { name: message.name }),
         deck: message.deck ?? DEFAULT_DECK,
+        mode,
+        ...(ownRatingValue === undefined ? {} : { rating: ownRatingValue }),
       });
     } catch (error) {
       if (error instanceof DeckChoiceError) {
         rt.sendDeckError(connection, error.message, error.issues);
         return;
       }
+      if (error instanceof MatchmakerError) {
+        rt.sendError(connection, error.code, error.message);
+        return;
+      }
       rt.onError(error);
-      rt.sendError(connection, "internal_error", "Quick match could not be started");
+      rt.sendError(connection, "internal_error", "Matchmaking could not be started");
       return;
     }
 
@@ -123,25 +192,44 @@ export class QueueService {
       this.connections.set(connection.id, {
         connection,
         ticketId: result.ticket.id,
+        mode: result.ticket.mode,
       });
       this.scheduleExpiry(rt, result.ticket.id, result.ticket.expiresAt);
     }
-    if (result.match === null) {
-      rt.send(connection, { type: "queue", v: PROTOCOL_VERSION, state: "waiting" });
-      return;
+
+    const stillWaiting = this.matchmaker.ticketFor(connection.id)?.id === result.ticket.id;
+    if (stillWaiting) {
+      const position = this.matchmaker.positionFor(connection.id) ?? 1;
+      rt.send(connection, {
+        type: "queue",
+        v: PROTOCOL_VERSION,
+        state: "waiting",
+        mode: result.ticket.mode,
+        position,
+        ...(ownRating === undefined ? {} : { rating: ownRating }),
+      });
     }
 
-    await this.startMatchedRoom(rt, result.match);
+    if (result.match !== null) await this.startMatchedRoom(rt, result.match);
+    await this.drainMatches(rt);
+    this.reschedulePairTimer(rt);
   }
 
   handleCancel(rt: RoomRuntime, connection: RoomConnection): void {
     const entry = this.connections.get(connection.id);
+    const mode = entry?.mode ?? "casual";
     if (entry !== undefined) {
       this.clearTimer(entry.ticketId);
       this.matchmaker.cancel(connection.id);
       this.connections.delete(connection.id);
     }
-    rt.send(connection, { type: "queue", v: PROTOCOL_VERSION, state: "cancelled" });
+    rt.send(connection, {
+      type: "queue",
+      v: PROTOCOL_VERSION,
+      state: "cancelled",
+      mode,
+    });
+    this.reschedulePairTimer(rt);
   }
 
   /** Removes a closed socket's waiting ticket and timer. */
@@ -151,12 +239,14 @@ export class QueueService {
     this.clearTimer(entry.ticketId);
     this.matchmaker.cancel(connection.id);
     this.connections.delete(connection.id);
+    this.reschedulePairTimer(this.rt);
   }
 
   /** Cancels every waiting ticket and timer on server shutdown. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.clearPairTimer();
     for (const handle of this.timers.values()) handle.cancel();
     this.timers.clear();
     for (const playerId of this.connections.keys()) this.matchmaker.cancel(playerId);
@@ -183,6 +273,7 @@ export class QueueService {
   private expireNow(rt: RoomRuntime): void {
     const expired = this.matchmaker.expire();
     for (const ticket of expired) this.notifyExpired(rt, ticket);
+    this.reschedulePairTimer(rt);
   }
 
   private notifyExpired(rt: RoomRuntime, ticket: MatchmakerTicket, keepPlayerId?: string): void {
@@ -191,7 +282,12 @@ export class QueueService {
     if (entry === undefined || entry.ticketId !== ticket.id) return;
     this.connections.delete(ticket.playerId);
     if (ticket.playerId === keepPlayerId) return;
-    rt.send(entry.connection, { type: "queue", v: PROTOCOL_VERSION, state: "cancelled" });
+    rt.send(entry.connection, {
+      type: "queue",
+      v: PROTOCOL_VERSION,
+      state: "cancelled",
+      mode: ticket.mode,
+    });
   }
 
   private clearTimer(ticketId: string): void {
@@ -199,6 +295,53 @@ export class QueueService {
     if (handle === undefined) return;
     handle.cancel();
     this.timers.delete(ticketId);
+  }
+
+  private clearPairTimer(): void {
+    if (this.pairTimer === null) return;
+    this.pairTimer.cancel();
+    this.pairTimer = null;
+    this.pairTimerAt = null;
+  }
+
+  private reschedulePairTimer(rt: RoomRuntime): void {
+    if (this.closed) {
+      this.clearPairTimer();
+      return;
+    }
+    const next = this.matchmaker.nextPairAt(rt.now());
+    if (next === null) {
+      this.clearPairTimer();
+      return;
+    }
+    if (this.pairTimer !== null && this.pairTimerAt === next) return;
+    this.clearPairTimer();
+    this.pairTimerAt = next;
+    this.pairTimer = this.schedule(
+      () => {
+        this.pairTimer = null;
+        this.pairTimerAt = null;
+        if (this.closed) return;
+        void rt
+          .enqueue(async () => {
+            if (this.closed) return;
+            await this.drainMatches(rt);
+            this.reschedulePairTimer(rt);
+          })
+          .catch((error: unknown) => {
+            rt.onError(error);
+          });
+      },
+      Math.max(0, next - rt.now()),
+    );
+  }
+
+  private async drainMatches(rt: RoomRuntime): Promise<void> {
+    for (;;) {
+      const match = this.matchmaker.takeMatch();
+      if (match === null) return;
+      await this.startMatchedRoom(rt, match);
+    }
   }
 
   private async startMatchedRoom(rt: RoomRuntime, match: MatchmakerMatch): Promise<void> {
@@ -212,8 +355,36 @@ export class QueueService {
       }
     }
 
+    if (
+      match.mode === "ranked" &&
+      (match.p1.accountId === undefined ||
+        match.p2.accountId === undefined ||
+        match.p1.accountId === match.p2.accountId)
+    ) {
+      this.sendMatchError(
+        rt,
+        p1Connection,
+        p2Connection,
+        "account_required",
+        "Ranked matches need two signed-in accounts",
+      );
+      return;
+    }
+
     const tokenP1 = rt.newToken();
     const tokenP2 = rt.newToken();
+    const seats = {
+      p1: {
+        name: match.p1.name,
+        tokenHash: hashToken(tokenP1),
+        ...(match.p1.accountId === undefined ? {} : { accountId: match.p1.accountId }),
+      },
+      p2: {
+        name: match.p2.name,
+        tokenHash: hashToken(tokenP2),
+        ...(match.p2.accountId === undefined ? {} : { accountId: match.p2.accountId }),
+      },
+    };
     let record: RoomRecord | null = null;
     for (let attempt = 0; attempt < 20 && record === null; attempt += 1) {
       const code = rt.newCode();
@@ -221,10 +392,8 @@ export class QueueService {
         record = await rt.store.createRoom({
           code,
           hostSeat: "p1",
-          seats: {
-            p1: { name: match.p1.name, tokenHash: hashToken(tokenP1) },
-            p2: { name: match.p2.name, tokenHash: hashToken(tokenP2) },
-          },
+          seats,
+          mode: match.mode,
         });
       } catch (error) {
         if (messageOf(error).includes("already exists")) continue;
@@ -252,10 +421,7 @@ export class QueueService {
 
     const room: ActiveRoom = {
       record,
-      seats: {
-        p1: { name: match.p1.name, tokenHash: hashToken(tokenP1) },
-        p2: { name: match.p2.name, tokenHash: hashToken(tokenP2) },
-      },
+      seats,
       conns: {},
       ready: {},
       resolvedDecks: { p1: match.p1.deck, p2: match.p2.deck },
@@ -294,6 +460,7 @@ export class QueueService {
         type: "queue",
         v: PROTOCOL_VERSION,
         state: "matched",
+        mode: match.mode,
         roomCode: record.code,
         seat: "p1",
         token: tokenP1,
@@ -305,6 +472,7 @@ export class QueueService {
         type: "queue",
         v: PROTOCOL_VERSION,
         state: "matched",
+        mode: match.mode,
         roomCode: record.code,
         seat: "p2",
         token: tokenP2,
@@ -316,7 +484,7 @@ export class QueueService {
     rt: RoomRuntime,
     p1: RoomConnection | undefined,
     p2: RoomConnection | undefined,
-    code: "storage_error",
+    code: "storage_error" | "account_required",
     message: string,
   ): void {
     if (p1 !== undefined) rt.sendError(p1, code, message);

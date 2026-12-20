@@ -52,6 +52,26 @@ export class RoomManager {
   handleMessage(connection: RoomConnection, message: ClientMessage): Promise<void> {
     const task = async () => {
       try {
+        if (
+          (message.type === "hello" || message.type === "queue") &&
+          message.authToken !== undefined
+        ) {
+          const verifier = this.runtime.verifyAccessToken;
+          if (verifier === undefined) {
+            this.runtime.sendError(
+              connection,
+              "unauthorized",
+              "Account sign-in is not configured on this server",
+            );
+            return;
+          }
+          const account = await verifier(message.authToken);
+          if (account === null) {
+            this.runtime.sendError(connection, "unauthorized", "Invalid account token");
+            return;
+          }
+          connection.accountId = account.id;
+        }
         await dispatchRoomMessage(this.runtime, connection, message, this.handlers);
       } catch (error) {
         this.runtime.onError(error);

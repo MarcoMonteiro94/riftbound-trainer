@@ -1,0 +1,120 @@
+/**
+ * Identidade do servidor online (F8, #1003/#1008): verifica o access token do
+ * Supabase Auth no servidor e nunca confia em accountId vindo do cliente. O
+ * token só é usado no header HTTP da verificação; nunca é logado nem devolvido.
+ *
+ * Para E2E hermético (sem rede/segredos reais), `ONLINE_TEST_AUTH_SECRET`
+ * habilita tokens HMAC locais (`signTestAccountToken`). Esse caminho só existe
+ * quando a variável está configurada no processo do servidor de teste; a
+ * produção não configura o segredo e usa apenas o Supabase.
+ */
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { isValidAccountId } from "@/lib/sim/online";
+import { MAX_AUTH_TOKEN_LENGTH } from "@/lib/sim/online";
+
+export interface VerifiedAccount {
+  readonly id: string;
+  readonly email: string | null;
+}
+
+export type AccessTokenVerifier = (token: string) => Promise<VerifiedAccount | null>;
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+function trimmed(env: Env, name: string): string {
+  const value = env[name]?.trim();
+  return value === undefined || value === "" ? "" : value;
+}
+
+interface SupabasePublicConfig {
+  readonly url: string;
+  readonly anonKey: string;
+}
+
+function readSupabasePublicConfig(env: Env): SupabasePublicConfig | null {
+  const url = trimmed(env, "NEXT_PUBLIC_SUPABASE_URL") || trimmed(env, "SUPABASE_URL");
+  const anonKey =
+    trimmed(env, "NEXT_PUBLIC_SUPABASE_ANON_KEY") ||
+    trimmed(env, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") ||
+    trimmed(env, "SUPABASE_ANON_KEY") ||
+    trimmed(env, "SUPABASE_PUBLISHABLE_KEY");
+  if (url === "" || anonKey === "") return null;
+  return { url: url.replace(/\/+$/, ""), anonKey };
+}
+
+/** Verifies a Supabase Auth access token through GoTrue `/auth/v1/user`. */
+export function createSupabaseTokenVerifier(
+  config: SupabasePublicConfig,
+  fetchImpl: typeof fetch = fetch,
+): AccessTokenVerifier {
+  const endpoint = `${config.url.replace(/\/+$/, "")}/auth/v1/user`;
+  return async (token: string) => {
+    if (token === "" || token.length > MAX_AUTH_TOKEN_LENGTH) return null;
+    try {
+      const response = await fetchImpl(endpoint, {
+        method: "GET",
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as unknown;
+      if (typeof body !== "object" || body === null) return null;
+      const record = body as Record<string, unknown>;
+      if (typeof record.id !== "string" || !isValidAccountId(record.id)) return null;
+      return { id: record.id, email: typeof record.email === "string" ? record.email : null };
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** Signs a deterministic local test account token (E2E only; never a real credential). */
+export function signTestAccountToken(secret: string, accountId: string): string {
+  if (secret === "") throw new Error("A test auth secret is required");
+  if (!isValidAccountId(accountId)) throw new Error("Invalid test account id");
+  const encoded = Buffer.from(accountId, "utf8").toString("base64url");
+  const signature = createHmac("sha256", secret).update(encoded).digest("hex");
+  return `${encoded}.${signature}`;
+}
+
+/** Verifies tokens produced by `signTestAccountToken` (only when the secret is configured). */
+export function createTestTokenVerifier(secret: string): AccessTokenVerifier {
+  return async (token: string) => {
+    if (token === "" || token.length > MAX_AUTH_TOKEN_LENGTH) return null;
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [encoded, signature] = parts;
+    if (encoded === undefined || signature === undefined || signature.length !== 64) return null;
+    let accountId: string;
+    try {
+      accountId = Buffer.from(encoded, "base64url").toString("utf8");
+    } catch {
+      return null;
+    }
+    if (!isValidAccountId(accountId)) return null;
+    const expected = createHmac("sha256", secret).update(encoded).digest("hex");
+    const left = Buffer.from(signature, "hex");
+    const right = Buffer.from(expected, "hex");
+    if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
+    return { id: accountId, email: null };
+  };
+}
+
+/**
+ * Server-side verifier for the online process: Supabase when configured,
+ * otherwise the local E2E HMAC secret when explicitly set, otherwise undefined
+ * (guests still work; any `authToken` is rejected cleanly).
+ */
+export function createOnlineAccessTokenVerifier(
+  env: Env = process.env,
+  fetchImpl: typeof fetch = fetch,
+): AccessTokenVerifier | undefined {
+  const supabase = readSupabasePublicConfig(env);
+  if (supabase !== null) return createSupabaseTokenVerifier(supabase, fetchImpl);
+  const testSecret = trimmed(env, "ONLINE_TEST_AUTH_SECRET");
+  if (testSecret !== "") return createTestTokenVerifier(testSecret);
+  return undefined;
+}

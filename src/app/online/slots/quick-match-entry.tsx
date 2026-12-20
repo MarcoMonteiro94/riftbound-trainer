@@ -8,11 +8,20 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { connectQuickMatch, type QuickMatchClient } from "@/lib/sim/client/online/extensions/queue";
-import { PROTOCOL_VERSION } from "@/lib/sim/online";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
+import {
+  connectQuickMatch,
+  queueJoinMessage,
+  type QuickMatchClient,
+} from "@/lib/sim/client/online/extensions/queue";
+import type { MatchMode } from "@/lib/sim/online";
 import { deckChoiceOf, deckOptionKey, type OnlineDeckOption } from "../online-decks";
-import { onlineWsUrl, readOnlineName, writeOnlineSession } from "../online-session";
+import {
+  onlineWsUrl,
+  readOnlineAuthToken,
+  readOnlineName,
+  writeOnlineSession,
+} from "../online-session";
 import styles from "../online.module.css";
 
 type Phase = "idle" | "waiting" | "cancelling" | "error";
@@ -21,9 +30,11 @@ const DEFAULT_DECK_KEY = "starter:annie";
 
 export interface QuickMatchEntryProps {
   readonly decks?: readonly OnlineDeckOption[];
+  /** Matchmaking mode; casual keeps the backward-compatible Quick match message. */
+  readonly mode?: MatchMode;
 }
 
-export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
+export function QuickMatchEntry({ decks = [], mode = "casual" }: QuickMatchEntryProps) {
   const router = useRouter();
   const online = useIsOnline();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -57,13 +68,13 @@ export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
     setPhase("waiting");
     const name = readOnlineName();
     const deck = selectedOption === undefined ? undefined : deckChoiceOf(selectedOption);
-    const joinMessage = {
-      type: "queue" as const,
-      v: PROTOCOL_VERSION,
-      action: "join" as const,
+    const authToken = readOnlineAuthToken();
+    const joinMessage = queueJoinMessage({
+      mode,
       ...(name === undefined ? {} : { name }),
       ...(deck === undefined ? {} : { deck }),
-    };
+      ...(authToken === undefined ? {} : { authToken }),
+    });
     try {
       const client = connectQuickMatch({
         url: onlineWsUrl(),
@@ -129,7 +140,7 @@ export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
   const waiting = phase === "waiting" || phase === "cancelling";
 
   return (
-    <div className={styles.quickMatch}>
+    <div className={styles.quickMatch} data-mode={mode}>
       {decks.length > 0 ? (
         <label className={`${styles.field} ${styles.quickDeck}`}>
           <span className={styles.label}>Your deck</span>

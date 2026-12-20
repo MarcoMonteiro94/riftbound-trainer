@@ -11,6 +11,7 @@
 
 import { randomUUID } from "node:crypto";
 import { getCardCatalog, type DeckIssue } from "@/lib/sim/cards";
+import type { AccessTokenVerifier } from "./identity";
 import type { Seat } from "@/lib/sim/engine";
 import {
   DEFAULT_ABANDONED_ROOM_TTL_MS,
@@ -72,6 +73,7 @@ export class RoomRuntime {
   readonly finishedRoomTtlMs: number;
   readonly abandonedRoomTtlMs: number;
   readonly getSavedDeck: GetSavedDeck | undefined;
+  readonly verifyAccessToken: AccessTokenVerifier | undefined;
   readonly roomsByCode = new Map<string, ActiveRoom>();
   readonly clients = new Map<RoomConnection, ClientBinding>();
   readonly extensions: readonly RoomExtension[];
@@ -95,6 +97,7 @@ export class RoomRuntime {
     this.finishedRoomTtlMs = options.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
     this.abandonedRoomTtlMs = options.abandonedRoomTtlMs ?? DEFAULT_ABANDONED_ROOM_TTL_MS;
     this.getSavedDeck = options.getSavedDeck;
+    this.verifyAccessToken = options.verifyAccessToken;
     this.scheduleTimer = options.schedule ?? defaultSchedule;
     this.extensions = createRoomExtensions(this);
   }
@@ -463,6 +466,7 @@ export class RoomRuntime {
       hostSeat: room.record.hostSeat,
       status: room.status,
       practice: room.record.practice === true,
+      mode: room.record.mode ?? "casual",
       ...(room.seed !== undefined ? { seed: room.seed } : {}),
       seats,
       matchId: room.record.currentMatchId,
@@ -484,6 +488,7 @@ export class RoomRuntime {
       presence: this.presenceFor(room),
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
       practice: room.record.practice === true,
+      mode: room.record.mode ?? "casual",
     });
   }
 

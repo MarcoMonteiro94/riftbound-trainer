@@ -80,6 +80,7 @@ export const onlineRooms = pgTable(
     hostSeat: text("host_seat").notNull(),
     seats: jsonb("seats").$type<RoomRecord["seats"]>().notNull(),
     practice: boolean("practice").notNull().default(false),
+    mode: text("mode").notNull().default("casual"),
     currentMatchId: uuid("current_match_id"),
     rematchVotes: jsonb("rematch_votes")
       .$type<Seat[]>()
@@ -92,6 +93,7 @@ export const onlineRooms = pgTable(
   (t) => [
     check("online_rooms_host_seat_check", sql`${t.hostSeat} in ('p1', 'p2')`),
     check("online_rooms_rematch_votes_check", sql`jsonb_typeof(${t.rematchVotes}) = 'array'`),
+    check("online_rooms_mode_check", sql`${t.mode} in ('casual', 'ranked')`),
     index("online_rooms_expires_at_idx").on(t.expiresAt),
   ],
 );
@@ -134,5 +136,81 @@ export const onlineMatches = pgTable(
     index("online_matches_room_created_idx").on(t.roomId, t.createdAt),
     check("online_matches_status_check", sql`${t.status} in ('playing', 'finished')`),
     check("online_matches_seq_check", sql`${t.seq} >= 0`),
+  ],
+);
+
+/**
+ * Perfil Ranked por conta e temporada UTC (`YYYY-MM`, F8 #1008). Cada mês tem
+ * sua própria linha (reset para 1200 ao virar o mês) e as linhas anteriores
+ * ficam preservadas para o registro/leaderboard da temporada. O servidor
+ * (service role/owner) é o único que lê e escreve; RLS fica ligada sem policy.
+ */
+export const rankedProfiles = pgTable(
+  "ranked_profiles",
+  {
+    accountId: uuid("account_id").notNull(),
+    season: text("season").notNull(),
+    rating: integer("rating").notNull().default(1200),
+    peakRating: integer("peak_rating").notNull().default(1200),
+    games: integer("games").notNull().default(0),
+    wins: integer("wins").notNull().default(0),
+    losses: integer("losses").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.season] }),
+    check("ranked_profiles_season_check", sql`${t.season} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check(
+      "ranked_profiles_rating_check",
+      sql`${t.rating} between 100 and 1000000 and ${t.peakRating} between 100 and 1000000`,
+    ),
+    check("ranked_profiles_peak_check", sql`${t.peakRating} >= ${t.rating}`),
+    check(
+      "ranked_profiles_counts_check",
+      sql`${t.games} >= 0 and ${t.wins} >= 0 and ${t.losses} >= 0 and ${t.games} = ${t.wins} + ${t.losses}`,
+    ),
+    index("ranked_profiles_season_rating_idx").on(t.season, t.rating),
+  ],
+);
+
+/**
+ * Registro autoritativo de cada partida Ranked finalizada (F8 #1008):
+ * `match_id` é a chave primária, então reconectar/rematch/double-finalize
+ * nunca aplicam o resultado duas vezes. Guarda season, contas, vencedor,
+ * motivo e ratings antes/depois.
+ */
+export const rankedMatches = pgTable(
+  "ranked_matches",
+  {
+    matchId: uuid("match_id").primaryKey(),
+    season: text("season").notNull(),
+    accountP1: uuid("account_p1").notNull(),
+    accountP2: uuid("account_p2").notNull(),
+    winnerSeat: text("winner_seat").notNull(),
+    winnerAccountId: uuid("winner_account_id").notNull(),
+    reason: text("reason").notNull(),
+    p1RatingBefore: integer("p1_rating_before").notNull(),
+    p1RatingAfter: integer("p1_rating_after").notNull(),
+    p2RatingBefore: integer("p2_rating_before").notNull(),
+    p2RatingAfter: integer("p2_rating_after").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("ranked_matches_season_check", sql`${t.season} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("ranked_matches_winner_seat_check", sql`${t.winnerSeat} in ('p1', 'p2')`),
+    check("ranked_matches_reason_check", sql`${t.reason} in ('concede', 'victory')`),
+    check("ranked_matches_accounts_check", sql`${t.accountP1} <> ${t.accountP2}`),
+    check(
+      "ranked_matches_winner_account_check",
+      sql`(${t.winnerSeat} = 'p1' and ${t.winnerAccountId} = ${t.accountP1}) or (${t.winnerSeat} = 'p2' and ${t.winnerAccountId} = ${t.accountP2})`,
+    ),
+    check(
+      "ranked_matches_ratings_check",
+      sql`${t.p1RatingBefore} between 100 and 1000000 and ${t.p1RatingAfter} between 100 and 1000000 and ${t.p2RatingBefore} between 100 and 1000000 and ${t.p2RatingAfter} between 100 and 1000000`,
+    ),
+    index("ranked_matches_season_created_idx").on(t.season, t.createdAt),
+    index("ranked_matches_account_p1_idx").on(t.accountP1),
+    index("ranked_matches_account_p2_idx").on(t.accountP2),
   ],
 );

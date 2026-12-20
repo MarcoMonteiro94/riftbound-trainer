@@ -216,6 +216,7 @@ describe("OnlineWatchView component", () => {
     spectatorCount: 1,
     canSpectate: true,
     practice: false,
+    mode: "casual",
   };
 
   it("shows 'Match not started yet' in lobby without board or action controls", () => {

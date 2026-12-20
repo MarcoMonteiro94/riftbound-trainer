@@ -66,6 +66,7 @@ describe("MemoryOnlineStore", () => {
       hostSeat: "p1",
       seats: { p1: { name: "Ada", tokenHash: "hash-1" } },
       practice: false,
+      mode: "casual",
       currentMatchId: null,
       rematchVotes: [],
       createdAt: 1000,

@@ -29,6 +29,7 @@ const ROOM: RoomView = {
   spectatorCount: 0,
   canSpectate: false,
   practice: false,
+  mode: "casual",
 };
 
 const mounted: { el: HTMLElement; root: ReturnType<typeof createRoot> }[] = [];

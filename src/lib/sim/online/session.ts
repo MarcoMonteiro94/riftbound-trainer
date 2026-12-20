@@ -34,6 +34,7 @@ import {
 import type {
   HistoryView,
   MatchClocks,
+  MatchMode,
   MatchSnapshot,
   PresenceView,
   RematchView,
@@ -141,6 +142,8 @@ export interface SnapshotContext {
   readonly rematch?: RematchView;
   /** Practice room flag (Undo/Redo available); default false. */
   readonly practice?: boolean;
+  /** Matchmaking mode shown in snapshots; default casual. */
+  readonly mode?: MatchMode;
 }
 
 /** Redacted pieces of an incremental `state` frame for one seat. */
@@ -596,6 +599,7 @@ export class MatchSession {
       seq: this.wireSeq,
       practice: context.practice ?? false,
       history: this.historyView(),
+      mode: context.mode ?? "casual",
       ...(context.clocks === undefined ? {} : { clocks: context.clocks }),
       ...(context.presence === undefined ? {} : { presence: context.presence }),
       ...(context.rematch === undefined ? {} : { rematch: context.rematch }),
@@ -644,6 +648,7 @@ export class MatchSession {
       seq: this.wireSeq,
       practice: context.practice ?? false,
       history: this.historyView(),
+      mode: context.mode ?? "casual",
       ...(context.clocks === undefined ? {} : { clocks: context.clocks }),
       ...(context.presence === undefined ? {} : { presence: context.presence }),
       ...(context.rematch === undefined ? {} : { rematch: context.rematch }),

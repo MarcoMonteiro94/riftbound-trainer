@@ -8,6 +8,18 @@
 
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
+import type { MatchMode } from "./protocol";
+import {
+  applyRankedOutcome,
+  compareRankedProfiles,
+  freshRankedProfile,
+  seasonFor,
+  type RankedMatchFilter,
+  type RankedMatchInput,
+  type RankedMatchRecord,
+  type RankedMatchResult,
+  type RankedProfile,
+} from "./ranked";
 
 export const DEFAULT_ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -24,9 +36,13 @@ export interface RoomRecord {
   readonly id: string;
   readonly code: string;
   readonly hostSeat: Seat;
-  readonly seats: Partial<Record<Seat, { readonly name: string; readonly tokenHash: string }>>;
+  readonly seats: Partial<
+    Record<Seat, { readonly name: string; readonly tokenHash: string; readonly accountId?: string }>
+  >;
   /** Practice room: both seats may Undo/Redo moves from the shared history. */
   readonly practice: boolean;
+  /** Matchmaking mode of the room (default casual; private rooms are casual). */
+  readonly mode: MatchMode;
   readonly currentMatchId: string | null;
   readonly rematchVotes: readonly Seat[];
   readonly createdAt: number;
@@ -65,8 +81,15 @@ export type NewMatchRecord = Omit<
 
 export type NewRoomRecord = Omit<
   RoomRecord,
-  "id" | "practice" | "currentMatchId" | "rematchVotes" | "createdAt" | "updatedAt" | "expiresAt"
-> & { readonly practice?: boolean };
+  | "id"
+  | "practice"
+  | "mode"
+  | "currentMatchId"
+  | "rematchVotes"
+  | "createdAt"
+  | "updatedAt"
+  | "expiresAt"
+> & { readonly practice?: boolean; readonly mode?: MatchMode };
 
 /** Progress of a history move (Undo/Redo): replaces the applied log and redo stack. */
 export interface HistoryProgress extends MatchProgress {
@@ -90,6 +113,14 @@ export interface OnlineStore {
   ): Promise<boolean>;
   /** Replace the applied log and redo stack (Undo/Redo), guarded by `seq`. */
   replaceHistory(matchId: string, expectedSeq: number, progress: HistoryProgress): Promise<boolean>;
+  /** Own/season Ranked profile row, or null before the first finished match. */
+  getRankedProfile(accountId: string, season: string): Promise<RankedProfile | null>;
+  /** Applies one ranked match once (idempotent by matchId) and returns both profiles. */
+  recordRankedMatch(input: RankedMatchInput): Promise<RankedMatchResult>;
+  /** Season leaderboard (rating desc, games desc, account id asc). */
+  listRankedLeaderboard(season: string, limit?: number): Promise<RankedProfile[]>;
+  /** Ranked match history filtered by season/account (newest first). */
+  listRankedMatches(filter?: RankedMatchFilter): Promise<RankedMatchRecord[]>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
   /** Liveness probe for `/readyz` (Postgres runs `select 1`); absent means memory store. */
@@ -125,6 +156,8 @@ export class MemoryOnlineStore implements OnlineStore {
   private readonly rooms = new Map<string, RoomRecord>();
   private readonly roomsByCode = new Map<string, string>();
   private readonly matches = new Map<string, MatchRecord>();
+  private readonly rankedProfiles = new Map<string, RankedProfile>();
+  private readonly rankedMatches = new Map<string, RankedMatchRecord>();
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly roomTtlMs: number;
@@ -144,6 +177,7 @@ export class MemoryOnlineStore implements OnlineStore {
       ...room,
       id: this.newId(),
       practice: room.practice ?? false,
+      mode: room.mode ?? "casual",
       currentMatchId: null,
       rematchVotes: [],
       createdAt: now,
@@ -246,6 +280,80 @@ export class MemoryOnlineStore implements OnlineStore {
     return true;
   }
 
+  async getRankedProfile(accountId: string, season: string): Promise<RankedProfile | null> {
+    return this.rankedProfiles.get(`${accountId}\u0000${season}`) ?? null;
+  }
+
+  async recordRankedMatch(input: RankedMatchInput): Promise<RankedMatchResult> {
+    if (input.accountP1 === input.accountP2) {
+      throw new Error("Ranked match needs two different accounts");
+    }
+    const season = seasonFor(input.now);
+    const existing = this.rankedMatches.get(input.matchId);
+    if (existing !== undefined) {
+      return {
+        applied: false,
+        match: existing,
+        p1:
+          this.rankedProfiles.get(`${existing.accountP1}\u0000${existing.season}`) ??
+          freshRankedProfile(existing.accountP1, existing.season),
+        p2:
+          this.rankedProfiles.get(`${existing.accountP2}\u0000${existing.season}`) ??
+          freshRankedProfile(existing.accountP2, existing.season),
+      };
+    }
+    const p1Before =
+      this.rankedProfiles.get(`${input.accountP1}\u0000${season}`) ??
+      freshRankedProfile(input.accountP1, season);
+    const p2Before =
+      this.rankedProfiles.get(`${input.accountP2}\u0000${season}`) ??
+      freshRankedProfile(input.accountP2, season);
+    const { p1, p2 } = applyRankedOutcome(p1Before, p2Before, input.winnerSeat);
+    this.rankedProfiles.set(`${p1.accountId}\u0000${p1.season}`, p1);
+    this.rankedProfiles.set(`${p2.accountId}\u0000${p2.season}`, p2);
+    const match: RankedMatchRecord = {
+      matchId: input.matchId,
+      season,
+      accountP1: input.accountP1,
+      accountP2: input.accountP2,
+      winnerSeat: input.winnerSeat,
+      winnerAccountId: input.winnerSeat === "p1" ? input.accountP1 : input.accountP2,
+      reason: input.reason,
+      p1RatingBefore: p1Before.rating,
+      p1RatingAfter: p1.rating,
+      p2RatingBefore: p2Before.rating,
+      p2RatingAfter: p2.rating,
+      createdAt: input.now,
+    };
+    this.rankedMatches.set(match.matchId, match);
+    return { applied: true, match, p1, p2 };
+  }
+
+  async listRankedLeaderboard(season: string, limit = 100): Promise<RankedProfile[]> {
+    const max = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : 100;
+    return [...this.rankedProfiles.values()]
+      .filter((profile) => profile.season === season)
+      .sort(compareRankedProfiles)
+      .slice(0, max);
+  }
+
+  async listRankedMatches(filter: RankedMatchFilter = {}): Promise<RankedMatchRecord[]> {
+    const max = Number.isFinite(filter.limit) ? Math.max(0, Math.trunc(filter.limit ?? 100)) : 100;
+    return [...this.rankedMatches.values()]
+      .filter(
+        (match) =>
+          (filter.season === undefined || match.season === filter.season) &&
+          (filter.accountId === undefined ||
+            match.accountP1 === filter.accountId ||
+            match.accountP2 === filter.accountId),
+      )
+      .sort((a, b) => {
+        if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+        return a.matchId < b.matchId ? -1 : a.matchId > b.matchId ? 1 : 0;
+      })
+      .slice(0, max);
+  }
+
   async sweep(now: number): Promise<number> {
     let removed = 0;
     for (const room of [...this.rooms.values()]) {
@@ -261,6 +369,8 @@ export class MemoryOnlineStore implements OnlineStore {
     this.rooms.clear();
     this.roomsByCode.clear();
     this.matches.clear();
+    this.rankedProfiles.clear();
+    this.rankedMatches.clear();
   }
 
   private deleteRoom(room: RoomRecord): void {

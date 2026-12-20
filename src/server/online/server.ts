@@ -20,9 +20,14 @@ import {
 } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import {
+  MAX_AUTH_TOKEN_LENGTH,
   MAX_MESSAGE_BYTES,
   PROTOCOL_VERSION,
+  SEASON_PATTERN,
+  freshRankedProfile,
   parseClientMessage,
+  rankedProfileView,
+  seasonFor,
   type ClientMessage,
   type GetSavedDeck,
   type ServerMessage,
@@ -30,6 +35,7 @@ import {
 } from "@/lib/sim/online";
 import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
 import { DEFAULT_ONLINE_CONFIG, isOriginAllowed } from "./config";
+import type { AccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
 import { RoomManager, type RoomConnection } from "./rooms";
 import { ensureQueueService, type QueueService } from "./queue-service";
@@ -63,6 +69,10 @@ export interface OnlineServerOptions {
   readonly maxBufferedBytes?: number;
   readonly rateLimit?: RateLimitOptions;
   readonly actionRateLimit?: ActionRateLimitOptions;
+  /** Per-account message rate limit for authenticated connections (default `rateLimit`). */
+  readonly accountRateLimit?: RateLimitOptions;
+  /** Per-account queue join limit (default `actionRateLimit`). */
+  readonly accountActionRateLimit?: ActionRateLimitOptions;
   /** Normalized origins allowed on the upgrade; undefined allows any origin (dev default). */
   readonly allowedOrigins?: readonly string[];
   /** Global WebSocket connection cap (default 500). */
@@ -84,6 +94,8 @@ export interface OnlineServerOptions {
   readonly now?: () => number;
   /** Saved-deck lookup used by lobby `saved` choices. */
   readonly getSavedDeck?: GetSavedDeck;
+  /** Verifies the optional account access token (Supabase or E2E test verifier). */
+  readonly verifyAccessToken?: AccessTokenVerifier;
   readonly actionTimeoutMs?: number;
   readonly disconnectGraceMs?: number;
 }
@@ -156,6 +168,72 @@ function rawToString(data: unknown): string {
   return String(data);
 }
 
+async function handleRankedMe(
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: {
+    readonly store: OnlineStore;
+    readonly verifyAccessToken: AccessTokenVerifier | undefined;
+    readonly now: () => number;
+    readonly logger: OnlineLogger;
+    readonly corsHeaders: Readonly<Record<string, string>>;
+  },
+): Promise<void> {
+  const respond = (status: number, body: Record<string, unknown>): void => {
+    if (res.writableEnded || res.destroyed) return;
+    res.writeHead(status, {
+      ...options.corsHeaders,
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    });
+    res.end(JSON.stringify(body));
+  };
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const seasonParam = url.searchParams.get("season");
+  if (seasonParam !== null && !SEASON_PATTERN.test(seasonParam)) {
+    respond(400, { error: "invalid_request", message: "Season must be YYYY-MM" });
+    return;
+  }
+  if (options.verifyAccessToken === undefined) {
+    respond(401, {
+      error: "not_configured",
+      message: "Account sign-in is not configured on this server",
+    });
+    return;
+  }
+  const header = req.headers.authorization;
+  const token =
+    typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (token === "") {
+    respond(401, { error: "unauthorized", message: "Sign in to view your Ranked rating" });
+    return;
+  }
+  if (token.length > MAX_AUTH_TOKEN_LENGTH) {
+    respond(401, { error: "unauthorized", message: "Invalid account token" });
+    return;
+  }
+  let account: Awaited<ReturnType<AccessTokenVerifier>> = null;
+  try {
+    account = await options.verifyAccessToken(token);
+  } catch {
+    account = null;
+  }
+  if (account === null) {
+    respond(401, { error: "unauthorized", message: "Invalid account token" });
+    return;
+  }
+  const season = seasonParam ?? seasonFor(options.now());
+  try {
+    const profile =
+      (await options.store.getRankedProfile(account.id, season)) ??
+      freshRankedProfile(account.id, season);
+    respond(200, rankedProfileView(profile) as unknown as Record<string, unknown>);
+  } catch (error) {
+    options.logger.error("ranked_profile_failed", { error: errorSummary(error) });
+    respond(500, { error: "internal_error", message: "Ranked rating is unavailable" });
+  }
+}
+
 function rejectUpgrade(
   socket: { end(data: string): unknown },
   statusCode: number,
@@ -189,6 +267,9 @@ export async function startOnlineServer(
       store,
       ...(options.now === undefined ? {} : { now: options.now }),
       ...(options.getSavedDeck === undefined ? {} : { getSavedDeck: options.getSavedDeck }),
+      ...(options.verifyAccessToken === undefined
+        ? {}
+        : { verifyAccessToken: options.verifyAccessToken }),
       ...(options.actionTimeoutMs === undefined
         ? {}
         : { actionTimeoutMs: options.actionTimeoutMs }),
@@ -197,16 +278,24 @@ export async function startOnlineServer(
         : { disconnectGraceMs: options.disconnectGraceMs }),
       onError: (error) => logger.error("room_error", { error: errorSummary(error) }),
     });
-  const queue = ensureQueueService(manager.runtime);
   const now = options.now ?? (() => Date.now());
+  const actionMax = options.actionRateLimit?.maxActions ?? defaults.actionRateLimit.maxActions;
+  const actionWindow = options.actionRateLimit?.windowMs ?? defaults.actionRateLimit.windowMs;
+  const queue = ensureQueueService(manager.runtime, {
+    now,
+    accountActionRateLimit: {
+      maxActions: options.accountActionRateLimit?.maxActions ?? actionMax,
+      windowMs: options.accountActionRateLimit?.windowMs ?? actionWindow,
+    },
+  });
   const maxPayload = options.maxPayload ?? MAX_MESSAGE_BYTES;
   const handshakeTimeoutMs = options.handshakeTimeoutMs ?? defaults.handshakeTimeoutMs;
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? defaults.heartbeatIntervalMs;
   const maxBufferedBytes = options.maxBufferedBytes ?? DEFAULT_MAX_BUFFERED_BYTES;
   const rateMax = options.rateLimit?.maxMessages ?? defaults.rateLimit.maxMessages;
   const rateWindow = options.rateLimit?.windowMs ?? defaults.rateLimit.windowMs;
-  const actionMax = options.actionRateLimit?.maxActions ?? defaults.actionRateLimit.maxActions;
-  const actionWindow = options.actionRateLimit?.windowMs ?? defaults.actionRateLimit.windowMs;
+  const accountRateMax = options.accountRateLimit?.maxMessages ?? rateMax;
+  const accountRateWindow = options.accountRateLimit?.windowMs ?? rateWindow;
   const allowedOrigins = options.allowedOrigins;
   const maxConnections = Math.max(1, options.maxConnections ?? defaults.maxConnections);
   const maxConnectionsPerIp = Math.max(
@@ -223,6 +312,7 @@ export async function startOnlineServer(
   const host = options.host ?? defaults.host;
 
   const actionLimiter = new SlidingWindowLimiter(actionMax, actionWindow);
+  const accountMessageLimiter = new SlidingWindowLimiter(accountRateMax, accountRateWindow);
   let totalConnections = 0;
   const connectionsByIp = new Map<string, number>();
   const roomsByIp = new Map<string, Set<string>>();
@@ -259,6 +349,16 @@ export async function startOnlineServer(
 
   const httpServer: HttpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+    const requestOrigin = requestedOrigin(req.headers.origin);
+    const corsHeaders: Record<string, string> =
+      requestOrigin !== undefined && isOriginAllowed(requestOrigin, allowedOrigins)
+        ? {
+            "access-control-allow-origin": requestOrigin,
+            "access-control-allow-headers": "authorization, content-type",
+            "access-control-allow-methods": "GET, OPTIONS",
+            vary: "Origin",
+          }
+        : {};
     if (req.method === "GET" && pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
@@ -286,6 +386,33 @@ export async function startOnlineServer(
             respond(false);
           },
         );
+      return;
+    }
+    if (req.method === "OPTIONS" && pathname === "/ranked/me") {
+      res.writeHead(204, corsHeaders);
+      res.end();
+      return;
+    }
+    if (req.method === "GET" && pathname === "/ranked/me") {
+      void handleRankedMe(req, res, {
+        store,
+        verifyAccessToken: options.verifyAccessToken,
+        now,
+        logger,
+        corsHeaders,
+      }).catch((error: unknown) => {
+        logger.error("ranked_profile_failed", { error: errorSummary(error) });
+        if (!res.writableEnded && !res.destroyed) {
+          res.writeHead(500, {
+            ...corsHeaders,
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          });
+          res.end(
+            JSON.stringify({ error: "internal_error", message: "Ranked rating is unavailable" }),
+          );
+        }
+      });
       return;
     }
     if (req.method === "GET" && pathname === "/") {
@@ -426,6 +553,13 @@ export async function startOnlineServer(
         return;
       }
       const message: ClientMessage = parsed.message;
+      if (connection.accountId !== undefined) {
+        if (!accountMessageLimiter.allow(connection.accountId, timestamp)) {
+          logger.warn("account_rate_limited", { limit: "account" });
+          sendError(ws, "rate_limited", "Too many messages; slow down", maxBufferedBytes);
+          return;
+        }
+      }
       if (message.type === "ping") {
         sendServerMessage(
           ws,
@@ -527,6 +661,7 @@ export async function startOnlineServer(
       ? setInterval(() => {
           const timestamp = now();
           actionLimiter.prune(timestamp);
+          accountMessageLimiter.prune(timestamp);
           for (const ip of [...roomsByIp.keys()]) pruneTrackedRooms(ip);
           for (const ws of wss.clients) {
             if (ws.readyState !== WebSocket.OPEN) continue;

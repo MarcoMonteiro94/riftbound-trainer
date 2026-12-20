@@ -382,6 +382,7 @@ describe("RemoteMatchController", () => {
         spectatorCount: 0,
         canSpectate: false,
         practice: false,
+        mode: "casual",
       },
       snapshot: {
         ...snapshot,
