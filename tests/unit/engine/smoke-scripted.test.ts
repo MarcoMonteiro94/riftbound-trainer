@@ -68,7 +68,10 @@ function play(seed: number): Run {
       const pick = botPick(state, intents);
       if (pick) picks.push(pick);
     }
-    expect(picks, `step ${step}`).toHaveLength(1);
+    const pending = state.turn.mulliganPending;
+    expect(picks, `step ${step}`).toHaveLength(
+      state.turn.phase === "mulligan" ? Number(pending.p1) + Number(pending.p2) : 1,
+    );
     const result = applyIntent(state, picks[0]!, DEFS);
     log.push(picks[0]!);
     events.push(...result.events);
@@ -102,6 +105,6 @@ describe("smoke with card scripts: 10 turns of bot play (#71)", () => {
     // per-step property check) and its log is replayed: the replay is the second run.
     const replayed = replay(scriptedDuelConfig(seed), run.log, DEFS).state;
     expect(hashState(replayed)).toBe(hashState(run.state));
-    expect(hashState(run.state)).toMatchInlineSnapshot(`"53b66848156d728a"`);
+    expect(hashState(run.state)).toMatchInlineSnapshot(`"c4f7d5b34aaff328"`);
   });
 });

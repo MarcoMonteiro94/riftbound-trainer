@@ -42,6 +42,31 @@ function interactiveSetup(seed = 7) {
   return { session, snapshot, connection, controller };
 }
 
+function atMulligan(seed = 7, seat: "p1" | "p2" = "p1") {
+  const base = starterMatchSetup(seed);
+  const session = MatchSession.fromConfig({ ...base.config, setup: "interactive" }, base.defs);
+  const applyAt = (intent: IntentInput) =>
+    session.apply(intent.seat, {
+      intentId: `setup-${session.state.seq}-${intent.seat}`,
+      expectedSeq: session.state.seq,
+      intent,
+    });
+  expect(applyAt({ type: "chooseBattlefield", seat: "p1", index: 0 }).ok).toBe(true);
+  expect(applyAt({ type: "chooseBattlefield", seat: "p2", index: 0 }).ok).toBe(true);
+  const winner = session.state.setup!.coinWinner!;
+  expect(applyAt({ type: "chooseTurnOrder", seat: winner, order: "first" }).ok).toBe(true);
+  expect(session.state.turn.phase).toBe("mulligan");
+  const snapshot = session.snapshotFor(seat);
+  const connection = new FakeConnection();
+  const controller = createRemoteMatchController({
+    connection,
+    roomCode: "ROOM2345",
+    seat,
+    initial: snapshot,
+  });
+  return { session, snapshot, connection, controller };
+}
+
 function stateMessage(
   session: MatchSession,
   snapshot: MatchSnapshot,
@@ -192,6 +217,72 @@ describe("RemoteMatchController D4 retry (#872)", () => {
     if (first.type !== "intent") throw new Error("not an intent");
     controller.applyServerMessage(rejected(first.intentId, next.seq));
     expect(connection.sent).toHaveLength(1);
+    expect(controller.getConnection().pendingIntentId).toBeNull();
+  });
+
+  it("retries a simultaneous mulligan on stale_seq while the seat is still pending (#1030)", () => {
+    const { session, snapshot, connection, controller } = atMulligan();
+    const cardIds = snapshot.view.players.p1.hand.slice(0, 2);
+    expect(controller.dispatch({ type: "mulligan", seat: "p1", cardIds })).toEqual({
+      ok: true,
+      queued: true,
+    });
+    const first = connection.sent[0]!;
+    if (first.type !== "intent") throw new Error("not an intent");
+    expect(first.expectedSeq).toBe(snapshot.seq);
+
+    // The opponent locks in first: the server advances a seq and p1 is still pending.
+    const opponent = session.apply("p2", {
+      intentId: "p2-m",
+      expectedSeq: session.state.seq,
+      intent: { type: "mulligan", seat: "p2", cardIds: [] },
+    });
+    expect(opponent.ok).toBe(true);
+    const next = session.snapshotFor("p1");
+    expect(next.view.turn.phase).toBe("mulligan");
+    expect(next.view.turn.mulliganPending).toEqual({ p1: true, p2: false });
+    controller.applyServerMessage(stateMessage(session, next));
+    controller.applyServerMessage(rejected(first.intentId, next.seq));
+
+    expect(controller.getLastRejection()).toBeNull();
+    expect(connection.sent).toHaveLength(2);
+    const retry = connection.sent[1]!;
+    if (retry.type !== "intent") throw new Error("not an intent");
+    expect(retry.intentId).toBe(first.intentId);
+    expect(retry.expectedSeq).toBe(next.seq);
+    expect(retry.intent).toEqual(first.intent);
+
+    const applied = session.apply("p1", {
+      intentId: retry.intentId,
+      expectedSeq: retry.expectedSeq,
+      intent: retry.intent,
+    });
+    expect(applied.ok).toBe(true);
+    const after = session.snapshotFor("p1");
+    expect(after.view.turn.phase).toBe("ready");
+    controller.applyServerMessage(stateMessage(session, after));
+    expect(controller.getConnection().pendingIntentId).toBeNull();
+    expect(controller.getLastRejection()).toBeNull();
+  });
+
+  it("swallows a stale mulligan rejection when the new snapshot already has the choice", () => {
+    const { session, snapshot, connection, controller } = atMulligan();
+    const cardIds = snapshot.view.players.p1.hand.slice(0, 1);
+    controller.dispatch({ type: "mulligan", seat: "p1", cardIds });
+    const first = connection.sent[0]!;
+    if (first.type !== "intent") throw new Error("not an intent");
+    const applied = session.apply("p1", {
+      intentId: first.intentId,
+      expectedSeq: first.expectedSeq,
+      intent: first.intent,
+    });
+    expect(applied.ok).toBe(true);
+    const next = session.snapshotFor("p1");
+    expect(next.view.turn.mulliganPending).toEqual({ p1: false, p2: true });
+    controller.applyServerMessage(stateMessage(session, next));
+    controller.applyServerMessage(rejected(first.intentId, next.seq));
+    expect(connection.sent).toHaveLength(1);
+    expect(controller.getLastRejection()).toBeNull();
     expect(controller.getConnection().pendingIntentId).toBeNull();
   });
 });

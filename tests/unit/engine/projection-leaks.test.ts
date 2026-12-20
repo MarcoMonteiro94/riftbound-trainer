@@ -121,17 +121,17 @@ describe("createGame: instance ids carry no deck order", () => {
   });
 
   it("keeps the view free of deck ids after a mulligan recycles cards", () => {
-    const state = createGame(config(5), DEFS);
-    const seat = state.turn.mulliganSeat!;
-    const { state: after } = applyIntent(
+    let state = createGame(config(5), DEFS);
+    state = applyIntent(
       state,
-      { type: "mulligan", seat, cardIds: state.players[seat].hand.slice(0, 2) },
+      { type: "mulligan", seat: "p1", cardIds: state.players.p1.hand.slice(0, 2) },
       DEFS,
-    );
+    ).state;
+    state = applyIntent(state, { type: "mulligan", seat: "p2", cardIds: [] }, DEFS).state;
     for (const viewer of SEATS) {
-      const text = JSON.stringify(projectState(after, viewer));
+      const text = JSON.stringify(projectState(state, viewer));
       for (const owner of SEATS) {
-        for (const cid of after.players[owner].mainDeck) {
+        for (const cid of state.players[owner].mainDeck) {
           expect(text).not.toMatch(new RegExp(`\\b${cid}\\b`));
         }
       }

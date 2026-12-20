@@ -145,12 +145,12 @@ export const chooseBattlefield: Reducer<"chooseBattlefield"> = (
   return events;
 };
 
-/** 116–117: the First Player is known; each seat draws 4 in turn order and the mulligan begins. */
+/** 116–117: the First Player is known; each seat draws 4 and the simultaneous mulligan begins. */
 function beginMulligan(draft: Draft<GameState>, first: Seat, rules: EngineRules): void {
   draft.turn.firstPlayer = first;
   draft.turn.turnPlayer = first;
   draft.turn.phase = "mulligan";
-  draft.turn.mulliganSeat = first;
+  draft.turn.mulliganPending = { p1: true, p2: true };
   delete draft.setup;
   for (const seat of [first, opponentOf(first)]) {
     drawCards(draft, seat, OPENING_HAND_SIZE, rules);
@@ -159,8 +159,8 @@ function beginMulligan(draft: Draft<GameState>, first: Seat, rules: EngineRules)
 
 /**
  * 115–116, #606: the coin toss winner decides to go first or second, then each
- * player draws the opening hand in turn order and the mulligan (117) begins
- * with the First Player.
+ * player draws the opening hand and the simultaneous mulligan (117, #1030)
+ * begins with both seats pending.
  */
 export const chooseTurnOrder: Reducer<"chooseTurnOrder"> = (draft, intent, ctx) => {
   const { rules, reject } = ctx;
@@ -176,34 +176,45 @@ export const chooseTurnOrder: Reducer<"chooseTurnOrder"> = (draft, intent, ctx) 
 };
 
 /**
- * 117: in turn order, each player sets aside 0–2 cards from hand, draws as
- * many (117.2) and then recycles the set-aside cards (117.3). Drawing first
- * means a set-aside card cannot come straight back. After the second player
- * the match is ready for turn 1 (118).
+ * 117, #1030: both seats choose at the same time. Each player sets aside 0–2
+ * cards from hand; the choice stays hidden until both locked in, then both
+ * swaps resolve atomically in fixed seat order: draw as many (117.2) and
+ * recycle the set-aside cards (117.3). Drawing first means a set-aside card
+ * cannot come straight back. The resolution order (p1, then p2) is fixed, so
+ * the order the two intents arrive never changes the result. After both the
+ * match is ready for turn 1 (118).
  */
 export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "setup" || draft.turn.phase !== "mulligan") {
     reject("invalid_phase", "Mulligans happen only during setup");
   }
-  if (draft.turn.mulliganSeat !== intent.seat) {
-    reject("not_your_turn", `It is ${draft.turn.mulliganSeat}'s turn to mulligan`);
+  if (!draft.turn.mulliganPending[intent.seat]) {
+    reject("invalid_intent", `${intent.seat} already chose a mulligan`);
   }
   const hand = draft.players[intent.seat].hand;
   for (const id of intent.cardIds) {
     if (!hand.includes(id)) reject("invalid_intent", `Card ${id} is not in ${intent.seat}'s hand`);
   }
 
-  // The set-aside cards stay out of the way: the draw only touches the deck.
-  drawCards(draft, intent.seat, intent.cardIds.length, rules);
-  recycle(draft, intent.seat, intent.cardIds, defs);
+  draft.hiddenMulligan = {
+    ...(draft.hiddenMulligan ?? {}),
+    [intent.seat]: [...intent.cardIds],
+  };
+  draft.turn.mulliganPending[intent.seat] = false;
+  const events: GameEvent[] = [{ kind: "mulliganChosen", seat: intent.seat }];
+  if (SEATS.some((seat) => draft.turn.mulliganPending[seat])) return events;
 
-  if (intent.seat === draft.turn.firstPlayer) {
-    draft.turn.mulliganSeat = opponentOf(intent.seat);
-  } else {
-    draft.turn.mulliganSeat = null;
-    draft.turn.phase = "ready";
+  // Both choices are locked in: resolve in fixed seat order (deterministic).
+  for (const seat of SEATS) {
+    const chosen = draft.hiddenMulligan[seat] ?? [];
+    // The set-aside cards stay out of the way: the draw only touches the deck.
+    drawCards(draft, seat, chosen.length, rules);
+    recycle(draft, seat, chosen, defs);
+    events.push({ kind: "mulligan", seat, count: chosen.length });
   }
-  return [{ kind: "mulligan", seat: intent.seat, count: intent.cardIds.length }];
+  delete draft.hiddenMulligan;
+  draft.turn.phase = "ready";
+  return events;
 };
 
 /** 118, 302: the First Player starts turn 1 after both mulligans (117). */

@@ -229,7 +229,7 @@ export function createGame(
       firstPlayer,
       phase: interactive ? "battlefield" : "mulligan",
       step: null,
-      mulliganSeat: interactive ? null : firstPlayer,
+      mulliganPending: interactive ? { p1: false, p2: false } : { p1: true, p2: true },
       turnsStarted: { p1: 0, p2: 0 },
     },
     status: { kind: "setup" },

@@ -417,6 +417,48 @@ describe("RoomManager disconnect grace (I6b)", () => {
     expect(finished.view.status).toEqual({ kind: "finished", winner: "p2", reason: "concede" });
   });
 
+  it("concedes for a seat that drops before sending its mulligan choice (#1030)", async () => {
+    const clock = fakeClock(1_000);
+    const fixture = await createFixture({ graceMs: 5_000, clock });
+    await pickBattlefield(fixture.manager, fixture.p1, "bf-p1");
+    await pickBattlefield(fixture.manager, fixture.p2, "bf-p2");
+    const coin = latest(fixture.p1)!.legal.some((intent) => intent.type === "chooseTurnOrder")
+      ? fixture.p1
+      : fixture.p2;
+    const coinState = latest(coin)!;
+    await fixture.manager.handleMessage(coin, {
+      type: "intent",
+      v: V,
+      intentId: "order",
+      expectedSeq: coinState.seq,
+      intent: { type: "chooseTurnOrder", seat: coin.id as "p1" | "p2", order: "first" },
+    });
+    const atMulligan = latest(fixture.p1)!;
+    expect(atMulligan.view.turn.phase).toBe("mulligan");
+    expect(atMulligan.view.turn.mulliganPending).toEqual({ p1: true, p2: true });
+    const keep = atMulligan.legal.find(
+      (intent) => intent.type === "mulligan" && intent.cardIds.length === 0,
+    )!;
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "intent",
+      v: V,
+      intentId: "p1-keep",
+      expectedSeq: atMulligan.seq,
+      intent: keep,
+    });
+    // p2 drops before choosing: the grace still concedes and the match does not hang.
+    await fixture.manager.handleDisconnect(fixture.p2);
+    await fixture.manager.drain();
+    expect(latest(fixture.p1)?.view.turn.phase).toBe("mulligan");
+    clock.advance(5_000);
+    await fixture.manager.drain();
+    expect(latest(fixture.p1)?.view.status).toEqual({
+      kind: "finished",
+      winner: "p1",
+      reason: "concede",
+    });
+  });
+
   it("does not leave a pending deadline after the match is over", async () => {
     const clock = fakeClock(1_000);
     const fixture = await createFixture({ graceMs: 5_000, clock });

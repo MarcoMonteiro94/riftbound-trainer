@@ -105,8 +105,11 @@ function play(seed: number): Match {
       const pick = botPick(state, intents);
       if (pick) picks.push(pick);
     }
-    // Exactly one seat may act at any moment.
-    expect(picks, `seed ${seed}, step ${step}`).toHaveLength(1);
+    // One seat acts at a moment, except the simultaneous mulligan (#1030).
+    const pending = state.turn.mulliganPending;
+    expect(picks, `seed ${seed}, step ${step}`).toHaveLength(
+      state.turn.phase === "mulligan" ? Number(pending.p1) + Number(pending.p2) : 1,
+    );
 
     const result = applyIntent(state, picks[0]!, DEFS);
     count(result.events, counters);
@@ -165,7 +168,7 @@ describe("smoke: bot play until victory (323.1, 474, 487)", () => {
       expect(hashState(replayed)).toBe(hashState(state));
       return hashState(state);
     });
-    expect(hashes).toEqual(["fb40a0563314c7e0", "e3bbf2c63d9225e8", "6ebefcaf5e9b114d"]);
+    expect(hashes).toEqual(["35ee0fd06158daa6", "c0404fee2df763a6", "ebce8f97cf1a7e73"]);
   });
 });
 

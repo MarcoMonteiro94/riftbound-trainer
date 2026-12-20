@@ -330,9 +330,21 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     // Quem mostra "bot pensando…" lê `isBotThinking`: avisa que o pedido abriu.
     notify();
     const input = botInput(state, seat, defs, {
-      // The secret battlefield pick (#606) does not depend on when the opponent picks:
-      // `seq` is 0 or 1 there depending on who clicked first, so it stays out of the rng.
-      rng: botRng(slot.botSeed, seat, state.turn.phase === "battlefield" ? 0 : state.seq),
+      // The secret battlefield pick (#606) and the simultaneous mulligan (#1030) do not
+      // depend on when the other seat acts: `seq` changes with the arrival order. The
+      // mulligan keeps the setup salt of the sequential flow (0 for the First Player, 1
+      // for the other seat) so seeded bots keep the same opening choice.
+      rng: botRng(
+        slot.botSeed,
+        seat,
+        state.turn.phase === "battlefield"
+          ? 0
+          : state.turn.phase === "mulligan"
+            ? state.turn.firstPlayer === seat
+              ? 0
+              : 1
+            : state.seq,
+      ),
       rules,
       legal,
     });

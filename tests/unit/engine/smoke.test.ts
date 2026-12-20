@@ -57,8 +57,11 @@ function playTurns(seed: number): SmokeResult {
       const pick = botPick(intents);
       if (pick) picks.push(pick);
     }
-    // Exactly one seat may act at any moment (Priority, mulligan or startGame).
-    expect(picks).toHaveLength(1);
+    // One seat acts at a moment, except the simultaneous mulligan (#1030).
+    const pending = state.turn.mulliganPending;
+    expect(picks).toHaveLength(
+      state.turn.phase === "mulligan" ? Number(pending.p1) + Number(pending.p2) : 1,
+    );
 
     const result = applyIntent(state, picks[0]!, DEFS);
     for (const event of result.events) {
@@ -106,6 +109,6 @@ describe("smoke: 10 turns of bot play", () => {
     const again = playTurns(seed);
     expect(again.log).toEqual(run.log);
     expect(hashState(again.state)).toBe(hashState(run.state));
-    expect(hashState(run.state)).toMatchInlineSnapshot(`"828f351b8fb77a0d"`);
+    expect(hashState(run.state)).toMatchInlineSnapshot(`"13dfcdf8200e87c7"`);
   });
 });

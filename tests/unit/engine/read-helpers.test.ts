@@ -91,12 +91,12 @@ describe("readable", () => {
       draft.cards[cardId]!.damage = 3;
       draft.players.p1.hand.push(draft.players.p1.hand[0] ?? cardId);
       draft.players.p2.hand.splice(0, 1);
-      delete (draft.turn as { mulliganSeat?: unknown }).mulliganSeat;
+      delete (draft.turn as { mulliganPending?: unknown }).mulliganPending;
       const seen = readable(draft);
       expect(seen.cards[cardId]!.damage).toBe(3);
       expect(seen.players.p1.hand).toEqual(draft.players.p1.hand);
       expect(seen.players.p2.hand).toEqual(draft.players.p2.hand);
-      expect("mulliganSeat" in seen.turn).toBe(false);
+      expect("mulliganPending" in seen.turn).toBe(false);
       expect(seen).toEqual(current(draft));
     });
   });

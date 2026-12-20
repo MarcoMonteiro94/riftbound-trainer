@@ -30,7 +30,7 @@ describe("interactive setup (#606)", () => {
     expect(state.battlefields).toEqual([]);
     expect(state.players.p1.hand).toEqual([]);
     expect(state.players.p2.hand).toEqual([]);
-    expect(state.turn.mulliganSeat).toBeNull();
+    expect(state.turn.mulliganPending).toEqual({ p1: false, p2: false });
     assertConservation(state);
   });
 
@@ -138,7 +138,7 @@ describe("interactive setup (#606)", () => {
   });
 
   it.each(["first", "second"] as const)(
-    "the winner chooses to go %s: First Player set, hands drawn, mulligan opens with them",
+    "the winner chooses to go %s: First Player set, hands drawn, both mulligans open",
     (order) => {
       const { state } = pickBoth(createGame(interactive(5), DECK_DEFS));
       const winner = state.setup!.coinWinner!;
@@ -152,7 +152,7 @@ describe("interactive setup (#606)", () => {
       expect(next.turn.firstPlayer).toBe(first);
       expect(next.turn.turnPlayer).toBe(first);
       expect(next.turn.phase).toBe("mulligan");
-      expect(next.turn.mulliganSeat).toBe(first);
+      expect(next.turn.mulliganPending).toEqual({ p1: true, p2: true });
       expect(next.setup).toBeUndefined();
       expect(next.players.p1.hand).toHaveLength(4);
       expect(next.players.p2.hand).toHaveLength(4);
@@ -205,7 +205,7 @@ describe("interactive setup with a fixed First Player (#601 + #606)", () => {
       expect(events.map((e) => e.kind)).not.toContain("turnOrderChosen");
       expect(after.turn.phase).toBe("mulligan");
       expect(after.turn.firstPlayer).toBe(first);
-      expect(after.turn.mulliganSeat).toBe(first);
+      expect(after.turn.mulliganPending).toEqual({ p1: true, p2: true });
       expect(after.setup).toBeUndefined();
       expect(after.battlefields).toHaveLength(2);
       expect(after.players.p1.hand).toHaveLength(4);

@@ -7,9 +7,10 @@ import {
   gameConfigSchema,
   GameConfigError,
   IllegalIntentError,
+  projectSpectatorState,
+  projectState,
   recycle,
   SEATS,
-  opponentOf,
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -146,7 +147,7 @@ describe("createGame (110-118, 487)", () => {
     const state = createGame(config(3), DEFS);
     expect(state.status).toEqual({ kind: "setup" });
     expect(state.turn.phase).toBe("mulligan");
-    expect(state.turn.mulliganSeat).toBe(state.turn.turnPlayer);
+    expect(state.turn.mulliganPending).toEqual({ p1: true, p2: true });
     expect(state.turn.firstPlayer).toBe(state.turn.turnPlayer);
     expect(state.turn.number).toBe(0);
     expect(state.seq).toBe(0);
@@ -213,137 +214,169 @@ describe("gameConfigSchema (103.2-103.5)", () => {
 /*  mulligan                                                        */
 /* ---------------------------------------------------------------- */
 
-describe("mulligan (117)", () => {
+describe("mulligan (117, #1030)", () => {
   const start = () => createGame(config(11), DEFS);
+  const cardsOf = (state: GameState, seat: Seat) => state.players[seat].hand;
 
   it("rejects 3 cards as invalid_intent", () => {
     const state = start();
-    const seat = state.turn.mulliganSeat!;
-    const cardIds = state.players[seat].hand.slice(0, 3);
-    expect(rejectionCode(state, { type: "mulligan", seat, cardIds })).toBe("invalid_intent");
+    const cardIds = cardsOf(state, "p1").slice(0, 3);
+    expect(rejectionCode(state, { type: "mulligan", seat: "p1", cardIds })).toBe("invalid_intent");
   });
 
   it("rejects a card that is not in the player's hand as invalid_intent", () => {
     const state = start();
-    const seat = state.turn.mulliganSeat!;
-    const other = opponentOf(seat);
     const cases = [
-      [state.players[seat].mainDeck[0]!],
-      [state.players[other].hand[0]!],
+      [state.players.p1.mainDeck[0]!],
+      [state.players.p2.hand[0]!],
       ["c9999"],
-      [state.players[seat].hand[0]!, state.players[seat].hand[0]!],
+      [state.players.p1.hand[0]!, state.players.p1.hand[0]!],
     ];
     for (const cardIds of cases) {
-      expect(rejectionCode(state, { type: "mulligan", seat, cardIds })).toBe("invalid_intent");
+      expect(rejectionCode(state, { type: "mulligan", seat: "p1", cardIds })).toBe(
+        "invalid_intent",
+      );
     }
   });
 
   it("leaves the state and rng untouched when rejected", () => {
     const state = start();
     const snapshot = structuredClone(state);
-    const seat = state.turn.mulliganSeat!;
-    const cardIds = [state.players[seat].hand[0]!, state.players[seat].mainDeck[0]!];
-    expect(rejectionCode(state, { type: "mulligan", seat, cardIds })).toBe("invalid_intent");
+    const cardIds = [state.players.p1.hand[0]!, state.players.p1.mainDeck[0]!];
+    expect(rejectionCode(state, { type: "mulligan", seat: "p1", cardIds })).toBe("invalid_intent");
     expect(state).toEqual(snapshot);
   });
 
-  it("rejects the player whose turn it is not to choose as not_your_turn", () => {
+  it("allows both seats to choose in any order and rejects a duplicate choice", () => {
     const state = start();
-    const other = opponentOf(state.turn.mulliganSeat!);
-    expect(rejectionCode(state, { type: "mulligan", seat: other, cardIds: [] })).toBe(
-      "not_your_turn",
+    const once = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DEFS).state;
+    expect(once.turn.phase).toBe("mulligan");
+    expect(once.turn.mulliganPending).toEqual({ p1: false, p2: true });
+    const snapshot = structuredClone(once);
+    expect(rejectionCode(once, { type: "mulligan", seat: "p1", cardIds: [] })).toBe(
+      "invalid_intent",
     );
+    expect(once).toEqual(snapshot);
+    expect(
+      applyIntent(once, { type: "mulligan", seat: "p2", cardIds: [] }, DEFS).state.turn.phase,
+    ).toBe("ready");
   });
 
   it("rejects a mulligan once the phase is over as invalid_phase", () => {
     let state = start();
-    const first = state.turn.mulliganSeat!;
-    state = applyIntent(state, { type: "mulligan", seat: first, cardIds: [] }, DEFS).state;
-    state = applyIntent(
-      state,
-      { type: "mulligan", seat: opponentOf(first), cardIds: [] },
-      DEFS,
-    ).state;
-    expect(rejectionCode(state, { type: "mulligan", seat: first, cardIds: [] })).toBe(
+    state = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DEFS).state;
+    state = applyIntent(state, { type: "mulligan", seat: "p2", cardIds: [] }, DEFS).state;
+    expect(rejectionCode(state, { type: "mulligan", seat: "p1", cardIds: [] })).toBe(
       "invalid_phase",
     );
   });
 
-  it("with 2 cards: hand stays at 4, the set-aside cards go to the bottom, draws come from the top", () => {
+  it("keeps the first choice hidden: no swap yet, no count, identical projection for either choice", () => {
     const state = start();
-    const seat = state.turn.mulliganSeat!;
-    const before = state.players[seat];
+    const p1Cards = cardsOf(state, "p1").slice(0, 2);
+    const chosen = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: p1Cards }, DEFS);
+    expect(chosen.events).toEqual([{ kind: "mulliganChosen", seat: "p1" }]);
+    // Nothing moved while the other seat has not chosen yet.
+    expect(chosen.state.players.p1).toEqual(state.players.p1);
+    expect(chosen.state.players.p2).toEqual(state.players.p2);
+    expect(chosen.state.rng).toEqual(state.rng);
+    expect(chosen.state.hiddenMulligan).toEqual({ p1: p1Cards });
+
+    const kept = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DEFS);
+    for (const viewer of SEATS) {
+      expect(JSON.stringify(projectState(chosen.state, viewer))).not.toContain("hiddenMulligan");
+      expect(JSON.stringify(projectState(chosen.state, viewer))).toBe(
+        JSON.stringify(projectState(kept.state, viewer)),
+      );
+    }
+    expect(JSON.stringify(projectSpectatorState(chosen.state))).not.toContain("hiddenMulligan");
+    expect(JSON.stringify(projectSpectatorState(chosen.state))).toBe(
+      JSON.stringify(projectSpectatorState(kept.state)),
+    );
+  });
+
+  it("with 2 cards: resolves after both locked in; hand stays at 4, set-aside to bottom, draws from top", () => {
+    const state = start();
+    const before = state.players.p1;
     const setAside = defIds(state, before.hand.slice(0, 2));
     const kept = defIds(state, before.hand.slice(2));
     const top = defIds(state, before.mainDeck.slice(0, 2));
     const rest = defIds(state, before.mainDeck.slice(2));
 
-    const result = applyIntent(
+    const first = applyIntent(
       state,
-      { type: "mulligan", seat, cardIds: before.hand.slice(0, 2) },
+      { type: "mulligan", seat: "p1", cardIds: before.hand.slice(0, 2) },
       DEFS,
     );
-    const after = result.state.players[seat];
+    const second = applyIntent(first.state, { type: "mulligan", seat: "p2", cardIds: [] }, DEFS);
+    const after = second.state.players.p1;
 
+    expect(second.events).toEqual([
+      { kind: "mulliganChosen", seat: "p2" },
+      { kind: "mulligan", seat: "p1", count: 2 },
+      { kind: "mulligan", seat: "p2", count: 0 },
+    ]);
     expect(after.hand).toHaveLength(4);
-    expect(defIds(result.state, after.hand).sort()).toEqual([...kept, ...top].sort());
+    expect(defIds(second.state, after.hand).sort()).toEqual([...kept, ...top].sort());
     expect(after.mainDeck).toHaveLength(before.mainDeck.length);
-    expect(defIds(result.state, after.mainDeck.slice(0, -2))).toEqual(rest);
-    expect(defIds(result.state, after.mainDeck.slice(-2)).sort()).toEqual([...setAside].sort());
-    expect(result.events).toEqual([{ kind: "mulligan", seat, count: 2 }]);
-    assertConservation(result.state);
-    // The opponent's zones are untouched.
-    expect(result.state.players[opponentOf(seat)]).toEqual(state.players[opponentOf(seat)]);
+    expect(defIds(second.state, after.mainDeck.slice(0, -2))).toEqual(rest);
+    expect(defIds(second.state, after.mainDeck.slice(-2)).sort()).toEqual([...setAside].sort());
+    assertConservation(second.state);
+    // The opponent's hand and deck were not touched by p1's swap.
+    expect(second.state.players.p2).toEqual(state.players.p2);
   });
 
-  it("with 0 cards keeps the hand and the deck as they were", () => {
+  it("with 0 cards keeps the hands and the deck as they were", () => {
     const state = start();
-    const seat = state.turn.mulliganSeat!;
-    const result = applyIntent(state, { type: "mulligan", seat, cardIds: [] }, DEFS);
-    expect(result.state.players[seat]).toEqual(state.players[seat]);
-    expect(result.state.rng).toEqual(state.rng);
+    const first = applyIntent(state, { type: "mulligan", seat: "p1", cardIds: [] }, DEFS);
+    const second = applyIntent(first.state, { type: "mulligan", seat: "p2", cardIds: [] }, DEFS);
+    expect(second.state.players.p1).toEqual(state.players.p1);
+    expect(second.state.players.p2).toEqual(state.players.p2);
+    expect(second.state.rng).toEqual(state.rng);
+    expect(second.events).toEqual([
+      { kind: "mulliganChosen", seat: "p2" },
+      { kind: "mulligan", seat: "p1", count: 0 },
+      { kind: "mulligan", seat: "p2", count: 0 },
+    ]);
   });
 
-  it("goes first player, then the other, then ready (117, 118)", () => {
-    let state = start();
-    const first = state.turn.firstPlayer;
-    expect(state.turn.mulliganSeat).toBe(first);
-
-    state = applyIntent(
-      state,
-      { type: "mulligan", seat: first, cardIds: state.players[first].hand.slice(0, 1) },
-      DEFS,
-    ).state;
-    expect(state.turn.phase).toBe("mulligan");
-    expect(state.turn.mulliganSeat).toBe(opponentOf(first));
-
-    state = applyIntent(
-      state,
-      {
-        type: "mulligan",
-        seat: opponentOf(first),
-        cardIds: state.players[opponentOf(first)].hand.slice(0, 2),
-      },
-      DEFS,
-    ).state;
-    expect(state.turn.phase).toBe("ready");
-    expect(state.turn.mulliganSeat).toBeNull();
-    expect(state.turn.turnPlayer).toBe(first);
-    expect(state.seq).toBe(2);
-    for (const seat of SEATS) expect(state.players[seat].hand).toHaveLength(4);
-    assertConservation(state);
+  it("produces the same state whichever seat sends its choice first, and keeps the First Player", () => {
+    const state = start();
+    const p1Choice = state.players.p1.hand.slice(0, 2);
+    const p2Choice = state.players.p2.hand.slice(1, 3);
+    const run = (order: readonly Seat[]) => {
+      let next = state;
+      for (const seat of order) {
+        next = applyIntent(
+          next,
+          { type: "mulligan", seat, cardIds: seat === "p1" ? p1Choice : p2Choice },
+          DEFS,
+        ).state;
+      }
+      return next;
+    };
+    const p1First = run(["p1", "p2"]);
+    const p2First = run(["p2", "p1"]);
+    expect(p1First).toEqual(p2First);
+    expect(p1First.turn.phase).toBe("ready");
+    expect(p1First.turn.mulliganPending).toEqual({ p1: false, p2: false });
+    expect(p1First.turn.firstPlayer).toBe(state.turn.firstPlayer);
+    expect(p1First.turn.turnPlayer).toBe(state.turn.firstPlayer);
+    expect(p1First.seq).toBe(2);
+    expect(p1First.hiddenMulligan).toBeUndefined();
+    for (const seat of SEATS) expect(p1First.players[seat].hand).toHaveLength(4);
+    assertConservation(p1First);
   });
 
   it("replays identically from the same config and intents", () => {
+    const state = start();
+    const p1Choice = state.players.p1.hand.slice(1, 3);
+    const p2Choice = state.players.p2.hand.slice(0, 1);
     const run = () => {
-      let state = start();
-      const seat = state.turn.mulliganSeat!;
-      state = applyIntent(
-        state,
-        { type: "mulligan", seat, cardIds: state.players[seat].hand.slice(1, 3) },
-        DEFS,
-      ).state;
-      return state;
+      let next = state;
+      next = applyIntent(next, { type: "mulligan", seat: "p1", cardIds: p1Choice }, DEFS).state;
+      next = applyIntent(next, { type: "mulligan", seat: "p2", cardIds: p2Choice }, DEFS).state;
+      return next;
     };
     expect(run()).toEqual(run());
   });

@@ -86,12 +86,26 @@ describe("attachBot with the synchronous fallback (jsdom has no Worker)", () => 
   });
 });
 
+/** A match after both mulligans and startGame, in p1's Main Phase (seed 7: p1 starts). */
+const AT_P1_MAIN: readonly IntentInput[] = [
+  { type: "mulligan", seat: "p1", cardIds: [] },
+  { type: "mulligan", seat: "p2", cardIds: [] },
+  { type: "startGame", seat: "p1" },
+];
+function atP1Main() {
+  return createMatchController({ ...OPTIONS, initialIntents: AT_P1_MAIN });
+}
+function endP1Turn(controller: MatchController): void {
+  expect(controller.dispatch({ type: "endTurn", seat: "p1" })).toEqual({ ok: true });
+}
+
 describe("undo while the bot is thinking", () => {
   it("cancels the runner and drops the late answer", async () => {
-    const controller = createMatchController(OPTIONS);
+    const controller = atP1Main();
     const runner = manualRunner();
     controller.attachBot("p2", runner, { botSeed: 1 });
-    playP1UntilEndTurn(controller);
+    expect(runner.requests).toHaveLength(0);
+    endP1Turn(controller);
     await vi.waitFor(() => expect(runner.requests.length).toBe(1));
     expect(controller.isBotThinking()).toBe(true);
     const request = runner.requests[0]!;
@@ -111,10 +125,10 @@ describe("undo while the bot is thinking", () => {
   });
 
   it("ignores a rejection that arrives after the undo", async () => {
-    const controller = createMatchController(OPTIONS);
+    const controller = atP1Main();
     const runner = manualRunner();
     controller.attachBot("p2", runner, { botSeed: 1 });
-    playP1UntilEndTurn(controller);
+    endP1Turn(controller);
     await vi.waitFor(() => expect(runner.requests.length).toBe(1));
     controller.undo();
     runner.requests[0]!.reject(new BotCancelledError());
@@ -126,21 +140,21 @@ describe("undo while the bot is thinking", () => {
 
 describe("bot errors and detach", () => {
   it("surfaces an illegal move as getBotError instead of looping", async () => {
-    const controller = createMatchController(OPTIONS);
+    const controller = atP1Main();
     const runner = manualRunner();
     controller.attachBot("p2", runner, { botSeed: 1 });
-    playP1UntilEndTurn(controller);
+    endP1Turn(controller);
     await vi.waitFor(() => expect(runner.requests.length).toBe(1));
-    runner.requests[0]!.resolve({ type: "endTurn", seat: "p2" });
+    runner.requests[0]!.resolve({ type: "mulligan", seat: "p2", cardIds: [] });
     await vi.waitFor(() => expect(controller.getBotError()).not.toBeNull());
     expect(controller.isBotThinking()).toBe(false);
   });
 
   it("detach cancels the pending request", async () => {
-    const controller = createMatchController(OPTIONS);
+    const controller = atP1Main();
     const runner = manualRunner();
     const detach = controller.attachBot("p2", runner, { botSeed: 1 });
-    playP1UntilEndTurn(controller);
+    endP1Turn(controller);
     await vi.waitFor(() => expect(runner.requests.length).toBe(1));
     detach();
     expect(runner.cancel).toHaveBeenCalled();
@@ -415,12 +429,12 @@ describe("the worker protocol", () => {
   });
 
   it("tracks the bot deadline for the countdown", async () => {
-    const controller = createMatchController(OPTIONS);
+    const controller = atP1Main();
     const runner = manualRunner();
     const withTimeout = Object.assign(runner, { timeoutMs: 1_200 });
     controller.attachBot("p2", withTimeout, { botSeed: 1 });
     expect(controller.getBotDeadline()).toBeNull();
-    playP1UntilEndTurn(controller);
+    endP1Turn(controller);
     await vi.waitFor(() => expect(runner.requests.length).toBe(1));
     const deadline = controller.getBotDeadline();
     expect(deadline).not.toBeNull();

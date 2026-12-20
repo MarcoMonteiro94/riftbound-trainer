@@ -299,7 +299,7 @@ describe("MatchSession scenario snapshots", () => {
 describe("MatchSession.apply", () => {
   it("accepts legal intents and dedupes a repeated intentId without advancing", () => {
     const session = scenarioSession("opening");
-    const seat = session.state.turn.mulliganSeat!;
+    const seat = "p1" as const;
     const legal = session.legalFor(seat).find((intent) => intent.type === "mulligan")!;
     const first = session.apply(seat, { intentId: "mulligan-1", expectedSeq: 0, intent: legal });
     expect(first).toMatchObject({ ok: true, seq: 1, duplicate: false });
@@ -322,7 +322,7 @@ describe("MatchSession.apply", () => {
 
   it("rejects a forged seat as seat_mismatch and leaves state intact", () => {
     const session = scenarioSession("opening");
-    const seat = session.state.turn.mulliganSeat!;
+    const seat = "p1" as const;
     const legal = session.legalFor(seat).find((intent) => intent.type === "mulligan")!;
     const before = capture(session);
     const result = session.apply(otherSeat(seat), {
@@ -337,7 +337,7 @@ describe("MatchSession.apply", () => {
 
   it("rejects a stale expectedSeq as stale_seq and leaves state intact", () => {
     const session = scenarioSession("opening");
-    const seat = session.state.turn.mulliganSeat!;
+    const seat = "p1" as const;
     const legal = session.legalFor(seat).find((intent) => intent.type === "mulligan")!;
     const before = capture(session);
     const result = session.apply(seat, { intentId: "stale", expectedSeq: 99, intent: legal });

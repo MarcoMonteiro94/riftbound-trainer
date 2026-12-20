@@ -252,7 +252,11 @@ describe("a seat always has a legal intent besides concede (#650)", () => {
         const acting = (["p1", "p2"] as const).filter((seat) =>
           legal[seat].some((intent) => intent.type !== "concede"),
         );
-        if (acting.length === 2 && state.turn.phase === "battlefield") acting.splice(1);
+        if (
+          acting.length === 2 &&
+          (state.turn.phase === "battlefield" || state.turn.phase === "mulligan")
+        )
+          acting.splice(1);
         expect(acting, `seed ${seed} step ${steps}`).toHaveLength(1);
         const seat = acting[0]!;
         const intent = bot.choose(

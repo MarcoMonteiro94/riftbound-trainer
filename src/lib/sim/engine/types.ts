@@ -656,8 +656,13 @@ export interface TurnState {
   readonly firstPlayer: Seat;
   readonly phase: TurnPhase;
   readonly step: TurnStep | null;
-  /** Who chooses a mulligan now (117, in turn order); null outside the mulligan. */
-  readonly mulliganSeat: Seat | null;
+  /**
+   * 117, #1030: who still has to send their mulligan choice. Public and
+   * simultaneous: both seats start pending and may choose in any order; the
+   * choices stay hidden (`hiddenMulligan`) until both locked in. False for
+   * both outside the mulligan.
+   */
+  readonly mulliganPending: Readonly<Record<Seat, boolean>>;
   /** How many turns each player has started, for "first Channel Phase" (487.7). */
   readonly turnsStarted: Readonly<Record<Seat, number>>;
   /**
@@ -1142,6 +1147,11 @@ export interface GameState {
   /** Server-only: identities behind the null entries, by seat and index (Legion, 812.1.c). */
   readonly hiddenFinalizedCards?: Readonly<Record<Seat, Readonly<Record<number, CardInstanceId>>>>;
   /**
+   * #1030: the mulligan choices each seat already sent (117), hidden from
+   * every projection until both seats lock in and the swaps resolve together.
+   */
+  readonly hiddenMulligan?: Readonly<Partial<Record<Seat, readonly CardInstanceId[]>>>;
+  /**
    * The active replacement effects (367–371), applied by `perform`. The rule
    * interceptors (Burn Out) are always active. Script interceptors carry
    * server-only bindings and are omitted from projections.
@@ -1365,7 +1375,16 @@ export type GameEvent =
       readonly order: "first" | "second";
       readonly firstPlayer: Seat;
     }
-  /** A player set aside `count` cards, drew as many and recycled them (117). */
+  /**
+   * #1030: `seat` locked in its mulligan choice; what it chose stays hidden
+   * until both seats lock in. Public.
+   */
+  | { readonly kind: "mulliganChosen"; readonly seat: Seat }
+  /**
+   * 117: both choices resolved together (when the second seat locked in or
+   * timed out): `seat` set aside `count` cards, drew as many and recycled them.
+   * Emitted for both seats once neither choice can leak. Public.
+   */
   | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
   /** A Task asked `seat` for a decision of kind `decision` (412). */
   | {

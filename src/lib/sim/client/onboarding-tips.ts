@@ -61,7 +61,7 @@ export function tipContent(tip: TipId, ctx: TipContext, seat: Seat): TipCopy {
     case "mulligan":
       return {
         title: "Opening hand",
-        body: "Set aside up to 2 cards to draw replacements, or keep the hand. Both players mulligan before the First Player starts the game.",
+        body: "Set aside up to 2 cards to draw replacements, or keep the hand. Both players choose at the same time before the First Player starts the game.",
       };
     case "ready":
       return {

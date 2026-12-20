@@ -25,7 +25,7 @@ na I4). O engine continua puro (sem React/DB/relógio/RNG global).
 | D1  | Transporte em servidor Node WebSocket pequeno (`ws`), protocolo versionado `v: 1`, reconexão com `expectedSeq`. SSE/Realtime descartados na medição.                                                                                                                                                                                                                          |
 | D2  | Redação na fronteira do servidor: snapshots só com `projectState`, `legal` redigido/verificado, `knownDefs` e log/eventos redigidos por assento. Nenhum `GameState`, evento cru ou intent completo no tráfego.                                                                                                                                                                |
 | D3  | `MatchSession` autoritária e síncrona por partida: `applyIntent` strict, `resolveHandles`, `expectedSeq`, dedupe por `intentId`, assento vindo do token; nunca `trusted`.                                                                                                                                                                                                     |
-| D4  | Retry automático só para `chooseBattlefield` em `stale_seq` enquanto o snapshot novo ainda mostra a escolha pendente; nenhum retry para prioridade, passe, decisão ou turno.                                                                                                                                                                                                  |
+| D4  | Retry automático só para `chooseBattlefield` e `mulligan` (#1030) em `stale_seq` enquanto o snapshot novo ainda mostra a escolha pendente; nenhum retry para prioridade, passe, decisão ou turno.                                                                                                                                                                             |
 | D5  | Persistência write-through (Postgres/Drizzle) de config + log canônico + resultado; `MemoryOnlineStore` é o fallback local e a referência da guarda de `seq`.                                                                                                                                                                                                                 |
 | D6  | Timeouts aplicam uma intenção legal normal (`chooseTimeoutIntent`), nunca `concede`; desconexão tem carência e, expirada, concede o ausente. Relógio/timers são do `RoomManager`.                                                                                                                                                                                             |
 | D7  | Rematch exige voto dos dois assentos, cria nova partida com seed nova (`setup: "interactive"`) na mesma sala, ligada por `rematchOf`.                                                                                                                                                                                                                                         |
@@ -138,6 +138,24 @@ determinística: `passPriority` > `passFocus` > `endTurn` > `mulligan` com
 primeiro candidato restante. `DEFAULT_TIMEOUT_POLICY` = 120 s de ação e 90 s de
 carência de desconexão.
 
+### Mulligan simultâneo — `#1030`
+
+O mulligan (117) é decidido **ao mesmo tempo** pelos dois assentos, não em
+ordem de turno. O estado expõe `turn.mulliganPending` (público: quem ainda não
+enviou a escolha); a escolha em si fica em `hiddenMulligan` no `GameState`
+completo do servidor e é omitida de toda projeção (`projectState`,
+`projectSpectatorState`). Um `mulligan` válido emite só `mulliganChosen`
+(`{ kind, seat }`), sem contagem nem cartas; mão, deck e RNG ficam intactos.
+Quando o segundo assento trava (ou cada pendente estoura o próprio timeout),
+os dois swaps resolvem atomicamente na ordem fixa `p1`, `p2`, emitindo os dois
+eventos `mulligan` com a contagem e indo para `ready` com o First Player
+inalterado. O mesmo fluxo vale para prática vs Bot/hot-seat, online e
+espectador (que mostra os dois pendentes sem revelar escolhas). No online,
+`stale_seq` de um mulligan ainda pendente é reenviado pela extensão `retry`
+com o seq novo (os dois humanos podem clicar antes de receber o estado do
+outro). Os timers de ação mantêm o prazo de cada assento pendente durante a
+fase de mulligan, sem reiniciá-lo quando o outro assenta.
+
 ### Store — `src/lib/sim/online/store.ts`
 
 Tipos `RoomRecord`, `MatchRecord`, `MatchProgress`, `NewRoomRecord`,
@@ -188,8 +206,9 @@ validação.
   `invalid_intent`, `game_over`) preservam estado/seq/rng; duplicata não avança;
   replay e `fromPersisted` conferem hash (`replay_drift`).
 - Timeout sempre legal, nunca `concede`, `null` em partida acabada/só-conceder;
-  ordem coberta em setup, prioridade/chain, showdown, decisão, mulligan,
-  turnOrder, startGame e main phase.
+  ordem coberta em setup, prioridade/chain, showdown, decisão, mulligan
+  simultâneo (cada pendente no seu prazo, #1030), turnOrder, startGame e main
+  phase.
 - Protocolo: round-trip de tipos, rejeição de malformados/oversize, versão;
   `MemoryOnlineStore` respeita a guarda de `seq`.
 - I1 não muda UI/rotas e não tem E2E de navegador (o primeiro E2E online nasce
