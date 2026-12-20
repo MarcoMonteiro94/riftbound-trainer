@@ -129,14 +129,18 @@ test("online desktop header targets are 44px and the decision wait copy names th
     await expect(pageB.getByRole("region", { name: "Ana's Base" })).toContainText(
       "Traveling Merchant",
     );
+    await expect(pageA.getByTestId("chain-action")).toHaveText("End Turn");
     await pageA.getByTestId("chain-action").click();
     await expect(pageA.getByTestId("decision")).toContainText(
       "Annie - Dark Child: ready up to 2 runes",
     );
 
-    const waiting = pageB.getByTestId("decision-waiting");
-    await expect(waiting).toHaveText("Waiting for Ana to decide.");
-    await expect(waiting).not.toContainText("the Ana");
+    // #1031 moved the online decision to a modal for the deciding seat; the
+    // opponent reads the waiting state from the spotlight/priority notice.
+    await expect(pageB.getByTestId("decision")).toHaveCount(0);
+    await expect(pageB.getByTestId("spotlight-chip")).toContainText("Waiting for Ana");
+    await expect(pageB.getByTestId("online-priority-notice")).toContainText("Waiting for Ana");
+    await expect(pageB.getByTestId("match-table")).not.toContainText("the Ana");
     const overflow = await pageB.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await testInfo.attach("online-desktop-1440x900", {
