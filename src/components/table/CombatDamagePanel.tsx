@@ -160,7 +160,12 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
           );
         })}
       </ul>
-      <div className={styles.footer} data-damage-footer="">
+      <div
+        className={styles.footer}
+        data-damage-footer=""
+        data-decision-footer=""
+        data-testid="decision-footer"
+      >
         <div className={styles.status}>
           <p className={styles.total} data-testid="damage-assigned">
             Assigned {assigned} of {pending.total}

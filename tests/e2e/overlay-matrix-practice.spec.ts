@@ -489,10 +489,6 @@ test("board: assign damage 12 (combate real) fica contido, inerte, e Confirm apl
 test("board: orderItems com 5 itens reais mantém topo/rodapé visíveis, rola interno e ordena", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    true,
-    "aguardando #1050 (PR #1065: decision sheet contido com listas longas) — issue filha #1076",
-  );
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const count = await reachLongOrderItems(page);

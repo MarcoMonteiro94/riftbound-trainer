@@ -9,7 +9,7 @@
  * (`MatchController.check`): o confirmar só habilita quando ele aceita.
  */
 
-import { useId, useState, type ComponentType, type CSSProperties } from "react";
+import { useId, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import {
   ASSIGN_COMBAT_DAMAGE,
   type CardDefinitionMap,
@@ -144,6 +144,19 @@ function ErrorLine({ error }: { error: string | null }) {
 }
 
 /**
+ * #1093: marca o rodapé de ações do painel. Online, o modal fixa esse bloco
+ * como footer sticky dentro do corpo rolável; nos demais contextos é só um
+ * contêiner neutro.
+ */
+function DecisionFooter({ children }: { readonly children: ReactNode }) {
+  return (
+    <div data-decision-footer="" data-testid="decision-footer">
+      {children}
+    </div>
+  );
+}
+
+/**
  * The card asking the decision: the resolving Chain item's source, with its
  * catalogue art, name and rules text, so the options are read in context.
  */
@@ -219,7 +232,7 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
       ) : null}
       <p className={styles.lead}>{yesNoQuestion(decision, questionSource)}</p>
       {canYes ? null : <p className={styles.muted}>You can&apos;t do it now.</p>}
-      <div className={styles.actions}>
+      <div className={styles.actions} data-decision-footer="" data-testid="decision-footer">
         <button
           type="button"
           className={styles.primary}
@@ -324,9 +337,11 @@ function ModesPanel({ seat, decision }: DecisionPanelProps) {
       <p className={styles.muted} role="status">
         {problem === null ? "Ready to confirm." : `${answer.length} chosen.`}
       </p>
-      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
-        Confirm
-      </button>
+      <DecisionFooter>
+        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+          Confirm
+        </button>
+      </DecisionFooter>
       <ErrorLine error={error} />
     </form>
   );
@@ -368,9 +383,11 @@ export function ChooseNumberPanel({ seat, decision }: DecisionPanelProps) {
       >
         {problem ?? "Ready to confirm."}
       </p>
-      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
-        Confirm
-      </button>
+      <DecisionFooter>
+        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+          Confirm
+        </button>
+      </DecisionFooter>
       <ErrorLine error={error} />
     </form>
   );
@@ -580,7 +597,11 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
           >
             {objectsCounter(selected.length, bounds)}
           </p>
-          <div className={styles.objectsActions}>
+          <div
+            className={styles.objectsActions}
+            data-decision-footer=""
+            data-testid="decision-footer"
+          >
             <button
               type="button"
               className={`${styles.secondary} ${styles.listToggle}`}
@@ -761,9 +782,11 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
           </li>
         ))}
       </ol>
-      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
-        Confirm order
-      </button>
+      <DecisionFooter>
+        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+          Confirm order
+        </button>
+      </DecisionFooter>
       <ErrorLine error={error} />
     </form>
   );
@@ -813,9 +836,11 @@ export function DistributePanel({ seat, decision, defs }: DecisionPanelProps) {
       >
         {problem === null ? "Ready to confirm." : `${problem} (${left} left)`}
       </p>
-      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
-        Confirm
-      </button>
+      <DecisionFooter>
+        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+          Confirm
+        </button>
+      </DecisionFooter>
       <ErrorLine error={error} />
     </form>
   );
@@ -1031,9 +1056,11 @@ export function ChooseNamePanel({ seat, decision }: DecisionPanelProps) {
           {problem}
         </p>
       ) : null}
-      <button type="submit" className={styles.primary} data-cued="true" disabled={!canSend}>
-        Confirm
-      </button>
+      <DecisionFooter>
+        <button type="submit" className={styles.primary} data-cued="true" disabled={!canSend}>
+          Confirm
+        </button>
+      </DecisionFooter>
       <ErrorLine error={error} />
     </form>
   );
