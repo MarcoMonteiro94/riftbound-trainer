@@ -711,7 +711,7 @@
   min-width: 180px;
   border-color: color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
   background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
-  color: var(--color-on-primary);
+  color: var(--color-on-success);
   letter-spacing: 0.04em;
 }
 
