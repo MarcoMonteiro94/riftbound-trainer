@@ -61,8 +61,10 @@ describe("CI pipeline (#882/#1074)", () => {
   it("shards the serial online E2E in two balanced jobs (#1074)", () => {
     const online = jobBlock(workflow, "online");
     expect(online).toContain("timeout-minutes: 12");
-    expect(online).toMatch(/shard:\s*\[1,\s*2\]/);
-    expect(online).toContain("--project=online --shard=${{ matrix.shard }}/2");
+    expect(online.match(/weights: "38:62"/g)).toHaveLength(2);
+    expect(online).toContain(
+      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2",
+    );
     expect(online).toContain("online (${{ matrix.shard }}/2)");
     expect(online).toContain("pnpm db:migrate");
     expect(online).toContain("pnpm build");
@@ -95,7 +97,9 @@ describe("CI pipeline (#882/#1074)", () => {
     // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
     expect(e2e.match(/weights: "138:195:195"/g)).toHaveLength(3);
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
-    expect(e2e).toContain("--project=mobile --project=no-db");
+    expect(e2e).toContain("--project=mobile --project=no-db --shard=1/2");
+    expect(e2e).toContain("--project=mobile --project=no-db --shard=2/2");
+    expect(e2e.match(/weights: "240:288"/g)).toHaveLength(2);
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });
@@ -108,8 +112,9 @@ describe("CI pipeline (#882/#1074)", () => {
         expect(real).toContain(`shard: ${shard}`);
         expect(real).toContain(`slug: ${project}-${shard}`);
       }
-    // O shard 2/2 do desktop ficou mais pesado; o peso desloca testes para o 1/2.
-    expect(real.match(/weights: "63:55"/g)).toHaveLength(2);
+    // Pesos medidos no CI: desktop 52:66 (1/2 mais leve) e mobile 42:58.
+    expect(real.match(/weights: "52:66"/g)).toHaveLength(2);
+    expect(real.match(/weights: "42:58"/g)).toHaveLength(2);
     expect(real).toContain(
       "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2",
     );
