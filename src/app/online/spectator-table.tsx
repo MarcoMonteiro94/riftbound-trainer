@@ -213,7 +213,6 @@ function SpectatorHeader({
       </div>
       <p
         className={watchStyles.srStatus}
-        role="status"
         aria-live="polite"
         aria-atomic="true"
         data-testid="watch-status"

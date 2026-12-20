@@ -125,7 +125,6 @@ describe("MatchTable Spotlight integration", () => {
       ),
     );
     const status = container.querySelector<HTMLElement>('[data-testid="focus-status"]')!;
-    expect(status.getAttribute("role")).toBe("status");
     expect(status.getAttribute("aria-live")).toBe("polite");
     expect(status.getAttribute("aria-atomic")).toBe("true");
     expect(status.textContent).toContain("Your Turn");

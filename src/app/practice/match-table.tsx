@@ -310,10 +310,13 @@ export function MatchTable({
   });
   const headerSpotlight = phoneChrome && !onlineMode ? null : spotlight;
   const soundTop = phoneChrome && onlineMode ? <CueSettingsButton /> : null;
-  const soundHero =
-    !phoneChrome && spotlight !== null && spotlight.status !== "result" ? (
-      <CueSettingsButton />
-    ) : null;
+  const showPracticeHero =
+    !phoneChrome &&
+    online === undefined &&
+    spotlight !== null &&
+    spotlight.status === "turn" &&
+    spotlight.chainSize === 0;
+  const soundHero = showPracticeHero ? <CueSettingsButton /> : null;
   const soundMenu = !onlineMode && phoneChrome ? <CueSettingsButton /> : null;
   const feedback = useMatchFeedback(seat, opponentLabel);
   const pendingDecision = usePendingDecision(seat);
@@ -623,7 +626,7 @@ export function MatchTable({
                         />
                       ) : null}
                       {online?.slots?.panel}
-                      {online === undefined && spotlight !== null ? (
+                      {showPracticeHero ? (
                         <FocusHero
                           state={spotlight}
                           className={styles.panelSection}
@@ -1123,14 +1126,10 @@ function MatchHeader({
         </Link>
       )}
       <h1 className={styles.title}>{online?.title ?? "Practice"}</h1>
-      <p
-        className={styles.status}
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        data-testid="focus-status"
-      >
-        {spotlight !== null ? `${spotlight.announcement} ${spotlight.sub}.` : status}
+      <p className={styles.status} aria-live="polite" aria-atomic="true" data-testid="focus-status">
+        {spotlight !== null
+          ? `${spotlight.announcement}${spotlight.yours ? ` ${spotlight.sub}.` : ""}`
+          : status}
       </p>
       <div className={styles.score} aria-label="Score">
         <span

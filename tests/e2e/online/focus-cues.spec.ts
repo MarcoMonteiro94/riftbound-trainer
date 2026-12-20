@@ -269,7 +269,10 @@ async function expectLayout(
     const soundBox = await sound.boundingBox();
     expect(soundBox!.width, `${label}: sound target width`).toBeGreaterThanOrEqual(44);
     expect(soundBox!.height, `${label}: sound target height`).toBeGreaterThanOrEqual(44);
-    await expect(page.locator('[data-testid="focus-status"]')).toHaveAttribute("role", "status");
+    await expect(page.locator('[data-testid="focus-status"]')).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
   }
   await expectNoCovering(page, label, spectator);
 }
