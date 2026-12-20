@@ -89,11 +89,23 @@ async function cacheRoute(shell, assets, route, seen) {
   }
 }
 
+let protectedShellPromise = null;
+
 async function precacheProtectedShell() {
   const shell = await caches.open(SHELL_CACHE);
   const assets = await caches.open(ASSET_CACHE);
   const seen = new Set();
   for (const route of PROTECTED_SHELL_ROUTES) await cacheRoute(shell, assets, route, seen);
+}
+
+/** Singleton: AUTH_STATE and CACHE_URLS can request the same protected shell concurrently. */
+function ensureProtectedShell() {
+  if (protectedShellPromise === null) {
+    protectedShellPromise = precacheProtectedShell().finally(() => {
+      protectedShellPromise = null;
+    });
+  }
+  return protectedShellPromise;
 }
 
 async function clearProtectedShell() {
@@ -125,7 +137,7 @@ async function writeAuthState(signedIn) {
     // Storage unavailable: keep the fail-closed default (guest).
   }
   if (signedIn) {
-    if (!wasSignedIn) await precacheProtectedShell();
+    if (!wasSignedIn) await ensureProtectedShell();
   } else {
     await clearProtectedShell();
   }
@@ -190,7 +202,7 @@ async function precacheShell() {
   const assets = await caches.open(ASSET_CACHE);
   const seen = new Set();
   for (const route of PUBLIC_SHELL_ROUTES) await cacheRoute(shell, assets, route, seen);
-  if (await readAuthMarker()) await precacheProtectedShell();
+  if (await readAuthMarker()) await ensureProtectedShell();
   for (const path of SHELL_STATIC) {
     try {
       const response = await fetch(path, { cache: "no-store" });
@@ -472,10 +484,12 @@ self.addEventListener("message", (event) => {
   }
   if (data.type === "CACHE_URLS") {
     event.waitUntil(
-      cachePackUrls(Array.isArray(data.urls) ? data.urls : []).then((result) => {
+      (async () => {
+        if (await readAuthMarker()) await ensureProtectedShell();
+        const result = await cachePackUrls(Array.isArray(data.urls) ? data.urls : []);
         const port = event.ports?.[0];
         if (port) port.postMessage({ requestId: data.requestId, ...result });
-      }),
+      })(),
     );
     return;
   }
