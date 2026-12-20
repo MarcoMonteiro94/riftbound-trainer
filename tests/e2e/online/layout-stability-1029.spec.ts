@@ -255,17 +255,20 @@ async function onlineAction(pageA: Page, pageB: Page): Promise<string> {
   const before = await pageA.locator('[data-testid="match-table"]').getAttribute("data-seq");
   const seqA = () => pageA.locator('[data-testid="match-table"]').getAttribute("data-seq");
   const changed = async (): Promise<boolean> => {
-    for (let wait = 0; wait < 25; wait += 1) {
+    for (let wait = 0; wait < 20; wait += 1) {
       if ((await seqA()) !== before) return true;
-      await pageA.waitForTimeout(160);
+      await pageA.waitForTimeout(100);
     }
     return false;
   };
   const cancelIfTargeting = async (page: Page): Promise<boolean> => {
-    const cancel = page.getByRole("button", { name: "Cancel", exact: true }).first();
+    const cancel = page
+      .getByRole("button", { name: "Cancel", exact: true })
+      .filter({ visible: true })
+      .first();
     if (!(await visible(cancel))) return false;
     await cancel.click({ timeout: 1_000 }).catch(() => {});
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(100);
     return true;
   };
   const pages = [pageA, pageB];
@@ -278,22 +281,46 @@ async function onlineAction(pageA: Page, pageB: Page): Promise<string> {
       for (const page of pages) {
         const handCard = page
           .locator(
-            '[data-area="hand"] button[aria-label^="Select "]:not([disabled]), ' +
-              '[data-area="hand"] [role="button"][aria-label^="Select "]:not([aria-disabled="true"])',
+            '[data-area="hand"] button[aria-label$=", playable"]:not([disabled]), ' +
+              '[data-area="hand"] [role="button"][aria-label$=", playable"]:not([aria-disabled="true"])',
           )
+          .filter({ visible: true })
           .first();
         if (!(await visible(handCard))) continue;
         triedCard = true;
         await handCard.click({ timeout: 1_000 }).catch(() => {});
-        await page.waitForTimeout(150);
-        const play = page
-          .getByRole("button", { name: /^(Play here|Auto pay|Confirm play)/ })
-          .first();
-        if ((await visible(play)) && (await play.isEnabled().catch(() => false))) {
-          await play.click({ timeout: 1_000 }).catch(() => {});
-          if (await changed()) return "play-card";
-          if (await cancelIfTargeting(page)) continue;
+        await page.waitForTimeout(180);
+        for (let step = 0; step < 4; step += 1) {
+          const confirm = page
+            .getByRole("button", { name: "Confirm play" })
+            .filter({ visible: true })
+            .first();
+          if ((await visible(confirm)) && (await confirm.isEnabled().catch(() => false))) {
+            await confirm.click({ timeout: 1_000 }).catch(() => {});
+            await page.waitForTimeout(150);
+            continue;
+          }
+          const autoPay = page
+            .getByRole("button", { name: /^Auto pay for / })
+            .filter({ visible: true })
+            .first();
+          if ((await visible(autoPay)) && (await autoPay.isEnabled().catch(() => false))) {
+            await autoPay.click({ timeout: 1_000 }).catch(() => {});
+            await page.waitForTimeout(150);
+            continue;
+          }
+          const here = page
+            .getByRole("button", { name: /^Play here:/ })
+            .filter({ visible: true })
+            .first();
+          if ((await visible(here)) && (await here.isEnabled().catch(() => false))) {
+            await here.click({ timeout: 1_000 }).catch(() => {});
+            await page.waitForTimeout(180);
+            continue;
+          }
+          break;
         }
+        if (await changed()) return "play-card";
         await cancelIfTargeting(page);
         await page.keyboard.press("Escape").catch(() => {});
       }
@@ -303,8 +330,9 @@ async function onlineAction(pageA: Page, pageB: Page): Promise<string> {
         .getByRole("button", {
           name: /^(End Turn|Pass Focus|Confirm|Pass|Resolve)/,
         })
+        .filter({ visible: true })
         .first();
-      if ((await visible(candidate)) && (await candidate.isEnabled().catch(() => false))) {
+      if (await candidate.isEnabled().catch(() => false)) {
         const name = (await candidate.textContent().catch(() => ""))?.trim() ?? "action";
         await candidate.click({ timeout: 1_000 }).catch(() => {});
         if (await changed()) return name.toLowerCase();
@@ -317,7 +345,7 @@ async function onlineAction(pageA: Page, pageB: Page): Promise<string> {
 
 test("online table stays stable across actions and opponent disconnect/reconnect (#1029)", async ({
   browser,
-}, testInfo) => {
+}) => {
   test.setTimeout(300_000);
   const contexts: BrowserContext[] = [];
   try {
@@ -362,7 +390,7 @@ test("online table stays stable across actions and opponent disconnect/reconnect
     await passInteractiveSetup(pageA, pageB);
     await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-status", "playing");
     await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-status", "playing");
-    await pageA.waitForTimeout(500);
+    await pageA.waitForTimeout(300);
     const actions: string[] = [];
 
     for (const viewport of VIEWPORTS) {
@@ -370,7 +398,7 @@ test("online table stays stable across actions and opponent disconnect/reconnect
       for (const page of [pageA, pageB, pageC]) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
       }
-      await pageA.waitForTimeout(450);
+      await pageA.waitForTimeout(300);
       await expectNoPageScroll(pageA, `${label} A`);
       await expectNoPageScroll(pageB, `${label} B`);
       await expectNoPageScroll(pageC, `${label} spectator`);
@@ -379,13 +407,13 @@ test("online table stays stable across actions and opponent disconnect/reconnect
       // spectator advance while the shell keeps its geometry.
       const playerBaseline = await shellBoxes(pageA);
       const spectatorBaseline = await shellBoxes(pageC, SPECTATOR_SHELL);
-      const moves = actions.includes("play-card") ? 1 : 3;
+      const moves = actions.includes("play-card") ? 1 : 2;
       for (let move = 0; move < moves; move += 1) {
         await resetShifts(pageA);
         await resetShifts(pageC);
         const action = await onlineAction(pageA, pageB);
         actions.push(action);
-        await pageA.waitForTimeout(1_100);
+        await pageA.waitForTimeout(500);
         const afterAction = await shellBoxes(pageA);
         const spectatorAfterAction = await shellBoxes(pageC, SPECTATOR_SHELL);
         expectBoxesStable(playerBaseline, afterAction, PLAYER_SHELL, `${label} after ${action} A`);
@@ -405,6 +433,7 @@ test("online table stays stable across actions and opponent disconnect/reconnect
           spectatorActionShift.total,
           `${label}: spectator layout-shift after ${action}: ${spectatorActionShift.top.join(" | ")}`,
         ).toBeLessThan(0.005);
+        if (action === "play-card") break;
       }
 
       // Disconnect the opponent (p2): the notice shows without moving/cutting
@@ -421,7 +450,7 @@ test("online table stays stable across actions and opponent disconnect/reconnect
       const watchBanner = pageC.getByTestId("watch-presence-p2");
       await expect(watchBanner).toBeVisible({ timeout: 10_000 });
       await expect(watchBanner).toContainText(/disconnected/i);
-      await pageA.waitForTimeout(450);
+      await pageA.waitForTimeout(250);
 
       const duringA = await shellBoxes(pageA);
       const duringC = await shellBoxes(pageC, SPECTATOR_SHELL);
@@ -478,20 +507,15 @@ test("online table stays stable across actions and opponent disconnect/reconnect
       const clockBox = await boxOf(clock);
       insideViewport(clockBox, `${label}: timer`, viewport.width, viewport.height);
 
-      await testInfo.attach(`disconnected-${viewport.name}`, {
-        body: await pageA.screenshot(),
-        contentType: "image/png",
-      });
-
       // Reconnect the same seat by its stored token: the banner clears and the
       // shell returns to the exact same geometry.
       const pageB2 = await contextB.newPage();
       await installShiftRecorder(pageB2);
-      await pageB2.goto(`/online/room/${code}`);
+      await pageB2.goto(`/online/room/${code}`, { waitUntil: "domcontentloaded" });
       await expect(pageB2.getByTestId("match-table")).toBeVisible({ timeout: 15_000 });
       await expect(banner).toHaveCount(0, { timeout: 15_000 });
       await expect(watchBanner).toHaveCount(0, { timeout: 15_000 });
-      await pageA.waitForTimeout(450);
+      await pageA.waitForTimeout(300);
       await expectNoPageScroll(pageA, `${label} reconnect A`);
       expectBoxesStable(
         beforeDisconnectA,

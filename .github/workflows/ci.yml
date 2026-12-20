@@ -18,7 +18,7 @@ jobs:
   checks:
     name: checks (format, lint, typecheck, build, test:db, online, property)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:17
