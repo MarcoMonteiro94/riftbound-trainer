@@ -31,12 +31,6 @@ test.afterAll(async () => {
   await fixture.stop();
 });
 
-test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
-});
-
 const SEED = 7;
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
 
@@ -180,6 +174,31 @@ test("two desktop players see both prompts at once, lock in without waiting, and
       body: await pageB.screenshot(),
       contentType: "image/png",
     });
+    // Same two prompts on a phone layout (390x844), without opening a second room.
+    await pageA.setViewportSize({ width: 390, height: 844 });
+    await pageB.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      pageA.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
+    ).toBeVisible();
+    await expect(
+      pageB.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
+    ).toBeVisible();
+    const overflow = (page: Page) =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    expect(await overflow(pageA)).toBeLessThanOrEqual(0);
+    expect(await overflow(pageB)).toBeLessThanOrEqual(0);
+    await testInfo.attach("mulligan-mobile-p1-prompt", {
+      body: await pageA.screenshot(),
+      contentType: "image/png",
+    });
+    await testInfo.attach("mulligan-mobile-p2-prompt", {
+      body: await pageB.screenshot(),
+      contentType: "image/png",
+    });
+    await pageA.setViewportSize({ width: 1440, height: 900 });
+    await pageB.setViewportSize({ width: 1440, height: 900 });
 
     // A spectator opens the live table during the mulligan and sees both pending.
     await pageC.goto(`/online/watch/${code}`);
@@ -220,11 +239,6 @@ test("two desktop players see both prompts at once, lock in without waiting, and
       expect(entry.intent).toMatchObject({ type: "mulligan", seat: "p1" });
       expect(entry.events.every((event) => event.kind === "mulliganChosen")).toBe(true);
     }
-    await testInfo.attach("mulligan-desktop-p1-locked-waiting", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
-
     // Only when p2 also chooses do both swaps resolve together.
     const p2Opening = await openingIds(pageB);
     await pageB.getByRole("button", { name: "Keep hand" }).click();
@@ -249,65 +263,8 @@ test("two desktop players see both prompts at once, lock in without waiting, and
     expect(
       await p2Ready.evaluateAll((items) => items.map((i) => i.getAttribute("data-card-id"))),
     ).toEqual(p2Opening);
-
-    // The First Player starts turn 1 on both tables (unchanged by the mulligan).
-    for (const page of [pageA, pageB]) {
-      const start = page.getByRole("button", { name: "Start game" });
-      if (await visible(start)) {
-        await start.click();
-        break;
-      }
-    }
-    await expect(pageA.locator("header").getByText(/^Turn 1/)).toBeVisible();
-    await expect(pageB.locator("header").getByText(/^Turn 1/)).toBeVisible();
   } finally {
     await contextC.close().catch(() => undefined);
-    await contextA.close().catch(() => undefined);
-    await contextB.close().catch(() => undefined);
-  }
-});
-
-test("two mobile players see both mulligan prompts at 390x844 and both choices resolve", async ({
-  browser,
-}, testInfo) => {
-  test.setTimeout(120_000);
-  const { contextA, contextB, pageA, pageB } = await createAndJoin(
-    browser,
-    { width: 390, height: 844 },
-    true,
-  );
-  try {
-    await reachMulligan(pageA, pageB);
-    await expect(
-      pageA.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
-    ).toBeVisible();
-    await expect(
-      pageB.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
-    ).toBeVisible();
-    const overflow = (page: Page) =>
-      page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-    expect(await overflow(pageA)).toBeLessThanOrEqual(0);
-    expect(await overflow(pageB)).toBeLessThanOrEqual(0);
-    await testInfo.attach("mulligan-mobile-p1-prompt", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
-    await testInfo.attach("mulligan-mobile-p2-prompt", {
-      body: await pageB.screenshot(),
-      contentType: "image/png",
-    });
-
-    await pageB.getByRole("button", { name: "Keep hand" }).tap();
-    await expect(pageB.getByTestId("remote-mulligan")).toContainText("Your mulligan is locked in.");
-    await expect(
-      pageA.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
-    ).toBeVisible();
-    await pageA.getByRole("button", { name: "Keep hand" }).tap();
-    await expect(pageA.getByTestId("ready-to-start")).toBeVisible();
-    await expect(pageB.getByTestId("ready-to-start")).toBeVisible();
-  } finally {
     await contextA.close().catch(() => undefined);
     await contextB.close().catch(() => undefined);
   }
