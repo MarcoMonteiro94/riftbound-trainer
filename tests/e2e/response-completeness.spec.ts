@@ -24,12 +24,25 @@ async function fetchComplete(
 }
 
 for (const path of COMPLETE_PAGES) {
-  test(`${path} completes its full response within ${REQUEST_TIMEOUT_MS}ms`, async ({ page }) => {
-    const { status, body } = await fetchComplete(page.request, path, test.info());
-    expect(status).toBe(200);
-    expect(body.length).toBeGreaterThan(1000);
-    expect(body.trimEnd().endsWith("</html>")).toBe(true);
-    expect(body).not.toContain("Application error");
+  test(`${path} completes its full response within ${REQUEST_TIMEOUT_MS}ms`, async ({
+    page,
+    playwright,
+  }) => {
+    // The suite is signed in by default; /login is the public entry, so a
+    // signed-in request would be redirected to / instead of rendering the page.
+    const guest =
+      path === "/login"
+        ? await playwright.request.newContext({ storageState: { cookies: [], origins: [] } })
+        : null;
+    try {
+      const { status, body } = await fetchComplete(guest ?? page.request, path, test.info());
+      expect(status).toBe(200);
+      expect(body.length).toBeGreaterThan(1000);
+      expect(body.trimEnd().endsWith("</html>")).toBe(true);
+      expect(body).not.toContain("Application error");
+    } finally {
+      await guest?.dispose();
+    }
   });
 }
 
