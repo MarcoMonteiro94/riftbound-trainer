@@ -544,11 +544,10 @@
   width: var(--touch-min);
   color: var(--color-primary);
 }
-/* Touch and mouse see the card on the card (tap, hover): View card is for the keyboard. */
-@media (hover: none) {
-  .cardAction .actionView {
-    display: none;
-  }
+/* #1045: on touch the action bar keeps View card, so a selected card can still be read
+   in full without tapping it and leaving a peek over the board; mouse hover already reads. */
+.actionView {
+  color: var(--color-primary);
 }
 /* The ✕ is small to the eye; its tap target stays 44px. */
 .actionClose {

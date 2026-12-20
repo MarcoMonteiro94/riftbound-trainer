@@ -156,7 +156,7 @@ it("turns the prompt into one Play button by the card and cancels with Escape", 
   expect(bar).not.toBeNull();
   expect(bar?.querySelector('[role="status"]')?.textContent).toBe("Play a-unit-2?");
   // One main action (#536): Play, Choose runes only when there is a choice, and ✕; View
-  // card is for the keyboard (CSS hides it on touch).
+  // card stays in the bar on touch too (#1045), matching what the CSS shows.
   expect([...bar!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
     "View card",
     "Choose runes",

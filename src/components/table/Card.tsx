@@ -137,9 +137,21 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const controlled = useContext(CardControlContext);
   const targetMark = useTargetMark(card.id);
   const pick = usePick();
+  const play = useContext(PlayContext);
+  const move = useContext(MoveContext);
+  const targeting = useTargeting();
   // #928: a tap on a card that answers a pending choice selects it; the large
   // peek over the board would cover the table while the choice is being made.
   const pickTarget = pick !== null && pick.onTable && pick.eligible.has(card.id);
+  // #1045: a tap that acts (hand card, move, pick, ability, equip) or a tap while
+  // the table is choosing a play, a target or a move must not open the floating
+  // peek over the board and hide "Play here"/targets. Reading stays easy: long
+  // press opens the dialog and the action bar carries the View card button.
+  const choosing =
+    (play?.selected ?? null) !== null ||
+    (move?.selected.length ?? 0) > 0 ||
+    targeting !== null ||
+    (pick !== null && pick.onTable);
   const { bind, portal } = useCardPreview(preview, {
     notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
     placement: previewPlacement ?? (size === "hand" ? "hand" : "center"),
@@ -147,7 +159,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
     clickWhenInert: true,
     // #914: tapping an unplayable hand card opens the CardDetail surface; a peek
     // would stack a second overlay over it. Long press still opens the large preview.
-    peek: unplayableReason === null && !pickTarget,
+    peek: unplayableReason === null && !controlled && !pickTarget && !choosing,
   });
   const sizeClass = size === "hand" ? styles.cardHand : "";
   const seatCosmetics = useSeatCosmetics(card.owner);

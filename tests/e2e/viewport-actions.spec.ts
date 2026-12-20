@@ -144,8 +144,10 @@ test("mobile: play, move and finish the turn with no scroll and 44px targets", a
   await withinViewport(page, unit);
   await unit.click();
   await withinViewport(page, actionBar(page));
-  // Destinations are chosen on the table (#536); the toast only cancels.
-  await expect(actionBar(page).getByRole("button")).toHaveCount(1);
+  // Destinations are chosen on the table (#536); the action bar keeps View card and Cancel.
+  await expect(actionBar(page).getByRole("button")).toHaveCount(2);
+  await expect(actionBar(page).getByRole("button", { name: "View card" })).toBeVisible();
+  await expect(actionBar(page).getByRole("button", { name: "Cancel" })).toBeVisible();
   const moveTo = page.getByRole("button", { name: "Move here: a-bf-2" });
   await withinViewport(page, moveTo);
   expect((await moveTo.boundingBox())!.height).toBeGreaterThanOrEqual(44);

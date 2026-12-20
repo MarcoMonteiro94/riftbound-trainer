@@ -15,6 +15,11 @@ test.beforeEach(async ({ page }) => {
 
 const TABLE = '[data-testid="match-table"]';
 
+const overlap = (
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
 async function noPageScroll(page: Page) {
   const metrics = await page.evaluate(() => ({
     sh: document.scrollingElement!.scrollHeight,
@@ -333,50 +338,69 @@ test("the target arrow bends above the hand instead of crossing it", async ({ pa
   expect(geometry.lowest).toBeLessThanOrEqual(geometry.handTop);
 });
 
-test("phone: a tap peeks the card clear of the tapped card and the confirm bar, the next tap closes it", async ({
+const touchTap = (page: Page, selector: string) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector<HTMLElement>(selector)!;
+    const box = el.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: 7,
+      clientX: box.x + box.width / 2,
+      clientY: box.y + box.height / 2,
+    };
+    el.dispatchEvent(new PointerEvent("pointerdown", init));
+    el.dispatchEvent(new PointerEvent("pointerup", init));
+    el.click();
+  }, selector);
+
+test("phone: a tap on an inert board card peeks clear of it, the next tap closes it", async ({
   page,
   isMobile,
 }) => {
   test.skip(!isMobile, "tap peek is the touch preview");
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
-  await page.getByRole("button", { name: /^Select Incinerate/ }).click();
-  await page.getByRole("button", { name: "Confirm play" }).click();
-  await expect(page.getByTestId("target-toast")).toBeVisible();
-  const tap = (selector: string) =>
-    page.evaluate((selector) => {
-      const el = document.querySelector<HTMLElement>(selector)!;
-      const box = el.getBoundingClientRect();
-      const init = {
-        bubbles: true,
-        cancelable: true,
-        pointerType: "touch",
-        isPrimary: true,
-        pointerId: 7,
-        clientX: box.x + box.width / 2,
-        clientY: box.y + box.height / 2,
-      };
-      el.dispatchEvent(new PointerEvent("pointerdown", init));
-      el.dispatchEvent(new PointerEvent("pointerup", init));
-      el.click();
-    }, selector);
-  // A tap on a legal target now chooses it (#579): peek an illegal card instead.
-  const target = 'div[data-card-id][data-target="illegal"][aria-label^="Garen - Commander"]';
-  await tap(target);
+  const target = 'div[data-card-id][aria-label^="Garen - Might of Demacia"]';
+  await touchTap(page, target);
   const preview = page.getByTestId("card-preview");
   await expect(preview).toHaveAttribute("data-mode", "peek");
-  const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   const peek = (await preview.boundingBox())!;
   const tapped = (await page.locator(target).first().boundingBox())!;
   expect(overlap(peek, tapped), "peek covers the tapped card").toBe(false);
+  await noPageScroll(page);
+  await touchTap(page, '[data-testid="table"]');
+  await expect(preview).toHaveCount(0);
+});
+
+test("phone: tapping the board while choosing a target leaves no preview over the toast", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "phone target mode");
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  await page.getByRole("button", { name: /^Select Incinerate/ }).click();
+  await page.getByRole("button", { name: "Confirm play" }).click();
+  const toast = page.getByTestId("target-toast");
+  await expect(toast).toBeVisible();
+  // A tap on a legal target now chooses it (#579): tap an illegal card instead.
+  const target = 'div[data-card-id][data-target="illegal"][aria-label^="Garen - Commander"]';
+  await touchTap(page, target);
+  await expect(page.getByTestId("card-preview")).toHaveCount(0);
+  await expect(toast).toBeVisible();
   const confirm = page.getByRole("button", { name: "Confirm", exact: true });
   if (await confirm.isVisible()) {
-    expect(overlap(peek, (await confirm.boundingBox())!), "peek covers Confirm").toBe(false);
+    const box = (await confirm.boundingBox())!;
+    const top = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent?.trim() ?? "",
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    );
+    expect(top).toBe("Confirm");
   }
   await noPageScroll(page);
-  await tap('[data-testid="target-toast"]');
-  await expect(preview).toHaveCount(0);
 });
 
 const CYAN = "rgb(135, 231, 255)";

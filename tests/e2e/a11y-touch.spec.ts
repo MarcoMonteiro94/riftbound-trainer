@@ -144,8 +144,8 @@ test("phone: buff and damage badges stay visible on cards at 390px", async ({ pa
 test("table: keyboard opens the large preview with View card and Escape closes only the preview", async ({
   page,
 }, testInfo) => {
-  // On touch the card itself opens the preview (a tap): the action keeps View card for
-  // the keyboard only (#536).
+  // On touch the action bar also keeps View card (#1045); the card itself only peeks
+  // when it is inert on the table, never on the tap that selects it for a play.
   test.skip(testInfo.project.name !== "desktop", "keyboard path");
   await page.goto("/practice?scenario=main-three-runes");
   await expect(page.getByTestId("match-table")).toBeVisible();
