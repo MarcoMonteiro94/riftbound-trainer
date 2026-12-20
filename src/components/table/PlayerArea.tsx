@@ -159,12 +159,6 @@ export function PlayerArea({
       data-cardback={cosmetics.cardback}
       style={seatStyle}
     >
-      <span
-        className={styles.playmat}
-        role="img"
-        aria-label={playmatLabel}
-        data-playmat={cosmetics.playmat}
-      />
       <div className={styles.playerRow}>
         <RuneArea player={player} />
         <div className={styles.baseColumn}>
@@ -223,6 +217,12 @@ export function PlayerArea({
           <Piles player={player} />
         </div>
       </div>
+      <span
+        className={styles.playmat}
+        role="img"
+        aria-label={playmatLabel}
+        data-playmat={cosmetics.playmat}
+      />
       {hand}
     </section>
   );

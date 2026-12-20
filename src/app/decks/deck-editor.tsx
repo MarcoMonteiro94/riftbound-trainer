@@ -1535,6 +1535,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         name={list.champion}
                         count={1}
                         chip="Chosen Champion"
+                        entry={false}
                         art={artInfoFor(list.champion)}
                         artOpen={artCardName === list.champion}
                         onArt={() => setArtCardName(list.champion)}
@@ -1730,6 +1731,7 @@ function DeckRow(props: {
   name: string;
   count: number;
   chip?: string;
+  entry?: boolean;
   onAdd?: () => void;
   onRemove?: () => void;
   art?: { imageUrl: string | null; badge: string | null; landscape: boolean };
@@ -1739,8 +1741,8 @@ function DeckRow(props: {
   return (
     <li
       className={styles.row}
-      data-testid="deck-entry"
-      data-card-name={props.name}
+      data-testid={props.entry === false ? undefined : "deck-entry"}
+      data-card-name={props.entry === false ? undefined : props.name}
       data-selected={props.artOpen === true ? "true" : undefined}
     >
       {props.art?.imageUrl ? (

@@ -356,7 +356,7 @@ test.describe.serial("cosmetics premium and alt art", () => {
     await expect(page.getByRole("img", { name: "Bot playmat" })).toBeVisible();
     expect(
       await you.evaluate(
-        (el) => getComputedStyle(el.querySelector('[role="img"]')!).backgroundImage,
+        (el) => getComputedStyle(el.querySelector('[role="img"][data-playmat]')!).backgroundImage,
       ),
     ).toContain("playmat-fury.svg");
 
