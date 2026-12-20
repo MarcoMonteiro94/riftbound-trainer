@@ -11,6 +11,7 @@ import {
   listMatchHistory,
   recordMatchHistory,
 } from "@/lib/db/history";
+import { getRankedLeaderboard } from "@/lib/db/leaderboard";
 import { createMatch, createRoom, getMatch } from "@/lib/db/online";
 import { matchHistory } from "@/lib/db/schema";
 import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
@@ -26,6 +27,7 @@ import {
 import { duelConfig } from "@/lib/sim/client/fixtures/decks";
 import { PostgresOnlineStore } from "@/server/online/postgres-store";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
+import { seedStatsData } from "@tests/support/stats-seed";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -643,5 +645,127 @@ describe("online match ingestion end-to-end over Postgres (#1046)", () => {
     expect(
       await store.listMatchHistory({ accountId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" }),
     ).toHaveLength(1);
+  });
+});
+
+describe("isolated stats seed helper (#1049)", () => {
+  it("seeds accounts, deck, history, ranked and leaderboard rows and cleans up by id", async () => {
+    const seed = await seedStatsData({ sql, season: "2000-01" });
+    const { accounts } = seed;
+    try {
+      const profileRows = await sql<{ id: string; display_name: string | null }[]>`
+        select id, display_name from profiles
+        where id in (${accounts.player.id}, ${accounts.rival.id}, ${accounts.fallback.id})
+        order by display_name nulls last, display_name`;
+      expect(profileRows).toEqual([
+        { id: accounts.player.id, display_name: "Stats Player" },
+        { id: accounts.rival.id, display_name: "Stats Rival" },
+        { id: accounts.fallback.id, display_name: null },
+      ]);
+
+      const deckRows = await sql<{ id: string; owner_id: string; name: string }[]>`
+        select id, owner_id, name from decks where id = ${seed.savedDeckId}`;
+      expect(deckRows).toEqual([
+        { id: seed.savedDeckId, owner_id: accounts.rival.id, name: "Stats Rival Deck" },
+      ]);
+      const cards = await sql<{ count: number }[]>`
+        select count(*)::int as count from deck_cards where deck_id = ${seed.savedDeckId}`;
+      expect(cards[0]!.count).toBe(seed.data.savedDeck.cards.length);
+
+      const casual = await getMatchHistory(db, seed.matchIds.casual);
+      expect(casual).toMatchObject({
+        matchId: seed.matchIds.casual,
+        roomId: seed.data.ids.roomIds.casual,
+        mode: "casual",
+        season: seed.season,
+        endReason: "victory",
+        winnerSeat: "p1",
+        p1AccountId: accounts.player.id,
+        p2AccountId: accounts.rival.id,
+        winnerAccountId: accounts.player.id,
+        p1Deck: { source: "starter", deckId: null },
+        p2Deck: { source: "saved", deckId: seed.savedDeckId, name: "Stats Rival Deck" },
+      });
+      const ranked = await getMatchHistory(db, seed.matchIds.ranked);
+      expect(ranked).toMatchObject({
+        matchId: seed.rankedMatchId,
+        roomId: seed.data.ids.roomIds.ranked,
+        mode: "ranked",
+        season: seed.season,
+        endReason: "concede",
+        winnerSeat: "p2",
+        p1AccountId: accounts.rival.id,
+        p2AccountId: accounts.player.id,
+        winnerAccountId: accounts.player.id,
+      });
+
+      const leaderboard = await getRankedLeaderboard(db, {
+        season: seed.season,
+        currentSeason: seed.season,
+        limit: 50,
+        viewerAccountId: accounts.player.id,
+      });
+      expect(
+        leaderboard.entries.map((entry) => ({
+          displayName: entry.displayName,
+          rating: entry.rating,
+          games: entry.games,
+          wins: entry.wins,
+          losses: entry.losses,
+        })),
+      ).toEqual(seed.data.leaderboardOrder);
+      expect(leaderboard.entries[2]?.provisional).toBe(true);
+      expect(leaderboard.me).toMatchObject({
+        rank: 2,
+        displayName: "Stats Player",
+        rating: 1420,
+        provisional: false,
+      });
+      const serialized = JSON.stringify(leaderboard);
+      for (const account of [accounts.player, accounts.rival, accounts.fallback]) {
+        expect(serialized).not.toContain(account.id);
+        expect(serialized).not.toContain(account.email);
+      }
+      expect(serialized).not.toContain("@test.local");
+    } finally {
+      await seed.cleanup();
+    }
+
+    // cleanup is idempotent and removes every seeded row (decoupled history included).
+    await seed.cleanup();
+    expect(await getMatchHistory(db, seed.matchIds.casual)).toBeNull();
+    expect(await getMatchHistory(db, seed.matchIds.ranked)).toBeNull();
+    const counts = await sql<
+      {
+        ranked_match: number;
+        ranked_profile: number;
+        deck: number;
+        deck_card: number;
+        profile: number;
+        auth_user: number;
+      }[]
+    >`
+      select
+        (select count(*)::int from ranked_matches where match_id = ${seed.rankedMatchId}) as ranked_match,
+        (select count(*)::int from ranked_profiles
+          where season = ${seed.season}
+            and account_id in (${accounts.player.id}, ${accounts.rival.id}, ${accounts.fallback.id})) as ranked_profile,
+        (select count(*)::int from decks where id = ${seed.savedDeckId}) as deck,
+        (select count(*)::int from deck_cards where deck_id = ${seed.savedDeckId}) as deck_card,
+        (select count(*)::int from profiles
+          where id in (${accounts.player.id}, ${accounts.rival.id}, ${accounts.fallback.id})) as profile,
+        (select count(*)::int from auth.users
+          where id in (${accounts.player.id}, ${accounts.rival.id}, ${accounts.fallback.id})) as auth_user`;
+    expect(counts).toEqual([
+      {
+        ranked_match: 0,
+        ranked_profile: 0,
+        deck: 0,
+        deck_card: 0,
+        profile: 0,
+        auth_user: 0,
+      },
+    ]);
+    await seed.close();
   });
 });

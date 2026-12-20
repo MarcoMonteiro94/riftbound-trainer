@@ -211,3 +211,193 @@ match_id desc` numa cópia.
 vitórias/derrotas, decks renomeados/apagados no snapshot, bordas do cursor,
 amostra mínima, formatação/ordenação determinística e compatibilidade de tipos
 com `MatchHistoryRecord`).
+
+---
+
+# Estatísticas — operação, testes e verificação (#1044/#1046/#1048/#1049)
+
+Runbook curto do histórico de partidas online (`match_history`), da ingestão no
+servidor WS, do leaderboard Ranked e do seed/E2E isolado. Escopo do MVP: partidas
+online Casual/Ranked/privadas **finalizadas com dois assentos autenticados e
+distintos**; prática, guest e abandono sem resultado não entram. Nada aqui deve
+ser executado contra o Supabase de produção fora das queries de verificação
+agregadas e do `pnpm db:migrate` do deploy.
+
+## Como rodar localmente
+
+O seed/E2E de estatísticas só aceita Postgres local/CI (loopback): `localhost`,
+`127.0.0.1` ou `::1`. `tests/support/stats-database.ts` aborta com erro se
+`DATABASE_URL` apontar para Supabase/pooler/outro host ou se `NODE_ENV=production`;
+sem `DATABASE_URL`, os specs E2E são pulados (nunca viram no-op silencioso numa
+URL de produção). Nunca use a URL de produção neste fluxo.
+
+```sh
+# Unit (sem banco): guarda, fixtures e logs estruturados
+pnpm test tests/unit/stats tests/unit/online/stats.test.ts
+
+# DB: cada execução cria um banco novo, aplica supabase/migrations do zero e o descarta
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres pnpm test:db
+
+# E2E isolado de seed/leaderboard (desktop; precisa de build + Postgres local migrado)
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres \
+  pnpm exec playwright test tests/e2e/stats-seed-1049.spec.ts --project=desktop
+
+# E2E de ingestão real (dois navegadores, sala privada casual, `match_history` + log)
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres E2E_ONLINE=1 \
+  pnpm exec playwright test tests/e2e/online/stats-1049.spec.ts --project=online
+```
+
+O helper reutilizável `tests/support/stats-seed.ts` (`seedStatsData`) cria contas
+de teste em `auth.users`/`profiles`, deck salvo + cartas, duas partidas em
+`match_history` (casual e ranked), perfis e partida em `ranked_matches`/`ranked_profiles`
+e limpa tudo por id em `cleanup()`. O E2E usa uma temporada passada aleatória
+(1901–1999) para não colidir com o leaderboard atual nem com execuções paralelas;
+`tests/db/stats.test.ts` cobre seed, leitura do leaderboard e limpeza no banco
+efêmero.
+
+## Queries de verificação (agregadas, sem PII)
+
+Somente contagens/agregados; não selecione e-mail, nome, token ou `account_id`
+individual em logs/relatórios. `match_history` não tem FK para salas/partidas/decks
+e sobrevive ao sweep das salas (~30 s).
+
+```sql
+-- volume atual por tabela
+select 'match_history' as tabela, count(*)::int as linhas from match_history
+union all select 'ranked_profiles', count(*)::int from ranked_profiles
+union all select 'ranked_matches', count(*)::int from ranked_matches;
+
+-- partidas por temporada UTC e modo (últimas 24h e total)
+select season, mode, count(*)::int as partidas
+from match_history
+group by season, mode
+order by season desc, mode;
+
+select count(*)::int as partidas_24h
+from match_history
+where finished_at >= now() - interval '24 hours';
+
+-- jogadores ativos distintos por modo (sem expor contas)
+select mode, count(distinct account_id)::int as jogadores
+from (
+  select mode, p1_account_id as account_id from match_history where p1_account_id is not null
+  union all
+  select mode, p2_account_id as account_id from match_history where p2_account_id is not null
+) seats
+group by mode;
+
+-- motivos de fim e duração agregada
+select end_reason, count(*)::int as partidas, round(avg(duration_ms))::int as duracao_media_ms
+from match_history
+group by end_reason;
+
+-- distribuição de decks por origem (snapshot; sem nomes de jogadores)
+select p1_deck_source as origem, count(*)::int as escolhas
+from match_history
+group by p1_deck_source
+order by escolhas desc;
+
+-- temporadas ranked com jogos (base do leaderboard)
+select season, count(*) filter (where games > 0)::int as contas_com_jogos,
+       sum(games)::int as jogos_somados
+from ranked_profiles
+group by season
+order by season desc;
+
+-- RLS/grants de match_history (esperado: rls = true, 0 policies)
+select c.relrowsecurity as rls
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname = 'match_history';
+
+select count(*)::int as policies
+from pg_policies where schemaname = 'public' and tablename = 'match_history';
+```
+
+## Backfill, retenção, privacidade e RLS
+
+- **Backfill:** no-op hoje. A verificação read-only de 2026-12-20 encontrou
+  `match_history` vazia (e `online_rooms`/`online_matches`/`ranked_*` zerados);
+  `0009_stats.sql` só cria a tabela/índices/RLS e `online_matches.deck_meta`.
+  Não há script que escreva em produção. Se um ambiente futuro tiver
+  `ranked_matches` sem histórico, um backfill idempotente (por `match_id`, só
+  `mode='ranked'`, decks sentinela) pode ser escrito depois; não é feito agora.
+- **Retenção:** `match_history` guarda uma linha enxuta por partida finalizada e
+  pode ser retida indefinidamente; não contém `intents`, log ou `deck_lists`.
+  `online_rooms`/`online_matches` continuam efêmeros (TTL de sala finalizada ~30 s
+  e sweep a cada 10 s; cascade de `online_matches` não afeta `match_history`).
+- **Privacidade:** a tabela guarda só UUIDs (pseudoidentificadores), motivo/duração/
+  temporada e snapshot público do deck (origem, nome, legenda, campeão). Nunca
+  nome/e-mail/token/listas de cartas/intents. O histórico pessoal será lido por
+  sessão quando a UI/API S6/S7 existir; o leaderboard público projeta só
+  `display_name` (fallback `Player`), rating/peak/jogos/W-L, sem UUID/e-mail.
+  Exclusão de conta no Auth cascateia `profiles`, mas as linhas pseudônimas de
+  `match_history` permanecem para integridade dos agregados; anonimização/deleção
+  sob pedido fica para a fase 2 (documentada no plano #1044).
+- **RLS:** `match_history` tem RLS ligada e **sem policies**; `anon`/`authenticated`
+  não leem nem escrevem; grant só para `service_role` quando existe. O dono do
+  banco (`postgres`) usado pelo app/WS ignora RLS, como em `ranked_*`/`online_*`.
+  Autorização do app virá da sessão (`getSessionUser()`), nunca de `accountId` de
+  query/body.
+
+## Checagem pós-deploy
+
+1. Aplique as migrations pela session pooler:
+   `DIRECT_DATABASE_URL=... pnpm db:migrate`; rode as queries acima e confirme a
+   tabela, os 5 índices, RLS ligada e 0 policies. Baseline costuma ser 0 linhas.
+2. Em produção, faça login com **duas contas distintas** e jogue uma sala privada
+   casual até o fim (ex.: um assento concede). Aguarde o sweep (~40 s).
+3. Rode a contagem por 24 h/período e confirme +1 partida; se tiver o `match_id`,
+   `select match_id, mode, season, end_reason, winner_seat, duration_ms from match_history where match_id = '...'`
+   deve mostrar a linha (sem PII).
+4. No log do servidor WS (Fly/compose, JSON por linha), procure
+   `stats_ingest_recorded` com o mesmo `matchId`, `mode` e `season`; não deve
+   haver `stats_ingest_failed` para ele. Nenhuma linha de log deve conter token,
+   e-mail ou nome de jogador.
+5. Confirme que `/api/leaderboard` segue respondendo 200 com `Cache-Control`
+   privado e sem UUID/e-mail; partidas practice/guest/abandonadas não aumentam
+   `match_history`. O `GET /readyz` continua 200.
+
+## Logs estruturados `stats_ingest_*`
+
+Emitidos por `src/server/online/extensions/stats.ts` via
+`createStructuredLogger` (`src/server/online/log.ts`): uma linha JSON por evento,
+campos no topo (`time`, `level`, `event`, ...), texto sensível redigido. Eventos:
+
+| Evento                      | Nível | Campos                                      | Quando                                                                                        |
+| --------------------------- | ----- | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `stats_ingest_recorded`     | info  | `matchId`, `mode`, `season`                 | linha gravada (ou já existente: idempotente por `match_id`)                                   |
+| `stats_ingest_skipped`      | info  | `matchId`, `reason`                         | `practice`, `invalid_mode`, `not_finished`, `missing_account`, `same_account`, `missing_deck` |
+| `stats_ingest_failed`       | error | `matchId`, `reason: "store_error"`, `error` | falha após 2 tentativas (retry curto de 25 ms)                                                |
+| `stats_match_lookup_failed` | warn  | `matchId`, `error`                          | falha ao ler `online_matches`; segue com `createdAt`/decks resolvidos da sala                 |
+
+Nunca logue token, nome de assento, e-mail, `accountId` ou nome do deck; `error` é
+um resumo de uma linha redigido (sem stack). A extensão captura erros e nunca
+derruba o broadcast do resultado; a idempotência (`ON CONFLICT (match_id) DO NOTHING`)
+permite retry sem duplicar. Para conferir após um deploy, filtre apenas linhas
+com `event` iniciando em `stats_ingest_` e valide `matchId` + `reason`/`mode`.
+
+## Smoke manual documentado
+
+1. Suba o app e o servidor online locais com Postgres local migrado
+   (`DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres`).
+2. Abra `/online?seed=7` em duas janelas autenticadas com contas diferentes,
+   crie uma sala privada, entre com o código, marque Ready nos dois assentos,
+   avance o setup interativo e clique **Concede** → **Concede game** em um deles.
+3. Resultado esperado: ambos veem o resultado (`You conceded.` / `Your opponent conceded.`),
+   o log de turno mostra o concede e o `seq` final coincide.
+4. Rode a query de contagem e confirme +1 linha em `match_history` com
+   `mode='casual'`, `end_reason='concede'`, vencedor no assento oposto e decks
+   starter/respectivos; aguarde >40 s e confirme que a linha continua após o
+   sweep da sala.
+5. No stdout do servidor online, confirme um `stats_ingest_recorded` JSON com o
+   `matchId` da partida e nenhum `stats_ingest_failed` nem PII/token.
+6. Repita um caso practice (`Practice room`) ou partida abandonada (Leave room
+   antes do resultado): não deve aparecer linha nova nem `stats_ingest_recorded`
+   (practice gera `stats_ingest_skipped` com `reason: "practice"`).
+7. Para o seed isolado do leaderboard: rode o E2E
+   `tests/e2e/stats-seed-1049.spec.ts`; ele cria os dados numa temporada passada,
+   verifica `/leaderboard` e `/api/leaderboard`, apaga tudo e confirma o estado
+   vazio. Sem `DATABASE_URL` local o spec é pulado; com URL de produção aborta.
+
+Itens de UI/API de histórico pessoal (`/you`, `/stats`) e seus E2Es entram nas
+issues S6/S7/S8; este runbook cobre schema/ingestão/leaderboard/seed/observabilidade.
