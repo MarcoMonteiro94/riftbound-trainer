@@ -99,6 +99,24 @@
   margin-top: calc(var(--plate-h) + var(--plate-gap));
 }
 
+/* Spotlight (#988): low light on the active side of the table. Background only,
+   so cards keep full contrast and nothing overlays the board. */
+.playerYou[data-active="true"] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-domain-calm) 12%, transparent),
+    transparent 70%
+  );
+}
+
+.playerOpponent[data-active="true"] {
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--color-primary) 12%, transparent),
+    transparent 70%
+  );
+}
+
 /* ---------- player bands ---------- */
 .player {
   position: relative;

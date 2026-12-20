@@ -1,0 +1,146 @@
+/* Opção B — Spotlight (#988): chip do header e bloco Focus do painel.
+   Tokens só; dark default e light herdados de tokens.css. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-1);
+}
+
+.chip[data-you="true"] {
+  border-color: var(--color-primary-line);
+  background-color: var(--color-primary-soft);
+}
+
+.chipIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.chip[data-you="true"] .chipIcon {
+  color: var(--color-primary);
+}
+
+.chipCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.chipTitle {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.chip[data-you="true"] .chipTitle {
+  color: var(--color-primary);
+}
+
+.chipSub {
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Panel hero (desktop). On phones the panel hides .panelSection, so the chip,
+   the plate and the primary action carry the state. */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-bottom: 1px solid var(--color-divider);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-fill-1) 80%, var(--color-surface)),
+    transparent
+  );
+}
+
+.hero[data-you="true"] {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary-soft) 90%, var(--color-surface)),
+    transparent
+  );
+}
+
+.heroHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+}
+
+.heroAction {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.heroIcon {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.hero[data-you="true"] .heroIcon {
+  color: var(--color-primary);
+}
+
+.heroKicker {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.heroTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.hero[data-you="true"] .heroTitle {
+  color: var(--color-primary);
+}
+
+.heroDetail,
+.heroHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.heroHint {
+  color: var(--color-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip,
+  .hero {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { TableView } from "@/lib/sim/client";
+import type { Seat } from "@/lib/sim/engine";
 import { Battlefield } from "./Battlefield";
 import { PlayerArea } from "./PlayerArea";
 import { PlayerPlate } from "./PlayerPlate";
@@ -11,16 +12,35 @@ export function Table({
   table,
   turnAction,
   spectator = false,
+  activeSeat,
+  taskYou,
+  taskOpponent,
 }: {
   readonly table: TableView;
   readonly turnAction?: ReactNode;
   /** Spectator board (#929): neutral "Player 1"/"Player 2" labels and no hands. */
   readonly spectator?: boolean;
+  /**
+   * Spotlight (#988): which seat owns the current focus/priority/decision/turn.
+   * Undefined keeps the turn player (static boards); null means nobody (resolving).
+   */
+  readonly activeSeat?: Seat | null;
+  readonly taskYou?: string;
+  readonly taskOpponent?: string;
 }) {
+  const activeFor = (seat: Seat): boolean =>
+    activeSeat === undefined ? table.turnPlayer === seat : activeSeat === seat;
+  const activeOpponent = activeFor(table.opponent.seat);
+  const activeYou = activeFor(table.you.seat);
   return (
     <div className={styles.board}>
       <div className={styles.table} data-testid="table" data-viewer={table.viewer} lang="en">
-        <PlayerArea player={table.opponent} spectator={spectator} />
+        <PlayerArea
+          player={table.opponent}
+          spectator={spectator}
+          active={activeOpponent}
+          task={taskOpponent}
+        />
         <ScoreTrack
           side="opponent"
           points={table.opponent.points}
@@ -30,7 +50,8 @@ export function Table({
         />
         <PlayerPlate
           player={table.opponent}
-          active={table.turnPlayer === table.opponent.seat}
+          active={activeOpponent}
+          task={taskOpponent}
           className={`${styles.plateSlot} ${styles.plateOpponent}`}
           spectator={spectator}
         />
@@ -58,7 +79,8 @@ export function Table({
         />
         <PlayerPlate
           player={table.you}
-          active={table.turnPlayer === table.you.seat}
+          active={activeYou}
+          task={taskYou}
           className={`${styles.plateSlot} ${styles.plateYou}`}
           spectator={spectator}
         />
@@ -70,7 +92,7 @@ export function Table({
           ) : null}
           <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
         </div>
-        <PlayerArea player={table.you} spectator={spectator} />
+        <PlayerArea player={table.you} spectator={spectator} active={activeYou} task={taskYou} />
       </div>
     </div>
   );

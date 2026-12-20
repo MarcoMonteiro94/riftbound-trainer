@@ -223,6 +223,7 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
         <button
           type="button"
           className={styles.primary}
+          data-cued="true"
           disabled={!canYes}
           onClick={() => send(true)}
         >
@@ -323,7 +324,7 @@ function ModesPanel({ seat, decision }: DecisionPanelProps) {
       <p className={styles.muted} role="status">
         {problem === null ? "Ready to confirm." : `${answer.length} chosen.`}
       </p>
-      <button type="submit" className={styles.primary} disabled={!ready}>
+      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
         Confirm
       </button>
       <ErrorLine error={error} />
@@ -367,7 +368,7 @@ export function ChooseNumberPanel({ seat, decision }: DecisionPanelProps) {
       >
         {problem ?? "Ready to confirm."}
       </p>
-      <button type="submit" className={styles.primary} disabled={!ready}>
+      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
         Confirm
       </button>
       <ErrorLine error={error} />
@@ -483,7 +484,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
           </p>
         ) : null}
         {offBoard ? (
-          <button type="submit" className={styles.primary} disabled={!ready}>
+          <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
             Confirm
           </button>
         ) : null}
@@ -589,7 +590,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
             >
               {listOpen ? "Hide list" : "List"}
             </button>
-            <button type="submit" className={styles.primary} disabled={!ready}>
+            <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
               Confirm
             </button>
           </div>
@@ -760,7 +761,7 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
           </li>
         ))}
       </ol>
-      <button type="submit" className={styles.primary} disabled={!ready}>
+      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
         Confirm order
       </button>
       <ErrorLine error={error} />
@@ -812,7 +813,7 @@ export function DistributePanel({ seat, decision, defs }: DecisionPanelProps) {
       >
         {problem === null ? "Ready to confirm." : `${problem} (${left} left)`}
       </p>
-      <button type="submit" className={styles.primary} disabled={!ready}>
+      <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
         Confirm
       </button>
       <ErrorLine error={error} />
@@ -1030,7 +1031,7 @@ export function ChooseNamePanel({ seat, decision }: DecisionPanelProps) {
           {problem}
         </p>
       ) : null}
-      <button type="submit" className={styles.primary} disabled={!canSend}>
+      <button type="submit" className={styles.primary} data-cued="true" disabled={!canSend}>
         Confirm
       </button>
       <ErrorLine error={error} />

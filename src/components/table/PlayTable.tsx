@@ -55,6 +55,8 @@ import { TargetProvider } from "./targeting";
 import { useMarkTargeting, usePick } from "./pick-interaction";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
+import { useOpponentName } from "./opponent-name";
+import { deriveSpotlight, showdownBattlefieldName } from "@/lib/sim/client/online/focus-cues";
 import styles from "./play.module.css";
 
 export interface PlayTableProps {
@@ -163,6 +165,15 @@ export function PlayTable({
   const view = useView(me);
   const intents = useLegalIntents(me);
   const dispatch = useDispatch();
+  const contextOpponent = useOpponentName();
+  const opponentLabel = opponentName ?? contextOpponent;
+  const spotlight = deriveSpotlight({
+    seat: me,
+    view,
+    legalIntents: intents,
+    opponentName: opponentLabel,
+    battlefieldName: showdownBattlefieldName(view, defs),
+  });
   // `payWith` set: the player is choosing the runes ("Choose runes"); unset: auto-pay.
   const [selection, setSelection] = useState<{
     id: string;
@@ -913,7 +924,13 @@ export function PlayTable({
               }}
             >
               <TargetProvider value={targetMode}>
-                <Table table={table} turnAction={turnAction} />
+                <Table
+                  table={table}
+                  turnAction={turnAction}
+                  activeSeat={spotlight === null ? undefined : spotlight.actor}
+                  taskYou={spotlight?.taskYou}
+                  taskOpponent={spotlight?.taskOpponent}
+                />
               </TargetProvider>
               {error ? (
                 <div

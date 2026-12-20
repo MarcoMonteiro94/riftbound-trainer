@@ -646,3 +646,54 @@
     gap: 6px;
   }
 }
+
+/* ---- Spotlight (#988): beacon curto no Confirm/Yes da decisão ---- */
+.primary[data-cued="true"]:enabled {
+  position: relative;
+  border-color: var(--color-primary);
+  animation: focusBeacon 1400ms var(--ease) 1;
+}
+
+.primary[data-cued="true"]:enabled::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--color-primary);
+  border-radius: inherit;
+  opacity: 0;
+  animation: focusBeaconRing 1400ms var(--ease) 1;
+  pointer-events: none;
+}
+
+@keyframes focusBeacon {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes focusBeaconRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary[data-cued="true"]:enabled,
+  .primary[data-cued="true"]:enabled::after {
+    animation: none;
+  }
+  .primary[data-cued="true"]:enabled::after {
+    display: none;
+  }
+}
