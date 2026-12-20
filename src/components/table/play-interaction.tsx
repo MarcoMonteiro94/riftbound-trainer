@@ -130,23 +130,25 @@ export function PlayDestination({ location, label }: { location: PlayLocation; l
   const play = useContext(PlayContext);
   if (!play?.canPlayAt(location)) return null;
   return (
-    <button
-      type="button"
-      className={styles.destination}
-      aria-label={`Play here: ${label}`}
-      onClick={() => play.play(location)}
-      onDragOver={(event) => {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        if (event.dataTransfer.getData("application/x-riftbound-card") === play.selected)
-          play.play(location);
-      }}
-    >
-      <span data-action-avoid>Play here</span>
-    </button>
+    <div className={styles.playDestination} data-play>
+      <button
+        type="button"
+        className={styles.playHere}
+        aria-label={`Play here: ${label}`}
+        onClick={() => play.play(location)}
+        onDragOver={(event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          if (event.dataTransfer.getData("application/x-riftbound-card") === play.selected)
+            play.play(location);
+        }}
+      >
+        <span data-action-avoid>Play here</span>
+      </button>
+    </div>
   );
 }
 
