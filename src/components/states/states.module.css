@@ -467,6 +467,345 @@
   background-color: var(--color-surface);
 }
 
+/* /play, /online and the online room/watch loading skeletons. The shell reserves
+   the viewport height for the page content, and the online skeletons mirror the
+   lobby/watch columns so the first painted frame keeps the same box. */
+.play {
+  max-width: var(--content-max);
+}
+
+.playInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.playHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+}
+
+.playCopy {
+  display: flex;
+  flex: 1 1 420px;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.playKicker {
+  width: 112px;
+  height: var(--leading-caption);
+}
+
+.playTitle {
+  width: min(360px, 70vw);
+  height: var(--text-display);
+}
+
+.playLede {
+  width: min(480px, 100%);
+  height: var(--leading-body);
+}
+
+.playLabel {
+  width: min(180px, 70%);
+  height: var(--leading-small);
+}
+
+.playDeckName {
+  width: min(240px, 80%);
+  height: var(--leading-title);
+}
+
+.playEquipped {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 0 1 500px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.playEquippedArt {
+  width: 46px;
+  height: 64px;
+  flex: none;
+  background-color: var(--color-fill-2);
+}
+
+.playEquippedCopy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.playMode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.playModeIndex {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-full);
+}
+
+.playModeMain {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.playModeTitle {
+  width: min(200px, 70%);
+  height: var(--leading-title);
+}
+
+.playModeCta {
+  width: 132px;
+  height: var(--touch-min);
+  flex: none;
+}
+
+.onlineHub {
+  width: 100%;
+  max-width: 1040px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+}
+
+.onlineHubInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.onlineHubHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.onlineHubCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.onlineHubFind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.onlineHubDeck {
+  width: 68px;
+  height: 95px;
+  flex: none;
+  background-color: var(--color-fill-2);
+}
+
+.onlineHubFindCopy {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.onlineHubGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.onlineRoom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 720px;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.onlineRoomInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.onlineRoomHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.onlineRoomCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.onlineRoomSeat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+}
+
+.onlineRoomDeck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.onlineRoomDeckArt {
+  width: 46px;
+  height: 58px;
+  flex: none;
+  background-color: var(--color-fill-2);
+}
+
+.onlineWatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 720px;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.onlineWatchInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.onlineWatchCode {
+  width: 140px;
+  height: var(--leading-title);
+}
+
+@media (max-width: 979.98px) {
+  .onlineHub {
+    padding: var(--space-4);
+  }
+}
+
+@media (max-width: 720px) {
+  .onlineHubGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .onlineRoom {
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .onlineRoomHead {
+    gap: var(--space-1);
+  }
+
+  .onlineRoomCard {
+    gap: 10px;
+    padding: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .onlineHub {
+    padding: 12px;
+  }
+
+  .onlineHubCard {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 979.98px) and (max-height: 500px) {
+  .onlineRoom {
+    gap: var(--space-2);
+    padding: 8px var(--space-4);
+  }
+
+  .onlineRoomInner {
+    gap: var(--space-2);
+  }
+
+  .onlineRoomHead {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .onlineRoomHead > :first-child {
+    flex-basis: 100%;
+  }
+
+  .onlineRoomCard {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .onlineRoomSeat {
+    gap: 2px;
+    padding: 6px 10px;
+  }
+}
+
 @media (max-width: 719px) {
   .page {
     justify-content: flex-start;
