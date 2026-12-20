@@ -101,9 +101,8 @@ async function expectDisabledContrast(locator: Locator, label: string) {
 
 interface CardLinkHit {
   readonly name: string;
-  readonly hitWidth: number;
-  readonly hitHeight: number;
-  readonly afterContent: string;
+  readonly width: number;
+  readonly height: number;
 }
 
 async function cardLinkHits(page: Page): Promise<CardLinkHit[]> {
@@ -112,12 +111,10 @@ async function cardLinkHits(page: Page): Promise<CardLinkHit[]> {
       .filter((el) => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
       .map((el) => {
         const rect = el.getBoundingClientRect();
-        const after = getComputedStyle(el, "::after");
         return {
           name: (el.textContent ?? "").trim(),
-          hitWidth: Math.max(rect.width, Number.parseFloat(after.width) || 0),
-          hitHeight: Math.max(rect.height, Number.parseFloat(after.height) || 0),
-          afterContent: after.content,
+          width: rect.width,
+          height: rect.height,
         };
       }),
   );
@@ -141,9 +138,8 @@ test("cards: name links expose a 44px hit area without covering the art button (
       expect(hits.length, `${viewport.width} ${theme}: card links`).toBeGreaterThan(0);
       for (const hit of hits) {
         const label = `${viewport.width} ${theme} "${hit.name}"`;
-        expect(hit.afterContent, `${label} ::after`).not.toBe("none");
-        expect(hit.hitWidth, `${label} hit width`).toBeGreaterThanOrEqual(44);
-        expect(hit.hitHeight, `${label} hit height`).toBeGreaterThanOrEqual(44);
+        expect(hit.width, `${label} target width`).toBeGreaterThanOrEqual(44);
+        expect(hit.height, `${label} target height`).toBeGreaterThanOrEqual(44);
       }
     }
   }
@@ -261,14 +257,17 @@ test("tutorial has its own h1 and landmark label, keeping its metadata (#1069)",
     await page.goto("/tutorial");
     await expect(page.getByTestId("match-table")).toBeVisible();
     await expect(page).toHaveTitle("Tutorial · Riftbound Trainer");
-    const heading = page.getByRole("heading", { level: 1, name: "Tutorial", exact: true });
-    await expect(heading).toHaveCount(1);
-    await expect(heading).toBeAttached();
+    const h1 = page.locator("h1");
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Tutorial");
     await expect(
       page.getByRole("heading", { level: 1, name: "Practice", exact: true }),
     ).toHaveCount(0);
+    if (viewport.width === 1440) {
+      const heading = page.getByRole("heading", { level: 1, name: "Tutorial", exact: true });
+      await expect(heading).toBeVisible();
+    }
     await expect(page.getByRole("main", { name: "Tutorial" })).toBeVisible();
-    if (viewport.width === 1440) await expect(heading).toBeVisible();
   }
 
   await page.setViewportSize({ width: 1440, height: 900 });

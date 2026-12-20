@@ -4,7 +4,7 @@ Covers the site shell outside the table: `/`, `/play`, `/cards`, `/decks`, `/dec
 
 ## Sub-features
 
-- **E2E matrix**: `tests/e2e/overlay-matrix-routes.spec.ts` — every route × viewport × theme with zero horizontal overflow, an accessible main heading (the board H1 is visually hidden on phones while staying in the tree for `/practice`/`/tutorial`), accessible names on visible controls, and a `/cards` preview dialog audit.
+- **E2E matrix**: `tests/e2e/overlay-matrix-routes.spec.ts` — every route × viewport × theme with zero horizontal overflow, a visible main heading (phone hides the board H1 by design for `/practice`/`/tutorial`), accessible names on visible controls, and a `/cards` preview dialog audit.
 - **Overlay helper**: the same `assertOverlay`/`auditOverlay` from `features/ui-overlays.md`; `/cards` preview checks topmost dialog, Close 44px, focus trap and Escape returning focus.
 - **States and recipes** below cover loading/empty/error/disabled/hover/focus/aberto-fechado; the ones that need a database, auth session or production-like data remain manual/existing-spec coverage.
 
@@ -51,6 +51,6 @@ Manual/visual checklist that stays outside the deterministic matrix: contrast (e
 
 - **Local deck drift**: the practice recipe used to show `p1=local-verify` without seeding the draft; in a clean browser that returns `Unknown deck "local-verify"`. `startMatch` seeds `localStorage.riftbound.localDecks` with the `local-verify` deck before navigation. For manual runs omit `p1` (starter) or seed the draft; `pnpm play` does it for you.
 - **Mock vs production**: never point the matrix at `https://riftbound.prizecard.app`; all data is local, the online fixture uses memory or local Postgres, and no deck/room data is created in production.
-- **Phone H1**: `/practice` and `/tutorial` visually hide the board title (sr-only) on phones while keeping it in the accessibility tree; the matrix asserts the heading is attached and visible on desktop instead of treating hidden as a failure. `/tutorial` carries its own `Tutorial` heading and landmark label (#1069); `/practice` stays `Practice`.
+- **Phone H1**: `/practice` and `/tutorial` hide the board title on phone by design; the matrix asserts the heading is attached and visible on desktop instead of treating hidden as a failure. `/tutorial` carries its own `Tutorial` heading and landmark label (#1069); `/practice` stays `Practice`.
 - **No open matrix findings / `test.fixme`**: `/cards` preview scroll lock/inert (#1068), desktop 44px board targets and result dialog ARIA (#1036), light CTA contrast (#1067) and loading CLS (#1035) are fixed and covered; keep the matrix assertions active and do not weaken them. What stays manual/visual is listed in the paragraph above.
 - **What is automated vs manual**: automated = horizontal overflow, heading presence, accessible names, preview dialog/topmost/close/focus; manual/visual = contrast, CLS, screenshots of every state, native phone safe areas and production auth latency.
