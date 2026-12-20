@@ -61,21 +61,49 @@ describe("offline UI states (#997)", () => {
     expect(host.querySelector('[data-testid="offline-banner"]')).toBeNull();
   });
 
-  it("blocks online hub actions with a clear message while offline", () => {
+  it("blocks the online hub actions with a clear message while offline", () => {
     render(
       <OfflineProvider>
         <OnlineHub decks={[]} />
       </OfflineProvider>,
     );
     expect(host.querySelector('[data-testid="online-offline-banner"]')).toBeNull();
-    expect(
-      (host.querySelector('[data-testid="online-create"]') as HTMLButtonElement).disabled,
-    ).toBe(false);
+    expect((host.querySelector('[data-testid="quick-match"]') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
     setOnline(false);
     const banner = host.querySelector('[data-testid="online-offline-banner"]');
     expect(banner?.getAttribute("role")).toBe("status");
     expect(banner?.textContent).toContain("Online play needs a connection");
-    for (const testId of ["online-create", "online-join", "quick-match", "watch-room"]) {
+    for (const testId of ["quick-match", "watch-room", "join-room-inline", "open-private"]) {
+      const button = host.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement;
+      expect(button, testId).not.toBeNull();
+      expect(button.disabled, testId).toBe(true);
+    }
+    const joinForm = host.querySelector('[data-testid="join-code-inline"]')?.closest("form");
+    expect(joinForm).not.toBeNull();
+    act(() => {
+      joinForm!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(host.querySelector('[data-testid="join-error-inline"]')?.textContent).toContain(
+      "You're offline. Online play needs a connection.",
+    );
+  });
+
+  it("blocks the private room create and join actions while offline", () => {
+    render(
+      <OfflineProvider>
+        <OnlineHub decks={[]} />
+      </OfflineProvider>,
+    );
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-testid="open-private"]')!.click();
+    });
+    setOnline(false);
+    const banner = host.querySelector('[data-testid="online-offline-banner"]');
+    expect(banner?.getAttribute("role")).toBe("status");
+    expect(banner?.textContent).toContain("Online play needs a connection");
+    for (const testId of ["online-create", "online-join"]) {
       const button = host.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement;
       expect(button, testId).not.toBeNull();
       expect(button.disabled, testId).toBe(true);
@@ -85,8 +113,16 @@ describe("offline UI states (#997)", () => {
     act(() => {
       joinForm!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
+    expect(host.querySelector('[data-testid="join-error"]')?.textContent).toContain(
+      "You're offline. Online play needs a connection.",
+    );
+    const createForm = host.querySelector('[data-testid="online-create-name"]')?.closest("form");
+    expect(createForm).not.toBeNull();
+    act(() => {
+      createForm!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
     expect(host.querySelector('[data-testid="online-hub-error"]')?.textContent).toContain(
-      "You're offline",
+      "You're offline. Online play needs a connection.",
     );
   });
 

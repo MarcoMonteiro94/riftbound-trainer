@@ -12,7 +12,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -55,6 +55,7 @@ async function createRoom(
 ): Promise<{ readonly context: BrowserContext; readonly page: Page; readonly code: string }> {
   const { context, page } = await openContext(browser, options);
   await page.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(page);
   await page.getByTestId("online-create-name").fill("Ana");
   await page.getByTestId("online-create").click();
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

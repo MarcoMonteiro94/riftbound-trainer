@@ -89,13 +89,13 @@ test("cancelling during the wait returns to the hub", async ({ browser }) => {
   await page.goto("/online");
 
   await page.getByTestId("quick-match").click();
-  await expect(page.getByTestId("quick-match-waiting")).toBeVisible();
-  await expect(page.getByTestId("quick-match-waiting")).toHaveText("Searching for an opponent…");
+  await expect(page.getByTestId("queue-status")).toBeVisible();
+  await expect(page.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
 
-  await page.getByTestId("quick-match-cancel").click();
+  await page.getByTestId("queue-cancel").click();
   await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByTestId("quick-match-waiting")).toHaveCount(0);
-  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  await expect(page.getByTestId("queue-status")).toHaveCount(0);
+  await expect(page.getByTestId("queue-error")).toHaveCount(0);
   await expect(page).toHaveURL(/\/online$/);
 
   await context.close();
@@ -149,16 +149,16 @@ test("cancelling before the WebSocket opens returns to the hub without an error"
   await page.goto("/online");
 
   await page.getByTestId("quick-match").click();
-  await page.getByTestId("quick-match-cancel").click();
+  await page.getByTestId("queue-cancel").click();
 
   await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByTestId("quick-match-waiting")).toHaveCount(0);
-  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  await expect(page.getByTestId("queue-status")).toHaveCount(0);
+  await expect(page.getByTestId("queue-error")).toHaveCount(0);
   // Depois do atraso, o socket antigo não pode reabrir nem virar alerta.
   await page.waitForTimeout(1700);
   await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByTestId("quick-match-waiting")).toHaveCount(0);
-  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  await expect(page.getByTestId("queue-status")).toHaveCount(0);
+  await expect(page.getByTestId("queue-error")).toHaveCount(0);
   await expect(page).toHaveURL(/\/online$/);
 
   await context.close();
@@ -182,7 +182,7 @@ test("two contexts pair into the setup while a third player stays out and frames
   await pageC.goto("/online");
 
   await pageA.getByTestId("quick-match").click();
-  await expect(pageA.getByTestId("quick-match-waiting")).toBeVisible();
+  await expect(pageA.getByTestId("queue-status")).toBeVisible();
 
   await pageB.getByTestId("quick-match").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -204,10 +204,10 @@ test("two contexts pair into the setup while a third player stays out and frames
 
   // A third player entering the queue is not paired with the already matched pair.
   await pageC.getByTestId("quick-match").click();
-  await expect(pageC.getByTestId("quick-match-waiting")).toBeVisible();
+  await expect(pageC.getByTestId("queue-status")).toBeVisible();
   await expect(pageC).toHaveURL(/\/online$/);
   await expect(pageC.getByTestId("match-table")).toHaveCount(0);
-  await pageC.getByTestId("quick-match-cancel").click();
+  await pageC.getByTestId("queue-cancel").click();
   await expect(pageC.getByTestId("quick-match")).toBeVisible();
 
   expect(

@@ -44,7 +44,7 @@ test("home online teaser is available and opens /online with Quick match (#926)"
 
   await teaser.click();
   await expect(page).toHaveURL(/\/online$/);
-  const quickMatch = page.getByRole("button", { name: "Quick match" });
+  const quickMatch = page.getByRole("button", { name: "Find Casual match" });
   await expect(quickMatch).toBeVisible();
   const quickBox = await quickMatch.boundingBox();
   const watchForm = page.getByRole("form", { name: "Watch a room" });
@@ -80,6 +80,6 @@ test("/play online card is available and opens /online with Quick match (#926)",
   await cta.click();
   await expect(page).toHaveURL(/\/online$/);
   await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find Casual match" })).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

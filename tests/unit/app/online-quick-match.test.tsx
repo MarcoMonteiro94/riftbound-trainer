@@ -3,12 +3,14 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayDeckView } from "@/app/play/play-decks";
+import type { OnlineDeckOption } from "@/app/online/online-decks";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const loadDeckCatalogMock = vi.fn();
 const connectQuickMatchMock = vi.fn();
+const connectOnlineMock = vi.fn();
 const pushMock = vi.fn();
 
 vi.mock("@/app/play/deck-catalog", () => ({
@@ -21,12 +23,16 @@ vi.mock("@/lib/sim/client/online/extensions/queue", async (importOriginal) => {
     connectQuickMatch: (options: unknown) => connectQuickMatchMock(options),
   };
 });
+vi.mock("@/lib/sim/online/connection", () => ({
+  connectOnline: (options: unknown) => connectOnlineMock(options),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: vi.fn(), refresh: vi.fn() }),
 }));
 
 const { onlineDeckOptions } = await import("@/app/online/online-decks");
-const { QuickMatchEntry } = await import("@/app/online/slots/quick-match-entry");
+const { OnlineHub } = await import("@/app/online/online-hub");
+const { formatElapsed, queueEstimate } = await import("@/app/online/queue-panel");
 const { default: OnlinePage } = await import("@/app/online/page");
 
 const view = (
@@ -40,12 +46,18 @@ const view = (
   battlefieldCount: 3,
   unscriptedCount: 0,
   isLegal: true,
+  issues: [],
   unsupportedCount: 0,
   ...overrides,
 });
 
 const DECKS = [
-  view({ id: "annie", name: "Annie – Dark Child", kind: "starter" }),
+  view({
+    id: "annie",
+    name: "Annie – Dark Child",
+    kind: "starter",
+    artUrls: ["https://images.rifthunt.com/cards/annie.png", null],
+  }),
   view({
     id: "garen",
     name: "Garen – Might of Demacia",
@@ -57,8 +69,16 @@ const DECKS = [
     name: "Saved Garen",
     kind: "saved",
     legendName: "Garen - Might of Demacia",
+    editHref: "/decks/saved-legal",
   }),
-  view({ id: "saved-draft", name: "Half built", kind: "saved", isLegal: false }),
+  view({
+    id: "saved-draft",
+    name: "Half built",
+    kind: "saved",
+    isLegal: false,
+    issues: ["The Main Deck has 38 cards with the Chosen Champion; the minimum is 40."],
+    editHref: "/decks/saved-draft",
+  }),
   view({ id: "local-1", name: "Local draft", kind: "local" }),
 ];
 
@@ -69,6 +89,8 @@ const OPTIONS = [
     name: "Annie – Dark Child",
     legend: "Annie - Dark Child",
     isLegal: true,
+    artUrls: ["https://images.rifthunt.com/cards/annie.png", null],
+    issues: [],
   },
   {
     kind: "starter" as const,
@@ -76,6 +98,8 @@ const OPTIONS = [
     name: "Garen – Might of Demacia",
     legend: "Garen - Might of Demacia",
     isLegal: true,
+    artUrls: [],
+    issues: [],
   },
   {
     kind: "saved" as const,
@@ -83,8 +107,22 @@ const OPTIONS = [
     name: "Saved Garen",
     legend: "Garen - Might of Demacia",
     isLegal: true,
+    artUrls: [],
+    issues: [],
+    editHref: "/decks/saved-legal",
   },
 ];
+
+const INVALID_OPTION = {
+  kind: "saved" as const,
+  id: "saved-draft",
+  name: "Half built",
+  legend: "Annie - Dark Child",
+  isLegal: false,
+  artUrls: [],
+  issues: ["The Main Deck has 38 cards with the Chosen Champion; the minimum is 40."],
+  editHref: "/decks/saved-draft",
+};
 
 interface FakeQueueClient {
   status: "connecting" | "connected" | "closed";
@@ -93,35 +131,23 @@ interface FakeQueueClient {
   readonly dispose: ReturnType<typeof vi.fn>;
 }
 
-function renderQuickMatch(decks?: readonly (typeof OPTIONS)[number][]) {
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  act(() =>
-    root.render(decks === undefined ? <QuickMatchEntry /> : <QuickMatchEntry decks={decks} />),
-  );
-  return {
-    container,
-    root,
-    unmount: () => {
-      act(() => root.unmount());
-      container.remove();
-    },
-  };
-}
-
-let clients: FakeQueueClient[] = [];
-let lastOptions: {
+interface QueueHandlers {
   onStatus?: (status: "connecting" | "connected" | "closed") => void;
   onQueue?: (message: unknown) => void;
   onError?: (message: { message: string }) => void;
-} = {};
+}
+
+let clients: FakeQueueClient[] = [];
+let lastOptions: QueueHandlers = {};
 
 beforeEach(() => {
   clients = [];
   lastOptions = {};
+  pushMock.mockReset();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   connectQuickMatchMock.mockReset();
-  connectQuickMatchMock.mockImplementation((options: typeof lastOptions) => {
+  connectQuickMatchMock.mockImplementation((options: QueueHandlers) => {
     lastOptions = options;
     const client: FakeQueueClient = {
       status: "connecting",
@@ -132,135 +158,392 @@ beforeEach(() => {
     clients.push(client);
     return client;
   });
+  connectOnlineMock.mockReset();
+  connectOnlineMock.mockImplementation(() => ({
+    dispose: vi.fn(),
+    send: vi.fn().mockReturnValue(true),
+  }));
 });
 
+function setValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  setter?.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function renderHub(
+  decks: readonly OnlineDeckOption[] = OPTIONS,
+  extra: {
+    account?: { kind: "guest" } | { kind: "signed-in"; name: string };
+    modeParam?: string;
+  } = {},
+) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  act(() => root.render(<OnlineHub decks={decks} {...extra} />));
+  return {
+    container,
+    root,
+    unmount: () => {
+      act(() => root.unmount());
+      container.remove();
+    },
+    byTestId: <T extends HTMLElement = HTMLElement>(id: string) =>
+      container.querySelector<T>(`[data-testid="${id}"]`),
+    click: (id: string) =>
+      act(() => {
+        container.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click();
+      }),
+  };
+}
+
 describe("onlineDeckOptions", () => {
-  it("keeps the starters and saved decks, dropping local drafts and illegal saved decks", () => {
-    expect(onlineDeckOptions(DECKS)).toEqual([
-      ...OPTIONS,
-      {
-        kind: "saved",
-        id: "saved-draft",
-        name: "Half built",
-        legend: "Annie - Dark Child",
-        isLegal: false,
-      },
-    ]);
+  it("maps art, issues and editor links, keeping invalid saved decks unless legalOnly", () => {
+    expect(onlineDeckOptions(DECKS)).toEqual([...OPTIONS, INVALID_OPTION]);
     expect(onlineDeckOptions(DECKS, { legalOnly: true })).toEqual(OPTIONS);
   });
 
-  it("the /online page loads the deck catalog and passes only legal starters and saved decks to the hub", async () => {
+  it("the /online page passes starters and saved decks (invalid ones included) to the hub", async () => {
     loadDeckCatalogMock.mockResolvedValue({ decks: DECKS, unavailable: false });
     const element = (await OnlinePage({
-      searchParams: Promise.resolve({ seed: "7" }),
-    })) as { props: { decks?: unknown; seedParam?: string } };
-    expect(element.props.decks).toEqual(OPTIONS);
+      searchParams: Promise.resolve({ seed: "7", mode: "ranked" }),
+    })) as { props: { decks?: unknown; seedParam?: string; modeParam?: string } };
+    expect(element.props.decks).toEqual([...OPTIONS, INVALID_OPTION]);
     expect(element.props.seedParam).toBe("7");
+    expect(element.props.modeParam).toBe("ranked");
   });
 });
 
-describe("QuickMatchEntry deck selector", () => {
-  let mounted: ReturnType<typeof renderQuickMatch> | null = null;
+describe("queue helpers", () => {
+  it("formats elapsed time and static estimates honestly", () => {
+    expect(formatElapsed(0)).toBe("0:00");
+    expect(formatElapsed(14)).toBe("0:14");
+    expect(formatElapsed(65)).toBe("1:05");
+    expect(queueEstimate("casual")).toBe("Usually under a minute.");
+    expect(queueEstimate("ranked")).toBe("Near your rating · Usually under 2 min.");
+    expect(queueEstimate("ranked", 1240)).toBe("Near Rating 1240 · Usually under 2 min.");
+  });
+});
+
+describe("OnlineHub Match Finder (Option A)", () => {
+  let mounted: ReturnType<typeof renderHub> | null = null;
 
   afterEach(() => {
     mounted?.unmount();
     mounted = null;
   });
 
-  it("defaults to Annie, lists the deck options and sends the default DeckChoice on queue join", () => {
-    mounted = renderQuickMatch(OPTIONS);
-    const select = mounted.container.querySelector<HTMLSelectElement>(
-      '[data-testid="quick-match-deck"]',
-    )!;
-    expect(select.value).toBe("starter:annie");
-    expect([...select.options].map((option) => option.value)).toEqual([
-      "starter:annie",
-      "starter:garen",
-      "saved:saved-legal",
-    ]);
-    expect(select.options[0]!.textContent).toBe("Annie – Dark Child");
-    expect(mounted.container.textContent).toContain("Your deck");
-
-    act(() =>
-      mounted!.container.querySelector<HTMLButtonElement>('[data-testid="quick-match"]')!.click(),
-    );
-    expect(connectQuickMatchMock).toHaveBeenCalledTimes(1);
-    expect(clients).toHaveLength(1);
-    act(() => lastOptions.onStatus?.("connected"));
-    expect(clients[0]!.send).toHaveBeenCalledWith({
-      type: "queue",
-      v: PROTOCOL_VERSION,
-      action: "join",
-      deck: { kind: "starter", id: "annie" },
-    });
+  it("shows the guest home with deck, Casual default, primary CTA and friend/watch cards", () => {
+    mounted = renderHub();
+    expect(mounted.container.querySelector("h1")?.textContent).toBe("Play online");
+    expect(mounted.byTestId("selected-deck-name")?.textContent).toBe("Annie – Dark Child");
+    expect(mounted.byTestId("mode-casual")?.getAttribute("aria-checked")).toBe("true");
+    expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-checked")).toBe("false");
+    expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Casual match");
+    expect(mounted.byTestId("account-chip")?.getAttribute("data-account")).toBe("guest");
+    expect(mounted.container.textContent).toContain("Casual needs no account");
+    expect(mounted.byTestId("account-signin")?.getAttribute("href")).toBe("/login");
+    expect(mounted.container.textContent).toContain("Private room");
+    expect(mounted.container.textContent).toContain("Watch a match");
+    expect(mounted.byTestId("join-code-inline")).not.toBeNull();
+    expect(mounted.byTestId("watch-room-code-input")).not.toBeNull();
   });
 
-  it("sends the chosen saved or starter deck and disables the selector while waiting", () => {
-    mounted = renderQuickMatch(OPTIONS);
-    const select = mounted.container.querySelector<HTMLSelectElement>(
-      '[data-testid="quick-match-deck"]',
-    )!;
-    act(() => {
-      select.value = "starter:garen";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    act(() =>
-      mounted!.container.querySelector<HTMLButtonElement>('[data-testid="quick-match"]')!.click(),
+  it("opens the inline deck picker, blocks an invalid deck and applies a legal one", () => {
+    mounted = renderHub([...OPTIONS, INVALID_OPTION]);
+    mounted.click("deck-change");
+    expect(mounted.byTestId("deck-picker")).not.toBeNull();
+    expect(mounted.byTestId("deck-option-starter-annie")?.getAttribute("aria-checked")).toBe(
+      "true",
     );
-    expect(select.disabled).toBe(true);
-    act(() => lastOptions.onStatus?.("connected"));
-    expect(clients[0]!.send).toHaveBeenCalledWith({
-      type: "queue",
-      v: PROTOCOL_VERSION,
-      action: "join",
-      deck: { kind: "starter", id: "garen" },
-    });
 
-    act(() => lastOptions.onQueue?.({ type: "queue", v: PROTOCOL_VERSION, state: "cancelled" }));
-    expect(select.disabled).toBe(false);
-    act(() => {
-      select.value = "saved:saved-legal";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    act(() =>
-      mounted!.container.querySelector<HTMLButtonElement>('[data-testid="quick-match"]')!.click(),
-    );
-    act(() => lastOptions.onStatus?.("connected"));
-    expect(clients[1]!.send).toHaveBeenCalledWith({
-      type: "queue",
-      v: PROTOCOL_VERSION,
-      action: "join",
-      deck: { kind: "saved", id: "saved-legal" },
-    });
+    mounted.click("deck-option-saved-saved-draft");
+    expect(mounted.byTestId("deck-issues")?.textContent).toContain("The Main Deck has 38 cards");
+    expect(mounted.byTestId("fix-deck")?.getAttribute("href")).toBe("/decks/saved-draft");
+    expect(mounted.byTestId<HTMLButtonElement>("deck-use")?.disabled).toBe(true);
+
+    mounted.click("deck-option-starter-garen");
+    expect(mounted.byTestId<HTMLButtonElement>("deck-use")?.disabled).toBe(false);
+    mounted.click("deck-use");
+    expect(mounted.byTestId("deck-picker")).toBeNull();
+    expect(mounted.byTestId("selected-deck-name")?.textContent).toBe("Garen – Might of Demacia");
   });
 
-  it("omits the deck when no options were loaded so the server falls back to Annie", () => {
-    mounted = renderQuickMatch();
-    expect(mounted.container.querySelector('[data-testid="quick-match-deck"]')).toBeNull();
-    act(() =>
-      mounted!.container.querySelector<HTMLButtonElement>('[data-testid="quick-match"]')!.click(),
-    );
-    act(() => lastOptions.onStatus?.("connected"));
-    expect(clients[0]!.send).toHaveBeenCalledWith({
-      type: "queue",
-      v: PROTOCOL_VERSION,
-      action: "join",
-    });
+  it("cancelling the picker keeps the current deck", () => {
+    mounted = renderHub();
+    mounted.click("deck-change");
+    mounted.click("deck-option-starter-garen");
+    mounted.click("deck-cancel");
+    expect(mounted.byTestId("deck-picker")).toBeNull();
+    expect(mounted.byTestId("selected-deck-name")?.textContent).toBe("Annie – Dark Child");
   });
 
-  it("shows the server's rejection when the chosen deck is invalid", () => {
-    mounted = renderQuickMatch(OPTIONS);
-    act(() =>
-      mounted!.container.querySelector<HTMLButtonElement>('[data-testid="quick-match"]')!.click(),
+  it("keeps Ranked visible as a guest and explains the account requirement inline", () => {
+    mounted = renderHub();
+    mounted.click("mode-ranked");
+    expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-checked")).toBe("true");
+    expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-describedby")).toBe("ranked-note");
+    const locked = mounted.byTestId("ranked-locked");
+    expect(locked?.textContent).toContain("Ranked needs an account");
+    expect(locked?.textContent).toContain(
+      "Ranked uses your account and rating. Sign in to play Ranked — Casual works without an account.",
     );
+    const signin = mounted.byTestId<HTMLAnchorElement>("signin-ranked");
+    expect(signin?.getAttribute("href")).toBe("/login");
+    expect(signin?.textContent).toBe("Sign in to play Ranked");
+    expect(mounted.byTestId("quick-match")).toBeNull();
+
+    mounted.click("play-casual");
+    expect(mounted.byTestId("mode-casual")?.getAttribute("aria-checked")).toBe("true");
+    expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Casual match");
+  });
+
+  it("never shows an invented rating for a signed-in account and lets Ranked use the server", () => {
+    mounted = renderHub(OPTIONS, { account: { kind: "signed-in", name: "Marco" } });
+    expect(mounted.byTestId("account-chip")?.textContent).toContain("Marco");
+    expect(mounted.byTestId("account-chip")?.textContent).not.toContain("1240");
+    expect(mounted.container.textContent).not.toContain("1240");
+    mounted.click("mode-ranked");
+    expect(mounted.byTestId("ranked-unavailable")).toBeNull();
+    expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Ranked match");
+  });
+
+  it("starts Casual search with status live region, timer, hide/show and cancel", () => {
+    vi.useFakeTimers();
+    try {
+      mounted = renderHub();
+      mounted.click("quick-match");
+      expect(mounted.byTestId("queue-panel")).not.toBeNull();
+      const status = mounted.byTestId("queue-status")!;
+      expect(status.textContent).toBe("Searching for a Casual opponent…");
+      expect(status.getAttribute("role")).toBe("status");
+      expect(status.getAttribute("aria-live")).toBe("polite");
+      expect(status.getAttribute("aria-atomic")).toBe("true");
+      const timer = mounted.byTestId("queue-timer")!;
+      expect(timer.getAttribute("role")).toBe("timer");
+      expect(timer.getAttribute("aria-label")).toBe("Elapsed 0:00");
+      expect(status.contains(timer)).toBe(false);
+      expect(mounted.container.textContent).toContain("Usually under a minute.");
+      expect(mounted.container.textContent).toContain("Cancel search to change your deck or mode.");
+
+      act(() => lastOptions.onStatus?.("connected"));
+      expect(clients[0]!.send).toHaveBeenCalledWith({
+        type: "queue",
+        v: PROTOCOL_VERSION,
+        action: "join",
+        deck: { kind: "starter", id: "annie" },
+      });
+
+      act(() => {
+        vi.advanceTimersByTime(1400);
+      });
+      expect(mounted.byTestId("queue-timer")?.getAttribute("aria-label")).toBe("Elapsed 0:01");
+      expect(mounted.byTestId("queue-timer")?.textContent).toContain("0:01");
+
+      mounted.click("queue-hide");
+      expect(mounted.byTestId("queue-bar")).not.toBeNull();
+      expect(mounted.byTestId("find-panel")).toBeNull();
+      expect(mounted.byTestId("queue-status")?.textContent).toBe(
+        "Searching for a Casual opponent…",
+      );
+      expect(mounted.container.textContent).toContain("Casual · No rating");
+      expect(mounted.container.textContent).toContain("Private room");
+
+      mounted.click("queue-show");
+      expect(mounted.byTestId("queue-panel")).not.toBeNull();
+      expect(mounted.byTestId("queue-bar")).toBeNull();
+
+      mounted.click("queue-cancel");
+      expect(clients[0]!.cancel).toHaveBeenCalledTimes(1);
+      act(() => lastOptions.onQueue?.({ type: "queue", v: PROTOCOL_VERSION, state: "cancelled" }));
+      expect(mounted.byTestId("queue-panel")).toBeNull();
+      expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Casual match");
+      expect(mounted.byTestId("online-hub-notice")?.textContent).toBe("Search cancelled.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the server's rejection with Retry while keeping deck and mode", () => {
+    mounted = renderHub();
+    mounted.click("quick-match");
     act(() => lastOptions.onStatus?.("connected"));
-    act(() =>
-      lastOptions.onError?.({
-        message: "The Main Deck has 1 card; the minimum is 40.",
-      }),
-    );
-    expect(mounted.container.querySelector('[data-testid="quick-match-error"]')?.textContent).toBe(
+    act(() => lastOptions.onError?.({ message: "The Main Deck has 1 card; the minimum is 40." }));
+    expect(mounted.byTestId("queue-error")?.textContent).toContain(
       "The Main Deck has 1 card; the minimum is 40.",
     );
+    expect(mounted.container.textContent).toContain("Your deck and mode are kept.");
+    expect(mounted.byTestId("selected-deck-name")?.textContent).toBe("Annie – Dark Child");
+
+    mounted.click("retry-match");
+    expect(connectQuickMatchMock).toHaveBeenCalledTimes(2);
+    expect(clients).toHaveLength(2);
+    act(() => lastOptions.onStatus?.("connected"));
+    expect(clients[1]!.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "queue",
+        action: "join",
+        deck: { kind: "starter", id: "annie" },
+      }),
+    );
+  });
+
+  it("shows a clear error and retry when the server is unreachable", () => {
+    mounted = renderHub();
+    mounted.click("quick-match");
+    act(() => lastOptions.onStatus?.("closed"));
+    expect(mounted.byTestId("queue-error")?.textContent).toContain(
+      "Could not reach the game server",
+    );
+    expect(mounted.byTestId("queue-error")?.textContent).toContain(
+      "Check your connection and try again.",
+    );
+    expect(mounted.byTestId<HTMLButtonElement>("retry-match")).not.toBeNull();
+  });
+
+  it("pauses the queue on reconnect, then retries with Try again", () => {
+    mounted = renderHub();
+    mounted.click("quick-match");
+    act(() => lastOptions.onStatus?.("connected"));
+    act(() => lastOptions.onStatus?.("closed"));
+    expect(mounted.byTestId("reconnect-banner")?.textContent).toContain(
+      "Connection lost. Reconnecting… Your search is paused.",
+    );
+    expect(mounted.byTestId("queue-status")?.getAttribute("role")).toBeNull();
+    expect(mounted.byTestId("queue-timer")?.getAttribute("aria-label")).toBe(
+      "Elapsed 0:00, paused",
+    );
+    expect(mounted.container.textContent).toContain("Paused while we reconnect.");
+    mounted.click("queue-retry");
+    expect(connectQuickMatchMock).toHaveBeenCalledTimes(2);
+    expect(mounted.byTestId("reconnect-banner")).toBeNull();
+    expect(mounted.byTestId("queue-status")?.getAttribute("role")).toBe("status");
+  });
+
+  it("navigates to the room with a stored session when matched", () => {
+    mounted = renderHub();
+    mounted.click("quick-match");
+    act(() => lastOptions.onStatus?.("connected"));
+    act(() =>
+      lastOptions.onQueue?.({
+        type: "queue",
+        v: PROTOCOL_VERSION,
+        state: "matched",
+        roomCode: "ROOM2345",
+        seat: "p2",
+        token: "tok-1",
+      }),
+    );
+    expect(pushMock).toHaveBeenCalledWith("/online/room/ROOM2345");
+    const stored = window.localStorage.getItem("riftbound.online.session.ROOM2345");
+    expect(JSON.parse(stored!)).toEqual({ token: "tok-1", seat: "p2" });
+  });
+
+  it("sends ranked mode and auth token when a test auth token is present", () => {
+    (
+      window as unknown as { __RIFTBOUND_ONLINE_AUTH_TOKEN__?: string }
+    ).__RIFTBOUND_ONLINE_AUTH_TOKEN__ = "tok-ranked";
+    try {
+      mounted = renderHub(OPTIONS, { modeParam: "ranked" });
+      expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-checked")).toBe("true");
+      expect(mounted.byTestId("account-chip")?.getAttribute("data-account")).toBe("signed-in");
+      mounted.click("quick-match");
+      act(() => lastOptions.onStatus?.("connected"));
+      expect(clients[0]!.send).toHaveBeenCalledWith({
+        type: "queue",
+        v: PROTOCOL_VERSION,
+        action: "join",
+        mode: "ranked",
+        deck: { kind: "starter", id: "annie" },
+        authToken: "tok-ranked",
+      });
+      act(() =>
+        lastOptions.onQueue?.({
+          type: "queue",
+          v: PROTOCOL_VERSION,
+          state: "waiting",
+          mode: "ranked",
+          position: 1,
+          rating: {
+            season: "2026-12",
+            rating: 1200,
+            peakRating: 1200,
+            games: 0,
+            wins: 0,
+            losses: 0,
+          },
+        }),
+      );
+      expect(mounted.container.textContent).toContain("Near Rating 1200");
+      expect(mounted.byTestId("queue-timer")).not.toBeNull();
+    } finally {
+      delete (window as unknown as { __RIFTBOUND_ONLINE_AUTH_TOKEN__?: string })
+        .__RIFTBOUND_ONLINE_AUTH_TOKEN__;
+    }
+  });
+
+  it("opens the private view, creates a room and validates inline join and watch codes", () => {
+    mounted = renderHub();
+    mounted.click("open-private");
+    expect(mounted.container.querySelector("h1")?.textContent).toBe("Private room");
+    const createName = mounted.byTestId<HTMLInputElement>("online-create-name")!;
+    act(() => setValue(createName, "Ana"));
+    act(() => {
+      mounted!.byTestId("online-create")!.click();
+    });
+    expect(connectOnlineMock).toHaveBeenCalledTimes(1);
+    const options = connectOnlineMock.mock.calls[0]![0] as {
+      hello: () => unknown;
+      handlers: { onMessage: (message: unknown) => void };
+    };
+    expect(options.hello()).toEqual({
+      type: "hello",
+      v: PROTOCOL_VERSION,
+      action: "create",
+      name: "Ana",
+    });
+    act(() =>
+      options.handlers.onMessage({
+        type: "welcome",
+        v: PROTOCOL_VERSION,
+        roomCode: "ROOM2345",
+        seat: "p1",
+        token: "tok-1",
+        room: {},
+      }),
+    );
+    expect(pushMock).toHaveBeenCalledWith("/online/room/ROOM2345");
+
+    mounted.click("online-join");
+    expect(mounted.byTestId("join-error")?.textContent).toBe(
+      "Enter a room code (4–16 uppercase letters and digits).",
+    );
+    expect(mounted.byTestId("online-join-code")?.getAttribute("aria-invalid")).toBe("true");
+    const joinCode = mounted.byTestId<HTMLInputElement>("online-join-code")!;
+    act(() => setValue(joinCode, "room2345"));
+    act(() => {
+      mounted!.byTestId("online-join")!.click();
+    });
+    expect(pushMock).toHaveBeenCalledWith("/online/room/ROOM2345");
+
+    mounted.click("back-home");
+    mounted.click("join-room-inline");
+    expect(mounted.byTestId("join-error-inline")?.textContent).toContain("Enter a room code");
+    const inlineCode = mounted.byTestId<HTMLInputElement>("join-code-inline")!;
+    act(() => setValue(inlineCode, "ROOM2345"));
+    act(() => {
+      mounted!.byTestId("join-room-inline")!.click();
+    });
+    expect(pushMock).toHaveBeenCalledWith("/online/room/ROOM2345");
+
+    mounted.click("watch-room");
+    expect(mounted.byTestId("watch-entry-error")?.textContent).toContain("Enter a room code");
+    const watchCode = mounted.byTestId<HTMLInputElement>("watch-room-code-input")!;
+    act(() => setValue(watchCode, "ROOM2345"));
+    act(() => {
+      mounted!.byTestId("watch-room")!.click();
+    });
+    expect(pushMock).toHaveBeenCalledWith("/online/watch/ROOM2345");
   });
 });

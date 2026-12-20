@@ -7,7 +7,12 @@
  */
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -181,6 +186,7 @@ test("two contexts play a spell on the chain, wait on decisions and pass Focus i
 
   // A creates a room with fixed seed 7; B joins with the code and a name.
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await pageA.getByTestId("online-create").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
@@ -188,6 +194,7 @@ test("two contexts play a spell on the chain, wait on decisions and pass Focus i
   await expect(pageA.getByTestId("online-lobby")).toBeVisible();
 
   await pageB.goto("/online");
+  await openPrivateRoom(pageB);
   await pageB.getByTestId("online-join-name").fill("Bia");
   await pageB.getByTestId("online-join-code").fill(code);
   await pageB.getByTestId("online-join").click();
@@ -195,9 +202,9 @@ test("two contexts play a spell on the chain, wait on decisions and pass Focus i
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 
   // Fixed decks: Annie (p1) × Garen (p2).
-  await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
+  await selectLobbyDeck(pageA, "starter:annie");
   await expect(pageA.getByTestId("online-seat-p1")).toContainText("Annie – Dark Child");
-  await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+  await selectLobbyDeck(pageB, "starter:garen");
   await expect(pageB.getByTestId("online-seat-p2")).toContainText("Garen – Might of Demacia");
   await pageA.getByTestId("online-ready").click();
   await expect(pageB.getByTestId("online-lobby-status")).toContainText("Ana is ready");

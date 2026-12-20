@@ -788,10 +788,18 @@ export async function runFlowMatch(
 
   const selectDeck = async (page: Page, value: string | undefined): Promise<void> => {
     if (value === undefined || value === "") return;
-    const select = page.getByTestId("online-deck-select");
-    if (!(await visible(select))) return;
-    if ((await select.locator(`option[value="${value}"]`).count()) === 0) return;
-    await select.selectOption(value);
+    const change = page.getByTestId("deck-change");
+    if (!(await visible(change))) return;
+    await change.click();
+    const slug = value.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    const option = page.getByTestId(`deck-option-${slug}`);
+    if (!(await visible(option))) {
+      const cancel = page.getByTestId("deck-cancel");
+      if (await visible(cancel)) await cancel.click();
+      return;
+    }
+    await option.click();
+    await page.getByTestId("deck-use").click();
   };
 
   const openSpectator = async (code: string): Promise<PlayerSession> => {
@@ -957,7 +965,7 @@ export async function runFlowMatch(
       );
       await p1.page.getByTestId("quick-match").click();
       await waitVisible(
-        p1.page.getByTestId("quick-match-waiting").or(p1.page.getByTestId("match-table")),
+        p1.page.getByTestId("queue-status").or(p1.page.getByTestId("match-table")),
         options.stallTimeoutMs,
         "lobby-stalled",
         "Quick match did not start waiting on p1",
@@ -996,6 +1004,14 @@ export async function runFlowMatch(
       );
     } else {
       await p1.page.goto(`/online?seed=${options.seed}`);
+      await waitVisible(
+        p1.page.getByTestId("open-private"),
+        options.stallTimeoutMs,
+        "lobby-stalled",
+        "Create room entry never appeared on p1",
+        "p1",
+      );
+      await p1.page.getByTestId("open-private").click();
       await waitVisible(
         p1.page.getByTestId("online-create-name"),
         options.stallTimeoutMs,

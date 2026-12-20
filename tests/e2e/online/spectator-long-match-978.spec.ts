@@ -17,7 +17,12 @@ import {
   type FlowButton,
   type FlowCandidate,
 } from "../../../scripts/online-flow/core";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 const SEED = 7;
 /** The old limit was 64 KiB (65_536); cross it with room for both snapshots. */
@@ -350,14 +355,15 @@ test("spectator joins a long match with a >64 KiB welcome and sees the board plu
   let contextC: BrowserContext | null = null;
   try {
     await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-    await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
+    await selectLobbyDeck(pageA, "starter:annie");
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-    await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+    await selectLobbyDeck(pageB, "starter:garen");
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();

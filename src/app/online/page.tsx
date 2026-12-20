@@ -20,6 +20,6 @@ export default async function OnlinePage({
   const notice = typeof params.notice === "string" ? params.notice : undefined;
   const mode = typeof params.mode === "string" ? params.mode : undefined;
   const { decks } = await loadDeckCatalog();
-  const options = onlineDeckOptions(decks, { legalOnly: true });
+  const options = onlineDeckOptions(decks);
   return <OnlineHub seedParam={seed} noticeParam={notice} decks={options} modeParam={mode} />;
 }

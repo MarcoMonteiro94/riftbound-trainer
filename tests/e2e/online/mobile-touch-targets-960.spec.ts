@@ -7,7 +7,12 @@
  */
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -191,16 +196,17 @@ test("online mobile and spectator touch targets are at least 44x44 on turn 1 and
     const pageC = await contextC.newPage();
 
     await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").tap();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await expect(pageA.getByTestId("online-lobby")).toBeVisible();
-    await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
+    await selectLobbyDeck(pageA, "starter:annie");
 
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-    await pageB.getByTestId("online-deck-select").selectOption("starter:annie");
+    await selectLobbyDeck(pageB, "starter:annie");
 
     await pageC.goto(`/online/watch/${code}`);
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();

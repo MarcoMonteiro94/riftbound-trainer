@@ -7,7 +7,12 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { openSetup } from "../helpers";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -171,14 +176,15 @@ test("#990 online: slider scales the Might badge for each seat, persists on relo
 
   try {
     await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-    await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
+    await selectLobbyDeck(pageA, "starter:annie");
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-    await pageB.getByTestId("online-deck-select").selectOption("starter:annie");
+    await selectLobbyDeck(pageB, "starter:annie");
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();

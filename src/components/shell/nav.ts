@@ -34,6 +34,15 @@ export function isActivePath(pathname: string, href: string): boolean {
 }
 
 /**
+ * Sidebar/tab active state: `/online` belongs to Play so the hub highlights
+ * where the player is, while the topbar breadcrumb still says Online.
+ */
+export function isNavActive(pathname: string, href: string): boolean {
+  if (isActivePath(pathname, href)) return true;
+  return href === "/play" && isActivePath(pathname, "/online");
+}
+
+/**
  * Routes that own the viewport: the match table (focus mode, also the guided
  * tutorial), the online room/spectator board and the full-bleed login screen
  * do not render the workspace shell.

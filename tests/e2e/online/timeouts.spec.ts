@@ -8,7 +8,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
 
 const ACTION_TIMEOUT_MS = 2_000;
 let fixture: OnlineFixture;
@@ -144,6 +144,7 @@ test("one context stops acting and the other sees seq/log advance by the action 
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
   await pageA.getByTestId("online-create-name").fill("Ana");
   await pageA.getByTestId("online-create").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);

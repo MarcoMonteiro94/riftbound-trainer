@@ -32,6 +32,8 @@ export interface PlayDeckView {
   readonly unscriptedCount: number;
   /** A Draft (not legal) deck is listed but cannot be equipped or played. */
   readonly isLegal: boolean;
+  /** English validation messages for an illegal deck (empty when legal). */
+  readonly issues?: readonly string[];
   /** Main Deck copies without full rules support (#271). Saved decks only. */
   readonly unsupportedCount: number;
   /** Saved decks only: last update, epoch ms. */
@@ -48,6 +50,7 @@ export interface SavedPlayDeckInput {
   readonly list: DeckList;
   readonly unscriptedCount: number;
   readonly isLegal?: boolean;
+  readonly issues?: readonly string[];
   readonly unsupportedCount?: number;
   readonly updatedAt?: number;
 }
@@ -78,6 +81,7 @@ export function playStarterDecks(): readonly PlayDeckView[] {
     battlefieldCount: deck.battlefields.length,
     unscriptedCount: 0,
     isLegal: true,
+    issues: [],
     unsupportedCount: 0,
   }));
 }
@@ -95,6 +99,7 @@ export function savedPlayDeck(input: SavedPlayDeckInput): PlayDeckView {
     battlefieldCount: input.list.battlefields.length,
     unscriptedCount: input.unscriptedCount,
     isLegal: input.isLegal ?? true,
+    issues: input.issues ?? [],
     unsupportedCount: input.unsupportedCount ?? 0,
     ...(input.updatedAt === undefined ? {} : { updatedAt: input.updatedAt }),
     editHref: `/decks/${input.id}`,
@@ -114,11 +119,13 @@ export function savedDeckViews(
     const unsupportedCount = unsupportedCardCount(list, catalog, "main");
     let unscriptedCount = 0;
     let isLegal = deck.isLegal;
+    let issues: readonly string[] = [];
     try {
       unscriptedCount = deckListToConfig(list, catalog).unscriptedCount;
     } catch (error) {
       if (!(error instanceof DeckLegalityError)) throw error;
       isLegal = false;
+      issues = error.issues.map((issue) => issue.message);
     }
     return savedPlayDeck({
       id,
@@ -128,6 +135,7 @@ export function savedDeckViews(
       list,
       unscriptedCount,
       isLegal,
+      issues,
       unsupportedCount,
       updatedAt: updatedAt.getTime(),
     });

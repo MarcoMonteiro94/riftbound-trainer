@@ -7,13 +7,19 @@
  */
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import type { RoomView, SeatView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import { CopyInviteButton } from "./copy-invite-button";
 import { LobbySeat } from "./lobby-seat";
-import { deckOptionKey, defaultDeckOptionKey, type OnlineDeckOption } from "./online-decks";
+import { DeckArt, DeckBadge, OnlineDeckPicker } from "./online-deck-picker";
+import {
+  deckMeta,
+  deckOptionKey,
+  defaultDeckOptionKey,
+  type OnlineDeckOption,
+} from "./online-decks";
 import styles from "./online.module.css";
 
 export {
@@ -83,6 +89,8 @@ export function OnlineLobby({
   const opponentReady = them?.ready === true;
   const opponentName = them?.name ?? "Opponent";
   const selected = decks.find((option) => deckOptionKey(option) === selectedDeck);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [draftKey, setDraftKey] = useState<string | undefined>(undefined);
   const selectedLabel =
     selected === undefined
       ? (self?.deck?.name ?? DEFAULT_STARTERS[seat])
@@ -180,28 +188,50 @@ export function OnlineLobby({
           Ready up
         </h2>
         {decks.length > 0 ? (
-          <label className={styles.field}>
-            <span className={styles.label}>Your deck</span>
-            <select
-              className={`${styles.input} ${styles.select}`}
-              data-testid="online-deck-select"
-              value={selectedDeck ?? defaultDeckOptionKey(seat)}
+          <div className={styles.deckRow} data-testid="lobby-deck-summary">
+            {selected === undefined ? null : (
+              <>
+                <DeckArt option={selected} size="row" />
+                <span className={styles.deckInfo}>
+                  <span className={styles.eyebrow}>Your deck</span>
+                  <span className={styles.deckName} data-testid="selected-deck-name">
+                    {selected.name}
+                  </span>
+                  <span className={styles.deckMeta}>{deckMeta(selected)}</span>
+                </span>
+                <DeckBadge legal={selected.isLegal} />
+              </>
+            )}
+            <button
+              type="button"
+              className={styles.secondary}
+              data-testid="deck-change"
+              aria-label="Change deck"
               disabled={selfReady || connection !== "connected"}
-              onChange={(event) => {
-                const option = decks.find(
-                  (candidate) => deckOptionKey(candidate) === event.target.value,
-                );
-                if (option !== undefined) onSelectDeck?.(option);
+              onClick={() => {
+                setDraftKey(selectedDeck ?? defaultDeckOptionKey(seat));
+                setPickerOpen(true);
               }}
             >
-              {decks.map((option) => (
-                <option key={deckOptionKey(option)} value={deckOptionKey(option)}>
-                  {option.name}
-                  {option.isLegal ? "" : " (invalid)"}
-                </option>
-              ))}
-            </select>
-          </label>
+              Change
+            </button>
+          </div>
+        ) : null}
+        {pickerOpen ? (
+          <OnlineDeckPicker
+            decks={decks}
+            selectedKey={draftKey ?? selectedDeck ?? defaultDeckOptionKey(seat)}
+            onSelect={setDraftKey}
+            onUse={(option) => {
+              onSelectDeck?.(option);
+              setPickerOpen(false);
+              setDraftKey(undefined);
+            }}
+            onCancel={() => {
+              setPickerOpen(false);
+              setDraftKey(undefined);
+            }}
+          />
         ) : null}
         <p className={styles.cardText} data-testid="online-lobby-deck-label">
           Your deck: <strong>{selectedLabel}</strong>
