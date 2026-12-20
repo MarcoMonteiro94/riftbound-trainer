@@ -122,7 +122,7 @@ async function measure(page: Page, anchor: string) {
         ],
         cards: [
           ...document.querySelectorAll(
-            `${TABLE} [data-area="you"] :is([data-card-id], details), button, a[href], summary`,
+            `${TABLE} [data-area="you"] :is([data-card-id], details), button, a[href]`,
           ),
         ]
           .filter(

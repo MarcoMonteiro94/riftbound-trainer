@@ -119,20 +119,25 @@ test("hover and keyboard focus name the zone and its count", async ({ page }, te
   await expect(rune.getByRole("tooltip")).toHaveText("Rune Deck · 9 cards");
 });
 
-test("clicking the Trash opens its cards", async ({ page }) => {
+test("clicking the Trash opens its cards as a dialog at the top of the page", async ({ page }) => {
   await page.goto(SCENARIO);
-  const trash = page.locator(`${TABLE} details[data-area="trash"]`);
-  await expect(trash).not.toHaveAttribute("open");
-  await pile(page, "You", "Trash").click();
-  await expect(trash).toHaveAttribute("open");
-  await expect(trash.locator("p", { hasText: "Trash · 1 card" })).toBeVisible();
-  await expect(trash.getByRole("img")).toHaveCount(1);
-  const list = await rect(page, `${TABLE} details[data-area="trash"] [class*="list"]`);
+  const trigger = pile(page, "You", "Trash");
+  await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+  await trigger.click();
+  const dialog = page.getByTestId("pile-viewer");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("role", "dialog");
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(dialog.getByRole("heading", { name: "Trash · 1 card" })).toBeVisible();
+  await expect(dialog.getByRole("img")).toHaveCount(1);
+  const box = await dialog.boundingBox();
   const viewport = page.viewportSize()!;
-  expect(list.left).toBeGreaterThanOrEqual(0);
-  expect(list.top).toBeGreaterThanOrEqual(0);
-  expect(list.right).toBeLessThanOrEqual(viewport.width);
-  expect(list.bottom).toBeLessThanOrEqual(viewport.height);
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+  await dialog.getByRole("button", { name: "Close Trash" }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("piles fit every reference viewport without scroll or overlap", async ({ page }, testInfo) => {

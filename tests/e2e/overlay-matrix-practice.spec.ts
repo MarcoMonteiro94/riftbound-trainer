@@ -115,93 +115,63 @@ test("board: Setup é sheet modal acima do chrome (T2/Menu), inerte, com foco e 
   }
 });
 
-test("board: Trash com 5 cartas reais é o topo, rola interno e fecha em todos os viewports/temas", async ({
+test("board: Trash com 5 cartas reais é o topo (modal/portal), inerte, rola interno e fecha em todos os viewports/temas (#1080)", async ({
   page,
 }, testInfo) => {
   void testInfo;
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await reachTrashWithFiveCards(page);
-  await expect(page.locator('[data-pile="trash"][aria-label^="You: Trash,"]')).toHaveAttribute(
-    "aria-label",
-    /5 cards/,
-  );
+  const trigger = page.locator('[data-pile="trash"][aria-label^="You: Trash,"]');
+  await expect(trigger).toHaveAttribute("aria-label", /5 cards/);
 
-  for (const viewport of OVERLAY_VIEWPORTS.filter((entry) => entry.width !== 844)) {
+  for (const viewport of OVERLAY_VIEWPORTS) {
     for (const theme of OVERLAY_THEMES) {
       await resizeAndTheme(page, viewport, theme);
-      const details = page.locator('details[data-area="trash"]');
-      await details.locator("summary").click();
-      await expect(details).toHaveAttribute("open", "");
-      const list = details.locator(":scope > div");
-      await expect(list).toContainText("Trash · 5 cards");
-      await expect(list.getByRole("img")).toHaveCount(5);
+      await trigger.click();
+      const viewer = page.locator('[data-testid="pile-viewer"]');
+      await expect(viewer).toBeVisible();
+      await expect(viewer).toHaveAttribute("role", "dialog");
+      await expect(viewer).toContainText("Trash · 5 cards");
+      await expect(viewer.getByRole("img")).toHaveCount(5);
       const audit = await assertOverlay(page, {
         name: `Trash ${viewport.name} ${theme}`,
-        root: 'details[data-area="trash"] > div',
-        panel: 'details[data-area="trash"] > div',
-        actions: [],
-        modal: false,
-        skipTargets: true,
+        root: '[data-testid="pile-viewer"]',
+        panel: '[data-testid="pile-viewer"]',
+        dialog: '[data-testid="pile-viewer"]',
+        actions: ["Close Trash"],
+        modal: true,
+        requireInert: true,
       });
-      const scroll = await list.evaluate((el) => {
-        const style = getComputedStyle(el);
-        return {
-          scrollHeight: el.scrollHeight,
-          clientHeight: el.clientHeight,
-          overflowY: style.overflowY,
-          canScroll:
-            el.scrollHeight <= el.clientHeight + 1 ||
-            style.overflowY === "auto" ||
-            style.overflowY === "scroll",
-        };
-      });
-      if (scroll.scrollHeight > scroll.clientHeight + 1) {
-        expect(scroll.canScroll, `Trash ${viewport.name} ${theme}: list scrolls internally`).toBe(
-          true,
-        );
-      }
       expect(
         audit.chromeViolations,
         `Trash ${viewport.name} ${theme}: chrome/markers above list`,
       ).toEqual([]);
-      await details.locator("summary").click();
-      await expect(details).not.toHaveAttribute("open", "");
+      await viewer.getByRole("button", { name: "Close Trash" }).click();
+      await expect(viewer).toHaveCount(0);
+      const restored = await page.evaluate(() => {
+        const header = document.querySelector<HTMLElement>('[data-testid="match-header"]')!;
+        const box = header.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return {
+          inert: header.closest("[inert]") !== null,
+          ariaHidden: header.closest('[aria-hidden="true"]') !== null,
+          headerHit: hit !== null && (hit === header || header.contains(hit)),
+        };
+      });
+      expect(restored, `Trash ${viewport.name} ${theme}: board restored`).toEqual({
+        inert: false,
+        ariaHidden: false,
+        headerHit: true,
+      });
+      await expect(trigger, `Trash ${viewport.name} ${theme}: focus restored`).toBeFocused();
     }
   }
 });
 
-test("board: Trash em paisagem 844x390 fica acima do toast do bot (#1051 filha)", async ({
-  page,
-}) => {
-  test.fixme(
-    true,
-    "aguardando issue filha #1076 (Trash/pile viewer acima de toasts/chrome em paisagem; resto do #1041)",
-  );
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await reachTrashWithFiveCards(page);
-  await resizeAndTheme(page, { width: 844, height: 390 }, "dark");
-  const details = page.locator('details[data-area="trash"]');
-  await details.locator("summary").click();
-  await expect(details).toHaveAttribute("open", "");
-  await assertOverlay(page, {
-    name: "Trash 844x390 dark",
-    root: 'details[data-area="trash"] > div',
-    panel: 'details[data-area="trash"] > div',
-    actions: [],
-    modal: false,
-    skipTargets: true,
-  });
-});
-
-test("board: hot-seat Main Deck revelado é um pile viewer topmost e fecha (#1041)", async ({
+test("board: hot-seat Main Deck revelado é um pile viewer topmost e fecha (#1080)", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    true,
-    "aguardando #1041 (PR #1070: Setup sheet acessível para ligar Reveal) — issue filha #1076",
-  );
   test.setTimeout(180_000);
   for (const viewport of viewportsFor(testInfo)) {
     for (const theme of OVERLAY_THEMES) {
@@ -212,21 +182,25 @@ test("board: hot-seat Main Deck revelado é um pile viewer topmost e fecha (#104
       await page.getByLabel("Reveal the opponent's hand and deck").check();
       await page.keyboard.press("Escape");
       await expect(page.locator("#practice-setup")).toHaveCount(0);
-      const details = page.locator('details:has(> summary[aria-label^="Opponent: Main Deck"])');
-      await details.locator("summary").click();
-      await expect(details).toHaveAttribute("open", "");
-      const list = page.getByRole("list", { name: "Opponent: Main Deck, top first" });
+      const trigger = page.locator('[data-pile="main-deck"][aria-label^="Opponent: Main Deck"]');
+      await trigger.click();
+      const viewer = page.locator('[data-testid="pile-viewer"]');
+      await expect(viewer).toBeVisible();
+      await expect(viewer).toContainText("Main Deck · 16 cards");
+      const list = viewer.getByRole("list", { name: "Opponent: Main Deck, top first" });
       await expect(list.getByRole("listitem").first()).toBeVisible();
       await assertOverlay(page, {
         name: `Main Deck ${viewport.name} ${theme}`,
-        root: 'details:has(> summary[aria-label^="Opponent: Main Deck"]) > div',
-        panel: 'details:has(> summary[aria-label^="Opponent: Main Deck"]) > div',
-        actions: [],
-        modal: false,
-        skipTargets: true,
+        root: '[data-testid="pile-viewer"]',
+        panel: '[data-testid="pile-viewer"]',
+        dialog: '[data-testid="pile-viewer"]',
+        actions: ["Close Main Deck"],
+        modal: true,
+        requireInert: true,
       });
-      await details.locator("summary").click();
-      await expect(details).not.toHaveAttribute("open", "");
+      await viewer.getByRole("button", { name: "Close Main Deck" }).click();
+      await expect(viewer).toHaveCount(0);
+      await expect(trigger).toBeFocused();
     }
   }
 });

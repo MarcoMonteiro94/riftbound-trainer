@@ -68,10 +68,14 @@ test("reveal off shows p2's hand face down; on, it shows the names", async ({ pa
   const shown = await names(page, hand);
   expect(shown).toHaveLength(hidden.length);
   for (const name of shown) expect(name).toMatch(/^b-/);
-  await page.locator('summary[aria-label^="Opponent: Main Deck"]').click();
+  await page.locator('[data-pile="main-deck"][aria-label^="Opponent: Main Deck"]').click();
+  const deckViewer = page.getByTestId("pile-viewer");
+  await expect(deckViewer).toBeVisible();
   await expect(
-    page.getByRole("list", { name: "Opponent: Main Deck, top first" }).getByRole("listitem"),
+    deckViewer.getByRole("list", { name: "Opponent: Main Deck, top first" }).getByRole("listitem"),
   ).not.toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(deckViewer).toHaveCount(0);
   await openSetup(page);
   await reveal(page).uncheck();
   await closeSetup(page);

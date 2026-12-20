@@ -307,6 +307,16 @@ describe("OnlineHub Match Finder (Option A)", () => {
     expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Ranked match");
   });
 
+  it("shows a discreet leaderboard link only while Ranked is selected", () => {
+    mounted = renderHub();
+    expect(mounted.byTestId("leaderboard-link")).toBeNull();
+    mounted.click("mode-ranked");
+    const link = mounted.byTestId<HTMLAnchorElement>("leaderboard-link");
+    expect(link?.getAttribute("href")).toBe("/leaderboard");
+    expect(link?.textContent).toContain("View leaderboard");
+    mounted.click("mode-casual");
+    expect(mounted.byTestId("leaderboard-link")).toBeNull();
+  });
   it("never shows an invented rating for a signed-in account and lets Ranked use the server", () => {
     mounted = renderHub(OPTIONS, { account: { kind: "signed-in", name: "Marco" } });
     expect(mounted.byTestId("account-chip")?.textContent).toContain("Marco");
