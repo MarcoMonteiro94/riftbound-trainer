@@ -6,6 +6,13 @@ const PIXEL = Buffer.from(
   "base64",
 );
 
+test.beforeEach(async ({ page }) => {
+  // The production E2E build keeps the service worker off unless the offline spec opts in.
+  await page.addInitScript(() => {
+    (window as Window & { __RIFTBOUND_E2E_SW__?: boolean }).__RIFTBOUND_E2E_SW__ = true;
+  });
+});
+
 const horizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 

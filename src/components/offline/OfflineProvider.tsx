@@ -92,6 +92,14 @@ export function OfflineProvider({ children }: { readonly children: ReactNode }) 
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
+    // E2E sets NEXT_PUBLIC_E2E=1 on the production build for dev hooks: keep the
+    // service worker off there except for the offline spec's explicit opt-in.
+    if (
+      process.env.NEXT_PUBLIC_E2E === "1" &&
+      (window as Window & { __RIFTBOUND_E2E_SW__?: unknown }).__RIFTBOUND_E2E_SW__ !== true
+    ) {
+      return;
+    }
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     let disposed = false;
 

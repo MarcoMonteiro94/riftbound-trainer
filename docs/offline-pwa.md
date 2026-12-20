@@ -16,7 +16,9 @@ standalone`, `start_url: /play`, `scope: /`, cores dos tokens (`#0f171c`), ícon
   no bloco Offline do hub `/play` e mostra **Installed as an app.** quando roda em standalone.
 - O service worker só é registrado em produção (`NODE_ENV === "production"`), em
   `src/components/offline/OfflineProvider.tsx`; dev e os testes que não usam o fluxo offline não
-  têm SW ativo.
+  têm SW ativo. No build de E2E (`NEXT_PUBLIC_E2E=1`) o registro exige o opt-in explícito
+  `window.__RIFTBOUND_E2E_SW__ = true` que `tests/e2e/offline.spec.ts` define; assim os outros
+  E2Es (online, real-play, property) não pagam o precache nem mudam de cache.
 
 ## Service worker (`public/sw.js`)
 
