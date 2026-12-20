@@ -154,8 +154,8 @@ function validateFlyToml(content: string): string[] {
   const vm = values.vm ?? arrays.vm?.[0] ?? {};
   const checks = arrays["http_service.checks"] ?? [];
 
-  if (!root.app?.trim()) issues.push("fly.toml: app is required");
-  if (root.primary_region !== "gru") issues.push("fly.toml: primary_region must be gru");
+  if (root.app !== "riftbound-ws") issues.push("fly.toml: app must be riftbound-ws");
+  if (root.primary_region !== "iad") issues.push("fly.toml: primary_region must be iad");
   if (build.dockerfile !== "Dockerfile.online")
     issues.push("fly.toml: [build] dockerfile must be Dockerfile.online");
   if (service.internal_port !== "3011")

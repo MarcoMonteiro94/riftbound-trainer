@@ -16,7 +16,7 @@ Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
 | Peça                | Onde                                                                   | Papel                                                                                                         |
 | ------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | App web             | Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`)                            | Next em runtime serverless; domínio custom `https://riftbound.prizecard.app`; build padrão (sem standalone).  |
-| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `gru`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.    |
+| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `iad`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.    |
 | Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pela session pooler 5432 (6543 não).   |
 | Cliente Postgres    | `src/lib/db/connection.ts`, `src/lib/db/index.ts`, `drizzle.config.ts` | Detecta pooler/SSL, `prepare:false`, pool 1 no serverless; migrations usam `DIRECT_DATABASE_URL`.             |
 | Proxy/allowlist     | `src/server/online/config.ts`, `security.ts`, `server.ts`              | Origin allowlist e IP real por `X-Forwarded-For` (Caddy) ou `Fly-Client-IP` (Fly, `ONLINE_CLIENT_IP_HEADER`). |
@@ -148,20 +148,22 @@ Supabase sem `sslmode` explícito; dev local/túnel seguem sem TLS, como antes.
 ## 3. Fly.io (apenas o servidor online WS)
 
 Pré-requisito: `flyctl` instalado e login do Marco (item 660). O `app` em
-`fly.toml` é `riftbound-online`; se o nome estiver em uso, ajuste `app` e use o
-mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
+`fly.toml` é `riftbound-ws` (app real já em uso) e a região é `iad` (deploy real
+em `iad`; `gru` está deprecated no Fly e recusa novas máquinas). Se precisar
+recriar, ajuste `app` e use o mesmo nome nos comandos abaixo. Não há volume: o
+estado vive no Supabase.
 
 1. Crie o app (sem deploy ainda) ou use `fly launch --no-deploy --copy-config`
    a partir do repo; não crie volume nem banco na Fly:
 
    ```sh
-   fly apps create riftbound-online --org <org>
+   fly apps create riftbound-ws --org <org>
    ```
 
 2. Grave o segredo do Postgres (nunca no git/`fly.toml`):
 
    ```sh
-   fly secrets set --app riftbound-online \
+   fly secrets set --app riftbound-ws \
      DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require'
    ```
 
@@ -179,15 +181,15 @@ mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
 
    ```sh
    pnpm deploy:validate
-   fly deploy --config fly.toml --ha=false --app riftbound-online
-   fly scale count 1 --app riftbound-online
-   fly status --app riftbound-online
-   fly checks list --app riftbound-online
+   fly deploy --config fly.toml --ha=false --app riftbound-ws
+   fly scale count 1 --app riftbound-ws
+   fly status --app riftbound-ws
+   fly checks list --app riftbound-ws
    ```
 
    O `Dockerfile.online` empacota `src/server/online/main.ts` com esbuild num
    bundle non-root; o healthcheck usa `ONLINE_PORT`. O `fly.toml` fixa
-   `shared-cpu-1x`/512 MB em `gru`, `internal_port = 3011`, `force_https = true`,
+   `shared-cpu-1x`/512 MB em `iad` (deploy real em `iad`; `gru` está deprecated e recusa novas máquinas), `internal_port = 3011`, `force_https = true`,
    `min_machines_running = 1` e `auto_stop_machines = "off"` para WebSockets e
    timers continuarem vivos. O check HTTP da Fly bate em `/health`; `/readyz`
    é o readiness com `select 1` no banco.
@@ -195,18 +197,18 @@ mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
 4. Valide o servidor pelo hostname da Fly:
 
    ```sh
-   curl -fsS https://riftbound-online.fly.dev/health
-   curl -fsS https://riftbound-online.fly.dev/readyz
+   curl -fsS https://riftbound-ws.fly.dev/health
+   curl -fsS https://riftbound-ws.fly.dev/readyz
    ```
 
 5. Adicione o certificado do domínio WS e o DNS (`ws` apontando para o app):
 
    ```sh
-   fly certs add ws.riftbound.prizecard.app --app riftbound-online
-   fly certs show ws.riftbound.prizecard.app --app riftbound-online
+   fly certs add ws.riftbound.prizecard.app --app riftbound-ws
+   fly certs show ws.riftbound.prizecard.app --app riftbound-ws
    ```
 
-   No provedor de DNS de `prizecard.app`, crie `CNAME ws -> riftbound-online.fly.dev`
+   No provedor de DNS de `prizecard.app`, crie `CNAME ws -> riftbound-ws.fly.dev`
    (ou o alvo que o `fly certs show` indicar). Espere a emissão do TLS e
    valide:
 
@@ -247,7 +249,7 @@ mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
 
 ## 5. Observabilidade, logs e troubleshooting
 
-- **Fly:** `fly logs --app riftbound-online` (linhas JSON estruturadas; campos
+- **Fly:** `fly logs --app riftbound-ws` (linhas JSON estruturadas; campos
   sensíveis são redigidos e stacks não aparecem), `fly status`, `fly checks list`,
   `fly metrics`/dashboard. Eventos úteis: `online_server_started` (host, port,
   store, `clientIpHeader`), `origin_rejected`, `connection_limit_rejected`,
@@ -296,8 +298,8 @@ Troubleshooting:
 - **Vercel:** **Deployments → Promote/Instant Rollback** para o deployment
   anterior, ou `git revert` do commit na `main` e push. Mudanças de env exigem
   novo deploy; confira `/` e `/api/cards` depois.
-- **Fly:** `fly releases --app riftbound-online` mostra o histórico;
-  `fly releases rollback <versão> --app riftbound-online` (ou `git revert` +
+- **Fly:** `fly releases --app riftbound-ws` mostra o histórico;
+  `fly releases rollback <versão> --app riftbound-ws` (ou `git revert` +
   `fly deploy --ha=false`) volta a imagem anterior. As salas em andamento podem
   reconectar quando o servidor subir (grace de reconexão).
 - **Banco:** migrations do Drizzle são para frente; se um deploy novo aplicar
@@ -334,7 +336,7 @@ Troubleshooting:
   `DATABASE_URL`/`DIRECT_DATABASE_URL` nos secrets e manter a senha fora do git.
 - Cadastrar as envs na Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`), adicionar o
   domínio `riftbound.prizecard.app` e redeployar.
-- `fly auth login`, criar o app `riftbound-online`, gravar o secret
+- `fly auth login`, criar o app `riftbound-ws`, gravar o secret
   `DATABASE_URL`, fazer o deploy, emitir o certificado de
   `ws.riftbound.prizecard.app` e criar o CNAME `ws`.
 - Rodar o smoke `pnpm online:flow` contra produção e guardar o relatório; os

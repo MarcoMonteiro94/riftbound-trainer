@@ -10,9 +10,9 @@ describe("Fly.io deploy target (issue #1001)", () => {
   const flyToml = read("fly.toml");
   const parsed = parseTomlSubset(flyToml);
 
-  it("uses the hardened Dockerfile.online with one small machine in gru", () => {
-    expect(parsed.values[""]?.app).toBeTruthy();
-    expect(parsed.values[""]?.primary_region).toBe("gru");
+  it("uses the hardened Dockerfile.online with one small machine in iad", () => {
+    expect(parsed.values[""]?.app).toBe("riftbound-ws");
+    expect(parsed.values[""]?.primary_region).toBe("iad");
     expect(parsed.values.build?.dockerfile).toBe("Dockerfile.online");
     const vm = parsed.values.vm ?? parsed.arrays.vm?.[0];
     expect(vm?.size).toBe("shared-cpu-1x");
@@ -123,6 +123,9 @@ describe("environment and deploy docs contract (issue #1001)", () => {
     }
     expect(deploy.indexOf("Vercel")).toBeLessThan(deploy.indexOf("Docker Compose"));
     expect(deploy).not.toContain("aws-0-");
+    expect(deploy).toContain("riftbound-ws.fly.dev");
+    expect(deploy).not.toContain("riftbound-online");
+    expect(deploy).toContain("deploy real em `iad`");
   });
 });
 
