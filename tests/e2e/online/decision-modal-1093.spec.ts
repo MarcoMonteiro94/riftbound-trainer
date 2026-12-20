@@ -799,7 +799,7 @@ test("desktop/landscape: Annie rune decision fits the viewport with header fixed
       for (const theme of THEMES) {
         await pageA.setViewportSize({ width: viewport.width, height: viewport.height });
         await setTheme(pageA, theme);
-        await pageA.waitForTimeout(160);
+        await pageA.waitForTimeout(80);
         const metrics = await expectDecisionLayout(pageA, {
           label: `${viewport.name} ${theme} rune decision`,
           kind: "chooseObjects",
@@ -824,7 +824,7 @@ test("desktop/landscape: Annie rune decision fits the viewport with header fixed
 
     await pageA.setViewportSize({ width: 1600, height: 800 });
     await setTheme(pageA, "dark");
-    await pageA.waitForTimeout(120);
+    await pageA.waitForTimeout(60);
     const rune = pageA.getByRole("button", { name: /^Choose (Fury|Chaos) Rune/ }).first();
     await clickAtCentre(rune);
     await expect(pageA.getByTestId("decision").getByTestId("objects-counter")).toHaveText(
@@ -910,7 +910,7 @@ test("desktop/landscape: a five-trigger orderItems decision scrolls inside the m
       for (const theme of THEMES) {
         await pageA.setViewportSize({ width: viewport.width, height: viewport.height });
         await setTheme(pageA, theme);
-        await pageA.waitForTimeout(160);
+        await pageA.waitForTimeout(80);
         const metrics = await expectDecisionLayout(pageA, {
           label: `${viewport.name} ${theme} orderItems`,
           kind: "orderItems",
@@ -935,7 +935,7 @@ test("desktop/landscape: a five-trigger orderItems decision scrolls inside the m
 
     await pageA.setViewportSize({ width: 1600, height: 800 });
     await setTheme(pageA, "dark");
-    await pageA.waitForTimeout(120);
+    await pageA.waitForTimeout(60);
     const firstRow = rows.first();
     const before = await rows.allInnerTexts();
     await clickAtCentre(firstRow.getByRole("button", { name: / down$/ }));
