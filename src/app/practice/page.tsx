@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getOwnerId } from "@/lib/auth/server";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import { DeckLegalityError, deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
@@ -21,7 +22,7 @@ async function SavedDeckPractice() {
   let unavailable = false;
   try {
     const catalog = getCardCatalog();
-    for (const { id, name, list } of await listSavedDecks(getDb())) {
+    for (const { id, name, list } of await listSavedDecks(getDb(), await getOwnerId())) {
       try {
         const { config, defs, unscriptedCount } = deckListToConfig(list, catalog);
         savedDecks.push({ id, name, list: config, defs, unscriptedCount });

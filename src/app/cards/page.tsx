@@ -9,6 +9,7 @@ import {
   parseCatalogFilters,
   toCatalogIndex,
 } from "@/lib/sim/cards";
+import { getOwnerId } from "@/lib/auth/server";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import type { EditableDeck } from "./editable-decks";
@@ -25,7 +26,7 @@ async function loadEditableDecks(): Promise<{
   unavailable: boolean;
 }> {
   try {
-    const saved = await listSavedDecks(getDb());
+    const saved = await listSavedDecks(getDb(), await getOwnerId());
     return {
       decks: saved.map(({ id, name, list }) => ({ id, name, list })),
       unavailable: false,

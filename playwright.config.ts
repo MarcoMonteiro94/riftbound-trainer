@@ -28,6 +28,8 @@ const skip = [
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
 // workers instead of serializing (#882).
+const mockSupabasePort = 54399;
+const mockSupabaseUrl = `http://127.0.0.1:${mockSupabasePort}`;
 const ciWorkers = Number(process.env.E2E_WORKERS ?? 3) || 3;
 const onlineWorkers = 1;
 
@@ -94,12 +96,24 @@ export default defineConfig({
     ? undefined
     : [
         {
+          command: `pnpm exec tsx tests/e2e/support/mock-supabase.ts`,
+          url: `${mockSupabaseUrl}/health`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 30_000,
+          env: { MOCK_SUPABASE_PORT: String(mockSupabasePort) },
+        },
+        {
           command: `pnpm start --port ${port}`,
           url: baseURL,
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
           // Turns on the dev-only pages (/dev/table) the specs render, read per request.
-          env: { NEXT_PUBLIC_E2E: "1" },
+          // Runtime auth env points to the local mock GoTrue; the build needs no keys.
+          env: {
+            NEXT_PUBLIC_E2E: "1",
+            NEXT_PUBLIC_SUPABASE_URL: mockSupabaseUrl,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
+          },
         },
         {
           command: `pnpm start --port ${noDbPort}`,

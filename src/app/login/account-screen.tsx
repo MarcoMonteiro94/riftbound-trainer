@@ -1,0 +1,68 @@
+import { ArrowLeft, BadgeCheck, Crown, Mail, User } from "lucide-react";
+import Link from "next/link";
+import { SignOutButton } from "@/components/shell/SignOutButton";
+import styles from "./login.module.css";
+
+export interface AccountScreenProps {
+  readonly email: string | null;
+  readonly displayName: string | null;
+  readonly premium: boolean;
+}
+
+/** `/login` para quem já está logado: conta, badge Premium e Sign out. */
+export function AccountScreen({ email, displayName, premium }: AccountScreenProps) {
+  const name = displayName?.trim() || email?.split("@")[0] || "Player";
+  return (
+    <main className={styles.page} data-testid="account-screen">
+      <aside className={styles.art} aria-label="About the archive">
+        <div className={styles.artCopy}>
+          <span className={styles.overline}>Your archive</span>
+          <p className={styles.artTitle}>Your account is signed in.</p>
+          <p className={styles.artText}>
+            Your decks stay with this account on every device. Local play works with or without an
+            account.
+          </p>
+        </div>
+      </aside>
+      <section className={styles.formPanel} aria-labelledby="account-title">
+        <div className={styles.top}>
+          <Link href="/" className={styles.back} data-testid="account-back">
+            <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.8} />
+            Back to home
+          </Link>
+        </div>
+        <div className={styles.box}>
+          <span className={styles.overline}>Account</span>
+          <h1 id="account-title" className={styles.title}>
+            {name}
+          </h1>
+          <p className={styles.lead}>
+            <Mail aria-hidden="true" size={14} strokeWidth={1.8} /> {email ?? "No email on file"}
+            {premium ? (
+              <span className={styles.accountBadge} data-testid="account-premium-badge">
+                <Crown aria-hidden="true" size={13} strokeWidth={1.9} />
+                Premium
+              </span>
+            ) : (
+              <span className={styles.accountChip} data-testid="account-free-badge">
+                <BadgeCheck aria-hidden="true" size={13} strokeWidth={1.9} />
+                Free account
+              </span>
+            )}
+          </p>
+          <div className={styles.accountActions}>
+            <SignOutButton
+              className={styles.primaryButton}
+              testId="account-sign-out"
+              redirectTo="/"
+            />
+            <Link href="/play" className={styles.switchAction} data-testid="account-continue">
+              <User aria-hidden="true" size={14} strokeWidth={1.8} />
+              Continue playing
+            </Link>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

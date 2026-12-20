@@ -2,6 +2,7 @@
  * O conjunto de decks que `/decks` e `/play` listam: starters + decks salvos
  * (inclusive Draft). Sem banco, só os starters e `unavailable: true`.
  */
+import type { DeckOwnerId } from "@/lib/db/decks";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import { playStarterDecks, savedDeckViews, type PlayDeckView } from "./play-decks";
@@ -12,10 +13,10 @@ export interface DeckCatalog {
   readonly unavailable: boolean;
 }
 
-export async function loadDeckCatalog(): Promise<DeckCatalog> {
+export async function loadDeckCatalog(ownerId: DeckOwnerId = null): Promise<DeckCatalog> {
   const starters = playStarterDecks();
   try {
-    const saved = await listSavedDecks(getDb());
+    const saved = await listSavedDecks(getDb(), ownerId);
     return { decks: [...starters, ...savedDeckViews(saved)], unavailable: false };
   } catch {
     return { decks: starters, unavailable: true };

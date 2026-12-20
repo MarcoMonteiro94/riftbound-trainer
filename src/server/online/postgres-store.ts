@@ -206,7 +206,10 @@ export class PostgresOnlineStore implements OnlineStore {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface SavedDeckLookup {
-  getSavedDeck(id: string): Promise<{ readonly name: string; readonly list: DeckList } | null>;
+  getSavedDeck(
+    id: string,
+    ownerId?: string,
+  ): Promise<{ readonly name: string; readonly list: DeckList } | null>;
   close(): Promise<void>;
 }
 
@@ -219,9 +222,9 @@ export function createPostgresSavedDeckLookup(url: string): SavedDeckLookup {
   const sql = postgres(url, postgresClientOptions(url, { purpose: "online" }));
   const db: PostgresJsDatabase<Record<string, unknown>> = drizzle(sql);
   return {
-    async getSavedDeck(id) {
+    async getSavedDeck(id, ownerId) {
       if (!UUID_PATTERN.test(id)) return null;
-      const deck = await getDeck(db, id);
+      const deck = await getDeck(db, id, ownerId ?? null);
       return deck === null ? null : { name: deck.name, list: deck.list };
     },
     async close() {

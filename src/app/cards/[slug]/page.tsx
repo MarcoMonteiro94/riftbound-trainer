@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { findCardBySlug, getCardCatalog, tokenVariants, toCatalogIndex } from "@/lib/sim/cards";
+import { getOwnerId } from "@/lib/auth/server";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import type { EditableDeck } from "../editable-decks";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 async function loadEditableDecks(): Promise<{ decks: EditableDeck[]; unavailable: boolean }> {
   try {
-    const saved = await listSavedDecks(getDb());
+    const saved = await listSavedDecks(getDb(), await getOwnerId());
     return {
       decks: saved.map(({ id, name, list }) => ({ id, name, list })),
       unavailable: false,
