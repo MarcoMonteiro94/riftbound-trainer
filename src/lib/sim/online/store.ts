@@ -92,6 +92,8 @@ export interface OnlineStore {
   replaceHistory(matchId: string, expectedSeq: number, progress: HistoryProgress): Promise<boolean>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
+  /** Liveness probe for `/readyz` (Postgres runs `select 1`); absent means memory store. */
+  ping?(): Promise<void>;
   close?(): Promise<void>;
 }
 

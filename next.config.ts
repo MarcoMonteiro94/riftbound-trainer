@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // O deploy em Docker (`Dockerfile`, issue #995) usa o output standalone; local, CI e
+  // Playwright continuam com `next start`, que não é compatível com standalone.
+  ...(process.env.NEXT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   reactStrictMode: true,
   // O badge "N" do dev ficava sobre o nome do jogador no canto inferior esquerdo do board (#696).
   devIndicators: { position: "bottom-right" },

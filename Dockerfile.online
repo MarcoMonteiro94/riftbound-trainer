@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+# Imagem do servidor online (WebSocket + /health + /readyz, issue #995): o build
+# empacota `src/server/online/main.ts` (engine puro + protocolo + store Postgres)
+# num único arquivo com esbuild; o runner é node alpine mínimo como non-root.
+
+ARG NODE_VERSION=22
+FROM node:${NODE_VERSION}-alpine AS deps
+ENV PNPM_HOME="/pnpm" \
+    PATH="/pnpm:$PATH"
+RUN corepack enable \
+ && corepack prepare pnpm@10.34.9 --activate
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS builder
+COPY tsconfig.json ./
+COPY src ./src
+RUN pnpm online:build
+
+FROM node:${NODE_VERSION}-alpine AS runner
+ENV NODE_ENV=production
+WORKDIR /app
+RUN addgroup -g 1001 -S nodejs \
+ && adduser -S online -u 1001
+COPY --from=builder --chown=online:nodejs /app/dist/online-server.cjs ./online-server.cjs
+USER online
+EXPOSE 3001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+CMD ["node", "online-server.cjs"]

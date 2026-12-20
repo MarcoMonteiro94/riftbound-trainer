@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { getDeck } from "@/lib/db/decks";
@@ -152,6 +153,12 @@ export class PostgresOnlineStore implements OnlineStore {
 
   sweep(now = this.now()): Promise<number> {
     return this.run("sweep", () => deleteExpiredRooms(this.db, now));
+  }
+
+  ping(): Promise<void> {
+    return this.run("ping", async () => {
+      await this.db.execute(sql`select 1`);
+    });
   }
 
   async close(): Promise<void> {
