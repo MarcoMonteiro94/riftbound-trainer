@@ -21,9 +21,8 @@ test("New game changes the seed and Replay same shuffle keeps it", async ({ page
     }
     await concedeButton.click();
     await page.getByRole("button", { name: "Concede game" }).click();
-    await expect(
-      page.getByRole("dialog", { name: /./ }).or(page.getByText("You conceded.")),
-    ).toBeVisible();
+    await expect(page.getByTestId("game-result")).toBeVisible();
+    await expect(page.getByText("You conceded.")).toBeVisible();
   };
 
   const begin = async () => {

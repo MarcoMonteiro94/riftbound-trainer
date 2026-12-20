@@ -94,6 +94,12 @@ function useResultDialog() {
       if (parent === null) break;
       for (const child of Array.from(parent.children)) {
         if (child === node || !(child instanceof HTMLElement)) continue;
+        // Setup stays usable in hot-seat so the seat can change even with the result open.
+        if (
+          child.getAttribute("data-testid") === "setup-section" ||
+          child.querySelector('[data-testid="setup-section"]') !== null
+        )
+          continue;
         if (child.hasAttribute("inert")) continue;
         child.inert = true;
         child.setAttribute("inert", "");
