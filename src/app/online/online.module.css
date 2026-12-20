@@ -228,7 +228,10 @@
 }
 
 .input {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--touch-min);
   padding: 0 10px;
   border: 1px solid var(--color-border);
@@ -1238,6 +1241,7 @@
 }
 
 @media (max-width: 720px) {
+  .friendGrid,
   .subgrid,
   .pickerList {
     grid-template-columns: minmax(0, 1fr);
