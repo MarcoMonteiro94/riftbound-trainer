@@ -347,7 +347,11 @@ export function CosmeticsScreen({
           </div>
           <AccountChip account={account} displayName={displayName} email={email} />
         </header>
-        <section className={styles.notice} aria-labelledby="cosmetics-notice-title">
+        <section
+          className={styles.notice}
+          aria-labelledby="cosmetics-notice-title"
+          data-testid="cosmetics-notice"
+        >
           <span className={styles.noticeMark} aria-hidden="true">
             ◇
           </span>
@@ -374,7 +378,7 @@ export function CosmeticsScreen({
                 </p>
               </>
             )}
-            <div className={styles.noticeActions}>
+            <div className={styles.noticeActions} data-testid="cosmetics-notice-actions">
               {account === "guest" ? (
                 <Link
                   href="/login?next=/cosmetics"
@@ -398,7 +402,11 @@ export function CosmeticsScreen({
                   Get Premium
                 </button>
               )}
-              <Link href={account === "guest" ? "/login" : "/login"} className={styles.secondary}>
+              <Link
+                href="/login"
+                className={styles.secondary}
+                data-testid="cosmetics-back-to-profile"
+              >
                 Back to profile
               </Link>
             </div>
@@ -409,7 +417,7 @@ export function CosmeticsScreen({
                 </p>
                 <button
                   type="button"
-                  className={styles.secondary}
+                  className={`${styles.secondary} ${styles.noticeRetry}`}
                   data-testid="premium-try-again"
                   onClick={() => setPremiumInfo(null)}
                 >
