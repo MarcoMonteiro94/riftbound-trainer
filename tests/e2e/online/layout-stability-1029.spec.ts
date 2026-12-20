@@ -9,6 +9,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -349,9 +350,9 @@ test("online table stays stable across actions and opponent disconnect/reconnect
   test.setTimeout(300_000);
   const contexts: BrowserContext[] = [];
   try {
-    const contextA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const contextB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const contextC = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const contextA = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
+    const contextB = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
+    const contextC = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
     contexts.push(contextA, contextB, contextC);
     for (const context of [contextA, contextB, contextC]) {
       await context.addInitScript((url) => {
