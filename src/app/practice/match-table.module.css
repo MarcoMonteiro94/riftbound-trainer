@@ -1490,15 +1490,29 @@
    ours and the hand in sight. Targets on the table keep the rail (desktop) or
    the bottom sheet (phones), out of the way of what is being targeted. */
 .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+  --sheet-center-y: calc(var(--bf-row-top) + var(--bf-row-height) / 2);
+  --sheet-top-gap: max(8px, env(safe-area-inset-top, 0px));
+  --sheet-bottom-gap: max(8px, env(safe-area-inset-bottom, 0px));
   position: fixed;
-  top: calc(var(--bf-row-top) + var(--bf-row-height) / 2);
+  top: var(--sheet-center-y);
   right: auto;
   bottom: auto;
   left: calc(var(--bf-row-left) + var(--bf-row-width) / 2);
   z-index: 45;
   box-sizing: border-box;
   width: min(380px, calc(100vw - 16px));
-  max-height: calc(100dvh - 16px);
+  /* #1050: a tall prompt stays centred on the battlefield row without its top
+     or bottom leaving the viewport (the header and actions stay in reach). */
+  max-height: min(
+    calc(100dvh - var(--sheet-top-gap) - var(--sheet-bottom-gap)),
+    calc(
+      var(--sheet-center-y) + var(--sheet-center-y) - var(--sheet-top-gap) - var(--sheet-top-gap)
+    ),
+    calc(
+      100dvh + 100dvh - var(--sheet-center-y) - var(--sheet-center-y) - var(--sheet-bottom-gap) -
+        var(--sheet-bottom-gap)
+    )
+  );
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2) var(--space-3) var(--space-3);
@@ -1624,7 +1638,7 @@
   .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
     top: calc(var(--header-height, 51px) + 4px);
     width: min(420px, calc(100vw - 16px));
-    max-height: calc(100dvh - var(--header-height, 51px) - 8px);
+    max-height: calc(100dvh - var(--header-height, 51px) - 8px - env(safe-area-inset-bottom, 0px));
     padding: var(--space-1) var(--space-2) var(--space-2);
     transform: translateX(-50%);
   }
@@ -1915,7 +1929,10 @@
     top: calc(var(--bf-row-top) + var(--bf-row-height) + 4px);
     left: 8px;
     width: calc(100vw - 16px);
-    max-height: calc(100dvh - var(--bf-row-top) - var(--bf-row-height) - 4px - 48px);
+    max-height: calc(
+      100dvh - var(--bf-row-top) - var(--bf-row-height) - 4px - 48px -
+        env(safe-area-inset-bottom, 0px)
+    );
     transform: none;
   }
 }
@@ -1943,6 +1960,58 @@
     width: calc(100vw - var(--bf-row-left) - var(--bf-row-width) / 2 - 4px - 48px);
     transform: none;
   }
+}
+
+/* #1050: the decision sheet is a bounded column: its head (Decision, Setup,
+   Minimize) stays fixed and the panel body scrolls inside the sheet. Only the
+   target/option list shrinks and scrolls; the lead, validators and footer
+   actions never shrink or leak outside the card (combat damage, distribute,
+   long orderItems lists). Desktop floating prompts and the phone sheet share
+   these rules; top sheets and the objects bar keep their own layouts. */
+.sheet > .sheetHead {
+  flex: none;
+}
+.sheet:not([data-collapsed]):not([data-layout="objects"]):not([data-layout="top"]):not(
+    [data-at-chain]
+  ) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sheet:not([data-collapsed]):not([data-layout="objects"]):not([data-layout="top"]):not(
+    [data-at-chain]
+  )
+  > :not(.sheetHead) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sheet:not([data-collapsed]):not([data-layout="objects"]):not([data-layout="top"]):not(
+    [data-at-chain]
+  )
+  > :not(.sheetHead)
+  > * {
+  flex: none;
+}
+.sheet:not([data-collapsed]):not([data-layout="objects"]):not([data-layout="top"]):not(
+    [data-at-chain]
+  )
+  > :not(.sheetHead)
+  > ul,
+.sheet:not([data-collapsed]):not([data-layout="objects"]):not([data-layout="top"]):not(
+    [data-at-chain]
+  )
+  > :not(.sheetHead)
+  > ol {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
 }
 
 /* ---- #503: no app header on desktop. The header becomes the head of the

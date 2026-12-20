@@ -128,3 +128,61 @@ export const META_DECKS_DIR = path.join(process.cwd(), "tests", "e2e", "real-pla
 
 export const loadMetaTemplate = (name: string): DeckFile =>
   JSON.parse(fs.readFileSync(path.join(META_DECKS_DIR, `${name}.json`), "utf8")) as DeckFile;
+
+// #1050: Garen (body/order) with Garen - Rugged (5 Might, Assault 2) and Punch First (+5):
+// seed 5 draws both in the opening hand; on turn 6 Garen attacks Bandle Scouts' Academy
+// where the bot defends with Vanguard Attendant (5) and Daring Poro (2), so the Combat
+// Damage Step asks to assign 12 damage among two enemy units.
+export const PUNCH_COMBAT_DECK: DeckFile = {
+  legend: "Garen - Might of Demacia",
+  champion: "Garen - Commander",
+  mainDeck: [
+    { name: "Garen - Rugged", count: 3 },
+    { name: "Punch First", count: 3 },
+    { name: "Daring Poro", count: 3 },
+    { name: "First Mate", count: 3 },
+    { name: "Faithful Manufactor", count: 3 },
+    { name: "Noxian Drummer", count: 3 },
+    { name: "Vanguard Sergeant", count: 3 },
+    { name: "Dune Drake", count: 3 },
+    { name: "Petty Officer", count: 3 },
+    { name: "Vanguard Attendant", count: 3 },
+    { name: "Confront", count: 3 },
+    { name: "Back to Back", count: 3 },
+    { name: "Decisive Strike", count: 3 },
+  ],
+  runes: [
+    { name: "Body Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Bandle Scouts' Academy", "Altar to Unity", "Navori Fighting Pit"],
+};
+
+// #1050: Garen (body/order) with Blood Rose ×3, Cithria of Cloudfield ×3 and Reluctant
+// Leader ×3; seed 300 opens with Blood Rose, two Cithrias and a Reluctant Leader. On turn
+// 4 playing First Mate triggers the four permanents plus its own on-play line, so the
+// orderItems prompt lists five long triggered abilities at once.
+export const ORDER_TRIGGERS_DECK: DeckFile = {
+  legend: "Garen - Might of Demacia",
+  champion: "Garen - Commander",
+  mainDeck: [
+    { name: "Blood Rose", count: 3 },
+    { name: "Cithria of Cloudfield", count: 3 },
+    { name: "Reluctant Leader", count: 3 },
+    { name: "Determined Sentry", count: 3 },
+    { name: "Daring Poro", count: 3 },
+    { name: "First Mate", count: 3 },
+    { name: "Faithful Manufactor", count: 3 },
+    { name: "Noxian Drummer", count: 3 },
+    { name: "Vanguard Sergeant", count: 3 },
+    { name: "Dune Drake", count: 3 },
+    { name: "Petty Officer", count: 3 },
+    { name: "Confront", count: 3 },
+    { name: "Back to Back", count: 3 },
+  ],
+  runes: [
+    { name: "Body Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Bandle Scouts' Academy", "Altar to Unity", "Navori Fighting Pit"],
+};
