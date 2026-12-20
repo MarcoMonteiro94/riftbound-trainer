@@ -74,6 +74,8 @@ afterEach(() => {
 
 const pile = (el: HTMLElement, kind: string) =>
   el.querySelector<HTMLElement>(`[data-pile="${kind}"]`);
+const pageTrigger = (el: HTMLElement, kind: string) =>
+  el.querySelector<HTMLButtonElement>(`[data-pile="${kind}"]`)!;
 const chip = (el: HTMLElement, kind: string) =>
   pile(el, kind)?.querySelector('[data-testid="pile-count"]')?.textContent;
 
@@ -86,7 +88,7 @@ describe("piles", () => {
     expect(pile(el, "main-deck")!.getAttribute("aria-label")).toBe("You: Main Deck, 30 cards");
     expect(pile(el, "trash")!.hasAttribute("data-empty")).toBe(true);
     expect(el.querySelector("dl")).toBeNull();
-    expect(el.querySelector('details[data-area="trash"]')).toBeNull();
+    expect(el.querySelector('[data-area="trash"]')).toBeNull();
   });
 
   it("shows Banishment only when it holds cards, with its top card", () => {
@@ -102,7 +104,7 @@ describe("piles", () => {
     expect(pile(el, "banishment")!.textContent).toContain("Last Out");
   });
 
-  it("opens the Trash and a revealed Main Deck as lists; the opponent's piles are flipped", () => {
+  it("opens the Trash and a revealed Main Deck as modal dialogs; the opponent's piles are flipped", () => {
     const el = render(
       player({
         seat: "p2",
@@ -113,14 +115,79 @@ describe("piles", () => {
         mainDeckCount: 2,
       }),
     );
-    const trash = el.querySelector('details[data-area="trash"]')!;
-    expect(trash.querySelector("summary")!.getAttribute("aria-label")).toBe(
-      "Opponent: Trash, 1 card. Show the cards",
+    const trashTrigger = pile(el, "trash")!;
+    expect(trashTrigger.tagName).toBe("BUTTON");
+    expect(trashTrigger.getAttribute("aria-label")).toBe("Opponent: Trash, 1 card. Show the cards");
+    expect(trashTrigger.getAttribute("aria-haspopup")).toBe("dialog");
+
+    act(() => trashTrigger.click());
+    const dialog = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]')!;
+    expect(dialog).not.toBeNull();
+    expect(el.contains(dialog)).toBe(false);
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)?.textContent).toBe(
+      "Trash · 1 card",
     );
-    const list = el.querySelector('[aria-label="Opponent: Main Deck, top first"]')!;
+    expect(dialog.querySelector('button[aria-label="Close Trash"]')?.textContent).toBe("Close");
+    expect(dialog.querySelectorAll('[role="img"]')).toHaveLength(1);
+    expect(el.hasAttribute("inert")).toBe(true);
+    expect(el.getAttribute("aria-hidden")).toBe("true");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Close Trash");
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(document.querySelector('[data-testid="pile-viewer"]')).toBeNull();
+    expect(el.hasAttribute("inert")).toBe(false);
+    expect(el.getAttribute("aria-hidden")).toBeNull();
+    expect(document.activeElement).toBe(trashTrigger);
+
+    const deckTrigger = pageTrigger(el, "main-deck");
+    act(() => deckTrigger.click());
+    const deckDialog = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]')!;
+    const list = deckDialog.querySelector('[aria-label="Opponent: Main Deck, top first"]')!;
     expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Top", "Next"]);
+    act(() => {
+      deckDialog.querySelector<HTMLButtonElement>('button[aria-label="Close Main Deck"]')!.click();
+    });
+    expect(document.querySelector('[data-testid="pile-viewer"]')).toBeNull();
+    expect(document.activeElement).toBe(deckTrigger);
     for (const kind of ["main-deck", "trash", "rune-deck"]) {
       expect(pile(el, kind)!.hasAttribute("data-flipped")).toBe(true);
     }
+  });
+
+  it("keeps focus inside the Trash dialog, closes on the backdrop, and restores the inert board", () => {
+    const el = render(
+      player({
+        seat: "p1",
+        isViewer: true,
+        title: "You",
+        trash: [card("t1", "Burnt"), card("t2", "Second")],
+      }),
+    );
+    const trigger = pile(el, "trash")!;
+    act(() => trigger.click());
+    const dialog = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[aria-label="Close Trash"]')!;
+    const viewButtons = [
+      ...dialog.querySelectorAll<HTMLButtonElement>('button[aria-label^="View "]'),
+    ];
+    expect(viewButtons).toHaveLength(2);
+    expect(document.activeElement).toBe(close);
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const backdrop = document.querySelector<HTMLElement>('[data-testid="pile-viewer-backdrop"]')!;
+    act(() => {
+      backdrop.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    });
+    expect(document.querySelector('[data-testid="pile-viewer"]')).toBeNull();
+    expect(el.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(trigger);
   });
 });

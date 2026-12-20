@@ -209,9 +209,19 @@ describe("hot-seat (#123)", () => {
       .getState()
       .players.p2.hand.map((id) => controller.getState().cards[id]!.defId);
     expect(opponentHand().map((label) => label!.split(",")[0])).toEqual(names);
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>(
+          '[data-pile="main-deck"][aria-label^="Opponent: Main Deck"]',
+        )!
+        .click(),
+    );
     expect(
-      container.querySelector('[aria-label="Opponent: Main Deck, top first"]')?.children.length,
+      document.querySelector('[aria-label="Opponent: Main Deck, top first"]')?.children.length,
     ).toBe(controller.getState().players.p2.mainDeck.length);
+    act(() =>
+      document.querySelector<HTMLButtonElement>('button[aria-label="Close Main Deck"]')!.click(),
+    );
     act(() => checkbox("Reveal the opponent").click());
     expect(opponentHand().every((label) => label === "Hidden card")).toBe(true);
   });
