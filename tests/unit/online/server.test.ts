@@ -148,7 +148,7 @@ function hello(
   action: "create" | "join" | "resume" | "spectate",
   extra: Partial<Omit<Extract<ClientMessage, { type: "hello" }>, "type" | "v" | "action">> = {},
 ): Extract<ClientMessage, { type: "hello" }> {
-  return { type: "hello", v: V, action, ...extra };
+  return { type: "hello", v: V, action, authToken: "test-token", ...extra };
 }
 
 async function openClient(url: string): Promise<TestWsClient> {
@@ -265,7 +265,12 @@ describe("online WebSocket server", () => {
   let server: RunningOnlineServer;
 
   beforeEach(async () => {
-    server = await startOnlineServer({ port: 0, heartbeatIntervalMs: 0 });
+    server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
+      port: 0,
+      heartbeatIntervalMs: 0,
+    });
   });
 
   afterEach(async () => {

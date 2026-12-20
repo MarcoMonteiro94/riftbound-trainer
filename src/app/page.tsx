@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { CardImage, DomainGlyph } from "@/components/cards";
 import { getCardCatalog, STARTER_DECKS, type CatalogCard } from "@/lib/sim/cards";
+import { getViewer } from "@/lib/auth/profile";
 import { DOMAINS } from "@/lib/sim/engine";
 import { SpotlightText } from "./spotlight-text";
 import styles from "./page.module.css";
@@ -55,7 +56,10 @@ function CardArt({
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const signedIn = (await getViewer()) !== null;
+  const protectedHref = (href: string): string =>
+    signedIn ? href : `/login?next=${encodeURIComponent(href)}`;
   const catalog = getCardCatalog();
   const stats = landingStats(catalog);
   const starters = starterShowcases();
@@ -128,11 +132,19 @@ export default function HomePage() {
             </button>
           </form>
           <div className={styles.heroCta}>
-            <Link href="/online" className="btn btn-primary" data-testid="landing-primary-cta">
+            <Link
+              href={protectedHref("/online")}
+              className="btn btn-primary"
+              data-testid="landing-primary-cta"
+            >
               <Users size={16} strokeWidth={1.9} aria-hidden="true" />
               Play online
             </Link>
-            <Link href="/cards" className="btn btn-secondary" data-testid="landing-secondary-cta">
+            <Link
+              href={protectedHref("/cards")}
+              className="btn btn-secondary"
+              data-testid="landing-secondary-cta"
+            >
               <LibraryBig size={16} strokeWidth={1.8} aria-hidden="true" />
               Browse cards
             </Link>
@@ -187,7 +199,7 @@ export default function HomePage() {
               {starters.map((starter) => (
                 <li key={starter.id}>
                   <Link
-                    href={starterPracticeHref(starter.id)}
+                    href={protectedHref(starterPracticeHref(starter.id))}
                     className={styles.starter}
                     data-testid="landing-starter"
                     data-starter={starter.id}
@@ -225,7 +237,7 @@ export default function HomePage() {
             </ul>
             <div className={styles.starterFoot}>
               <span>Two complete recipes, ready to play</span>
-              <Link href="/decks" className={styles.link}>
+              <Link href={protectedHref("/decks")} className={styles.link}>
                 All decks
                 <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
               </Link>
@@ -262,7 +274,7 @@ export default function HomePage() {
               and stats, with a large preview on hover or long press and a dense grid built for
               comparing.
             </p>
-            <Link href="/cards" className={styles.link}>
+            <Link href={protectedHref("/cards")} className={styles.link}>
               Browse the library
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </Link>
@@ -310,7 +322,7 @@ export default function HomePage() {
               and the energy curve update as you add cards, and the starter recipes are one click
               away.
             </p>
-            <Link href="/decks/new" className={styles.link}>
+            <Link href={protectedHref("/decks/new")} className={styles.link}>
               Open the deck builder
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </Link>
@@ -374,11 +386,19 @@ export default function HomePage() {
               log beside the board.
             </p>
             <div className={styles.bandActions}>
-              <Link href="/online" className={styles.link} data-testid="landing-online-teaser">
+              <Link
+                href={protectedHref("/online")}
+                className={styles.link}
+                data-testid="landing-online-teaser"
+              >
                 Play online
                 <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
               </Link>
-              <Link href="/play" className={styles.link} data-testid="landing-modes-link">
+              <Link
+                href={protectedHref("/play")}
+                className={styles.link}
+                data-testid="landing-modes-link"
+              >
                 Choose a mode
                 <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
               </Link>
@@ -426,7 +446,7 @@ export default function HomePage() {
               The cards behind the starter decks
             </h2>
           </div>
-          <Link href="/cards" className={`${styles.link} ${styles.hideMobile}`}>
+          <Link href={protectedHref("/cards")} className={`${styles.link} ${styles.hideMobile}`}>
             View all {stats.cards} cards
             <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
           </Link>
@@ -436,7 +456,7 @@ export default function HomePage() {
             {featured.map((card) => (
               <Link
                 key={card.name}
-                href={`/cards?q=${encodeURIComponent(card.name)}`}
+                href={protectedHref(`/cards?q=${encodeURIComponent(card.name)}`)}
                 className={styles.featCard}
                 data-testid="landing-featured-card"
                 data-card-name={card.name}
@@ -485,7 +505,10 @@ export default function HomePage() {
               </p>
             )}
             <SpotlightText card={spotlight} />
-            <Link href={`/cards?q=${encodeURIComponent(spotlight.name)}`} className={styles.link}>
+            <Link
+              href={protectedHref(`/cards?q=${encodeURIComponent(spotlight.name)}`)}
+              className={styles.link}
+            >
               Open in the library
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </Link>
@@ -504,7 +527,7 @@ export default function HomePage() {
         </div>
         <div className={styles.tiles}>
           <Link
-            href="/online"
+            href={protectedHref("/online")}
             className={`${styles.tile} ${styles.tileFeatured}`}
             data-testid="landing-play-tile"
           >
@@ -518,7 +541,11 @@ export default function HomePage() {
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </span>
           </Link>
-          <Link href="/practice?vs=bot" className={styles.tile} data-testid="landing-play-tile">
+          <Link
+            href={protectedHref("/practice?vs=bot")}
+            className={styles.tile}
+            data-testid="landing-play-tile"
+          >
             <Bot className={styles.tileIcon} size={20} strokeWidth={1.7} aria-hidden="true" />
             <h3 className={styles.tileTitle}>Practice vs bot</h3>
             <p className={styles.tileText}>
@@ -530,7 +557,11 @@ export default function HomePage() {
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </span>
           </Link>
-          <Link href="/decks/new" className={styles.tile} data-testid="landing-play-tile">
+          <Link
+            href={protectedHref("/decks/new")}
+            className={styles.tile}
+            data-testid="landing-play-tile"
+          >
             <Layers className={styles.tileIcon} size={20} strokeWidth={1.7} aria-hidden="true" />
             <h3 className={styles.tileTitle}>Deck Builder</h3>
             <p className={styles.tileText}>
@@ -542,7 +573,11 @@ export default function HomePage() {
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </span>
           </Link>
-          <Link href="/practice?vs=hotseat" className={styles.tile} data-testid="landing-play-tile">
+          <Link
+            href={protectedHref("/practice?vs=hotseat")}
+            className={styles.tile}
+            data-testid="landing-play-tile"
+          >
             <Users className={styles.tileIcon} size={20} strokeWidth={1.7} aria-hidden="true" />
             <h3 className={styles.tileTitle}>Hot-seat</h3>
             <p className={styles.tileText}>
@@ -567,11 +602,11 @@ export default function HomePage() {
           </p>
         </div>
         <div className={styles.ctaActions}>
-          <Link href="/online" className="btn btn-outline">
+          <Link href={protectedHref("/online")} className="btn btn-outline">
             <Users size={16} strokeWidth={1.9} aria-hidden="true" />
             Play online
           </Link>
-          <Link href="/practice?vs=bot" className="btn btn-secondary">
+          <Link href={protectedHref("/practice?vs=bot")} className="btn btn-secondary">
             Practice vs bot
           </Link>
         </div>

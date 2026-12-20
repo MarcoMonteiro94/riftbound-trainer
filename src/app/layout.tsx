@@ -99,7 +99,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        <OfflineProvider>
+        <OfflineProvider signedIn={viewer !== null}>
           <MusicProvider>
             <SiteShell viewer={shellViewer}>{children}</SiteShell>
           </MusicProvider>

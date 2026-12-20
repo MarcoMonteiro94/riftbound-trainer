@@ -113,7 +113,7 @@ async function createRoom(
   headers: Record<string, string> = {},
 ): Promise<{ client: TestWsClient; code: string }> {
   const client = await openClient(wsUrl, headers);
-  client.send({ type: "hello", v: V, action: "create", name: "Alice" });
+  client.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "Alice" });
   const welcome = await client.waitMessage(
     (message): message is Extract<ServerMessage, { type: "welcome" }> => message.type === "welcome",
   );
@@ -149,6 +149,8 @@ describe("online server hardening", () => {
     let ready: boolean | Error = true;
     const lines: string[] = [];
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       readyCheck: async () => {
@@ -185,6 +187,8 @@ describe("online server hardening", () => {
   it("rejects WebSocket upgrades from origins outside the allowlist while health stays reachable", async () => {
     const lines: string[] = [];
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       allowedOrigins: ["https://trainer.example.com"],
@@ -207,6 +211,8 @@ describe("online server hardening", () => {
 
   it("enforces global and per-IP connection limits and reopens after a disconnect", async () => {
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       maxConnections: 2,
@@ -228,6 +234,8 @@ describe("online server hardening", () => {
 
   it("enforces the global connection limit across distinct IPs behind a trusted proxy", async () => {
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       trustProxy: true,
@@ -242,6 +250,8 @@ describe("online server hardening", () => {
 
     // Two more connections from the same IP see the per-IP limit once capacity allows.
     const limited = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       trustProxy: true,
@@ -264,6 +274,8 @@ describe("online server hardening", () => {
     let now = 1_000;
     const lines: string[] = [];
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       now: () => now,
@@ -273,18 +285,18 @@ describe("online server hardening", () => {
 
     const first = await openClient(server.wsUrl);
     clients.push(first);
-    first.send({ type: "hello", v: V, action: "create", name: "Alice" });
+    first.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "Alice" });
     await first.waitMessage(
       (message): message is Extract<ServerMessage, { type: "welcome" }> =>
         message.type === "welcome",
     );
 
-    first.send({ type: "queue", v: V, action: "join", name: "Alice" });
+    first.send({ type: "queue", v: V, authToken: "test-token", action: "join", name: "Alice" });
     // Wait until the action is consumed by the server before sending the third.
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     const beforeRejected = first.messages.length;
-    first.send({ type: "hello", v: V, action: "create", name: "Alice" });
+    first.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "Alice" });
     const rejected = await first.waitMessage(
       (message): message is Extract<ServerMessage, { type: "error" }> =>
         message.type === "error" && message.code === "rate_limited",
@@ -296,7 +308,7 @@ describe("online server hardening", () => {
     now += 10_001;
     const next = await openClient(server.wsUrl);
     clients.push(next);
-    next.send({ type: "hello", v: V, action: "create", name: "Bob" });
+    next.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "Bob" });
     const welcome = await next.waitMessage(
       (message): message is Extract<ServerMessage, { type: "welcome" }> =>
         message.type === "welcome",
@@ -307,6 +319,8 @@ describe("online server hardening", () => {
   it("limits active rooms created and joined per IP", async () => {
     const lines: string[] = [];
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       maxRoomsPerIp: 1,
@@ -319,7 +333,7 @@ describe("online server hardening", () => {
 
     const second = await openClient(server.wsUrl, { "x-forwarded-for": "203.0.113.10" });
     clients.push(second);
-    second.send({ type: "hello", v: V, action: "create", name: "Bob" });
+    second.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "Bob" });
     const rejected = await second.waitMessage(
       (message): message is Extract<ServerMessage, { type: "error" }> =>
         message.type === "error" && message.code === "rate_limited",
@@ -331,7 +345,14 @@ describe("online server hardening", () => {
     clients.push(other.client);
     const third = await openClient(server.wsUrl, { "x-forwarded-for": "203.0.113.10" });
     clients.push(third);
-    third.send({ type: "hello", v: V, action: "join", roomCode: other.code, name: "Carol" });
+    third.send({
+      type: "hello",
+      v: V,
+      authToken: "test-token",
+      action: "join",
+      roomCode: other.code,
+      name: "Carol",
+    });
     const joinRejected = await third.waitMessage(
       (message): message is Extract<ServerMessage, { type: "error" }> =>
         message.type === "error" && message.code === "rate_limited",
@@ -343,6 +364,8 @@ describe("online server hardening", () => {
   it("returns a generic internal error without stack or token and logs it redacted", async () => {
     const lines: string[] = [];
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       store: new ThrowingStore(),
@@ -351,7 +374,7 @@ describe("online server hardening", () => {
 
     const client = await openClient(server.wsUrl);
     clients.push(client);
-    client.send({ type: "hello", v: V, action: "create", name: "Alice" });
+    client.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "Alice" });
     const error = await client.waitMessage(
       (message): message is Extract<ServerMessage, { type: "error" }> => message.type === "error",
     );
@@ -369,6 +392,8 @@ describe("online server hardening", () => {
 
   it("resolves client IPs from Fly-Client-IP behind a simulated Fly proxy (#1001)", async () => {
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       allowedOrigins: ["https://riftbound.prizecard.app"],
@@ -409,7 +434,12 @@ describe("online server hardening", () => {
   });
 
   it("keeps dev defaults working without an allowlist", async () => {
-    server = await startOnlineServer({ port: 0, heartbeatIntervalMs: 0 });
+    server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
+      port: 0,
+      heartbeatIntervalMs: 0,
+    });
     const client = await openClient(server.wsUrl);
     clients.push(client);
     let ready = false;

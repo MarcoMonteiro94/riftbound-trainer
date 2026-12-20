@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/auth/profile", () => ({
+  getViewer: async () => ({
+    user: { id: "u1", email: "player@riftbound.gg", displayName: "Player" },
+    profile: null,
+    premium: false,
+  }),
+}));
 import HomePage from "@/app/page";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,8 +34,9 @@ function linksByHref(href: string): HTMLAnchorElement[] {
 }
 
 describe("landing play priority (#1026)", () => {
-  it("leads with Online 1v1 in the hero, Play band and play tiles", () => {
-    act(() => root.render(<HomePage />));
+  it("leads with Online 1v1 in the hero, Play band and play tiles", async () => {
+    const page = await HomePage();
+    act(() => root.render(page));
     const heroPrimary = container.querySelector<HTMLAnchorElement>(
       '[data-testid="landing-primary-cta"]',
     )!;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
-import { getOwnerId } from "@/lib/auth/server";
+import { getOwnerId, getSessionAccessToken } from "@/lib/auth/server";
 import { getViewer } from "@/lib/auth/profile";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { OnlineHub } from "./online-hub";
@@ -18,6 +19,9 @@ export default async function OnlinePage({
     mode?: string | string[];
   }>;
 }) {
+  await requirePageUser("/online");
+  const viewer = await getViewer();
+  const authToken = (await getSessionAccessToken()) ?? undefined;
   const params = await searchParams;
   const seed = typeof params.seed === "string" ? params.seed : undefined;
   const notice = typeof params.notice === "string" ? params.notice : undefined;
@@ -26,7 +30,6 @@ export default async function OnlinePage({
   const options = onlineDeckOptions(decks);
   let seatCosmetics = DEFAULT_SEAT_COSMETICS;
   try {
-    const viewer = await getViewer();
     if (viewer?.premium && viewer.profile) {
       seatCosmetics = normalizeSeatCosmetics({
         playmat: viewer.profile.playmatId,
@@ -36,6 +39,11 @@ export default async function OnlinePage({
   } catch {
     seatCosmetics = DEFAULT_SEAT_COSMETICS;
   }
+  const displayName =
+    viewer?.profile?.displayName ??
+    viewer?.user.displayName ??
+    viewer?.user.email?.split("@")[0] ??
+    "Player";
   return (
     <OnlineHub
       seedParam={seed}
@@ -43,6 +51,8 @@ export default async function OnlinePage({
       decks={options}
       modeParam={mode}
       seatCosmetics={seatCosmetics}
+      account={{ kind: "signed-in", name: displayName }}
+      authToken={authToken}
     />
   );
 }

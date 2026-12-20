@@ -1,9 +1,9 @@
 /**
  * E2E online Casual/Ranked (#1008): dois contextos reais no navegador, sem
  * estado injetado. Cobre:
- * - casual guest: cancelar na espera, parear, setup interativo, conceder e
+ * - casual logado: cancelar na espera, parear, setup interativo, conceder e
  *   resultado nos dois assentos, com frames WS sem leak de cartas ocultas;
- * - ranked guest: erro claro "Sign in to play Ranked" (account_required) no hub;
+ * - guest: /online redireciona para login com next;
  * - ranked com contas de teste herméticas (tokens HMAC locais do servidor E2E,
  *   nunca credenciais reais): cancelar, parear, modo/posição/rating próprio no
  *   frame de fila, setup, reconexão do assento pelo token, conceder, rating
@@ -20,7 +20,7 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
 
 const E2E_AUTH_SECRET = "e2e-ranked-local-secret";
 let fixture: OnlineFixture;
@@ -178,12 +178,12 @@ async function screenshot(testInfo: TestInfo, name: string, page: Page): Promise
   await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
 }
 
-test("casual guest: cancel, pair, setup and concede without ranked rating", async ({
+test("casual logged-in: cancel, pair, setup and concede without ranked rating", async ({
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const contextA: BrowserContext = await browser.newContext();
-  const contextB: BrowserContext = await browser.newContext();
+  const contextA: BrowserContext = await newAuthedContext(browser);
+  const contextB: BrowserContext = await newAuthedContext(browser);
   await initOnlineContext(contextA);
   await initOnlineContext(contextB);
   try {
@@ -242,19 +242,16 @@ test("casual guest: cancel, pair, setup and concede without ranked rating", asyn
   }
 });
 
-test("ranked guest sees the inline account gate instead of a queue button", async ({ browser }) => {
-  const context: BrowserContext = await browser.newContext();
-  await initOnlineContext(context);
+test("guest visiting /online is redirected to login with next", async ({ browser }) => {
+  const context: BrowserContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
   try {
     const page = await context.newPage();
     await page.goto("/online?mode=ranked");
-    const locked = page.getByTestId("ranked-locked");
-    await expect(locked).toBeVisible();
-    await expect(locked).toContainText("Ranked needs an account");
-    await expect(locked).toContainText("Sign in to play Ranked");
-    await expect(page.getByTestId("signin-ranked")).toHaveAttribute("href", "/login");
-    await expect(page.getByTestId("quick-match")).toHaveCount(0);
-    await expect(page).toHaveURL(/\/online\?mode=ranked$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fonline%3Fmode%3Dranked$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
+    await expect(page.getByTestId("online-hub")).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -268,8 +265,8 @@ test("ranked accounts: cancel, pair, reconnect, concede and update own rating", 
   const accountB = randomUUID();
   const tokenA = signE2eToken(accountA);
   const tokenB = signE2eToken(accountB);
-  const contextA: BrowserContext = await browser.newContext();
-  const contextB: BrowserContext = await browser.newContext();
+  const contextA: BrowserContext = await newAuthedContext(browser);
+  const contextB: BrowserContext = await newAuthedContext(browser);
   await initOnlineContext(contextA, tokenA);
   await initOnlineContext(contextB, tokenB);
   try {

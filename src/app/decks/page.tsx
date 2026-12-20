@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import Link from "next/link";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId } from "@/lib/auth/server";
@@ -86,6 +87,7 @@ function DeckRow({ deck }: { readonly deck: PlayDeckView }) {
 
 /** `/decks`: the starters and the saved decks, the same set `/play` lists. */
 export default async function DecksPage() {
+  await requirePageUser("/decks");
   const { decks, unavailable } = await loadDeckCatalog(await getOwnerId());
   const hasSaved = decks.some((deck) => deck.kind === "saved");
   return (

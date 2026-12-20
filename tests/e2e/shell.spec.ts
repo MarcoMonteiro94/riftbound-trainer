@@ -105,10 +105,8 @@ test("shell appears on every top-level route with the active page marked", async
         "href",
         "/decks/new",
       );
-      await expect(sidebar.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-        "href",
-        "/login",
-      );
+      await expect(sidebar.getByTestId("shell-account")).toContainText("Player One");
+      await expect(sidebar.getByTestId("shell-sign-out")).toBeVisible();
       const header = page.getByTestId("site-header");
       await expect(header).toHaveCSS("position", "sticky");
       expect((await header.boundingBox())!.height).toBe(54);
@@ -129,8 +127,10 @@ test("the shell links navigate between sections", async ({ page }) => {
   await expect(page).toHaveURL(/\/decks$/);
   if (isMobile(page)) {
     await scope.getByRole("link", { name: "You", exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/");
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByTestId("account-screen")).toBeVisible();
+    await page.getByTestId("account-back").click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(
       page.getByTestId("site-header").getByRole("link", { name: /home/i }),
     ).toBeVisible();
@@ -162,15 +162,19 @@ test("/practice keeps the shell off the board and offers the way back to /play",
   await expect(page.getByTestId("site-footer")).toBeVisible();
 });
 
-test("/login is full-bleed without the workspace shell", async ({ page }) => {
+test("/login is full-bleed without the workspace shell and has no guest shortcut", async ({
+  page,
+}) => {
+  await page.context().clearCookies();
   await page.goto("/login");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   await expect(page.getByTestId("site-header")).toHaveCount(0);
   await expect(page.getByTestId("site-footer")).toHaveCount(0);
   await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   await expect(page.getByTestId("mobile-tab-bar")).toHaveCount(0);
-  await page.getByRole("link", { name: "Continue as guest" }).click();
-  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.getByTestId("login-guest")).toHaveCount(0);
+  await page.getByTestId("login-back").click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("the theme toggle switches, persists and paints before the first frame", async ({ page }) => {

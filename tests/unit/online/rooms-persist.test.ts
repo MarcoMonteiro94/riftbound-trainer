@@ -11,12 +11,14 @@ import {
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -278,9 +280,9 @@ describe("RoomManager persistence", () => {
     const matchId = (await store.findRoomByCode(code))!.currentMatchId!;
 
     // Reference snapshots with the full redacted log, from a resume on the live manager.
-    const ref1 = new TestConnection("ref-p1");
+    const ref1 = new TestConnection("ref-p1", "test-p1");
     await managerA.handleMessage(ref1, hello("resume", { roomCode: code, token: token1 }));
-    const ref2 = new TestConnection("ref-p2");
+    const ref2 = new TestConnection("ref-p2", "test-p2");
     await managerA.handleMessage(ref2, hello("resume", { roomCode: code, token: token2 }));
     const welcomeRef1 = ref1.messages.find((message) => message.type === "welcome");
     const welcomeRef2 = ref2.messages.find((message) => message.type === "welcome");
@@ -299,7 +301,7 @@ describe("RoomManager persistence", () => {
       onError: () => {},
       sweepIntervalMs: 0,
     });
-    const resumed1 = new TestConnection("b-p1");
+    const resumed1 = new TestConnection("b-p1", "test-p1");
     await managerB.handleMessage(resumed1, hello("resume", { roomCode: code, token: token1 }));
     const welcome1 = resumed1.messages.find((message) => message.type === "welcome");
     if (welcome1?.type !== "welcome") throw new Error("missing welcome for resumed p1");
@@ -314,7 +316,7 @@ describe("RoomManager persistence", () => {
     expect(welcome1.room.matchId).toBe(matchId);
     expect(welcome1.room.seats.p1?.deck?.legend).toBe("Annie - Dark Child");
 
-    const resumed2 = new TestConnection("b-p2");
+    const resumed2 = new TestConnection("b-p2", "test-p2");
     await managerB.handleMessage(resumed2, hello("resume", { roomCode: code, token: token2 }));
     const welcome2 = resumed2.messages.find((message) => message.type === "welcome");
     if (welcome2?.type !== "welcome") throw new Error("missing welcome for resumed p2");
@@ -353,7 +355,7 @@ describe("RoomManager persistence", () => {
       onError: () => {},
       sweepIntervalMs: 0,
     });
-    const bad = new TestConnection("drift");
+    const bad = new TestConnection("drift", "test-p1");
     await managerB.handleMessage(bad, hello("resume", { roomCode: code, token: token1 }));
     expect(bad.messages.at(-1)).toMatchObject({ type: "error", code: "replay_drift" });
     expect(bad.messages.some((message) => message.type === "welcome")).toBe(false);
@@ -367,7 +369,7 @@ describe("RoomManager persistence", () => {
       onError: () => {},
       sweepIntervalMs: 0,
     });
-    const broken = new TestConnection("broken");
+    const broken = new TestConnection("broken", "test-p1");
     await managerC.handleMessage(broken, hello("resume", { roomCode: code, token: token1 }));
     expect(broken.messages.at(-1)).toMatchObject({ type: "error", code: "storage_error" });
     expect(broken.messages.some((message) => message.type === "welcome")).toBe(false);
@@ -417,7 +419,7 @@ describe("RoomManager persistence", () => {
     expect(await store.getMatch(matchId)).not.toBeNull();
 
     now = 2_000;
-    const late = new TestConnection("late");
+    const late = new TestConnection("late", "test-p1");
     await manager.handleMessage(late, hello("resume", { roomCode: code, token: token1 }));
     expect(late.messages.at(-1)).toMatchObject({ type: "error", code: "room_not_found" });
     expect(await store.findRoomByCode(code)).toBeNull();

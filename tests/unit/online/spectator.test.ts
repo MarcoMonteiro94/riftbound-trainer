@@ -26,12 +26,14 @@ import {
 const V = 1 as const;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -750,6 +752,8 @@ describe("spectator hub and handler (I9b)", () => {
 
   it("integrates over a real WebSocket: spectate, redacted frames and not_allowed", async () => {
     const server: RunningOnlineServer = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
     });
@@ -782,7 +786,11 @@ describe("spectator hub and handler (I9b)", () => {
           await waitFor(() => (ws.readyState === 1 ? true : undefined), "open");
         },
         send(message: ClientMessage) {
-          ws.send(JSON.stringify(message));
+          const outgoing =
+            message.type === "hello" || message.type === "queue"
+              ? { ...message, authToken: "test-token" }
+              : message;
+          ws.send(JSON.stringify(outgoing));
         },
         close() {
           ws.close();

@@ -13,7 +13,13 @@ const connectQuickMatchMock = vi.fn();
 const connectOnlineMock = vi.fn();
 const pushMock = vi.fn();
 
-vi.mock("@/lib/auth/server", () => ({ getOwnerId: async () => null }));
+vi.mock("@/lib/auth/server", () => ({
+  getOwnerId: async () => null,
+  getSessionAccessToken: async () => "test-token",
+}));
+vi.mock("@/lib/auth/guard", () => ({
+  requirePageUser: async () => ({ id: "test", email: null, displayName: null }),
+}));
 vi.mock("@/lib/auth/profile", () => ({ getViewer: async () => null }));
 vi.mock("@/app/play/deck-catalog", () => ({
   loadDeckCatalog: () => loadDeckCatalogMock(),
@@ -176,7 +182,8 @@ function setValue(input: HTMLInputElement, value: string) {
 function renderHub(
   decks: readonly OnlineDeckOption[] = OPTIONS,
   extra: {
-    account?: { kind: "guest" } | { kind: "signed-in"; name: string };
+    account?: { kind: "signed-in"; name: string };
+    authToken?: string;
     modeParam?: string;
   } = {},
 ) {
@@ -210,10 +217,20 @@ describe("onlineDeckOptions", () => {
     loadDeckCatalogMock.mockResolvedValue({ decks: DECKS, unavailable: false });
     const element = (await OnlinePage({
       searchParams: Promise.resolve({ seed: "7", mode: "ranked" }),
-    })) as { props: { decks?: unknown; seedParam?: string; modeParam?: string } };
+    })) as {
+      props: {
+        decks?: unknown;
+        seedParam?: string;
+        modeParam?: string;
+        authToken?: string;
+        account?: { kind: string };
+      };
+    };
     expect(element.props.decks).toEqual([...OPTIONS, INVALID_OPTION]);
     expect(element.props.seedParam).toBe("7");
     expect(element.props.modeParam).toBe("ranked");
+    expect(element.props.authToken).toBe("test-token");
+    expect(element.props.account).toMatchObject({ kind: "signed-in" });
   });
 });
 
@@ -236,16 +253,16 @@ describe("OnlineHub Match Finder (Option A)", () => {
     mounted = null;
   });
 
-  it("shows the guest home with deck, Casual default, primary CTA and friend/watch cards", () => {
+  it("shows the signed-in home with deck, Casual default, primary CTA and friend/watch cards", () => {
     mounted = renderHub();
     expect(mounted.container.querySelector("h1")?.textContent).toBe("Play online");
     expect(mounted.byTestId("selected-deck-name")?.textContent).toBe("Annie – Dark Child");
     expect(mounted.byTestId("mode-casual")?.getAttribute("aria-checked")).toBe("true");
     expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-checked")).toBe("false");
     expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Casual match");
-    expect(mounted.byTestId("account-chip")?.getAttribute("data-account")).toBe("guest");
-    expect(mounted.container.textContent).toContain("Casual needs no account");
-    expect(mounted.byTestId("account-signin")?.getAttribute("href")).toBe("/login");
+    expect(mounted.byTestId("account-chip")?.getAttribute("data-account")).toBe("signed-in");
+    expect(mounted.byTestId("account-chip")?.textContent).toContain("Player");
+    expect(mounted.byTestId("account-signin")).toBeNull();
     expect(mounted.container.textContent).toContain("Private room");
     expect(mounted.container.textContent).toContain("Watch a match");
     expect(mounted.byTestId("join-code-inline")).not.toBeNull();
@@ -281,24 +298,13 @@ describe("OnlineHub Match Finder (Option A)", () => {
     expect(mounted.byTestId("selected-deck-name")?.textContent).toBe("Annie – Dark Child");
   });
 
-  it("keeps Ranked visible as a guest and explains the account requirement inline", () => {
+  it("lets a signed-in account choose Ranked without an inline sign-in gate", () => {
     mounted = renderHub();
     mounted.click("mode-ranked");
     expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-checked")).toBe("true");
-    expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-describedby")).toBe("ranked-note");
-    const locked = mounted.byTestId("ranked-locked");
-    expect(locked?.textContent).toContain("Ranked needs an account");
-    expect(locked?.textContent).toContain(
-      "Ranked uses your account and rating. Sign in to play Ranked — Casual works without an account.",
-    );
-    const signin = mounted.byTestId<HTMLAnchorElement>("signin-ranked");
-    expect(signin?.getAttribute("href")).toBe("/login");
-    expect(signin?.textContent).toBe("Sign in to play Ranked");
-    expect(mounted.byTestId("quick-match")).toBeNull();
-
-    mounted.click("play-casual");
-    expect(mounted.byTestId("mode-casual")?.getAttribute("aria-checked")).toBe("true");
-    expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Casual match");
+    expect(mounted.byTestId("ranked-locked")).toBeNull();
+    expect(mounted.byTestId("signin-ranked")).toBeNull();
+    expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Ranked match");
   });
 
   it("never shows an invented rating for a signed-in account and lets Ranked use the server", () => {
@@ -483,6 +489,20 @@ describe("OnlineHub Match Finder (Option A)", () => {
       delete (window as unknown as { __RIFTBOUND_ONLINE_AUTH_TOKEN__?: string })
         .__RIFTBOUND_ONLINE_AUTH_TOKEN__;
     }
+  });
+
+  it("sends the server auth token when creating a room", () => {
+    mounted = renderHub(OPTIONS, { authToken: "server-token" });
+    mounted.click("open-private");
+    act(() => {
+      mounted!.byTestId("online-create")!.click();
+    });
+    const options = connectOnlineMock.mock.calls[0]![0] as { hello: () => unknown };
+    expect(options.hello()).toMatchObject({
+      type: "hello",
+      action: "create",
+      authToken: "server-token",
+    });
   });
 
   it("opens the private view, creates a room and validates inline join and watch codes", () => {

@@ -1,8 +1,11 @@
 # Contas, sessão e premium (#1003, #1024, F8)
 
 Login real com **Supabase Auth** (e-mail + senha e **Google OAuth**) usando `@supabase/supabase-js`
-e `@supabase/ssr`. O modo **Local play, no account** (guest) continua igual: sem cookie, o app lê os
-starters e os decks globais (`owner_id is null`), e os E2E/túnel não mudam.
+e `@supabase/ssr`. Desde a **#1042** não existe gameplay guest: somente `/` (landing), `/login`,
+`/auth/*`, assets/manifest/service worker e health são públicos; todo o resto (jogo, practice,
+online, decks, cartas, cosméticos, tutorial, offline, `/account`, dev e APIs) exige sessão
+válida. Sem cookie o `src/proxy.ts` redireciona páginas para `/login?next=<path+query>` e devolve
+401 JSON nas APIs protegidas; o servidor WS online rejeita conexões sem access token válido.
 
 ## Variáveis de ambiente
 
@@ -16,14 +19,15 @@ starters e os decks globais (`owner_id is null`), e os E2E/túnel não mudam.
 
 `src/lib/auth/config.ts` lê o env em runtime (para o build não congelar valores e o E2E apontar
 para o mock local sem rede) e ignora qualquer chave de service role. Sem URL/chave pública o app
-trata todo mundo como guest e a tela `/login` informa que as contas estão indisponíveis.
+trata todo o app como sem sessão (rotas protegidas continuam fechadas) e a tela `/login`
+informa que as contas estão indisponíveis.
 **Nenhum client secret do Google fica no repositório, no env ou no cliente**: o Client ID/Secret
 ficam só no dashboard do Supabase.
 
 ## Fluxos
 
-- **Login/cadastro** em `/login` (`src/app/login/`): sign in, create account, alternar modos,
-  “Continue as guest”. As server actions em `src/app/login/actions.ts` validam a entrada
+- **Login/cadastro** em `/login` (`src/app/login/`): sign in, create account, alternar modos.
+  Não há atalho “Continue as guest”. As server actions em `src/app/login/actions.ts` validam a entrada
   (`login-validation.ts`), chamam `signInWithPassword`/`signUp` e mapeiam erros para mensagens
   claras (`src/lib/auth/errors.ts`: credenciais erradas, e-mail não confirmado, conta existente,
   senha fraca, rate limit, contas indisponíveis).
@@ -42,7 +46,8 @@ seguro>` (`googleCallbackUrl`, `safeNextPath`) e o SDK anexa `sb_flow_id` (opç�
 - **Callback `/auth/callback`** (`src/app/auth/callback/route.ts`, GET): lê `code`, `next` e
   `sb_flow_id`; troca o `code` por sessão com `exchangeCodeForSession(code, { flowId })` (o
   `@supabase/ssr` grava os cookies httpOnly de sessão e remove o cookie do verifier), revalida o
-  layout (`revalidatePath("/", "layout")`) e redireciona para `safeNextPath(next)` (padrão `/`).
+  layout (`revalidatePath("/", "layout")`) e redireciona para `safeNextPath(next)` (padrão `/`;
+  nunca `/login`/`/auth/*`, sem loop).
   Qualquer erro — `error`/`error_code`/`error_description` do GoTrue, código ausente, provider
   desabilitado (“Unsupported provider: provider is not enabled”), cancelamento (`access_denied`),
   verifier/fluxo expirado ou falha na troca — é classificado em um código interno
@@ -55,21 +60,63 @@ seguro>` (`googleCallbackUrl`, `safeNextPath`) e o SDK anexa `sb_flow_id` (opç�
   `auth.getUser()` contra o Auth — nunca confia no cookie sem verificar. `src/proxy.ts` renova o
   token e reescreve os cookies quando a request já traz cookie de sessão (sem tocar em guests). A
   sessão criada pelo OAuth é a mesma das rotas/server actions/RLS do e-mail/senha (`getSessionUser`,
-  `getOwnerId`, `getViewer`); o nome vem de `user_metadata.display_name`/`full_name`/`name`
+  `getOwnerId`, `getViewer`, `getSessionAccessToken` para o handshake WS online); o nome vem de
+  `user_metadata.display_name`/`full_name`/`name`
   (`displayNameFromMetadata`), e o e-mail do Google já vem verificado, sem etapa de confirmação.
 - **Redirecionamento seguro**: `next` (query de `/login` e do callback) passa por `safeNextPath`
   (`src/lib/auth/redirect.ts`), que só aceita caminho interno (`/…`, sem `//`, esquema, `\` ou
   controle) e cai em `/` no resto. A action e o callback revalidam o destino.
 - **Confirmação de e-mail**: o `signUp` respeita a configuração do projeto Supabase. Quando não vem
   sessão (confirmação obrigatória), a tela mostra “Check your email to confirm your account, then
-  sign in” e mantém o CTA de guest; com sessão (auto-confirm), entra direto. O projeto atual está
+  sign in” com CTA de volta para a landing; com sessão (auto-confirm), entra direto. O projeto atual está
   sem mudanças de configuração global; se o Nasus quiser auto-confirm para amigos, isso é uma
   decisão de painel/MCP, não do código.
 - **Logout**: `signOutAction` encerra no Auth, limpa cookies `sb-…-auth-token` (mesmo se a rede
-  falhar) e revalida o layout. Fica na sidebar do shell (desktop) e em `/login` quando já logado
-  (tela de conta, também o “You” do celular), com o badge **Premium** quando o profile tem o flag.
+  falhar) e revalida o layout. O botão fica na sidebar do shell (desktop) e em `/account` (aba
+  “You” do celular e rota protegida da tela de conta), com o badge **Premium** quando o profile
+  tem o flag; depois do sign out o app vai para `/`. Usuário logado que visita `/login` volta para o
+  `next` seguro (ou `/`).
 - **Recuperação de senha**: continua como aviso honesto de indisponível (“Password recovery isn't
   available yet…”).
+
+## Matriz de rotas e guards (#1042)
+
+- **Público (sem sessão):** `/` (landing), `/login`, `/auth/*` (callback OAuth), assets/manifest/
+  service worker (`/manifest.webmanifest`, `/sw.js`, `/icons/*`, metadados) e saúde/assets
+  (`/api/offline/assets`, `/health`, `/readyz`). O `/` do visitante aponta os CTAs para
+  `/login?next=...`; o logado usa os links diretos.
+- **Protegido (sessão Supabase validada com `getUser`):** `/play`, `/practice`, `/online` e filhas
+  (`room`, `watch`), `/decks` (lista/novo/import/edição/local), `/cards` e detalhe, `/cosmetics`,
+  `/tutorial`, `/offline`, `/account`, `/dev/*`, `/boundary-test` e todas as APIs restantes
+  (`/api/cards`, `/api/cards/details`, `/api/decks/catalog`, `/api/offline/catalog`,
+  `/api/offline/pack`). Página sem sessão → `307 /login?next=<pathname+query>`; API sem sessão →
+  `401 { error: "unauthorized", message: "Sign in to continue." }` com `cache-control: no-store`.
+  Cookie adulterado/expirado é tratado como guest (nunca confia no cookie sem `getUser`).
+- **Segunda camada:** `src/lib/auth/guard.ts` (`requirePageUser`, `requireApiUser`) é chamado pelas
+  páginas protegidas e route handlers; server actions de decks exigem sessão e usam só o
+  `ownerId` do usuário (nada de `owner_id null`). `src/lib/auth/routes.ts` concentra o allowlist
+  testado em `tests/unit/auth/route-policy.test.ts` e `proxy.test.ts`.
+- **Decks locais:** os rascunhos em `localStorage` continuam existindo apenas dentro da área
+  logada; dados locais de visitantes anteriores ficam inertes (sem UI guest) até alguém entrar
+  na conta no mesmo browser. Não há migração automática.
+- **PWA/offline:** o service worker (v2) só precacheia `/` e `/login` no install; rotas
+  protegidas são cacheadas apenas depois de `AUTH_STATE { signedIn: true }` enviado pelo
+  `OfflineProvider` (que recebe o viewer do layout), e são apagadas no sign out. Navegação
+  offline para rota protegida com marcador guest responde `302 /login?next=...`; APIs cacheadas
+  offline só são servidas para o marcador logado (guest recebe 401). Link de convite
+  `/online/room/<code>` de guest passa pelo redirect de login e volta para a sala depois do
+  login (`next` preserva a query).
+- **Online WS:** o token vem do servidor (`getSessionAccessToken` → prop das páginas `/online*`)
+  e vai em `hello`/`queue`/`resume`/`spectate`. O `RoomManager` exige token verificável em toda
+  conexão (sem token inválido ou logout → `unauthorized`, fecha 4003); token de assento só
+  retoma o próprio `accountId`; o servidor Fly precisa de `NEXT_PUBLIC_SUPABASE_URL` e
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY` públicos para validar via GoTrue (ver `docs/DEPLOY.md`). O
+  `ONLINE_TEST_AUTH_SECRET` HMAC continua existindo apenas no processo de teste.
+- **E2E:** o projeto Playwright `auth` faz login real no mock local do GoTrue
+  (`tests/e2e/support/auth.setup.ts` → `test-results/.auth/*.json`): conta padrão para specs de
+  página única e contas extras (`e2e1@...`..`e2e12@...`) para contextos múltiplos online (dois
+  assentos não podem ser a mesma conta). Specs guest usam `storageState: { cookies: [], origins: [] }`.
+  Nunca há bypass em produção (`NEXT_PUBLIC_E2E=1` só controla hooks de teste já existentes).
 
 ## Configurar o Google no Google Cloud + Supabase (Marco/Nasus)
 
@@ -145,17 +192,20 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
   GoTrue valida assinatura/expiração. Nada é logado (nem o token, nem erro com o token). Para E2E
   hermético existe o caminho HMAC local `ONLINE_TEST_AUTH_SECRET` (só no processo de teste; em
   produção o segredo não é configurado).
-- Protocolo v1 backwards-compatible: `hello` e `queue` aceitam `authToken?: string` opcional
-  (limite `MAX_AUTH_TOKEN_LENGTH`). Cliente guest/E2E/túnel sem token continua igual.
+- Protocolo v1: `hello` e `queue` carregam `authToken` (limite `MAX_AUTH_TOKEN_LENGTH`) e o
+  servidor exige token válido em toda conexão (#1042); sem token/inválido → `unauthorized` e
+  close 4003 (nenhum frame de sala/estado é enviado). `ONLINE_TEST_AUTH_SECRET` só vale no E2E.
 - O handshake verifica o token **antes** de criar/entrar na sala/fila: inválido → erro
   `unauthorized` (“Invalid account token”); servidor sem contas configurado + token → erro claro
-  “Account sign-in is not configured on this server”; sem token → guest. O `accountId` verificado
+  “Account sign-in is not configured on this server”; sem token → “Sign in to play online” +
+  close 4003. O `accountId` verificado
   é associado à conexão e ao assento (runtime e persistido em `RoomRecord.seats` para ranked; o
   cliente nunca envia `accountId`). Filas ranked exigem conta (`account_required`), Elo/temporada
   em `docs/ranked.md`.
 - Decks salvos escolhidos no online são escopados pelo dono verificado (`resolveDeck` →
   `getSavedDeck(id, ownerId)` → `getDeck(db, id, ownerId)`): a conta só enxerga os próprios decks;
-  guest continua nos decks globais (`owner_id is null`).
+  área guest foi removida; decks de visitantes antigos (`owner_id is null`) ficam inertes sem UI
+  guest.
 - O login Google não muda esse contrato: a sessão resultante do OAuth é a mesma sessão Supabase, e
   o cliente/harness continua enviando o access token dela em `authToken` no handshake/ranked.
 
@@ -168,7 +218,9 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
 - Banco: `tests/db/accounts.test.ts` (`pnpm test:db`): trigger/cascade de profiles (incluindo
   metadata Google `full_name`/`name` como conta free), RLS de profiles/decks/deck_cards por
   dono/guest/anon, proteção de `premium` (owner × service role) e ownership do repositório.
-- E2E: `tests/e2e/login.spec.ts` (desktop e mobile) com um mock local do GoTrue
+- E2E: `tests/e2e/auth-gating-1042.spec.ts` e `tests/e2e/online/auth-gating-1042.spec.ts` cobrem
+  allowlist público, redirects `next`, APIs/WS 401/unauthorized, cookie adulterado, logout e PWA
+  guest offline; `tests/e2e/login.spec.ts` (desktop e mobile) com um mock local do GoTrue
   (`tests/e2e/support/mock-supabase.ts`, sem rede/segredos) e login real pelo Next: sign in, sign
   up com/sem sessão, e-mail não confirmado, credenciais erradas, conta duplicada, `next` externo
   bloqueado, guest, badge Premium (quando há `DATABASE_URL`) e logout.

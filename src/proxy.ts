@@ -1,51 +1,118 @@
 /**
- * Refresh de sessão do Supabase Auth (#1003). Só toca em requests com cookie
- * de sessão; renova o token e reescreve os cookies httpOnly na resposta. A
- * validação continua sendo refeita no servidor com `getUser` (nunca confiamos
- * no cookie sem verificar).
+ * Política de sessão e refresh do Supabase Auth (#1003/#1042). O proxy é a
+ * primeira camada: aplica o allowlist público (landing/login/auth/assets/health
+ * e `/api/offline/assets`), valida o cookie de sessão com `getUser`, renova os
+ * cookies httpOnly e redireciona visitantes de páginas protegidas para
+ * `/login?next=<pathname+query>`; APIs protegidas devolvem 401 JSON. Usuário
+ * logado que visita `/login` volta para o `next` seguro (ou `/`).
  */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
+import {
+  isPublicApiPath,
+  isPublicPagePath,
+  loginRedirectPath,
+  requestPathWithQuery,
+  safeLoginNext,
+  UNAUTHORIZED_MESSAGE,
+} from "@/lib/auth/routes";
+
+interface PendingCookie {
+  readonly name: string;
+  readonly value: string;
+  readonly options: Parameters<NextResponse["cookies"]["set"]>[2];
+}
+
+function cookieSecure(): boolean {
+  return process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_E2E !== "1";
+}
 
 export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
   const hasSessionCookie = request.cookies
     .getAll()
     .some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"));
   const config = hasSessionCookie ? readSupabasePublicConfig() : null;
-  if (config === null) return NextResponse.next();
 
-  let response = NextResponse.next({ request });
-  const secure = process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_E2E !== "1";
-  const supabase = createServerClient(config.url, config.anonKey, {
-    global: { fetch: fetchWithTimeout() },
-    cookieOptions: { httpOnly: true, sameSite: "lax", path: "/", secure },
-    cookies: {
-      getAll() {
-        return request.cookies.getAll().map(({ name, value }) => ({ name, value }));
+  let user: { id: string } | null = null;
+  const pendingCookies: PendingCookie[] = [];
+
+  if (config !== null) {
+    const supabase = createServerClient(config.url, config.anonKey, {
+      global: { fetch: fetchWithTimeout() },
+      cookieOptions: { httpOnly: true, sameSite: "lax", path: "/", secure: cookieSecure() },
+      cookies: {
+        getAll() {
+          return request.cookies.getAll().map(({ name, value }) => ({ name, value }));
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+          pendingCookies.length = 0;
+          for (const { name, value, options } of cookiesToSet) {
+            pendingCookies.push({
+              name,
+              value,
+              options: {
+                ...options,
+                httpOnly: true,
+                sameSite: "lax",
+                path: "/",
+                secure: cookieSecure(),
+              },
+            });
+          }
+        },
       },
-      setAll(cookiesToSet) {
-        for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, {
-            ...options,
-            httpOnly: true,
-            sameSite: "lax",
-            path: "/",
-            secure,
-          });
-        }
-      },
-    },
-  });
-  try {
-    await supabase.auth.getUser();
-  } catch {
-    // Invalid/offline session: the server components reject the cookie anyway.
+    });
+    try {
+      const { data } = await supabase.auth.getUser();
+      user = data.user ? { id: data.user.id } : null;
+    } catch {
+      // Invalid/offline session: treat as guest; server components validate again.
+      user = null;
+    }
   }
-  return response;
+
+  const withCookies = <T extends NextResponse>(response: T): T => {
+    for (const { name, value, options } of pendingCookies)
+      response.cookies.set(name, value, options);
+    return response;
+  };
+
+  const redirectTo = (location: URL): NextResponse => {
+    const response = NextResponse.redirect(location);
+    response.headers.set("cache-control", "no-store");
+    return withCookies(response);
+  };
+
+  if (pathname.startsWith("/api/")) {
+    if (!isPublicApiPath(pathname) && user === null) {
+      return withCookies(
+        NextResponse.json(
+          { error: "unauthorized", message: UNAUTHORIZED_MESSAGE },
+          { status: 401, headers: { "cache-control": "no-store" } },
+        ),
+      );
+    }
+    return withCookies(NextResponse.next({ request }));
+  }
+
+  if (isPublicPagePath(pathname)) {
+    if (pathname === "/login" && user !== null) {
+      const rawNext = request.nextUrl.searchParams.get("next");
+      const destination = rawNext === null ? "/" : safeLoginNext(rawNext, "/");
+      return redirectTo(new URL(destination, request.url));
+    }
+    return withCookies(NextResponse.next({ request }));
+  }
+
+  if (user === null) {
+    const nextPath = requestPathWithQuery(pathname, search);
+    return redirectTo(new URL(loginRedirectPath(nextPath), request.url));
+  }
+  return withCookies(NextResponse.next({ request }));
 }
 
 export const config = {

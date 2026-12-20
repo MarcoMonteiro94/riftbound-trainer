@@ -7,6 +7,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -101,8 +102,14 @@ test("a phone in an online match answers a decision on the table, not on the tab
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const contextA: BrowserContext = await browser.newContext({ ...MOBILE, deviceScaleFactor: 2 });
-  const contextB: BrowserContext = await browser.newContext({ ...MOBILE, deviceScaleFactor: 2 });
+  const contextA: BrowserContext = await newAuthedContext(browser, {
+    ...MOBILE,
+    deviceScaleFactor: 2,
+  });
+  const contextB: BrowserContext = await newAuthedContext(browser, {
+    ...MOBILE,
+    deviceScaleFactor: 2,
+  });
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
 
@@ -246,13 +253,13 @@ for (const viewport of [
   }, testInfo) => {
     test.setTimeout(180_000);
     // Instâncias locais próprias: p1 mobile no viewport do caso, p2 desktop 1440x900.
-    const contextA: BrowserContext = await browser.newContext({
+    const contextA: BrowserContext = await newAuthedContext(browser, {
       viewport: { width: viewport.width, height: viewport.height },
       isMobile: true,
       hasTouch: true,
       deviceScaleFactor: 2,
     });
-    const contextB: BrowserContext = await browser.newContext({
+    const contextB: BrowserContext = await newAuthedContext(browser, {
       viewport: { width: 1440, height: 900 },
     });
     const pageA = await contextA.newPage();

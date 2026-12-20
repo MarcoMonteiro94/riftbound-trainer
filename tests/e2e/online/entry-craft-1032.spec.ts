@@ -7,6 +7,7 @@
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   openPrivateRoom,
   openRoomOptions,
@@ -91,7 +92,7 @@ async function auditTouchTargets(page: Page, label: string): Promise<void> {
 test("hub entry is clean at desktop, phone and landscape in dark and light", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.goto("/online?seed=7");
@@ -157,11 +158,11 @@ test("hub entry is clean at desktop, phone and landscape in dark and light", asy
 test("private room view and waiting lobby show the invite link without layout shift", async ({
   browser,
 }) => {
-  const contextA = await browser.newContext({
+  const contextA = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
   });
-  const contextB = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const contextB = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
@@ -287,8 +288,8 @@ test("private room view and waiting lobby show the invite link without layout sh
 });
 
 test("watch lobby is clean and inside the viewport on phone and desktop", async ({ browser }) => {
-  const host = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const spectator = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const host = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
+  const spectator = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   try {
     const pageA = await host.newPage();
     const pageC = await spectator.newPage();

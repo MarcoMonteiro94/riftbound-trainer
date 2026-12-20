@@ -218,6 +218,15 @@ async function resumeSeat(
   const existingSeat = room.seats[seat];
   if (
     existingSeat !== undefined &&
+    existingSeat.accountId !== undefined &&
+    connection.accountId !== undefined &&
+    existingSeat.accountId !== connection.accountId
+  ) {
+    rt.sendError(connection, "unauthorized", "Seat belongs to another account");
+    return;
+  }
+  if (
+    existingSeat !== undefined &&
     existingSeat.accountId === undefined &&
     connection.accountId !== undefined
   ) {

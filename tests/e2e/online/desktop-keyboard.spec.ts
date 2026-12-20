@@ -6,6 +6,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -96,8 +97,8 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
   browser,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const contextA: BrowserContext = await browser.newContext({ ...DESKTOP });
-  const contextB: BrowserContext = await browser.newContext({ ...DESKTOP });
+  const contextA: BrowserContext = await newAuthedContext(browser, { ...DESKTOP });
+  const contextB: BrowserContext = await newAuthedContext(browser, { ...DESKTOP });
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
 

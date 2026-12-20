@@ -19,11 +19,13 @@ import { startOnlineServer, type RunningOnlineServer } from "@/server/online/ser
 const V = 1 as const;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -216,7 +218,7 @@ describe("Quick match queue service", () => {
     for (const name of ANNIE_ONLY) expect(bobWire).not.toContain(name);
 
     // The token resumes the matched seat at snapshot seq 0.
-    const resume = new TestConnection("resume-p2");
+    const resume = new TestConnection("resume-p2", "test-bob");
     await manager.handleMessage(resume, {
       type: "hello",
       v: V,
@@ -382,8 +384,10 @@ describe("Quick match queue service", () => {
 });
 
 class TestWsClient {
+  static nextAccount = 1;
   readonly ws: WsClient;
   readonly messages: ServerMessage[] = [];
+  readonly authToken = `test-token-${TestWsClient.nextAccount++}`;
 
   constructor(url: string) {
     this.ws = new WsClient(url);
@@ -400,7 +404,11 @@ class TestWsClient {
   }
 
   send(message: ClientMessage): void {
-    this.ws.send(JSON.stringify(message));
+    const outgoing =
+      (message.type === "hello" || message.type === "queue") && message.authToken === undefined
+        ? { ...message, authToken: this.authToken }
+        : message;
+    this.ws.send(JSON.stringify(outgoing));
   }
 
   async waitForMessage<T extends ServerMessage>(
@@ -438,6 +446,8 @@ describe("Quick match over the WebSocket server", () => {
 
   it("accepts queue before hello and emits redacted seq 0 snapshots to both seats", async () => {
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token.startsWith("test-token") ? { id: `acct-${token}`, email: null } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       handshakeTimeoutMs: 250,
@@ -561,7 +571,12 @@ describe("Quick match over the WebSocket server", () => {
   });
 
   it("cancels all pending tickets on server shutdown", async () => {
-    server = await startOnlineServer({ port: 0, heartbeatIntervalMs: 0 });
+    server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token.startsWith("test-token") ? { id: `acct-${token}`, email: null } : null,
+      port: 0,
+      heartbeatIntervalMs: 0,
+    });
     const alice = new TestWsClient(server.wsUrl);
     await alice.waitOpen();
     alice.send(queueMessage("join"));

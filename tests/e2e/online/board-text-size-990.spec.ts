@@ -8,6 +8,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { openSetup } from "../helpers";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -151,13 +152,13 @@ test("#990 online: slider scales the Might badge for each seat, persists on relo
   browser,
 }, testInfo) => {
   test.setTimeout(200_000);
-  const contextA: BrowserContext = await browser.newContext({
+  const contextA: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
-  const contextB: BrowserContext = await browser.newContext({
+  const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 390, height: 844 },
   });
-  const contextC: BrowserContext = await browser.newContext({
+  const contextC: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
   });
   const pageA = await contextA.newPage();

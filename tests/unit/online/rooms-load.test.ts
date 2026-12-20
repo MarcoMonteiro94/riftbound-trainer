@@ -143,7 +143,11 @@ class LoadClient {
 
   send(message: ClientMessage): boolean {
     if (this.ws.readyState !== WebSocket.OPEN) return false;
-    this.ws.send(JSON.stringify(message));
+    const outgoing =
+      (message.type === "hello" || message.type === "queue") && message.authToken === undefined
+        ? { ...message, authToken: "test-token" }
+        : message;
+    this.ws.send(JSON.stringify(outgoing));
     return true;
   }
 
@@ -364,6 +368,8 @@ describe("online load fairness (#945)", () => {
   it("serves 10 rooms x 40 intents with low action latency, canary pings and spectator handshakes", async () => {
     const store = new MemoryOnlineStore();
     server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: `acct-${Math.random()}`, email: null } : null,
       port: 0,
       store,
       handshakeTimeoutMs: 5_000,

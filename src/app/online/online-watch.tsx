@@ -24,7 +24,7 @@ import {
   type SpectatorMatchController,
 } from "@/lib/sim/client/online/spectator-controller";
 import { MatchProvider } from "@/lib/sim/client/react";
-import { ONLINE_ROOM_CODE, onlineWsUrl } from "./online-session";
+import { ONLINE_ROOM_CODE, onlineWsUrl, readOnlineAuthToken } from "./online-session";
 import { ConnectionBanner, SpectatorMatch } from "./spectator-table";
 import styles from "./online.module.css";
 import watchStyles from "./online-watch.module.css";
@@ -107,10 +107,12 @@ export function OnlineWatchView({
 
 export interface OnlineWatchProps {
   readonly code: string;
+  /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
+  readonly authToken?: string;
 }
 
 /** Rota de espectador: abre `hello action:"spectate"` e acompanha a sala. */
-export function OnlineWatch({ code }: OnlineWatchProps) {
+export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchProps) {
   const validCode = ONLINE_ROOM_CODE.test(code);
   const online = useIsOnline();
   const [room, setRoom] = useState<RoomView | null>(null);
@@ -136,6 +138,7 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
       setController(next);
       return next;
     };
+    const authToken = readOnlineAuthToken(serverAuthToken);
     const conn = connectOnline({
       url: onlineWsUrl(),
       hello: () => ({
@@ -143,6 +146,7 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
         v: PROTOCOL_VERSION,
         action: "spectate",
         roomCode: code,
+        ...(authToken === undefined ? {} : { authToken }),
       }),
       handlers: {
         onMessage(message) {
@@ -201,7 +205,7 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode, online]);
+  }, [code, validCode, online, serverAuthToken]);
 
   if (!online && room === null) {
     return (

@@ -18,6 +18,7 @@ import {
   type FlowCandidate,
 } from "../../../scripts/online-flow/core";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -340,7 +341,7 @@ test("spectator joins a long match with a >64 KiB welcome and sees the board plu
 }, testInfo) => {
   test.setTimeout(PLAY_TIMEOUT_MS);
   const openContext = async (): Promise<BrowserContext> => {
-    const context = await browser.newContext();
+    const context = await newAuthedContext(browser);
     await context.addInitScript((wsUrl) => {
       (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
         wsUrl;

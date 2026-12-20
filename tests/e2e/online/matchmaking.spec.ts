@@ -8,7 +8,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -84,7 +84,7 @@ function expectNoHiddenLeak(recorder: FrameRecorder, seat: "p1" | "p2"): void {
 }
 
 test("cancelling during the wait returns to the hub", async ({ browser }) => {
-  const context: BrowserContext = await browser.newContext();
+  const context: BrowserContext = await newAuthedContext(browser);
   const page = await context.newPage();
   await page.goto("/online");
 
@@ -106,7 +106,7 @@ test("cancelling before the WebSocket opens returns to the hub without an error"
 }) => {
   // Atraso a abertura do socket para garantir o clique de Cancel enquanto o
   // WebSocket ainda está em CONNECTING (o handshake real em 127.0.0.1 é rápido).
-  const context: BrowserContext = await browser.newContext();
+  const context: BrowserContext = await newAuthedContext(browser);
   const page = await context.newPage();
   await page.addInitScript(() => {
     class SlowWebSocket {
@@ -167,9 +167,9 @@ test("cancelling before the WebSocket opens returns to the hub without an error"
 test("two contexts pair into the setup while a third player stays out and frames stay hidden", async ({
   browser,
 }) => {
-  const contextA: BrowserContext = await browser.newContext();
-  const contextB: BrowserContext = await browser.newContext();
-  const contextC: BrowserContext = await browser.newContext();
+  const contextA: BrowserContext = await newAuthedContext(browser);
+  const contextB: BrowserContext = await newAuthedContext(browser);
+  const contextC: BrowserContext = await newAuthedContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const pageC = await contextC.newPage();

@@ -1,9 +1,10 @@
+import { newAuthedContext } from "./fixture";
 /**
  * E2E #1025: regressão mobile do hub `/online` — Private room e Watch a match
  * lado a lado em 390x844, com o input de Watch estourando o card. No celular
  * os cards secundários empilham em 1 coluna e nenhum input passa do card;
  * desktop 1440x900 mantém 2 colunas, paisagem 844x390 segue utilizável, dark e
- * light, guest e conta, e a sala privada também não estoura.
+ * light, conta logada, e a sala privada também não estoura.
  */
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -150,21 +151,21 @@ async function expectHubLayout(
   }
 }
 
-test("guest hub stacks Private room and Watch on phones and keeps two columns on desktop", async ({
+test("signed-in hub stacks Private room and Watch on phones and keeps two columns on desktop", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.goto("/online");
-    await expect(page.getByTestId("account-chip")).toHaveAttribute("data-account", "guest");
+    await expect(page.getByTestId("account-chip")).toHaveAttribute("data-account", "signed-in");
 
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
-      await expectHubLayout(page, viewport, `guest ${viewport.name} dark`);
+      await expectHubLayout(page, viewport, `hub ${viewport.name} dark`);
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-      await expectHubLayout(page, viewport, `guest ${viewport.name} light`);
+      await expectHubLayout(page, viewport, `hub ${viewport.name} light`);
     }
   } finally {
     await context.close();
@@ -172,7 +173,7 @@ test("guest hub stacks Private room and Watch on phones and keeps two columns on
 });
 
 test("account hub keeps the same stacked mobile layout without overflow", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   try {
     await context.addInitScript(() => {
       (
@@ -200,7 +201,7 @@ test("account hub keeps the same stacked mobile layout without overflow", async 
 test("private room view stacks its cards and keeps inputs inside them on phones", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
     await page.goto("/online");

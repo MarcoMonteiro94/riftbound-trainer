@@ -16,6 +16,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { authStatePath } from "../play/auth-state";
 import { serveCardArt } from "../play/driver";
 import {
   chooseFlowAction,
@@ -375,6 +376,7 @@ export async function runFlowMatch(
     const context = await browser.newContext({
       ...mobileDefaults(viewport),
       baseURL: options.baseUrl,
+      storageState: authStatePath(role === "p2" ? "second" : "default"),
     });
     await context.addInitScript((wsUrl) => {
       (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =

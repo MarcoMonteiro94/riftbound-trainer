@@ -85,7 +85,7 @@ const COPY: Record<
   },
   create: {
     title: "Create account",
-    lead: "Create an account to keep your decks and progress on every device. You can still play as a guest.",
+    lead: "Create an account to keep your decks and progress on every device.",
     submit: "Create account",
     loading: "Creating account…",
     switchText: "Already have an account?",
@@ -196,9 +196,7 @@ export function LoginScreen({
       router.replace(result.next);
       router.refresh();
     } catch {
-      setAuthError(
-        "Something went wrong while contacting accounts. Try again or continue as guest.",
-      );
+      setAuthError("Something went wrong while contacting accounts. Try again.");
       setPending(null);
     }
   }
@@ -298,7 +296,7 @@ export function LoginScreen({
             </li>
             <li>
               <User aria-hidden="true" size={13} strokeWidth={1.8} />
-              Local play, no account
+              One account for every mode
             </li>
           </ul>
         </div>
@@ -540,8 +538,8 @@ export function LoginScreen({
                 <p className={styles.noticeText}>
                   {notice.kind === "confirm" ? notice.message : LOGIN_NOTICES[notice.kind]}
                 </p>
-                <Link href="/play" className={styles.noticeCta} data-testid="login-notice-cta">
-                  Continue as guest
+                <Link href="/" className={styles.noticeCta} data-testid="login-notice-cta">
+                  Back to home
                   <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />
                 </Link>
               </div>
@@ -597,14 +595,6 @@ export function LoginScreen({
             >
               {copy.switchAction}
             </button>
-          </p>
-
-          <p className={styles.guest}>
-            Just browsing?{" "}
-            <Link href="/play" className={styles.guestLink} data-testid="login-guest">
-              Continue as guest
-              <ArrowRight aria-hidden="true" size={13} strokeWidth={2} />
-            </Link>
           </p>
 
           <p className={styles.legal}>

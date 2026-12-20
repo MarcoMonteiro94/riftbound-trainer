@@ -7,7 +7,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../../src/lib/sim/cards";
-import { startOnlineFixture, type OnlineFixture } from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -295,8 +295,11 @@ test("both players choose Garen at 1440x900 and 390x844 and start with that deck
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const contextA: BrowserContext = await browser.newContext({ ...DESKTOP });
-  const contextB: BrowserContext = await browser.newContext({ ...MOBILE, deviceScaleFactor: 2 });
+  const contextA: BrowserContext = await newAuthedContext(browser, { ...DESKTOP });
+  const contextB: BrowserContext = await newAuthedContext(browser, {
+    ...MOBILE,
+    deviceScaleFactor: 2,
+  });
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
@@ -371,8 +374,11 @@ test("without a choice Annie is the fallback while the other seat keeps its chos
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const contextA: BrowserContext = await browser.newContext({ ...DESKTOP });
-  const contextB: BrowserContext = await browser.newContext({ ...MOBILE, deviceScaleFactor: 2 });
+  const contextA: BrowserContext = await newAuthedContext(browser, { ...DESKTOP });
+  const contextB: BrowserContext = await newAuthedContext(browser, {
+    ...MOBILE,
+    deviceScaleFactor: 2,
+  });
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();

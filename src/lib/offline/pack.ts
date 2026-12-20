@@ -127,10 +127,10 @@ async function defaultCacheUrls(urls: readonly string[]): Promise<CacheUrlsResul
     try {
       const url = new URL(raw, window.location.origin);
       const cacheName = url.pathname.startsWith("/api/")
-        ? "riftbound-api-v1"
+        ? "riftbound-api-v2"
         : url.origin !== window.location.origin
-          ? "riftbound-images-v1"
-          : "riftbound-shell-v1";
+          ? "riftbound-images-v2"
+          : "riftbound-shell-v2";
       const cache = await caches.open(cacheName);
       const request =
         url.origin !== window.location.origin && url.pathname !== "/_next/image"
@@ -154,7 +154,7 @@ async function defaultClearCaches(): Promise<void> {
     return;
   }
   if (typeof caches === "undefined") return;
-  await Promise.all([caches.delete("riftbound-api-v1"), caches.delete("riftbound-images-v1")]);
+  await Promise.all([caches.delete("riftbound-api-v2"), caches.delete("riftbound-images-v2")]);
 }
 
 export interface DownloadOfflinePackOptions {

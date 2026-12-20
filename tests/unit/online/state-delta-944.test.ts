@@ -14,11 +14,13 @@ import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 const V = PROTOCOL_VERSION;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {

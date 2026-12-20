@@ -100,7 +100,7 @@ test("PWA manifest, install metadata and service worker are wired in production"
     caches: await caches.keys(),
   }));
   expect(sw.controller).toContain("/sw.js");
-  expect(sw.caches).toEqual(expect.arrayContaining(["riftbound-shell-v1", "riftbound-assets-v1"]));
+  expect(sw.caches).toEqual(expect.arrayContaining(["riftbound-shell-v2", "riftbound-assets-v2"]));
 });
 
 test("offline PWA: shell reload, catalog, deck builder, practice play and persistence", async ({

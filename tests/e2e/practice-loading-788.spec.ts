@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { AUTH_STATE_PATH } from "./support/auth-state";
 
 // #788: the visible /practice loading skeleton used to be taller than the viewport
 // on phones, so the page scrolled while Next streamed the table into a hidden node.
@@ -24,6 +25,7 @@ test("the practice loading state never scrolls the page", async ({ browser, base
   const context = await browser.newContext({
     baseURL,
     javaScriptEnabled: false,
+    storageState: AUTH_STATE_PATH,
     viewport: VIEWPORTS[0],
   });
   const page = await context.newPage();

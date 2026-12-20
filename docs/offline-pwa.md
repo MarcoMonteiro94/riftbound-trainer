@@ -22,18 +22,21 @@ standalone`, `start_url: /play`, `scope: /`, cores dos tokens (`#0f171c`), ícon
 
 ## Service worker (`public/sw.js`)
 
-Versão em `VERSION` (hoje `v1`), com quatro caches versionados:
+Versão em `VERSION` (hoje `v2`), com quatro caches versionados:
 
-| Cache                 | Conteúdo                                                                                                                          | Estratégia                                                                                                                                                                           |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `riftbound-shell-v1`  | rotas do app (`/`, `/play`, `/cards`, `/decks`, `/decks/new`, `/practice`, `/tutorial`, `/online`, `/offline`), manifest e ícones | install precacheia; navegação é network-first com fallback pelo pathname (ignorando query) e `/offline` por último                                                                   |
-| `riftbound-assets-v1` | `/_next/static/**` (chunks, CSS, fontes, chunk lazy do worker)                                                                    | cache-first; o install lê `/api/offline/assets` para precarecer todos os arquivos hash do build                                                                                      |
-| `riftbound-images-v1` | artes de cartas                                                                                                                   | cache-first por `/_next/image` online; o pacote offline guarda a resposta de `/_next/image?url=...&w=744&q=90` e o fallback offline procura essa chave canônica pelo parâmetro `url` |
-| `riftbound-api-v1`    | somente GETs de catálogo (`/api/cards`, `/api/cards/details`, `/api/decks/catalog`, `/api/offline/catalog`, `/api/offline/pack`)  | network-first com fallback do cache                                                                                                                                                  |
+| Cache                 | Conteúdo                                                                                                                         | Estratégia                                                                                                                                                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `riftbound-shell-v2`  | rotas públicas (`/`, `/login`), manifest/ícones e rotas protegidas só após `AUTH_STATE signedIn`                                 | install precacheia só o público; sessão logada precacheia o shell protegido; navegação é network-first com fallback pelo pathname (ignorando query); guest offline em rota protegida recebe 302 `/login?next=...` |
+| `riftbound-assets-v2` | `/_next/static/**` (chunks, CSS, fontes, chunk lazy do worker)                                                                   | cache-first; o install lê `/api/offline/assets` para precarecer todos os arquivos hash do build                                                                                                                   |
+| `riftbound-images-v2` | artes de cartas                                                                                                                  | cache-first por `/_next/image` online; o pacote offline guarda a resposta de `/_next/image?url=...&w=744&q=90` e o fallback offline procura essa chave canônica pelo parâmetro `url`                              |
+| `riftbound-api-v2`    | somente GETs de catálogo (`/api/cards`, `/api/cards/details`, `/api/decks/catalog`, `/api/offline/catalog`, `/api/offline/pack`) | network-first com fallback do cache                                                                                                                                                                               |
 
 Regras de segurança/consistência:
 
 - só `GET` é interceptado; POST/mutations de server actions nunca entram em cache;
+- desde a #1042 o service worker não serve shell/API protegidos para guest offline: o
+  `OfflineProvider` envia `AUTH_STATE { signedIn }` (viewer do layout), o sign out limpa as rotas
+  protegidas e o cache de API; respostas redirecionadas (`/play` → `/login`) nunca são cacheadas;
 - `/ws`, `/ws/*` e requisições WebSocket são ignoradas; `/online` só pode vir do precache de
   navegação como qualquer rota do shell, nunca o socket;
 - HTML novo nunca é servido com JS velho: navegação é network-first, assets hash são imutáveis
@@ -146,7 +149,7 @@ abrir `/play`, baixar o pacote, DevTools → Network → Offline, recarregar.
 ## Como atualizar
 
 1. Ao mudar estratégias/caches do SW, incremente `VERSION` em `public/sw.js` (os caches
-   `riftbound-*-v1` antigos são apagados no `activate`).
+   `riftbound-*-v2` antigos são apagados no `activate`).
 2. Se adicionar um GET de catálogo cacheável, inclua no `API_ALLOWLIST` e nos testes do SW.
 3. Se mudar o schema do IndexedDB, incremente `OFFLINE_DB_VERSION` em `src/lib/offline/idb.ts`
    e trate a migração em `onupgradeneeded`; os leitores já rejeitam registros inválidos.

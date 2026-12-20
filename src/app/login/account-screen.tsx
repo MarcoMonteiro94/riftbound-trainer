@@ -19,8 +19,7 @@ export function AccountScreen({ email, displayName, premium }: AccountScreenProp
           <span className={styles.overline}>Your archive</span>
           <p className={styles.artTitle}>Your account is signed in.</p>
           <p className={styles.artText}>
-            Your decks stay with this account on every device. Local play works with or without an
-            account.
+            Your decks, matches and cosmetics stay with this account on every device.
           </p>
         </div>
       </aside>

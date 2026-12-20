@@ -40,6 +40,14 @@ const GOOGLE_USER: MockUser = {
   },
 };
 
+const extraPlayers: MockUser[] = Array.from({ length: 12 }, (_, index) => ({
+  id: `100000${String(index + 2).padStart(2, "0")}-0000-4000-8000-000000000000`,
+  email: `e2e${index + 1}@riftbound.gg`,
+  password: "correcthorse",
+  confirmed: true,
+  metadata: { display_name: `E2E Player ${index + 1}` },
+}));
+
 const seeded: MockUser[] = [
   {
     id: "11111111-1111-4111-8111-111111111111",
@@ -62,6 +70,7 @@ const seeded: MockUser[] = [
     confirmed: false,
     metadata: { display_name: "Pending Player" },
   },
+  ...extraPlayers,
 ];
 
 const users = new Map(seeded.map((user) => [user.email.toLowerCase(), user]));

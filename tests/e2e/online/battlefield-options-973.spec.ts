@@ -14,6 +14,7 @@ import {
   type Page,
 } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -235,8 +236,8 @@ async function startSetup(
   const contextOptions = mobile
     ? { viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
     : { viewport };
-  const contextA = await browser.newContext(contextOptions);
-  const contextB = await browser.newContext(contextOptions);
+  const contextA = await newAuthedContext(browser, contextOptions);
+  const contextB = await newAuthedContext(browser, contextOptions);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const framesA = recordFrames(pageA);

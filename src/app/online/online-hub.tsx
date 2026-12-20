@@ -3,9 +3,8 @@
 /**
  * Hub online (craft #996, Opção A — Match Finder): escolher deck → Casual ou
  * Ranked → fila, com sala privada, entrar por código e assistir como caminhos
- * secundários. Guest joga Casual sem conta; Ranked fica visível e mostra o
- * aviso de conta ao ser escolhido. O cliente de fila é o `connectQuickMatch`
- * existente; contas/rating e o backend ranqueado ficam fora deste PR (#1003).
+ * secundários. Toda a área exige sessão logada (#1042); o token da sessão vai
+ * no handshake WS. O cliente de fila é o `connectQuickMatch` existente.
  */
 
 import {
@@ -20,7 +19,6 @@ import {
   User,
   Users,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -33,8 +31,8 @@ import { PROTOCOL_VERSION } from "@/lib/sim/online";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
 import {
-  GUEST_ACCOUNT,
   MatchModeChoice,
+  SIGNED_IN_ACCOUNT,
   type MatchMode,
   type OnlineAccount,
 } from "./match-mode-choice";
@@ -64,8 +62,10 @@ export interface OnlineHubProps {
   readonly noticeParam?: string;
   /** Starters and saved decks offered in the hub (invalid saved decks included). */
   readonly decks?: readonly OnlineDeckOption[];
-  /** Account known to the hub; today the app only has guest (auth is #1003). */
+  /** Conta logada exibida no hub (nome vem do servidor). */
   readonly account?: OnlineAccount;
+  /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
+  readonly authToken?: string;
   /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
   readonly modeParam?: string;
   /** Cosméticos do assento (perfil premium); default Archive Gold. */
@@ -99,8 +99,6 @@ const CANCEL_NOTICE = "Search cancelled.";
 const ROOM_CODE_ERROR = "Enter a room code (4–16 uppercase letters and digits).";
 const RANKED_AVAILABLE = true;
 const subscribeAuthToken = () => () => {};
-const authTokenSnapshot = (): string | undefined => readOnlineAuthToken();
-const authTokenServerSnapshot = (): string | undefined => undefined;
 
 /** The queue failure copy per failure kind; server rejections keep the engine/server message. */
 export function queueErrorCopy(failure: QueueFailure): { title: string; text: string } {
@@ -117,7 +115,8 @@ export function OnlineHub({
   seedParam,
   noticeParam,
   decks = [],
-  account = GUEST_ACCOUNT,
+  account = SIGNED_IN_ACCOUNT,
+  authToken: serverAuthToken,
   modeParam,
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
 }: OnlineHubProps) {
@@ -130,11 +129,11 @@ export function OnlineHub({
 
   const [view, setView] = useState<View>("home");
   const [mode, setMode] = useState<MatchMode>(modeParam === "ranked" ? "ranked" : "casual");
-  const authToken = useSyncExternalStore(
-    subscribeAuthToken,
-    authTokenSnapshot,
-    authTokenServerSnapshot,
+  const authTokenSnapshot = useCallback(
+    () => readOnlineAuthToken(serverAuthToken),
+    [serverAuthToken],
   );
+  const authToken = useSyncExternalStore(subscribeAuthToken, authTokenSnapshot, authTokenSnapshot);
   const [deckKey, setDeckKey] = useState<string>(() => defaultHubDeckKey(decks) ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerDraft, setPickerDraft] = useState<string | undefined>(undefined);
@@ -161,13 +160,9 @@ export function OnlineHub({
   const parsedSeed = parseSeed(seedText);
   const seedError = parsedSeed.error ?? null;
   const selectedDeck = decks.find((option) => deckOptionKey(option) === deckKey);
-  const effectiveAccount: OnlineAccount =
-    account.kind === "guest" && authToken !== undefined
-      ? { kind: "signed-in", name: "Player" }
-      : account;
-  const guest = effectiveAccount.kind === "guest";
-  const rankedLocked = guest && mode === "ranked";
-  const rankedUnavailable = !guest && mode === "ranked" && !RANKED_AVAILABLE;
+  const effectiveAccount = account;
+  const rankedLocked = false;
+  const rankedUnavailable = mode === "ranked" && !RANKED_AVAILABLE;
 
   useEffect(() => {
     if (noticeParam === "room-closed")
@@ -229,7 +224,7 @@ export function OnlineHub({
       }
       const option = decks.find((candidate) => deckOptionKey(candidate) === key);
       if (option?.isLegal === false) return;
-      if (kind === "ranked" && (guest || !RANKED_AVAILABLE)) return;
+      if (kind === "ranked" && !RANKED_AVAILABLE) return;
       disposeClient();
       setQueueError(null);
       setNotice(null);
@@ -248,12 +243,11 @@ export function OnlineHub({
 
       const nameValue = readOnlineName();
       const deck = option === undefined ? undefined : deckChoiceOf(option, seatCosmetics);
-      const token = readOnlineAuthToken();
       const joinMessage = queueJoinMessage({
         mode: kind,
         ...(nameValue === undefined ? {} : { name: nameValue }),
         ...(deck === undefined ? {} : { deck }),
-        ...(token === undefined ? {} : { authToken: token }),
+        ...(authToken === undefined ? {} : { authToken }),
       });
       let opened = false;
       const fail = (failure: QueueFailure) => {
@@ -325,7 +319,7 @@ export function OnlineHub({
         setPendingFocus("retry-match");
       }
     },
-    [decks, disposeClient, guest, online, router, seatCosmetics],
+    [decks, disposeClient, online, router, seatCosmetics, authToken],
   );
 
   const cancelSearch = () => {
@@ -525,35 +519,21 @@ export function OnlineHub({
     </p>
   ) : null;
 
-  const accountChip =
-    effectiveAccount.kind === "guest" ? (
-      <div className={styles.account} data-testid="account-chip" data-account="guest">
-        <span className={styles.accountAvatar} aria-hidden="true">
-          <User size={18} strokeWidth={1.8} />
+  const accountChip = (
+    <div className={styles.account} data-testid="account-chip" data-account="signed-in">
+      <span className={styles.accountAvatar} aria-hidden="true">
+        <User size={18} strokeWidth={1.8} />
+      </span>
+      <span className={styles.accountText}>
+        <span className={styles.accountName}>{effectiveAccount.name}</span>
+        <span className={styles.accountSub}>
+          {effectiveAccount.rating === undefined
+            ? "Signed in"
+            : `Ranked ${effectiveAccount.rating}`}
         </span>
-        <span className={styles.accountText}>
-          <span className={styles.accountName}>Guest</span>
-          <span className={styles.accountSub}>Casual needs no account</span>
-        </span>
-        <Link href="/login" className={styles.secondary} data-testid="account-signin">
-          Sign in
-        </Link>
-      </div>
-    ) : (
-      <div className={styles.account} data-testid="account-chip" data-account="signed-in">
-        <span className={styles.accountAvatar} aria-hidden="true">
-          <User size={18} strokeWidth={1.8} />
-        </span>
-        <span className={styles.accountText}>
-          <span className={styles.accountName}>{effectiveAccount.name}</span>
-          <span className={styles.accountSub}>
-            {effectiveAccount.rating === undefined
-              ? "Signed in"
-              : `Ranked ${effectiveAccount.rating}`}
-          </span>
-        </span>
-      </div>
-    );
+      </span>
+    </div>
+  );
 
   const deckSummary =
     selectedDeck === undefined ? null : (
@@ -580,41 +560,6 @@ export function OnlineHub({
         </button>
       </div>
     );
-
-  const lockedNotice = rankedLocked ? (
-    <div
-      id="ranked-note"
-      className={`${styles.notice} ${styles.noticeGold}`}
-      data-testid="ranked-locked"
-    >
-      <span className={styles.noticeIcon} aria-hidden="true">
-        <Lock size={16} strokeWidth={1.8} />
-      </span>
-      <div className={styles.noticeBody}>
-        <p className={styles.noticeTitle}>Ranked needs an account</p>
-        <p className={styles.noticeText}>
-          Ranked uses your account and rating. Sign in to play Ranked — Casual works without an
-          account.
-        </p>
-        <div className={styles.noticeActions}>
-          <Link href="/login" className={styles.primary} data-testid="signin-ranked">
-            Sign in to play Ranked
-          </Link>
-          <button
-            type="button"
-            className={styles.secondary}
-            data-testid="play-casual"
-            onClick={() => {
-              chooseMode("casual");
-              setPendingFocus("mode-casual");
-            }}
-          >
-            Play Casual instead
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : null;
 
   const unavailableNotice = rankedUnavailable ? (
     <div
@@ -716,7 +661,6 @@ export function OnlineHub({
             rankedLocked={rankedLocked}
             onChange={chooseMode}
           />
-          {lockedNotice}
           {unavailableNotice}
           {rankedLocked || rankedUnavailable ? null : (
             <div className={styles.ctaRow}>

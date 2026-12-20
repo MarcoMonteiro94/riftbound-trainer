@@ -8,6 +8,7 @@
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
   openPrivateRoom,
@@ -187,9 +188,18 @@ test("online mobile and spectator touch targets are at least 44x44 on turn 1 and
   browser,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const contextA: BrowserContext = await browser.newContext({ ...PHONE, deviceScaleFactor: 2 });
-  const contextB: BrowserContext = await browser.newContext({ ...PHONE, deviceScaleFactor: 2 });
-  const contextC: BrowserContext = await browser.newContext({ ...PHONE, deviceScaleFactor: 2 });
+  const contextA: BrowserContext = await newAuthedContext(browser, {
+    ...PHONE,
+    deviceScaleFactor: 2,
+  });
+  const contextB: BrowserContext = await newAuthedContext(browser, {
+    ...PHONE,
+    deviceScaleFactor: 2,
+  });
+  const contextC: BrowserContext = await newAuthedContext(browser, {
+    ...PHONE,
+    deviceScaleFactor: 2,
+  });
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();

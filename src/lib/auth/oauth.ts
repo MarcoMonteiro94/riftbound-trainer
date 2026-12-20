@@ -6,7 +6,7 @@
 import { resolveSiteOrigin, type SiteOriginInput } from "@/lib/site-origin";
 import type { SupabasePublicConfig } from "./config";
 import type { OAuthCallbackErrorCode } from "./errors";
-import { safeNextPath } from "./redirect";
+import { safeLoginNext } from "./routes";
 import type { GoogleOAuthStatus } from "./types";
 
 export const GOOGLE_SETTINGS_TIMEOUT_MS = 3000;
@@ -51,7 +51,7 @@ export async function googleProviderStatus(
 /** `<origem>/auth/callback?next=<caminho interno seguro>` para `redirectTo`. */
 export function googleCallbackUrl(origin: string | URL, next: unknown): string {
   const url = new URL("/auth/callback", origin);
-  url.searchParams.set("next", safeNextPath(next));
+  url.searchParams.set("next", safeLoginNext(next, "/"));
   return url.toString();
 }
 
@@ -63,7 +63,7 @@ export function oauthLoginErrorUrl(
 ): URL {
   const url = new URL("/login", base);
   url.searchParams.set("authError", code);
-  const safe = safeNextPath(next);
+  const safe = safeLoginNext(next, "/");
   if (safe !== "/") url.searchParams.set("next", safe);
   return url;
 }

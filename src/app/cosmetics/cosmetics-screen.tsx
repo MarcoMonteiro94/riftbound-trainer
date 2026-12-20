@@ -22,7 +22,7 @@ import {
 import { saveCosmeticsAction } from "./actions";
 import styles from "./cosmetics.module.css";
 
-export type AccountState = "guest" | "free" | "premium";
+export type AccountState = "free" | "premium";
 
 export interface AltArtDeckSummary {
   readonly id: string;
@@ -124,18 +124,6 @@ function AccountChip({
   readonly email: string | null;
 }) {
   const name = displayName?.trim() || email?.split("@")[0] || "Player";
-  if (account === "guest") {
-    return (
-      <span
-        className={styles.accountChip}
-        data-account="guest"
-        data-testid="cosmetics-account-chip"
-      >
-        <b>Guest</b>
-        <span>Not signed in</span>
-      </span>
-    );
-  }
   return (
     <span
       className={styles.accountChip}
@@ -357,53 +345,31 @@ export function CosmeticsScreen({
           </span>
           <div className={styles.noticeBody}>
             <h2 id="cosmetics-notice-title" className={styles.noticeTitle}>
-              {account === "guest"
-                ? "Cosmetics are a Premium feature"
-                : "Premium isn't active on this account"}
+              Premium isn&apos;t active on this account
             </h2>
-            {account === "guest" ? (
-              <p>
-                Sign in to check whether Premium is active on your account. Practice, decks and
-                casual online play work without an account.
-              </p>
-            ) : (
-              <>
-                <p>
-                  Cosmetics unlock with Premium. During preview, Premium is enabled manually on an
-                  account — billing isn&apos;t available yet.
-                </p>
-                <p id="premium-note" className={styles.hint}>
-                  Premium is checked from your account profile. No purchase is made from this
-                  screen.
-                </p>
-              </>
-            )}
+            <p>
+              Cosmetics unlock with Premium. During preview, Premium is enabled manually on an
+              account — billing isn&apos;t available yet.
+            </p>
+            <p id="premium-note" className={styles.hint}>
+              Premium is checked from your account profile. No purchase is made from this screen.
+            </p>
             <div className={styles.noticeActions} data-testid="cosmetics-notice-actions">
-              {account === "guest" ? (
-                <Link
-                  href="/login?next=/cosmetics"
-                  className={styles.primary}
-                  data-testid="cosmetics-sign-in"
-                >
-                  Sign in
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.primary}
-                  aria-describedby="premium-note"
-                  data-testid="cosmetics-get-premium"
-                  onClick={() =>
-                    setPremiumInfo(
-                      "Premium billing isn't available yet. Premium is enabled manually on your account during preview.",
-                    )
-                  }
-                >
-                  Get Premium
-                </button>
-              )}
+              <button
+                type="button"
+                className={styles.primary}
+                aria-describedby="premium-note"
+                data-testid="cosmetics-get-premium"
+                onClick={() =>
+                  setPremiumInfo(
+                    "Premium billing isn't available yet. Premium is enabled manually on your account during preview.",
+                  )
+                }
+              >
+                Get Premium
+              </button>
               <Link
-                href="/login"
+                href="/account"
                 className={styles.secondary}
                 data-testid="cosmetics-back-to-profile"
               >

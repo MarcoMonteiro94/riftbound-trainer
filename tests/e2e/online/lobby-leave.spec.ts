@@ -12,7 +12,12 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import { startOnlineFixture, type OnlineFixture, openPrivateRoom } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  openPrivateRoom,
+} from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -44,7 +49,7 @@ async function openContext(
   browser: Browser,
   options: BrowserContextOptions,
 ): Promise<OnlineContext> {
-  const context = await browser.newContext(options);
+  const context = await newAuthedContext(browser, options);
   const page = await context.newPage();
   return { context, page };
 }
@@ -109,7 +114,7 @@ for (const { name, options } of VIEWPORTS) {
       });
 
       // The closed room code is gone, not "Room is full".
-      extra = await browser.newContext(options);
+      extra = await newAuthedContext(browser, options);
       const late = await extra.newPage();
       await late.goto(`/online/room/${host.code}`);
       await expect(late.getByTestId("online-room-error")).toBeVisible();

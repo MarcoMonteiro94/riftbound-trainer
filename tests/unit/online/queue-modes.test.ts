@@ -32,8 +32,9 @@ class TestConnection implements RoomConnection {
   readonly messages: ServerMessage[] = [];
   accountId?: string;
 
-  constructor(id: string) {
+  constructor(id: string, accountId: string | null = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId === null ? undefined : accountId;
   }
 
   send(message: ServerMessage): void {
@@ -139,7 +140,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       mode: "casual",
       position: 1,
     });
-    expect(queueMessages(alice).at(-1)?.rating).toBeUndefined();
+    expect(queueMessages(alice).at(-1)?.rating).toMatchObject({ rating: 1200, games: 0 });
 
     await manager.handleMessage(bob, queueMessage({ name: "Bob" }));
     const matchedA = queueMessages(alice).at(-1);
@@ -151,7 +152,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     expect(latestSnapshot(bob)?.mode).toBe("casual");
     const room = manager.runtime.roomsByCode.get(matchedA!.roomCode!);
     expect(room?.record.mode).toBe("casual");
-    expect(room?.record.seats.p1?.accountId).toBeUndefined();
+    expect(room?.record.seats.p1?.accountId).toBe("test-alice");
     expect(await store.listRankedMatches()).toEqual([]);
   });
 
@@ -190,14 +191,14 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     void clock;
   });
 
-  it("rejects ranked guests with account_required without queueing", async () => {
+  it("rejects guests without a session before queueing", async () => {
     const { manager, queue } = furniture();
-    const guest = new TestConnection("guest");
+    const guest = new TestConnection("guest", null);
     await manager.handleMessage(guest, queueMessage({ mode: "ranked", name: "Guest" }));
     expect(guest.messages.at(-1)).toMatchObject({
       type: "error",
-      code: "account_required",
-      message: "Sign in to play Ranked",
+      code: "unauthorized",
+      message: "Sign in to play online",
     });
     expect(queue.pendingCount).toBe(0);
     expect(guest.messages.some((message) => message.type === "matchStart")).toBe(false);

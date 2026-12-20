@@ -1,12 +1,13 @@
 /**
- * E2E #1005: hub /online com a Opção A (Match Finder) do craft #996 — guest
- * home, deck picker, Ranked bloqueado como guest, fila Casual (status ao vivo,
+ * E2E #1005: hub /online com a Opção A (Match Finder) do craft #996 — home
+ * logada, deck picker, fila Casual/Ranked, fila Casual (status ao vivo,
  * timer, Hide/Show, Cancel), erro com Retry, paridade de duas abas, sala
  * privada/código/convite/watch e medidas de mobile/paisagem/alvos.
  */
 
 import { expect, test, type Page } from "@playwright/test";
 import {
+  newAuthedContext,
   startOnlineFixture,
   openPrivateRoom,
   openRoomOptions,
@@ -69,10 +70,10 @@ async function auditTouchTargets(page: Page, label: string): Promise<number> {
   return result.length;
 }
 
-test("match finder home, deck picker and ranked gate across desktop, mobile, small and landscape", async ({
+test("match finder home, deck picker and ranked match across desktop, mobile, small and landscape", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.goto("/online");
@@ -87,8 +88,7 @@ test("match finder home, deck picker and ranked gate across desktop, mobile, sma
         await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
       await expect(page.getByTestId("mode-ranked")).toBeVisible();
       await expect(page.getByTestId("quick-match")).toContainText("Find Casual match");
-      await expect(page.getByText("Casual needs no account")).toBeVisible();
-      await expect(page.getByTestId("account-signin")).toHaveAttribute("href", "/login");
+      await expect(page.getByTestId("account-chip")).toHaveAttribute("data-account", "signed-in");
       await expect(page.getByTestId("join-code-inline")).toBeVisible();
       await expect(page.getByTestId("watch-room-code-input")).toBeVisible();
       expect(await overflowOf(page), `${viewport.name}: horizontal overflow`).toBeLessThanOrEqual(
@@ -123,17 +123,12 @@ test("match finder home, deck picker and ranked gate across desktop, mobile, sma
         await expect(page.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
       }
 
-      // Ranked is always visible; as guest it explains the account need without a dead end.
+      // Signed-in accounts can pick Ranked directly; Casino is one click away.
       await page.getByTestId("mode-ranked").click();
-      await expect(page.getByTestId("ranked-locked")).toContainText("Ranked needs an account");
-      await expect(page.getByTestId("ranked-locked")).toContainText(
-        "Ranked uses your account and rating. Sign in to play Ranked — Casual works without an account.",
-      );
-      await expect(page.getByTestId("signin-ranked")).toHaveAttribute("href", "/login");
-      expect(await page.getByTestId("quick-match").count()).toBe(0);
-      await page.getByTestId("play-casual").click();
+      await expect(page.getByTestId("ranked-locked")).toHaveCount(0);
+      await expect(page.getByTestId("quick-match")).toContainText("Find Ranked match");
+      await page.getByTestId("mode-casual").click();
       await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByTestId("mode-casual")).toBeFocused();
       await expect(page.getByTestId("quick-match")).toBeVisible();
 
       for (const theme of ["light", "dark"] as const) {
@@ -154,7 +149,7 @@ test("match finder home, deck picker and ranked gate across desktop, mobile, sma
 test("casual queue: live status, timer, Hide/Show in flow, landscape and Cancel search", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.goto("/online");
@@ -212,8 +207,8 @@ test("casual queue: live status, timer, Hide/Show in flow, landscape and Cancel 
 });
 
 test("two contexts pair from Find Casual match and land in the room", async ({ browser }) => {
-  const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const mobile = await browser.newContext({
+  const desktop = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
+  const mobile = await newAuthedContext(browser, {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
@@ -237,7 +232,7 @@ test("two contexts pair from Find Casual match and land in the room", async ({ b
 });
 
 test("network error keeps deck and mode and Retry starts the search again", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.addInitScript(() => {
@@ -272,12 +267,12 @@ test("network error keeps deck and mode and Retry starts the search again", asyn
 test("private room create, copy invite, join by code, invalid code errors and watch", async ({
   browser,
 }) => {
-  const contextA = await browser.newContext({
+  const contextA = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
   });
-  const contextB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const contextC = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const contextB = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
+  const contextC = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();

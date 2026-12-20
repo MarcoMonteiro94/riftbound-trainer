@@ -15,12 +15,14 @@ const TIMEOUT = 10_000;
 const GRACE = 90_000;
 
 class TestConnection implements RoomConnection {
+  readonly accountId: string;
   readonly id: string;
   readonly messages: ServerMessage[] = [];
   readonly closed: { code?: number; reason?: string }[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, accountId = `test-${id}`) {
     this.id = id;
+    this.accountId = accountId;
   }
 
   send(message: ServerMessage): void {
@@ -306,7 +308,7 @@ describe("online rematch (#875)", () => {
     expect(storedRoom?.rematchVotes).toEqual([]);
 
     // The same seat token still resumes the same seat, now on the new match.
-    const resumed = new TestConnection("p1-resumed");
+    const resumed = new TestConnection("p1-resumed", "test-p1");
     await f.manager.handleMessage(resumed, hello("resume", { roomCode: f.code, token: f.token1 }));
     const welcome = resumed.messages.find((message) => message.type === "welcome");
     expect(welcome?.type).toBe("welcome");

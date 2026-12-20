@@ -14,7 +14,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import { startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
 
 test.use({
   video: "on",
@@ -129,8 +129,8 @@ async function startSetupMatch(
   framesB: FrameRecorder;
   code: string;
 }> {
-  const contextA = await browser.newContext(contextOptions);
-  const contextB = await browser.newContext(contextOptions);
+  const contextA = await newAuthedContext(browser, contextOptions);
+  const contextB = await newAuthedContext(browser, contextOptions);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const framesA = recordFrames(pageA);

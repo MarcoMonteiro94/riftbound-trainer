@@ -24,7 +24,7 @@ export const MOBILE_TAB_ITEMS: readonly MobileTabItem[] = [
   { href: "/cards", label: "Cards", icon: "cards" },
   { href: "/play", label: "Play", icon: "play", elevated: true },
   { href: "/decks", label: "Decks", icon: "decks" },
-  { href: "/login", label: "You", icon: "you" },
+  { href: "/account", label: "You", icon: "you" },
 ];
 
 /** True when `pathname` is `href` or one of its sub-routes. */
@@ -52,6 +52,7 @@ export function hidesSiteShell(pathname: string): boolean {
     isActivePath(pathname, "/practice") ||
     isActivePath(pathname, "/tutorial") ||
     isActivePath(pathname, "/login") ||
+    isActivePath(pathname, "/account") ||
     isActivePath(pathname, "/dev") ||
     isActivePath(pathname, "/online/room") ||
     isActivePath(pathname, "/online/watch")

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { classifyOAuthCallbackError, type OAuthCallbackErrorCode } from "@/lib/auth/errors";
 import { authRequestOrigin, oauthLoginErrorUrl } from "@/lib/auth/oauth";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { safeLoginNext } from "@/lib/auth/routes";
 import { createServerSupabase } from "@/lib/auth/server";
 
 /** `sb_flow_id` aceito pelo auth-js (PKCE por fluxo); qualquer outra coisa falha fechado. */
@@ -36,7 +36,7 @@ function requestOrigin(request: NextRequest): string {
  */
 export async function GET(request: NextRequest): Promise<Response> {
   const params = request.nextUrl.searchParams;
-  const next = safeNextPath(params.get("next"));
+  const next = safeLoginNext(params.get("next"), "/");
   const code = params.get("code") ?? "";
   const flowIdRaw = params.get("sb_flow_id");
   const origin = requestOrigin(request);

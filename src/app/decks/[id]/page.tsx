@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePageUser } from "@/lib/auth/guard";
 import { notFound } from "next/navigation";
 import { StateLink, StateScreen } from "@/components/states/StateScreen";
 import { getCardCatalog, toCatalogIndex } from "@/lib/sim/cards";
@@ -17,6 +18,7 @@ export default async function DeckPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ saved?: string; add?: string }>;
 }) {
+  await requirePageUser("/decks");
   const { id } = await params;
   const { saved, add } = await searchParams;
   let result: Awaited<ReturnType<typeof getDeckAction>> | null = null;

@@ -19,7 +19,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
 
 test.use({
   video: "on",
@@ -262,8 +262,8 @@ async function startMatch(
   env: Record<string, string>,
 ): Promise<{ readonly players: Players; readonly stop: () => Promise<void> }> {
   const fixture = await startOnlineFixture({ env });
-  const contextA = await browser.newContext();
-  const contextB = await browser.newContext();
+  const contextA = await newAuthedContext(browser);
+  const contextB = await newAuthedContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const framesA = recordFrames(pageA);
@@ -300,7 +300,7 @@ test("a spectator watches a live match with open hands, sees the played card, ca
     ONLINE_DISCONNECT_GRACE_MS: "30000",
   });
   const { pageA, pageB, code } = started.players;
-  const contextC = await browser.newContext();
+  const contextC = await newAuthedContext(browser);
   const pageC = await contextC.newPage();
   const framesC = recordFrames(pageC);
   try {
@@ -481,7 +481,7 @@ test("a spectator does not affect a player's disconnect grace and sees the final
     ONLINE_DISCONNECT_GRACE_MS: "800",
   });
   const { contextA, contextB, pageA, pageB, code } = started.players;
-  const contextC = await browser.newContext();
+  const contextC = await newAuthedContext(browser);
   const pageC = await contextC.newPage();
   const framesC = recordFrames(pageC);
   try {

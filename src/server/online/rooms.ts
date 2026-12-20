@@ -49,29 +49,53 @@ export class RoomManager {
   }
 
   /** Serializes operations per room so validate+apply is atomic per room. */
+  private rejectUnauthorized(connection: RoomConnection, messageText: string): void {
+    this.runtime.sendError(connection, "unauthorized", messageText);
+    try {
+      connection.close(4003, "Sign in required");
+    } catch {
+      // Socket already gone.
+    }
+  }
+
+  /**
+   * Toda a área online exige sessão (#1042): `hello`/`queue` devem trazer um
+   * `authToken` verificável (Supabase; HMAC só no E2E) ou a conexão já estar
+   * autenticada internamente; sem token válido a conexão é fechada com 4003.
+   * `ping` continua aberto para o heartbeat.
+   */
+  private async authenticate(connection: RoomConnection, message: ClientMessage): Promise<boolean> {
+    if (message.type === "ping") return true;
+    if (message.type === "hello" || message.type === "queue") {
+      if (message.authToken !== undefined) {
+        const verifier = this.runtime.verifyAccessToken;
+        if (verifier === undefined) {
+          this.rejectUnauthorized(connection, "Account sign-in is not configured on this server");
+          return false;
+        }
+        const account = await verifier(message.authToken);
+        if (account === null) {
+          this.rejectUnauthorized(connection, "Invalid account token");
+          return false;
+        }
+        connection.accountId = account.id;
+        return true;
+      }
+      if (connection.accountId !== undefined) return true;
+      this.rejectUnauthorized(connection, "Sign in to play online");
+      return false;
+    }
+    if (connection.accountId === undefined) {
+      this.rejectUnauthorized(connection, "Sign in to play online");
+      return false;
+    }
+    return true;
+  }
+
   handleMessage(connection: RoomConnection, message: ClientMessage): Promise<void> {
     const task = async () => {
       try {
-        if (
-          (message.type === "hello" || message.type === "queue") &&
-          message.authToken !== undefined
-        ) {
-          const verifier = this.runtime.verifyAccessToken;
-          if (verifier === undefined) {
-            this.runtime.sendError(
-              connection,
-              "unauthorized",
-              "Account sign-in is not configured on this server",
-            );
-            return;
-          }
-          const account = await verifier(message.authToken);
-          if (account === null) {
-            this.runtime.sendError(connection, "unauthorized", "Invalid account token");
-            return;
-          }
-          connection.accountId = account.id;
-        }
+        if (!(await this.authenticate(connection, message))) return;
         await dispatchRoomMessage(this.runtime, connection, message, this.handlers);
       } catch (error) {
         this.runtime.onError(error);

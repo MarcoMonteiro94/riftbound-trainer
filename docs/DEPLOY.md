@@ -41,15 +41,16 @@ inclua `wss://ws.riftbound.prizecard.app` em `connect-src`.
 
 **Fly.io (segredos via `fly secrets set`, nunca em `fly.toml`):**
 
-| Variável                                                                                                                                          | Origem                     | Nota                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                                                                                                    | secret (`fly secrets set`) | Supabase transaction pooler (`aws-1-sa-east-1.pooler.supabase.com:6543`, `?sslmode=require`, `= DATABASE_URL_POOLER`); o servidor usa `prepare:false`. |
-| `ONLINE_STORE=postgres`                                                                                                                           | `[env]` do `fly.toml`      | Persistência das salas/partidas.                                                                                                                       |
-| `ALLOWED_ORIGINS=https://riftbound.prizecard.app`                                                                                                 | `[env]`                    | Allowlist de Origin do upgrade `/ws` (igual a `SITE_URL`, sem barra final).                                                                            |
-| `ONLINE_TRUST_PROXY=1`                                                                                                                            | `[env]`                    | Confia no proxy da Fly.                                                                                                                                |
-| `ONLINE_CLIENT_IP_HEADER=fly-client-ip`                                                                                                           | `[env]`                    | Usa `Fly-Client-IP` (não forjável), ignorando o `X-Forwarded-For` enviado pelo cliente.                                                                |
-| `ONLINE_HOST=0.0.0.0` / `ONLINE_PORT=3011`                                                                                                        | `[env]`                    | O `internal_port` do `fly.toml` também é 3011.                                                                                                         |
-| Limites/timeouts (`MAX_CONNECTIONS`, `MAX_CONNECTIONS_PER_IP`, `MAX_ROOMS_PER_IP`, `ONLINE_RATE_LIMIT_*`, `ONLINE_ACTION_RATE_LIMIT_*`, timeouts) | `[env]`                    | Defaults do #995/#998; todos presentes no `fly.toml`.                                                                                                  |
+| Variável                                                                                                                                          | Origem                      | Nota                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                                                                                                    | secret (`fly secrets set`)  | Supabase transaction pooler (`aws-1-sa-east-1.pooler.supabase.com:6543`, `?sslmode=require`, `= DATABASE_URL_POOLER`); o servidor usa `prepare:false`. |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`                                                                                      | secrets (`fly secrets set`) | Validação do access token das conexões WS online contra o GoTrue (#1042); só chaves públicas, nunca service role.                                      |
+| `ONLINE_STORE=postgres`                                                                                                                           | `[env]` do `fly.toml`       | Persistência das salas/partidas.                                                                                                                       |
+| `ALLOWED_ORIGINS=https://riftbound.prizecard.app`                                                                                                 | `[env]`                     | Allowlist de Origin do upgrade `/ws` (igual a `SITE_URL`, sem barra final).                                                                            |
+| `ONLINE_TRUST_PROXY=1`                                                                                                                            | `[env]`                     | Confia no proxy da Fly.                                                                                                                                |
+| `ONLINE_CLIENT_IP_HEADER=fly-client-ip`                                                                                                           | `[env]`                     | Usa `Fly-Client-IP` (não forjável), ignorando o `X-Forwarded-For` enviado pelo cliente.                                                                |
+| `ONLINE_HOST=0.0.0.0` / `ONLINE_PORT=3011`                                                                                                        | `[env]`                     | O `internal_port` do `fly.toml` também é 3011.                                                                                                         |
+| Limites/timeouts (`MAX_CONNECTIONS`, `MAX_CONNECTIONS_PER_IP`, `MAX_ROOMS_PER_IP`, `ONLINE_RATE_LIMIT_*`, `ONLINE_ACTION_RATE_LIMIT_*`, timeouts) | `[env]`                     | Defaults do #995/#998; todos presentes no `fly.toml`.                                                                                                  |
 
 **Supabase Postgres (`sa-east-1`):** guarde a senha do banco fora do git.
 O arquivo local `~/.config/riftbound/supabase.env` (`chmod 600`, fora do git)
@@ -123,6 +124,7 @@ Supabase sem `sslmode` explícito; dev local/túnel seguem sem TLS, como antes.
    repositório `MarcoMonteiro94/riftbound-trainer` com produção na `main`.
 2. Em **Settings → Environment Variables**, cadastre (Production):
    - `DATABASE_URL` = URL do transaction pooler do Supabase (passo 1);
+   - `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (chave pública) para login/SSR/guards (#1042);
    - `NEXT_PUBLIC_ONLINE_WS_URL=wss://ws.riftbound.prizecard.app/ws`;
    - `SITE_URL=https://riftbound.prizecard.app`.
 
@@ -167,6 +169,8 @@ estado vive no Supabase.
 
    ```sh
    fly secrets set --app riftbound-ws \
+     NEXT_PUBLIC_SUPABASE_URL="https://<project-ref>.supabase.co" \
+     NEXT_PUBLIC_SUPABASE_ANON_KEY="<chave-publica>" \
      DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require'
    ```
 

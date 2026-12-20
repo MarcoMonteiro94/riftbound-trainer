@@ -3,8 +3,7 @@
  * Texto em inglês; nunca ecoa detalhes internos nem tokens.
  */
 
-export const ACCOUNTS_UNAVAILABLE_MESSAGE =
-  "Accounts are unavailable right now. Try again later or continue as guest.";
+export const ACCOUNTS_UNAVAILABLE_MESSAGE = "Accounts are unavailable right now. Try again later.";
 
 export const AUTH_ERROR_MESSAGES = {
   invalidCredentials: "Incorrect email or password.",
@@ -19,10 +18,8 @@ export const AUTH_ERROR_MESSAGES = {
 
 /** Mensagens do login com Google (#1024), em inglês e sem detalhes internos. */
 export const GOOGLE_OAUTH_MESSAGES = {
-  providerDisabled:
-    "Google sign-in isn't enabled yet — use email and password or continue as guest.",
-  unavailable:
-    "Google sign-in is unavailable right now — use email and password or continue as guest.",
+  providerDisabled: "Google sign-in isn't enabled yet — use email and password.",
+  unavailable: "Google sign-in is unavailable right now — use email and password.",
   missingCode: "Google sign-in didn't complete. Try again or use email and password.",
   cancelled: "Google sign-in was cancelled. You can try again or use email and password.",
   expired: "Google sign-in expired. Try again or use email and password.",
