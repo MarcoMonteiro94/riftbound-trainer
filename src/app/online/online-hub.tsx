@@ -16,9 +16,11 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trophy,
   User,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -600,6 +602,16 @@ export function OnlineHub({
       </div>
     );
 
+  const leaderboardLink =
+    mode === "ranked" ? (
+      <p className={styles.leaderboardRow}>
+        <Link href="/leaderboard" className={styles.leaderboardLink} data-testid="leaderboard-link">
+          <Trophy aria-hidden="true" size={14} strokeWidth={1.8} />
+          View leaderboard
+        </Link>
+      </p>
+    ) : null;
+
   const findBody = (() => {
     if (pickerOpen) {
       return (
@@ -631,6 +643,7 @@ export function OnlineHub({
           )}
           <div className={styles.findControls}>
             <MatchModeChoice mode={mode} account={effectiveAccount} onChange={chooseMode} />
+            {leaderboardLink}
             {errorBody}
             <div className={styles.ctaRow}>
               <button
@@ -661,6 +674,7 @@ export function OnlineHub({
             rankedLocked={rankedLocked}
             onChange={chooseMode}
           />
+          {leaderboardLink}
           {unavailableNotice}
           {rankedLocked || rankedUnavailable ? null : (
             <div className={styles.ctaRow}>
