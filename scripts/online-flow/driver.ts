@@ -22,6 +22,7 @@ import {
   createRng,
   flowActionKey,
   flowCandidates,
+  serverFrameError,
   stateSignature,
   summarizeLatencies,
   withoutStalled,
@@ -84,6 +85,13 @@ class StepFailure extends Error {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
+/**
+ * Checagem de `isEnabled` com timeout curto: o default do Playwright (30 s) fica
+ * esperando o elemento reaparecer se ele sumir entre `isVisible` e `isEnabled`
+ * (ex.: o prompt de mulligan sai da tela quando o estado do oponente chega),
+ * travando o loop de setup por 30 s mesmo com a próxima ação já disponível.
+ */
+const enabled = (locator: Locator) => locator.isEnabled({ timeout: 250 }).catch(() => false);
 
 function firstLine(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
@@ -422,19 +430,8 @@ export async function runFlowMatch(
         const text = typeof payload === "string" ? payload : Buffer.from(payload).toString("utf8");
         if (!text.startsWith("{")) return;
         try {
-          const parsed = JSON.parse(text) as {
-            type?: string;
-            code?: string;
-            message?: string;
-            seq?: number;
-          };
-          if (parsed.type === "error" || parsed.type === "rejected") {
-            recordError(
-              "ws-error",
-              role,
-              `ws ${parsed.type}: ${parsed.code ?? ""} ${parsed.message ?? ""} seq=${parsed.seq ?? ""}`,
-            );
-          }
+          const error = serverFrameError(JSON.parse(text));
+          if (error !== null) recordError("ws-error", role, error);
         } catch {
           // non-JSON frame: ignore
         }
@@ -754,32 +751,32 @@ export async function runFlowMatch(
     const pick = page.getByTestId("battlefield-pick");
     if (await visible(pick)) {
       const target = pick.locator("[data-battlefield-index]").first();
-      if ((await visible(target)) && (await target.isEnabled().catch(() => true))) {
+      if ((await visible(target)) && (await enabled(target))) {
         return { name: "Pick battlefield", locator: target };
       }
     }
     const toss = page.getByTestId("turn-order-pick");
     if (await visible(toss)) {
       const second = toss.getByRole("button", { name: "Go second", exact: true });
-      if ((await visible(second)) && (await second.isEnabled().catch(() => false))) {
+      if ((await visible(second)) && (await enabled(second))) {
         return { name: "Go second", locator: second };
       }
       const first = toss.getByRole("button", { name: "Go first", exact: true });
-      if ((await visible(first)) && (await first.isEnabled().catch(() => false))) {
+      if ((await visible(first)) && (await enabled(first))) {
         return { name: "Go first", locator: first };
       }
     }
     const mulligan = page.getByTestId("mulligan");
     if (await visible(mulligan)) {
       const keep = mulligan.getByRole("button", { name: "Keep hand", exact: true });
-      if ((await visible(keep)) && (await keep.isEnabled().catch(() => false))) {
+      if ((await visible(keep)) && (await enabled(keep))) {
         return { name: "Keep hand", locator: keep };
       }
     }
     const ready = page.getByTestId("ready-to-start");
     if (await visible(ready)) {
       const start = ready.getByRole("button", { name: "Start game", exact: true });
-      if ((await visible(start)) && (await start.isEnabled().catch(() => false))) {
+      if ((await visible(start)) && (await enabled(start))) {
         return { name: "Start game", locator: start };
       }
     }

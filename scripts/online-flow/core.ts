@@ -171,6 +171,27 @@ export function stateSignature(parts: StateParts): string {
   ].join("\u0002");
 }
 
+/**
+ * Mensagem de erro fatal de um frame servidor→cliente, ou null quando o frame
+ * não é erro ou é uma rejeição recuperável (#1081). `rejected` com `stale_seq`
+ * é a rejeição normal de dois assentos agindo no mesmo seq (ex.: mulligan
+ * simultâneo, #1030): a extensão `retry` do cliente reenvia o mesmo intent com
+ * o seq novo. O harness não pode tratar isso como erro fatal; se o retry não
+ * progredir, o passo seguinte falha por falta de progresso/dead-end.
+ */
+export function serverFrameError(frame: unknown): string | null {
+  if (typeof frame !== "object" || frame === null) return null;
+  const record = frame as {
+    readonly type?: unknown;
+    readonly code?: unknown;
+    readonly message?: unknown;
+    readonly seq?: unknown;
+  };
+  if (record.type !== "error" && record.type !== "rejected") return null;
+  if (record.type === "rejected" && record.code === "stale_seq") return null;
+  return `ws ${record.type}: ${String(record.code ?? "")} ${String(record.message ?? "")} seq=${String(record.seq ?? "")}`;
+}
+
 export interface LatencySummary {
   readonly count: number;
   readonly p50: number;
