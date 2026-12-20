@@ -68,6 +68,12 @@ test("an exhausted unit can't be selected to move", async ({ page }) => {
   ).toHaveCount(0);
   const seq = await page.getByTestId("match-table").getAttribute("data-seq");
   await exhausted.click();
+  // Clicking an inert card opens the large preview (#725); its modal inerts and
+  // aria-hides the table (#1068), so close it before reading the board again.
+  if ((await page.getByRole("dialog").count()) > 0) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   await expect(page.getByRole("button", { name: /^Move here:/ })).toHaveCount(0);
   await expect(page.getByTestId("match-table")).toHaveAttribute("data-seq", seq!);
   // The ready one is selectable.
