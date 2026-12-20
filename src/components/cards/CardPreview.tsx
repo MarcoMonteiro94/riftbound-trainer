@@ -442,6 +442,132 @@ export function besideBox(
   return candidates.reduce((best, c) => (overlap(c) < overlap(best) ? c : best));
 }
 
+interface InertSnapshot {
+  readonly element: HTMLElement;
+  readonly hadInert: boolean;
+  readonly ariaHidden: string | null;
+}
+
+/**
+ * #1068: while the preview dialog is open the rest of the app is inert and
+ * hidden from assistive tech. The portal lives on `body`, so every sibling
+ * branch and any main landmark get the attributes; values already present
+ * (e.g. a modal underneath) are restored exactly on close/unmount.
+ */
+function isolateBackground(overlay: HTMLElement): () => void {
+  const changes: InertSnapshot[] = [];
+  const seen = new Set<HTMLElement>();
+  const hide = (element: HTMLElement) => {
+    if (seen.has(element) || element === overlay || element.contains(overlay)) return;
+    seen.add(element);
+    changes.push({
+      element,
+      hadInert: element.hasAttribute("inert"),
+      ariaHidden: element.getAttribute("aria-hidden"),
+    });
+    element.setAttribute("inert", "");
+    element.setAttribute("aria-hidden", "true");
+  };
+  let branch: HTMLElement = overlay;
+  while (branch.parentElement !== null && branch.parentElement !== document.body) {
+    branch = branch.parentElement;
+  }
+  for (const child of Array.from(document.body.children)) {
+    if (child instanceof HTMLElement && child !== branch) hide(child);
+  }
+  for (const landmark of Array.from(
+    document.querySelectorAll<HTMLElement>("main, [role='main'], [data-testid='match-table']"),
+  )) {
+    hide(landmark);
+  }
+  return () => {
+    for (const change of changes) {
+      if (!change.hadInert) change.element.removeAttribute("inert");
+      if (change.ariaHidden === null) change.element.removeAttribute("aria-hidden");
+      else change.element.setAttribute("aria-hidden", change.ariaHidden);
+    }
+  };
+}
+
+/** Whether `target` sits inside a vertically scrollable part of the dialog. */
+function isScrollableWithin(target: EventTarget | null, boundary: HTMLElement): boolean {
+  let node = target instanceof Element ? target : null;
+  while (node !== null && node !== boundary) {
+    if (node instanceof HTMLElement) {
+      const style = window.getComputedStyle(node);
+      if (
+        (style.overflowY === "auto" || style.overflowY === "scroll") &&
+        node.scrollHeight > node.clientHeight + 1
+      ) {
+        return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+/**
+ * #1068: locks document scrolling while the modal preview is open. Fixing the
+ * body at the current offset keeps the visual position and stops wheel, touch,
+ * keyboard and programmatic scroll, including on iOS; the scrollbar width is
+ * compensated so the page behind does not shift. Wheel/touch on the backdrop
+ * are blocked without freezing scrolling inside the preview's own panel, and
+ * everything (styles and offset) is restored on close/unmount/Esc.
+ */
+function lockDocumentScroll(backdrop: HTMLElement): () => void {
+  const html = document.documentElement;
+  const body = document.body;
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const scrollbarWidth =
+    html.clientWidth > 0 ? Math.max(0, window.innerWidth - html.clientWidth) : 0;
+  const previous = {
+    htmlOverflow: html.style.overflow,
+    bodyOverflow: body.style.overflow,
+    bodyPosition: body.style.position,
+    bodyTop: body.style.top,
+    bodyLeft: body.style.left,
+    bodyRight: body.style.right,
+    bodyWidth: body.style.width,
+    bodyPaddingRight: body.style.paddingRight,
+  };
+  if (scrollbarWidth > 0) {
+    const padding = Number.parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+    body.style.paddingRight = `${padding + scrollbarWidth}px`;
+  }
+  html.style.overflow = "hidden";
+  body.style.overflow = "hidden";
+  body.style.position = "fixed";
+  body.style.top = `-${scrollY}px`;
+  body.style.left = "0";
+  body.style.right = "0";
+  body.style.width = "auto";
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey || isScrollableWithin(event.target, backdrop)) return;
+    event.preventDefault();
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    if (isScrollableWithin(event.target, backdrop)) return;
+    if (event.cancelable) event.preventDefault();
+  };
+  backdrop.addEventListener("wheel", onWheel, { passive: false });
+  backdrop.addEventListener("touchmove", onTouchMove, { passive: false });
+  return () => {
+    backdrop.removeEventListener("wheel", onWheel);
+    backdrop.removeEventListener("touchmove", onTouchMove);
+    html.style.overflow = previous.htmlOverflow;
+    body.style.overflow = previous.bodyOverflow;
+    body.style.position = previous.bodyPosition;
+    body.style.top = previous.bodyTop;
+    body.style.left = previous.bodyLeft;
+    body.style.right = previous.bodyRight;
+    body.style.width = previous.bodyWidth;
+    body.style.paddingRight = previous.bodyPaddingRight;
+    if (scrollX !== 0 || scrollY !== 0) window.scrollTo(scrollX, scrollY);
+  };
+}
+
 function PreviewLayer({
   card,
   open,
@@ -551,6 +677,8 @@ function PreviewLayer({
     const id = touch ? setTimeout(() => setReady(true), CLOSE_GUARD_MS) : null;
     const trigger = open.trigger;
     const withinDialog = dialogRef.current;
+    const unlockScroll = withinDialog === null ? null : lockDocumentScroll(withinDialog);
+    const restoreBackground = withinDialog === null ? null : isolateBackground(withinDialog);
     closeRef.current?.focus();
     const focusable = () =>
       withinDialog === null || typeof document === "undefined"
@@ -582,6 +710,8 @@ function PreviewLayer({
     return () => {
       if (id !== null) clearTimeout(id);
       document.removeEventListener("keydown", onKey);
+      unlockScroll?.();
+      restoreBackground?.();
       // The dialog was opened from a card/tile button: give focus back to it. A
       // card inside its own button (#893) returns to that control, never to a
       // bare image role.

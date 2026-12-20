@@ -61,14 +61,19 @@ async function closeBoth(page: Page, reopen: () => Promise<void>) {
 async function longPress(target: Locator) {
   const box = (await target.boundingBox())!;
   const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
-  await target.dispatchEvent("pointerdown", {
+  // The open dialog inerts the table (#1068), so keep the element handle
+  // instead of re-resolving a role locator for the finger lift.
+  const handle = await target.elementHandle();
+  if (handle === null) throw new Error("long press target disappeared");
+  await handle.dispatchEvent("pointerdown", {
     pointerType: "touch",
     pointerId: 7,
     isPrimary: true,
     ...at,
   });
   await target.page().waitForTimeout(650);
-  await target.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, ...at });
+  await handle.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, ...at });
+  await handle.dispose();
 }
 
 for (const viewport of VIEWPORTS) {
