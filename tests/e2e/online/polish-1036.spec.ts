@@ -18,12 +18,6 @@ test.afterAll(async () => {
   await fixture.stop();
 });
 
-test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
-});
-
 const SEED = 9;
 const DESKTOP = { viewport: { width: 1440, height: 900 } } as const;
 
