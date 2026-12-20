@@ -10,10 +10,11 @@
  * Ordem: o schema não guarda posição, então a leitura devolve as entradas
  * ordenadas por nome. Nomes repetidos na entrada somam as cópias.
  */
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { DeckList, DeckListEntry } from "@/lib/sim/cards/deck-list";
-import { deckCards, decks, type DeckSlot } from "./schema";
+import type { CardArtMap } from "@/lib/sim/cards/printing-art";
+import { deckCardArts, deckCards, decks, type DeckSlot } from "./schema";
 
 /** `PostgresJsDatabase` com ou sem o schema tipado (o teste usa sem). */
 export type DecksDb = PostgresJsDatabase<Record<string, unknown>>;
@@ -23,6 +24,8 @@ export interface DeckInput {
   readonly list: DeckList;
   /** Resultado de `validateDeck(list).length === 0`, calculado por quem salva. */
   readonly isLegal: boolean;
+  /** Alt art validada por `validateCardArts` (nome → riftbound_id). */
+  readonly cardArts?: CardArtMap;
 }
 
 /**
@@ -47,6 +50,8 @@ export interface DeckSummary {
 
 export interface SavedDeck extends DeckSummary {
   readonly list: DeckList;
+  /** Alt art cosmética do deck; vazio/ausente quando todas as cartas usam a impressão principal. */
+  readonly cardArts?: CardArtMap;
 }
 
 type CardRow = typeof deckCards.$inferInsert;
@@ -100,6 +105,31 @@ export function rowsToList(
   };
 }
 
+/** Linhas de `deck_card_arts` para o mapa de alt art do deck. */
+export function listToArtRows(deckId: string, cardArts: CardArtMap | undefined) {
+  return Object.entries(cardArts ?? {}).map(([cardName, printId]) => ({
+    deckId,
+    cardName,
+    printId,
+  }));
+}
+
+/** Agrupa as linhas de `deck_card_arts` por deck. */
+async function readCardArts(
+  db: DecksDb,
+  deckIds: readonly string[],
+): Promise<Map<string, Record<string, string>>> {
+  const byDeck = new Map<string, Record<string, string>>();
+  if (deckIds.length === 0) return byDeck;
+  const rows = await db.select().from(deckCardArts).where(inArray(deckCardArts.deckId, deckIds));
+  for (const row of rows) {
+    const map = byDeck.get(row.deckId) ?? {};
+    map[row.cardName] = row.printId;
+    byDeck.set(row.deckId, map);
+  }
+  return byDeck;
+}
+
 const toSummary = (row: typeof decks.$inferSelect): DeckSummary => ({
   id: row.id,
   name: row.name,
@@ -138,9 +168,11 @@ export async function listSavedDecks(
     if (card) group.cards.push(card);
     grouped.set(deck.id, group);
   }
+  const arts = await readCardArts(db, [...grouped.keys()]);
   return [...grouped.values()].map(({ deck, cards }) => ({
     ...toSummary(deck),
     list: rowsToList(deck, cards),
+    cardArts: arts.get(deck.id) ?? {},
   }));
 }
 
@@ -156,7 +188,8 @@ export async function getDeck(
     .where(and(eq(decks.id, id), ownerScope(ownerId)));
   if (!deck) return null;
   const rows = await db.select().from(deckCards).where(eq(deckCards.deckId, deck.id));
-  return { ...toSummary(deck), list: rowsToList(deck, rows) };
+  const arts = await readCardArts(db, [deck.id]);
+  return { ...toSummary(deck), list: rowsToList(deck, rows), cardArts: arts.get(deck.id) ?? {} };
 }
 
 /** Grava o deck e as cartas numa transação; devolve o deck salvo. */
@@ -178,6 +211,8 @@ export async function createDeck(
       .returning({ id: decks.id });
     const rows = listToRows(deck!.id, input.list);
     if (rows.length > 0) await tx.insert(deckCards).values(rows);
+    const artRows = listToArtRows(deck!.id, input.cardArts);
+    if (artRows.length > 0) await tx.insert(deckCardArts).values(artRows);
     return deck!.id;
   });
   return (await getDeck(db, id, ownerId))!;
@@ -209,6 +244,9 @@ export async function updateDeck(
     await tx.delete(deckCards).where(eq(deckCards.deckId, id));
     const rows = listToRows(id, input.list);
     if (rows.length > 0) await tx.insert(deckCards).values(rows);
+    await tx.delete(deckCardArts).where(eq(deckCardArts.deckId, id));
+    const artRows = listToArtRows(id, input.cardArts);
+    if (artRows.length > 0) await tx.insert(deckCardArts).values(artRows);
     return true;
   });
   return found ? getDeck(db, id, ownerId) : null;

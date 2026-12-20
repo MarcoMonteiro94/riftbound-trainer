@@ -9,7 +9,13 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import type { CardDefinitionMap, GameState } from "@/lib/sim/engine";
-import type { MatchClocks, PresenceView, RematchView } from "@/lib/sim/online";
+import type {
+  AltArtMap,
+  MatchClocks,
+  MatchCosmetics,
+  PresenceView,
+  RematchView,
+} from "@/lib/sim/online";
 import type { LogEntry, MatchController } from "../match-controller";
 import type { SpectatorMatchController } from "../online/spectator-controller";
 import { useMatchController } from "./match-context";
@@ -21,6 +27,8 @@ export interface SpectatorSnapshot {
   readonly clocks: MatchClocks;
   readonly presence: PresenceView;
   readonly rematch: RematchView;
+  readonly cosmetics: MatchCosmetics;
+  readonly altArt: AltArtMap;
   readonly version: number;
 }
 
@@ -48,6 +56,8 @@ export function useSpectatorSnapshot(): SpectatorSnapshot {
     clocks: controller.getClocks(),
     presence: controller.getPresence(),
     rematch: controller.getRematch(),
+    cosmetics: controller.getCosmetics(),
+    altArt: controller.getAltArt(),
     version: controller.getVersion(),
   };
 }

@@ -21,6 +21,7 @@ import {
   deckListSchema,
   getCardCatalog,
   unsupportedCardCount,
+  validateCardArts,
   validateDeck,
   type DeckIssue,
   type DeckList,
@@ -31,10 +32,14 @@ export const DECK_NAME_MAX = 80;
 
 const deckNameSchema = z.string().trim().min(1, "Deck name is required").max(DECK_NAME_MAX);
 
-/** Entrada da action de criar: nome + `DeckList`. */
+const cardArtsSchema = z.record(z.string().min(1).max(120), z.string().min(1).max(120));
+const CARD_ARTS_MAX_ENTRIES = 200;
+
+/** Entrada da action de criar: nome + `DeckList` (+ alt art opcional). */
 export const createDeckInputSchema = z.strictObject({
   name: deckNameSchema,
   list: deckListSchema,
+  cardArts: cardArtsSchema.optional(),
 });
 
 export const updateDeckInputSchema = createDeckInputSchema.extend({ id: z.uuid() });
@@ -89,7 +94,7 @@ function overCountLimit(list: DeckList): string[] {
   return [...totals].filter(([, n]) => n > DECK_CARD_COUNT_MAX).map(([key]) => key.split(":")[1]!);
 }
 
-function checked(list: DeckList) {
+function checked(list: DeckList, cardArts?: Record<string, string>) {
   const tooMany = overCountLimit(list);
   if (tooMany.length > 0) {
     return {
@@ -98,8 +103,19 @@ function checked(list: DeckList) {
       error: `At most ${DECK_CARD_COUNT_MAX} copies of a card fit in one slot: ${tooMany.join(", ")}.`,
     };
   }
+  if (cardArts !== undefined && Object.keys(cardArts).length > CARD_ARTS_MAX_ENTRIES) {
+    return {
+      ok: false as const,
+      code: "invalid" as const,
+      error: "Too many alternate art selections.",
+    };
+  }
+  const arts = validateCardArts(cardArts, list, getCardCatalog());
+  if (!arts.ok) {
+    return { ok: false as const, code: "invalid" as const, error: arts.error };
+  }
   const issues = validateDeck(list);
-  return { ok: true as const, issues };
+  return { ok: true as const, issues, cardArts: arts.cardArts };
 }
 
 export async function createDeckHandler(
@@ -109,13 +125,13 @@ export async function createDeckHandler(
 ): Promise<SaveDeckResult> {
   const parsed = createDeckInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { name, list } = parsed.data;
-  const check = checked(list);
+  const { name, list, cardArts } = parsed.data;
+  const check = checked(list, cardArts);
   if (!check.ok) return check;
   try {
     const deck = await createDeck(
       getDb(),
-      { name, list, isLegal: check.issues.length === 0 },
+      { name, list, isLegal: check.issues.length === 0, cardArts: check.cardArts },
       ownerId,
     );
     return { ok: true, value: { deck, issues: check.issues } };
@@ -131,14 +147,14 @@ export async function updateDeckHandler(
 ): Promise<SaveDeckResult> {
   const parsed = updateDeckInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { id, name, list } = parsed.data;
-  const check = checked(list);
+  const { id, name, list, cardArts } = parsed.data;
+  const check = checked(list, cardArts);
   if (!check.ok) return check;
   try {
     const deck = await updateDeck(
       getDb(),
       id,
-      { name, list, isLegal: check.issues.length === 0 },
+      { name, list, isLegal: check.issues.length === 0, cardArts: check.cardArts },
       ownerId,
     );
     if (!deck) return notFound();

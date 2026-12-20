@@ -101,6 +101,9 @@ Supabase sem `sslmode` explícito; dev local/túnel seguem sem TLS, como antes.
    `max:1`) e na session pooler (`5432`, `prepare:false`) com as quatro tabelas
    visíveis.
 
+   A migration `0006_cosmetics_1019` (cosméticos: colunas de `profiles`, `deck_card_arts` e
+   colunas de `online_matches`) entra no mesmo `pnpm db:migrate`; veja `docs/cosmetics.md`.
+
 4. O CI já prova que as migrations aplicam do zero num Postgres 17 limpo em
    `pnpm test:db` (cada execução cria um banco novo, roda as migrations e o
    descarta). Para repetir localmente com Docker/Postgres local:

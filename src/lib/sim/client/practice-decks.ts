@@ -6,6 +6,7 @@
 
 import { DEFAULT_RULES } from "@/lib/sim/engine";
 import type { CardDefinitionMap, EngineRules, GameConfigInput, Seat } from "@/lib/sim/engine";
+import type { CardArtMap } from "@/lib/sim/cards/printing-art";
 import {
   STARTER_DECKS,
   starterDeckConfig,
@@ -27,6 +28,8 @@ export interface PracticeDeck {
 export interface SavedPracticeDeck extends PracticeDeck {
   readonly defs: CardDefinitionMap;
   readonly unscriptedCount: number;
+  /** Alt art do deck (#1019): nome → riftbound_id validado. */
+  readonly cardArts?: CardArtMap;
 }
 
 function starterDeck(id: (typeof STARTER_DECK_IDS)[number]) {

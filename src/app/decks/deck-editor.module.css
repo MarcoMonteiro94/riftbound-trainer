@@ -1278,3 +1278,94 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* #1019: alt art por carta do deck (ação Art 44px, thumb, badge, resumo). */
+.row:has(.rowArt) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.row[data-selected="true"] {
+  background-color: var(--color-tint-selected);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.rowArt {
+  flex: none;
+  width: 36px;
+}
+
+.rowArtFrame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.rowText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  min-width: 0;
+}
+
+.artBadge,
+.artBadgeAlt {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.artBadgeAlt {
+  border-color: var(--color-primary-line);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+.artButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.artButton[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-tint-selected);
+}
+
+@media (hover: hover) {
+  .artButton:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.artSummary {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+}

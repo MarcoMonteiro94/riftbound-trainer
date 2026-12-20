@@ -13,6 +13,7 @@ import {
   useTransition,
 } from "react";
 import { CardImage, CardTile, DomainGlyph } from "@/components/cards";
+import { CardArtPanel } from "./card-art-panel";
 import { useLeaveGuard } from "@/components/use-leave-guard";
 import type { SavedDeck } from "@/lib/db/decks";
 import {
@@ -20,6 +21,8 @@ import {
   addCard,
   addSlotFor,
   averageEnergyCost,
+  cardArtChoices,
+  deckCardNames,
   cardRulesSupport,
   BATTLEFIELD_COUNT,
   candidatesFor,
@@ -44,6 +47,7 @@ import {
   setLegend,
   unsupportedCardCount,
   validateDeck,
+  type CardArtMap,
   type CatalogCard,
   type CatalogIndex,
   type CatalogSummary,
@@ -92,7 +96,8 @@ type SaveState =
   | { kind: "saved"; local?: boolean }
   | { kind: "error"; message: string };
 
-const snapshot = (name: string, list: DeckList) => JSON.stringify([name.trim(), list]);
+const snapshot = (name: string, list: DeckList, cardArts: CardArtMap) =>
+  JSON.stringify([name.trim(), list, cardArts]);
 
 function deckCatalogParams(
   legendName: string,
@@ -160,6 +165,7 @@ export interface DeckEditorInitial {
   readonly id: string;
   readonly name: string;
   readonly list: DeckList;
+  readonly cardArts?: CardArtMap;
 }
 
 export interface DeckEditorProps {
@@ -246,8 +252,11 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
   const [id, setId] = useState(initial?.id ?? null);
   const [name, setName] = useState(initial?.name ?? "");
   const [list, setList] = useState<DeckList>(resolved.list);
+  const [cardArts, setCardArts] = useState<CardArtMap>(() => ({ ...(initial?.cardArts ?? {}) }));
   const [saved, setSaved] = useState(() =>
-    initial ? snapshot(initial.name, initial.list) : snapshot("", emptyDeckList()),
+    initial
+      ? snapshot(initial.name, initial.list, initial.cardArts ?? {})
+      : snapshot("", emptyDeckList(), {}),
   );
   const [save, setSave] = useState<SaveState>(
     justCreated ? { kind: "saved", local: isLocalDeckId(initial?.id ?? "") } : { kind: "idle" },
@@ -258,6 +267,9 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [artCardName, setArtCardName] = useState<string | null>(null);
+  const [artStatus, setArtStatus] = useState<string | null>(null);
+  const [artDetails, setArtDetails] = useState<Readonly<Record<string, CatalogCard>>>({});
 
   const [slot, setSlot] = useState<DeckSlotKind>("main");
   const [q, setQ] = useState("");
@@ -293,7 +305,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     [ready, list, summaries],
   );
   const legal = ready && issues.length === 0;
-  const dirty = snapshot(name, list) !== saved;
+  const dirty = snapshot(name, list, cardArts) !== saved;
 
   // Draft local por deck (#273): `useSyncExternalStore` lê o localStorage
   // depois da hidratação (o SSR devolve null) sem mismatch. O banner só existe
@@ -304,23 +316,25 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     () => null,
   );
   const storedDraft = useMemo(() => parseDraft(draftRaw), [draftRaw]);
-  const draftSnapshot = storedDraft ? snapshot(storedDraft.name, storedDraft.list) : null;
+  const draftSnapshot = storedDraft
+    ? snapshot(storedDraft.name, storedDraft.list, storedDraft.cardArts ?? {})
+    : null;
   const pendingDraft =
-    storedDraft && draftSnapshot !== saved && draftSnapshot !== snapshot(name, list)
+    storedDraft && draftSnapshot !== saved && draftSnapshot !== snapshot(name, list, cardArts)
       ? storedDraft
       : null;
   useEffect(() => {
     if (dirty) {
-      writeDraft(id, { name, list });
+      writeDraft(id, { name, list, cardArts });
       return;
     }
     const stored = readDraft(id);
     if (!stored) return;
     // Um rascunho pendente fica para o banner Restore/Discard; um rascunho
     // igual ao salvo é lixo e some.
-    if (snapshot(stored.name, stored.list) !== saved) return;
+    if (snapshot(stored.name, stored.list, stored.cardArts ?? {}) !== saved) return;
     clearDraft(id);
-  }, [dirty, id, name, list, saved]);
+  }, [dirty, id, name, list, cardArts, saved]);
 
   // Guarda de saída com mudanças não salvas: links internos (shell incluido),
   // back do browser e beforeunload (#273).
@@ -390,6 +404,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     if (!pendingDraft) return;
     setName(pendingDraft.name);
     setList(pendingDraft.list);
+    setCardArts({ ...(pendingDraft.cardArts ?? {}) });
     setSave({ kind: "idle" });
   };
   const discardDraft = () => {
@@ -478,6 +493,51 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     return () => controller.abort();
   }, [slotKey]);
 
+  const artNames = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...(list.legend === "" ? [] : [list.legend]),
+          ...(list.champion === "" ? [] : [list.champion]),
+          ...list.mainDeck.map((entry) => entry.name),
+          ...list.runes.map((entry) => entry.name),
+          ...list.battlefields,
+        ]),
+      ].sort(),
+    [list],
+  );
+  const artNamesKey = artNames.join("\n");
+  useEffect(() => {
+    const names = artNamesKey === "" ? [] : artNamesKey.split("\n");
+    if (names.length === 0) return;
+    const controller = new AbortController();
+    const chunks: string[][] = [];
+    for (let index = 0; index < names.length; index += 10) {
+      chunks.push(names.slice(index, index + 10));
+    }
+    Promise.all(
+      chunks.map(async (chunk) => {
+        const params = new URLSearchParams();
+        for (const name of chunk) params.append("name", name);
+        const response = await fetch(`/api/cards/details?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Couldn't load card art details.");
+        return (await response.json()) as CatalogCard[];
+      }),
+    )
+      .then((groups) => {
+        if (controller.signal.aborted) return;
+        setArtDetails((previous) => {
+          const next = { ...previous };
+          for (const card of groups.flat()) next[card.name] = card;
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [artNamesKey]);
+
   const replaceFailed = catalogError?.key === catalogKey && catalogError.source === "replace";
   const loadingCatalog = legendName !== null && catalogPage?.key !== catalogKey && !replaceFailed;
   const results = catalogPage?.key === catalogKey ? catalogPage : null;
@@ -530,6 +590,16 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
 
   function edit(next: DeckList) {
     setList(next);
+    const names = new Set(deckCardNames(next));
+    setCardArts((previous) => {
+      const kept: Record<string, string> = {};
+      let changed = false;
+      for (const [cardName, printId] of Object.entries(previous)) {
+        if (names.has(cardName)) kept[cardName] = printId;
+        else changed = true;
+      }
+      return changed ? kept : previous;
+    });
     setNotice(null);
     setSave({ kind: "idle" });
   }
@@ -573,16 +643,66 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     setDomain(next);
   }
 
+  function selectArt(cardName: string, printId: string | null) {
+    setCardArts((previous) => {
+      const next = { ...previous };
+      if (printId === null) delete next[cardName];
+      else next[cardName] = printId;
+      return next;
+    });
+    setArtStatus(printId === null ? "Default printing selected." : "Alternate art saved to deck.");
+    setSave({ kind: "idle" });
+  }
+
+  function resetAltArts() {
+    setCardArts({});
+    setArtStatus("Alt arts reset to default printing.");
+    setSave({ kind: "idle" });
+  }
+
+  const artInfoFor = (cardName: string) => {
+    const card = artDetails[cardName];
+    const chosenId = cardArts[cardName];
+    if (card === undefined) {
+      return {
+        imageUrl: null,
+        badge: chosenId === undefined ? null : "Alternate art",
+        landscape: false,
+      };
+    }
+    const choices = cardArtChoices(card);
+    const alt =
+      chosenId === undefined
+        ? undefined
+        : choices.alternates.find(
+            (option) => option.printId === chosenId || option.printIds.includes(chosenId),
+          );
+    if (alt !== undefined)
+      return {
+        imageUrl: alt.artUrl,
+        badge: "Alternate art",
+        landscape: card.type === "battlefield",
+      };
+    return {
+      imageUrl: choices.default.artUrl,
+      badge: choices.alternates.length > 0 ? "Default printing" : "1 printing",
+      landscape: card.type === "battlefield",
+    };
+  };
+  const altCount = Object.keys(cardArts).length;
+
   function saveLocal(play = false) {
     if (!ready || name.trim() === "") return;
     const record = writeLocalDeck({
       ...(id && isLocalDeckId(id) ? { id } : {}),
       name: name.trim(),
       list,
+      cardArts,
       isLegal: legal,
     });
     setName(record.name);
-    setSaved(snapshot(record.name, record.list));
+    setCardArts({ ...(record.cardArts ?? {}) });
+    setSaved(snapshot(record.name, record.list, record.cardArts ?? {}));
     clearDraft(id);
     if (!id) clearDraft(null);
     setSave({ kind: "saved", local: true });
@@ -607,7 +727,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     setSave({ kind: "saving" });
     startTransition(async () => {
       try {
-        const input = { name, list };
+        const input = { name, list, cardArts };
         const result = id
           ? await updateDeckAction({ id, ...input })
           : await createDeckAction(input);
@@ -626,7 +746,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         }
         const deck = result.value.deck;
         setName(deck.name);
-        setSaved(snapshot(deck.name, deck.list));
+        setCardArts({ ...(deck.cardArts ?? {}) });
+        setSaved(snapshot(deck.name, deck.list, deck.cardArts ?? {}));
         clearDraft(id);
         if (!id) clearDraft(null);
         setSave({ kind: "saved" });
@@ -845,6 +966,11 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
           >
             {notice?.message}
           </p>
+          {artStatus !== null && (
+            <p role="status" className={styles.saveStatus} data-testid="art-status">
+              {artStatus}
+            </p>
+          )}
           <p
             role="status"
             className={
@@ -1246,6 +1372,31 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
 
         <aside id="deck-panel-pane" className={styles.panel} aria-label="Your deck">
           <div className={styles.panelScroll}>
+            {artCardName !== null ? (
+              <CardArtPanel
+                key={artCardName}
+                cardName={artCardName}
+                card={artDetails[artCardName] ?? null}
+                selectedPrintId={cardArts[artCardName]}
+                deckName={name}
+                altCount={altCount}
+                onSelect={(printId) => selectArt(artCardName, printId)}
+                onResetAll={resetAltArts}
+                onClose={() => setArtCardName(null)}
+              />
+            ) : altCount > 0 ? (
+              <section className={styles.artSummary} data-testid="art-summary">
+                <h2 className={styles.groupHead}>
+                  <span>Card art</span>
+                  <span className={styles.artBadge}>{altCount} alternate art</span>
+                </h2>
+                <p className={styles.groupEmpty}>
+                  {altCount === 1
+                    ? "1 card uses alternate art in this deck."
+                    : `${altCount} cards use alternate art in this deck.`}
+                </p>
+              </section>
+            ) : null}
             <section className={styles.slots} aria-label="Deck slots">
               <SlotCard label="Legend" card={legendCard} empty="No Legend selected" />
               <SlotCard label="Chosen Champion" card={championCard} empty="No Chosen Champion" />
@@ -1380,11 +1531,14 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                 ) : (
                   <ul className={styles.rows}>
                     {list.champion !== "" && (
-                      <li className={styles.row}>
-                        <span className={styles.rowName}>{list.champion}</span>
-                        <span className={styles.chip}>Chosen Champion</span>
-                        <span className={styles.rowCount}>1</span>
-                      </li>
+                      <DeckRow
+                        name={list.champion}
+                        count={1}
+                        chip="Chosen Champion"
+                        art={artInfoFor(list.champion)}
+                        artOpen={artCardName === list.champion}
+                        onArt={() => setArtCardName(list.champion)}
+                      />
                     )}
                     {list.mainDeck.map((e) => (
                       <DeckRow
@@ -1393,6 +1547,9 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         count={e.count}
                         onAdd={() => addByName(e.name, "main")}
                         onRemove={() => edit(removeCard(list, e.name, "main"))}
+                        art={artInfoFor(e.name)}
+                        artOpen={artCardName === e.name}
+                        onArt={() => setArtCardName(e.name)}
                       />
                     ))}
                   </ul>
@@ -1414,6 +1571,9 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         count={e.count}
                         onAdd={() => addByName(e.name, "rune")}
                         onRemove={() => edit(removeCard(list, e.name, "rune"))}
+                        art={artInfoFor(e.name)}
+                        artOpen={artCardName === e.name}
+                        onArt={() => setArtCardName(e.name)}
                       />
                     ))}
                   </ul>
@@ -1434,6 +1594,9 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         name={n}
                         count={1}
                         onRemove={() => edit(removeCard(list, n, "battlefield"))}
+                        art={artInfoFor(n)}
+                        artOpen={artCardName === n}
+                        onArt={() => setArtCardName(n)}
                       />
                     ))}
                   </ul>
@@ -1563,22 +1726,69 @@ function Stepper(props: {
   );
 }
 
-function DeckRow(props: { name: string; count: number; onAdd?: () => void; onRemove: () => void }) {
+function DeckRow(props: {
+  name: string;
+  count: number;
+  chip?: string;
+  onAdd?: () => void;
+  onRemove?: () => void;
+  art?: { imageUrl: string | null; badge: string | null; landscape: boolean };
+  artOpen?: boolean;
+  onArt?: () => void;
+}) {
   return (
-    <li className={styles.row} data-testid="deck-entry" data-card-name={props.name}>
-      <span className={styles.rowName}>{props.name}</span>
+    <li
+      className={styles.row}
+      data-testid="deck-entry"
+      data-card-name={props.name}
+      data-selected={props.artOpen === true ? "true" : undefined}
+    >
+      {props.art?.imageUrl ? (
+        <span className={styles.rowArt} aria-hidden="true">
+          <CardImage
+            src={props.art.imageUrl}
+            sizes="32px"
+            landscape={props.art.landscape}
+            frameClassName={styles.rowArtFrame}
+          />
+        </span>
+      ) : null}
+      <span className={styles.rowText}>
+        <span className={styles.rowName}>{props.name}</span>
+        {props.chip ? <span className={styles.chip}>{props.chip}</span> : null}
+        {props.art?.badge ? (
+          <span
+            className={props.art.badge === "Alternate art" ? styles.artBadgeAlt : styles.artBadge}
+          >
+            {props.art.badge}
+          </span>
+        ) : null}
+      </span>
       <span className={styles.rowCount} data-testid="entry-count">
         {props.count}
       </span>
       <span className={styles.rowButtons}>
-        <button
-          type="button"
-          className={styles.step}
-          aria-label={`Remove one ${props.name}`}
-          onClick={props.onRemove}
-        >
-          −
-        </button>
+        {props.onArt ? (
+          <button
+            type="button"
+            className={styles.artButton}
+            aria-label={`Card art for ${props.name}`}
+            aria-pressed={props.artOpen === true}
+            onClick={props.onArt}
+          >
+            Art
+          </button>
+        ) : null}
+        {props.onRemove && (
+          <button
+            type="button"
+            className={styles.step}
+            aria-label={`Remove one ${props.name}`}
+            onClick={props.onRemove}
+          >
+            −
+          </button>
+        )}
         {props.onAdd && (
           <button
             type="button"

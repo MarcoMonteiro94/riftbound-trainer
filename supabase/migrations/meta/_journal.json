@@ -43,6 +43,13 @@
       "when": 1797748693598,
       "tag": "0005_accounts_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0006_cosmetics_1019",
+      "breakpoints": true
     }
   ]
 }

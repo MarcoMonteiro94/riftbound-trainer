@@ -8,6 +8,7 @@ import {
   Layers,
   LibraryBig,
   LogIn,
+  Palette,
   Play,
   Plus,
   Search,
@@ -18,6 +19,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   hidesSiteShell,
+  isActivePath,
   isNavActive,
   MOBILE_TAB_ITEMS,
   NAV_ITEMS,
@@ -129,6 +131,18 @@ function Sidebar({
         })}
       </nav>
       <div className={styles.sideFoot}>
+        <Link
+          href="/cosmetics"
+          className={
+            isActivePath(pathname, "/cosmetics")
+              ? `${styles.sideLink} ${styles.sideLinkActive}`
+              : styles.sideLink
+          }
+          data-testid="shell-cosmetics"
+        >
+          <Palette aria-hidden="true" size={17} strokeWidth={1.8} />
+          <span>Cosmetics</span>
+        </Link>
         {MUSIC_ENABLED ? (
           <div className={styles.sideMusic}>
             <MusicControl variant="menu" />

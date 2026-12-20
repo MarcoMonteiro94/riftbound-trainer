@@ -6,6 +6,8 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
+import type { CardArtMap } from "@/lib/sim/cards";
+import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { publicDeckSummary, type ResolvedDeck } from "@/lib/sim/online";
 import type { RoomScheduleHandle } from "./room-types";
 
@@ -44,6 +46,10 @@ export function resolvedFromMatch(
   list: DeckList,
   config: ResolvedDeck["config"],
   catalog: ReturnType<typeof getCardCatalog>,
+  decor: {
+    readonly cosmetics?: unknown;
+    readonly cardArts?: CardArtMap;
+  } = {},
 ): ResolvedDeck {
   const converted = deckListToConfig(list, catalog);
   const name = seat === "p1" ? "Player 1 deck" : "Player 2 deck";
@@ -55,6 +61,11 @@ export function resolvedFromMatch(
     defs: converted.defs,
     unscriptedCount: converted.unscriptedCount,
     summary: publicDeckSummary(list, name),
+    cosmetics:
+      decor.cosmetics === undefined
+        ? DEFAULT_SEAT_COSMETICS
+        : normalizeSeatCosmetics(decor.cosmetics),
+    cardArts: decor.cardArts ?? {},
   };
 }
 

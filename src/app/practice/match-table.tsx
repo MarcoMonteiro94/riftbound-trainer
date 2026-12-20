@@ -23,6 +23,7 @@ import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
 import type { RematchView } from "@/lib/sim/online";
+import type { SeatCosmetics } from "@/lib/cosmetics";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import { BotStatus } from "./bot-status";
 import { TurnLog, type LogCardRef } from "./turn-log";
@@ -226,6 +227,9 @@ export interface MatchTableProps {
   /** A seeded match: its seed and decks, for the practice controls. */
   readonly seeded?: PracticeControlsProps["seeded"];
   readonly onDecksChange?: (decks: PracticeDecks) => void;
+  /** Cosméticos por assento e alt art visível (#1019). */
+  readonly tableCosmetics?: Partial<Record<Seat, SeatCosmetics>>;
+  readonly tableCardArts?: Readonly<Partial<Record<Seat, Readonly<Record<string, string>>>>>;
   /** The hot-seat preferences, kept by the caller across restarts; local state otherwise. */
   readonly prefs?: HotSeatPrefs;
   readonly onPrefsChange?: (prefs: HotSeatPrefs) => void;
@@ -276,6 +280,8 @@ export function MatchTable({
   onDecksChange,
   prefs: controlledPrefs,
   onPrefsChange,
+  tableCosmetics,
+  tableCardArts,
   undoEnabled = true,
   online,
   coach,
@@ -616,6 +622,8 @@ export function MatchTable({
                         seat={seat}
                         reveal={onlineMode ? false : prefs.reveal}
                         opponentName={opponentLabel}
+                        cosmetics={tableCosmetics}
+                        cardArts={tableCardArts}
                         onSelectedPreview={setSelectedPreview}
                         turnAction={
                           <TurnColumn

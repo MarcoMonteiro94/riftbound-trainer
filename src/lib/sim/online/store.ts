@@ -8,7 +8,8 @@
 
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
-import type { MatchMode } from "./protocol";
+import type { CardArtMap } from "@/lib/sim/cards";
+import type { MatchCosmetics, MatchMode } from "./protocol";
 import {
   applyRankedOutcome,
   compareRankedProfiles,
@@ -56,6 +57,9 @@ export interface MatchRecord {
   readonly rematchOf: string | null;
   readonly config: GameConfigInput;
   readonly deckLists: Readonly<Record<Seat, DeckList>>;
+  /** Cosméticos por assento e alt art do deck (#1019); ausentes em partidas antigas. */
+  readonly cosmetics?: MatchCosmetics;
+  readonly cardArts?: Readonly<Record<Seat, CardArtMap>>;
   readonly defsHash: string;
   readonly intents: readonly Intent[];
   /** Undone future intents still available for Redo (practice rooms). */

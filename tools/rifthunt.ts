@@ -176,6 +176,7 @@ interface JoinedPrinting {
 }
 
 function printOf(printing: JoinedPrinting): CardPrint {
+  const artUrl = rifthuntImageUrl(printing.search);
   return {
     riftbound_id: printing.bulk.riftboundId,
     set: printing.bulk.set.toUpperCase(),
@@ -184,6 +185,7 @@ function printOf(printing: JoinedPrinting): CardPrint {
     signature: printing.bulk.sig,
     ...(printing.bulk.rarity ? { rarity: printing.bulk.rarity } : {}),
     ...(printing.bulk.artist ? { artist: printing.bulk.artist } : {}),
+    ...(artUrl === null ? {} : { artUrl }),
   };
 }
 

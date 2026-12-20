@@ -14,6 +14,7 @@ const connectOnlineMock = vi.fn();
 const pushMock = vi.fn();
 
 vi.mock("@/lib/auth/server", () => ({ getOwnerId: async () => null }));
+vi.mock("@/lib/auth/profile", () => ({ getViewer: async () => null }));
 vi.mock("@/app/play/deck-catalog", () => ({
   loadDeckCatalog: () => loadDeckCatalogMock(),
 }));

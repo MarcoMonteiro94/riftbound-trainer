@@ -268,12 +268,14 @@ function SpectatorBoard({
   readonly connection: ConnectionStatus;
   readonly snapshot: SpectatorSnapshot;
 }) {
-  const { view, defs, log, presence } = snapshot;
+  const { view, defs, log, presence, cosmetics, altArt } = snapshot;
   const observeField = useBoardCanvas();
   const [logOpen, setLogOpen] = useState(false);
   const table = buildTableView(view, defs, "p1", undefined, {
     opponentName: "Player 2",
     spectator: true,
+    cosmetics,
+    cardArts: altArt,
   });
   const spotlight = deriveSpotlight({
     seat: null,

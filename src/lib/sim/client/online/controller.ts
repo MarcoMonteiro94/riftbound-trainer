@@ -14,6 +14,7 @@ import {
   type MatchSnapshot,
   type ServerMessage,
 } from "@/lib/sim/online";
+import { DEFAULT_MATCH_COSMETICS, EMPTY_ALT_ART } from "../table-decor";
 import type { DispatchResult, HistoryStep, LogEntry, MatchHistory } from "../match-controller";
 import { createRemoteExtensions } from "./extensions";
 import type {
@@ -178,6 +179,8 @@ export function createRemoteMatchController(
           presence: message.presence,
           rematch: message.rematch,
           ...(message.history === undefined ? {} : { history: message.history }),
+          ...(message.cosmetics === undefined ? {} : { cosmetics: message.cosmetics }),
+          ...(message.altArt === undefined ? {} : { altArt: message.altArt }),
         };
         const advanced = pending !== null && message.seq > pending.expectedSeq;
         if (advanced) pending = null;
@@ -426,6 +429,8 @@ export function createRemoteMatchController(
     getClocks: () => snapshot.clocks,
     getPresence: () => snapshot.presence,
     getRematch: () => snapshot.rematch,
+    getCosmetics: () => snapshot.cosmetics ?? DEFAULT_MATCH_COSMETICS,
+    getAltArt: () => snapshot.altArt ?? EMPTY_ALT_ART,
     requestRematch() {
       if (connection.status !== "connected") return;
       connection.send({ type: "rematch", v: PROTOCOL_VERSION });

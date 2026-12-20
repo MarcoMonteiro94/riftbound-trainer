@@ -13,8 +13,10 @@ import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import type { RemoteMatchController } from "@/lib/sim/client";
 import { MatchProvider } from "@/lib/sim/client/react";
 import {
+  useMatchAltArt,
   useMatchClocks,
   useMatchController,
+  useMatchCosmetics,
   useOnlineConnection,
   usePresence,
   useRematch,
@@ -55,6 +57,8 @@ function OnlineMatch({
   const presence = usePresence();
   const rematch = useRematch();
   const onlineConnection = useOnlineConnection();
+  const cosmetics = useMatchCosmetics();
+  const altArt = useMatchAltArt();
   const opponentSeat = otherSeat(seat);
   const opponentName =
     presence.seats[opponentSeat].name || room.seats[opponentSeat]?.name || "Opponent";
@@ -79,6 +83,8 @@ function OnlineMatch({
           sourceLabel={sourceLabel}
           sourceKind="deck"
           undoEnabled={room.practice === true}
+          tableCosmetics={cosmetics}
+          tableCardArts={altArt}
           online={{
             title: "Online",
             roomCode: room.code,

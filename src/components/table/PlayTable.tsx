@@ -56,6 +56,7 @@ import { useMarkTargeting, usePick } from "./pick-interaction";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import { useOpponentName } from "./opponent-name";
+import type { SeatCosmetics } from "@/lib/cosmetics";
 import { deriveSpotlight, showdownBattlefieldName } from "@/lib/sim/client/online/focus-cues";
 import styles from "./play.module.css";
 
@@ -73,6 +74,10 @@ export interface PlayTableProps {
   readonly turnAction?: ReactNode;
   /** How the other seat is named on the board: "Bot" in a match against the bot (#749). */
   readonly opponentName?: string;
+  /** Cosméticos por assento (#1019). */
+  readonly cosmetics?: Partial<Record<Seat, SeatCosmetics>>;
+  /** Alt art por assento: nome da carta → URL oficial visível. */
+  readonly cardArts?: Readonly<Partial<Record<Seat, Readonly<Record<string, string>>>>>;
 }
 
 type ToastIconKind = "target" | "error" | "runes" | "view" | "close" | "check";
@@ -157,6 +162,8 @@ export function PlayTable({
   onSelectedPreview,
   turnAction,
   opponentName,
+  cosmetics,
+  cardArts,
 }: PlayTableProps = {}) {
   const controller = useMatchController();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -743,13 +750,22 @@ export function PlayTable({
         p2: defs[config.players.p2.runeDeck[0] ?? ""]?.name,
       }
     : undefined;
+  const decorOptions = {
+    ...(cosmetics === undefined ? {} : { cosmetics }),
+    ...(cardArts === undefined ? {} : { cardArts }),
+  };
   const table = reveal
     ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
         revealOpponentDeck: true,
         runeDeckNames,
         opponentName,
+        ...decorOptions,
       })
-    : buildTableView(view, defs, me, rules.effectProviders, { runeDeckNames, opponentName });
+    : buildTableView(view, defs, me, rules.effectProviders, {
+        runeDeckNames,
+        opponentName,
+        ...decorOptions,
+      });
   const detailCard = detailId
     ? ([
         ...table.you.hand,

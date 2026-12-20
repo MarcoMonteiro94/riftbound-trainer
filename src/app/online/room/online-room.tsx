@@ -1,5 +1,7 @@
 "use client";
 
+import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +24,7 @@ import {
   ONLINE_ROOM_CODE,
   clearOnlineSession,
   onlineWsUrl,
+  readOnlineAuthToken,
   readOnlineName,
   readOnlineSession,
   writeOnlineSession,
@@ -41,9 +44,14 @@ import styles from "../online.module.css";
 export interface OnlineRoomProps {
   readonly code: string;
   readonly decks?: readonly OnlineDeckOption[];
+  readonly seatCosmetics?: SeatCosmetics;
 }
 
-export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
+export function OnlineRoom({
+  code,
+  decks = [],
+  seatCosmetics = DEFAULT_SEAT_COSMETICS,
+}: OnlineRoomProps) {
   const router = useRouter();
   const online = useIsOnline();
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
@@ -165,12 +173,14 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
             token,
           };
         }
+        const authToken = readOnlineAuthToken();
         return {
           type: "hello",
           v: PROTOCOL_VERSION,
           action: "join",
           roomCode: code,
           ...(preferredName === undefined ? {} : { name: preferredName }),
+          ...(authToken === undefined ? {} : { authToken }),
         };
       },
       handlers: {
@@ -210,7 +220,7 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
   };
 
   const selectDeck = (option: OnlineDeckOption) => {
-    sendDeck(deckChoiceOf(option), deckOptionKey(option));
+    sendDeck(deckChoiceOf(option, seatCosmetics), deckOptionKey(option));
   };
 
   const leaveRoom = () => {

@@ -1,0 +1,164 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1178 890"
+  width="1178"
+  height="890"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="Fury Ember playmat (dark) — original geometric artwork for Riftbound Trainer (#1015)"
+>
+  <title>
+    Fury Ember playmat (dark) — original geometric artwork for Riftbound Trainer
+    (#1015)
+  </title>
+
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f171c" />
+      <stop offset="1" stop-color="#0b1216" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0" stop-color="#e05a41" stop-opacity="0.16" />
+      <stop offset="0.62" stop-color="#e05a41" stop-opacity="0.05" />
+      <stop offset="1" stop-color="#e05a41" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="59" height="59" patternUnits="userSpaceOnUse">
+      <path
+        d="M59 0H0V59"
+        fill="none"
+        stroke="#ffffff"
+        stroke-opacity="0.05"
+        stroke-width="1"
+      />
+      <circle cx="0" cy="0" r="1.4" fill="#e05a41" fill-opacity="0.18" />
+    </pattern>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.1" />
+    </filter>
+  </defs>
+  <rect width="1178" height="890" fill="url(#field)" />
+  <rect width="1178" height="890" fill="url(#glow)" />
+  <rect width="1178" height="890" fill="url(#grid)" />
+  <rect
+    x="18"
+    y="18"
+    width="1142"
+    height="854"
+    rx="26"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.34"
+    stroke-width="2"
+  />
+  <rect
+    x="30"
+    y="30"
+    width="1118"
+    height="830"
+    rx="20"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.16"
+    stroke-width="1"
+  />
+  <path
+    d="M18 118V50a32 32 0 0 1 32-32h68M1060 18h68a32 32 0 0 1 32 32v68M1178 772v68a32 32 0 0 1-32 32h-68M118 890H50a32 32 0 0 1-32-32v-68"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.62"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+  <path
+    d="M156 150l866 0"
+    stroke="#e05a41"
+    stroke-opacity="0.2"
+    stroke-width="1.5"
+  />
+  <path
+    d="M156 184 430 184 520 232 610 184 1022 184"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.5"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M156 268l866 0"
+    stroke="#e05a41"
+    stroke-opacity="0.2"
+    stroke-width="1.5"
+  />
+  <path
+    d="M156 302 430 302 520 350 610 302 1022 302"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.5"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M156 386l866 0"
+    stroke="#e05a41"
+    stroke-opacity="0.2"
+    stroke-width="1.5"
+  />
+  <path
+    d="M156 420 430 420 520 468 610 420 1022 420"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.4"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M156 504l866 0"
+    stroke="#e05a41"
+    stroke-opacity="0.2"
+    stroke-width="1.5"
+  />
+  <path
+    d="M156 538 430 538 520 586 610 538 1022 538"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.4"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M156 622l866 0"
+    stroke="#e05a41"
+    stroke-opacity="0.2"
+    stroke-width="1.5"
+  />
+  <path
+    d="M156 656 430 656 520 704 610 656 1022 656"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.3"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M156 740l866 0"
+    stroke="#e05a41"
+    stroke-opacity="0.2"
+    stroke-width="1.5"
+  />
+  <path
+    d="M156 774 430 774 520 822 610 774 1022 774"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.3"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M110 96 286 190 110 284M1068 96 892 190 1068 284"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.5"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+</svg>

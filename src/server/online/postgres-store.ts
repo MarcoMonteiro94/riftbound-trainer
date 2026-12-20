@@ -225,7 +225,9 @@ export function createPostgresSavedDeckLookup(url: string): SavedDeckLookup {
     async getSavedDeck(id, ownerId) {
       if (!UUID_PATTERN.test(id)) return null;
       const deck = await getDeck(db, id, ownerId ?? null);
-      return deck === null ? null : { name: deck.name, list: deck.list };
+      return deck === null
+        ? null
+        : { name: deck.name, list: deck.list, cardArts: deck.cardArts ?? {} };
     },
     async close() {
       await sql.end();

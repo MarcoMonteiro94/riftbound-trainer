@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { deckListSchema, type DeckList } from "@/lib/sim/cards";
+import { deckListSchema, type CardArtMap, type DeckList } from "@/lib/sim/cards";
 import { rememberPreference } from "@/lib/offline/store";
 
 export const LOCAL_DECKS_STORAGE_KEY = "riftbound.localDecks";
@@ -17,6 +17,8 @@ export interface LocalDeckRecord {
   readonly id: string;
   readonly name: string;
   readonly list: DeckList;
+  /** Alt art do deck (#1019): nome da carta → riftbound_id oficial. */
+  readonly cardArts?: CardArtMap;
   readonly updatedAt: number;
   readonly isLegal?: boolean;
 }
@@ -50,10 +52,19 @@ function parseRecord(value: unknown): LocalDeckRecord | null {
   if (typeof candidate.name !== "string") return null;
   const parsed = deckListSchema.safeParse(candidate.list);
   if (!parsed.success) return null;
+  const rawArts = candidate.cardArts;
+  const cardArts =
+    typeof rawArts === "object" &&
+    rawArts !== null &&
+    !Array.isArray(rawArts) &&
+    Object.values(rawArts).every((value) => typeof value === "string")
+      ? (rawArts as Record<string, string>)
+      : undefined;
   return {
     id: candidate.id,
     name: candidate.name,
     list: parsed.data,
+    ...(cardArts === undefined ? {} : { cardArts }),
     updatedAt: typeof candidate.updatedAt === "number" ? candidate.updatedAt : 0,
     ...(typeof candidate.isLegal === "boolean" ? { isLegal: candidate.isLegal } : {}),
   };

@@ -1,0 +1,134 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 500 700"
+  width="500"
+  height="700"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="Fury Ember card back — original geometric artwork for Riftbound Trainer (#1015)"
+>
+  <title>
+    Fury Ember card back — original geometric artwork for Riftbound Trainer
+    (#1015)
+  </title>
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a1413" />
+      <stop offset="1" stop-color="#0f0b0a" />
+    </linearGradient>
+    <pattern id="weave" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path
+        d="M22 0H0V22"
+        fill="none"
+        stroke="#e05a41"
+        stroke-opacity="0.07"
+        stroke-width="1"
+      />
+    </pattern>
+  </defs>
+  <rect width="500" height="700" rx="18" fill="url(#back)" />
+  <rect width="500" height="700" rx="18" fill="url(#weave)" />
+  <rect
+    x="18"
+    y="18"
+    width="464"
+    height="664"
+    rx="12"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.36"
+    stroke-width="1.4"
+  />
+  <rect
+    x="48"
+    y="48"
+    width="404"
+    height="604"
+    rx="12"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.75"
+    stroke-width="3"
+  />
+  <path
+    d="M96 596 160 130 250 490 340 130 404 596"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.42"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M148 286 250 176 352 286M148 414 250 524 352 414"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.9"
+    stroke-width="3.4"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M182 414 250 340 318 414"
+    fill="none"
+    stroke="#8a3226"
+    stroke-opacity="0.8"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M178 320 250 210 322 320M178 380 250 490 322 380"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.7"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M212 440 250 366 288 440"
+    fill="none"
+    stroke="#8a3226"
+    stroke-opacity="0.8"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M208 354 250 244 292 354M208 346 250 456 292 346"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.6"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M242 466 250 392 258 466"
+    fill="none"
+    stroke="#8a3226"
+    stroke-opacity="0.8"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M238 388 250 278 262 388M238 312 250 422 262 312"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.4"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M272 492 250 418 228 492"
+    fill="none"
+    stroke="#8a3226"
+    stroke-opacity="0.8"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <circle
+    cx="250"
+    cy="350"
+    r="18"
+    fill="none"
+    stroke="#e05a41"
+    stroke-opacity="0.95"
+    stroke-width="2.6"
+  />
+</svg>
