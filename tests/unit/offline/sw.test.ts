@@ -1,0 +1,426 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { describe, expect, it } from "vitest";
+
+const ORIGIN = "https://app.test";
+const SW_SOURCE = readFileSync(path.resolve(__dirname, "../../../public/sw.js"), "utf8");
+
+function normalize(input: unknown): string {
+  if (typeof input === "string") return new URL(input, ORIGIN).href;
+  if (input !== null && typeof input === "object" && "url" in input) {
+    return new URL(String((input as { url: unknown }).url), ORIGIN).href;
+  }
+  return new URL(String(input), ORIGIN).href;
+}
+
+class FakeCache {
+  readonly entries = new Map<string, Response>();
+  async match(
+    input: unknown,
+    options: { ignoreSearch?: boolean } = {},
+  ): Promise<Response | undefined> {
+    const target = new URL(normalize(input));
+    for (const [key, response] of this.entries) {
+      const candidate = new URL(key);
+      const match = options.ignoreSearch
+        ? candidate.origin + candidate.pathname === target.origin + target.pathname
+        : candidate.href === target.href;
+      if (match) return response.clone();
+    }
+    return undefined;
+  }
+  async put(input: unknown, response: Response): Promise<void> {
+    this.entries.set(normalize(input), response.clone());
+  }
+  async delete(input: unknown): Promise<boolean> {
+    return this.entries.delete(normalize(input));
+  }
+}
+
+class FakeCaches {
+  readonly caches = new Map<string, FakeCache>();
+  async open(name: string): Promise<FakeCache> {
+    let cache = this.caches.get(name);
+    if (!cache) {
+      cache = new FakeCache();
+      this.caches.set(name, cache);
+    }
+    return cache;
+  }
+  async keys(): Promise<string[]> {
+    return [...this.caches.keys()];
+  }
+  async delete(name: string): Promise<boolean> {
+    return this.caches.delete(name);
+  }
+  async match(input: unknown, options?: { ignoreSearch?: boolean }): Promise<Response | undefined> {
+    for (const cache of this.caches.values()) {
+      const found = await cache.match(input, options);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  async has(name: string, input: unknown): Promise<boolean> {
+    const cache = this.caches.get(name);
+    return cache ? (await cache.match(input)) !== undefined : false;
+  }
+}
+
+type RouteHandler = (url: string, request: unknown) => Response | Error | Promise<Response>;
+
+function routeTable(routes: Record<string, RouteHandler>): RouteHandler {
+  return (url, request) => {
+    const pathname = new URL(url).pathname;
+    if (routes[pathname]) return routes[pathname]!(url, request);
+    if (routes["*"]) return routes["*"]!(url, request);
+    return new Response("not found", { status: 404 });
+  };
+}
+
+async function loadWorker(routes: Record<string, RouteHandler>) {
+  const caches = new FakeCaches();
+  const calls: string[] = [];
+  const listeners = new Map<string, (event: unknown) => void>();
+  const claimed: boolean[] = [];
+  const skipped: boolean[] = [];
+  const fetchImpl = async (input: unknown, init?: RequestInit) => {
+    const url = normalize(input);
+    calls.push(url);
+    const handler = routeTable(routes);
+    const result = await handler(url, input);
+    if (result instanceof Error) throw result;
+    void init;
+    return result.clone();
+  };
+  const self = {
+    location: { origin: ORIGIN },
+    registration: { navigationPreload: null },
+    clients: {
+      claim: async () => {
+        claimed.push(true);
+      },
+    },
+    skipWaiting: async () => {
+      skipped.push(true);
+    },
+    addEventListener(type: string, handler: (event: unknown) => void) {
+      listeners.set(type, handler);
+    },
+  };
+  const sandbox = {
+    self,
+    caches,
+    fetch: fetchImpl,
+    Response,
+    Request,
+    Headers,
+    URL,
+    URLSearchParams,
+    setTimeout,
+    clearTimeout,
+    console,
+    Promise,
+  };
+  vm.runInNewContext(SW_SOURCE, sandbox, { filename: "public/sw.js" });
+  const dispatch = (type: string, event: Record<string, unknown>) => {
+    const handler = listeners.get(type);
+    if (!handler) throw new Error(`no listener for ${type}`);
+    handler(event);
+    return event;
+  };
+  const install = async () => {
+    const event: Record<string, unknown> = {
+      waitUntil(promise: Promise<unknown>) {
+        event.promise = promise;
+      },
+    };
+    dispatch("install", event);
+    await event.promise;
+  };
+  const activate = async () => {
+    const event: Record<string, unknown> = {
+      waitUntil(promise: Promise<unknown>) {
+        event.promise = promise;
+      },
+    };
+    dispatch("activate", event);
+    await event.promise;
+  };
+  const fetchEvent = async (request: Record<string, unknown>) => {
+    const event: Record<string, unknown> = {
+      request: {
+        method: "GET",
+        destination: "",
+        headers: new Headers(),
+        mode: "cors",
+        ...request,
+      },
+      responded: false,
+      respondWith(promise: Promise<Response>) {
+        event.responded = true;
+        event.response = promise;
+      },
+    };
+    dispatch("fetch", event);
+    if (!event.responded) return { handled: false as const };
+    return { handled: true as const, response: await (event.response as Promise<Response>) };
+  };
+  const message = async (data: unknown) => {
+    const replies: unknown[] = [];
+    const port = { postMessage: (reply: unknown) => replies.push(reply) };
+    const event: Record<string, unknown> = {
+      data,
+      ports: [port],
+      waitUntil(promise: Promise<unknown>) {
+        event.promise = promise;
+      },
+    };
+    dispatch("message", event);
+    if (event.promise) await event.promise;
+    return replies[0];
+  };
+  return { self, caches, calls, install, activate, fetchEvent, message, claimed, skipped };
+}
+
+function appRoutes(overrides: Record<string, RouteHandler> = {}): Record<string, RouteHandler> {
+  return {
+    "/play": () =>
+      new Response(
+        '<html><script src="/_next/static/chunks/play.js"></script><link rel="stylesheet" href="/_next/static/css/app.css"></html>',
+        {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        },
+      ),
+    "/offline": () =>
+      new Response("<html>Offline fallback page</html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    "/_next/static/chunks/play.js": () =>
+      new Response("console.log('play')", {
+        status: 200,
+        headers: { "Content-Type": "application/javascript" },
+      }),
+    "/_next/static/css/app.css": () =>
+      new Response("@font-face{src:url(/_next/static/media/font.woff2)}", {
+        status: 200,
+        headers: { "Content-Type": "text/css" },
+      }),
+    "/_next/static/media/font.woff2": () =>
+      new Response("font-bytes", { status: 200, headers: { "Content-Type": "font/woff2" } }),
+    "/manifest.webmanifest": () =>
+      new Response("{}", { status: 200, headers: { "Content-Type": "application/manifest+json" } }),
+    "/api/offline/assets": () =>
+      new Response(JSON.stringify(["/_next/static/chunks/turbopack-worker-x.js"]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    "/_next/static/chunks/turbopack-worker-x.js": () =>
+      new Response("self.onmessage=()=>{}", {
+        status: 200,
+        headers: { "Content-Type": "application/javascript" },
+      }),
+    "*": () =>
+      new Response("<html>shell route</html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    ...overrides,
+  };
+}
+
+describe("service worker (#997)", () => {
+  it("exposes versioned caches and a read-only API allowlist without online/ws routes", async () => {
+    const worker = await loadWorker(appRoutes());
+    const helpers = worker.self as unknown as {
+      __riftboundOffline: {
+        VERSION: string;
+        CACHE_NAMES: Record<string, string>;
+        SHELL_ROUTES: string[];
+        API_ALLOWLIST: string[];
+        isCacheableApi: (url: URL) => boolean;
+      };
+    };
+    const info = helpers.__riftboundOffline;
+    expect(info.VERSION).toBe("v1");
+    expect(info.CACHE_NAMES.shell).toBe("riftbound-shell-v1");
+    expect(info.CACHE_NAMES.api).toBe("riftbound-api-v1");
+    expect(info.SHELL_ROUTES).toEqual(
+      expect.arrayContaining(["/play", "/practice", "/cards", "/decks/new", "/offline"]),
+    );
+    expect(info.API_ALLOWLIST).not.toContain("/online");
+    expect(info.isCacheableApi(new URL("https://app.test/ws"))).toBe(false);
+    expect(info.isCacheableApi(new URL("https://app.test/api/cards"))).toBe(true);
+    expect(info.isCacheableApi(new URL("https://app.test/api/other"))).toBe(false);
+  });
+
+  it("precaches shell routes, static chunks, CSS media and icons on install", async () => {
+    const worker = await loadWorker(appRoutes());
+    await worker.install();
+    expect(await worker.caches.has("riftbound-shell-v1", `${ORIGIN}/play`)).toBe(true);
+    expect(await worker.caches.has("riftbound-shell-v1", `${ORIGIN}/offline`)).toBe(true);
+    expect(await worker.caches.has("riftbound-shell-v1", `${ORIGIN}/manifest.webmanifest`)).toBe(
+      true,
+    );
+    expect(
+      await worker.caches.has("riftbound-assets-v1", `${ORIGIN}/_next/static/chunks/play.js`),
+    ).toBe(true);
+    expect(
+      await worker.caches.has("riftbound-assets-v1", `${ORIGIN}/_next/static/media/font.woff2`),
+    ).toBe(true);
+    expect(
+      await worker.caches.has(
+        "riftbound-assets-v1",
+        `${ORIGIN}/_next/static/chunks/turbopack-worker-x.js`,
+      ),
+    ).toBe(true);
+  });
+
+  it("cleans old versioned caches and claims clients on activate", async () => {
+    const worker = await loadWorker(appRoutes());
+    await worker.caches.open("riftbound-shell-v0");
+    await worker.caches.open("riftbound-assets-v0");
+    await worker.activate();
+    const keys = await worker.caches.keys();
+    expect(keys).not.toContain("riftbound-shell-v0");
+    expect(keys).not.toContain("riftbound-assets-v0");
+    expect(worker.claimed).toEqual([true]);
+  });
+
+  it("serves hashed assets cache-first without hitting the network", async () => {
+    const routes = appRoutes();
+    const worker = await loadWorker(routes);
+    await worker.install();
+    routes["/_next/static/chunks/play.js"] = () => new Error("offline");
+    const result = await worker.fetchEvent({
+      url: `${ORIGIN}/_next/static/chunks/play.js`,
+      mode: "no-cors",
+    });
+    expect(result.handled).toBe(true);
+    if (result.handled) expect(await result.response.text()).toBe("console.log('play')");
+  });
+
+  it("uses network-first navigation and falls back to the cached route ignoring the query", async () => {
+    const routes = appRoutes({ "/play": () => new Response("<html>old shell</html>") });
+    const worker = await loadWorker(routes);
+    await worker.install();
+    routes["/play"] = () => new Response("<html>fresh shell</html>");
+    const online = await worker.fetchEvent({ url: `${ORIGIN}/play`, mode: "navigate" });
+    expect(online.handled).toBe(true);
+    if (online.handled) expect(await online.response.text()).toContain("fresh shell");
+
+    routes["*"] = () => new Error("offline");
+    const offline = await worker.fetchEvent({
+      url: `${ORIGIN}/practice?seed=7&vs=bot`,
+      mode: "navigate",
+    });
+    expect(offline.handled).toBe(true);
+    if (offline.handled) expect(await offline.response.text()).toBe("<html>shell route</html>");
+  });
+
+  it("falls back to the offline page for an uncached navigation while offline", async () => {
+    const routes = appRoutes();
+    const worker = await loadWorker(routes);
+    await worker.install();
+    routes["*"] = () => new Error("offline");
+    const result = await worker.fetchEvent({
+      url: `${ORIGIN}/decks/some-uncached-id`,
+      mode: "navigate",
+    });
+    expect(result.handled).toBe(true);
+    if (result.handled) {
+      const html = await result.response.text();
+      expect(html).toContain("You're offline");
+      expect(html).toContain('data-testid="offline-page"');
+    }
+  });
+
+  it("caches only allowlisted catalog GETs, never mutations or websocket routes", async () => {
+    const routes = appRoutes({
+      "/api/cards": () =>
+        new Response(JSON.stringify({ total: 1, entries: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      "/api/other": () => new Response("other", { status: 200 }),
+    });
+    const worker = await loadWorker(routes);
+    const online = await worker.fetchEvent({ url: `${ORIGIN}/api/cards?offset=0` });
+    expect(online.handled).toBe(true);
+    routes["/api/cards"] = () => new Error("offline");
+    const offline = await worker.fetchEvent({ url: `${ORIGIN}/api/cards?offset=0` });
+    expect(offline.handled).toBe(true);
+    if (offline.handled) expect(await offline.response.json()).toEqual({ total: 1, entries: [] });
+
+    const post = await worker.fetchEvent({ url: `${ORIGIN}/api/cards`, method: "POST" });
+    expect(post.handled).toBe(false);
+    const other = await worker.fetchEvent({ url: `${ORIGIN}/api/other` });
+    expect(other.handled).toBe(false);
+    const ws = await worker.fetchEvent({ url: "https://app.test/ws", mode: "websocket" });
+    expect(ws.handled).toBe(false);
+  });
+
+  it("caches card art and serves /_next/image from the cached art offline", async () => {
+    const remote = "https://images.rifthunt.com/cards/large/front/x.webp";
+    const routes = appRoutes({
+      "/_next/image": () =>
+        new Response("art-bytes", { status: 200, headers: { "Content-Type": "image/webp" } }),
+    });
+    const worker = await loadWorker(routes);
+    const reply = (await worker.message({
+      type: "CACHE_URLS",
+      requestId: 1,
+      urls: [remote],
+    })) as { cached: number };
+    expect(reply.cached).toBe(1);
+    const canonical = `${ORIGIN}/_next/image?url=${encodeURIComponent(remote)}&w=744&q=90`;
+    expect(await worker.caches.has("riftbound-images-v1", canonical)).toBe(true);
+
+    routes["/_next/image"] = () => new Error("offline");
+    const optimizer = `${ORIGIN}/_next/image?url=${encodeURIComponent(remote)}&w=192&q=90`;
+    const offline = await worker.fetchEvent({ url: optimizer, destination: "image" });
+    expect(offline.handled).toBe(true);
+    if (offline.handled) expect(await offline.response.text()).toBe("art-bytes");
+  });
+
+  it("answers SKIP_WAITING, CACHE_URLS and CLEAR_OFFLINE_PACK messages", async () => {
+    const routes = appRoutes({
+      "/api/offline/catalog": () => new Response("[]", { status: 200 }),
+      "/_next/image": () =>
+        new Response("remote-art", { status: 200, headers: { "Content-Type": "image/webp" } }),
+    });
+    const worker = await loadWorker(routes);
+    await worker.install();
+    const cachedReply = (await worker.message({
+      type: "CACHE_URLS",
+      requestId: 1,
+      urls: [
+        `${ORIGIN}/api/offline/catalog`,
+        "https://images.rifthunt.com/cards/art.webp",
+        `${ORIGIN}/api/private`,
+      ],
+    })) as { requestId: number; cached: number; failed: string[] };
+    expect(cachedReply.requestId).toBe(1);
+    expect(cachedReply.cached).toBe(2);
+    expect(cachedReply.failed).toEqual([`${ORIGIN}/api/private`]);
+    expect(await worker.caches.has("riftbound-api-v1", `${ORIGIN}/api/offline/catalog`)).toBe(true);
+    expect(
+      await worker.caches.has(
+        "riftbound-images-v1",
+        `${ORIGIN}/_next/image?url=${encodeURIComponent("https://images.rifthunt.com/cards/art.webp")}&w=744&q=90`,
+      ),
+    ).toBe(true);
+
+    const cleared = (await worker.message({ type: "CLEAR_OFFLINE_PACK", requestId: 2 })) as {
+      cleared: boolean;
+    };
+    expect(cleared.cleared).toBe(true);
+    expect(worker.caches.caches.has("riftbound-api-v1")).toBe(false);
+    expect(worker.caches.caches.has("riftbound-images-v1")).toBe(false);
+
+    await worker.message({ type: "SKIP_WAITING" });
+    expect(worker.skipped).toEqual([true]);
+  });
+});

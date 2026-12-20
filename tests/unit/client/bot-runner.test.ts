@@ -294,6 +294,44 @@ describe("the worker protocol", () => {
     expect(intent.seat).toBe("p1");
   });
 
+  it("falls back to the heuristic when the worker script cannot load offline (#997)", async () => {
+    const created: ReturnType<typeof fakeWorker>[] = [];
+    const runner = createBotRunner("facil", {
+      createWorker: () => {
+        const made = fakeWorker();
+        // Offline under the service worker the lazy chunk runs without its bootstrap config.
+        made.worker.postMessage = () => {};
+        created.push(made);
+        return made.worker;
+      },
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+    const chosen = runner.choose(input);
+    created[0]!.worker.onerror?.({ message: "Missing worker bootstrap config" });
+    const intent = await chosen;
+    expect(created).toHaveLength(1);
+    expect(intent).toEqual(heuristicBot.choose(input));
+    expect(input.legal).toContainEqual(intent);
+  });
+
+  it("still surfaces a non-bootstrap worker error as a failure", async () => {
+    const created: ReturnType<typeof fakeWorker>[] = [];
+    const runner = createBotRunner("facil", {
+      createWorker: () => {
+        const made = fakeWorker();
+        made.worker.postMessage = () => {};
+        created.push(made);
+        return made.worker;
+      },
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+    const chosen = runner.choose(input);
+    created[0]!.worker.onerror?.({ message: "Simulated bot failure" });
+    await expect(chosen).rejects.toThrow("Simulated bot failure");
+  });
+
   it("the fallback gives the same move as calling the bot directly", async () => {
     const state = createGame(OPTIONS.config, DECK_DEFS);
     const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(5, "p1", state.seq) });

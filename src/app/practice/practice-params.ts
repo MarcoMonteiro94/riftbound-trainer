@@ -25,6 +25,7 @@ import {
   type ScenarioId,
 } from "@/lib/sim/client";
 import { BOT_LEVELS, isBotLevel, type BotLevel } from "@/lib/sim/ai";
+import { rememberPreference } from "@/lib/offline/store";
 import type { Seat } from "@/lib/sim/engine";
 
 /** The engine reads the seed as an unsigned 32-bit integer (`seedRng`). */
@@ -104,6 +105,7 @@ export function storeBotLevel(level: BotLevel): void {
   } catch {
     // Storage blocked: the URL still carries the level.
   }
+  rememberPreference(BOT_LEVEL_STORAGE_KEY, level);
   try {
     window.dispatchEvent(new Event(BOT_LEVEL_CHANGE_EVENT));
   } catch {
@@ -149,6 +151,7 @@ export function storeSkipAnimation(skip: boolean): void {
   } catch {
     // Storage blocked: the choice still applies to this match.
   }
+  rememberPreference(SKIP_ANIMATION_STORAGE_KEY, String(skip));
   try {
     window.dispatchEvent(new Event(SKIP_ANIMATION_CHANGE_EVENT));
   } catch {
@@ -176,6 +179,7 @@ export function storeAutoResolve(enabled: boolean): void {
   } catch {
     // Storage blocked: the choice still applies to this match.
   }
+  rememberPreference(AUTO_RESOLVE_STORAGE_KEY, String(enabled));
   try {
     window.dispatchEvent(new Event(AUTO_RESOLVE_CHANGE_EVENT));
   } catch {

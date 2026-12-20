@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connection";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import { useIsOnline } from "@/components/offline/OfflineProvider";
 import type { OnlineDeckOption } from "./online-decks";
 import {
   ONLINE_ROOM_CODE,
@@ -42,6 +43,7 @@ const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
 
 export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
   const router = useRouter();
+  const online = useIsOnline();
   const [name, setName] = useState("");
   const [joinName, setJoinName] = useState("");
   const [code, setCode] = useState("");
@@ -67,6 +69,10 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
 
   const createRoom = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!online) {
+      setError("You're offline. Online play needs a connection.");
+      return;
+    }
     if (seedError !== null) {
       setError(seedError);
       return;
@@ -119,6 +125,10 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
 
   const joinRoom = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!online) {
+      setError("You're offline. Online play needs a connection.");
+      return;
+    }
     setError(null);
     const normalized = code.trim().toUpperCase();
     if (!ONLINE_ROOM_CODE.test(normalized)) {
@@ -143,6 +153,12 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
         </p>
       </header>
 
+      {!online ? (
+        <p className={styles.banner} role="status" data-testid="online-offline-banner">
+          You&apos;re offline. Online play needs a connection — practice vs the bot still works
+          offline from Play.
+        </p>
+      ) : null}
       {notice !== null ? (
         <p className={styles.banner} role="status" data-testid="online-hub-notice">
           {notice}
@@ -213,7 +229,7 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
               type="submit"
               className={styles.primary}
               data-testid="online-create"
-              disabled={busy !== null || seedError !== null}
+              disabled={busy !== null || seedError !== null || !online}
             >
               {busy === "create" ? "Creating room…" : "Create room"}
             </button>
@@ -254,7 +270,12 @@ export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
                 onChange={(event) => setCode(event.target.value.toUpperCase())}
               />
             </label>
-            <button type="submit" className={styles.secondary} data-testid="online-join">
+            <button
+              type="submit"
+              className={styles.secondary}
+              data-testid="online-join"
+              disabled={!online}
+            >
               Join room
             </button>
           </form>

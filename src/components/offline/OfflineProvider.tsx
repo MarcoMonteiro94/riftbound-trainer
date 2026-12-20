@@ -1,0 +1,197 @@
+"use client";
+
+/**
+ * Offline status and PWA lifecycle (#997): listens to online/offline, registers
+ * the service worker in production only, offers a controlled reload when a new
+ * version is waiting, and hydrates IndexedDB-backed preferences/history.
+ *
+ * When the browser is offline internal anchor clicks become document
+ * navigations so the service worker can answer with its cached app shell
+ * (Next's client router would request an RSC payload that is not cached).
+ */
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { hydratePreferencesFromIdb } from "@/lib/offline/store";
+import { hydrateHistoryFromIdb } from "@/lib/sim/client/match-store";
+import { THEME_STORAGE_KEY } from "@/components/shell/theme";
+import styles from "./offline.module.css";
+
+function subscribeOnline(onChange: () => void): () => void {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+function onlineSnapshot(): boolean {
+  return navigator.onLine !== false;
+}
+
+/** True while the browser reports a connection; SSR renders online. */
+export function useIsOnline(): boolean {
+  return useSyncExternalStore(subscribeOnline, onlineSnapshot, () => true);
+}
+
+export function isOfflineNow(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+interface OfflineContextValue {
+  readonly updateAvailable: boolean;
+  readonly applyUpdate: () => void;
+}
+
+const OfflineContext = createContext<OfflineContextValue>({
+  updateAvailable: false,
+  applyUpdate: () => {},
+});
+
+export function useOfflineUpdate(): OfflineContextValue {
+  return useContext(OfflineContext);
+}
+
+const NO_INTERCEPT =
+  '[data-testid="match-table"], [data-testid="deck-editor"], [data-testid="online-lobby"], [data-testid="deck-import"], [data-no-offline-intercept]';
+
+export function OfflineProvider({ children }: { readonly children: ReactNode }) {
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const waitingRef = useRef<ServiceWorker | null>(null);
+  const reloadingRef = useRef(false);
+  const online = useIsOnline();
+
+  useEffect(() => {
+    let cancelled = false;
+    void hydratePreferencesFromIdb(window.localStorage)
+      .then((restored) => {
+        if (cancelled || restored === 0) return;
+        try {
+          const theme = window.localStorage.getItem(THEME_STORAGE_KEY);
+          if (theme === "light" || theme === "dark") {
+            document.documentElement.setAttribute("data-theme", theme);
+          }
+        } catch {
+          // Storage blocked.
+        }
+      })
+      .catch(() => {});
+    void hydrateHistoryFromIdb(window.localStorage).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    // E2E sets NEXT_PUBLIC_E2E=1 on the production build for dev hooks: keep the
+    // service worker off there except for the offline spec's explicit opt-in.
+    if (
+      process.env.NEXT_PUBLIC_E2E === "1" &&
+      (window as Window & { __RIFTBOUND_E2E_SW__?: unknown }).__RIFTBOUND_E2E_SW__ !== true
+    ) {
+      return;
+    }
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    let disposed = false;
+
+    const markWaiting = (worker: ServiceWorker | null) => {
+      if (worker === null || navigator.serviceWorker.controller === null) return;
+      waitingRef.current = worker;
+      setUpdateAvailable(true);
+    };
+
+    const watchInstalling = (worker: ServiceWorker | null) => {
+      if (worker === null) return;
+      worker.addEventListener("statechange", () => {
+        if (disposed) return;
+        if (worker.state === "installed") markWaiting(worker);
+      });
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (disposed || !reloadingRef.current) return;
+      reloadingRef.current = false;
+      window.location.reload();
+    });
+
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .then((registered) => {
+        if (disposed) return;
+        if (registered.waiting) markWaiting(registered.waiting);
+        watchInstalling(registered.installing);
+        registered.addEventListener("updatefound", () => watchInstalling(registered.installing));
+      })
+      .catch(() => {
+        // Registration failure (insecure origin, private mode) leaves the app working online.
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (online) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(target instanceof HTMLAnchorElement)) return;
+      if (target.target && target.target !== "_self") return;
+      if (target.hasAttribute("download")) return;
+      if (target.closest(NO_INTERCEPT) !== null) return;
+      const url = new URL(target.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search &&
+        url.hash !== ""
+      ) {
+        return;
+      }
+      if (url.pathname === window.location.pathname && url.hash === "" && url.search === "") return;
+      event.preventDefault();
+      const next = `${url.pathname}${url.search}`;
+      window.history.pushState(null, "", next);
+      window.location.replace(next);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [online]);
+
+  const applyUpdate = () => {
+    const waiting = waitingRef.current;
+    if (waiting === null) return;
+    reloadingRef.current = true;
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  };
+
+  return (
+    <OfflineContext.Provider value={{ updateAvailable, applyUpdate }}>
+      {children}
+      {updateAvailable ? (
+        <div
+          className={styles.updateToast}
+          role="status"
+          aria-live="polite"
+          data-testid="offline-update-banner"
+        >
+          <span>A new version is ready.</span>
+          <button type="button" className={styles.updateButton} onClick={applyUpdate}>
+            Reload
+          </button>
+        </div>
+      ) : null}
+    </OfflineContext.Provider>
+  );
+}

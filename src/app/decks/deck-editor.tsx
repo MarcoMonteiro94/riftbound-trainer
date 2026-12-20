@@ -23,11 +23,13 @@ import {
   cardRulesSupport,
   BATTLEFIELD_COUNT,
   candidatesFor,
+  catalogCardsByNames,
   catalogDomains,
   championOptions,
   costCurve,
   CURVE_MAX_COST,
   deckBreakdown,
+  deckCatalogPage,
   deckCounts,
   emptyDeckList,
   findLegend,
@@ -35,6 +37,7 @@ import {
   legendOptions,
   mainDeckCounterText,
   MIN_MAIN_DECK_SIZE,
+  parseDeckCatalogQuery,
   removeCard,
   RUNE_COUNT,
   setChampion,
@@ -48,6 +51,8 @@ import {
   type DeckSlotKind,
   type DomainFilter,
 } from "@/lib/sim/cards";
+import { readCatalogSnapshot } from "@/lib/offline/store";
+import { isOfflineBrowser, navigateTo, replaceTo } from "@/lib/offline/navigation";
 import { DOMAINS, type CardType } from "@/lib/sim/engine";
 import { createDeckAction, deleteDeckAction, updateDeckAction } from "./actions";
 import { DeckExport } from "./deck-export";
@@ -109,6 +114,39 @@ function deckCatalogParams(
   if (slot === "main" && cost !== null) params.set("cost", String(cost));
   if (domain !== null) params.set("domain", domain);
   return params;
+}
+
+async function fetchDeckCatalogPage(
+  query: URLSearchParams,
+  signal?: AbortSignal,
+): Promise<{ total: number; cards: CatalogCard[] }> {
+  try {
+    const response = await fetch(`/api/decks/catalog?${query.toString()}`, { signal });
+    if (!response.ok) throw new Error("Couldn't load cards.");
+    return (await response.json()) as { total: number; cards: CatalogCard[] };
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    const snapshot = await readCatalogSnapshot().catch(() => null);
+    if (snapshot === null) throw cause;
+    return deckCatalogPage(snapshot.cards, parseDeckCatalogQuery(query));
+  }
+}
+
+async function fetchSlotArtCards(
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<CatalogCard[]> {
+  const names = params.getAll("name");
+  try {
+    const response = await fetch(`/api/cards/details?${params.toString()}`, { signal });
+    if (!response.ok) throw new Error("Couldn't load card details.");
+    return (await response.json()) as CatalogCard[];
+  } catch (cause) {
+    if (signal.aborted) throw cause;
+    const snapshot = await readCatalogSnapshot().catch(() => null);
+    if (snapshot === null) throw cause;
+    return catalogCardsByNames(snapshot.cards, names);
+  }
 }
 
 interface CatalogPageState {
@@ -234,7 +272,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     const url = new URL(window.location.href);
     if (!url.searchParams.has("add")) return;
     url.searchParams.delete("add");
-    router.replace(`${url.pathname}${url.search}${url.hash}`);
+    replaceTo(router, `${url.pathname}${url.search}${url.hash}`);
   }, [initialAdd, router]);
 
   const legend = findLegend(list, summaries);
@@ -402,11 +440,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     const controller = new AbortController();
     const id = ++requestId.current;
     const query = deckCatalogParams(legendName, slot, q, type, cost, domain, 0);
-    fetch(`/api/decks/catalog?${query.toString()}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Couldn't load cards.");
-        return (await response.json()) as { total: number; cards: CatalogCard[] };
-      })
+    fetchDeckCatalogPage(query, controller.signal)
       .then((result) => {
         if (id !== requestId.current) return;
         setCatalogError(null);
@@ -431,9 +465,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     const controller = new AbortController();
     const params = new URLSearchParams();
     for (const name of names) params.append("name", name);
-    fetch(`/api/cards/details?${params.toString()}`, { signal: controller.signal })
-      .then(async (response) => (response.ok ? response.json() : []))
-      .then((cards: CatalogCard[]) => {
+    fetchSlotArtCards(params, controller.signal)
+      .then((cards) => {
         if (controller.signal.aborted) return;
         setSlotArt((previous) => {
           const next = { ...previous };
@@ -464,9 +497,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         domain,
         results.cards.length,
       );
-      const response = await fetch(`/api/decks/catalog?${query.toString()}`);
-      if (!response.ok) throw new Error("Couldn't load cards.");
-      const next = (await response.json()) as { total: number; cards: CatalogCard[] };
+      const next = await fetchDeckCatalogPage(query);
       if (id !== requestId.current) return;
       setCatalogError(null);
       pendingScroll.current = scrollY;
@@ -558,18 +589,18 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     setPane("deck");
     if (play) {
       leaveGuard.release();
-      router.push(`/practice?p1=${encodeURIComponent(record.id)}`);
+      navigateTo(router, `/practice?p1=${encodeURIComponent(record.id)}`);
       return;
     }
     if (id !== record.id) {
       leaveGuard.release();
       setId(record.id);
-      router.replace(`/decks/local/${record.id}?saved=1`);
+      if (!isOfflineBrowser()) replaceTo(router, `/decks/local/${record.id}?saved=1`);
     }
   }
 
   function onSave(options: { readonly play?: boolean } = {}) {
-    if (isLocalDeckId(id ?? "")) {
+    if (isLocalDeckId(id ?? "") || isOfflineBrowser()) {
       saveLocal(options.play ?? false);
       return;
     }
@@ -603,13 +634,13 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         if (options.play) {
           leaveGuard.release();
           setId(deck.id);
-          router.push(`/practice?p1=${encodeURIComponent(deck.id)}`);
+          navigateTo(router, `/practice?p1=${encodeURIComponent(deck.id)}`);
           return;
         }
         if (!id) {
           leaveGuard.release();
           setId(deck.id);
-          router.replace(`/decks/${deck.id}?saved=1`);
+          replaceTo(router, `/decks/${deck.id}?saved=1`);
         }
       } catch {
         setSave({ kind: "error", message: "Couldn't save the deck. Your changes are still here." });
@@ -624,7 +655,11 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
       deleteLocalDeck(id);
       clearDraft(id);
       leaveGuard.release();
-      router.push("/decks");
+      navigateTo(router, "/decks");
+      return;
+    }
+    if (isOfflineBrowser()) {
+      setDeleteError("You're offline. Connect to delete saved decks.");
       return;
     }
     setDeleteError(null);
@@ -637,7 +672,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         }
         clearDraft(id);
         leaveGuard.release();
-        router.push("/decks");
+        navigateTo(router, "/decks");
       } catch {
         setDeleteError("Couldn't delete the deck. Your deck is still here.");
       }

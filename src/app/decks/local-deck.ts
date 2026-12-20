@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { deckListSchema, type DeckList } from "@/lib/sim/cards";
+import { rememberPreference } from "@/lib/offline/store";
 
 export const LOCAL_DECKS_STORAGE_KEY = "riftbound.localDecks";
 export const LOCAL_DECKS_CHANGE_EVENT = "riftbound-local-decks-change";
@@ -80,11 +81,13 @@ export function readLocalDeck(
 }
 
 function writeAll(decks: readonly LocalDeckRecord[], store: Storage | null): void {
+  const encoded = JSON.stringify(decks);
   try {
-    store?.setItem(LOCAL_DECKS_STORAGE_KEY, JSON.stringify(decks));
+    store?.setItem(LOCAL_DECKS_STORAGE_KEY, encoded);
   } catch {
     // Storage can be unavailable (private mode, quota): the draft stays in memory for this visit.
   }
+  rememberPreference(LOCAL_DECKS_STORAGE_KEY, encoded);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(LOCAL_DECKS_CHANGE_EVENT));
   }

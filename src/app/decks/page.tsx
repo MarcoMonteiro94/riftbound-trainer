@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import type { PlayDeckView } from "@/app/play/play-decks";
+import { DeckSnapshotSync } from "@/components/offline/DeckSnapshotSync";
 import { DeckCover, DomainGlyphs, domainList } from "./deck-art";
 import { LocalDeckList } from "./local-deck-list";
 import { PersistenceNotice } from "./persistence-notice";
@@ -88,6 +89,7 @@ export default async function DecksPage() {
   const hasSaved = decks.some((deck) => deck.kind === "saved");
   return (
     <main>
+      <DeckSnapshotSync decks={decks} />
       <div className={styles.head}>
         <h1>Decks</h1>
         <div className={styles.actions}>

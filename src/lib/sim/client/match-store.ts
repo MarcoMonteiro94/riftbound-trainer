@@ -8,6 +8,7 @@
  */
 
 import { z } from "zod";
+import { readHistorySnapshot, saveHistorySnapshot } from "@/lib/offline/store";
 
 export const ACTIVE_MATCH_KEY = "riftbound.practice.activeMatch";
 export const MATCH_RESULTS_KEY = "riftbound.practice.results";
@@ -37,7 +38,7 @@ const activeMatchSchema = z.object({
 
 export type ActiveMatch = z.infer<typeof activeMatchSchema>;
 
-const matchResultSchema = z.object({
+export const matchResultSchema = z.object({
   id: z.string(),
   endedAt: z.string(),
   label: z.string(),
@@ -126,22 +127,51 @@ export function readMatchResults(store: Storage | null = browserStorage()): Matc
   });
 }
 
+function mirrorHistory(results: readonly MatchResult[]): void {
+  void saveHistorySnapshot(results).catch(() => {});
+}
+
 export function recordMatchResult(
   result: MatchResult,
   store: Storage | null = browserStorage(),
 ): void {
   const rest = readMatchResults(store).filter((item) => item.id !== result.id);
-  writeJson(MATCH_RESULTS_KEY, [result, ...rest].slice(0, MAX_MATCH_RESULTS), store);
+  const next = [result, ...rest].slice(0, MAX_MATCH_RESULTS);
+  writeJson(MATCH_RESULTS_KEY, next, store);
+  mirrorHistory(next);
 }
 
 export function deleteMatchResult(id: string, store: Storage | null = browserStorage()): void {
-  writeJson(
-    MATCH_RESULTS_KEY,
-    readMatchResults(store).filter((item) => item.id !== id),
-    store,
-  );
+  const next = readMatchResults(store).filter((item) => item.id !== id);
+  writeJson(MATCH_RESULTS_KEY, next, store);
+  mirrorHistory(next);
 }
 
 export function clearMatchResults(store: Storage | null = browserStorage()): void {
   remove(MATCH_RESULTS_KEY, store);
+  mirrorHistory([]);
+}
+
+/**
+ * Restores the recent-match history from IndexedDB when localStorage has no
+ * entry (new browser profile, cleared site data): the offline snapshot keeps
+ * the last results. Never overwrites a newer localStorage list.
+ */
+export async function hydrateHistoryFromIdb(
+  store: Storage | null = browserStorage(),
+): Promise<void> {
+  if (!store) return;
+  try {
+    if (store.getItem(MATCH_RESULTS_KEY) !== null) return;
+    const raw = await readHistorySnapshot();
+    const results = raw.flatMap((item) => {
+      const parsed = matchResultSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    });
+    if (results.length === 0) return;
+    store.setItem(MATCH_RESULTS_KEY, JSON.stringify(results.slice(0, MAX_MATCH_RESULTS)));
+    notifyChange();
+  } catch {
+    // Storage blocked or corrupt: start with an empty history.
+  }
 }

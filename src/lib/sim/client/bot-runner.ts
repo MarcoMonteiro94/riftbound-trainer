@@ -89,6 +89,8 @@ interface Pending {
   readonly retries?: number;
   /** A mensagem enviada ao worker, para reenviar. */
   readonly message?: BotWorkerRequest;
+  /** O pedido original, para o fallback síncrono se o worker não puder carregar (#997). */
+  readonly input?: BotInput;
 }
 
 const MAX_LOAD_RETRIES = 3;
@@ -165,7 +167,17 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
         );
         return;
       }
-      settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      // Offline o chunk dinâmico do worker pode rodar sem a config de bootstrap (#997):
+      // responde localmente com o heurístico em vez de deixar o turno sem jogada.
+      const missingBootstrap =
+        /missing worker bootstrap config|worker entrypoint must be loaded/i.test(
+          event.message ?? "",
+        );
+      if (current?.input && missingBootstrap) {
+        settle((p) => p.resolve(heuristicFallback(p.input!)));
+      } else {
+        settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      }
     };
     if (options.defs)
       created.postMessage({
@@ -222,7 +234,7 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
           level,
           input: toWireInput(input, !options.defs),
         };
-        pending = { id, resolve, reject, message };
+        pending = { id, resolve, reject, message, input };
         target.postMessage(message);
         timer = setTimeout(() => {
           if (pending?.id !== id) return;
