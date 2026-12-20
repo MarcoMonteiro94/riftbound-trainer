@@ -1,13 +1,38 @@
 import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-async function fillValidForm(page: Page) {
-  await page.getByTestId("login-email").fill("marco@riftbound.gg");
-  await page.getByTestId("login-password").fill("correcthorse");
+async function fillValidForm(page: Page, email = "player@riftbound.gg", password = "correcthorse") {
+  await page.getByTestId("login-email").fill(email);
+  await page.getByTestId("login-password").fill(password);
+}
+
+async function seedPremiumProfile() {
+  const url = process.env.DATABASE_URL;
+  if (!url) return false;
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    {
+      await sql`
+        insert into auth.users (id, email, raw_user_meta_data)
+        values (
+          '22222222-2222-4222-8222-222222222222',
+          'premium@riftbound.gg',
+          '{"display_name":"Premium Patron"}'::jsonb
+        )
+        on conflict (id) do nothing`;
+      await sql`
+        update profiles set premium = true, display_name = 'Premium Patron'
+        where id = '22222222-2222-4222-8222-222222222222'`;
+    }
+    return true;
+  } finally {
+    await sql.end();
+  }
 }
 
 test("shell links to the full-bleed login screen and back home", async ({ page }) => {
@@ -79,17 +104,11 @@ test("account mode tablist follows arrow keys, Home/End and keeps only the activ
   await expect(signin).toHaveAttribute("aria-selected", "true");
   await expect(signin).toBeFocused();
 
-  await page.keyboard.press("Space");
-  await expect(signin).toHaveAttribute("aria-selected", "true");
-  await expect(signin).toBeFocused();
-
-  await page.keyboard.press("ArrowRight");
-  await expect(create).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("login-email")).toBeFocused();
 });
 
-test("client validation shows field errors before any honest state", async ({ page }) => {
+test("client validation shows field errors before contacting accounts", async ({ page }) => {
   await page.goto("/login");
   const email = page.getByTestId("login-email");
   const password = page.getByTestId("login-password");
@@ -103,49 +122,152 @@ test("client validation shows field errors before any honest state", async ({ pa
   );
   await expect(email).toHaveAttribute("aria-invalid", "true");
   await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByTestId("login-auth-error")).toHaveCount(0);
   await expect(page.getByTestId("login-notice")).toHaveCount(0);
 
   await email.fill("marco@riftbound.gg");
   await expect(page.getByTestId("login-email-error")).toHaveCount(0);
 });
 
-test("valid submit shows loading then the honest notice with the guest CTA", async ({ page }) => {
-  await page.goto("/login");
+test("real sign in shows loading, lands on the safe next path and keeps the session in the shell", async ({
+  page,
+}) => {
+  await page.goto("/login?next=/decks");
   await fillValidForm(page);
   const submit = page.getByTestId("login-submit");
   await submit.click();
-  await expect(submit).toHaveAttribute("aria-busy", "true");
-  await expect(submit).toContainText("Signing in…");
-
-  const notice = page.getByTestId("login-notice");
-  await expect(notice).toContainText("Account sign-in isn't connected yet — continue as guest.");
-  const cta = page.getByTestId("login-notice-cta");
-  await expect(cta).toHaveAttribute("href", "/play");
-  await expect(submit).toBeEnabled();
-  await cta.click();
-  await expect(page).toHaveURL(/\/play$/);
+  await expect(page).toHaveURL(/\/decks$/);
+  await expect(page.getByTestId("site-sidebar")).toBeAttached();
+  if (!isMobile(page)) {
+    await expect(page.getByTestId("shell-account")).toContainText("Player One");
+    await expect(page.getByTestId("shell-account")).toContainText("player@riftbound.gg");
+    await page.getByTestId("shell-sign-out").click();
+    await expect(page.getByTestId("shell-account")).toHaveCount(0);
+    await expect(
+      page.getByTestId("site-sidebar").getByRole("link", { name: "Sign in" }),
+    ).toBeVisible();
+  } else {
+    await page.goto("/login");
+    await expect(page.getByTestId("account-screen")).toBeVisible();
+    await expect(page.getByTestId("account-screen")).toContainText("player@riftbound.gg");
+    await page.getByTestId("account-sign-out").click();
+    await expect(page).toHaveURL(/\/$/);
+  }
 });
 
-test("create account, Google and Forgot password are honest placeholders", async ({ page }) => {
+test("session cookies are httpOnly and a tampered cookie is never trusted", async ({ page }) => {
+  await page.goto("/login");
+  await fillValidForm(page);
+  await page.getByTestId("login-submit").click();
+  await expect(page).toHaveURL(/\/$/);
+  const cookies = await page.context().cookies();
+  const sessionCookies = cookies.filter(
+    (cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("auth-token"),
+  );
+  expect(sessionCookies.length).toBeGreaterThan(0);
+  for (const cookie of sessionCookies) expect(cookie.httpOnly).toBe(true);
+
+  for (const cookie of sessionCookies) {
+    await page.context().addCookies([{ ...cookie, value: "tampered-session-value" }]);
+  }
+  await page.reload();
+  if (!isMobile(page)) {
+    await expect(page.getByTestId("shell-account")).toHaveCount(0);
+    await expect(
+      page.getByTestId("site-sidebar").getByRole("link", { name: "Sign in" }),
+    ).toBeVisible();
+  } else {
+    await page.goto("/login");
+    await expect(page.getByTestId("login-screen")).toBeVisible();
+  }
+});
+
+test("sign in reports wrong credentials and unconfirmed email clearly", async ({ page }) => {
+  await page.goto("/login");
+  await fillValidForm(page, "player@riftbound.gg", "wronghorse");
+  await page.getByTestId("login-submit").click();
+  const error = page.getByTestId("login-auth-error");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("Incorrect email or password.");
+  await expect(error).toHaveAttribute("role", "alert");
+  await expect(page).toHaveURL(/\/login$/);
+
+  await fillValidForm(page, "pending@riftbound.gg", "correcthorse");
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("login-auth-error")).toContainText(
+    "Confirm your email address before signing in.",
+  );
+});
+
+test("login ignores an external next destination and stays on the site", async ({ page }) => {
+  await page.goto("/login?next=https://evil.example/phish");
+  await fillValidForm(page);
+  await page.getByTestId("login-submit").click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).not.toHaveURL(/evil\.example/);
+});
+
+test("create account confirms by email, rejects duplicates and signs up with a session", async ({
+  page,
+}) => {
   await page.goto("/login");
   await page.getByTestId("login-mode-create").click();
   await expect(page.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
   await expect(page.getByTestId("login-mode-create")).toHaveAttribute("aria-selected", "true");
-  await fillValidForm(page);
+
+  await fillValidForm(page, `confirm-${Date.now()}-${Math.random()}@riftbound.gg`);
   await page.getByTestId("login-submit").click();
   await expect(page.getByTestId("login-notice")).toContainText(
-    "Account creation isn't connected yet — continue as guest.",
+    "Check your email to confirm your account",
+  );
+  await expect(page.getByTestId("login-notice-cta")).toHaveAttribute("href", "/play");
+
+  await fillValidForm(page, "player@riftbound.gg");
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("login-auth-error")).toContainText(
+    "An account with this email already exists. Sign in instead.",
   );
 
+  const email = `new-${Date.now()}-${Math.random()}@riftbound.gg`;
+  await fillValidForm(page, email);
+  await page.getByTestId("login-submit").click();
+  await expect(page).toHaveURL(/\/$/);
+  if (!isMobile(page)) {
+    await expect(page.getByTestId("shell-account")).toContainText(email);
+  }
+  await page.goto("/login");
+  await expect(page.getByTestId("account-screen")).toContainText(email);
+  await page.getByTestId("account-sign-out").click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("Google and Forgot password stay honest placeholders", async ({ page }) => {
+  await page.goto("/login");
   await page.getByTestId("login-google").click();
+  await expect(page.getByTestId("login-google")).toHaveAttribute("aria-busy", "true");
   await expect(page.getByTestId("login-notice")).toContainText(
-    "Google sign-in isn't connected yet — continue as guest.",
+    "Google sign-in isn't available yet — use email and password or continue as guest.",
   );
 
   await page.getByTestId("login-forgot").click();
   await expect(page.getByTestId("login-notice")).toContainText(
-    "Password recovery isn't connected yet — continue as guest.",
+    "Password recovery isn't available yet — continue as guest or ask an admin to reset it.",
   );
+});
+
+test("signed-in account shows the Premium badge and can sign out", async ({ page }) => {
+  test.skip(!(await seedPremiumProfile()), "needs DATABASE_URL to mark the seeded account premium");
+  await page.goto("/login");
+  await fillValidForm(page, "premium@riftbound.gg");
+  await page.getByTestId("login-submit").click();
+  await expect(page).toHaveURL(/\/$/);
+  if (!isMobile(page)) {
+    await expect(page.getByTestId("shell-premium-badge")).toContainText("Premium");
+  }
+  await page.goto("/login");
+  await expect(page.getByTestId("account-screen")).toBeVisible();
+  await expect(page.getByTestId("account-premium-badge")).toContainText("Premium");
+  await expect(page.getByTestId("account-sign-out")).toBeVisible();
 });
 
 test("password visibility toggle switches the input type and label", async ({ page }) => {

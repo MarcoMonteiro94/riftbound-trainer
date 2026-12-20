@@ -6,6 +6,7 @@ import { MusicProvider } from "@/components/audio/MusicProvider";
 import { OfflineProvider } from "@/components/offline/OfflineProvider";
 import { SiteShell } from "@/components/shell/SiteShell";
 import { THEME_INIT_SCRIPT } from "@/components/shell/theme";
+import { getViewer } from "@/lib/auth/profile";
 import { PWA_THEME_COLORS, resolveSiteOrigin } from "./site-metadata";
 import "./globals.css";
 
@@ -75,7 +76,19 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const viewer = await getViewer();
+  const shellViewer = viewer
+    ? {
+        email: viewer.user.email,
+        displayName:
+          viewer.profile?.displayName ??
+          viewer.user.displayName ??
+          viewer.user.email?.split("@")[0] ??
+          null,
+        premium: viewer.premium,
+      }
+    : null;
   return (
     <html
       lang="en"
@@ -88,7 +101,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <OfflineProvider>
           <MusicProvider>
-            <SiteShell>{children}</SiteShell>
+            <SiteShell viewer={shellViewer}>{children}</SiteShell>
           </MusicProvider>
         </OfflineProvider>
       </body>

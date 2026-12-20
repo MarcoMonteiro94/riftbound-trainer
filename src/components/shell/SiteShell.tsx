@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import {
   ChevronRight,
+  Crown,
   House,
   Layers,
   LibraryBig,
@@ -26,8 +27,15 @@ import {
 import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
 import { MUSIC_ENABLED } from "@/components/audio/music-store";
 import { OfflineStatusBanner } from "@/components/offline/OfflineStatus";
+import { SignOutButton } from "./SignOutButton";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./SiteShell.module.css";
+
+export interface ShellViewer {
+  readonly email: string | null;
+  readonly displayName: string | null;
+  readonly premium: boolean;
+}
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
@@ -88,7 +96,13 @@ function Brand({ compact = false }: { readonly compact?: boolean }) {
   );
 }
 
-function Sidebar({ pathname }: { readonly pathname: string }) {
+function Sidebar({
+  pathname,
+  viewer,
+}: {
+  readonly pathname: string;
+  readonly viewer: ShellViewer | null;
+}) {
   return (
     <aside className={styles.sidebar} aria-label="Workspace" data-testid="site-sidebar">
       <Brand />
@@ -120,22 +134,53 @@ function Sidebar({ pathname }: { readonly pathname: string }) {
             <MusicControl variant="menu" />
           </div>
         ) : null}
-        <div className={styles.sideUser}>
-          <span className={styles.avatar} aria-hidden="true">
-            <User size={16} strokeWidth={1.8} />
-          </span>
-          <span className={styles.sideUserText}>
-            <b>Guest</b>
-            <span>Not signed in</span>
-          </span>
-        </div>
-        <Link href="/login" className={`btn btn-secondary ${styles.sideSignIn}`}>
-          <LogIn aria-hidden="true" size={15} strokeWidth={1.8} />
-          Sign in
-        </Link>
-        <p className={styles.sideNote}>
-          Sign in to keep decks and history across visits. Local play needs no account.
-        </p>
+        {viewer ? (
+          <>
+            <div className={styles.sideUser} data-testid="shell-account">
+              <span className={styles.avatar} aria-hidden="true">
+                <User size={16} strokeWidth={1.8} />
+              </span>
+              <span className={styles.sideUserText}>
+                <b className={styles.sideUserName}>
+                  {viewer.displayName || viewer.email || "Player"}
+                  {viewer.premium ? (
+                    <span className={styles.premiumBadge} data-testid="shell-premium-badge">
+                      <Crown aria-hidden="true" size={11} strokeWidth={2} />
+                      Premium
+                    </span>
+                  ) : null}
+                </b>
+                <span>{viewer.email ?? "Signed in"}</span>
+              </span>
+            </div>
+            <SignOutButton
+              className={`btn btn-secondary ${styles.sideSignIn}`}
+              testId="shell-sign-out"
+            />
+            <p className={styles.sideNote}>
+              Decks saved while signed in stay with this account. Local play needs no account.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className={styles.sideUser}>
+              <span className={styles.avatar} aria-hidden="true">
+                <User size={16} strokeWidth={1.8} />
+              </span>
+              <span className={styles.sideUserText}>
+                <b>Guest</b>
+                <span>Not signed in</span>
+              </span>
+            </div>
+            <Link href="/login" className={`btn btn-secondary ${styles.sideSignIn}`}>
+              <LogIn aria-hidden="true" size={15} strokeWidth={1.8} />
+              Sign in
+            </Link>
+            <p className={styles.sideNote}>
+              Sign in to keep decks and history across visits. Local play needs no account.
+            </p>
+          </>
+        )}
       </div>
     </aside>
   );
@@ -253,7 +298,13 @@ function SiteFooter() {
   );
 }
 
-export function SiteShell({ children }: { readonly children: ReactNode }) {
+export function SiteShell({
+  children,
+  viewer = null,
+}: {
+  readonly children: ReactNode;
+  readonly viewer?: ShellViewer | null;
+}) {
   const pathname = usePathname() ?? "/";
   if (hidesSiteShell(pathname)) return <>{children}</>;
 
@@ -262,7 +313,7 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
       <a href="#main-content" className={styles.skipLink}>
         Skip to main content
       </a>
-      <Sidebar pathname={pathname} />
+      <Sidebar pathname={pathname} viewer={viewer} />
       {MUSIC_ENABLED ? (
         <div className={styles.musicSlot}>
           <MusicPopover />

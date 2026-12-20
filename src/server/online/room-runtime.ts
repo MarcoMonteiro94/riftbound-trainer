@@ -390,6 +390,7 @@ export class RoomRuntime {
   async resolveDeck(
     choice: DeckChoice,
     seat: Seat,
+    ownerId?: string,
   ): Promise<
     | { readonly ok: true; readonly deck: ResolvedDeck }
     | { readonly ok: false; readonly message: string; readonly issues: readonly DeckIssue[] }
@@ -400,6 +401,7 @@ export class RoomRuntime {
       const deck = await resolveDeckChoice(choice, {
         ...(deckName === undefined ? {} : { deckName }),
         ...(this.getSavedDeck === undefined ? {} : { getSavedDeck: this.getSavedDeck }),
+        ...(ownerId === undefined ? {} : { ownerId }),
       });
       return { ok: true, deck };
     } catch (error) {

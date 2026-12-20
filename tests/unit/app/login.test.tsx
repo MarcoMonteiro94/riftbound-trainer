@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthActionResult } from "@/lib/auth/types";
 import { LOGIN_NOTICES, isLoginFormEmpty, validateLoginFields } from "@/app/login/login-validation";
-import { LoginScreen } from "@/app/login/login-screen";
+import { LoginScreen, type LoginScreenProps } from "@/app/login/login-screen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const replace = vi.fn();
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, refresh }),
+}));
 
 let root: Root | null = null;
 let host: HTMLElement;
@@ -30,7 +37,11 @@ function type(el: HTMLInputElement, value: string) {
 
 const click = (el: HTMLElement) => act(async () => el.click());
 
-function screen() {
+const signedIn: AuthActionResult = { ok: true, status: "signed_in", next: "/decks" };
+
+function screen(overrides: Partial<LoginScreenProps> = {}) {
+  const signInAction = vi.fn(async () => signedIn);
+  const signUpAction = vi.fn(async () => signedIn);
   render(
     <LoginScreen
       artCards={[
@@ -42,9 +53,19 @@ function screen() {
       ]}
       cardCount={927}
       starterDeckCount={2}
+      nextPath="/decks"
+      signInAction={signInAction}
+      signUpAction={signUpAction}
+      {...overrides}
     />,
   );
+  return { signInAction, signUpAction };
 }
+
+beforeEach(() => {
+  replace.mockReset();
+  refresh.mockReset();
+});
 
 afterEach(() => {
   act(() => root?.unmount());
@@ -121,8 +142,8 @@ describe("LoginScreen", () => {
     expect(password.type).toBe("password");
   });
 
-  it("shows validation errors with aria-invalid and no notice", async () => {
-    screen();
+  it("shows validation errors with aria-invalid and never calls the action", async () => {
+    const { signInAction } = screen();
     type(byId("login-email") as HTMLInputElement, "not-an-email");
     type(byId("login-password") as HTMLInputElement, "short");
     await click(byTestId("login-submit")!);
@@ -136,15 +157,20 @@ describe("LoginScreen", () => {
       "Password must be at least 8 characters.",
     );
     expect(byTestId("login-notice")).toBeNull();
+    expect(signInAction).not.toHaveBeenCalled();
 
     type(email, "marco@riftbound.gg");
     expect(byTestId("login-email-error")).toBeNull();
   });
 
-  it("validates, shows the loading state and then the honest sign-in notice", async () => {
-    vi.useFakeTimers();
-    screen();
-    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+  it("shows loading, submits credentials and redirects to the safe next path", async () => {
+    let resolveAction: (value: AuthActionResult) => void = () => {};
+    const pending = new Promise<AuthActionResult>((resolve) => {
+      resolveAction = resolve;
+    });
+    const signInAction = vi.fn(() => pending);
+    screen({ signInAction });
+    type(byId("login-email") as HTMLInputElement, "  marco@riftbound.gg ");
     type(byId("login-password") as HTMLInputElement, "correcthorse");
     await click(byTestId("login-submit")!);
 
@@ -152,21 +178,63 @@ describe("LoginScreen", () => {
     expect(submit.getAttribute("aria-busy")).toBe("true");
     expect(submit.textContent).toContain("Signing in…");
     expect(submit.disabled).toBe(true);
-    expect(byTestId("login-notice")).toBeNull();
-
-    act(() => {
-      vi.advanceTimersByTime(600);
+    expect(signInAction).toHaveBeenCalledWith({
+      email: "marco@riftbound.gg",
+      password: "correcthorse",
+      next: "/decks",
     });
 
-    const notice = byTestId("login-notice")!;
-    expect(notice.textContent).toContain(LOGIN_NOTICES.signin);
-    expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/play");
-    expect(submit.disabled).toBe(false);
+    await act(async () => {
+      resolveAction(signedIn);
+      await pending;
+    });
+    expect(replace).toHaveBeenCalledWith("/decks");
+    expect(refresh).toHaveBeenCalled();
   });
 
-  it("switches to create account and shows its own honest notice", async () => {
-    vi.useFakeTimers();
-    screen();
+  it("shows a clear auth error and clears it on edit", async () => {
+    const signInAction = vi.fn(async (): Promise<AuthActionResult> => ({
+      ok: false,
+      error: "Incorrect email or password.",
+    }));
+    screen({ signInAction });
+    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+    type(byId("login-password") as HTMLInputElement, "wronghorse");
+    await click(byTestId("login-submit")!);
+
+    const error = byTestId("login-auth-error")!;
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.textContent).toContain("Incorrect email or password.");
+    expect((byTestId("login-submit") as HTMLButtonElement).disabled).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+
+    type(byId("login-password") as HTMLInputElement, "correcthorse");
+    expect(byTestId("login-auth-error")).toBeNull();
+  });
+
+  it("shows server field errors under the matching fields", async () => {
+    const signInAction = vi.fn(async (): Promise<AuthActionResult> => ({
+      ok: false,
+      error: "Check the highlighted fields.",
+      fieldErrors: { password: "Password must be at least 8 characters." },
+    }));
+    screen({ signInAction });
+    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+    type(byId("login-password") as HTMLInputElement, "longenough");
+    await click(byTestId("login-submit")!);
+    expect(byTestId("login-password-error")!.textContent).toContain(
+      "Password must be at least 8 characters.",
+    );
+    expect(byTestId("login-auth-error")!.textContent).toContain("Check the highlighted fields.");
+  });
+
+  it("switches to create account and calls sign up; confirmation shows the notice", async () => {
+    const signUpAction = vi.fn(async (): Promise<AuthActionResult> => ({
+      ok: true,
+      status: "confirm_email",
+      message: "Check your email to confirm your account, then sign in.",
+    }));
+    screen({ signUpAction });
     await click(byTestId("login-mode-create")!);
     expect(host.querySelector("h1")!.textContent).toBe("Create account");
     expect(byTestId("login-mode-create")!.getAttribute("aria-selected")).toBe("true");
@@ -175,10 +243,26 @@ describe("LoginScreen", () => {
     type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
     type(byId("login-password") as HTMLInputElement, "correcthorse");
     await click(byTestId("login-submit")!);
-    act(() => {
-      vi.advanceTimersByTime(600);
+    expect(signUpAction).toHaveBeenCalledWith({
+      email: "marco@riftbound.gg",
+      password: "correcthorse",
+      next: "/decks",
     });
-    expect(byTestId("login-notice")!.textContent).toContain(LOGIN_NOTICES.create);
+    expect(byTestId("login-notice")!.textContent).toContain(
+      "Check your email to confirm your account",
+    );
+    expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/play");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("redirects after a successful sign up with a session", async () => {
+    screen();
+    await click(byTestId("login-mode-create")!);
+    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+    type(byId("login-password") as HTMLInputElement, "correcthorse");
+    await click(byTestId("login-submit")!);
+    expect(replace).toHaveBeenCalledWith("/decks");
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("moves focus and selection between tabs with arrows, Home and End", async () => {
@@ -239,7 +323,7 @@ describe("LoginScreen", () => {
     expect(host.querySelector("h1")!.textContent).toBe("Sign in");
   });
 
-  it("keeps Google sign-in honest too", async () => {
+  it("keeps Google sign-in honest with an unavailable notice", async () => {
     vi.useFakeTimers();
     screen();
     await click(byTestId("login-google")!);
@@ -251,17 +335,27 @@ describe("LoginScreen", () => {
     expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/play");
   });
 
-  it("answers Forgot password with an honest placeholder", async () => {
+  it("answers Forgot password with an honest notice", async () => {
     screen();
     await click(byTestId("login-forgot")!);
     expect(byTestId("login-notice")!.textContent).toContain(LOGIN_NOTICES.recovery);
   });
 
-  it("clears the notice when the form is edited", async () => {
-    screen();
+  it("clears the notice and auth error when the form is edited", async () => {
+    const signInAction = vi.fn(async (): Promise<AuthActionResult> => ({
+      ok: false,
+      error: "Incorrect email or password.",
+    }));
+    screen({ signInAction });
+    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+    type(byId("login-password") as HTMLInputElement, "wronghorse");
+    await click(byTestId("login-submit")!);
+    expect(byTestId("login-auth-error")).not.toBeNull();
+    type(byId("login-email") as HTMLInputElement, "m");
+    expect(byTestId("login-auth-error")).toBeNull();
     await click(byTestId("login-forgot")!);
     expect(byTestId("login-notice")).not.toBeNull();
-    type(byId("login-email") as HTMLInputElement, "m");
+    type(byId("login-email") as HTMLInputElement, "m2");
     expect(byTestId("login-notice")).toBeNull();
   });
 });

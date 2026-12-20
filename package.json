@@ -39,6 +39,8 @@
     "test:e2e:online": "E2E_ONLINE=1 playwright test tests/e2e/online --project=online"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
     "drizzle-orm": "^0.45.4",
     "immer": "^11.2.14",
     "lucide-react": "^1.91.0",

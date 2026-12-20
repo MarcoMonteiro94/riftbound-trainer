@@ -19,6 +19,21 @@ import type { GameConfigInput, GameEndReason, Intent, Seat } from "../sim/engine
 import type { DeckList } from "../sim/cards/deck-list";
 import type { RoomRecord } from "../sim/online/store";
 
+/**
+ * Profile da conta (F8, issue #1003): 1 linha por usuário do Supabase Auth.
+ * A FK para `auth.users` e o trigger de criação vivem na migration (o schema
+ * Drizzle precisa gerar/validar num Postgres sem o schema `auth`). `premium` é
+ * só leitura para o usuário; só service_role/admin altera (RLS + trigger +
+ * grants na migration).
+ */
+export const profiles = pgTable("profiles", {
+  id: uuid("id").primaryKey(),
+  displayName: text("display_name"),
+  premium: boolean("premium").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Slots de um deck (103): main deck, rune deck, battlefields e sideboard. */
 export const DECK_SLOTS = ["main", "rune", "battlefield", "sideboard"] as const;
 export type DeckSlot = (typeof DECK_SLOTS)[number];

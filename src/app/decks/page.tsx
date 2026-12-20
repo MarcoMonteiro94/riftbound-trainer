@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
+import { getOwnerId } from "@/lib/auth/server";
 import type { PlayDeckView } from "@/app/play/play-decks";
 import { DeckSnapshotSync } from "@/components/offline/DeckSnapshotSync";
 import { DeckCover, DomainGlyphs, domainList } from "./deck-art";
@@ -85,7 +86,7 @@ function DeckRow({ deck }: { readonly deck: PlayDeckView }) {
 
 /** `/decks`: the starters and the saved decks, the same set `/play` lists. */
 export default async function DecksPage() {
-  const { decks, unavailable } = await loadDeckCatalog();
+  const { decks, unavailable } = await loadDeckCatalog(await getOwnerId());
   const hasSaved = decks.some((deck) => deck.kind === "saved");
   return (
     <main>

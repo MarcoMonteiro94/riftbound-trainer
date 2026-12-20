@@ -9,8 +9,11 @@ import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const listSavedDecks = vi.fn();
+vi.mock("@/lib/auth/server", () => ({ getOwnerId: async () => null }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/db/decks", () => ({ listSavedDecks: (db: unknown) => listSavedDecks(db) }));
+vi.mock("@/lib/db/decks", () => ({
+  listSavedDecks: (db: unknown, ownerId: unknown) => listSavedDecks(db, ownerId),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { loadDeckCatalog } = await import("@/app/play/deck-catalog");

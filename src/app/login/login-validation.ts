@@ -7,7 +7,7 @@ export interface LoginFieldErrors {
   readonly password?: string;
 }
 
-/** Field validation only: there is no auth backend yet, so nothing leaves the browser. */
+/** Field validation shared by the login screen and the server actions (#1003). */
 export function validateLoginFields(email: string, password: string): LoginFieldErrors {
   const errors: { email?: string; password?: string } = {};
   const trimmedEmail = email.trim();
@@ -26,10 +26,9 @@ export function isLoginFormEmpty(email: string, password: string): boolean {
 }
 
 export const LOGIN_NOTICES = {
-  signin: "Account sign-in isn't connected yet — continue as guest.",
-  create: "Account creation isn't connected yet — continue as guest.",
-  google: "Google sign-in isn't connected yet — continue as guest.",
-  recovery: "Password recovery isn't connected yet — continue as guest.",
+  google: "Google sign-in isn't available yet — use email and password or continue as guest.",
+  recovery:
+    "Password recovery isn't available yet — continue as guest or ask an admin to reset it.",
 } as const;
 
 export type LoginNoticeSource = keyof typeof LOGIN_NOTICES;

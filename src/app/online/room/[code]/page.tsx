@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
+import { getOwnerId } from "@/lib/auth/server";
 import { OnlineRoom } from "../online-room";
 import { onlineDeckOptions } from "../../online-decks";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OnlineRoomPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const { decks } = await loadDeckCatalog();
+  const { decks } = await loadDeckCatalog(await getOwnerId());
   const options = onlineDeckOptions(decks);
   return <OnlineRoom code={decodeURIComponent(code).toUpperCase()} decks={options} />;
 }

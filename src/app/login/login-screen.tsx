@@ -16,14 +16,15 @@ import {
   User,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { AuthActionResult } from "@/lib/auth/types";
 import { CardImage } from "@/components/cards";
 import {
   isLoginFormEmpty,
   LOGIN_NOTICES,
   validateLoginFields,
   type LoginFieldErrors,
-  type LoginNoticeSource,
 } from "./login-validation";
 import styles from "./login.module.css";
 
@@ -32,14 +33,26 @@ export interface LoginArtCard {
   readonly imageUrl: string | null;
 }
 
+export interface AuthCredentials {
+  readonly email: string;
+  readonly password: string;
+  readonly next?: string | undefined;
+}
+
 export interface LoginScreenProps {
   readonly artCards: readonly LoginArtCard[];
   readonly cardCount: number;
   readonly starterDeckCount: number;
+  /** Safe internal destination after a successful sign in. */
+  readonly nextPath?: string | undefined;
+  readonly signInAction: (input: AuthCredentials) => Promise<AuthActionResult>;
+  readonly signUpAction: (input: AuthCredentials) => Promise<AuthActionResult>;
 }
 
 type Mode = "signin" | "create";
 type Pending = "form" | "google" | null;
+type Notice =
+  { readonly kind: "confirm"; readonly message: string } | { readonly kind: "google" | "recovery" };
 
 const COPY: Record<
   Mode,
@@ -62,7 +75,7 @@ const COPY: Record<
   },
   create: {
     title: "Create account",
-    lead: "Create an account to keep your decks and progress. Accounts aren't connected yet, but you can play as a guest now.",
+    lead: "Create an account to keep your decks and progress on every device. You can still play as a guest.",
     submit: "Create account",
     loading: "Creating account…",
     switchText: "Already have an account?",
@@ -108,7 +121,15 @@ function BrandMark() {
   );
 }
 
-export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScreenProps) {
+export function LoginScreen({
+  artCards,
+  cardCount,
+  starterDeckCount,
+  nextPath = "/",
+  signInAction,
+  signUpAction,
+}: LoginScreenProps) {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -116,7 +137,8 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [errors, setErrors] = useState<LoginFieldErrors>({});
   const [pending, setPending] = useState<Pending>(null);
-  const [notice, setNotice] = useState<LoginNoticeSource | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const signinTabRef = useRef<HTMLButtonElement>(null);
   const createTabRef = useRef<HTMLButtonElement>(null);
@@ -139,35 +161,63 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
     styles.artCard5,
   ];
 
-  function finishWithNotice(source: LoginNoticeSource, via: Pending) {
+  function finishWithNotice(kind: "google" | "recovery", via: Pending) {
     setNotice(null);
     setPending(via);
     timer.current = setTimeout(() => {
       timer.current = null;
       setPending(null);
-      setNotice(source);
+      setNotice({ kind });
     }, CHECK_DELAY_MS);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const nextErrors = validateLoginFields(email, password);
     setErrors(nextErrors);
+    setAuthError(null);
     if (nextErrors.email || nextErrors.password) return;
-    finishWithNotice(mode === "signin" ? "signin" : "create", "form");
+    setNotice(null);
+    setPending("form");
+    try {
+      const credentials: AuthCredentials = { email: email.trim(), password, next: nextPath };
+      const result =
+        mode === "signin" ? await signInAction(credentials) : await signUpAction(credentials);
+      if (!result.ok) {
+        if (result.fieldErrors) setErrors(result.fieldErrors);
+        setAuthError(result.error);
+        setPending(null);
+        return;
+      }
+      if (result.status === "confirm_email") {
+        setPending(null);
+        setNotice({ kind: "confirm", message: result.message });
+        return;
+      }
+      setPending(null);
+      router.replace(result.next);
+      router.refresh();
+    } catch {
+      setAuthError(
+        "Something went wrong while contacting accounts. Try again or continue as guest.",
+      );
+      setPending(null);
+    }
   }
 
   function handleGoogle() {
     if (busy) return;
     setErrors({});
+    setAuthError(null);
     finishWithNotice("google", "google");
   }
 
   function handleForgot() {
     if (busy) return;
     setErrors({});
-    setNotice("recovery");
+    setAuthError(null);
+    setNotice({ kind: "recovery" });
   }
 
   function switchMode(next: Mode) {
@@ -175,6 +225,7 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
     setMode(next);
     setErrors({});
     setNotice(null);
+    setAuthError(null);
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: Mode) {
@@ -257,6 +308,13 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
           </h1>
           <p className={styles.lead}>{copy.lead}</p>
 
+          {authError && (
+            <div className={styles.authError} role="alert" data-testid="login-auth-error">
+              <AlertCircle aria-hidden="true" size={16} strokeWidth={2} />
+              <p>{authError}</p>
+            </div>
+          )}
+
           <div className={styles.seg} role="tablist" aria-label="Account mode">
             <button
               ref={signinTabRef}
@@ -329,6 +387,7 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
                     setEmail(event.target.value);
                     if (errors.email) setErrors((current) => ({ ...current, email: undefined }));
                     if (notice) setNotice(null);
+                    if (authError) setAuthError(null);
                   }}
                   aria-invalid={errors.email ? true : undefined}
                   aria-describedby={errors.email ? "login-email-error" : undefined}
@@ -385,6 +444,7 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
                     if (errors.password)
                       setErrors((current) => ({ ...current, password: undefined }));
                     if (notice) setNotice(null);
+                    if (authError) setAuthError(null);
                   }}
                   aria-invalid={errors.password ? true : undefined}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
@@ -466,7 +526,9 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
             <div className={styles.notice} role="status" data-testid="login-notice">
               <Info className={styles.noticeIcon} aria-hidden="true" size={16} strokeWidth={1.8} />
               <div className={styles.noticeBody}>
-                <p className={styles.noticeText}>{LOGIN_NOTICES[notice]}</p>
+                <p className={styles.noticeText}>
+                  {notice.kind === "confirm" ? notice.message : LOGIN_NOTICES[notice.kind]}
+                </p>
                 <Link href="/play" className={styles.noticeCta} data-testid="login-notice-cta">
                   Continue as guest
                   <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />

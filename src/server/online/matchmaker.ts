@@ -196,7 +196,10 @@ export class Matchmaker {
       }
     }
 
-    const deck = await resolveDeckChoice(input.deck, this.deckOptions);
+    const deck = await resolveDeckChoice(input.deck, {
+      ...this.deckOptions,
+      ...(input.accountId === undefined ? {} : { ownerId: input.accountId }),
+    });
     const expired = this.purgeExpired(now);
 
     const existingNow = this.queue.find((ticket) => ticket.playerId === playerId);

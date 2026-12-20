@@ -12,6 +12,7 @@ import {
   listSavedDecks,
   updateDeck,
   type DecksDb,
+  type DeckOwnerId,
   type DeckSummary,
   type SavedDeck,
 } from "@/lib/db/decks";
@@ -31,7 +32,7 @@ export const DECK_NAME_MAX = 80;
 const deckNameSchema = z.string().trim().min(1, "Deck name is required").max(DECK_NAME_MAX);
 
 /** Entrada da action de criar: nome + `DeckList`. */
-export const createDeckInputSchema = z.object({
+export const createDeckInputSchema = z.strictObject({
   name: deckNameSchema,
   list: deckListSchema,
 });
@@ -101,28 +102,45 @@ function checked(list: DeckList) {
   return { ok: true as const, issues };
 }
 
-export async function createDeckHandler(getDb: GetDb, input: unknown): Promise<SaveDeckResult> {
+export async function createDeckHandler(
+  getDb: GetDb,
+  input: unknown,
+  ownerId: DeckOwnerId = null,
+): Promise<SaveDeckResult> {
   const parsed = createDeckInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { name, list } = parsed.data;
   const check = checked(list);
   if (!check.ok) return check;
   try {
-    const deck = await createDeck(getDb(), { name, list, isLegal: check.issues.length === 0 });
+    const deck = await createDeck(
+      getDb(),
+      { name, list, isLegal: check.issues.length === 0 },
+      ownerId,
+    );
     return { ok: true, value: { deck, issues: check.issues } };
   } catch {
     return unavailable();
   }
 }
 
-export async function updateDeckHandler(getDb: GetDb, input: unknown): Promise<SaveDeckResult> {
+export async function updateDeckHandler(
+  getDb: GetDb,
+  input: unknown,
+  ownerId: DeckOwnerId = null,
+): Promise<SaveDeckResult> {
   const parsed = updateDeckInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { id, name, list } = parsed.data;
   const check = checked(list);
   if (!check.ok) return check;
   try {
-    const deck = await updateDeck(getDb(), id, { name, list, isLegal: check.issues.length === 0 });
+    const deck = await updateDeck(
+      getDb(),
+      id,
+      { name, list, isLegal: check.issues.length === 0 },
+      ownerId,
+    );
     if (!deck) return notFound();
     return { ok: true, value: { deck, issues: check.issues } };
   } catch {
@@ -133,11 +151,12 @@ export async function updateDeckHandler(getDb: GetDb, input: unknown): Promise<S
 export async function deleteDeckHandler(
   getDb: GetDb,
   input: unknown,
+  ownerId: DeckOwnerId = null,
 ): Promise<DeckActionResult<null>> {
   const parsed = deckIdSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {
-    const deleted = await deleteDeck(getDb(), parsed.data);
+    const deleted = await deleteDeck(getDb(), parsed.data, ownerId);
     return deleted ? { ok: true, value: null } : notFound();
   } catch {
     return unavailable();
@@ -147,11 +166,12 @@ export async function deleteDeckHandler(
 export async function getDeckHandler(
   getDb: GetDb,
   input: unknown,
+  ownerId: DeckOwnerId = null,
 ): Promise<DeckActionResult<SavedDeck>> {
   const parsed = deckIdSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {
-    const deck = await getDeck(getDb(), parsed.data);
+    const deck = await getDeck(getDb(), parsed.data, ownerId);
     return deck ? { ok: true, value: deck } : notFound();
   } catch {
     return unavailable();
@@ -163,10 +183,13 @@ export interface DeckListItem extends DeckSummary {
   readonly unsupportedCount: number;
 }
 
-export async function listDecksHandler(getDb: GetDb): Promise<DeckActionResult<DeckListItem[]>> {
+export async function listDecksHandler(
+  getDb: GetDb,
+  ownerId: DeckOwnerId = null,
+): Promise<DeckActionResult<DeckListItem[]>> {
   try {
     const catalog = getCardCatalog();
-    const decks = await listSavedDecks(getDb());
+    const decks = await listSavedDecks(getDb(), ownerId);
     return {
       ok: true,
       value: decks.map(({ list, ...summary }) => ({

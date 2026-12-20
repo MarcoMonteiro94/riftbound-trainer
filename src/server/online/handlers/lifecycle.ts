@@ -23,7 +23,7 @@ export async function handleCreate(
 ): Promise<void> {
   let deck: ResolvedDeck | undefined;
   if (message.deck !== undefined) {
-    const resolved = await rt.resolveDeck(message.deck, "p1");
+    const resolved = await rt.resolveDeck(message.deck, "p1", connection.accountId);
     if (!resolved.ok) {
       rt.sendDeckError(connection, resolved.message, resolved.issues);
       return;
@@ -142,7 +142,7 @@ export async function handleJoinOrResume(
 
   let deck: ResolvedDeck | undefined;
   if (message.deck !== undefined) {
-    const resolved = await rt.resolveDeck(message.deck, "p2");
+    const resolved = await rt.resolveDeck(message.deck, "p2", connection.accountId);
     if (!resolved.ok) {
       rt.sendDeckError(connection, resolved.message, resolved.issues);
       return;
@@ -274,7 +274,11 @@ export async function handleDeck(
     rt.sendError(connection, "not_allowed", "Decks can only be changed in the lobby");
     return;
   }
-  const resolved = await rt.resolveDeck(message.deck, seat);
+  const resolved = await rt.resolveDeck(
+    message.deck,
+    seat,
+    room.seats[seat]?.accountId ?? connection.accountId,
+  );
   if (!resolved.ok) {
     delete room.resolvedDecks[seat];
     room.invalidDecks[seat] = { message: resolved.message, issues: resolved.issues };
@@ -308,7 +312,11 @@ export async function handleReady(
       return;
     }
     if (room.resolvedDecks[seat] === undefined) {
-      const resolved = await rt.resolveDeck(rt.defaultDeckChoice(seat), seat);
+      const resolved = await rt.resolveDeck(
+        rt.defaultDeckChoice(seat),
+        seat,
+        room.seats[seat]?.accountId ?? connection.accountId,
+      );
       if (!resolved.ok) {
         rt.sendDeckError(connection, resolved.message, resolved.issues);
         return;

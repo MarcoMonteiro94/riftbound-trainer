@@ -10,7 +10,7 @@
  * Ordem: o schema não guarda posição, então a leitura devolve as entradas
  * ordenadas por nome. Nomes repetidos na entrada somam as cópias.
  */
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { DeckList, DeckListEntry } from "@/lib/sim/cards/deck-list";
 import { deckCards, decks, type DeckSlot } from "./schema";
@@ -24,6 +24,15 @@ export interface DeckInput {
   /** Resultado de `validateDeck(list).length === 0`, calculado por quem salva. */
   readonly isLegal: boolean;
 }
+
+/**
+ * Dono do deck (#1003): id do usuário validado no servidor, ou `null` para o
+ * modo guest/global (decks com `owner_id is null`).
+ */
+export type DeckOwnerId = string | null;
+
+const ownerScope = (ownerId: DeckOwnerId) =>
+  ownerId === null ? isNull(decks.ownerId) : eq(decks.ownerId, ownerId);
 
 export interface DeckSummary {
   readonly id: string;
@@ -102,18 +111,26 @@ const toSummary = (row: typeof decks.$inferSelect): DeckSummary => ({
   updatedAt: row.updatedAt,
 });
 
-/** Decks do mais recente para o mais antigo (`updated_at`). */
-export async function listDecks(db: DecksDb): Promise<DeckSummary[]> {
-  const rows = await db.select().from(decks).orderBy(desc(decks.updatedAt), asc(decks.id));
+/** Decks do dono (ou globais do guest), do mais recente para o mais antigo. */
+export async function listDecks(db: DecksDb, ownerId: DeckOwnerId = null): Promise<DeckSummary[]> {
+  const rows = await db
+    .select()
+    .from(decks)
+    .where(ownerScope(ownerId))
+    .orderBy(desc(decks.updatedAt), asc(decks.id));
   return rows.map(toSummary);
 }
 
-/** Lê as listas e seus metadados no mesmo snapshot do banco. */
-export async function listSavedDecks(db: DecksDb): Promise<SavedDeck[]> {
+/** Lê as listas e seus metadados no mesmo snapshot do banco, só do dono. */
+export async function listSavedDecks(
+  db: DecksDb,
+  ownerId: DeckOwnerId = null,
+): Promise<SavedDeck[]> {
   const rows = await db
     .select({ deck: decks, card: deckCards })
     .from(decks)
     .leftJoin(deckCards, eq(deckCards.deckId, decks.id))
+    .where(ownerScope(ownerId))
     .orderBy(desc(decks.updatedAt), asc(decks.id));
   const grouped = new Map<string, { deck: typeof decks.$inferSelect; cards: CardRow[] }>();
   for (const { deck, card } of rows) {
@@ -127,20 +144,32 @@ export async function listSavedDecks(db: DecksDb): Promise<SavedDeck[]> {
   }));
 }
 
-/** O deck com a sua `DeckList`, ou `null` se o id não existe. */
-export async function getDeck(db: DecksDb, id: string): Promise<SavedDeck | null> {
-  const [deck] = await db.select().from(decks).where(eq(decks.id, id));
+/** O deck do dono com a sua `DeckList`, ou `null` se não existe ou é de outro. */
+export async function getDeck(
+  db: DecksDb,
+  id: string,
+  ownerId: DeckOwnerId = null,
+): Promise<SavedDeck | null> {
+  const [deck] = await db
+    .select()
+    .from(decks)
+    .where(and(eq(decks.id, id), ownerScope(ownerId)));
   if (!deck) return null;
   const rows = await db.select().from(deckCards).where(eq(deckCards.deckId, deck.id));
   return { ...toSummary(deck), list: rowsToList(deck, rows) };
 }
 
 /** Grava o deck e as cartas numa transação; devolve o deck salvo. */
-export async function createDeck(db: DecksDb, input: DeckInput): Promise<SavedDeck> {
+export async function createDeck(
+  db: DecksDb,
+  input: DeckInput,
+  ownerId: DeckOwnerId = null,
+): Promise<SavedDeck> {
   const id = await db.transaction(async (tx) => {
     const [deck] = await tx
       .insert(decks)
       .values({
+        ownerId,
         name: input.name,
         legend: input.list.legend,
         champion: input.list.champion,
@@ -151,7 +180,7 @@ export async function createDeck(db: DecksDb, input: DeckInput): Promise<SavedDe
     if (rows.length > 0) await tx.insert(deckCards).values(rows);
     return deck!.id;
   });
-  return (await getDeck(db, id))!;
+  return (await getDeck(db, id, ownerId))!;
 }
 
 /**
@@ -162,6 +191,7 @@ export async function updateDeck(
   db: DecksDb,
   id: string,
   input: DeckInput,
+  ownerId: DeckOwnerId = null,
 ): Promise<SavedDeck | null> {
   const found = await db.transaction(async (tx) => {
     const updated = await tx
@@ -173,7 +203,7 @@ export async function updateDeck(
         isLegal: input.isLegal,
         updatedAt: sql`now()`,
       })
-      .where(eq(decks.id, id))
+      .where(and(eq(decks.id, id), ownerScope(ownerId)))
       .returning({ id: decks.id });
     if (updated.length === 0) return false;
     await tx.delete(deckCards).where(eq(deckCards.deckId, id));
@@ -181,11 +211,18 @@ export async function updateDeck(
     if (rows.length > 0) await tx.insert(deckCards).values(rows);
     return true;
   });
-  return found ? getDeck(db, id) : null;
+  return found ? getDeck(db, id, ownerId) : null;
 }
 
-/** Apaga o deck (as cartas vão por cascade); `false` se o id não existe. */
-export async function deleteDeck(db: DecksDb, id: string): Promise<boolean> {
-  const deleted = await db.delete(decks).where(eq(decks.id, id)).returning({ id: decks.id });
+/** Apaga o deck do dono (cartas por cascade); `false` se não existe ou é de outro. */
+export async function deleteDeck(
+  db: DecksDb,
+  id: string,
+  ownerId: DeckOwnerId = null,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(decks)
+    .where(and(eq(decks.id, id), ownerScope(ownerId)))
+    .returning({ id: decks.id });
   return deleted.length > 0;
 }

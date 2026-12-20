@@ -28,6 +28,10 @@ describe("deck action handlers: input validation (no database)", () => {
     ["an empty name", { name: "   ", list }],
     ["a too long name", { name: "x".repeat(81), list }],
     ["no list", { name: "Deck" }],
+    [
+      "an ownerId from the client",
+      { name: "Deck", list, ownerId: "11111111-1111-4111-8111-111111111111" },
+    ],
     ["a malformed list", { name: "Deck", list: { legend: "L" } }],
     ["a zero count", { name: "Deck", list: { ...list, mainDeck: [{ name: "A", count: 0 }] } }],
     [
