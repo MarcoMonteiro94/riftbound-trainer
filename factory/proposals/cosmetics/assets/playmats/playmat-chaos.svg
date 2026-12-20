@@ -1,0 +1,159 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1178 890"
+  width="1178"
+  height="890"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="Chaos Prism playmat (dark) — original geometric artwork for Riftbound Trainer (#1015)"
+>
+  <title>
+    Chaos Prism playmat (dark) — original geometric artwork for Riftbound
+    Trainer (#1015)
+  </title>
+
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f171c" />
+      <stop offset="1" stop-color="#0b1216" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0" stop-color="#a970d8" stop-opacity="0.16" />
+      <stop offset="0.62" stop-color="#a970d8" stop-opacity="0.05" />
+      <stop offset="1" stop-color="#a970d8" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="59" height="59" patternUnits="userSpaceOnUse">
+      <path
+        d="M59 0H0V59"
+        fill="none"
+        stroke="#ffffff"
+        stroke-opacity="0.05"
+        stroke-width="1"
+      />
+      <circle cx="0" cy="0" r="1.4" fill="#a970d8" fill-opacity="0.18" />
+    </pattern>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.1" />
+    </filter>
+  </defs>
+  <rect width="1178" height="890" fill="url(#field)" />
+  <rect width="1178" height="890" fill="url(#glow)" />
+  <rect width="1178" height="890" fill="url(#grid)" />
+  <rect
+    x="18"
+    y="18"
+    width="1142"
+    height="854"
+    rx="26"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.34"
+    stroke-width="2"
+  />
+  <rect
+    x="30"
+    y="30"
+    width="1118"
+    height="830"
+    rx="20"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.16"
+    stroke-width="1"
+  />
+  <path
+    d="M18 118V50a32 32 0 0 1 32-32h68M1060 18h68a32 32 0 0 1 32 32v68M1178 772v68a32 32 0 0 1-32 32h-68M118 890H50a32 32 0 0 1-32-32v-68"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.62"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+  <polygon
+    points="130,46 216.4,209.2 43.599999999999994,209.2"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.2"
+    stroke-width="2.4"
+    transform="rotate(0 130 142)"
+  />
+  <polygon
+    points="261,185 378,406 144,406"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.3"
+    stroke-width="1.4"
+    transform="rotate(37 261 315)"
+  />
+  <polygon
+    points="392,324 539.6,602.8 244.4,602.8"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.3"
+    stroke-width="1.4"
+    transform="rotate(74 392 488)"
+  />
+  <polygon
+    points="523,463 701.2,799.6 344.79999999999995,799.6"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.2"
+    stroke-width="2.4"
+    transform="rotate(111 523 661)"
+  />
+  <polygon
+    points="654,112 740.4,275.2 567.6,275.2"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.3"
+    stroke-width="1.4"
+    transform="rotate(148 654 208)"
+  />
+  <polygon
+    points="785,251 902,472 668,472"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.3"
+    stroke-width="1.4"
+    transform="rotate(185 785 381)"
+  />
+  <polygon
+    points="916,390 1063.6,668.8 768.4,668.8"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.2"
+    stroke-width="2.4"
+    transform="rotate(222 916 554)"
+  />
+  <polygon
+    points="1047,529 1225.2,865.6 868.8,865.6"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.3"
+    stroke-width="1.4"
+    transform="rotate(259 1047 727)"
+  />
+  <polygon
+    points="260,178 346.4,341.2 173.6,341.2"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.3"
+    stroke-width="1.4"
+    transform="rotate(296 260 274)"
+  />
+  <polygon
+    points="589,275 759,445 589,615 419,445"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.5"
+    stroke-width="2.8"
+  />
+  <polygon
+    points="589,353 681,445 589,537 497,445"
+    fill="#a970d8"
+    fill-opacity="0.08"
+    stroke="#a970d8"
+    stroke-opacity="0.5"
+    stroke-width="1.8"
+  />
+</svg>

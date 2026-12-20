@@ -1,0 +1,65 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Premium · Cosmetics on
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace Cosmetics
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Cosmetics"
+  - paragraph: Cosmetics
+  - heading "Playmat" [level=1]
+  - paragraph: Choose the field behind your side of the table. Saved to your account.
+  - text: Marco Premium active Premium
+  - region "Preview":
+    - paragraph: Preview · pending save
+    - paragraph: Calm Tide Playmat
+    - text: Unsaved
+    - img "Calm Tide Playmat preview": Opponent Your side
+    - text: calm Dark + light
+    - paragraph: Teal rings and slow arcs over a deep petrol field.
+  - region "Choices":
+    - radiogroup "Playmat":
+      - radio "Archive Gold Playmat Archive Gold Default · Gold archive lines over a deep petrol field. The default playmat.":
+        - img "Archive Gold Playmat"
+        - text: Archive Gold Default · Gold archive lines over a deep petrol field. The default playmat.
+      - radio "Fury Ember Playmat Fury Ember Ember-red chevrons over a deep petrol field.":
+        - img "Fury Ember Playmat"
+        - text: Fury Ember Ember-red chevrons over a deep petrol field.
+      - radio "Calm Tide Playmat Calm Tide Teal rings and slow arcs over a deep petrol field." [checked]:
+        - img "Calm Tide Playmat"
+        - text: Calm Tide Teal rings and slow arcs over a deep petrol field.
+      - radio "Mind Lattice Playmat Mind Lattice Blue hex nodes and fine grid lines over a deep petrol field.":
+        - img "Mind Lattice Playmat"
+        - text: Mind Lattice Blue hex nodes and fine grid lines over a deep petrol field.
+      - radio "Body Grove Playmat Body Grove Green branching veins over a deep petrol field.":
+        - img "Body Grove Playmat"
+        - text: Body Grove Green branching veins over a deep petrol field.
+      - radio "Chaos Prism Playmat Chaos Prism Violet facets and offset shards over a deep petrol field.":
+        - img "Chaos Prism Playmat"
+        - text: Chaos Prism Violet facets and offset shards over a deep petrol field.
+      - radio "Order Ledger Playmat Order Ledger Gold ruling, compass arcs and ledger marks over a deep petrol field.":
+        - img "Order Ledger Playmat"
+        - text: Order Ledger Gold ruling, compass arcs and ledger marks over a deep petrol field.
+    - paragraph: Your playmat fills the area behind your Base, runes and piles. Opponents and spectators see it on your side of the table.
+  - button "Save changes"
+  - button "Reset to default"
+  - paragraph: Saving keeps your previous selection until you confirm. The default is Archive Gold.

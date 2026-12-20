@@ -1,0 +1,102 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Premium · Cosmetics on
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace You
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - paragraph: You
+  - heading "Cosmetics" [level=1]
+  - paragraph: Make the table yours. Playmats, card backs and alternate art for cards in your deck are part of Premium.
+  - text: Marco Premium active Premium
+  - region "Your table":
+    - heading "Your table" [level=2]
+    - text: Premium
+    - button "Customize cosmetics"
+    - button "Open deck editor"
+    - article:
+      - paragraph: Playmat
+      - text: fury
+      - img "Fury Ember Playmat"
+      - paragraph: Fury Ember
+      - paragraph: Ember-red chevrons over a deep petrol field.
+      - button "Change playmat"
+    - article:
+      - paragraph: Card back
+      - text: chaos
+      - img "Chaos Prism Card Back"
+      - paragraph: Chaos Prism
+      - paragraph: Violet facets and offset shards, texture only.
+      - button "Change card back"
+    - article:
+      - paragraph: Alt art in decks
+      - text: 1 custom
+      - paragraph: 1 card uses alternate art in Spellstorm Control.
+      - paragraph: Default printing stays the default (#884). Pick any official printing per card — the deck, preview and table all show it.
+      - button "Open deck editor"
+    - button "Reset cosmetics"
+    - paragraph: Playmat and card back save to your account. Alt art saves with its deck.
+  - region "On the table":
+    - heading "On the table" [level=2]
+    - text: Preview
+    - img "Table preview with Fury Ember playmat and Chaos Prism card back": You Opponent · hidden hand
+    - paragraph: Your playmat sits behind your side of the board; your card back covers your deck and facedown cards. In online matches, your opponent sees your playmat on your side and your card back texture on hidden cards.
+- dialog "Card back":
+  - paragraph: Cosmetics · Card back
+  - heading "Card back" [level=2]
+  - paragraph: Choose the back of your deck, facedown cards and hidden hands. Only the texture is shown — never a card's identity.
+  - button "Close cosmetics"
+  - region "Preview":
+    - paragraph: Preview · pending save
+    - paragraph: Mind Lattice Card Back
+    - text: Unsaved
+    - img "Mind Lattice Card Back preview"
+    - text: mind Texture only
+    - paragraph: Blue hex lattice and nodes, texture only.
+  - region "Choices":
+    - radiogroup "Card back":
+      - radio "Archive Gold Card Back Archive Gold Default · Gold archive diamond on a dark petrol back. The default card back.":
+        - img "Archive Gold Card Back"
+        - text: Archive Gold Default · Gold archive diamond on a dark petrol back. The default card back.
+      - radio "Fury Ember Card Back Fury Ember Ember-red chevrons, texture only.":
+        - img "Fury Ember Card Back"
+        - text: Fury Ember Ember-red chevrons, texture only.
+      - radio "Calm Tide Card Back Calm Tide Teal rings and waves, texture only.":
+        - img "Calm Tide Card Back"
+        - text: Calm Tide Teal rings and waves, texture only.
+      - radio "Mind Lattice Card Back Mind Lattice Blue hex lattice and nodes, texture only." [checked]:
+        - img "Mind Lattice Card Back"
+        - text: Mind Lattice Blue hex lattice and nodes, texture only.
+      - radio "Body Grove Card Back Body Grove Green branching veins, texture only.":
+        - img "Body Grove Card Back"
+        - text: Body Grove Green branching veins, texture only.
+      - radio "Chaos Prism Card Back Chaos Prism Violet facets and offset shards, texture only.":
+        - img "Chaos Prism Card Back"
+        - text: Chaos Prism Violet facets and offset shards, texture only.
+      - radio "Order Ledger Card Back Order Ledger Gold ledger ruling and compass mark, texture only.":
+        - img "Order Ledger Card Back"
+        - text: Order Ledger Gold ledger ruling and compass mark, texture only.
+    - paragraph: All hidden cards use the same texture. Nothing on the back identifies the card, its owner's hand or the deck order.
+  - button "Save changes"
+  - button "Reset to default"
+  - button "Close"
+  - paragraph: Saving keeps your previous selection until you confirm. The default is Archive Gold.

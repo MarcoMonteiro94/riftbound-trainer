@@ -1,0 +1,61 @@
+- main:
+  - region "Match board":
+    - heading "Online match against Bia" [level=1]
+    - text: Turn 3 · Your Priority
+    - button "Menu"
+    - button "Log"
+    - button "Help"
+    - button "Setup"
+    - region "Bia side":
+      - img "Bia playmat"
+      - text: Bia
+      - img "Hidden card"
+      - img "Hidden card"
+      - img "Hidden card"
+      - img "Hidden card"
+      - img "Hidden card"
+      - img "Pouty Poro"
+      - img "Legion Rearguard"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - 'img "Bia: Main Deck, 21 cards"': "21"
+      - 'img "Bia: Rune Deck, 8 cards"': "8"
+      - 'img "Bia: Trash, 4 cards"': "4"
+    - region "Battlefields":
+      - article "Void Gate":
+        - text: Void Gate Controlled by you
+        - img "Void Gate artwork"
+        - img "Traveling Merchant"
+        - img "Pouty Poro"
+        - text: Might 4 · 2 2 units
+      - article "Windswept Hillock":
+        - text: Windswept Hillock Contested
+        - img "Windswept Hillock artwork"
+        - img "Legion Rearguard"
+        - img "Facedown card"
+        - text: Might 2 · 2 1 facedown
+      - article "Grove of the God-Willow":
+        - text: Grove of the God-Willow Uncontrolled
+        - img "Grove of the God-Willow artwork"
+        - text: Might 0 · 0 No units
+    - region "You side":
+      - img "Your playmat"
+      - text: You
+      - img "Traveling Merchant"
+      - img "Vi - Destructive"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - 'img "You: Main Deck, 24 cards"': "24"
+      - 'img "You: Rune Deck, 7 cards"': "7"
+      - 'img "You: Trash, 4 cards"': "4"
+    - button "Gust"
+    - button "Flash"
+    - button "Disintegrate"
+    - button "Vi - Destructive"
+    - button "Pouty Poro"
+  - button "End Turn"
+  - button "Leave"

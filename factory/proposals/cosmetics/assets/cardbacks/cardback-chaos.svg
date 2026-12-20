@@ -1,0 +1,158 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 500 700"
+  width="500"
+  height="700"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="Chaos Prism card back — original geometric artwork for Riftbound Trainer (#1015)"
+>
+  <title>
+    Chaos Prism card back — original geometric artwork for Riftbound Trainer
+    (#1015)
+  </title>
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17121f" />
+      <stop offset="1" stop-color="#0d0a14" />
+    </linearGradient>
+    <pattern id="weave" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path
+        d="M22 0H0V22"
+        fill="none"
+        stroke="#a970d8"
+        stroke-opacity="0.07"
+        stroke-width="1"
+      />
+    </pattern>
+  </defs>
+  <rect width="500" height="700" rx="18" fill="url(#back)" />
+  <rect width="500" height="700" rx="18" fill="url(#weave)" />
+  <rect
+    x="18"
+    y="18"
+    width="464"
+    height="664"
+    rx="12"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.36"
+    stroke-width="1.4"
+  />
+  <rect
+    x="48"
+    y="48"
+    width="404"
+    height="604"
+    rx="12"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.75"
+    stroke-width="3"
+  />
+  <polygon
+    points="92,72 134.2,151.7 49.8,151.7"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.4"
+    stroke-width="2.2"
+    transform="rotate(0 92 120)"
+  />
+  <polygon
+    points="189,185 247.1,294.6 130.9,294.6"
+    fill="none"
+    stroke="#5f3a82"
+    stroke-opacity="0.6"
+    stroke-width="1.5"
+    transform="rotate(29 189 251)"
+  />
+  <polygon
+    points="286,298 359.9,437.4 212.1,437.4"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.7"
+    stroke-width="1.5"
+    transform="rotate(58 286 382)"
+  />
+  <polygon
+    points="383,411 472.8,580.3 293.2,580.3"
+    fill="none"
+    stroke="#5f3a82"
+    stroke-opacity="0.4"
+    stroke-width="2.2"
+    transform="rotate(87 383 513)"
+  />
+  <polygon
+    points="164,136 206.2,215.7 121.8,215.7"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.6"
+    stroke-width="1.5"
+    transform="rotate(116 164 184)"
+  />
+  <polygon
+    points="261,249 319.1,358.6 202.9,358.6"
+    fill="none"
+    stroke="#5f3a82"
+    stroke-opacity="0.7"
+    stroke-width="1.5"
+    transform="rotate(145 261 315)"
+  />
+  <polygon
+    points="358,362 431.9,501.4 284.1,501.4"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.4"
+    stroke-width="2.2"
+    transform="rotate(174 358 446)"
+  />
+  <polygon
+    points="139,475 228.8,644.3 49.2,644.3"
+    fill="none"
+    stroke="#5f3a82"
+    stroke-opacity="0.6"
+    stroke-width="1.5"
+    transform="rotate(203 139 577)"
+  />
+  <polygon
+    points="236,200 278.2,279.7 193.8,279.7"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.7"
+    stroke-width="1.5"
+    transform="rotate(232 236 248)"
+  />
+  <polygon
+    points="333,313 391.1,422.6 274.9,422.6"
+    fill="none"
+    stroke="#5f3a82"
+    stroke-opacity="0.4"
+    stroke-width="2.2"
+    transform="rotate(261 333 379)"
+  />
+  <polygon
+    points="250,182 356,350 250,518 144,350"
+    fill="#17121f"
+    fill-opacity="0.86"
+    stroke="#a970d8"
+    stroke-opacity="0.95"
+    stroke-width="3"
+  />
+  <polygon
+    points="250,258 308,350 250,442 192,350"
+    fill="#a970d8"
+    fill-opacity="0.18"
+    stroke="#a970d8"
+    stroke-opacity="0.95"
+    stroke-width="2"
+  />
+  <circle
+    cx="250"
+    cy="350"
+    r="13"
+    fill="none"
+    stroke="#a970d8"
+    stroke-opacity="0.96"
+    stroke-width="2.4"
+  />
+</svg>

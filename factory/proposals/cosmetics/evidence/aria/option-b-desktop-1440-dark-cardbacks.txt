@@ -1,0 +1,74 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Premium · Cosmetics on
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace Decks
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Decks"
+  - paragraph: Decks
+  - heading "Edit deck" [level=1]
+  - text: Marco Premium active Premium
+  - heading "Spellstorm Control" [level=2]
+  - text: Annie - Dark Child Legal 1 alternate art
+  - button "Save deck"
+  - button "Play"
+  - tablist "Deck editor sections":
+    - tab "Cards"
+    - tab "Art"
+    - tab "Table" [selected]
+  - region "Preview":
+    - paragraph: Preview · pending save
+    - paragraph: Mind Lattice Card Back
+    - text: Unsaved
+    - img "Mind Lattice Card Back preview"
+    - text: mind Texture only
+    - paragraph: Blue hex lattice and nodes, texture only.
+  - region "Choices":
+    - tablist "Table cosmetics":
+      - tab "Playmat"
+      - tab "Card back" [selected]
+    - radiogroup "Card back":
+      - radio "Archive Gold Card Back Archive Gold Default · Gold archive diamond on a dark petrol back. The default card back.":
+        - img "Archive Gold Card Back"
+        - text: Archive Gold Default · Gold archive diamond on a dark petrol back. The default card back.
+      - radio "Fury Ember Card Back Fury Ember Ember-red chevrons, texture only.":
+        - img "Fury Ember Card Back"
+        - text: Fury Ember Ember-red chevrons, texture only.
+      - radio "Calm Tide Card Back Calm Tide Teal rings and waves, texture only.":
+        - img "Calm Tide Card Back"
+        - text: Calm Tide Teal rings and waves, texture only.
+      - radio "Mind Lattice Card Back Mind Lattice Blue hex lattice and nodes, texture only." [checked]:
+        - img "Mind Lattice Card Back"
+        - text: Mind Lattice Blue hex lattice and nodes, texture only.
+      - radio "Body Grove Card Back Body Grove Green branching veins, texture only.":
+        - img "Body Grove Card Back"
+        - text: Body Grove Green branching veins, texture only.
+      - radio "Chaos Prism Card Back Chaos Prism Violet facets and offset shards, texture only.":
+        - img "Chaos Prism Card Back"
+        - text: Chaos Prism Violet facets and offset shards, texture only.
+      - radio "Order Ledger Card Back Order Ledger Gold ledger ruling and compass mark, texture only.":
+        - img "Order Ledger Card Back"
+        - text: Order Ledger Gold ledger ruling and compass mark, texture only.
+    - paragraph: All hidden cards use the same texture. Nothing on the back identifies the card, its owner's hand or the deck order.
+  - button "Reset to default"
+  - paragraph: Save deck applies your playmat, card back and alt art together. The default is Archive Gold.

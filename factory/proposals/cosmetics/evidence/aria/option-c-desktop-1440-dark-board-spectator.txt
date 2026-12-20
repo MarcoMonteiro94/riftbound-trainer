@@ -1,0 +1,70 @@
+- main:
+  - region "Match board":
+    - 'heading "Watching: Marco vs Bia" [level=1]'
+    - region "Player 2 side":
+      - img "Player 2 playmat"
+      - text: Player 2
+      - img "Gust"
+      - img "Flash"
+      - img "Disintegrate"
+      - img "Vi - Destructive"
+      - img "Pouty Poro"
+      - img "Pouty Poro"
+      - img "Legion Rearguard"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - 'img "Player 2: Main Deck, 21 cards"': 21 Main Deck
+      - 'img "Player 2: Rune Deck, 8 cards"': 8 Rune Deck
+      - 'img "Player 2: Trash, 4 cards"': 4 Trash
+    - region "Battlefields":
+      - article "Void Gate":
+        - text: Void Gate Controlled by you
+        - img "Void Gate artwork"
+        - img "Traveling Merchant"
+        - img "Pouty Poro"
+        - text: Might 4 · 2 2 units
+      - article "Windswept Hillock":
+        - text: Windswept Hillock Contested
+        - img "Windswept Hillock artwork"
+        - img "Legion Rearguard"
+        - img "Facedown card"
+        - text: Might 2 · 2 1 facedown
+      - article "Grove of the God-Willow":
+        - text: Grove of the God-Willow Uncontrolled
+        - img "Grove of the God-Willow artwork"
+        - text: Might 0 · 0 No units
+    - region "Player 1 side":
+      - img "Player 1 playmat"
+      - text: Player 1
+      - img "Traveling Merchant"
+      - img "Vi - Destructive"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - img "Rune"
+      - 'img "Player 1: Main Deck, 24 cards"': 24 Main Deck
+      - 'img "Player 1: Rune Deck, 7 cards"': 7 Rune Deck
+      - 'img "Player 1: Trash, 4 cards"': 4 Trash
+    - img "Gust"
+    - img "Flash"
+    - img "Disintegrate"
+    - img "Vi - Destructive"
+    - img "Pouty Poro"
+  - complementary "Match panel":
+    - paragraph: Watching · Read-only · Turn 3
+    - heading "Watching" [level=2]
+    - paragraph: Read-only board · no hands shown
+    - button "Log"
+    - button "Help"
+    - button "Setup"
+    - heading "Turn log" [level=3]
+    - list:
+      - listitem: Turn 3 · Player 1 · Player 1 played Vi - Destructive to Base.
+      - listitem: Turn 3 · Player 2 · Player 2 played Gust.
+      - listitem: Turn 3 · Player 2 · Player 2 scored at Windswept Hillock.
+      - listitem: Player 1 gained Focus at Grove of the God-Willow.
+    - heading "Deck" [level=3]
+    - paragraph: Spellstorm Control · Annie - Dark Child
+    - button "Leave"

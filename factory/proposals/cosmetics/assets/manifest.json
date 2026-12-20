@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "issue": 1015,
+  "rights": "Original geometric artwork authored for Riftbound Trainer in factory/proposals/cosmetics/tools/build-assets.mjs. No third-party art, logos or marks. Paths are relative to this assets/ folder.",
+  "sizes": {
+    "playmat": [1178, 890],
+    "cardback": [500, 700]
+  },
+  "playmats": [
+    {
+      "id": "playmat-archive-gold",
+      "name": "Archive Gold Playmat",
+      "shortName": "Archive Gold",
+      "description": "Gold archive lines over a deep petrol field. The default playmat.",
+      "domain": null,
+      "default": true,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-archive-gold.svg",
+        "light": "playmats/playmat-archive-gold-light.svg"
+      }
+    },
+    {
+      "id": "playmat-fury",
+      "name": "Fury Ember Playmat",
+      "shortName": "Fury Ember",
+      "description": "Ember-red chevrons over a deep petrol field.",
+      "domain": "fury",
+      "default": false,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-fury.svg",
+        "light": "playmats/playmat-fury-light.svg"
+      }
+    },
+    {
+      "id": "playmat-calm",
+      "name": "Calm Tide Playmat",
+      "shortName": "Calm Tide",
+      "description": "Teal rings and slow arcs over a deep petrol field.",
+      "domain": "calm",
+      "default": false,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-calm.svg",
+        "light": "playmats/playmat-calm-light.svg"
+      }
+    },
+    {
+      "id": "playmat-mind",
+      "name": "Mind Lattice Playmat",
+      "shortName": "Mind Lattice",
+      "description": "Blue hex nodes and fine grid lines over a deep petrol field.",
+      "domain": "mind",
+      "default": false,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-mind.svg",
+        "light": "playmats/playmat-mind-light.svg"
+      }
+    },
+    {
+      "id": "playmat-body",
+      "name": "Body Grove Playmat",
+      "shortName": "Body Grove",
+      "description": "Green branching veins over a deep petrol field.",
+      "domain": "body",
+      "default": false,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-body.svg",
+        "light": "playmats/playmat-body-light.svg"
+      }
+    },
+    {
+      "id": "playmat-chaos",
+      "name": "Chaos Prism Playmat",
+      "shortName": "Chaos Prism",
+      "description": "Violet facets and offset shards over a deep petrol field.",
+      "domain": "chaos",
+      "default": false,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-chaos.svg",
+        "light": "playmats/playmat-chaos-light.svg"
+      }
+    },
+    {
+      "id": "playmat-order",
+      "name": "Order Ledger Playmat",
+      "shortName": "Order Ledger",
+      "description": "Gold ruling, compass arcs and ledger marks over a deep petrol field.",
+      "domain": "order",
+      "default": false,
+      "themes": ["dark", "light"],
+      "files": {
+        "dark": "playmats/playmat-order.svg",
+        "light": "playmats/playmat-order-light.svg"
+      }
+    }
+  ],
+  "cardbacks": [
+    {
+      "id": "cardback-archive-gold",
+      "name": "Archive Gold Card Back",
+      "shortName": "Archive Gold",
+      "description": "Archive Gold geometric back; texture only, no card identity.",
+      "domain": null,
+      "default": true,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-archive-gold.svg"
+    },
+    {
+      "id": "cardback-fury",
+      "name": "Fury Ember Card Back",
+      "shortName": "Fury Ember",
+      "description": "Fury Ember geometric back; texture only, no card identity.",
+      "domain": "fury",
+      "default": false,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-fury.svg"
+    },
+    {
+      "id": "cardback-calm",
+      "name": "Calm Tide Card Back",
+      "shortName": "Calm Tide",
+      "description": "Calm Tide geometric back; texture only, no card identity.",
+      "domain": "calm",
+      "default": false,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-calm.svg"
+    },
+    {
+      "id": "cardback-mind",
+      "name": "Mind Lattice Card Back",
+      "shortName": "Mind Lattice",
+      "description": "Mind Lattice geometric back; texture only, no card identity.",
+      "domain": "mind",
+      "default": false,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-mind.svg"
+    },
+    {
+      "id": "cardback-body",
+      "name": "Body Grove Card Back",
+      "shortName": "Body Grove",
+      "description": "Body Grove geometric back; texture only, no card identity.",
+      "domain": "body",
+      "default": false,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-body.svg"
+    },
+    {
+      "id": "cardback-chaos",
+      "name": "Chaos Prism Card Back",
+      "shortName": "Chaos Prism",
+      "description": "Chaos Prism geometric back; texture only, no card identity.",
+      "domain": "chaos",
+      "default": false,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-chaos.svg"
+    },
+    {
+      "id": "cardback-order",
+      "name": "Order Ledger Card Back",
+      "shortName": "Order Ledger",
+      "description": "Order Ledger geometric back; texture only, no card identity.",
+      "domain": "order",
+      "default": false,
+      "themes": ["dark", "light"],
+      "file": "cardbacks/cardback-order.svg"
+    }
+  ]
+}

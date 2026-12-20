@@ -1,0 +1,69 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Premium · Cosmetics on
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace You
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - paragraph: You
+  - heading "Cosmetics" [level=1]
+  - paragraph: Make the table yours. Playmats, card backs and alternate art for cards in your deck are part of Premium.
+  - text: Marco Premium active Premium
+  - region "Your table":
+    - heading "Your table" [level=2]
+    - text: Premium
+    - article:
+      - paragraph: Playmat
+      - text: fury
+      - img "Fury Ember Playmat"
+      - paragraph: Fury Ember
+      - paragraph: Ember-red chevrons over a deep petrol field.
+      - button "Change playmat"
+    - article:
+      - paragraph: Card back
+      - text: chaos
+      - img "Chaos Prism Card Back"
+      - paragraph: Chaos Prism
+      - paragraph: Violet facets and offset shards, texture only.
+      - button "Change card back"
+    - article:
+      - paragraph: Alt art in decks
+      - text: 1 custom
+      - paragraph: 1 card uses alternate art in Spellstorm Control.
+      - paragraph: Default printing stays the default (#884). Pick any official printing per card — the deck, preview and table all show it.
+      - button "Open deck editor"
+    - button "Reset cosmetics"
+    - paragraph: Playmat and card back save to your account. Alt art saves with its deck.
+  - region "On the table":
+    - heading "On the table" [level=2]
+    - text: Preview
+    - img "Table preview with Fury Ember playmat and Chaos Prism card back": You Opponent · hidden hand
+    - paragraph: Your playmat sits behind your side of the board; your card back covers your deck and facedown cards. In online matches, your opponent sees your playmat on your side and your card back texture on hidden cards.
+- dialog "Reset cosmetics to defaults?":
+  - paragraph: Cosmetics
+  - heading "Reset cosmetics to defaults?" [level=2]
+  - paragraph:
+    - text: Your playmat and card back return to
+    - strong: Archive Gold
+    - text: . Alternate art in decks is not changed.
+  - button "Cancel"
+  - button "Reset cosmetics"
