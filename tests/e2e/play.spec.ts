@@ -219,6 +219,6 @@ test("Online 1v1 card is available, opens /online and has no dead space", async 
   await cta.click();
   await expect(page).toHaveURL(/\/online$/);
   await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find Casual match" })).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

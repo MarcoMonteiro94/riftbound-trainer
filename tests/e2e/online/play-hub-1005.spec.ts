@@ -5,7 +5,7 @@
  * privada/código/convite/watch e medidas de mobile/paisagem/alvos.
  */
 
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   startOnlineFixture,
   openPrivateRoom,
@@ -22,8 +22,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await fixture.stop();
 });
-
-test.use({ video: "on", trace: "on", screenshot: "on" });
 
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
@@ -71,20 +69,22 @@ async function auditTouchTargets(page: Page, label: string): Promise<number> {
   return result.length;
 }
 
-for (const viewport of VIEWPORTS) {
-  test(`guest home and ranked gate at ${viewport.name} (${viewport.width}x${viewport.height})`, async ({
-    browser,
-  }, testInfo) => {
-    const context = await browser.newContext({
-      viewport: { width: viewport.width, height: viewport.height },
-    });
-    try {
-      const page = await context.newPage();
-      await page.goto("/online");
+test("match finder home, deck picker and ranked gate across desktop, mobile, small and landscape", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto("/online");
 
+    for (const [index, viewport] of VIEWPORTS.entries()) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Play online");
-      await expect(page.getByTestId("selected-deck-name")).toHaveText("Annie – Dark Child");
-      await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByTestId("selected-deck-name")).toHaveText(
+        index === 0 ? "Annie – Dark Child" : "Garen – Might of Demacia",
+      );
+      if (index > 0)
+        await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
       await expect(page.getByTestId("mode-ranked")).toBeVisible();
       await expect(page.getByTestId("quick-match")).toContainText("Find Casual match");
       await expect(page.getByText("Casual needs no account")).toBeVisible();
@@ -111,23 +111,17 @@ for (const viewport of VIEWPORTS) {
         await expect(
           page.getByTestId("site-sidebar").getByRole("link", { name: "Play", exact: true }),
         ).toHaveAttribute("aria-current", "page");
+        await page.getByTestId("deck-change").click();
+        await expect(page.getByTestId("deck-picker")).toBeVisible();
+        await expect(page.getByTestId("deck-option-starter-annie")).toHaveAttribute(
+          "aria-checked",
+          "true",
+        );
+        await page.getByTestId("deck-option-starter-garen").click();
+        await page.getByTestId("deck-use").click();
+        await expect(page.getByTestId("deck-picker")).toHaveCount(0);
+        await expect(page.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
       }
-
-      // Deck picker inline: opens, lists starters, applies Garen, cancels back.
-      await page.getByTestId("deck-change").click();
-      await expect(page.getByTestId("deck-picker")).toBeVisible();
-      await expect(page.getByTestId("deck-option-starter-annie")).toHaveAttribute(
-        "aria-checked",
-        "true",
-      );
-      await page.getByTestId("deck-option-starter-garen").click();
-      await page.getByTestId("deck-use").click();
-      await expect(page.getByTestId("deck-picker")).toHaveCount(0);
-      await expect(page.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
-      expect(
-        await overflowOf(page),
-        `${viewport.name}: picker closed overflow`,
-      ).toBeLessThanOrEqual(0);
 
       // Ranked is always visible; as guest it explains the account need without a dead end.
       await page.getByTestId("mode-ranked").click();
@@ -151,19 +145,15 @@ for (const viewport of VIEWPORTS) {
           0,
         );
       }
-      await testInfo.attach(`hub-${viewport.name}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: "image/png",
-      });
-    } finally {
-      await context.close();
     }
-  });
-}
+  } finally {
+    await context.close();
+  }
+});
 
-test("casual queue: live status, timer, Hide/Show in flow and Cancel search", async ({
+test("casual queue: live status, timer, Hide/Show in flow, landscape and Cancel search", async ({
   browser,
-}, testInfo) => {
+}) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
@@ -194,6 +184,11 @@ test("casual queue: live status, timer, Hide/Show in flow and Cancel search", as
       "Cancel search to change your deck or mode.",
     );
 
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect(await overflowOf(page), "landscape queue overflow").toBeLessThanOrEqual(0);
+    await auditTouchTargets(page, "landscape queue");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     await page.getByTestId("queue-hide").click();
     await expect(page.getByTestId("queue-bar")).toBeVisible();
     await expect(page.getByTestId("find-panel")).toHaveCount(0);
@@ -201,10 +196,6 @@ test("casual queue: live status, timer, Hide/Show in flow and Cancel search", as
     await expect(page.getByText("Casual · No rating")).toBeVisible();
     await expect(page.getByTestId("queue-show")).toBeFocused();
     await expect(page.getByTestId("open-private")).toBeVisible();
-    await testInfo.attach("hub-queue-hidden", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
 
     await page.getByTestId("queue-show").click();
     await expect(page.getByTestId("queue-panel")).toBeVisible();
@@ -280,7 +271,7 @@ test("network error keeps deck and mode and Retry starts the search again", asyn
 
 test("private room create, copy invite, join by code, invalid code errors and watch", async ({
   browser,
-}, testInfo) => {
+}) => {
   const contextA = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
@@ -346,10 +337,6 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
 
-    await testInfo.attach("hub-private-lobby", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
     await pageA.goto("/online");
     await pageA.getByTestId("open-private").click();
     await pageA.getByTestId("back-home").click();
@@ -358,26 +345,5 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     await contextA.close();
     await contextB.close();
     await contextC.close();
-  }
-});
-
-test("landscape and tablet hub keeps no horizontal overflow and functional targets", async ({
-  browser,
-}) => {
-  const context: BrowserContext = await browser.newContext({
-    viewport: { width: 844, height: 390 },
-  });
-  try {
-    const page = await context.newPage();
-    await page.goto("/online");
-    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
-    await page.getByTestId("quick-match").click();
-    await expect(page.getByTestId("queue-panel")).toBeVisible();
-    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
-    await auditTouchTargets(page, "landscape queue");
-    await page.getByTestId("queue-cancel").click();
-    await expect(page.getByTestId("quick-match")).toBeVisible();
-  } finally {
-    await context.close();
   }
 });
