@@ -701,7 +701,7 @@ for (const shape of SHAPES) {
           pageA.locator('[data-testid="response-option"][aria-pressed="true"]'),
         ).toBeFocused();
       } else {
-        // Minimize via View board; pill lives in the flow (not an overlay) and reopens.
+        // Minimize via View board; pill floats without shifting the board and reopens.
         const seqBeforeMinimize = await pageA.getByTestId("match-table").getAttribute("data-seq");
         await press(pageA.getByTestId("response-minimize"), shape.mobile);
         await expect(pageA.getByTestId("response-dialog")).toHaveCount(0);

@@ -50,12 +50,8 @@ export function onlineTableSlotsFor({
   connection,
 }: OnlineSlotContext): OnlineTableSlots {
   return {
-    banners: (
-      <>
-        <PresenceNotice room={room} seat={seat} connection={connection} />
-        <ResponseReopenSlot connection={connection} />
-      </>
-    ),
+    banners: <PresenceNotice room={room} seat={seat} connection={connection} />,
+    reopen: <ResponseReopenSlot connection={connection} />,
     lifecycle: {
       result: <LifecycleResultNotice />,
       waiting: <LifecycleWaitingNotice />,

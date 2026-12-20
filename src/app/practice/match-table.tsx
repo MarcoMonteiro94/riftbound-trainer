@@ -102,6 +102,7 @@ import styles from "./match-table.module.css";
 
 export interface OnlineTableSlots {
   readonly banners?: React.ReactNode;
+  readonly reopen?: React.ReactNode;
   readonly panel?: React.ReactNode;
   readonly lifecycle?: OnlineLifecycle["slots"];
   readonly decision?: React.ReactNode;
@@ -189,6 +190,30 @@ function shortHeading(title: string): string {
   if (title === "Battlefields") return "Setup";
   if (title === "Turn order") return "Order";
   return "Ready";
+}
+
+/** Where online notices live so they never move or shrink the board (#1029):
+ * desktop reserves a slim top line beside the board column; a short landscape
+ * header shows them in its free middle; a portrait phone puts them in the
+ * existing bottom rail. */
+type NoticeSpot = "top" | "header" | "rail";
+
+function useNoticeSpot(): NoticeSpot {
+  const [spot, setSpot] = useState<NoticeSpot>("top");
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const portrait = window.matchMedia("(max-width: 899.98px) and (min-height: 501px)");
+    const landscape = window.matchMedia("(max-height: 500px) and (min-width: 640px)");
+    const update = () => setSpot(portrait.matches ? "rail" : landscape.matches ? "header" : "top");
+    update();
+    portrait.addEventListener("change", update);
+    landscape.addEventListener("change", update);
+    return () => {
+      portrait.removeEventListener("change", update);
+      landscape.removeEventListener("change", update);
+    };
+  }, []);
+  return spot;
 }
 
 /** Which first-match tips the player already dismissed, from localStorage. */
@@ -303,6 +328,7 @@ export function MatchTable({
   const log = useLog();
   const rematch = useRematch();
   const phoneChrome = usePhoneLayout();
+  const noticeSpot = useNoticeSpot();
   const response = useResponseWindow();
   const baseSpotlight = deriveSpotlight({
     seat,
@@ -482,6 +508,45 @@ export function MatchTable({
   }, []);
   const opponent = seat === "p1" ? "p2" : "p1";
   const side = turnSide(view, seat);
+  const onlineNotices =
+    online === undefined ? null : (
+      <div
+        className={`${styles.noticeRail} ${
+          noticeSpot === "header"
+            ? styles.headerNotice
+            : noticeSpot === "rail"
+              ? styles.railNotice
+              : ""
+        }`}
+        data-testid="online-notice-rail"
+      >
+        {online.connection !== "connected" ? (
+          <div
+            className={styles.onlineBanner}
+            role="status"
+            data-testid="online-connection-banner"
+            data-connection={online.connection}
+          >
+            {online.connection === "reconnecting"
+              ? "Reconnecting…"
+              : online.connection === "connecting"
+                ? "Connecting…"
+                : "Offline"}
+          </div>
+        ) : null}
+        {online.pendingIntent ? (
+          <div
+            className={styles.onlineBanner}
+            role="status"
+            data-testid="online-pending"
+            data-connection="pending"
+          >
+            Sending…
+          </div>
+        ) : null}
+        {online.slots?.banners}
+      </div>
+    );
   const setupButton = (
     <button
       type="button"
@@ -556,38 +621,23 @@ export function MatchTable({
                   onOpenHelp={openHelp}
                   concede={coach === undefined}
                   online={online}
+                  notice={noticeSpot === "header" ? onlineNotices : undefined}
                   spotlight={headerSpotlight}
                   soundTop={soundTop}
                   soundMenu={soundMenu}
                 />
                 {online === undefined ? (
-                  <OfflineStatusBanner compact testId="practice-offline-banner" />
+                  <div className={styles.fixedNotice}>
+                    <OfflineStatusBanner compact testId="practice-offline-banner" />
+                  </div>
+                ) : noticeSpot === "top" ? (
+                  onlineNotices
                 ) : null}
-                {online !== undefined && online.connection !== "connected" ? (
-                  <div
-                    className={styles.onlineBanner}
-                    role="status"
-                    data-testid="online-connection-banner"
-                    data-connection={online.connection}
-                  >
-                    {online.connection === "reconnecting"
-                      ? "Reconnecting…"
-                      : online.connection === "connecting"
-                        ? "Connecting…"
-                        : "Offline"}
+                {online?.slots?.reopen !== undefined ? (
+                  <div className={styles.reopenLayer} data-testid="online-reopen-layer">
+                    {online.slots.reopen}
                   </div>
                 ) : null}
-                {online !== undefined && online.pendingIntent ? (
-                  <div
-                    className={styles.onlineBanner}
-                    role="status"
-                    data-testid="online-pending"
-                    data-connection="pending"
-                  >
-                    Sending…
-                  </div>
-                ) : null}
-                {online?.slots?.banners}
                 {leave && guarded && (
                   <AbandonConfirmation
                     confirmLabel={leave.confirmLabel}
@@ -823,6 +873,7 @@ export function MatchTable({
               actions and the tools; the icon column at the top right holds
               Log, Help and Setup under the Menu. Desktop shows neither. */}
                 <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
+                  {noticeSpot === "rail" ? onlineNotices : null}
                   <RailUndoRedo enabled={undoEnabled && !finished} />
                   <div className={styles.railGroup} role="group" aria-label="Tools">
                     {online !== undefined ? (
@@ -1073,6 +1124,7 @@ function MatchHeader({
   spotlight,
   soundTop,
   soundMenu,
+  notice,
 }: {
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
@@ -1104,6 +1156,7 @@ function MatchHeader({
   spotlight: SpotlightState | null;
   soundTop?: React.ReactNode;
   soundMenu?: React.ReactNode;
+  notice?: React.ReactNode;
 }) {
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const opponentLabel = useOpponentName();
@@ -1142,6 +1195,7 @@ function MatchHeader({
           </span>
         )}
       </div>
+      {notice}
       {online !== undefined ? (
         <button type="button" className={styles.back} onClick={online.onLeaveRoom}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
