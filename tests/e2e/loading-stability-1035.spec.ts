@@ -6,6 +6,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { AUTH_STATE_PATH } from "./support/auth-state";
 
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
@@ -71,6 +72,7 @@ test("shell routes reserve the viewport height and keep CLS at zero (#1035)", as
   for (const viewport of VIEWPORTS) {
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
+      storageState: AUTH_STATE_PATH,
     });
     await prepareContext(context);
     try {
