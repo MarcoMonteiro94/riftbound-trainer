@@ -9,8 +9,10 @@
 import type { Seat } from "@/lib/sim/engine";
 import { useLegalIntents, useView } from "@/lib/sim/client/react";
 import { derivePriorityState } from "@/lib/sim/client/online/priority-state";
+import { responseSubject } from "@/lib/sim/client/online/response-window";
 import type { RoomView } from "@/lib/sim/online";
 import { useOpponentName } from "@/components/table/opponent-name";
+import { useResponseWindow } from "@/components/table/response-window-context";
 import panelStyles from "../../practice/match-table.module.css";
 import textStyles from "../../practice/match-lifecycle.module.css";
 
@@ -23,14 +25,21 @@ export function PriorityNotice({ room, seat }: PriorityNoticeProps) {
   const view = useView(seat);
   const legalIntents = useLegalIntents(seat);
   const opponentName = useOpponentName();
+  const response = useResponseWindow();
   const state = derivePriorityState({ seat, view, legalIntents, opponentName });
   if (state === null) return null;
+  const responseWindow = response?.window ?? null;
+  const hint =
+    responseWindow === null
+      ? state.hint
+      : `Respond to ${responseSubject(responseWindow.top)} or Pass.`;
   return (
     <section
       className={panelStyles.panelSection}
       aria-label="Priority"
-      aria-live="polite"
+      aria-live={response?.open === true ? "off" : "polite"}
       data-testid="online-priority-notice"
+      data-response={responseWindow !== null ? "true" : undefined}
       data-room={room.code}
       data-status={state.status}
       data-holder={state.holder === null ? "none" : state.yours ? "you" : "opponent"}
@@ -55,13 +64,13 @@ export function PriorityNotice({ room, seat }: PriorityNoticeProps) {
       <p className={textStyles.muted} data-testid="online-priority-detail">
         {state.detail}
       </p>
-      {state.hint !== null ? (
+      {hint !== null ? (
         <p
           className={textStyles.muted}
           data-testid="online-priority-hint"
           style={{ color: "var(--color-text)" }}
         >
-          {state.hint}
+          {hint}
         </p>
       ) : null}
     </section>

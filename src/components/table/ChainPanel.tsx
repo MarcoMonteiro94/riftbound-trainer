@@ -23,6 +23,7 @@
  */
 
 import { useId, useState } from "react";
+import { useResponseWindow } from "./response-window-context";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -123,6 +124,7 @@ export function ChainAction({
   const action = useMainAction(seat);
   const dispatch = useDispatch();
   const decision = usePendingDecision(seat);
+  const response = useResponseWindow();
   const [error, setError] = useState<string | null>(null);
   // #578: while this seat's decision is open the chain and the showdown wait on
   // it; their button would only sit there disabled next to the prompt, so it
@@ -135,6 +137,28 @@ export function ChainAction({
     return place === "column" ? (
       <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
     ) : null;
+  }
+  // #992: while the opponent's action awaits our legal response, the old
+  // Resolve/Pass button becomes a neutral "Respond…" that only reopens the
+  // Respond dialog. The only way to pass is inside the dialog.
+  if (response?.window != null && place === "chain") {
+    return (
+      <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
+        <button
+          type="button"
+          className={styles.action}
+          data-testid="chain-action"
+          data-kind="respond"
+          data-place={place}
+          data-respond="true"
+          aria-haspopup="dialog"
+          aria-expanded={response.open}
+          onClick={() => response.reopen()}
+        >
+          Respond…
+        </button>
+      </div>
+    );
   }
   const { intent } = action;
   return (

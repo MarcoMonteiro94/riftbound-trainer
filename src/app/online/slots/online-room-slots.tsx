@@ -16,6 +16,7 @@ import type { OnlineRoomPanelSlots } from "../online-room-panel";
 import { LifecycleResultNotice, LifecycleWaitingNotice } from "./lifecycle-notice";
 import { PresenceNotice } from "./presence-notice";
 import { PriorityNotice } from "./priority-notice";
+import { ResponseReopenSlot } from "./response-modal";
 import { WatchLink } from "./watch-link";
 
 export interface OnlineSlotContext {
@@ -48,7 +49,12 @@ export function onlineTableSlotsFor({
   connection,
 }: OnlineSlotContext): OnlineTableSlots {
   return {
-    banners: <PresenceNotice room={room} seat={seat} connection={connection} />,
+    banners: (
+      <>
+        <PresenceNotice room={room} seat={seat} connection={connection} />
+        <ResponseReopenSlot connection={connection} />
+      </>
+    ),
     lifecycle: {
       result: <LifecycleResultNotice />,
       waiting: <LifecycleWaitingNotice />,
