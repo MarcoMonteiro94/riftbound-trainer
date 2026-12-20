@@ -21,6 +21,16 @@ afterAll(async () => {
 });
 
 describe("database connection helper against a real Postgres", () => {
+  it("aborts a hung query with QUERY_TIMEOUT and recovers on the next query", async () => {
+    const started = Date.now();
+    await expect(db.execute(rawSql`select pg_sleep(10)`)).rejects.toMatchObject({
+      code: "QUERY_TIMEOUT",
+    });
+    expect(Date.now() - started).toBeLessThan(5000);
+    const rows = await db.execute(rawSql`select 1 as ok`);
+    expect(Number(rows[0]!.ok)).toBe(1);
+  });
+
   it("works with the serverless-style options (prepare:false, max:1) and SSL detection", async () => {
     const info = postgresClientOptions(connection, { purpose: "app", env: { VERCEL: "1" } });
     expect(info.prepare).toBe(false);

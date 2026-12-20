@@ -26,6 +26,9 @@ function trimmed(env: Env, name: string): string {
   return value === undefined || value === "" ? "" : value;
 }
 
+/** Hard bound for GoTrue token verification so a stalled auth call cannot hang a handshake. */
+export const SUPABASE_AUTH_TIMEOUT_MS = 5000;
+
 interface SupabasePublicConfig {
   readonly url: string;
   readonly anonKey: string;
@@ -58,6 +61,7 @@ export function createSupabaseTokenVerifier(
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
         },
+        signal: AbortSignal.timeout(SUPABASE_AUTH_TIMEOUT_MS),
       });
       if (!response.ok) return null;
       const body = (await response.json()) as unknown;

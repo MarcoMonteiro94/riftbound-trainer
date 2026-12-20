@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DB_READ_TIMEOUT_MS } from "@/lib/db/read";
 
 vi.mock("server-only", () => ({}));
 const getSessionUser = vi.fn();
@@ -63,5 +64,18 @@ describe("profile helpers", () => {
     });
     await expect(getProfile()).resolves.toBeNull();
     await expect(isPremium()).resolves.toBe(false);
+  });
+
+  it("fails closed quickly when the profile read hangs past the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      getSessionUser.mockResolvedValue(user);
+      getProfileRow.mockImplementation(() => new Promise(() => {}));
+      const pending = getProfile();
+      await vi.advanceTimersByTimeAsync(DB_READ_TIMEOUT_MS);
+      await expect(pending).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

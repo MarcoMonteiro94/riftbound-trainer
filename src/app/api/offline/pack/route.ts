@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
+import { readWithDeadline } from "@/lib/db/read";
 import { findCatalogCard, getCardCatalog, STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
 
 const addList = (names: Set<string>, list: DeckList) => {
@@ -35,7 +36,9 @@ export async function GET(request: Request): Promise<Response> {
   const savedIds = requested.filter((id) => !STARTER_DECKS.some((deck) => deck.id === id));
   if (savedIds.length > 0) {
     try {
-      const saved = await listSavedDecks(getDb());
+      const saved = await readWithDeadline(() => listSavedDecks(getDb()), {
+        label: "Saved decks",
+      });
       for (const deck of saved) {
         if (!savedIds.includes(deck.id)) continue;
         addList(names, deck.list);

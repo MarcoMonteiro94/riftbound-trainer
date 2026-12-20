@@ -76,6 +76,7 @@ describe("online identity verifier (#1008)", () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe("https://proj.supabase.co/auth/v1/user");
       expect(init?.method).toBe("GET");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       const headers = init?.headers as Record<string, string>;
       expect(headers.apikey).toBe("anon-key");
       expect(headers.Authorization).toBe("Bearer good-token");

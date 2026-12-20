@@ -3,6 +3,7 @@ import { getViewer } from "@/lib/auth/profile";
 import { DEFAULT_CARDBACK_ID, DEFAULT_PLAYMAT_ID, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
+import { readWithDeadline } from "@/lib/db/read";
 import { cardArtChoices, findCatalogCard } from "@/lib/sim/cards";
 import { CosmeticsScreen } from "./cosmetics-screen";
 
@@ -30,7 +31,10 @@ export default async function CosmeticsPage() {
   const altArtDecks: { id: string; name: string; count: number }[] = [];
   if (state === "premium" && viewer !== null) {
     try {
-      const decks = await listSavedDecks(getDb(), viewer.user.id);
+      const userId = viewer.user.id;
+      const decks = await readWithDeadline(() => listSavedDecks(getDb(), userId), {
+        label: "Saved decks",
+      });
       for (const deck of decks) {
         const count = Object.keys(deck.cardArts ?? {}).length;
         if (count > 0) altArtDecks.push({ id: deck.id, name: deck.name, count });

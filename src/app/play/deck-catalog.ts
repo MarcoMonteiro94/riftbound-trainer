@@ -5,6 +5,7 @@
 import type { DeckOwnerId } from "@/lib/db/decks";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
+import { readWithDeadline } from "@/lib/db/read";
 import { playStarterDecks, savedDeckViews, type PlayDeckView } from "./play-decks";
 
 export interface DeckCatalog {
@@ -16,7 +17,9 @@ export interface DeckCatalog {
 export async function loadDeckCatalog(ownerId: DeckOwnerId = null): Promise<DeckCatalog> {
   const starters = playStarterDecks();
   try {
-    const saved = await listSavedDecks(getDb(), ownerId);
+    const saved = await readWithDeadline(() => listSavedDecks(getDb(), ownerId), {
+      label: "Deck catalog",
+    });
     return { decks: [...starters, ...savedDeckViews(saved)], unavailable: false };
   } catch {
     return { decks: starters, unavailable: true };

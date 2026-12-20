@@ -8,6 +8,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { readSupabasePublicConfig } from "./config";
+import { fetchWithTimeout } from "./fetch";
 import { displayNameFromMetadata } from "./user-metadata";
 
 export interface SessionUser {
@@ -25,6 +26,7 @@ export async function createServerSupabase() {
   const cookieStore = await cookies();
   const secure = cookieSecure();
   return createServerClient(config.url, config.anonKey, {
+    global: { fetch: fetchWithTimeout() },
     cookieOptions: { httpOnly: true, sameSite: "lax", path: "/", secure },
     // O callback lê `sb_flow_id` para casar o code verifier daquele fluxo PKCE
     // (e remover o cookie do verifier ao trocar o código).
