@@ -1,7 +1,9 @@
 # Feature map
 
 O multiplayer online tem mapa e skill próprios: [feature-map-online.md](./feature-map-online.md) e
-`.claude/skills/verify-online/`.
+`.claude/skills/verify-online/`. O UI/site (rotas, estados, viewports, temas e overlays do board) tem mapa próprio:
+[feature-map-ui.md](./feature-map-ui.md) e `.claude/skills/verify-riftbound/features/ui-overlays.md` /
+`ui-site.md` (#1051).
 
 Funcionalidades visíveis ao jogador, o caminho na UI, o seletor que prova o valor e o cenário de
 jogo real (`tests/e2e/real-play/`) que a cobre. Cada cenário joga a partir da mão contra o bot, com
