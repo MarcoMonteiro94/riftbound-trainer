@@ -94,7 +94,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        include:
+          # Medido no run 50673680639: 1/2 levou 333s e 2/2 206s; 38:62
+          # desloca testes do primeiro para o segundo shard (~4–5 min cada).
+          - shard: 1
+            weights: "38:62"
+          - shard: 2
+            weights: "38:62"
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_ONLINE: "1"
@@ -127,7 +133,7 @@ jobs:
       # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
       # runs on 127.0.0.1:3001 with workers: 1 and no retries. O shard separa os
       # specs entre runners, então cada shard mantém workers: 1.
-      - run: pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2
+      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -160,8 +166,8 @@ jobs:
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})
     runs-on: ubuntu-latest
-    # Desktops em 3 shards (~5 min cada) e mobile + no-db junto, cada um com
-    # seu runner de 4 vCPU (#882/#911/#915).
+    # Desktops em 3 shards e mobile em 2 shards (no-db junto), cada um com
+    # seu runner de 4 vCPU (#882/#911/#915/#1074).
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -181,10 +187,17 @@ jobs:
             slug: desktop-3
             args: --project=desktop --shard=3/3
             weights: "138:195:195"
-          - name: mobile + no-db
-            slug: mobile
-            args: --project=mobile --project=no-db
-            weights: ""
+          # Mobile era um job só de ~8–10 min; 2 shards (com no-db no mesmo
+          # conjunto) o deixam em ~5 min sem mudar a cobertura (#1074).
+          - name: mobile 1/2
+            slug: mobile-1
+            args: --project=mobile --project=no-db --shard=1/2
+            # O começo da ordem concentra specs mais pesados; 240:288 equilibra.
+            weights: "240:288"
+          - name: mobile 2/2
+            slug: mobile-2
+            args: --project=mobile --project=no-db --shard=2/2
+            weights: "240:288"
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -236,20 +249,21 @@ jobs:
           - project: desktop
             shard: 1
             slug: desktop-1
-            # Medido no PR #918: o 2/2 ficou mais pesado; 63:55 equilibra os dois.
-            weights: "63:55"
+            # Medido no run 50673680639: 1/2 levou 7m34 e 2/2 5m54; 52:66 equilibra.
+            weights: "52:66"
           - project: desktop
             shard: 2
             slug: desktop-2
-            weights: "63:55"
+            weights: "52:66"
           - project: mobile
             shard: 1
             slug: mobile-1
-            weights: ""
+            # Medido no run 50673680639: 1/2 levou 7m20 e 2/2 5m21; 42:58 equilibra.
+            weights: "42:58"
           - project: mobile
             shard: 2
             slug: mobile-2
-            weights: ""
+            weights: "42:58"
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
