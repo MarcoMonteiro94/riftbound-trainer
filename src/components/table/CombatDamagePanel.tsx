@@ -182,6 +182,7 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
           <button
             type="submit"
             className={styles.confirm}
+            data-cued="true"
             disabled={problem !== null}
             aria-describedby={problemId}
           >

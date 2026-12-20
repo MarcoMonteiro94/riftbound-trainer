@@ -380,17 +380,15 @@ describe("Online response dialog (Option A #992)", () => {
     expect(byTestId("response-pill")).toBeNull();
   });
 
-  it("PriorityNotice gives the response hint and suppresses its live region while the modal is open", () => {
+  it("PriorityNotice gives the response hint while the modal is open and after minimizing", () => {
     const controller = p2ResponseController();
     renderResponse(controller, { extra: <PriorityNotice room={ROOM} seat="p2" /> });
     const notice = byTestId("online-priority-notice");
-    expect(notice?.getAttribute("data-response")).toBe("true");
+    expect(notice?.getAttribute("data-focus")).toBe("hero");
     expect(byTestId("online-priority-hint")?.textContent).toBe(
       "Respond to Abandoned Hall or Pass.",
     );
-    expect(notice?.getAttribute("aria-live")).toBe("off");
     act(() => byTestId<HTMLButtonElement>("response-minimize")!.click());
-    expect(notice?.getAttribute("aria-live")).toBe("polite");
     expect(byTestId("online-priority-hint")?.textContent).toBe(
       "Respond to Abandoned Hall or Pass.",
     );

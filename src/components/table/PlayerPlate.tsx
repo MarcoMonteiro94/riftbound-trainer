@@ -7,35 +7,42 @@ import { useOpponentName } from "./opponent-name";
 
 /**
  * The plate of one seat: the player's or bot's name and, when the match has
- * one, the clock. The turn player's plate is lit in the side's colour.
+ * one, the clock. Spotlight (#988): the active seat's plate gains a halo and a
+ * short pulse, and the task line ("Your Priority", "Taking the turn",
+ * "Waiting") renders from data-task so the plate's text content stays the name.
  */
 export function PlayerPlate({
   player,
   active,
   className,
   spectator = false,
+  task,
 }: {
   readonly player: PlayerView;
-  /** It is this seat's turn. */
+  /** This seat owns the current focus/priority/decision/turn. */
   readonly active: boolean;
   readonly className?: string;
   readonly spectator?: boolean;
+  /** Short task label ("Your Priority", "Taking the turn", "Waiting"). */
+  readonly task?: string;
 }) {
   const plate = useSeatPlate(player.seat);
   const opponentName = useOpponentName();
   const name = spectator ? spectatorSeatName(player.seat) : (plate?.name ?? player.title);
   const side = player.isViewer ? "you" : "opponent";
   const who = spectator ? name : player.isViewer ? "You" : opponentName;
+  const taskLabel = task === undefined || task === "" ? undefined : task;
   return (
     <div
       className={`${side === "you" ? styles.plate : `${styles.plate} ${styles.opponent}`} ${className ?? ""}`}
       data-testid={`player-plate-${side}`}
       data-active={active}
+      data-task={taskLabel}
       role="group"
       aria-label={
         spectator
-          ? `${name}${active ? ", taking the turn" : ""}`
-          : `${who}: ${name}${active ? ", taking the turn" : ""}`
+          ? `${name}${active ? ", taking the turn" : ""}${taskLabel === undefined ? "" : `, ${taskLabel}`}`
+          : `${who}: ${name}${active ? ", taking the turn" : ""}${taskLabel === undefined ? "" : `, ${taskLabel}`}`
       }
     >
       <span className={styles.name} title={name}>

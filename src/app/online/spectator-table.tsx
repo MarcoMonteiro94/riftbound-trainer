@@ -22,6 +22,12 @@ import { Table } from "@/components/table/Table";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { TurnLog } from "@/app/practice/turn-log";
 import { endReason } from "@/app/practice/match-lifecycle";
+import {
+  deriveSpotlight,
+  showdownBattlefieldName,
+  type SpotlightState,
+} from "@/lib/sim/client/online/focus-cues";
+import { FocusHero, SpotlightChip } from "@/components/focus/Spotlight";
 import matchStyles from "@/app/practice/match-table.module.css";
 import watchStyles from "./online-watch.module.css";
 
@@ -142,12 +148,14 @@ function SpectatorHeader({
   victoryScore,
   logOpen,
   onToggleLog,
+  spotlight,
 }: {
   readonly room: RoomView;
   readonly view: GameState;
   readonly victoryScore: number;
   readonly logOpen: boolean;
   readonly onToggleLog: () => void;
+  readonly spotlight: SpotlightState | null;
 }) {
   const status = turnStatus(view);
   const heading = turnHeading(view);
@@ -195,12 +203,21 @@ function SpectatorHeader({
         Online
       </Link>
       <h1 className={`${matchStyles.title} ${watchStyles.title}`}>Watch room</h1>
+      <div
+        className={`${matchStyles.status} ${watchStyles.status} ${watchStyles.chipSlot}`}
+        data-testid="spectator-focus"
+        data-focus-status={spotlight?.status}
+        data-focus-actor={spotlight?.actor ?? "none"}
+      >
+        {spotlight !== null ? <SpotlightChip state={spotlight} /> : <span>{status}</span>}
+      </div>
       <p
-        className={`${matchStyles.status} ${watchStyles.status}`}
+        className={watchStyles.srStatus}
         aria-live="polite"
+        aria-atomic="true"
         data-testid="watch-status"
       >
-        {status}
+        {spotlight !== null ? spotlight.announcement : status}
       </p>
       <div className={`${matchStyles.score} ${watchStyles.score}`} aria-label="Score">
         <span
@@ -258,6 +275,13 @@ function SpectatorBoard({
     opponentName: "Player 2",
     spectator: true,
   });
+  const spotlight = deriveSpotlight({
+    seat: null,
+    view,
+    legalIntents: [],
+    battlefieldName: showdownBattlefieldName(view, defs),
+    spectator: true,
+  });
   const disconnected =
     view.status.kind === "playing"
       ? (["p1", "p2"] as const).filter((seat) => !presence.seats[seat].connected)
@@ -276,6 +300,7 @@ function SpectatorBoard({
         victoryScore={table.victoryScore}
         logOpen={logOpen}
         onToggleLog={() => setLogOpen((open) => !open)}
+        spotlight={spotlight}
       />
       <ConnectionBanner connection={connection} />
       <PresenceNotices disconnected={disconnected} />
@@ -287,11 +312,24 @@ function SpectatorBoard({
           data-testid="spectator-table"
         >
           <div className={watchStyles.boardWrap}>
-            <Table table={table} spectator />
+            <Table
+              table={table}
+              spectator
+              activeSeat={spotlight === null ? undefined : spotlight.actor}
+              taskYou={spotlight?.taskYou}
+              taskOpponent={spotlight?.taskOpponent}
+            />
           </div>
           <WatchResult view={view} log={log} victoryScore={table.victoryScore} />
         </div>
         <aside className={matchStyles.panel} aria-label="Match panel" data-area="panel">
+          {spotlight !== null ? (
+            <FocusHero
+              state={spotlight}
+              className={matchStyles.panelSection}
+              testId="spectator-focus-hero"
+            />
+          ) : null}
           <section
             className={`${matchStyles.logDrawer} ${watchStyles.logDrawer}`}
             id="spectator-turn-log"

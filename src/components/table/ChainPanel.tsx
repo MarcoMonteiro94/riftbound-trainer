@@ -38,6 +38,7 @@ import { catalogPreview } from "@/components/cards/catalog-preview";
 import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
 import { useOpponentName } from "./opponent-name";
+import { useBeacon, useFocusSpotlight } from "@/components/focus/focus-context";
 
 export interface ChainPanelProps {
   /** The seat the screen plays now: "You" in the copy. */
@@ -125,6 +126,14 @@ export function ChainAction({
   const dispatch = useDispatch();
   const decision = usePendingDecision(seat);
   const response = useResponseWindow();
+  const spotlight = useFocusSpotlight();
+  const beaconActive =
+    action.place === place &&
+    !action.over &&
+    action.intent !== undefined &&
+    spotlight !== null &&
+    spotlight.yours;
+  const beacon = useBeacon(beaconActive, spotlight?.key ?? null);
   const [error, setError] = useState<string | null>(null);
   // #578: while this seat's decision is open the chain and the showdown wait on
   // it; their button would only sit there disabled next to the prompt, so it
@@ -169,6 +178,8 @@ export function ChainAction({
         data-testid="chain-action"
         data-kind={action.kind}
         data-place={place}
+        data-cued={beaconActive ? "true" : undefined}
+        data-beacon={beacon ? "true" : undefined}
         disabled={!intent}
         onClick={() => {
           if (!intent) return;

@@ -584,6 +584,10 @@ for (const shape of SHAPES) {
       await expect(pageB.getByTestId("response-dialog")).toHaveCount(0);
       await expect(pageB.getByTestId("response-pill")).toHaveCount(0);
       await expectDialogLayout(pageA, shape);
+      if (shape.name === "desktop-1440x900") {
+        await expect(pageA.getByTestId("focus-status")).toHaveAttribute("aria-live", "off");
+        await expect(pageA.getByTestId("focus-status")).toHaveAttribute("data-response", "true");
+      }
       await shot(pageA, `${shape.name}-response-before`);
       if (shape.name === "desktop-1440x900") {
         await pageA.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
@@ -676,6 +680,7 @@ for (const shape of SHAPES) {
         await expect(pageA.getByTestId("response-dialog")).toHaveCount(0);
         await expect(pageA.getByTestId("response-pill")).toBeVisible();
         await expect(pageA.getByTestId("response-pill")).toBeFocused();
+        await expect(pageA.getByTestId("focus-status")).toHaveAttribute("aria-live", "polite");
         await expect(pageA.getByTestId("match-table")).toHaveAttribute(
           "data-seq",
           seqBeforeMinimize!,
