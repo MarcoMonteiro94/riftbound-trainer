@@ -315,6 +315,23 @@ describe("the worker protocol", () => {
     expect(input.legal).toContainEqual(intent);
   });
 
+  it("still surfaces a non-bootstrap worker error as a failure", async () => {
+    const created: ReturnType<typeof fakeWorker>[] = [];
+    const runner = createBotRunner("facil", {
+      createWorker: () => {
+        const made = fakeWorker();
+        made.worker.postMessage = () => {};
+        created.push(made);
+        return made.worker;
+      },
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+    const chosen = runner.choose(input);
+    created[0]!.worker.onerror?.({ message: "Simulated bot failure" });
+    await expect(chosen).rejects.toThrow("Simulated bot failure");
+  });
+
   it("the fallback gives the same move as calling the bot directly", async () => {
     const state = createGame(OPTIONS.config, DECK_DEFS);
     const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(5, "p1", state.seq) });

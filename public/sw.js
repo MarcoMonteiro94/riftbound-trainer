@@ -168,7 +168,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function offlineFallbackHtml() {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f171c"><title>Offline · Riftbound Trainer</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f171c;color:#e9e5da;font-family:system-ui,sans-serif;padding:24px}main{max-width:32rem}h1{color:#d6a446;font-size:1.75rem}a{color:#e9c170}</style></head><body><main><h1>You're offline</h1><p>This page isn't saved on this device yet. Open <a href="/play">Play</a> to practice against the bot, or reconnect and try again.</p></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f171c"><title>Offline · Riftbound Trainer</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f171c;color:#e9e5da;font-family:system-ui,sans-serif;padding:24px}main{max-width:32rem;box-sizing:border-box}h1{color:#d6a446;font-size:1.75rem}a{color:#e9c170}</style></head><body><main data-testid="offline-page"><h1>You're offline</h1><p>This page isn't saved on this device yet. Open Play to practice against the bot, or reconnect and try again.</p><p><a href="/play">Open Play</a> · <a href="/cards">Card library</a> · <a href="/decks">Decks</a></p></main></body></html>`;
 }
 
 async function cachedRouteFor(request, url) {
@@ -179,7 +179,7 @@ async function cachedRouteFor(request, url) {
   if (byPath) return byPath;
   const anywhere = await caches.match(request, { ignoreSearch: true });
   if (anywhere) return anywhere;
-  return shell.match("/offline");
+  return null;
 }
 
 async function navigationStrategy(request, url) {

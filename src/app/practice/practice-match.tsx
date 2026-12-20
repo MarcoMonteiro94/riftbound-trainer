@@ -69,8 +69,22 @@ function useStoredSkipAnimation(): boolean {
   );
 }
 
-/** Reads the query string and mounts the match it names. */
-export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckProps) {
+const subscribeHydration = () => () => {};
+const isHydratedOnClient = () => true;
+const isHydratedOnServer = () => false;
+
+/**
+ * Offline the cached `/practice` HTML has no query string, while the browser
+ * URL may carry `?seed=...`: render the skeleton during SSR/hydration and only
+ * read the query after mount so hydration is identical (#997).
+ */
+export function PracticeMatch(props: SavedDeckProps) {
+  const hydrated = useSyncExternalStore(subscribeHydration, isHydratedOnClient, isHydratedOnServer);
+  if (!hydrated) return <PracticeSkeleton />;
+  return <PracticeMatchClient {...props} />;
+}
+
+function PracticeMatchClient({ savedDecks, savedDecksUnavailable }: SavedDeckProps) {
   const searchParams = useSearchParams();
   const localDecks = useLocalDecks();
   const localSavedDecks = useMemo<SavedPracticeDeck[]>(() => {

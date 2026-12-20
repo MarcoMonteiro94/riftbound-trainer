@@ -167,10 +167,17 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
         );
         return;
       }
-      // O worker não carregou (ex.: offline sem o chunk dinâmico): responde localmente
-      // com o heurístico em vez de deixar o turno do bot sem jogada (#997).
-      if (current?.input) settle((p) => p.resolve(heuristicFallback(p.input!)));
-      else settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      // Offline o chunk dinâmico do worker pode rodar sem a config de bootstrap (#997):
+      // responde localmente com o heurístico em vez de deixar o turno sem jogada.
+      const missingBootstrap =
+        /missing worker bootstrap config|worker entrypoint must be loaded/i.test(
+          event.message ?? "",
+        );
+      if (current?.input && missingBootstrap) {
+        settle((p) => p.resolve(heuristicFallback(p.input!)));
+      } else {
+        settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      }
     };
     if (options.defs)
       created.postMessage({

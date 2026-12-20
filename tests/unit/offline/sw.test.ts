@@ -330,8 +330,11 @@ describe("service worker (#997)", () => {
       mode: "navigate",
     });
     expect(result.handled).toBe(true);
-    if (result.handled)
-      expect(await result.response.text()).toBe("<html>Offline fallback page</html>");
+    if (result.handled) {
+      const html = await result.response.text();
+      expect(html).toContain("You're offline");
+      expect(html).toContain('data-testid="offline-page"');
+    }
   });
 
   it("caches only allowlisted catalog GETs, never mutations or websocket routes", async () => {
