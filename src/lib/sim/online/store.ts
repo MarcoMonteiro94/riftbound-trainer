@@ -9,6 +9,14 @@
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
+import type { DeckMeta } from "./decks";
+import {
+  validateMatchHistoryInput,
+  type MatchHistoryFilter,
+  type MatchHistoryInput,
+  type MatchHistoryRecord,
+  type MatchHistorySummary,
+} from "./history";
 import type { MatchCosmetics, MatchMode } from "./protocol";
 import {
   applyRankedOutcome,
@@ -60,6 +68,8 @@ export interface MatchRecord {
   /** Cosméticos por assento e alt art do deck (#1019); ausentes em partidas antigas. */
   readonly cosmetics?: MatchCosmetics;
   readonly cardArts?: Readonly<Record<Seat, CardArtMap>>;
+  /** Snapshot do deck por assento no início (#1046); ausente em partidas antigas. */
+  readonly deckMeta?: Readonly<Record<Seat, DeckMeta>>;
   readonly defsHash: string;
   readonly intents: readonly Intent[];
   /** Undone future intents still available for Redo (practice rooms). */
@@ -125,6 +135,13 @@ export interface OnlineStore {
   listRankedLeaderboard(season: string, limit?: number): Promise<RankedProfile[]>;
   /** Ranked match history filtered by season/account (newest first). */
   listRankedMatches(filter?: RankedMatchFilter): Promise<RankedMatchRecord[]>;
+  /** Persists one finished match once (idempotent by matchId); returns the stored row. */
+  recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord>;
+  /** Match history newest first, optionally filtered by account/mode/season. */
+  listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]>;
+  getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null>;
+  /** Totals (and account W/L when filtered by account) for the matching matches. */
+  getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
   /** Liveness probe for `/readyz` (Postgres runs `select 1`); absent means memory store. */
@@ -162,6 +179,7 @@ export class MemoryOnlineStore implements OnlineStore {
   private readonly matches = new Map<string, MatchRecord>();
   private readonly rankedProfiles = new Map<string, RankedProfile>();
   private readonly rankedMatches = new Map<string, RankedMatchRecord>();
+  private readonly matchHistory = new Map<string, MatchHistoryRecord>();
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly roomTtlMs: number;
@@ -358,6 +376,82 @@ export class MemoryOnlineStore implements OnlineStore {
       .slice(0, max);
   }
 
+  async recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord> {
+    validateMatchHistoryInput(input);
+    const existing = this.matchHistory.get(input.matchId);
+    if (existing !== undefined) return existing;
+    const record: MatchHistoryRecord = {
+      ...input,
+      createdAt: input.createdAt ?? input.finishedAt,
+    };
+    this.matchHistory.set(record.matchId, record);
+    return record;
+  }
+
+  async listMatchHistory(filter: MatchHistoryFilter = {}): Promise<MatchHistoryRecord[]> {
+    const max = Number.isFinite(filter.limit) ? Math.max(0, Math.trunc(filter.limit ?? 100)) : 100;
+    return [...this.matchHistory.values()]
+      .filter(
+        (match) =>
+          (filter.accountId === undefined ||
+            match.p1AccountId === filter.accountId ||
+            match.p2AccountId === filter.accountId) &&
+          (filter.mode === undefined || match.mode === filter.mode) &&
+          (filter.season === undefined || match.season === filter.season),
+      )
+      .sort((a, b) => {
+        if (a.finishedAt !== b.finishedAt) return b.finishedAt - a.finishedAt;
+        return a.matchId < b.matchId ? 1 : a.matchId > b.matchId ? -1 : 0;
+      })
+      .slice(0, max);
+  }
+
+  async getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null> {
+    return this.matchHistory.get(matchId) ?? null;
+  }
+
+  async getMatchHistorySummary(filter: MatchHistoryFilter = {}): Promise<MatchHistorySummary> {
+    const rows = await this.listMatchHistory({
+      ...(filter.accountId === undefined ? {} : { accountId: filter.accountId }),
+      ...(filter.mode === undefined ? {} : { mode: filter.mode }),
+      ...(filter.season === undefined ? {} : { season: filter.season }),
+      limit: Number.MAX_SAFE_INTEGER,
+    });
+    const byMode = { casual: 0, ranked: 0 };
+    for (const row of rows) byMode[row.mode] += 1;
+    if (filter.accountId === undefined) {
+      return { games: rows.length, byMode };
+    }
+    const accountId = filter.accountId;
+    const accountByMode: Record<MatchMode, { games: number; wins: number; losses: number }> = {
+      casual: { games: 0, wins: 0, losses: 0 },
+      ranked: { games: 0, wins: 0, losses: 0 },
+    };
+    let wins = 0;
+    for (const row of rows) {
+      const bucket = accountByMode[row.mode];
+      const won = row.winnerAccountId === accountId;
+      bucket.games += 1;
+      if (won) {
+        bucket.wins += 1;
+        wins += 1;
+      } else {
+        bucket.losses += 1;
+      }
+    }
+    return {
+      games: rows.length,
+      byMode,
+      account: {
+        accountId,
+        games: rows.length,
+        wins,
+        losses: rows.length - wins,
+        byMode: accountByMode,
+      },
+    };
+  }
+
   async sweep(now: number): Promise<number> {
     let removed = 0;
     for (const room of [...this.rooms.values()]) {
@@ -375,6 +469,7 @@ export class MemoryOnlineStore implements OnlineStore {
     this.matches.clear();
     this.rankedProfiles.clear();
     this.rankedMatches.clear();
+    this.matchHistory.clear();
   }
 
   private deleteRoom(room: RoomRecord): void {

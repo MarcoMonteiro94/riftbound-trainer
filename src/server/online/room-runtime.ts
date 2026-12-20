@@ -43,6 +43,7 @@ import {
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
 import type { RoomExtension, StateCommittedInfo } from "./extensions/types";
+import type { OnlineLogger } from "./log";
 import {
   SEATS,
   defaultNewCode,
@@ -68,6 +69,7 @@ export class RoomRuntime {
   readonly newCode: () => string;
   readonly newMatchId: () => string;
   readonly onError: (error: unknown) => void;
+  readonly logger: OnlineLogger;
   readonly actionTimeoutMs: number;
   readonly disconnectGraceMs: number;
   readonly roomTtlMs: number;
@@ -92,6 +94,7 @@ export class RoomRuntime {
     this.newCode = options.newCode ?? defaultNewCode;
     this.newMatchId = options.newMatchId ?? (() => randomUUID());
     this.onError = options.onError ?? ((error) => console.error("Online room error:", error));
+    this.logger = options.logger ?? { info: () => {}, warn: () => {}, error: () => {} };
     this.actionTimeoutMs = options.actionTimeoutMs ?? DEFAULT_TIMEOUT_POLICY.actionTimeoutMs;
     this.disconnectGraceMs = options.disconnectGraceMs ?? DEFAULT_TIMEOUT_POLICY.disconnectGraceMs;
     this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
@@ -635,6 +638,7 @@ export class RoomRuntime {
         resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog, {
           cosmetics: match.cosmetics?.[seat],
           cardArts: match.cardArts?.[seat],
+          ...(match.deckMeta?.[seat] === undefined ? {} : { deckMeta: match.deckMeta[seat] }),
         });
       }
     }

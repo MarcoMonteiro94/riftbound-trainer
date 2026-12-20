@@ -6,6 +6,7 @@
 import type { DeckIssue } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { AccessTokenVerifier } from "./identity";
+import type { OnlineLogger } from "./log";
 import type {
   GetSavedDeck,
   MatchSession,
@@ -39,6 +40,8 @@ export interface RoomManagerOptions {
   readonly newCode?: () => string;
   readonly newMatchId?: () => string;
   readonly onError?: (error: unknown) => void;
+  /** Logger estruturado das extensões (default no-op em testes). */
+  readonly logger?: OnlineLogger;
   /** Periodic expired-room sweep in ms (default 10 s; 0 disables the timer). */
   readonly sweepIntervalMs?: number;
   /** Active room TTL used when a rematch starts (default 24 h). */

@@ -4,11 +4,16 @@
  */
 
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
+import { STARTER_DECKS, deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
-import { publicDeckSummary, type ResolvedDeck } from "@/lib/sim/online";
+import {
+  publicDeckSummary,
+  type DeckChoice,
+  type DeckMeta,
+  type ResolvedDeck,
+} from "@/lib/sim/online";
 import type { RoomScheduleHandle } from "./room-types";
 
 export const SEATS: readonly Seat[] = ["p1", "p2"];
@@ -41,6 +46,22 @@ export function reconstructDefs(lists: Readonly<Record<Seat, DeckList>>): CardDe
   return { ...p1.defs, ...p2.defs };
 }
 
+/** Rebuilds the deck choice from persisted `deckMeta` (rehydration after restart). */
+export function choiceFromDeckMeta(meta: DeckMeta, list: DeckList): DeckChoice {
+  if (meta.source === "saved" && meta.deckId !== null) return { kind: "saved", id: meta.deckId };
+  if (meta.source === "starter") {
+    const starter = STARTER_DECKS.find(
+      (candidate) =>
+        candidate.name === meta.name ||
+        (candidate.legend === meta.legend && candidate.champion === meta.champion),
+    );
+    if (starter?.id === "annie" || starter?.id === "garen") {
+      return { kind: "starter", id: starter.id };
+    }
+  }
+  return { kind: "list", list };
+}
+
 export function resolvedFromMatch(
   seat: Seat,
   list: DeckList,
@@ -49,18 +70,23 @@ export function resolvedFromMatch(
   decor: {
     readonly cosmetics?: unknown;
     readonly cardArts?: CardArtMap;
+    readonly deckMeta?: DeckMeta;
   } = {},
 ): ResolvedDeck {
   const converted = deckListToConfig(list, catalog);
-  const name = seat === "p1" ? "Player 1 deck" : "Player 2 deck";
+  const meta = decor.deckMeta;
+  const name = meta?.name ?? (seat === "p1" ? "Player 1 deck" : "Player 2 deck");
   return {
-    choice: { kind: "list", list },
+    choice: meta === undefined ? { kind: "list", list } : choiceFromDeckMeta(meta, list),
     name,
     list,
     config,
     defs: converted.defs,
     unscriptedCount: converted.unscriptedCount,
-    summary: publicDeckSummary(list, name),
+    summary:
+      meta === undefined
+        ? publicDeckSummary(list, name)
+        : { name: meta.name, legend: meta.legend, champion: meta.champion },
     cosmetics:
       decor.cosmetics === undefined
         ? DEFAULT_SEAT_COSMETICS

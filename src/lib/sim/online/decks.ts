@@ -78,8 +78,35 @@ export interface ResolvedDeck extends ConvertedDeck {
   readonly cardArts: CardArtMap;
 }
 
+export const DECK_SOURCES = ["starter", "saved", "custom"] as const;
+export type DeckSource = (typeof DECK_SOURCES)[number];
+
+/**
+ * Snapshot do deck por assento para o histórico de partidas (#1046): origem,
+ * id do deck salvo e resumo público no momento da partida. Fica gravado no
+ * match/sala para sobreviver a reidratação, rename ou delete do deck.
+ */
+export interface DeckMeta {
+  readonly source: DeckSource;
+  readonly deckId: string | null;
+  readonly name: string;
+  readonly legend: string;
+  readonly champion: string;
+}
+
 export function publicDeckSummary(list: DeckList, name: string): PublicDeckSummary {
   return { name, legend: list.legend, champion: list.champion };
+}
+
+/** Builds the persisted deck snapshot from a resolved deck choice. */
+export function deckMetaFromResolved(deck: ResolvedDeck): DeckMeta {
+  return {
+    source: deck.choice.kind === "list" ? "custom" : deck.choice.kind,
+    deckId: deck.choice.kind === "saved" ? deck.choice.id : null,
+    name: deck.name,
+    legend: deck.summary.legend,
+    champion: deck.summary.champion,
+  };
 }
 
 /** Bounds for a `list` choice (matches the wire limits in protocol.ts). */

@@ -16,6 +16,7 @@ import {
 import {
   MatchSession,
   PROTOCOL_VERSION,
+  deckMetaFromResolved,
   idleRematch,
   type HistoryProgress,
   type MatchProgress,
@@ -131,6 +132,7 @@ export async function startMatch(
   const frozenConfig = structuredClone(config);
   const cosmetics = { p1: p1.cosmetics, p2: p2.cosmetics };
   const cardArts = { p1: p1.cardArts, p2: p2.cardArts };
+  const deckMeta = { p1: deckMetaFromResolved(p1), p2: deckMetaFromResolved(p2) };
   const session = MatchSession.fromConfig(frozenConfig, defs, deckLists, {
     matchId,
     cosmetics,
@@ -144,6 +146,7 @@ export async function startMatch(
     deckLists,
     cosmetics,
     cardArts,
+    deckMeta,
     defsHash: hashValue(defs),
     createdAt: rt.now(),
   });

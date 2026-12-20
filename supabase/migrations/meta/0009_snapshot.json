@@ -1,0 +1,1191 @@
+{
+  "id": "6d2e9477-5e01-4ef3-a491-4f365e7a59c3",
+  "prevId": "2698a52c-dcc3-4d7b-93bb-12c0ccd64633",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.deck_card_arts": {
+      "name": "deck_card_arts",
+      "schema": "",
+      "columns": {
+        "deck_id": {
+          "name": "deck_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "card_name": {
+          "name": "card_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "print_id": {
+          "name": "print_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "deck_card_arts_deck_id_idx": {
+          "name": "deck_card_arts_deck_id_idx",
+          "columns": [
+            {
+              "expression": "deck_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "deck_card_arts_deck_id_decks_id_fk": {
+          "name": "deck_card_arts_deck_id_decks_id_fk",
+          "tableFrom": "deck_card_arts",
+          "tableTo": "decks",
+          "columnsFrom": ["deck_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "deck_card_arts_deck_id_card_name_pk": {
+          "name": "deck_card_arts_deck_id_card_name_pk",
+          "columns": ["deck_id", "card_name"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.deck_cards": {
+      "name": "deck_cards",
+      "schema": "",
+      "columns": {
+        "deck_id": {
+          "name": "deck_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "card_name": {
+          "name": "card_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "deck_cards_card_name_idx": {
+          "name": "deck_cards_card_name_idx",
+          "columns": [
+            {
+              "expression": "card_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "deck_cards_deck_id_decks_id_fk": {
+          "name": "deck_cards_deck_id_decks_id_fk",
+          "tableFrom": "deck_cards",
+          "tableTo": "decks",
+          "columnsFrom": ["deck_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "deck_cards_deck_id_slot_card_name_pk": {
+          "name": "deck_cards_deck_id_slot_card_name_pk",
+          "columns": ["deck_id", "slot", "card_name"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "deck_cards_slot_check": {
+          "name": "deck_cards_slot_check",
+          "value": "\"deck_cards\".\"slot\" in ('main', 'rune', 'battlefield', 'sideboard')"
+        },
+        "deck_cards_count_check": {
+          "name": "deck_cards_count_check",
+          "value": "\"deck_cards\".\"count\" between 1 and 12"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.decks": {
+      "name": "decks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legend": {
+          "name": "legend",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "champion": {
+          "name": "champion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'standard'"
+        },
+        "is_legal": {
+          "name": "is_legal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "decks_owner_id_idx": {
+          "name": "decks_owner_id_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.match_history": {
+      "name": "match_history",
+      "schema": "",
+      "columns": {
+        "match_id": {
+          "name": "match_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "room_id": {
+          "name": "room_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rematch_of": {
+          "name": "rematch_of",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_reason": {
+          "name": "end_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "winner_seat": {
+          "name": "winner_seat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_account_id": {
+          "name": "p1_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "p2_account_id": {
+          "name": "p2_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "winner_account_id": {
+          "name": "winner_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_deck_source": {
+          "name": "p1_deck_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_deck_id": {
+          "name": "p1_deck_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "p1_deck_name": {
+          "name": "p1_deck_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_legend": {
+          "name": "p1_legend",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_champion": {
+          "name": "p1_champion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p2_deck_source": {
+          "name": "p2_deck_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p2_deck_id": {
+          "name": "p2_deck_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "p2_deck_name": {
+          "name": "p2_deck_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p2_legend": {
+          "name": "p2_legend",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p2_champion": {
+          "name": "p2_champion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "match_history_p1_finished_idx": {
+          "name": "match_history_p1_finished_idx",
+          "columns": [
+            {
+              "expression": "p1_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "match_history_p2_finished_idx": {
+          "name": "match_history_p2_finished_idx",
+          "columns": [
+            {
+              "expression": "p2_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "match_history_finished_idx": {
+          "name": "match_history_finished_idx",
+          "columns": [
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "match_history_mode_finished_idx": {
+          "name": "match_history_mode_finished_idx",
+          "columns": [
+            {
+              "expression": "mode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "match_history_season_mode_idx": {
+          "name": "match_history_season_mode_idx",
+          "columns": [
+            {
+              "expression": "season",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "match_history_mode_check": {
+          "name": "match_history_mode_check",
+          "value": "\"match_history\".\"mode\" in ('casual', 'ranked')"
+        },
+        "match_history_season_check": {
+          "name": "match_history_season_check",
+          "value": "\"match_history\".\"season\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        },
+        "match_history_duration_check": {
+          "name": "match_history_duration_check",
+          "value": "\"match_history\".\"duration_ms\" >= 0"
+        },
+        "match_history_end_reason_check": {
+          "name": "match_history_end_reason_check",
+          "value": "\"match_history\".\"end_reason\" in ('concede', 'victory')"
+        },
+        "match_history_winner_seat_check": {
+          "name": "match_history_winner_seat_check",
+          "value": "\"match_history\".\"winner_seat\" in ('p1', 'p2')"
+        },
+        "match_history_accounts_check": {
+          "name": "match_history_accounts_check",
+          "value": "\"match_history\".\"p1_account_id\" is null or \"match_history\".\"p2_account_id\" is null or \"match_history\".\"p1_account_id\" <> \"match_history\".\"p2_account_id\""
+        },
+        "match_history_winner_account_check": {
+          "name": "match_history_winner_account_check",
+          "value": "(\"match_history\".\"winner_seat\" = 'p1' and \"match_history\".\"winner_account_id\" = \"match_history\".\"p1_account_id\") or (\"match_history\".\"winner_seat\" = 'p2' and \"match_history\".\"winner_account_id\" = \"match_history\".\"p2_account_id\")"
+        },
+        "match_history_p1_deck_source_check": {
+          "name": "match_history_p1_deck_source_check",
+          "value": "\"match_history\".\"p1_deck_source\" in ('starter', 'saved', 'custom')"
+        },
+        "match_history_p2_deck_source_check": {
+          "name": "match_history_p2_deck_source_check",
+          "value": "\"match_history\".\"p2_deck_source\" in ('starter', 'saved', 'custom')"
+        },
+        "match_history_p1_deck_name_check": {
+          "name": "match_history_p1_deck_name_check",
+          "value": "length(btrim(\"match_history\".\"p1_deck_name\")) > 0 and length(btrim(\"match_history\".\"p1_legend\")) > 0 and length(btrim(\"match_history\".\"p1_champion\")) > 0"
+        },
+        "match_history_p2_deck_name_check": {
+          "name": "match_history_p2_deck_name_check",
+          "value": "length(btrim(\"match_history\".\"p2_deck_name\")) > 0 and length(btrim(\"match_history\".\"p2_legend\")) > 0 and length(btrim(\"match_history\".\"p2_champion\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.online_matches": {
+      "name": "online_matches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "room_id": {
+          "name": "room_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rematch_of": {
+          "name": "rematch_of",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "config": {
+          "name": "config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deck_lists": {
+          "name": "deck_lists",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cosmetics": {
+          "name": "cosmetics",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "card_arts": {
+          "name": "card_arts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deck_meta": {
+          "name": "deck_meta",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "defs_hash": {
+          "name": "defs_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intents": {
+          "name": "intents",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "undone_intents": {
+          "name": "undone_intents",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'playing'"
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "final_hash": {
+          "name": "final_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "online_matches_room_created_idx": {
+          "name": "online_matches_room_created_idx",
+          "columns": [
+            {
+              "expression": "room_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "online_matches_room_id_online_rooms_id_fk": {
+          "name": "online_matches_room_id_online_rooms_id_fk",
+          "tableFrom": "online_matches",
+          "tableTo": "online_rooms",
+          "columnsFrom": ["room_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "online_matches_status_check": {
+          "name": "online_matches_status_check",
+          "value": "\"online_matches\".\"status\" in ('playing', 'finished')"
+        },
+        "online_matches_seq_check": {
+          "name": "online_matches_seq_check",
+          "value": "\"online_matches\".\"seq\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.online_rooms": {
+      "name": "online_rooms",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host_seat": {
+          "name": "host_seat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seats": {
+          "name": "seats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "practice": {
+          "name": "practice",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'casual'"
+        },
+        "current_match_id": {
+          "name": "current_match_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rematch_votes": {
+          "name": "rematch_votes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "online_rooms_expires_at_idx": {
+          "name": "online_rooms_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "online_rooms_code_unique": {
+          "name": "online_rooms_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["code"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "online_rooms_host_seat_check": {
+          "name": "online_rooms_host_seat_check",
+          "value": "\"online_rooms\".\"host_seat\" in ('p1', 'p2')"
+        },
+        "online_rooms_rematch_votes_check": {
+          "name": "online_rooms_rematch_votes_check",
+          "value": "jsonb_typeof(\"online_rooms\".\"rematch_votes\") = 'array'"
+        },
+        "online_rooms_mode_check": {
+          "name": "online_rooms_mode_check",
+          "value": "\"online_rooms\".\"mode\" in ('casual', 'ranked')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.profiles": {
+      "name": "profiles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "premium": {
+          "name": "premium",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "playmat_id": {
+          "name": "playmat_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'playmat-archive-gold'"
+        },
+        "cardback_id": {
+          "name": "cardback_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'cardback-archive-gold'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ranked_matches": {
+      "name": "ranked_matches",
+      "schema": "",
+      "columns": {
+        "match_id": {
+          "name": "match_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_p1": {
+          "name": "account_p1",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_p2": {
+          "name": "account_p2",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "winner_seat": {
+          "name": "winner_seat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "winner_account_id": {
+          "name": "winner_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_rating_before": {
+          "name": "p1_rating_before",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p1_rating_after": {
+          "name": "p1_rating_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p2_rating_before": {
+          "name": "p2_rating_before",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p2_rating_after": {
+          "name": "p2_rating_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ranked_matches_season_created_idx": {
+          "name": "ranked_matches_season_created_idx",
+          "columns": [
+            {
+              "expression": "season",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ranked_matches_account_p1_idx": {
+          "name": "ranked_matches_account_p1_idx",
+          "columns": [
+            {
+              "expression": "account_p1",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ranked_matches_account_p2_idx": {
+          "name": "ranked_matches_account_p2_idx",
+          "columns": [
+            {
+              "expression": "account_p2",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ranked_matches_season_check": {
+          "name": "ranked_matches_season_check",
+          "value": "\"ranked_matches\".\"season\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        },
+        "ranked_matches_winner_seat_check": {
+          "name": "ranked_matches_winner_seat_check",
+          "value": "\"ranked_matches\".\"winner_seat\" in ('p1', 'p2')"
+        },
+        "ranked_matches_reason_check": {
+          "name": "ranked_matches_reason_check",
+          "value": "\"ranked_matches\".\"reason\" in ('concede', 'victory')"
+        },
+        "ranked_matches_accounts_check": {
+          "name": "ranked_matches_accounts_check",
+          "value": "\"ranked_matches\".\"account_p1\" <> \"ranked_matches\".\"account_p2\""
+        },
+        "ranked_matches_winner_account_check": {
+          "name": "ranked_matches_winner_account_check",
+          "value": "(\"ranked_matches\".\"winner_seat\" = 'p1' and \"ranked_matches\".\"winner_account_id\" = \"ranked_matches\".\"account_p1\") or (\"ranked_matches\".\"winner_seat\" = 'p2' and \"ranked_matches\".\"winner_account_id\" = \"ranked_matches\".\"account_p2\")"
+        },
+        "ranked_matches_ratings_check": {
+          "name": "ranked_matches_ratings_check",
+          "value": "\"ranked_matches\".\"p1_rating_before\" between 100 and 1000000 and \"ranked_matches\".\"p1_rating_after\" between 100 and 1000000 and \"ranked_matches\".\"p2_rating_before\" between 100 and 1000000 and \"ranked_matches\".\"p2_rating_after\" between 100 and 1000000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ranked_profiles": {
+      "name": "ranked_profiles",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1200
+        },
+        "peak_rating": {
+          "name": "peak_rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1200
+        },
+        "games": {
+          "name": "games",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "wins": {
+          "name": "wins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "losses": {
+          "name": "losses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ranked_profiles_season_rating_idx": {
+          "name": "ranked_profiles_season_rating_idx",
+          "columns": [
+            {
+              "expression": "season",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rating",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "ranked_profiles_account_id_season_pk": {
+          "name": "ranked_profiles_account_id_season_pk",
+          "columns": ["account_id", "season"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ranked_profiles_season_check": {
+          "name": "ranked_profiles_season_check",
+          "value": "\"ranked_profiles\".\"season\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        },
+        "ranked_profiles_rating_check": {
+          "name": "ranked_profiles_rating_check",
+          "value": "\"ranked_profiles\".\"rating\" between 100 and 1000000 and \"ranked_profiles\".\"peak_rating\" between 100 and 1000000"
+        },
+        "ranked_profiles_peak_check": {
+          "name": "ranked_profiles_peak_check",
+          "value": "\"ranked_profiles\".\"peak_rating\" >= \"ranked_profiles\".\"rating\""
+        },
+        "ranked_profiles_counts_check": {
+          "name": "ranked_profiles_counts_check",
+          "value": "\"ranked_profiles\".\"games\" >= 0 and \"ranked_profiles\".\"wins\" >= 0 and \"ranked_profiles\".\"losses\" >= 0 and \"ranked_profiles\".\"games\" = \"ranked_profiles\".\"wins\" + \"ranked_profiles\".\"losses\""
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
