@@ -80,8 +80,6 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
-
 async function seedDeck(sql: postgres.Sql): Promise<void> {
   await sql`delete from decks where id = ${SAVED_DECK_ID}`;
   await sql`
@@ -814,8 +812,7 @@ test("desktop/landscape: Annie rune decision fits the viewport with header fixed
         await expectBoardTargetsClickable(pageA, `${viewport.name} ${theme}`);
         if (
           (viewport.name === "1600x800" && (theme === "dark" || theme === "light")) ||
-          (viewport.name === "1024x600" && theme === "dark") ||
-          (viewport.name === "844x390" && (theme === "dark" || theme === "light"))
+          (viewport.name === "844x390" && theme === "dark")
         ) {
           await testInfo.attach(`runes-${viewport.name}-${theme}`, {
             body: await pageA.screenshot(),
