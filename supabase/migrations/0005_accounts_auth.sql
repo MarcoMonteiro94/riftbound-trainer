@@ -25,15 +25,18 @@ BEGIN
 			SELECT (NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
 		$uid$;
 	END IF;
-	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+	BEGIN
 		CREATE ROLE anon NOLOGIN NOINHERIT;
-	END IF;
-	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+	END;
+	BEGIN
 		CREATE ROLE authenticated NOLOGIN NOINHERIT;
-	END IF;
-	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+	END;
+	BEGIN
 		CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
-	END IF;
+	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+	END;
 END
 $do$;
 --> statement-breakpoint
