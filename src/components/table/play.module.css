@@ -91,7 +91,10 @@
 .destination {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  /* #1078: destinations stay above every battlefield layer during a play, move or hide:
+     units (stacked or fanned), art, Facedown, the header and the Might badge. Outside
+     those modes the button is not mounted, so cards go back to inspect/tap as before. */
+  z-index: 9;
   width: 100%;
   min-height: var(--touch-min);
   border: 2px solid var(--color-primary);
@@ -99,6 +102,56 @@
   background: color-mix(in srgb, var(--color-primary) 12%, transparent);
   cursor: pointer;
   color: var(--color-primary);
+}
+/* #1078: the Play here target is a compact button always on top of the battlefield,
+   clear of stacked units, Facedown and the Facedown column; the tinted zone stays a
+   purely visual frame, so cards outside the button still take their own tap (#771). */
+.playDestination {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  border: 2px solid var(--color-primary);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  pointer-events: none;
+}
+.playHere {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.playHere span {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .playHere:hover {
+    border-color: var(--color-primary-hover);
+    color: var(--color-primary-hover);
+  }
+}
+.playHere:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.playHere:active {
+  background: var(--color-tint-pressed);
 }
 .destination span {
   position: absolute;
@@ -591,10 +644,6 @@
 /* #643: on a portrait phone a battlefield's "Play here"/"Hide here" sits over its art,
    in the middle, never over the units fanned at its top or bottom edge. */
 @media (max-width: 899.98px) and (min-height: 501px) {
-  /* #780: the units' row (z 5) fills a small tile, so a move destination sits above it. */
-  [data-area="battlefield"] > .destination[data-move] {
-    z-index: 7;
-  }
   [data-area="battlefield"] > .destination span {
     inset: 0;
     width: fit-content;

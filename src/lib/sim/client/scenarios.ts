@@ -26,6 +26,11 @@ import {
   withSpells,
 } from "./fixtures/decks";
 import { BASE_CROWD_CONFIG, BASE_CROWD_DEFS } from "./fixtures/base-crowd";
+import {
+  CROWDED_FIELD_CONFIG,
+  CROWDED_FIELD_DEFS,
+  CROWDED_FIELD_INTENTS,
+} from "./fixtures/crowded-field";
 import { BASE_UNITS_CONFIG, BASE_UNITS_DEFS } from "./fixtures/base-units";
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
@@ -593,6 +598,7 @@ export const SCENARIO_IDS = [
   "annie-ready-runes-late",
   "base-crowd-755",
   "base-units-761",
+  "crowded-field-1078",
   "irelia-discount",
   "large-hand",
   "hidden-card",
@@ -1275,6 +1281,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "activateRune", seat: "p1", runeId: "c134", ability: "exhaust" },
       { type: "playCard", seat: "p1", cardId: "c71", payWith: [] },
     ],
+  },
+  "crowded-field-1078": {
+    description:
+      "Turn 11 (#1078): p1 controls a crowded Bandle Scouts' Academy (Recruit x4, other units, a Facedown) and holds a [Hidden] Sneaky Deckhand to play there.",
+    config: CROWDED_FIELD_CONFIG,
+    defs: CROWDED_FIELD_DEFS,
+    viewer: "p1",
+    intents: CROWDED_FIELD_INTENTS,
   },
   "base-units-761": {
     description:
