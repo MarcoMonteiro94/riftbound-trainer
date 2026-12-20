@@ -21,18 +21,21 @@ const ART_CARD_NAMES = [
   "Firestorm",
 ] as const;
 
-/** `/login`: full-bleed sign-in screen (or the signed-in account panel). */
+/** `/login`: full-bleed sign-in screen (or a logged-in visitor goes to its next path). */
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{
     next?: string | string[] | undefined;
     authError?: string | string[] | undefined;
+    mode?: string | string[] | undefined;
   }>;
 }) {
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
   const nextPath = safeLoginNext(rawNext, "/");
+  const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+  const initialMode = rawMode === "create" ? "create" : "signin";
   const viewer = await getViewer();
   if (viewer) {
     redirect(nextPath);
@@ -56,6 +59,7 @@ export default async function LoginPage({
       starterDeckCount={STARTER_DECKS.length}
       nextPath={nextPath}
       googleStatus={googleStatus}
+      initialMode={initialMode}
       initialError={initialError}
       signInAction={signInAction}
       signUpAction={signUpAction}
