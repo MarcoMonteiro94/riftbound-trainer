@@ -315,3 +315,60 @@ Decisões conservadoras desta entrega:
   mensagens/stateSync; `tests/e2e/online/practice-undo.spec.ts` cobre dois
   contextos desktop/mobile + espectador, reconnect, sala normal sem Undo,
   frames sem leak e ausência de scroll/quebra.
+
+## Respond dialog online (#992, Opção A de #989)
+
+Exceção deliberada ao "no modal in the way" para a janela de resposta: o
+jogador com Priority sobre a ação do oponente e com uma resposta legal/jogável
+vê um modal central (scrim; 620px em desktop/paisagem, 374px no celular) com a
+carta/ação do oponente, as respostas legais (mini-arte, nome, timing, custo,
+resumo e chip "Payable"), o primário dourado "Respond with …" e um Pass neutro
+por extenso ("Pass — let … resolve" + hint). O antigo Resolve/Pass do painel
+vira um "Respond…" neutro que só reabre o modal; o único jeito de passar é
+dentro dele.
+
+- **Derivação pura**: `src/lib/sim/client/online/response-window.ts`
+  (`deriveResponseWindow`, `responseWindowKey` e helpers de rótulo) lê só a view
+  projetada do próprio assento e os `legalIntents` dele. Devolve null fora de
+  `playing`, com `pendingDecision`, Chain vazia, sem Priority, com o topo sendo
+  ação do próprio assento, ou quando não há `playCard`/`hide`/`activateAbility`
+  legal (só `passPriority`/`concede` etc.). Nunca recalcula custo/regra: agrupa
+  os intents legais por carta/habilidade e despacha o intent canônico do engine.
+  `responseWindowKey` = assento + item do topo + Priority + conjunto de respostas.
+- **Superfície**: `src/app/online/slots/response-modal.tsx` +
+  `response-modal.module.css`. `OnlineResponseProvider` envolve a mesa em
+  `OnlineTable` (só no modo online; espectador nunca monta), fornece contexto ao
+  `ChainAction` e ao `PriorityNotice`, renderiza o diálogo num portal para
+  `document.body` com a mesa `inert`/`aria-hidden` e, ao minimizar, o slot do
+  pill no fluxo (logo abaixo do header, não overlay). Foco inicial na resposta
+  selecionada (nunca no Pass), focus trap, `aria-modal`, Escape minimiza (nunca
+  passa), scrim não fecha. Reconnect mantém o diálogo com faixa `role="status"`
+  e ações desabilitadas/timer "Paused"; sem `actionDeadlineAt` mostra "No timer";
+  a expiração é sempre do servidor. Undo/Redo da sala Practice fecha/reabre
+  pela própria derivação (chave que some limpa o minimizado; Ctrl+Z global segue
+  ativo com o modal aberto); rematch/finished fecha; decisão pendente espera o
+  DecisionHost existente depois de "Respond with …".
+- **Anti-fadiga**: a chave minimizada vive em memória de sessão por controller
+  (`WeakMap`, sem storage): re-render/resync/reconnect mantêm o modal
+  minimizado para a mesma janela; nova ação do oponente (novo item/chave) abre
+  de novo; janela que some limpa a chave; nunca autopassa.
+- **Zoom nas cartas**: clicar/tocar na carta do oponente e em cada resposta legal
+  (botão de ampliar com a mini-arte, `aria-label="Zoom <carta>"`, ou Enter/Space)
+  abre o mesmo diálogo grande de `CardPreview` (#241/#981) com arte + nome/tipo +
+  `rulesText`; fechar (Esc, ✕ ou fora) volta ao Respond dialog com a mesma
+  seleção e não despacha ação. O backdrop do card preview fica acima da camada
+  do respond (`z-index 90 > 80`) e o handler do respond ignora Esc/Tab enquanto o
+  zoom está aberto.
+- **Coexistência com Spotlight (#988) e PriorityNotice**: o Spotlight segue como
+  estado ambiente atrás do scrim; o Respond dialog é a superfície da janela de
+  resposta. Com o modal aberto a live region do PriorityNotice fica
+  `aria-live="off"` (sem anúncio duplicado); durante a janela a dica vira
+  "Respond to <ação> or Pass." e o CTA antigo não é o "Resolve". Cues/som não são
+  duplicados: o modal não depende de som para ser notado.
+- **Testes**: `tests/unit/client/online-response-window.test.ts` (derivação pura
+  e chaves), `tests/unit/app/online-response-modal.test.tsx` (foco/teclado,
+  Esc/minimizar/pill, Respond/Pass, zoom, reconnect, timer, PriorityNotice) e
+  `tests/e2e/online/response-modal-992.spec.ts` (jogo real desktop 1440x900,
+  celular 390x844 e paisagem 844x390: modal, Respond com Flash, Pass, zoom,
+  minimizar/Escape, spectador sem modal, reconnect, Undo/Redo, sem scroll e
+  alvos ≥44px).

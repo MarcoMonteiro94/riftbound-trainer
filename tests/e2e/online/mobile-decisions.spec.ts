@@ -322,8 +322,12 @@ for (const viewport of [
     await pageA.getByRole("button", { name: "Move here: Void Gate" }).first().tap();
     await expect(pageA.getByTestId("chain-action")).toHaveText("Resolve");
     await pageA.getByTestId("chain-action").tap();
-    await expect(pageB.getByTestId("chain-action")).toHaveText("Resolve");
-    await pageB.getByTestId("chain-action").click();
+    // #992: p2 has a legal response to p1's move trigger, so the Respond dialog
+    // opens; passing inside the dialog is the only way to let it resolve.
+    await expect(pageB.getByTestId("response-dialog")).toBeVisible();
+    await expect(pageB.getByTestId("chain-action")).toHaveText("Respond…");
+    await pageB.getByTestId("response-pass").click();
+    await expect(pageB.getByTestId("response-dialog")).toHaveCount(0);
 
     // The discard decision opens on p1.
     await expect(decisionA).toContainText("Traveling Merchant: discard 1 card");

@@ -46,6 +46,7 @@ import {
   showdownBattlefieldName,
   type SpotlightState,
 } from "@/lib/sim/client/online/focus-cues";
+import { responseSubject } from "@/lib/sim/client/online/response-window";
 import { FocusHero, SpotlightChip } from "@/components/focus/Spotlight";
 import { FocusSpotlightProvider } from "@/components/focus/focus-context";
 import { usePhoneLayout } from "@/components/focus/use-phone-layout";
@@ -55,6 +56,7 @@ import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider, usePick } from "@/components/table/pick-interaction";
 import { objectBounds, seatToAct, targetSides, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
+import { useResponseWindow } from "@/components/table/response-window-context";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import {
   decisionFromChain,
@@ -293,13 +295,23 @@ export function MatchTable({
   const log = useLog();
   const rematch = useRematch();
   const phoneChrome = usePhoneLayout();
-  const spotlight = deriveSpotlight({
+  const response = useResponseWindow();
+  const baseSpotlight = deriveSpotlight({
     seat,
     view,
     legalIntents,
     opponentName: opponentLabel,
     battlefieldName: showdownBattlefieldName(view, defs),
   });
+  const responseWindow = response?.window ?? null;
+  const spotlight =
+    baseSpotlight !== null && responseWindow !== null
+      ? {
+          ...baseSpotlight,
+          hint: `Respond to ${responseSubject(responseWindow.top)} or Pass.`,
+          announcement: `${baseSpotlight.title}. ${baseSpotlight.detail} Respond to ${responseSubject(responseWindow.top)} or Pass.`,
+        }
+      : baseSpotlight;
   const cues = useFocusCueEngine({
     seat,
     view,
@@ -1078,6 +1090,7 @@ function MatchHeader({
 }) {
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const opponentLabel = useOpponentName();
+  const response = useResponseWindow();
   const newlyScored = (who: Seat) => scoreFeedback?.seat === who;
   return (
     <header
@@ -1128,7 +1141,13 @@ function MatchHeader({
         </Link>
       )}
       <h1 className={styles.title}>{online?.title ?? "Practice"}</h1>
-      <p className={styles.status} aria-live="polite" aria-atomic="true" data-testid="focus-status">
+      <p
+        className={styles.status}
+        aria-live={response?.open === true ? "off" : "polite"}
+        aria-atomic="true"
+        data-testid="focus-status"
+        data-response={response?.window != null ? "true" : undefined}
+      >
         {spotlight !== null
           ? `${spotlight.announcement}${spotlight.yours ? ` ${spotlight.sub}.` : ""}`
           : status}

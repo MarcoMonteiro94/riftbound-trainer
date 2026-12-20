@@ -23,6 +23,7 @@ import { PlayerNamesProvider } from "@/components/table/player-names";
 import { MatchTable } from "@/app/practice/match-table";
 import { OnlineRoomPanel } from "./online-room-panel";
 import { useOnlineSeatPlates } from "./slots/online-plates";
+import { OnlineResponseProvider } from "./slots/response-modal";
 import { onlineTableSlotsFor, roomPanelSlotsFor } from "./slots/online-room-slots";
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
@@ -64,39 +65,48 @@ function OnlineMatch({
       : `${window.location.origin}/online/room/${room.code}`;
   const sourceLabel = `Room ${room.code}${room.seed !== undefined ? ` · Seed ${room.seed}` : ""}`;
   const slotContext = { room, seat, connection };
+  const pendingIntent = onlineConnection.pendingIntentId !== null;
   return (
     <PlayerNamesProvider plates={plates}>
-      <MatchTable
-        sourceLabel={sourceLabel}
-        sourceKind="deck"
-        undoEnabled={room.practice === true}
-        online={{
-          title: "Online",
-          roomCode: room.code,
-          inviteUrl,
-          opponentName,
-          opponentSeat,
-          connection,
-          pendingIntent: onlineConnection.pendingIntentId !== null,
-          rematch,
-          onRematch: () => controller.requestRematch(),
-          onLeaveRoom,
-          lobbyPanel: (
-            <OnlineRoomPanel
-              room={room}
-              seat={seat}
-              opponentName={opponentName}
-              inviteUrl={inviteUrl}
-              presence={presence}
-              rematch={rematch}
-              slots={roomPanelSlotsFor(slotContext)}
-              onRematch={() => controller.requestRematch()}
-              onLeaveRoom={onLeaveRoom}
-            />
-          ),
-          slots: onlineTableSlotsFor(slotContext),
-        }}
-      />
+      <OnlineResponseProvider
+        seat={seat}
+        opponentName={opponentName}
+        connection={connection}
+        clocks={clocks}
+        pendingIntent={pendingIntent}
+      >
+        <MatchTable
+          sourceLabel={sourceLabel}
+          sourceKind="deck"
+          undoEnabled={room.practice === true}
+          online={{
+            title: "Online",
+            roomCode: room.code,
+            inviteUrl,
+            opponentName,
+            opponentSeat,
+            connection,
+            pendingIntent,
+            rematch,
+            onRematch: () => controller.requestRematch(),
+            onLeaveRoom,
+            lobbyPanel: (
+              <OnlineRoomPanel
+                room={room}
+                seat={seat}
+                opponentName={opponentName}
+                inviteUrl={inviteUrl}
+                presence={presence}
+                rematch={rematch}
+                slots={roomPanelSlotsFor(slotContext)}
+                onRematch={() => controller.requestRematch()}
+                onLeaveRoom={onLeaveRoom}
+              />
+            ),
+            slots: onlineTableSlotsFor(slotContext),
+          }}
+        />
+      </OnlineResponseProvider>
     </PlayerNamesProvider>
   );
 }

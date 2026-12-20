@@ -703,6 +703,20 @@
   background: color-mix(in srgb, var(--color-domain-mind) 66%, var(--color-bg-deep));
 }
 
+/* #992: the old Resolve/Pass button becomes a neutral "Respond…" while the
+   response window exists; it only reopens the Respond dialog. */
+.action[data-place="chain"][data-respond="true"] {
+  min-height: var(--touch-min);
+  border-color: var(--color-primary-line);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.action[data-place="chain"][data-respond="true"]:enabled:active {
+  background: var(--color-tint-pressed);
+}
+
 .action[data-place="chain"]:disabled,
 .action[data-place="showdown"]:disabled {
   border-color: var(--color-border);
@@ -718,6 +732,11 @@
 @media (hover: hover) {
   .action[data-place="chain"]:enabled:hover {
     background: color-mix(in srgb, var(--color-domain-mind) 88%, var(--color-bg-deep));
+  }
+
+  .action[data-place="chain"][data-respond="true"]:enabled:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
   }
 }
 
