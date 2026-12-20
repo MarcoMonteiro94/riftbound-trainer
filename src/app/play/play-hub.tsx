@@ -34,6 +34,9 @@ import {
   readEquippedDeck,
   writeEquippedDeck,
 } from "./equipped-deck";
+import { OfflinePack } from "@/components/offline/OfflinePack";
+import { useIsOnline } from "@/components/offline/OfflineProvider";
+import { DeckSnapshotSync, useOfflineDeckSnapshot } from "@/components/offline/DeckSnapshotSync";
 import { localPlayDecks, type PlayDeckView } from "./play-decks";
 import { FIRST_MATCH_DONE_EVENT, hasCompletedFirstMatch, tutorialPracticeHref } from "./tutorial";
 import styles from "./play.module.css";
@@ -87,9 +90,17 @@ function subscribeTutorial(onChange: () => void): () => void {
 export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubProps) {
   // Local drafts live in this browser's storage, so they join after hydration.
   const localRecords = useLocalDecks();
+  const online = useIsOnline();
+  // Offline: fill decks missing from the cached HTML with the IndexedDB snapshot.
+  const snapshotDecks = useOfflineDeckSnapshot(!online);
+  const catalogDecks = useMemo(() => {
+    if (online || snapshotDecks === null) return serverDecks;
+    const known = new Set(serverDecks.map((deck) => deck.id));
+    return [...serverDecks, ...snapshotDecks.filter((deck) => !known.has(deck.id))];
+  }, [online, serverDecks, snapshotDecks]);
   const allDecks = useMemo(
-    () => [...serverDecks, ...(localRecords ? localPlayDecks(localRecords) : [])],
-    [serverDecks, localRecords],
+    () => [...catalogDecks, ...(localRecords ? localPlayDecks(localRecords) : [])],
+    [catalogDecks, localRecords],
   );
   // Drafts are listed under "Saved decks" but cannot be equipped or played.
   const decks = useMemo(() => allDecks.filter((deck) => deck.isLegal), [allDecks]);
@@ -158,8 +169,25 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
     writeEquippedDeck(id);
   };
 
+  const localPackCards = useMemo(() => {
+    const records = localRecords ?? [];
+    const names: string[] = [];
+    for (const id of [equipped?.id, opponent?.id]) {
+      const record = records.find((entry) => entry.id === id);
+      if (!record) continue;
+      const list = record.list;
+      names.push(list.legend, list.champion);
+      for (const entry of list.mainDeck) names.push(entry.name);
+      for (const entry of list.runes) names.push(entry.name);
+      for (const entry of list.sideboard ?? []) names.push(entry.name);
+      names.push(...list.battlefields);
+    }
+    return names.filter((name) => name !== "");
+  }, [localRecords, equipped?.id, opponent?.id]);
+
   return (
     <main className={styles.page} data-testid="play-hub">
+      <DeckSnapshotSync decks={serverDecks} />
       <header className={styles.head}>
         <div className={styles.headCopy}>
           <p className={styles.overline}>Play</p>
@@ -316,6 +344,15 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
               ))}
             </div>
           </div>
+        </div>
+        <div className={styles.offlinePackSlot}>
+          <OfflinePack
+            p1={equipped?.id ?? equippedId}
+            p2={opponent?.id ?? opponentId}
+            p1Label={equipped?.name}
+            p2Label={opponent?.name}
+            extraCardNames={localPackCards}
+          />
         </div>
       </section>
 

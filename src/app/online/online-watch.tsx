@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import { useIsOnline } from "@/components/offline/OfflineProvider";
 import type { RoomView } from "@/lib/sim/online";
 import {
   connectOnline,
@@ -112,6 +113,7 @@ export interface OnlineWatchProps {
 /** Rota de espectador: abre `hello action:"spectate"` e acompanha a sala. */
 export function OnlineWatch({ code }: OnlineWatchProps) {
   const validCode = ONLINE_ROOM_CODE.test(code);
+  const online = useIsOnline();
   const [room, setRoom] = useState<RoomView | null>(null);
   const [controller, setController] = useState<SpectatorMatchController | null>(null);
   const [connection, setConnection] = useState<ConnectionStatus>("connecting");
@@ -121,7 +123,7 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
   const disposedRef = useRef(false);
 
   useEffect(() => {
-    if (!validCode) return;
+    if (!validCode || !online) return;
     disposedRef.current = false;
     const ensureController = (
       snapshot: Parameters<typeof createSpectatorMatchController>[0]["initial"],
@@ -200,7 +202,21 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode]);
+  }, [code, validCode, online]);
+
+  if (!online && room === null) {
+    return (
+      <main className={styles.message} data-testid="online-watch-offline">
+        <h1 className={styles.heading}>You&apos;re offline</h1>
+        <p className={styles.status} role="status">
+          Watching a room needs a connection. Practice vs the bot still works offline from Play.
+        </p>
+        <Link href="/online" className={styles.backLink}>
+          Back to online
+        </Link>
+      </main>
+    );
+  }
 
   if (!validCode) {
     return (
@@ -221,7 +237,7 @@ export function OnlineWatch({ code }: OnlineWatchProps) {
       code={code}
       room={room}
       controller={controller}
-      connection={connection}
+      connection={online ? connection : "closed"}
       error={error}
     />
   );

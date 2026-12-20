@@ -11,6 +11,7 @@ import {
   catalogFiltersToParams,
   activeFilterCount,
   hasActiveFilters,
+  libraryPage,
   MAX_COST_FILTER,
   parseCatalogFilters,
   setLabel,
@@ -19,6 +20,7 @@ import {
   type CatalogFilters,
   type CatalogIndex,
 } from "@/lib/sim/cards";
+import { readCatalogSnapshot } from "@/lib/offline/store";
 import { CARD_TYPES, DOMAINS, type CardType, type Domain } from "@/lib/sim/engine";
 import { AddToDeck } from "./add-to-deck";
 import { LIBRARY_URL_KEY } from "./library-url";
@@ -64,9 +66,17 @@ async function fetchCardPage(
   const params = catalogFiltersToParams(filters);
   params.set("offset", String(offset));
   params.set("limit", String(limit));
-  const response = await fetch(`/api/cards?${params.toString()}`, { signal });
-  if (!response.ok) throw new Error("Couldn't load cards.");
-  return (await response.json()) as { total: number; entries: LibraryEntry[] };
+  try {
+    const response = await fetch(`/api/cards?${params.toString()}`, { signal });
+    if (!response.ok) throw new Error("Couldn't load cards.");
+    return (await response.json()) as { total: number; entries: LibraryEntry[] };
+  } catch (cause) {
+    if (signal.aborted) throw cause;
+    const snapshot = await readCatalogSnapshot().catch(() => null);
+    if (snapshot === null) throw cause;
+    const page = libraryPage(snapshot.cards, parseCatalogFilters(params), offset, limit);
+    return { total: page.total, entries: page.entries };
+  }
 }
 
 export interface CatalogBrowserProps {

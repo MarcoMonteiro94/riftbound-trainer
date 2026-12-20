@@ -87,6 +87,7 @@ import {
 } from "@/lib/sim/client/onboarding-store";
 import { OnboardingTip } from "@/components/table/help/OnboardingTip";
 import { BoardTextSizeControl } from "@/components/table/BoardTextSizeControl";
+import { OfflineStatusBanner } from "@/components/offline/OfflineStatus";
 import { HelpDrawer } from "@/components/table/help/HelpDrawer";
 import { HelpOverlay } from "@/components/table/help/HelpOverlay";
 import {
@@ -552,6 +553,9 @@ export function MatchTable({
                   soundTop={soundTop}
                   soundMenu={soundMenu}
                 />
+                {online === undefined ? (
+                  <OfflineStatusBanner compact testId="practice-offline-banner" />
+                ) : null}
                 {online !== undefined && online.connection !== "connected" ? (
                   <div
                     className={styles.onlineBanner}

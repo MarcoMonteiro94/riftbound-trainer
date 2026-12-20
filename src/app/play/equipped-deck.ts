@@ -4,6 +4,7 @@
  */
 
 import type { BotLevel } from "@/lib/sim/ai";
+import { rememberPreference } from "@/lib/offline/store";
 import type { Seat } from "@/lib/sim/engine";
 import { practiceHref } from "@/app/practice/practice-params";
 import type { PracticeOpponent } from "@/app/practice/practice-params";
@@ -50,6 +51,7 @@ export function writeEquippedDeck(id: string, store: Storage | null = storage())
   } catch {
     // The hub still works for this visit; only the memory across visits is lost.
   }
+  rememberPreference(EQUIPPED_DECK_STORAGE_KEY, id);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(EQUIPPED_DECK_CHANGE_EVENT));
   }

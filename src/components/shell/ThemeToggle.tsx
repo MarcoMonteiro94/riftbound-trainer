@@ -3,7 +3,7 @@
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import styles from "./SiteShell.module.css";
-import { normalizeTheme, THEME_CHANGE_EVENT, THEME_STORAGE_KEY, type Theme } from "./theme";
+import { normalizeTheme, THEME_CHANGE_EVENT, writeTheme, type Theme } from "./theme";
 
 function readTheme(): Theme {
   return normalizeTheme(document.documentElement.getAttribute("data-theme"));
@@ -22,11 +22,7 @@ export function ThemeToggle() {
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // Storage can be unavailable (private mode); the theme still switches for this page.
-    }
+    writeTheme(next);
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   };
 

@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo, Barlow, JetBrains_Mono } from "next/font/google";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { MusicProvider } from "@/components/audio/MusicProvider";
+import { OfflineProvider } from "@/components/offline/OfflineProvider";
 import { SiteShell } from "@/components/shell/SiteShell";
 import { THEME_INIT_SCRIPT } from "@/components/shell/theme";
-import { resolveSiteOrigin } from "./site-metadata";
+import { PWA_THEME_COLORS, resolveSiteOrigin } from "./site-metadata";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -40,7 +41,16 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "Riftbound Trainer",
     description: DESCRIPTION,
     applicationName: "Riftbound Trainer",
-    icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }] },
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      title: "Riftbound Trainer",
+      statusBarStyle: "black-translucent",
+    },
+    icons: {
+      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
     openGraph: {
       title: "Riftbound Trainer",
       description: DESCRIPTION,
@@ -55,6 +65,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: PWA_THEME_COLORS.dark },
+    { media: "(prefers-color-scheme: light)", color: PWA_THEME_COLORS.light },
+  ],
+};
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -66,9 +86,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        <MusicProvider>
-          <SiteShell>{children}</SiteShell>
-        </MusicProvider>
+        <OfflineProvider>
+          <MusicProvider>
+            <SiteShell>{children}</SiteShell>
+          </MusicProvider>
+        </OfflineProvider>
       </body>
     </html>
   );

@@ -25,6 +25,7 @@ import {
 } from "./nav";
 import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
 import { MUSIC_ENABLED } from "@/components/audio/music-store";
+import { OfflineStatusBanner } from "@/components/offline/OfflineStatus";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./SiteShell.module.css";
 
@@ -272,6 +273,7 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
       </div>
       <div className={styles.main}>
         <TopBar pathname={pathname} />
+        <OfflineStatusBanner />
         <div id="main-content" className={styles.content} tabIndex={-1}>
           {children}
         </div>

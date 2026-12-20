@@ -89,6 +89,8 @@ interface Pending {
   readonly retries?: number;
   /** A mensagem enviada ao worker, para reenviar. */
   readonly message?: BotWorkerRequest;
+  /** O pedido original, para o fallback síncrono se o worker não puder carregar (#997). */
+  readonly input?: BotInput;
 }
 
 const MAX_LOAD_RETRIES = 3;
@@ -165,7 +167,10 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
         );
         return;
       }
-      settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      // O worker não carregou (ex.: offline sem o chunk dinâmico): responde localmente
+      // com o heurístico em vez de deixar o turno do bot sem jogada (#997).
+      if (current?.input) settle((p) => p.resolve(heuristicFallback(p.input!)));
+      else settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
     };
     if (options.defs)
       created.postMessage({
@@ -222,7 +227,7 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
           level,
           input: toWireInput(input, !options.defs),
         };
-        pending = { id, resolve, reject, message };
+        pending = { id, resolve, reject, message, input };
         target.postMessage(message);
         timer = setTimeout(() => {
           if (pending?.id !== id) return;

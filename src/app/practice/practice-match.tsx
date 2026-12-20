@@ -9,6 +9,7 @@ import { DEFAULT_PRACTICE_DECKS, readActiveMatch, type SavedPracticeDeck } from 
 import { isLocalDeckId, useLocalDecks } from "@/app/decks/local-deck";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
+import { navigateTo, replaceTo } from "@/lib/offline/navigation";
 import { PracticeSkeleton } from "@/components/states/Skeletons";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { practiceMatchKey } from "./practice-persistence";
@@ -123,7 +124,7 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
   const setup = withStoredLevel(params, storedLevel);
   const selectLevel = (level: BotLevel) => {
     storeBotLevel(level);
-    router.push(practiceSetupHref({ ...setup, level }));
+    navigateTo(router, practiceSetupHref({ ...setup, level }));
   };
   // One match per setup: a new seed or scenario remounts the table with a new
   // controller; anything else (a hash change, a re-render, a new level) keeps the match.
@@ -164,7 +165,8 @@ function PracticeTable({
       savedDecks={savedDecks}
       savedDecksUnavailable={savedDecksUnavailable}
       onNewGame={() =>
-        router.push(
+        navigateTo(
+          router,
           practiceHref(
             randomSeed(),
             decks,
@@ -179,7 +181,8 @@ function PracticeTable({
         setup.kind === "seed"
           ? (next) => {
               if (next.p1 !== decks.p1) writeEquippedDeck(next.p1);
-              router.push(
+              navigateTo(
+                router,
                 practiceHref(
                   setup.seed,
                   next,
@@ -192,7 +195,7 @@ function PracticeTable({
             }
           : undefined
       }
-      onVsChange={(vs) => router.push(practiceSetupHref({ ...setup, vs }))}
+      onVsChange={(vs) => navigateTo(router, practiceSetupHref({ ...setup, vs }))}
       onLevelChange={onLevelChange}
       prefs={prefs}
       onPrefsChange={onPrefsChange}
@@ -210,14 +213,14 @@ function PickSeed({ query }: { query: string }) {
     // A bare `/practice` reopens the match in progress (#600); any query asks for a new one.
     const active = query === "" ? readActiveMatch() : null;
     if (active) {
-      router.replace(active.href);
+      replaceTo(router, active.href);
       return;
     }
     const params = new URLSearchParams({ seed: String(randomSeed()) });
     for (const [key, value] of new URLSearchParams(query)) {
       if (key !== "seed" && key !== NEW_MATCH_PARAM) params.append(key, value);
     }
-    router.replace(`/practice?${params}`);
+    replaceTo(router, `/practice?${params}`);
   }, [query, router]);
   return <PracticeSkeleton />;
 }

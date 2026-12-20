@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
+import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
 import {
   PROTOCOL_VERSION,
@@ -44,6 +45,7 @@ export interface OnlineRoomProps {
 
 export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
   const router = useRouter();
+  const online = useIsOnline();
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [room, setRoom] = useState<RoomView | null>(null);
   const [seat, setSeat] = useState<Seat | null>(null);
@@ -59,7 +61,7 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
   const validCode = ONLINE_ROOM_CODE.test(code);
 
   useEffect(() => {
-    if (!validCode) return;
+    if (!validCode || !online) return;
     disposedRef.current = false;
     const saved = readOnlineSession(code);
     tokenRef.current = saved?.token ?? null;
@@ -190,7 +192,7 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode, router]);
+  }, [code, validCode, router, online]);
 
   const sendReady = (ready: boolean) => {
     if (ready && deckError !== null) return;
@@ -222,6 +224,20 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
     router.push("/online");
   };
 
+  if (!online && room === null && error === null) {
+    return (
+      <main className={styles.message} data-testid="online-room-offline">
+        <h1 className={styles.heading}>You&apos;re offline</h1>
+        <p className={styles.status} role="status">
+          Online rooms need a connection. Practice vs the bot still works offline from Play.
+        </p>
+        <Link href="/online" className={styles.backLink}>
+          Back to online
+        </Link>
+      </main>
+    );
+  }
+
   if (!validCode) {
     return (
       <main className={styles.message}>
@@ -236,13 +252,15 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
     );
   }
 
+  const shownStatus: ConnectionStatus = online ? status : "closed";
+
   if (room !== null && seat !== null && controller !== null) {
     return (
       <OnlineTable
         controller={controller}
         seat={seat}
         room={room}
-        connection={status}
+        connection={shownStatus}
         onLeaveRoom={leaveRoom}
       />
     );
@@ -253,12 +271,12 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
       <OnlineLobby
         room={room}
         seat={seat}
-        connection={status}
+        connection={shownStatus}
         decks={decks}
         selectedDeck={selectedDeck ?? defaultDeckOptionKey(seat)}
         deckError={deckError}
         error={error}
-        slots={lobbySlotsFor({ room, seat, connection: status })}
+        slots={lobbySlotsFor({ room, seat, connection: shownStatus })}
         onSelectDeck={selectDeck}
         onReady={sendReady}
         onLeaveRoom={leaveRoom}

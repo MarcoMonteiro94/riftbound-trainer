@@ -1,3 +1,5 @@
+import { rememberPreference } from "@/lib/offline/store";
+
 export const MUSIC_STORAGE_ENABLED = "riftbound.music.enabled";
 export const MUSIC_STORAGE_VOLUME = "riftbound.music.volume";
 export const MUSIC_CHANGE_EVENT = "riftbound-music-change";
@@ -48,11 +50,13 @@ function notify(): void {
 }
 
 export function writeMusicEnabled(enabled: boolean): void {
+  const value = enabled ? "true" : "false";
   try {
-    window.localStorage.setItem(MUSIC_STORAGE_ENABLED, enabled ? "true" : "false");
+    window.localStorage.setItem(MUSIC_STORAGE_ENABLED, value);
   } catch {
     // Storage can be unavailable (private mode); the choice still holds for this page.
   }
+  rememberPreference(MUSIC_STORAGE_ENABLED, value);
   notify();
 }
 
@@ -63,6 +67,7 @@ export function writeMusicVolume(volume: number): void {
   } catch {
     // Storage can be unavailable (private mode); the choice still holds for this page.
   }
+  rememberPreference(MUSIC_STORAGE_VOLUME, String(next));
   notify();
 }
 

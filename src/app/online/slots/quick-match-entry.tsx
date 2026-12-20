@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { connectQuickMatch, type QuickMatchClient } from "@/lib/sim/client/online/extensions/queue";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { deckChoiceOf, deckOptionKey, type OnlineDeckOption } from "../online-decks";
 import { onlineWsUrl, readOnlineName, writeOnlineSession } from "../online-session";
 import styles from "../online.module.css";
@@ -24,6 +25,7 @@ export interface QuickMatchEntryProps {
 
 export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
   const router = useRouter();
+  const online = useIsOnline();
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [selectedDeck, setSelectedDeck] = useState(DEFAULT_DECK_KEY);
@@ -46,6 +48,10 @@ export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
   }, []);
 
   const start = () => {
+    if (!online) {
+      setError("You're offline. Quick match needs a connection.");
+      return;
+    }
     dispose();
     setError(null);
     setPhase("waiting");
@@ -131,7 +137,7 @@ export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
             className={`${styles.input} ${styles.select}`}
             data-testid="quick-match-deck"
             value={selectedOption === undefined ? "" : deckOptionKey(selectedOption)}
-            disabled={waiting}
+            disabled={waiting || !online}
             onChange={(event) => setSelectedDeck(event.target.value)}
           >
             {decks.map((option) => (
@@ -163,6 +169,8 @@ export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
             type="button"
             className={styles.secondary}
             data-testid="quick-match"
+            disabled={!online}
+            aria-disabled={!online}
             onClick={start}
           >
             Quick match

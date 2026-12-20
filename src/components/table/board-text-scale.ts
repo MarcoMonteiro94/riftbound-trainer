@@ -5,6 +5,8 @@
  * read or write storage falls back to the default.
  */
 
+import { rememberPreference } from "@/lib/offline/store";
+
 export const BOARD_TEXT_SCALE_STORAGE_KEY = "riftbound.boardTextScale";
 export const BOARD_TEXT_SCALE_CHANGE_EVENT = "riftbound-board-text-scale-change";
 export const BOARD_TEXT_SCALE_MIN = 100;
@@ -60,6 +62,7 @@ export function writeBoardTextScale(value: number): number {
     } catch {
       // Storage blocked: the choice still applies to this match.
     }
+    rememberPreference(BOARD_TEXT_SCALE_STORAGE_KEY, String(next));
   }
   notify();
   return next;

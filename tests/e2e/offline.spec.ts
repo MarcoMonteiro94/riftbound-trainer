@@ -1,0 +1,277 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+/** 1x1 PNG for the remote art origin so the offline pack test never depends on the internet. */
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const horizontalOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+async function mockArtOrigin(context: BrowserContext) {
+  await context.route("**/_next/image*", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+  );
+}
+
+async function waitForServiceWorker(page: Page): Promise<void> {
+  await page.waitForFunction(async () => {
+    if (!("serviceWorker" in navigator)) return false;
+    const registration = await navigator.serviceWorker.ready;
+    return (
+      registration.active?.state === "activated" && navigator.serviceWorker.controller !== null
+    );
+  });
+}
+
+test("PWA manifest, install metadata and service worker are wired in production", async ({
+  page,
+  context,
+}) => {
+  await mockArtOrigin(context);
+  await page.goto("/play");
+  await waitForServiceWorker(page);
+  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute("href");
+  expect(manifestHref).toBe("/manifest.webmanifest");
+  const themeMeta = await page.locator('meta[name="theme-color"]').count();
+  expect(themeMeta).toBeGreaterThan(0);
+  const appleIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  expect(appleIcon).toBe("/icons/apple-touch-icon.png");
+
+  const manifest = await page.evaluate(async () => {
+    const response = await fetch("/manifest.webmanifest");
+    return response.json();
+  });
+  expect(manifest.name).toBe("Riftbound Trainer");
+  expect(manifest.short_name).toBeTruthy();
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.start_url).toBe("/play");
+  expect(manifest.scope).toBe("/");
+  expect(manifest.background_color).toBe("#0f171c");
+  expect(manifest.theme_color).toBe("#0f171c");
+  const icons = manifest.icons as { src: string; sizes: string; type: string; purpose?: string }[];
+  expect(icons).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ sizes: "192x192", type: "image/png" }),
+      expect.objectContaining({ sizes: "512x512", type: "image/png" }),
+      expect.objectContaining({ sizes: "512x512", type: "image/png", purpose: "maskable" }),
+    ]),
+  );
+  for (const icon of icons) {
+    const response = await context.request.get(new URL(icon.src, page.url()).href);
+    expect(response.status(), icon.src).toBe(200);
+    expect(response.headers()["content-type"]).toContain("image/png");
+    const bytes = await response.body();
+    expect(`${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`).toBe(icon.sizes);
+  }
+  const sw = await page.evaluate(async () => ({
+    controller: navigator.serviceWorker.controller?.scriptURL ?? null,
+    caches: await caches.keys(),
+  }));
+  expect(sw.controller).toContain("/sw.js");
+  expect(sw.caches).toEqual(expect.arrayContaining(["riftbound-shell-v1", "riftbound-assets-v1"]));
+});
+
+test("offline PWA: shell reload, catalog, deck builder, practice play and persistence", async ({
+  page,
+  context,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await mockArtOrigin(context);
+
+  // Online: install the app shell and download the offline pack for the equipped vs default decks.
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await waitForServiceWorker(page);
+  await expect(page.getByTestId("offline-pack")).toHaveAttribute("data-state", "empty");
+  await page.getByTestId("offline-pack-download").click();
+  await expect(page.getByTestId("offline-pack-status")).toContainText("Offline pack ready", {
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId("offline-pack")).toHaveAttribute("data-state", "ready");
+  await expect(page.getByTestId("offline-pack-storage")).toContainText(/used of/);
+
+  // IndexedDB has the deck snapshot + pack metadata before going offline.
+  const stored = await page.evaluate(async () => {
+    const request = indexedDB.open("riftbound-offline");
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const read = (store: string, key: string) =>
+      new Promise<unknown>((resolve, reject) => {
+        const tx = db.transaction(store, "readonly");
+        const req = tx.objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    const snapshot = await read("decks", "savedDecks.v1");
+    const catalog = await read("catalog", "catalog.v1");
+    const pack = await read("meta", "offlinePack.v1");
+    db.close();
+    return { snapshot, catalog, pack };
+  });
+  expect(stored.snapshot).not.toBeNull();
+  expect((stored.catalog as { cards?: unknown[] })?.cards?.length ?? 0).toBeGreaterThan(100);
+  expect(stored.pack).not.toBeNull();
+
+  await context.setOffline(true);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+
+  // Offline reload works from the cached app shell and shows the status banner.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("play-hub")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Choose your mode" })).toBeVisible();
+  const banner = page.getByTestId("offline-banner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveAttribute("role", "status");
+  await expect(banner).toContainText("Offline");
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  const packButton = await page.getByTestId("offline-pack-download").boundingBox();
+  expect(packButton?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("offline-pack-download")).toBeDisabled();
+
+  // Offline preference and deck persistence: toggle theme and equip Garen, reload, still there.
+  await page.getByTestId("theme-toggle").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: /^Equip Garen/ }).click();
+  await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("play-hub")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
+  expect(await page.evaluate(() => localStorage.getItem("riftbound.theme"))).toBe("light");
+  expect(await page.evaluate(() => localStorage.getItem("riftbound.play.equippedDeck"))).toBe(
+    "garen",
+  );
+
+  // Offline card library: initial shell renders, search falls back to the IndexedDB catalog.
+  await page.goto("/cards");
+  await expect(page.getByRole("heading", { level: 1, name: "Card library" })).toBeVisible();
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search" }).fill("Incinerate");
+  const tile = page.getByTestId("card-tile").filter({ hasText: "Incinerate" });
+  await expect(tile).toHaveCount(1);
+  await expect(tile).toBeVisible();
+  await expect(tile.getByTestId("card-type")).toHaveText("Spell");
+  await expect(tile.getByTestId("card-art-fallback")).toHaveCount(0);
+  const artSrc = await tile
+    .locator('img[data-testid="card-art"]')
+    .evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return img.currentSrc;
+    });
+  expect(artSrc).toContain("/_next/image");
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+  // Offline deck builder: catalog comes from IndexedDB, a local draft saves and persists.
+  await page.goto("/decks/new");
+  await expect(page.getByTestId("deck-editor")).toBeVisible();
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  await page.getByTestId("legend-select").selectOption("Annie - Dark Child");
+  await page.getByTestId("champion-select").selectOption("Annie - Fiery");
+  const catalog = page.getByTestId("catalog");
+  await expect(catalog.getByTestId("card-tile").first()).toBeVisible({ timeout: 15_000 });
+  await catalog.getByRole("searchbox", { name: "Search" }).fill("Incinerate");
+  const editorTile = catalog.locator('[data-testid="card-tile"][data-card-name="Incinerate"]');
+  await expect(editorTile).toBeVisible();
+  await editorTile.getByRole("button", { name: "Add Incinerate" }).click();
+  await expect(page.getByTestId("counter-main")).toHaveText("2/40");
+  const deckName = `Offline draft ${testInfo.project.name}`;
+  await page.getByLabel("Deck name").fill(deckName);
+  await page.getByTestId("save-button").click();
+  await expect(page.getByTestId("save-status")).toContainText("Saved as a local draft.");
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await page.goto("/decks");
+  await expect(page.getByTestId("local-drafts")).toBeVisible();
+  await expect(page.getByTestId("local-drafts")).toContainText(deckName);
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+  // Offline practice vs bot: start from a fixed seed, play Pouty Poro from the hand.
+  await page.goto("/practice?seed=4&p1=annie&p2=garen&vs=bot&first=p1&setup=auto&level=facil");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  const practiceBanner = page.getByTestId("practice-offline-banner");
+  await expect(practiceBanner).toBeVisible();
+  await expect(practiceBanner).toContainText("Offline");
+  await expect(page.locator('img[data-testid="card-art"]').first()).toBeVisible();
+  const practiceArt = await page
+    .locator('img[data-testid="card-art"]')
+    .first()
+    .evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return img.currentSrc;
+    });
+  expect(practiceArt).toContain("/_next/image");
+
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  const start = page.getByRole("button", { name: "Start game" });
+  const turn = page.getByTestId("match-header").getByText(/^Turn \d/);
+  await expect(start.or(turn)).toBeVisible({ timeout: 10_000 });
+  if (await start.isVisible()) await start.click();
+  await expect(turn).toBeVisible();
+
+  const base = page.getByRole("region", { name: "Your Base" });
+  const beforeBase = await base.innerText();
+  const seqBefore = await page.getByTestId("match-table").getAttribute("data-seq");
+  await page
+    .getByRole("list", { name: "Cards in your hand" })
+    .getByRole("button", { name: /^Select Pouty Poro,/ })
+    .first()
+    .click();
+  const confirm = page.getByRole("button", { name: "Confirm play" });
+  if (await confirm.isVisible().catch(() => false)) await confirm.click();
+  else await page.getByRole("button", { name: "Play here: Your Base" }).first().click();
+  await expect(base).toContainText("Pouty Poro");
+  await expect(base).toContainText("2");
+  await expect(page.getByTestId("match-table")).not.toHaveAttribute("data-seq", seqBefore!);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  const noVerticalScroll = await page.evaluate(
+    () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+  );
+  expect(noVerticalScroll).toBeLessThanOrEqual(0);
+  testInfo.annotations.push({
+    type: "offline-practice-proof",
+    description: `Base before: ${beforeBase.replace(/\s+/g, " ").trim()}; after: ${(
+      await base.innerText()
+    )
+      .replace(/\s+/g, " ")
+      .trim()}`,
+  });
+  testInfo.attach("offline-practice.png", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+
+  // Offline online hub: clear status, actions blocked, no connection error or reconnect loop.
+  await page.goto("/online");
+  const offlineHub = page.getByTestId("online-offline-banner");
+  await expect(offlineHub).toBeVisible();
+  await expect(offlineHub).toHaveAttribute("role", "status");
+  await expect(offlineHub).toContainText("Online play needs a connection");
+  for (const testId of ["online-create", "online-join", "quick-match", "watch-room"]) {
+    await expect(page.getByTestId(testId)).toBeDisabled();
+  }
+  await expect(page.getByTestId("online-hub-error")).toHaveCount(0);
+  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+  // Direct online room navigation offline shows the honest offline state, never a stuck join.
+  await page.goto("/online/room/ABCD2345");
+  await expect(
+    page.getByTestId("offline-page").or(page.getByTestId("online-room-offline")),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
+  await expect(page.getByText(/Online rooms need a connection/)).toBeVisible();
+
+  // Direct watch navigation offline also explains the state instead of failing.
+  await page.goto("/online/watch/ABCD2345");
+  await expect(
+    page.getByTestId("offline-page").or(page.getByTestId("online-watch-offline")),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
