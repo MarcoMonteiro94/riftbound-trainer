@@ -39,6 +39,7 @@ async function main(): Promise<void> {
     maxConnectionsPerIp: config.maxConnectionsPerIp,
     maxRoomsPerIp: config.maxRoomsPerIp,
     trustProxy: config.trustProxy,
+    clientIpHeader: config.clientIpHeader,
     httpKeepAliveTimeoutMs: config.httpKeepAliveTimeoutMs,
     httpHeadersTimeoutMs: config.httpHeadersTimeoutMs,
     httpRequestTimeoutMs: config.httpRequestTimeoutMs,
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
     maxConnectionsPerIp: config.maxConnectionsPerIp,
     maxRoomsPerIp: config.maxRoomsPerIp,
     trustProxy: config.trustProxy,
+    clientIpHeader: config.clientIpHeader,
   });
 
   let shuttingDown = false;

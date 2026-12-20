@@ -1,0 +1,31 @@
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { sql as rawSql } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { databaseUrlFor, postgresClientOptions } from "@/lib/db/connection";
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  throw new Error("DATABASE_URL is not set: `pnpm test:db` needs a Postgres (see .env.example)");
+}
+
+const connection = databaseUrlFor(process.env, "app") ?? url;
+const sql = postgres(
+  connection,
+  postgresClientOptions(connection, { purpose: "app", env: { VERCEL: "1" } }),
+);
+const db = drizzle(sql);
+
+afterAll(async () => {
+  await sql.end();
+});
+
+describe("database connection helper against a real Postgres", () => {
+  it("works with the serverless-style options (prepare:false, max:1) and SSL detection", async () => {
+    const info = postgresClientOptions(connection, { purpose: "app", env: { VERCEL: "1" } });
+    expect(info.prepare).toBe(false);
+    expect(info.max).toBe(1);
+    const rows = await db.execute(rawSql`select 1 as ok`);
+    expect(Number(rows[0]!.ok)).toBe(1);
+  });
+});

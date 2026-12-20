@@ -1,30 +1,342 @@
-# Deploy de produção — Riftbound Trainer (issue #995)
+# Deploy de produção — Riftbound Trainer
 
-Runbook do deploy em um VPS Linux (Ubuntu 24.04 + Docker) com domínio próprio:
-Postgres 17 persistente, app Next (output standalone), servidor online
-(`src/server/online/main.ts`, WebSocket em `/ws`) atrás do Caddy com TLS
-automático, hardening do WebSocket público, backup/restore e operação.
+Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
+`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`) + **Fly.io** (só o servidor online WS de
+`src/server/online/main.ts`) + **Supabase Postgres** (região `sa-east-1`).
 
-> **Escopo:** este repositório entrega os arquivos, o hardening, os testes e o
-> runbook. **Não** provisiona VPS nem compra domínio. O cutover do domínio /
-> túnel `cloudflared` atual é um passo posterior do Nasus/Marco (veja o fim).
+> **Escopo:** este repositório entrega artefatos, configuração, validação,
+> testes e o runbook. **Não** provisiona recursos pagos nem grava segredos. O
+> projeto Supabase real, o login no Fly.io e as envs/segredos de produção
+> dependem do item 660 (Marco/Nasus). O alvo VPS + Docker Compose do #995
+> continua documentado no fim como alternativa/fallback.
 
-## Arquivos
+## Arquitetura e arquivos
 
-| Arquivo                         | Papel                                                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`                    | Multi-stage do app Next (`deps` → `builder` com `NEXT_STANDALONE=1` → `runner` non-root) e alvo `migrator` one-shot. |
-| `Dockerfile.online`             | Multi-stage do servidor online: bundlado com esbuild (`pnpm online:build`), runner node alpine mínimo non-root.      |
-| `docker-compose.yml`            | `postgres` (17, volume, healthcheck), `migrate` (one-shot), `online` (interno), `app`, `caddy` (80/443, TLS).        |
-| `Caddyfile`                     | Proxy HTTP para o app, `/ws` + `/health` + `/readyz` para o online, sobrescreve `X-Forwarded-For`.                   |
-| `.dockerignore`                 | Contexto de build sem `.env*`, testes, docs e artefatos locais.                                                      |
-| `src/server/online/config.ts`   | Configuração por env (allowlist, limites, rate limits, timeouts, shutdown).                                          |
-| `src/server/online/security.ts` | Rate limiter por janela deslizante e resolução de IP atrás de proxy confiável.                                       |
-| `src/server/online/log.ts`      | Logs estruturados em JSON sem stack/token.                                                                           |
-| `scripts/deploy/backup.sh`      | `pg_dump -Fc` do Postgres do compose com rotação por dias.                                                           |
-| `scripts/deploy/restore.sh`     | `pg_restore` transacional parando app/online/caddy e subindo de novo.                                                |
+| Peça                | Onde                                                                   | Papel                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| App web             | Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`)                            | Next em runtime serverless; domínio custom `https://riftbound.prizecard.app`; build padrão (sem standalone).  |
+| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `gru`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.    |
+| Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pelo direct/session 5432 (6543 não).   |
+| Cliente Postgres    | `src/lib/db/connection.ts`, `src/lib/db/index.ts`, `drizzle.config.ts` | Detecta pooler/SSL, `prepare:false`, pool 1 no serverless; migrations usam `DIRECT_DATABASE_URL`.             |
+| Proxy/allowlist     | `src/server/online/config.ts`, `security.ts`, `server.ts`              | Origin allowlist e IP real por `X-Forwarded-For` (Caddy) ou `Fly-Client-IP` (Fly, `ONLINE_CLIENT_IP_HEADER`). |
+| Validação local     | `scripts/deploy/validate-target.ts` (`pnpm deploy:validate`)           | Confere `fly.toml`, `.env.example`, este runbook e o standalone opt-in do `next.config.ts`; roda nos testes.  |
+| Fallback VPS (#995) | `Dockerfile`, `Dockerfile.online`, `docker-compose.yml`, `Caddyfile`   | Mesmo servidor online atrás do Caddy com TLS; backup/restore em `scripts/deploy/`.                            |
 
-## Configuração por ambiente
+`next.config.ts` só usa `output: "standalone"` quando `NEXT_STANDALONE=1`
+(imagem Docker); o build da Vercel fica no output serverless padrão. Não há
+CSP/headers restringindo `connect-src` hoje; se um dia forem adicionados,
+inclua `wss://ws.riftbound.prizecard.app` em `connect-src`.
+
+## Variáveis por ambiente
+
+**Vercel (Production; repita em Preview se quiser testar online no preview):**
+
+| Variável                    | Valor                                                                                                              | Nota                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_ONLINE_WS_URL` | `wss://ws.riftbound.prizecard.app/ws`                                                                              | **Build-time** (entra no bundle do cliente); mudar exige redeploy.          |
+| `SITE_URL`                  | `https://riftbound.prizecard.app`                                                                                  | Metadata/og:image e origem pública.                                         |
+| `DATABASE_URL`              | `postgresql://postgres.<project-ref>:<password>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require` | Transaction pooler do Supabase; runtime serverless.                         |
+| `DIRECT_DATABASE_URL`       | opcional                                                                                                           | Não é usado como runtime; só migrations/scripts locais (`pnpm db:migrate`). |
+
+**Fly.io (segredos via `fly secrets set`, nunca em `fly.toml`):**
+
+| Variável                                                                                                                                          | Origem                     | Nota                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                                                                                    | secret (`fly secrets set`) | Connection string do Supabase pooler (6543) com `?sslmode=require`; o servidor usa `prepare:false`. |
+| `ONLINE_STORE=postgres`                                                                                                                           | `[env]` do `fly.toml`      | Persistência das salas/partidas.                                                                    |
+| `ALLOWED_ORIGINS=https://riftbound.prizecard.app`                                                                                                 | `[env]`                    | Allowlist de Origin do upgrade `/ws` (igual a `SITE_URL`, sem barra final).                         |
+| `ONLINE_TRUST_PROXY=1`                                                                                                                            | `[env]`                    | Confia no proxy da Fly.                                                                             |
+| `ONLINE_CLIENT_IP_HEADER=fly-client-ip`                                                                                                           | `[env]`                    | Usa `Fly-Client-IP` (não forjável), ignorando o `X-Forwarded-For` enviado pelo cliente.             |
+| `ONLINE_HOST=0.0.0.0` / `ONLINE_PORT=3011`                                                                                                        | `[env]`                    | O `internal_port` do `fly.toml` também é 3011.                                                      |
+| Limites/timeouts (`MAX_CONNECTIONS`, `MAX_CONNECTIONS_PER_IP`, `MAX_ROOMS_PER_IP`, `ONLINE_RATE_LIMIT_*`, `ONLINE_ACTION_RATE_LIMIT_*`, timeouts) | `[env]`                    | Defaults do #995/#998; todos presentes no `fly.toml`.                                               |
+
+**Supabase Postgres (`sa-east-1`):** guarde a senha do banco fora do git.
+Use a URL **transaction pooler** (porta `6543`, host
+`*.pooler.supabase.com`, `?sslmode=require`) no runtime da Vercel e da Fly, e a
+URL **direct** (`db.<project-ref>.supabase.co:5432`) ou **session pooler**
+(`*.pooler.supabase.com:5432`) para `drizzle-kit migrate`/scripts
+(`DIRECT_DATABASE_URL`). O helper `src/lib/db/connection.ts` desliga
+prepared statements (`prepare:false`) em todo cliente, limita a 1 conexão por
+instância serverless da Vercel (ou pooler) e liga TLS automaticamente em hosts
+Supabase sem `sslmode` explícito; dev local/túnel seguem sem TLS, como antes.
+
+## 1. Supabase Postgres (criar/conectar e migrations)
+
+1. No dashboard do Supabase (org Pro existente), crie o projeto na região
+   **South America (São Paulo) — `sa-east-1`** com senha longa e aleatória
+   (item 660; não commite a senha).
+2. Em **Project Settings → Database → Connection string**, copie:
+   - **Transaction pooler** (porta 6543): será o `DATABASE_URL` de runtime na
+     Vercel e o secret da Fly;
+   - **Direct connection** (porta 5432) ou **Session pooler** (5432): será o
+     `DIRECT_DATABASE_URL` das migrations.
+
+   Acrescente `?sslmode=require` se a URL copiada não trouxer. Exemplos:
+
+   ```dotenv
+   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require
+   DIRECT_DATABASE_URL=postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres?sslmode=require
+   ```
+
+3. Aplique as migrations de `supabase/migrations/` no banco novo usando a
+   conexão direta:
+
+   ```sh
+   DIRECT_DATABASE_URL='postgresql://...:5432/postgres?sslmode=require' pnpm db:migrate
+   ```
+
+   Depois confira em **Table Editor** (ou `psql "$DIRECT_DATABASE_URL"`) que
+   existem `decks`, `deck_cards`, `online_rooms` e `online_matches`.
+
+4. O CI já prova que as migrations aplicam do zero num Postgres 17 limpo em
+   `pnpm test:db` (cada execução cria um banco novo, roda as migrations e o
+   descarta). Para repetir localmente com Docker/Postgres local:
+
+   ```sh
+   DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres pnpm test:db
+   ```
+
+5. Verificação do pooler: no app implantado (passo 2), crie um deck em
+   `/decks/new` e salve; ele deve aparecer em `/decks`. Em logs não deve haver
+   erro de prepared statement (`prepare:false` já está no helper). No Fly, o
+   `GET /readyz` faz `select 1` no Postgres (503 se o banco estiver fora).
+
+## 2. Vercel (app Next + domínio custom)
+
+1. Confirme o projeto existente `prj_NGZBwP0assGcVRzduAWSDu2OKjMW` conectado ao
+   repositório `MarcoMonteiro94/riftbound-trainer` com produção na `main`.
+2. Em **Settings → Environment Variables**, cadastre (Production):
+   - `DATABASE_URL` = URL do transaction pooler do Supabase (passo 1);
+   - `NEXT_PUBLIC_ONLINE_WS_URL=wss://ws.riftbound.prizecard.app/ws`;
+   - `SITE_URL=https://riftbound.prizecard.app`.
+
+   Não grave `DIRECT_DATABASE_URL` como runtime; ele fica só para migrations.
+   Como `NEXT_PUBLIC_ONLINE_WS_URL` é build-time, salvar essa env exige um novo
+   deploy (a Vercel só a injeta no próximo build).
+
+3. Faça o deploy da `main` (push na `main` ou Redeploy no dashboard). O build
+   deve passar sem `NEXT_STANDALONE`; o `next.config.ts` só ativa standalone
+   quando essa variável é `1` (imagem Docker). Confira também `/api/cards` em
+   produção.
+4. Adicione o domínio custom `riftbound.prizecard.app` em **Settings →
+   Domains** e crie o DNS pedido (CNAME para `cname.vercel-dns.com` ou
+   nameservers da Vercel). A proteção SSO de deployment da Vercel tem default
+   `all_except_custom_domains`: o domínio custom fica acessível publicamente.
+   Aguarde o certificado e valide:
+
+   ```sh
+   curl -fsS -o /dev/null -w '%{http_code}\n' https://riftbound.prizecard.app/
+   curl -fsS -o /dev/null -w '%{http_code}\n' https://riftbound.prizecard.app/api/cards
+   ```
+
+5. O CI existente cobre format, lint, typecheck, test, build, `test:db` e E2E;
+   não há mudança de `output`/headers que quebre o build serverless da Vercel.
+
+## 3. Fly.io (apenas o servidor online WS)
+
+Pré-requisito: `flyctl` instalado e login do Marco (item 660). O `app` em
+`fly.toml` é `riftbound-online`; se o nome estiver em uso, ajuste `app` e use o
+mesmo nome nos comandos abaixo. Não há volume: o estado vive no Supabase.
+
+1. Crie o app (sem deploy ainda) ou use `fly launch --no-deploy --copy-config`
+   a partir do repo; não crie volume nem banco na Fly:
+
+   ```sh
+   fly apps create riftbound-online --org <org>
+   ```
+
+2. Grave o segredo do Postgres (nunca no git/`fly.toml`):
+
+   ```sh
+   fly secrets set --app riftbound-online \
+     DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require'
+   ```
+
+   O resto (`ONLINE_STORE=postgres`, `ALLOWED_ORIGINS`, `ONLINE_TRUST_PROXY=1`,
+   `ONLINE_CLIENT_IP_HEADER=fly-client-ip`, `ONLINE_HOST=0.0.0.0`,
+   `ONLINE_PORT=3011`, limites e timeouts do #998) já está em `[env]` no
+   `fly.toml`.
+
+3. Valide o arquivo localmente e faça o deploy a partir da raiz do repo, com
+   uma única máquina:
+
+   ```sh
+   pnpm deploy:validate
+   fly deploy --config fly.toml --ha=false --app riftbound-online
+   fly scale count 1 --app riftbound-online
+   fly status --app riftbound-online
+   fly checks list --app riftbound-online
+   ```
+
+   O `Dockerfile.online` empacota `src/server/online/main.ts` com esbuild num
+   bundle non-root; o healthcheck usa `ONLINE_PORT`. O `fly.toml` fixa
+   `shared-cpu-1x`/512 MB em `gru`, `internal_port = 3011`, `force_https = true`,
+   `min_machines_running = 1` e `auto_stop_machines = "off"` para WebSockets e
+   timers continuarem vivos. O check HTTP da Fly bate em `/health`; `/readyz`
+   é o readiness com `select 1` no banco.
+
+4. Valide o servidor pelo hostname da Fly:
+
+   ```sh
+   curl -fsS https://riftbound-online.fly.dev/health
+   curl -fsS https://riftbound-online.fly.dev/readyz
+   ```
+
+5. Adicione o certificado do domínio WS e o DNS (`ws` apontando para o app):
+
+   ```sh
+   fly certs add ws.riftbound.prizecard.app --app riftbound-online
+   fly certs show ws.riftbound.prizecard.app --app riftbound-online
+   ```
+
+   No provedor de DNS de `prizecard.app`, crie `CNAME ws -> riftbound-online.fly.dev`
+   (ou o alvo que o `fly certs show` indicar). Espere a emissão do TLS e
+   valide:
+
+   ```sh
+   dig +short ws.riftbound.prizecard.app
+   curl -fsS https://ws.riftbound.prizecard.app/health
+   curl -fsS https://ws.riftbound.prizecard.app/readyz
+   ```
+
+   O WebSocket é `wss://ws.riftbound.prizecard.app/ws`. A Fly sobrescreve
+   `Fly-Client-IP` e o servidor lê esse header (`ONLINE_CLIENT_IP_HEADER=fly-client-ip`)
+   quando `ONLINE_TRUST_PROXY=1`, então limites/rate limits usam o IP real do
+   cliente e um `X-Forwarded-For` forjado não fura o limite. Não ponha
+   Cloudflare/proxy na frente sem revisar essa configuração; o allowlist de
+   Origin exige `Origin: https://riftbound.prizecard.app` no upgrade.
+
+## 4. Verificação ponta a ponta
+
+1. `curl -fsS https://riftbound.prizecard.app/` e `/online` respondem 200;
+   `curl -fsS https://ws.riftbound.prizecard.app/health` e `/readyz` retornam
+   `{"ok":true,...}`.
+2. Smoke real online contra os domínios públicos (sem servidor fixture):
+
+   ```sh
+   pnpm online:flow --flows quick --runs 1 \
+     --base-url https://riftbound.prizecard.app \
+     --ws-url wss://ws.riftbound.prizecard.app/ws
+   ```
+
+   O harness abre dois contextos de browser, joga Quick match pela UI real
+   e falha em erro de console/WS, travamento ou dead-end. Guarde o
+   `out/online-flow/<timestamp>/report.json`.
+
+3. Crie/salve um deck em `https://riftbound.prizecard.app/decks/new` e confira
+   em `/decks` (server action + Supabase pooler).
+4. Rode `pnpm deploy:validate` e `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+   antes de cada mudança de deploy.
+
+## 5. Observabilidade, logs e troubleshooting
+
+- **Fly:** `fly logs --app riftbound-online` (linhas JSON estruturadas; campos
+  sensíveis são redigidos e stacks não aparecem), `fly status`, `fly checks list`,
+  `fly metrics`/dashboard. Eventos úteis: `online_server_started` (host, port,
+  store, `clientIpHeader`), `origin_rejected`, `connection_limit_rejected`,
+  `action_rate_limited`, `room_limit_rejected`, `readiness_failed`,
+  `shutdown_started`/`shutdown_complete`.
+- **Vercel:** logs do deployment/runtime em **Deployments → Functions**;
+  erros de banco aparecem nas server actions/rotas de decks. Para mudar
+  `NEXT_PUBLIC_ONLINE_WS_URL` ou qualquer env de build, faça Redeploy.
+- **Supabase:** **Reports/Logs** de Postgres e uso de conexões; acompanhe
+  conexões do pooler (limite do plano) e backups (seção 7).
+
+Troubleshooting:
+
+- **Upgrade `/ws` com 403 `origin_rejected`:** o browser mandou Origin fora de
+  `ALLOWED_ORIGINS` (ou sem Origin). Confirme
+  `ALLOWED_ORIGINS=https://riftbound.prizecard.app` (sem barra final) e que o
+  app foi buildado com `NEXT_PUBLIC_ONLINE_WS_URL=wss://ws.riftbound.prizecard.app/ws`.
+- **403 em `curl` sem Origin:** esperado no upgrade WS; `/health` e `/readyz`
+  são HTTP simples e não exigem Origin.
+- **Upgrade com 503 ou erro `rate_limited`:** limites globais/por IP/por
+  quarto ou rate limits do #998; veja os logs e ajuste `[env]` no `fly.toml`
+  se necessário. Se o IP estiver errado, confira `ONLINE_CLIENT_IP_HEADER=fly-client-ip`
+  e `ONLINE_TRUST_PROXY=1`.
+- **`/readyz` 503 com `/health` 200:** banco fora, projeto Supabase pausado ou
+  `DATABASE_URL`/senha/SSL errados; teste a URL via `psql` e confira o secret
+  na Fly (`fly secrets list`).
+- **Erro de prepared statement / muitas conexões:** verifique se o runtime usa
+  a porta **6543** do pooler com `?sslmode=require` (o app já fixa
+  `prepare:false` e pool 1 na Vercel). Migrations devem usar
+  `DIRECT_DATABASE_URL` na **5432**, não o pooler de transação.
+- **WebSocket não conecta / fecha 1006:** certificate ainda propagando (`fly certs show`),
+  CNAME `ws` ausente/errado, `force_https` ok mas URL do cliente ainda é a antiga
+  (rebuild/redeploy do app) ou socket aberto sem `hello`/`queue` em 10 s
+  (`ONLINE_HANDSHAKE_TIMEOUT_MS`).
+- **App não sobe na Vercel:** veja o log do build; não defina
+  `NEXT_STANDALONE=1` na Vercel. `SITE_URL`/`DATABASE_URL` ausentes derrubam
+  metadata/persistência, mas o app continua com starters/rascunhos locais.
+- **Dados de salas/replays:** expiram por TTL (`ONLINE_ROOM_TTL_MS`, default do
+  store) e ficam no Postgres do Supabase; um restart da máquina Fly não perde
+  salas/partidas persistidas.
+
+## 6. Rollback
+
+- **Vercel:** **Deployments → Promote/Instant Rollback** para o deployment
+  anterior, ou `git revert` do commit na `main` e push. Mudanças de env exigem
+  novo deploy; confira `/` e `/api/cards` depois.
+- **Fly:** `fly releases --app riftbound-online` mostra o histórico;
+  `fly releases rollback <versão> --app riftbound-online` (ou `git revert` +
+  `fly deploy --ha=false`) volta a imagem anterior. As salas em andamento podem
+  reconectar quando o servidor subir (grace de reconexão).
+- **Banco:** migrations do Drizzle são para frente; se um deploy novo aplicar
+  migration incompatível com o código antigo, volte o código e restaure o
+  backup/PITR do Supabase (seção 7) numa janela de manutenção.
+
+## 7. Backup e restore do Postgres (Supabase)
+
+- O plano Pro do Supabase oferece backups automáticos diários e PITR no
+  dashboard (**Database → Backups**); confirme que estão ligados e defina a
+  retenção antes do corte. Para cópia extra/offsite, use a URL direta:
+
+  ```sh
+  pg_dump "$DIRECT_DATABASE_URL" --format=custom --no-owner --no-privileges \
+    --file="riftbound-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  ```
+
+  Agende o dump (cron/CI) e guarde fora do provedor. Teste o restore
+  periodicamente num projeto/banco de teste:
+
+  ```sh
+  pg_restore --clean --if-exists --no-owner --no-privileges \
+    --single-transaction --exit-on-error -d "$DIRECT_DATABASE_URL" backup.dump
+  ```
+
+- Depois de um restore, rode `pnpm db:migrate` com `DIRECT_DATABASE_URL` para
+  confirmar o alinhamento das migrations e valide `GET /readyz` da Fly.
+- No fallback VPS, os scripts `scripts/deploy/backup.sh` e
+  `scripts/deploy/restore.sh` fazem o mesmo para o Postgres do compose.
+
+## 8. Pendente de credenciais/execução real (item 660)
+
+- Criar o projeto Supabase `sa-east-1`, copiar as URLs de pooler/direct e
+  rodar as migrations; guardar a senha só nos secrets.
+- Cadastrar as envs na Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`), adicionar o
+  domínio `riftbound.prizecard.app` e redeployar.
+- `fly auth login`, criar o app `riftbound-online`, gravar o secret
+  `DATABASE_URL`, fazer o deploy, emitir o certificado de
+  `ws.riftbound.prizecard.app` e criar o CNAME `ws`.
+- Rodar o smoke `pnpm online:flow` contra produção e guardar o relatório; os
+  itens acima só podem ser executados com as credenciais/conta (item 660).
+
+---
+
+## Alvo alternativo/fallback: VPS Linux + Docker Compose (#995)
+
+Runbook original do VPS (Ubuntu 24.04 + Docker) com Postgres 17 persistente,
+app Next (output standalone), servidor online atrás do Caddy com TLS
+automático, hardening do WebSocket público, backup/restore e operação. Mantido
+como alternativa caso a arquitetura Vercel+Fly+Supabase não seja usada.
+
+**Arquivos do fallback:** `Dockerfile` (app standalone + alvo `migrator`),
+`Dockerfile.online` (servidor online esbuild/non-root), `docker-compose.yml`
+(`postgres`, `migrate`, `online`, `app`, `caddy`), `Caddyfile`, `.dockerignore`,
+`scripts/deploy/backup.sh`, `scripts/deploy/restore.sh`. O hardening e o
+`.env.example` continuam compartilhados com o alvo principal.
+
+### VPS: configuração por ambiente
 
 Copie `.env.example` para `.env` no servidor (`chmod 600 .env`) e preencha a
 seção de produção. **Nada de segredo vai para o git**; `.env` é ignorado.
@@ -43,22 +355,23 @@ Obrigatórias no `docker compose` (o compose falha cedo se faltarem):
 Hardening do servidor online (também em `.env.example`; defaults seguros em
 `src/server/online/config.ts`):
 
-| Variável                                                                            | Default                    | Efeito                                                                     |
-| ----------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------- |
-| `ONLINE_STORE`                                                                      | compose fixa `postgres`    | `memory` força fallback local; dev sem `DATABASE_URL` cai em memória.      |
-| `MAX_CONNECTIONS`                                                                   | `500`                      | Limite global de sockets WebSocket (excedente recebe HTTP 503 no upgrade). |
-| `MAX_CONNECTIONS_PER_IP`                                                            | `200` (compose usa `50`)   | Limite de sockets por IP (503).                                            |
-| `MAX_ROOMS_PER_IP`                                                                  | `20`                       | Quartos ativos criados/participados por IP (erro `rate_limited`).          |
-| `ONLINE_RATE_LIMIT_MAX` / `_WINDOW_MS`                                              | `60` / `1000`              | Mensagens por conexão na janela (erro `rate_limited`).                     |
-| `ONLINE_ACTION_RATE_LIMIT_MAX` / `_WINDOW_MS`                                       | `60` / `10000`             | `create`/`join`/`queue` por IP na janela (erro `rate_limited`).            |
-| `ONLINE_HANDSHAKE_TIMEOUT_MS`                                                       | `10000`                    | Fecha socket que não manda `hello`/`queue` em 10 s (código 4008).          |
-| `ONLINE_HEARTBEAT_INTERVAL_MS`                                                      | `30000`                    | Ping/pong do WebSocket; socket sem pong em dois intervalos é encerrado.    |
-| `ONLINE_HTTP_KEEP_ALIVE_TIMEOUT_MS` / `_HEADERS_TIMEOUT_MS` / `_REQUEST_TIMEOUT_MS` | `5000` / `15000` / `30000` | Timeouts HTTP do Node (health/readyz).                                     |
-| `ONLINE_TRUST_PROXY`                                                                | `0` (compose fixa `1`)     | Confia no `X-Forwarded-For` para o IP; só ative atrás do Caddy.            |
-| `ONLINE_SHUTDOWN_TIMEOUT_MS`                                                        | `10000`                    | SIGTERM espera drenar salas/persistir; passado o prazo, sai com código 1.  |
-| `ONLINE_ACTION_TIMEOUT_MS` / `ONLINE_DISCONNECT_GRACE_MS`                           | `120000` / `90000`         | Timeout de ação e carência de reconexão das salas online.                  |
+| Variável                                                                            | Default                    | Efeito                                                                                 |
+| ----------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
+| `ONLINE_STORE`                                                                      | compose fixa `postgres`    | `memory` força fallback local; dev sem `DATABASE_URL` cai em memória.                  |
+| `MAX_CONNECTIONS`                                                                   | `500`                      | Limite global de sockets WebSocket (excedente recebe HTTP 503 no upgrade).             |
+| `MAX_CONNECTIONS_PER_IP`                                                            | `200` (compose usa `50`)   | Limite de sockets por IP (503).                                                        |
+| `MAX_ROOMS_PER_IP`                                                                  | `20`                       | Quartos ativos criados/participados por IP (erro `rate_limited`).                      |
+| `ONLINE_RATE_LIMIT_MAX` / `_WINDOW_MS`                                              | `60` / `1000`              | Mensagens por conexão na janela (erro `rate_limited`).                                 |
+| `ONLINE_ACTION_RATE_LIMIT_MAX` / `_WINDOW_MS`                                       | `60` / `10000`             | `create`/`join`/`queue` por IP na janela (erro `rate_limited`).                        |
+| `ONLINE_HANDSHAKE_TIMEOUT_MS`                                                       | `10000`                    | Fecha socket que não manda `hello`/`queue` em 10 s (código 4008).                      |
+| `ONLINE_HEARTBEAT_INTERVAL_MS`                                                      | `30000`                    | Ping/pong do WebSocket; socket sem pong em dois intervalos é encerrado.                |
+| `ONLINE_HTTP_KEEP_ALIVE_TIMEOUT_MS` / `_HEADERS_TIMEOUT_MS` / `_REQUEST_TIMEOUT_MS` | `5000` / `15000` / `30000` | Timeouts HTTP do Node (health/readyz).                                                 |
+| `ONLINE_TRUST_PROXY`                                                                | `0` (compose fixa `1`)     | Confia no `X-Forwarded-For` para o IP; só ative atrás do Caddy.                        |
+| `ONLINE_CLIENT_IP_HEADER`                                                           | `x-forwarded-for`          | Header do IP real atrás do proxy (`x-forwarded-for` no Caddy; `fly-client-ip` na Fly). |
+| `ONLINE_SHUTDOWN_TIMEOUT_MS`                                                        | `10000`                    | SIGTERM espera drenar salas/persistir; passado o prazo, sai com código 1.              |
+| `ONLINE_ACTION_TIMEOUT_MS` / `ONLINE_DISCONNECT_GRACE_MS`                           | `120000` / `90000`         | Timeout de ação e carência de reconexão das salas online.                              |
 
-Notas de segurança:
+Notas de segurança do fallback:
 
 - O serviço `online` não publica porta no host (só `expose` na rede interna);
   o Postgres também não. O único ponto público é o Caddy em 80/443.
@@ -76,7 +389,7 @@ wrong on the server` / `The room could not be saved`), sem stack/token; logs
 - `X-Forwarded-For` é sobrescrito pelo Caddy com `{remote_host}`; o servidor só
   confia nele com `ONLINE_TRUST_PROXY=1` (compose).
 
-## 1. Provisionar o Ubuntu 24.04 limpo
+### VPS: provisionar o Ubuntu 24.04 limpo
 
 1. Crie o VPS Ubuntu 24.04 com acesso SSH por chave (não use senha) e anote o
    IP público.
@@ -121,7 +434,7 @@ wrong on the server` / `The room could not be saved`), sem stack/token; logs
    Opcional recomendado: `unattended-upgrades` para patches de segurança do
    host. Não exponha 3000, 3001 nem 5432.
 
-## 2. Primeiro deploy
+### VPS: primeiro deploy
 
 1. Clone o repositório em `/opt/riftbound-trainer` (ou outro diretório) e
    entre na branch/main desejada:
@@ -188,9 +501,9 @@ wrong on the server` / `The room could not be saved`), sem stack/token; logs
 
 7. Opcional (smoke de jogo real): de uma máquina com Node 22 + Playwright
    instalado, rode `pnpm online:flow --flows quick --runs 1 --base-url https://trainer.example.com --ws-url wss://trainer.example.com/ws`
-   (veja também o smoke local de compose na seção 7).
+   (veja também o smoke local de compose abaixo).
 
-## 3. Atualizar a partir de uma `main` nova
+### VPS: atualizar a partir de uma `main` nova
 
 1. Faça um backup antes da atualização:
 
@@ -225,7 +538,7 @@ wrong on the server` / `The room could not be saved`), sem stack/token; logs
 4. Valide de novo (`docker compose ps`, `/health`, `/readyz`, `curl` no
    `/online`) e acompanhe os logs JSON (`docker compose logs --tail=100 online`).
 
-## 4. Rollback
+### VPS: rollback
 
 1. Aponte o código de volta para o commit/tag anterior e faça rebuild:
 
@@ -238,12 +551,12 @@ wrong on the server` / `The room could not be saved`), sem stack/token; logs
 
 2. As migrations do Drizzle são para frente; se a versão nova aplicou uma
    migration incompatível com o código antigo, restaure o backup feito antes
-   da atualização (seção 5) depois de voltar o código. Para voltar em seguida à
-   `main`, use `git switch main`.
+   da atualização (seção de backup abaixo) depois de voltar o código. Para
+   voltar em seguida à `main`, use `git switch main`.
 
 3. Verifique `/health`, `/readyz` e `/online` e os logs do Caddy/online.
 
-## 5. Backup, restore e rotação
+### VPS: backup, restore e rotação
 
 - Backup manual (formato custom do `pg_dump`, seguro para `pg_restore`):
 
@@ -278,56 +591,33 @@ wrong on the server` / `The room could not be saved`), sem stack/token; logs
 
   Copie os dumps para fora do VPS (ex.: `rsync`/objeto S3) porque backup no
   mesmo disco não protege contra perda do host. Teste um restore
-  periodicamente num ambiente de teste. Monitore o log do cron e espaço em
-  disco (`df -h`).
+  periodicamente num ambiente de teste. Monte o log do cron e espaço em disco
+  (`df -h`).
 
-## 6. Troubleshooting
+### VPS: troubleshooting
 
-- **WebSocket não conecta / upgrade falha:**
-  - `docker compose logs caddy online` e `docker compose ps` (online precisa
-    `healthy` em `/readyz`).
-  - `/ws` é proxy para `online:3001`; o browser precisa abrir
-    `wss://<DOMAIN>/ws`. Confirme `NEXT_PUBLIC_ONLINE_WS_URL` no build do app
-    (se mudou o domínio, rebuilde a imagem `app`).
-  - Upgrade com HTTP 403: `Origin` fora de `ALLOWED_ORIGINS` (ou ausente).
-    Confira `ALLOWED_ORIGINS` igual a `SITE_URL` (sem barra final) e o log JSON
-    `origin_rejected`.
-  - Upgrade com HTTP 503: limites `MAX_CONNECTIONS`/`MAX_CONNECTIONS_PER_IP`
-    atingidos (log `connection_limit_rejected`); erro `rate_limited` no cliente
-    pode ser mensagens por conexão, ações `create`/`join`/`queue` por IP ou
-    `MAX_ROOMS_PER_IP` (logs `action_rate_limited`/`room_limit_rejected`).
-  - Atraso/fechamento por inatividade: heartbeat do online (`ONLINE_HEARTBEAT_INTERVAL_MS`)
-    e timeout de handshake; clientes atrás de proxy precisam responder ping/pong
-    do WebSocket normalmente.
-- **Caddy / TLS:**
-  - O Caddy precisa das portas 80 e 443 (TCP e UDP) abertas e o DNS já
-    apontando para o VPS na primeira emissão; veja `docker compose logs caddy`.
-  - Não apague os volumes `caddy_data`/`caddy_config` sem motivo: guardam os
-    certificados/estado da CA; recriá-los força nova emissão.
-  - Teste a sintaxe: `docker compose exec caddy caddy validate --config
-/etc/caddy/Caddyfile --adapter caddyfile`.
-  - `curl -v https://<DOMAIN>/health` mostra se o proxy está chegando no online;
-    o admin local do Caddy responde em `http://127.0.0.1:2019/config/` dentro do
-    container (usado no healthcheck).
-- **Postgres / migrations:**
-  - `docker compose ps` (healthcheck `pg_isready`), `docker compose logs postgres
-migrate`.
-  - `/readyz` 503 com `/health` 200 indica banco fora ou inacessível; confira se
-    `postgres` está `healthy` e se `POSTGRES_PASSWORD`/usuário/banco do `.env`
-    são os mesmos usados nas URLs.
-  - Conexões esgotadas/espaço em disco: veja logs do postgres e volume `pgdata`.
-    Nunca remova o volume `pgdata` sem backup verificado.
-  - Restauração: use `scripts/deploy/restore.sh`; se o alvo estiver com
-    conexões abertas, pare `app`/`online` antes (o script já faz isso).
-- **App não sobe:**
-  - `docker compose logs app`; healthcheck usa `GET /` na porta 3000 interna.
-  - Mudou `NEXT_PUBLIC_ONLINE_WS_URL`? Rebuilde a imagem `app` (é build-time).
+- **WebSocket não conecta / upgrade falha:** `docker compose logs caddy online`
+  e `docker compose ps` (online precisa `healthy` em `/readyz`). `/ws` é proxy
+  para `online:3001`; o browser precisa abrir `wss://<DOMAIN>/ws`. Confirme
+  `NEXT_PUBLIC_ONLINE_WS_URL` no build do app. Upgrade 403: `Origin` fora de
+  `ALLOWED_ORIGINS`; 503: limites do #995/#998 (logs `connection_limit_rejected`,
+  `rate_limited` etc.).
+- **Caddy / TLS:** portas 80/443 TCP/UDP abertas e DNS já apontando na primeira
+  emissão; não apague os volumes `caddy_data`/`caddy_config` sem motivo; valide
+  com `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
+--adapter caddyfile`; o admin local responde em
+  `http://127.0.0.1:2019/config/` dentro do container.
+- **Postgres / migrations:** `docker compose ps` e logs `postgres migrate`;
+  `/readyz` 503 com `/health` 200 indica banco fora/inacessível; nunca remova o
+  volume `pgdata` sem backup verificado; use `scripts/deploy/restore.sh` para
+  restaurar (parando app/online antes).
+- **App não sobe:** `docker compose logs app`; healthcheck `GET /` na 3000
+  interna; mudou `NEXT_PUBLIC_ONLINE_WS_URL`? Rebuild da imagem `app`.
 - **Logs e disco:** todos os serviços usam `json-file` com rotação
-  (`max-size: 10m`, `max-file: 3`); `docker compose logs` lê o stdout JSON do
-  online/servidor. Não coloque tokens em logs; o logger já redige campos
-  sensíveis e não imprime stack.
+  (`max-size: 10m`, `max-file: 3`); o logger do online redige campos sensíveis e
+  não imprime stack.
 
-## 7. Smoke local do compose (validação deste PR)
+### VPS: smoke local do compose (validação do #995)
 
 Em uma máquina com Docker e Node 22 + Playwright (sem provisionar VPS), o stack
 inteiro pode ser validado sem TLS público usando Caddy em HTTP:
@@ -351,16 +641,3 @@ docker compose down -v
 
 Validação básica de sintaxe sem subir containers: `docker compose config`
 (com as mesmas variáveis de ambiente) e `docker compose build`.
-
-## 8. Pendente (fora deste repositório)
-
-- Provisionar o VPS Ubuntu 24.04 e comprar/configurar o domínio próprio.
-- Apontar o DNS do domínio para o VPS e emitir o primeiro certificado no Caddy
-  (automático após o DNS).
-- Definir os segredos de produção (`POSTGRES_PASSWORD`, chaves SSH, eventual
-  `.env` real) fora do git.
-- **Cutover do domínio e do túnel `cloudflared` atual:** passo posterior do
-  Nasus/Marco; o stack novo pode subir em paralelo e o tráfego só é trocado
-  depois da verificação de `/health`, `/readyz` e um smoke real de partida.
-- Opcional: registry/versionamento de imagens e backup offsite automatizado
-  (o cron acima é sugestão operacional).

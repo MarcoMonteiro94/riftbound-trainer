@@ -35,6 +35,7 @@
     "bench:combat": "vitest bench --run tests/bench/combat-large.bench.ts",
     "online:server": "tsx src/server/online/main.ts",
     "online:build": "esbuild src/server/online/main.ts --bundle --platform=node --format=cjs --target=node22 --alias:@=./src --outfile=dist/online-server.cjs --log-level=warning",
+    "deploy:validate": "tsx scripts/deploy/validate-target.ts",
     "test:e2e:online": "E2E_ONLINE=1 playwright test tests/e2e/online --project=online"
   },
   "dependencies": {

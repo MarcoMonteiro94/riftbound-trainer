@@ -367,6 +367,47 @@ describe("online server hardening", () => {
     expect(logs).not.toContain("internal.ts");
   });
 
+  it("resolves client IPs from Fly-Client-IP behind a simulated Fly proxy (#1001)", async () => {
+    server = await startOnlineServer({
+      port: 0,
+      heartbeatIntervalMs: 0,
+      allowedOrigins: ["https://riftbound.prizecard.app"],
+      trustProxy: true,
+      clientIpHeader: "fly-client-ip",
+      maxConnectionsPerIp: 1,
+    });
+
+    expect(
+      await rejectedUpgrade(server.wsUrl, {
+        origin: "https://evil.example",
+        "fly-client-ip": "203.0.113.10",
+      }),
+    ).toBe(403);
+
+    const first = await openClient(server.wsUrl, {
+      origin: "https://riftbound.prizecard.app",
+      "fly-client-ip": "203.0.113.10",
+      "x-forwarded-for": "198.51.100.1",
+    });
+    clients.push(first);
+    expect(
+      await rejectedUpgrade(server.wsUrl, {
+        origin: "https://riftbound.prizecard.app",
+        "fly-client-ip": "203.0.113.10",
+        // Spoofing X-Forwarded-For must not bypass the per-IP limit.
+        "x-forwarded-for": "198.51.100.2",
+      }),
+    ).toBe(503);
+
+    const other = await openClient(server.wsUrl, {
+      origin: "https://riftbound.prizecard.app",
+      "fly-client-ip": "203.0.113.11",
+      "x-forwarded-for": "198.51.100.1",
+    });
+    clients.push(other);
+    expect(other.ws.readyState).toBe(1);
+  });
+
   it("keeps dev defaults working without an allowlist", async () => {
     server = await startOnlineServer({ port: 0, heartbeatIntervalMs: 0 });
     const client = await openClient(server.wsUrl);
