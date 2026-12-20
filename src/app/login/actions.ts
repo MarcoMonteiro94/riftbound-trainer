@@ -1,11 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
-import { ACCOUNTS_UNAVAILABLE_MESSAGE, authErrorMessage } from "@/lib/auth/errors";
+import {
+  ACCOUNTS_UNAVAILABLE_MESSAGE,
+  authErrorMessage,
+  GOOGLE_OAUTH_MESSAGES,
+} from "@/lib/auth/errors";
+import { authRequestOrigin, googleCallbackUrl, googleProviderStatus } from "@/lib/auth/oauth";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { clearSupabaseAuthCookies, createServerSupabase } from "@/lib/auth/server";
-import type { AuthActionResult, AuthFieldErrors, SignOutResult } from "@/lib/auth/types";
+import type {
+  AuthActionResult,
+  AuthFieldErrors,
+  GoogleAuthStartResult,
+  SignOutResult,
+} from "@/lib/auth/types";
 import { MIN_PASSWORD_LENGTH, validateLoginFields } from "./login-validation";
 
 interface AuthInput {
@@ -88,6 +99,54 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
     return { ok: true, status: "signed_in", next: safeNextPath(parsed.value.next) };
   } catch {
     return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
+  }
+}
+
+function parseNextInput(input: unknown): string {
+  if (typeof input !== "object" || input === null) return "/";
+  const record = input as Record<string, unknown>;
+  return safeNextPath(typeof record.next === "string" ? record.next : undefined);
+}
+
+async function requestOrigin(): Promise<string> {
+  const requestHeaders = await headers();
+  return authRequestOrigin({
+    configured: process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL,
+    host: requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
+    proto: requestHeaders.get("x-forwarded-proto"),
+    port: process.env.PORT,
+  });
+}
+
+/**
+ * Inicia o OAuth PKCE do Google (#1024): checa o provider em `/auth/v1/settings`,
+ * gera a URL de autorização com `redirectTo` no callback interno e grava o code
+ * verifier nos cookies httpOnly do `@supabase/ssr` (sem client secret).
+ */
+export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthStartResult> {
+  const nextPath = parseNextInput(input);
+  const config = readSupabasePublicConfig();
+  if (config === null) return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
+  const providerStatus = await googleProviderStatus(config);
+  if (providerStatus === "disabled") {
+    return { ok: false, error: GOOGLE_OAUTH_MESSAGES.providerDisabled };
+  }
+  if (providerStatus !== "enabled") {
+    return { ok: false, error: GOOGLE_OAUTH_MESSAGES.unavailable };
+  }
+  try {
+    const origin = await requestOrigin();
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: googleCallbackUrl(origin, nextPath) },
+    });
+    if (error || typeof data?.url !== "string" || data.url === "") {
+      return { ok: false, error: GOOGLE_OAUTH_MESSAGES.failed };
+    }
+    return { ok: true, url: data.url };
+  } catch {
+    return { ok: false, error: GOOGLE_OAUTH_MESSAGES.unavailable };
   }
 }
 

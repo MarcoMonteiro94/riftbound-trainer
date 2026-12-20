@@ -17,8 +17,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { AuthActionResult } from "@/lib/auth/types";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { GOOGLE_OAUTH_MESSAGES } from "@/lib/auth/errors";
+import type { AuthActionResult, GoogleAuthStartResult, GoogleOAuthStatus } from "@/lib/auth/types";
 import { CardImage } from "@/components/cards";
 import {
   isLoginFormEmpty,
@@ -45,14 +46,23 @@ export interface LoginScreenProps {
   readonly starterDeckCount: number;
   /** Safe internal destination after a successful sign in. */
   readonly nextPath?: string | undefined;
+  /** Provider Google no Supabase; desligado/indisponível mostra estado claro. */
+  readonly googleStatus?: GoogleOAuthStatus | undefined;
+  /** Erro devolvido pelo callback OAuth (`/login?authError=...`). */
+  readonly initialError?: string | undefined;
   readonly signInAction: (input: AuthCredentials) => Promise<AuthActionResult>;
   readonly signUpAction: (input: AuthCredentials) => Promise<AuthActionResult>;
+  readonly startGoogleAuthAction: (input: {
+    readonly next?: string | undefined;
+  }) => Promise<GoogleAuthStartResult>;
+  /** Navegação para a URL do provider (injetável nos testes). */
+  readonly navigateTo?: ((url: string) => void) | undefined;
 }
 
 type Mode = "signin" | "create";
 type Pending = "form" | "google" | null;
 type Notice =
-  { readonly kind: "confirm"; readonly message: string } | { readonly kind: "google" | "recovery" };
+  { readonly kind: "confirm"; readonly message: string } | { readonly kind: "recovery" };
 
 const COPY: Record<
   Mode,
@@ -83,7 +93,6 @@ const COPY: Record<
   },
 };
 
-const CHECK_DELAY_MS = 600;
 const ART_CARD_SIZES = "200px";
 
 function GoogleIcon() {
@@ -126,8 +135,12 @@ export function LoginScreen({
   cardCount,
   starterDeckCount,
   nextPath = "/",
+  googleStatus = "enabled",
+  initialError,
   signInAction,
   signUpAction,
+  startGoogleAuthAction,
+  navigateTo,
 }: LoginScreenProps) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
@@ -138,21 +151,15 @@ export function LoginScreen({
   const [errors, setErrors] = useState<LoginFieldErrors>({});
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [authError, setAuthError] = useState<string | null>(initialError ?? null);
   const signinTabRef = useRef<HTMLButtonElement>(null);
   const createTabRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
 
   const copy = COPY[mode];
   const busy = pending !== null;
   const empty = isLoginFormEmpty(email, password);
+  const googleDisabled = googleStatus !== "enabled";
+  const navigate = navigateTo ?? ((url: string) => window.location.assign(url));
   const cardClasses = [
     styles.artCard1,
     styles.artCard2,
@@ -160,16 +167,6 @@ export function LoginScreen({
     styles.artCard4,
     styles.artCard5,
   ];
-
-  function finishWithNotice(kind: "google" | "recovery", via: Pending) {
-    setNotice(null);
-    setPending(via);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setPending(null);
-      setNotice({ kind });
-    }, CHECK_DELAY_MS);
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,11 +203,25 @@ export function LoginScreen({
     }
   }
 
-  function handleGoogle() {
-    if (busy) return;
+  async function handleGoogle() {
+    if (busy || googleDisabled) return;
     setErrors({});
     setAuthError(null);
-    finishWithNotice("google", "google");
+    setNotice(null);
+    setPending("google");
+    try {
+      const result = await startGoogleAuthAction({ next: nextPath });
+      if (!result.ok) {
+        setAuthError(result.error);
+        setPending(null);
+        return;
+      }
+      setPending(null);
+      navigate(result.url);
+    } catch {
+      setAuthError(GOOGLE_OAUTH_MESSAGES.unavailable);
+      setPending(null);
+    }
   }
 
   function handleForgot() {
@@ -545,14 +556,15 @@ export function LoginScreen({
             type="button"
             className={styles.googleButton}
             data-testid="login-google"
-            disabled={busy}
+            disabled={busy || googleDisabled}
             aria-busy={pending === "google" ? true : undefined}
-            onClick={handleGoogle}
+            aria-describedby={googleDisabled ? "login-google-status" : undefined}
+            onClick={() => void handleGoogle()}
           >
             {pending === "google" ? (
               <>
                 <Loader2 className={styles.spinner} aria-hidden="true" size={16} />
-                Checking Google sign-in…
+                Redirecting to Google…
               </>
             ) : (
               <>
@@ -561,6 +573,18 @@ export function LoginScreen({
               </>
             )}
           </button>
+          {googleDisabled && (
+            <p
+              id="login-google-status"
+              className={styles.googleStatus}
+              role="status"
+              data-testid="login-google-status"
+            >
+              {googleStatus === "disabled"
+                ? GOOGLE_OAUTH_MESSAGES.providerDisabled
+                : GOOGLE_OAUTH_MESSAGES.unavailable}
+            </p>
+          )}
 
           <p className={styles.switch}>
             {copy.switchText}{" "}

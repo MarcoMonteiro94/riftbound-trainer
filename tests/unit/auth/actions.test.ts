@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   signUp: vi.fn(),
   signOut: vi.fn(),
+  signInWithOAuth: vi.fn(),
+  settingsFetch: vi.fn(),
   revalidatePath: vi.fn(),
   clearCookies: vi.fn(),
   configured: true,
@@ -11,6 +13,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "localhost:3100", "x-forwarded-proto": "http" }),
+}));
 vi.mock("@/lib/auth/config", () => ({
   readSupabasePublicConfig: () =>
     mocks.configured ? { url: "http://auth.local", anonKey: "anon" } : null,
@@ -21,20 +26,36 @@ vi.mock("@/lib/auth/server", () => ({
       signInWithPassword: mocks.signInWithPassword,
       signUp: mocks.signUp,
       signOut: mocks.signOut,
+      signInWithOAuth: mocks.signInWithOAuth,
     },
   }),
   clearSupabaseAuthCookies: mocks.clearCookies,
 }));
 
-const { signInAction, signOutAction, signUpAction } = await import("@/app/login/actions");
+const { signInAction, signOutAction, signUpAction, startGoogleAuthAction } =
+  await import("@/app/login/actions");
+
+function settings(enabled: boolean) {
+  mocks.settingsFetch.mockImplementation(async () =>
+    Response.json({ external: { email: true, google: enabled } }),
+  );
+}
 
 beforeEach(() => {
   mocks.signInWithPassword.mockReset();
   mocks.signUp.mockReset();
   mocks.signOut.mockReset();
+  mocks.signInWithOAuth.mockReset();
+  mocks.settingsFetch.mockReset();
   mocks.revalidatePath.mockReset();
   mocks.clearCookies.mockReset();
   mocks.configured = true;
+  settings(true);
+  vi.stubGlobal("fetch", mocks.settingsFetch);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("auth server actions", () => {
@@ -122,6 +143,69 @@ describe("auth server actions", () => {
     const dup = await signUpAction({ email: "new@riftbound.gg", password: "correcthorse" });
     expect(dup).toMatchObject({ ok: false });
     if (!dup.ok) expect(dup.error).toContain("already exists");
+  });
+
+  it("starts Google OAuth with the PKCE redirect URL and safe next path", async () => {
+    mocks.signInWithOAuth.mockResolvedValue({
+      data: { provider: "google", url: "http://auth.local/authorize?provider=google" },
+      error: null,
+    });
+    await expect(startGoogleAuthAction({ next: "/decks/abc?x=1#top" })).resolves.toEqual({
+      ok: true,
+      url: "http://auth.local/authorize?provider=google",
+    });
+    expect(mocks.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo: "http://localhost:3100/auth/callback?next=%2Fdecks%2Fabc%3Fx%3D1%23top",
+      },
+    });
+    expect(mocks.settingsFetch).toHaveBeenCalledWith(
+      "http://auth.local/auth/v1/settings",
+      expect.objectContaining({ method: "GET", cache: "no-store" }),
+    );
+
+    await startGoogleAuthAction({ next: "https://evil.example/phish" });
+    expect(mocks.signInWithOAuth).toHaveBeenLastCalledWith({
+      provider: "google",
+      options: { redirectTo: "http://localhost:3100/auth/callback?next=%2F" },
+    });
+  });
+
+  it("fails clearly when Google is disabled, unavailable or accounts are unconfigured", async () => {
+    settings(false);
+    await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
+      ok: false,
+      error: "Google sign-in isn't enabled yet — use email and password or continue as guest.",
+    });
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+
+    mocks.settingsFetch.mockRejectedValue(new Error("offline"));
+    await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
+      ok: false,
+      error:
+        "Google sign-in is unavailable right now — use email and password or continue as guest.",
+    });
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+
+    mocks.configured = false;
+    await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
+      ok: false,
+      error: "Accounts are unavailable right now. Try again later or continue as guest.",
+    });
+    expect(mocks.settingsFetch).toHaveBeenCalledTimes(2);
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it("maps a failed OAuth URL generation to a clear message", async () => {
+    mocks.signInWithOAuth.mockResolvedValue({
+      data: { provider: "google", url: null },
+      error: { message: "boom" },
+    });
+    await expect(startGoogleAuthAction({ next: "/decks" })).resolves.toEqual({
+      ok: false,
+      error: "Google sign-in couldn't be completed. Try again or use email and password.",
+    });
   });
 
   it("sign out always clears cookies and revalidates even on network failure", async () => {

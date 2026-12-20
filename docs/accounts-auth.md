@@ -1,21 +1,24 @@
-# Contas, sessão e premium (#1003, F8)
+# Contas, sessão e premium (#1003, #1024, F8)
 
-Login real com **Supabase Auth** (e-mail + senha) usando `@supabase/supabase-js` e
-`@supabase/ssr`. O modo **Local play, no account** (guest) continua igual: sem cookie, o app lê os
+Login real com **Supabase Auth** (e-mail + senha e **Google OAuth**) usando `@supabase/supabase-js`
+e `@supabase/ssr`. O modo **Local play, no account** (guest) continua igual: sem cookie, o app lê os
 starters e os decks globais (`owner_id is null`), e os E2E/túnel não mudam.
 
 ## Variáveis de ambiente
 
-| Nome                                                                      | Onde                   | Uso                                                                                         |
-| ------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`                                                | servidor (runtime)     | URL do projeto (`https://<ref>.supabase.co` ou local).                                      |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | servidor (runtime)     | Chave **pública** (publishable/anon). É a única usada pelo app.                             |
-| `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`                          | servidor (alternativa) | Aceitas como fallback, também públicas.                                                     |
-| `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`                       | nunca no app           | Só para SQL/MCP administrativo. Nunca importadas pelo bundle nem usadas em `src/lib/auth/`. |
+| Nome                                                                      | Onde                   | Uso                                                                                                            |
+| ------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                                | servidor (runtime)     | URL do projeto (`https://<ref>.supabase.co` ou local).                                                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | servidor (runtime)     | Chave **pública** (publishable/anon). É a única usada pelo app.                                                |
+| `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`                          | servidor (alternativa) | Aceitas como fallback, também públicas.                                                                        |
+| `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`                       | nunca no app           | Só para SQL/MCP administrativo. Nunca importadas pelo bundle nem usadas em `src/lib/auth/`.                    |
+| `SITE_URL` (ou `NEXT_PUBLIC_SITE_URL`)                                    | servidor               | Origem pública dos redirects de Auth (ex.: `https://riftbound.prizecard.app`); sem ela vale o host da request. |
 
 `src/lib/auth/config.ts` lê o env em runtime (para o build não congelar valores e o E2E apontar
 para o mock local sem rede) e ignora qualquer chave de service role. Sem URL/chave pública o app
 trata todo mundo como guest e a tela `/login` informa que as contas estão indisponíveis.
+**Nenhum client secret do Google fica no repositório, no env ou no cliente**: o Client ID/Secret
+ficam só no dashboard do Supabase.
 
 ## Fluxos
 
@@ -24,13 +27,39 @@ trata todo mundo como guest e a tela `/login` informa que as contas estão indis
   (`login-validation.ts`), chamam `signInWithPassword`/`signUp` e mapeiam erros para mensagens
   claras (`src/lib/auth/errors.ts`: credenciais erradas, e-mail não confirmado, conta existente,
   senha fraca, rate limit, contas indisponíveis).
+- **Google OAuth PKCE** (`#1024`): o botão **Continue with Google** em `/login` fica separado do
+  formulário e-mail/senha (o guest continua igual nos dois). A page consulta
+  `GET {SUPABASE_URL}/auth/v1/settings` (`googleProviderStatus` em `src/lib/auth/oauth.ts`) e passa
+  `googleStatus` ao `LoginScreen`: `enabled` mostra o botão ativo; `disabled` (provider ainda não
+  ligado no Supabase) desabilita o botão com mensagem clara em `role="status"`; `unavailable`
+  (settings fora/erro) idem com outro texto. Ao clicar, `startGoogleAuthAction` revalida o status e
+  chama `signInWithOAuth({ provider: "google", options: { redirectTo } })` no cliente
+  `@supabase/ssr` do servidor: o `redirectTo` é `<origem>/auth/callback?next=<destino interno
+seguro>` (`googleCallbackUrl`, `safeNextPath`) e o SDK anexa `sb_flow_id` (opção experimental
+  `appendPkceFlowIdToRedirects`, PKCE S256) e grava o code verifier em cookie httpOnly. O cliente só
+  navega para a URL de autorização devolvida (`aria-busy` + botão desabilitado enquanto isso; erro
+  em `role="alert"`).
+- **Callback `/auth/callback`** (`src/app/auth/callback/route.ts`, GET): lê `code`, `next` e
+  `sb_flow_id`; troca o `code` por sessão com `exchangeCodeForSession(code, { flowId })` (o
+  `@supabase/ssr` grava os cookies httpOnly de sessão e remove o cookie do verifier), revalida o
+  layout (`revalidatePath("/", "layout")`) e redireciona para `safeNextPath(next)` (padrão `/`).
+  Qualquer erro — `error`/`error_code`/`error_description` do GoTrue, código ausente, provider
+  desabilitado (“Unsupported provider: provider is not enabled”), cancelamento (`access_denied`),
+  verifier/fluxo expirado ou falha na troca — é classificado em um código interno
+  (`missing_code`, `cancelled`, `provider_disabled`, `expired`, `failed`, `accounts_unavailable`),
+  sem ecoar o texto cru, e redireciona para `/login?authError=<código>&next=<seguro>`, onde a tela
+  mostra a mensagem fixa em inglês em `role="alert"`. O fluxo implicit (tokens no hash) não é
+  usado.
 - **Sessão no servidor** (`src/lib/auth/server.ts`): cliente `@supabase/ssr` com cookies
   `httpOnly`, `SameSite=Lax` (`Secure` em produção fora do E2E). Cada request valida de verdade com
   `auth.getUser()` contra o Auth — nunca confia no cookie sem verificar. `src/proxy.ts` renova o
-  token e reescreve os cookies quando a request já traz cookie de sessão (sem tocar em guests).
-- **Redirecionamento seguro**: `next` (query de `/login`) passa por `safeNextPath`
+  token e reescreve os cookies quando a request já traz cookie de sessão (sem tocar em guests). A
+  sessão criada pelo OAuth é a mesma das rotas/server actions/RLS do e-mail/senha (`getSessionUser`,
+  `getOwnerId`, `getViewer`); o nome vem de `user_metadata.display_name`/`full_name`/`name`
+  (`displayNameFromMetadata`), e o e-mail do Google já vem verificado, sem etapa de confirmação.
+- **Redirecionamento seguro**: `next` (query de `/login` e do callback) passa por `safeNextPath`
   (`src/lib/auth/redirect.ts`), que só aceita caminho interno (`/…`, sem `//`, esquema, `\` ou
-  controle) e cai em `/` no resto. A action revalida o destino.
+  controle) e cai em `/` no resto. A action e o callback revalidam o destino.
 - **Confirmação de e-mail**: o `signUp` respeita a configuração do projeto Supabase. Quando não vem
   sessão (confirmação obrigatória), a tela mostra “Check your email to confirm your account, then
   sign in” e mantém o CTA de guest; com sessão (auto-confirm), entra direto. O projeto atual está
@@ -39,17 +68,44 @@ trata todo mundo como guest e a tela `/login` informa que as contas estão indis
 - **Logout**: `signOutAction` encerra no Auth, limpa cookies `sb-…-auth-token` (mesmo se a rede
   falhar) e revalida o layout. Fica na sidebar do shell (desktop) e em `/login` quando já logado
   (tela de conta, também o “You” do celular), com o badge **Premium** quando o profile tem o flag.
-- **Google / recuperação de senha**: continuam como avisos honestos de indisponível (“use email
-  and password or continue as guest”); fora do escopo desta issue.
+- **Recuperação de senha**: continua como aviso honesto de indisponível (“Password recovery isn't
+  available yet…”).
 
-## Schema e RLS (`supabase/migrations/0005_accounts_auth.sql` e `0006_cosmetics_1019.sql`)
+## Configurar o Google no Google Cloud + Supabase (Marco/Nasus)
+
+O código funciona sem credenciais do Google no repositório; enquanto o provider não estiver ligado
+no Supabase, `/login` mostra o botão desabilitado com a mensagem “Google sign-in isn't enabled yet”.
+Passos manuais no painel (não versionar Client Secret):
+
+1. **Google Cloud Console** → Google Auth Platform / Credentials → **Create OAuth client ID** →
+   Web application. Authorized JavaScript origins: `https://riftbound.prizecard.app` e
+   `http://localhost:3000` (adicione portas locais extras se usar, ex.: `http://localhost:3100`).
+   Authorized redirect URI (o callback do Supabase, não o do app):
+   **`https://bhymffrrdhxlwvlwxzfe.supabase.co/auth/v1/callback`**.
+2. **Supabase Dashboard** (projeto `riftbound-trainer`, ref `bhymffrrdhxlwvlwxzfe`, `sa-east-1`) →
+   Authentication → Providers → **Google** → Enable e cole o Client ID/Secret do Google Cloud
+   (ficam só no Supabase).
+3. **Authentication → URL Configuration**: Site URL `https://riftbound.prizecard.app`; Redirect
+   URLs incluem **`https://riftbound.prizecard.app/auth/callback**`** (com `**`, porque `next` e
+   `sb_flow_id` vão na query string) e **`http://localhost:3000/auth/callback**`** para dev (ou a
+   porta local usada). Em produção o app usa `SITE_URL` para montar o `redirectTo`.
+4. Conferir (chave pública, sem segredos):
+   `GET https://bhymffrrdhxlwvlwxzfe.supabase.co/auth/v1/settings` com `apikey` deve trazer
+   `external.google: true`; a partir daí o botão em `/login` fica ativo. O app não guarda o
+   client secret nem precisa de env nova.
+
+## Schema e RLS (`supabase/migrations/0005_accounts_auth.sql`, `0006_cosmetics_1019.sql` e `0008_oauth_profile_name.sql`)
 
 - **`profiles`**: `id uuid pk` (FK `auth.users(id) on delete cascade`), `display_name text`,
   `premium boolean not null default false`, `playmat_id`/`cardback_id` (enums do pack de
   cosméticos #1019, default Archive Gold), `created_at`, `updated_at`. Veja
   [`cosmetics.md`](./cosmetics.md).
 - **Trigger de signup**: `auth.users after insert` cria o profile em `public.profiles`, usando
-  `raw_user_meta_data.display_name`/`name` ou o prefixo do e-mail; `on conflict do nothing`.
+  `raw_user_meta_data.display_name`, `full_name` (fallback do #1024), `name` ou o prefixo do e-mail;
+  `on conflict do nothing`. O Google manda `full_name`, `name`, `avatar_url` e `email_verified` em
+  `raw_user_meta_data`; o `avatar_url` não é persistido nem exposto no app. O profile nasce com
+  `premium = false` e as policies de `profiles` não mudaram; contas Google são reconhecidas pelo
+  mesmo `auth.uid()` das contas e-mail/senha.
 - **RLS habilitado** em `profiles`, `decks` e `deck_cards`:
   - `profiles`: `authenticated` lê/insere/atualiza só a própria linha (`id = auth.uid()`).
     `premium` é protegido em três camadas: grant de coluna só para `display_name`/`updated_at`,
@@ -100,19 +156,33 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
 - Decks salvos escolhidos no online são escopados pelo dono verificado (`resolveDeck` →
   `getSavedDeck(id, ownerId)` → `getDeck(db, id, ownerId)`): a conta só enxerga os próprios decks;
   guest continua nos decks globais (`owner_id is null`).
+- O login Google não muda esse contrato: a sessão resultante do OAuth é a mesma sessão Supabase, e
+  o cliente/harness continua enviando o access token dela em `authToken` no handshake/ranked.
 
 ## Testes
 
 - Unit: `tests/unit/auth/` (redirect seguro, erros, config sem service role, verifier de token,
-  profile/premium, actions) e `tests/unit/app/login.test.tsx` (formulário, loading, erros, modos,
-  acessibilidade).
-- Banco: `tests/db/accounts.test.ts` (`pnpm test:db`): trigger/cascade de profiles, RLS de
-  profiles/decks/deck_cards por dono/guest/anon, proteção de `premium` (owner × service role) e
-  ownership do repositório.
+  profile/premium, actions, `oauth.test.ts` para status do provider/`next` seguro/erros/`full_name`,
+  `callback-route.test.ts` para o GET `/auth/callback`) e `tests/unit/app/login.test.tsx`
+  (formulário, loading, erros, modos, Google ativo/desabilitado/erro, acessibilidade).
+- Banco: `tests/db/accounts.test.ts` (`pnpm test:db`): trigger/cascade de profiles (incluindo
+  metadata Google `full_name`/`name` como conta free), RLS de profiles/decks/deck_cards por
+  dono/guest/anon, proteção de `premium` (owner × service role) e ownership do repositório.
 - E2E: `tests/e2e/login.spec.ts` (desktop e mobile) com um mock local do GoTrue
   (`tests/e2e/support/mock-supabase.ts`, sem rede/segredos) e login real pelo Next: sign in, sign
   up com/sem sessão, e-mail não confirmado, credenciais erradas, conta duplicada, `next` externo
   bloqueado, guest, badge Premium (quando há `DATABASE_URL`) e logout.
+- E2E Google: `tests/e2e/login-google.spec.ts` (desktop e mobile) contra o mock local do GoTrue,
+  que expõe `/auth/v1/settings`, `/auth/v1/authorize` e `/auth/v1/token?grant_type=pkce` e valida o
+  S256 code verifier: cobre o botão, o callback PKCE sem rede externa, cookies de sessão httpOnly
+  sem verifier sobrando, `next` seguro, conta free, logout e erros do callback sem ecoar o texto
+  cru do provider.
 - Online: `tests/unit/online/ranked-auth.test.ts`, `queue-modes.test.ts` e `decks.test.ts`
   (handshake create/join/fila, verifier Supabase/HMAC, token inválido/sem config, guest intacto e
   protocolo; o dono do deck salvo). `tests/e2e/online/ranked-1008.spec.ts` cobre o fluxo real.
+
+## Pendências
+
+- Habilitar o provider Google no dashboard do Supabase com o Client ID/Secret do Google Cloud
+  (passos acima); até lá o app mostra o estado desabilitado/erro claro e o smoke real contra
+  produção/cloud não roda. O smoke local/E2E usa o mock do GoTrue.

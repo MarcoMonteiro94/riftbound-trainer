@@ -26,7 +26,6 @@ export function isLoginFormEmpty(email: string, password: string): boolean {
 }
 
 export const LOGIN_NOTICES = {
-  google: "Google sign-in isn't available yet — use email and password or continue as guest.",
   recovery:
     "Password recovery isn't available yet — continue as guest or ask an admin to reset it.",
 } as const;

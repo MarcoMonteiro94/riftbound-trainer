@@ -3,7 +3,7 @@
  * (#1003). O Next fala com ele via NEXT_PUBLIC_SUPABASE_URL em runtime. Mantém
  * usuários em memória; nunca é usado em produção.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 const port = Number(process.env.MOCK_SUPABASE_PORT ?? 54399);
@@ -14,7 +14,31 @@ interface MockUser {
   readonly password: string;
   readonly confirmed: boolean;
   readonly metadata: Record<string, unknown>;
+  readonly provider?: "email" | "google";
 }
+
+interface PendingOAuthCode {
+  readonly challenge: string;
+  readonly method: string;
+  readonly user: MockUser;
+}
+
+const GOOGLE_USER: MockUser = {
+  id: "44444444-4444-4444-8444-444444444444",
+  email: "google@riftbound.gg",
+  password: "",
+  confirmed: true,
+  provider: "google",
+  metadata: {
+    email: "google@riftbound.gg",
+    email_verified: true,
+    full_name: "Google Player",
+    name: "Google Player",
+    avatar_url: "https://lh3.googleusercontent.com/a/mock-google-avatar",
+    provider_id: "mock-google-sub",
+    sub: "mock-google-sub",
+  },
+};
 
 const seeded: MockUser[] = [
   {
@@ -43,9 +67,18 @@ const seeded: MockUser[] = [
 const users = new Map(seeded.map((user) => [user.email.toLowerCase(), user]));
 const accessTokens = new Map<string, MockUser>();
 const refreshTokens = new Map<string, MockUser>();
+const pendingOAuthCodes = new Map<string, PendingOAuthCode>();
 
 function publicUser(user: MockUser) {
   const now = new Date().toISOString();
+  const provider = user.provider ?? "email";
+  const identityData: Record<string, unknown> = { email: user.email, sub: user.id };
+  if (provider === "google") {
+    identityData.email_verified = true;
+    identityData.full_name = user.metadata.full_name;
+    identityData.name = user.metadata.name;
+    identityData.avatar_url = user.metadata.avatar_url;
+  }
   return {
     id: user.id,
     aud: "authenticated",
@@ -54,15 +87,15 @@ function publicUser(user: MockUser) {
     email_confirmed_at: user.confirmed ? now : null,
     confirmed_at: user.confirmed ? now : null,
     phone: "",
-    app_metadata: { provider: "email", providers: ["email"] },
+    app_metadata: { provider, providers: [provider] },
     user_metadata: user.metadata,
     identities: [
       {
         identity_id: randomUUID(),
         id: user.id,
         user_id: user.id,
-        identity_data: { email: user.email, sub: user.id },
-        provider: "email",
+        identity_data: identityData,
+        provider,
         last_sign_in_at: now,
         created_at: now,
         updated_at: now,
@@ -146,6 +179,39 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     sendJson(res, 200, { ok: true });
     return;
   }
+  if (url.pathname === "/auth/v1/settings" && req.method === "GET") {
+    sendJson(res, 200, {
+      external: { email: true, phone: false, google: true, anonymous_users: false },
+      disable_signup: false,
+      mailer_autoconfirm: false,
+    });
+    return;
+  }
+  if (url.pathname === "/auth/v1/authorize" && req.method === "GET") {
+    const provider = url.searchParams.get("provider");
+    if (provider !== "google") {
+      sendError(res, 400, "validation_failed", "Unsupported provider: provider is not enabled");
+      return;
+    }
+    const redirectTo = url.searchParams.get("redirect_to") ?? "";
+    let target: URL;
+    try {
+      target = new URL(redirectTo);
+    } catch {
+      sendError(res, 400, "validation_failed", "Invalid redirect_to");
+      return;
+    }
+    const code = `authcode-${randomUUID()}`;
+    pendingOAuthCodes.set(code, {
+      challenge: url.searchParams.get("code_challenge") ?? "",
+      method: url.searchParams.get("code_challenge_method") ?? "",
+      user: GOOGLE_USER,
+    });
+    target.searchParams.set("code", code);
+    res.writeHead(302, { location: target.toString() });
+    res.end();
+    return;
+  }
   if (url.pathname === "/auth/v1/logout") {
     res.writeHead(204);
     res.end();
@@ -207,6 +273,32 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return;
       }
       sendJson(res, 200, session(user));
+      return;
+    }
+    if (grant === "pkce") {
+      const authCode = typeof body.auth_code === "string" ? body.auth_code : "";
+      const codeVerifier = typeof body.code_verifier === "string" ? body.code_verifier : "";
+      const pending = pendingOAuthCodes.get(authCode);
+      if (!pending) {
+        sendError(res, 400, "flow_state_not_found", "invalid flow state: auth code not found");
+        return;
+      }
+      pendingOAuthCodes.delete(authCode);
+      const expected = createHash("sha256").update(codeVerifier).digest("base64url");
+      if (
+        pending.method.toLowerCase() !== "s256" ||
+        pending.challenge === "" ||
+        pending.challenge !== expected
+      ) {
+        sendError(
+          res,
+          400,
+          "flow_state_code_verifier_mismatch",
+          "code challenge does not match code verifier",
+        );
+        return;
+      }
+      sendJson(res, 200, session(pending.user));
       return;
     }
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
