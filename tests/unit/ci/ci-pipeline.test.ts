@@ -24,36 +24,66 @@ function jobBlock(workflow: string, name: string): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-describe("CI pipeline (#882)", () => {
+describe("CI pipeline (#882/#1074)", () => {
   const workflow = read(".github/workflows/ci.yml");
 
-  it("merges the fast checks into one job to free runner slots", () => {
+  it("keeps the fast checks in one short job without build or browser", () => {
     expect(jobNames(workflow)).toEqual(
-      expect.arrayContaining(["checks", "test", "e2e", "e2e-real-play"]),
+      expect.arrayContaining(["checks", "property", "online", "test", "e2e", "e2e-real-play"]),
     );
     for (const gone of ["lint", "typecheck", "build", "test-db", "e2e-online", "e2e-property"])
       expect(jobNames(workflow)).not.toContain(gone);
     const checks = jobBlock(workflow, "checks");
+    expect(checks).toContain("timeout-minutes: 10");
     for (const step of [
       "pnpm format:check",
       "pnpm lint",
       "pnpm check:real-play",
       "pnpm typecheck",
       "pnpm test:db",
-      "pnpm build",
-      "pnpm test:e2e:online",
-      "name: online-report",
-      "pnpm test:e2e:property",
-      "name: property-failures",
     ])
       expect(checks).toContain(step);
+    expect(checks).not.toContain("pnpm build");
+    expect(checks).not.toContain("pnpm test:e2e:online");
+    expect(checks).not.toContain("pnpm test:e2e:property");
   });
 
-  it("shards the Vitest job into four shards (#915)", () => {
+  it("runs property in its own short job (#1074)", () => {
+    const property = jobBlock(workflow, "property");
+    expect(property).toContain("timeout-minutes: 10");
+    expect(property).toContain("pnpm exec playwright install --with-deps chromium");
+    expect(property).toContain("pnpm build");
+    expect(property).toContain("pnpm test:e2e:property");
+    expect(property).toContain('PROP_SEED: "7"');
+    expect(property).toContain("name: property-failures");
+  });
+
+  it("shards the serial online E2E in two balanced jobs (#1074)", () => {
+    const online = jobBlock(workflow, "online");
+    expect(online).toContain("timeout-minutes: 12");
+    expect(online).toMatch(/shard:\s*\[1,\s*2\]/);
+    expect(online).toContain("--project=online --shard=${{ matrix.shard }}/2");
+    expect(online).toContain("online (${{ matrix.shard }}/2)");
+    expect(online).toContain("pnpm db:migrate");
+    expect(online).toContain("pnpm build");
+    expect(online).toContain("name: online-report-${{ matrix.shard }}");
+    expect(online).toContain("fail-fast: false");
+  });
+
+  it("caps every job timeout at 15 minutes, keeping checks online/property short", () => {
+    const timeouts = [...workflow.matchAll(/^ {4}timeout-minutes: (\d+)$/gm)].map((m) =>
+      Number(m[1]),
+    );
+    expect(timeouts.length).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...timeouts)).toBeLessThanOrEqual(15);
+  });
+
+  it("shards the Vitest job into three shards (#1074)", () => {
     const test = jobBlock(workflow, "test");
-    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3,\s*4\]/);
-    expect(test).toContain("--shard=${{ matrix.shard }}/4");
-    expect(test).toContain("test (${{ matrix.shard }}/4)");
+    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
+    expect(test).toContain("--shard=${{ matrix.shard }}/3");
+    expect(test).toContain("test (${{ matrix.shard }}/3)");
+    expect(test).toContain("timeout-minutes: 12");
     expect(test).toContain("fail-fast: false");
   });
 
