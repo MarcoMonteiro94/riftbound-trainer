@@ -1,0 +1,49 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Signed in · Free
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace You
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - paragraph: You
+  - heading "Cosmetics" [level=1]
+  - paragraph: Make the table yours. Playmats, card backs and alternate art for cards in your deck are part of Premium.
+  - text: Marco Free account
+  - region "Premium isn't active on this account":
+    - heading "Premium isn't active on this account" [level=2]
+    - paragraph: Cosmetics unlock with Premium. During preview, Premium is enabled manually on an account — billing isn't available yet.
+    - button "Get Premium"
+    - button "Back to profile"
+    - paragraph: Premium is checked from your account profile. No purchase is made from this screen.
+  - region "Premium cosmetics preview":
+    - article:
+      - heading "Playmat" [level=3]
+      - text: Premium
+      - paragraph: Seven fields for your side of the table, from Archive Gold to each domain.
+    - article:
+      - heading "Card back" [level=3]
+      - text: Premium
+      - paragraph: Seven backs for your deck, facedown cards and hidden hands. Texture only — never card identity.
+    - article:
+      - heading "Alt art in decks" [level=3]
+      - text: Premium
+      - paragraph: Pick an official printing for any card in your deck, with the main printing as the default.

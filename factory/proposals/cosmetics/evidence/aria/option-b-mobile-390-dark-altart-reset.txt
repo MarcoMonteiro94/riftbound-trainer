@@ -1,0 +1,121 @@
+- banner: RIFTBOUND Trainer · Archive
+- main:
+  - button "Decks"
+  - paragraph: Decks
+  - heading "Edit deck" [level=1]
+  - text: Marco Premium active Premium
+  - heading "Spellstorm Control" [level=2]
+  - text: Annie - Dark Child Legal 1 alternate art
+  - button "Save deck"
+  - button "Play"
+  - tablist "Deck editor sections":
+    - tab "Cards"
+    - tab "Art" [selected]
+    - tab "Table"
+  - region "Deck contents":
+    - heading "Deck contents" [level=2]
+    - text: Choose Art on any card
+    - paragraph: Main Deck
+    - list:
+      - listitem:
+        - img "Vi - Destructive art"
+        - text: Vi - Destructive Alternate art ×3
+        - button "Card art for Vi - Destructive": Art
+      - listitem:
+        - img "Traveling Merchant art"
+        - text: Traveling Merchant 1 printing ×3
+        - button "Card art for Traveling Merchant": Art
+      - listitem:
+        - img "Pouty Poro art"
+        - text: Pouty Poro 1 printing ×3
+        - button "Card art for Pouty Poro": Art
+      - listitem:
+        - img "Annie - Fiery art"
+        - text: Annie - Fiery 1 printing ×1
+        - button "Card art for Annie - Fiery": Art
+      - listitem:
+        - img "Legion Rearguard art"
+        - text: Legion Rearguard 1 printing ×3
+        - button "Card art for Legion Rearguard": Art
+      - listitem:
+        - img "Gust art"
+        - text: Gust 1 printing ×3
+        - button "Card art for Gust": Art
+      - listitem:
+        - img "Flash art"
+        - text: Flash 1 printing ×3
+        - button "Card art for Flash": Art
+      - listitem:
+        - img "Disintegrate art"
+        - text: Disintegrate 1 printing ×3
+        - button "Card art for Disintegrate": Art
+      - listitem:
+        - img "Firestorm art"
+        - text: Firestorm 1 printing ×3
+        - button "Card art for Firestorm": Art
+      - listitem:
+        - img "Mystic Poro art"
+        - text: Mystic Poro 1 printing ×3
+        - button "Card art for Mystic Poro": Art
+      - listitem:
+        - img "Tibbers art"
+        - text: Tibbers 1 printing ×3
+        - button "Card art for Tibbers": Art
+    - paragraph: Runes
+    - list:
+      - listitem:
+        - img "Fury Rune art"
+        - text: Fury Rune 1 printing ×6
+      - listitem:
+        - img "Chaos Rune art"
+        - text: Chaos Rune 1 printing ×6
+    - paragraph: Battlefields
+    - list:
+      - listitem:
+        - img "Void Gate art"
+        - text: Void Gate Battlefield
+      - listitem:
+        - img "Windswept Hillock art"
+        - text: Windswept Hillock Battlefield
+      - listitem:
+        - img "Grove of the God-Willow art"
+        - text: Grove of the God-Willow Battlefield
+  - region "Card art":
+    - heading "Card art — Vi - Destructive" [level=2]
+    - paragraph: Unit · Fury · 2 Energy · 3 Might
+    - button "Close card art"
+    - radiogroup "Official printings for Vi - Destructive":
+      - radio "Vi - Destructive Default printing Default printing Default OGN 036 · Rare":
+        - img "Vi - Destructive Default printing"
+        - text: Default printing Default OGN 036 · Rare
+      - radio "Vi - Destructive Alternate art Alternate art Alt art PR 036a · Promo" [checked]:
+        - img "Vi - Destructive Alternate art"
+        - text: Alternate art Alt art PR 036a · Promo
+    - img "Vi - Destructive Alternate art large preview"
+    - text: Alternate art PR 036a · Promo 5:7 full card
+    - paragraph: "Full official card image: name, cost and Might stay in their printed places; the table overlays stay unchanged."
+    - button "Zoom"
+    - button "Use default printing"
+    - button "Reset alt arts"
+    - button "Done"
+    - paragraph: Changes are part of the deck draft. Save deck applies them to the deck, its preview and your table.
+- navigation "Primary":
+  - link "Home":
+    - /url: "#"
+  - link "Cards":
+    - /url: "#"
+  - link "Play":
+    - /url: "#"
+  - link "Decks":
+    - /url: "#"
+  - link "You":
+    - /url: "#"
+- dialog "Reset alternate arts?":
+  - paragraph: Alt art
+  - heading "Reset alternate arts?" [level=2]
+  - paragraph:
+    - text: Every card in
+    - strong: Spellstorm Control
+    - text: returns to its default printing. Official printings stay available to choose again. Your playmat and card back don't change.
+  - button "Cancel"
+  - button "Reset alt arts"

@@ -1,0 +1,172 @@
+{
+  "generatedBy": "factory/proposals/cosmetics/tools/catalog-audit.mjs",
+  "source": "src/lib/sim/cards/data/catalog.json",
+  "totalCards": 1121,
+  "cardsWithMultiplePrints": 343,
+  "shareWithMultiplePrints": "30.6%",
+  "cardsWithAlternateArtFlag": 121,
+  "shareWithAlternateArtFlag": "10.8%",
+  "cardsWithMultiplePrintsNoAltFlag": 222,
+  "examplesWithMultiplePrintsNoAltFlag": [
+    "Ahri - Confident",
+    "Ahri - Nine-Tailed Fox",
+    "Akali - Brash",
+    "Akali - Rogue Assassin",
+    "Ambessa - Matriarch of War",
+    "Annie - Dark Child"
+  ],
+  "alternateArtPrintCount": 152,
+  "cardsWithOvernumberedPrint": 105,
+  "cardsWithSignaturePrint": 58,
+  "cardsWithoutImageUrl": 0,
+  "cardsWhereLeadPrintIsAlternateArt": 0,
+  "cardsWhereLeadPrintIsOvernumbered": 0,
+  "cardsWhereLeadPrintIsSignature": 0,
+  "cardsWithNoArtistOnAnyPrint": 18,
+  "printRecordFields": [
+    "riftbound_id",
+    "set",
+    "alternateArt",
+    "overnumbered",
+    "signature",
+    "rarity",
+    "artist"
+  ],
+  "hasPerPrintArtUrl": false,
+  "maxPrintsOnOneCard": 19,
+  "sets": [
+    "GRFT",
+    "JDG",
+    "KDA",
+    "LGC",
+    "OGN",
+    "OGS",
+    "OPP",
+    "PR",
+    "RAD",
+    "RFTB",
+    "RWB",
+    "SFD",
+    "SGN",
+    "UNL",
+    "VEN"
+  ],
+  "localArtFixtures": {
+    "directory": "scripts/play/art",
+    "files": 310,
+    "viDestructiveBaseFile": true,
+    "viDestructivePromoFile": true,
+    "note": "Mockup samples use the local official art already committed for real-play E2E; production comments/implementation must not copy these files into the app."
+  },
+  "samples": {
+    "viDestructive": {
+      "name": "Vi - Destructive",
+      "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/036/vi-destructive.webp?v=b38e7bcddb73",
+      "printCount": 3,
+      "prints": [
+        {
+          "riftbound_id": "ogn-036-298",
+          "set": "OGN",
+          "alternateArt": false,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Rare",
+          "artist": "Kudos Productions"
+        },
+        {
+          "riftbound_id": "pr-036a-298",
+          "set": "PR",
+          "alternateArt": false,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Promo",
+          "artist": "Fortiche Production"
+        },
+        {
+          "riftbound_id": "ven-167-166",
+          "set": "VEN",
+          "alternateArt": false,
+          "overnumbered": true,
+          "signature": false,
+          "rarity": "Showcase",
+          "artist": "Grafit Studio"
+        }
+      ]
+    },
+    "ahriAlluring": {
+      "name": "Ahri - Alluring",
+      "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/066/ahri-alluring.webp?v=70bfb0947f0b",
+      "printCount": 3,
+      "prints": [
+        {
+          "riftbound_id": "ogn-066-298",
+          "set": "OGN",
+          "alternateArt": false,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Rare",
+          "artist": "League Splash Team"
+        },
+        {
+          "riftbound_id": "pr-066-298",
+          "set": "PR",
+          "alternateArt": false,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Promo",
+          "artist": "League Splash Team"
+        },
+        {
+          "riftbound_id": "ogn-066a-298",
+          "set": "OGN",
+          "alternateArt": true,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Showcase",
+          "artist": "Wild Rift"
+        }
+      ]
+    },
+    "azirAscendant": {
+      "name": "Azir - Ascendant",
+      "imageUrl": "https://images.rifthunt.com/cards/large/front/sfd/050/azir-ascendant.webp?v=7a3d159c8389",
+      "printCount": 2,
+      "prints": [
+        {
+          "riftbound_id": "sfd-050-221",
+          "set": "SFD",
+          "alternateArt": false,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Rare",
+          "artist": "Six More Vodka"
+        },
+        {
+          "riftbound_id": "sfd-050a-221",
+          "set": "SFD",
+          "alternateArt": true,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Showcase",
+          "artist": "League Splash Team"
+        }
+      ]
+    },
+    "travelingMerchant": {
+      "name": "Traveling Merchant",
+      "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/185/traveling-merchant.webp?v=426713d4ab10",
+      "printCount": 1,
+      "prints": [
+        {
+          "riftbound_id": "ogn-185-298",
+          "set": "OGN",
+          "alternateArt": false,
+          "overnumbered": false,
+          "signature": false,
+          "rarity": "Uncommon",
+          "artist": "Six More Vodka"
+        }
+      ]
+    }
+  }
+}

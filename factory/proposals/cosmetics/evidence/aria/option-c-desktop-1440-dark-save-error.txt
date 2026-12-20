@@ -1,0 +1,103 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Premium · Cosmetics on
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace You
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - paragraph: You
+  - heading "Cosmetics" [level=1]
+  - paragraph: Make the table yours. Playmats, card backs and alternate art for cards in your deck are part of Premium.
+  - text: Marco Premium active Premium
+  - region "Your table":
+    - heading "Your table" [level=2]
+    - text: Premium
+    - button "Customize cosmetics"
+    - button "Open deck editor"
+    - article:
+      - paragraph: Playmat
+      - text: fury
+      - img "Fury Ember Playmat"
+      - paragraph: Fury Ember
+      - paragraph: Ember-red chevrons over a deep petrol field.
+      - button "Change playmat"
+    - article:
+      - paragraph: Card back
+      - text: chaos
+      - img "Chaos Prism Card Back"
+      - paragraph: Chaos Prism
+      - paragraph: Violet facets and offset shards, texture only.
+      - button "Change card back"
+    - article:
+      - paragraph: Alt art in decks
+      - text: 1 custom
+      - paragraph: 1 card uses alternate art in Spellstorm Control.
+      - paragraph: Default printing stays the default (#884). Pick any official printing per card — the deck, preview and table all show it.
+      - button "Open deck editor"
+    - button "Reset cosmetics"
+    - paragraph: Playmat and card back save to your account. Alt art saves with its deck.
+  - region "On the table":
+    - heading "On the table" [level=2]
+    - text: Preview
+    - img "Table preview with Fury Ember playmat and Chaos Prism card back": You Opponent · hidden hand
+    - paragraph: Your playmat sits behind your side of the board; your card back covers your deck and facedown cards. In online matches, your opponent sees your playmat on your side and your card back texture on hidden cards.
+- dialog "Playmat":
+  - paragraph: Cosmetics · Playmat
+  - heading "Playmat" [level=2]
+  - paragraph: Choose the field behind your side of the table. Saved to your account.
+  - button "Close cosmetics"
+  - region "Preview":
+    - paragraph: Preview · pending save
+    - paragraph: Calm Tide Playmat
+    - text: Unsaved
+    - img "Calm Tide Playmat preview": Opponent Your side
+    - text: calm Dark + light
+    - paragraph: Teal rings and slow arcs over a deep petrol field.
+  - region "Choices":
+    - radiogroup "Playmat":
+      - radio "Archive Gold Playmat Archive Gold Default · Gold archive lines over a deep petrol field. The default playmat.":
+        - img "Archive Gold Playmat"
+        - text: Archive Gold Default · Gold archive lines over a deep petrol field. The default playmat.
+      - radio "Fury Ember Playmat Fury Ember Ember-red chevrons over a deep petrol field.":
+        - img "Fury Ember Playmat"
+        - text: Fury Ember Ember-red chevrons over a deep petrol field.
+      - radio "Calm Tide Playmat Calm Tide Teal rings and slow arcs over a deep petrol field." [checked]:
+        - img "Calm Tide Playmat"
+        - text: Calm Tide Teal rings and slow arcs over a deep petrol field.
+      - radio "Mind Lattice Playmat Mind Lattice Blue hex nodes and fine grid lines over a deep petrol field.":
+        - img "Mind Lattice Playmat"
+        - text: Mind Lattice Blue hex nodes and fine grid lines over a deep petrol field.
+      - radio "Body Grove Playmat Body Grove Green branching veins over a deep petrol field.":
+        - img "Body Grove Playmat"
+        - text: Body Grove Green branching veins over a deep petrol field.
+      - radio "Chaos Prism Playmat Chaos Prism Violet facets and offset shards over a deep petrol field.":
+        - img "Chaos Prism Playmat"
+        - text: Chaos Prism Violet facets and offset shards over a deep petrol field.
+      - radio "Order Ledger Playmat Order Ledger Gold ruling, compass arcs and ledger marks over a deep petrol field.":
+        - img "Order Ledger Playmat"
+        - text: Order Ledger Gold ruling, compass arcs and ledger marks over a deep petrol field.
+    - paragraph: Your playmat fills the area behind your Base, runes and piles. Opponents and spectators see it on your side of the table.
+  - alert: Couldn't save your selection. Check your connection and try again.
+  - button "Try again"
+  - button "Reset to default"
+  - button "Close"
+  - paragraph: Saving keeps your previous selection until you confirm. The default is Archive Gold.

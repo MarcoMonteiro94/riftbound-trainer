@@ -1,0 +1,117 @@
+- complementary "Workspace":
+  - link "Riftbound Trainer home":
+    - /url: "#"
+    - text: RIFTBOUND Trainer · Archive
+  - link "Build a deck":
+    - /url: "#"
+  - navigation "Main":
+    - paragraph: Workspace
+    - link "Home":
+      - /url: "#"
+    - link "Play":
+      - /url: "#"
+    - link "Cards":
+      - /url: "#"
+    - link "Decks":
+      - /url: "#"
+    - paragraph: Account
+    - link "Cosmetics":
+      - /url: "#"
+  - text: Marco Premium · Cosmetics on
+  - paragraph: Cosmetics are part of Premium. Practice and decks work without an account.
+- banner:
+  - text: Workspace Decks
+  - link "Search the library…":
+    - /url: "#"
+- main:
+  - button "Decks"
+  - paragraph: Decks
+  - heading "Edit deck" [level=1]
+  - text: Marco Premium active Premium
+  - heading "Spellstorm Control" [level=2]
+  - text: Annie - Dark Child Legal 1 alternate art
+  - button "Save deck"
+  - button "Play"
+  - tablist "Deck editor sections":
+    - tab "Cards" [selected]
+    - tab "Art"
+    - tab "Table"
+  - region "Deck contents":
+    - heading "Deck contents" [level=2]
+    - text: Choose Art on any card
+    - paragraph: Main Deck
+    - list:
+      - listitem:
+        - img "Vi - Destructive art"
+        - text: Vi - Destructive Alternate art ×3
+        - button "Card art for Vi - Destructive": Art
+      - listitem:
+        - img "Traveling Merchant art"
+        - text: Traveling Merchant 1 printing ×3
+        - button "Card art for Traveling Merchant": Art
+      - listitem:
+        - img "Pouty Poro art"
+        - text: Pouty Poro 1 printing ×3
+        - button "Card art for Pouty Poro": Art
+      - listitem:
+        - img "Annie - Fiery art"
+        - text: Annie - Fiery 1 printing ×1
+        - button "Card art for Annie - Fiery": Art
+      - listitem:
+        - img "Legion Rearguard art"
+        - text: Legion Rearguard 1 printing ×3
+        - button "Card art for Legion Rearguard": Art
+      - listitem:
+        - img "Gust art"
+        - text: Gust 1 printing ×3
+        - button "Card art for Gust": Art
+      - listitem:
+        - img "Flash art"
+        - text: Flash 1 printing ×3
+        - button "Card art for Flash": Art
+      - listitem:
+        - img "Disintegrate art"
+        - text: Disintegrate 1 printing ×3
+        - button "Card art for Disintegrate": Art
+      - listitem:
+        - img "Firestorm art"
+        - text: Firestorm 1 printing ×3
+        - button "Card art for Firestorm": Art
+      - listitem:
+        - img "Mystic Poro art"
+        - text: Mystic Poro 1 printing ×3
+        - button "Card art for Mystic Poro": Art
+      - listitem:
+        - img "Tibbers art"
+        - text: Tibbers 1 printing ×3
+        - button "Card art for Tibbers": Art
+    - paragraph: Runes
+    - list:
+      - listitem:
+        - img "Fury Rune art"
+        - text: Fury Rune 1 printing ×6
+      - listitem:
+        - img "Chaos Rune art"
+        - text: Chaos Rune 1 printing ×6
+    - paragraph: Battlefields
+    - list:
+      - listitem:
+        - img "Void Gate art"
+        - text: Void Gate Battlefield
+      - listitem:
+        - img "Windswept Hillock art"
+        - text: Windswept Hillock Battlefield
+      - listitem:
+        - img "Grove of the God-Willow art"
+        - text: Grove of the God-Willow Battlefield
+  - complementary "Deck art":
+    - heading "Card art" [level=2]
+    - paragraph: Official printings only. The main printing (#884) stays the default.
+    - img "Vi - Destructive alternate art"
+    - text: Alternate art PR 036a · Promo
+    - paragraph:
+      - text: 1 card uses alternate art. Choose
+      - strong: Art
+      - text: on any card to compare printings, zoom the full card or reset to default.
+    - button "Edit Vi - Destructive art"
+    - button "Reset alt arts"

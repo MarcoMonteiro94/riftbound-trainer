@@ -1,0 +1,133 @@
+{
+  "issue": 1015,
+  "options": ["a", "b", "c"],
+  "states": [
+    "profile-guest",
+    "profile-free",
+    "profile-premium",
+    "playmats",
+    "cardbacks",
+    "deck-editor",
+    "altart-select",
+    "altart-no-alt",
+    "altart-zoom",
+    "altart-reset",
+    "reset-loadout",
+    "saved",
+    "save-error",
+    "board-practice",
+    "board-online",
+    "board-spectator"
+  ],
+  "screenshots": 108,
+  "pagesAudited": 108,
+  "problems": [],
+  "perOption": {
+    "a": {
+      "pages": 36,
+      "screenshots": 36,
+      "states": [
+        "profile-guest",
+        "profile-free",
+        "profile-premium",
+        "playmats",
+        "cardbacks",
+        "deck-editor",
+        "altart-select",
+        "altart-no-alt",
+        "altart-zoom",
+        "altart-reset",
+        "reset-loadout",
+        "saved",
+        "save-error",
+        "board-practice",
+        "board-online",
+        "board-spectator"
+      ],
+      "problems": 0,
+      "smallTargets": 0,
+      "clippedText": 0,
+      "outOfBoundsX": 0,
+      "contrastFailures": 0,
+      "minContrast": 4.53,
+      "maxBoardScroll": 0,
+      "pageErrors": 0
+    },
+    "b": {
+      "pages": 36,
+      "screenshots": 36,
+      "states": [
+        "profile-guest",
+        "profile-free",
+        "profile-premium",
+        "playmats",
+        "cardbacks",
+        "deck-editor",
+        "altart-select",
+        "altart-no-alt",
+        "altart-zoom",
+        "altart-reset",
+        "reset-loadout",
+        "saved",
+        "save-error",
+        "board-practice",
+        "board-online",
+        "board-spectator"
+      ],
+      "problems": 0,
+      "smallTargets": 0,
+      "clippedText": 0,
+      "outOfBoundsX": 0,
+      "contrastFailures": 0,
+      "minContrast": 4.53,
+      "maxBoardScroll": 0,
+      "pageErrors": 0
+    },
+    "c": {
+      "pages": 36,
+      "screenshots": 36,
+      "states": [
+        "profile-guest",
+        "profile-free",
+        "profile-premium",
+        "playmats",
+        "cardbacks",
+        "deck-editor",
+        "altart-select",
+        "altart-no-alt",
+        "altart-zoom",
+        "altart-reset",
+        "reset-loadout",
+        "saved",
+        "save-error",
+        "board-practice",
+        "board-online",
+        "board-spectator"
+      ],
+      "problems": 0,
+      "smallTargets": 0,
+      "clippedText": 0,
+      "outOfBoundsX": 0,
+      "contrastFailures": 0,
+      "minContrast": 4.82,
+      "maxBoardScroll": 0,
+      "pageErrors": 0
+    }
+  },
+  "interactions": {
+    "a": {
+      "problems": [],
+      "errors": []
+    },
+    "b": {
+      "problems": [],
+      "errors": []
+    },
+    "c": {
+      "problems": [],
+      "errors": []
+    }
+  },
+  "interactionProblems": [],
+  "reducedMotionProblems": []
+}
