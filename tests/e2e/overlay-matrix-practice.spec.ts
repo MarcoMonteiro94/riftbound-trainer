@@ -1,0 +1,629 @@
+import { expect, test, type Page } from "@playwright/test";
+import { endTurn, handCard, startMatch, turnNumber } from "../../scripts/play/driver";
+import { clickHeaderButton, openSetup } from "./helpers";
+import {
+  OVERLAY_THEMES,
+  OVERLAY_VIEWPORTS,
+  assertOverlay,
+  clickCentre,
+  resizeAndTheme,
+} from "./support/overlay-matrix";
+import {
+  reachCombatDamageAssignment,
+  reachLongOrderItems,
+  reachTrashWithFiveCards,
+} from "./support/overlay-fixtures";
+
+const PHONE_VIEWPORTS = OVERLAY_VIEWPORTS.filter((entry) => entry.width < 900);
+const DESKTOP_VIEWPORTS = OVERLAY_VIEWPORTS.filter((entry) => entry.width >= 900);
+
+/** Desktop project mede 1440x900; mobile (Pixel 7, ponteiro coarse) mede 390/360/paisagem. */
+function viewportsFor(testInfo: {
+  project: { name: string };
+}): readonly (typeof OVERLAY_VIEWPORTS)[number][] {
+  return testInfo.project.name === "mobile" ? PHONE_VIEWPORTS : DESKTOP_VIEWPORTS;
+}
+
+// #1051: matriz determinística de overlays/modais/pile viewers/sheets do board
+// (/practice contra o bot, estado real de jogo, seed/deck fixos). As medições
+// são feitas no DOM via elementFromPoint, rect, inert/aria-hidden, overflow,
+// foco e ARIA — nunca dependem de leitura de PNG.
+
+async function openHelp(page: Page): Promise<void> {
+  const rail = page.getByRole("button", { name: "Board help" });
+  if (await rail.isVisible().catch(() => false)) {
+    await rail.click();
+  } else {
+    const headerHelp = page.getByTestId("match-header").getByRole("button", { name: "Help" });
+    if (await headerHelp.isVisible().catch(() => false)) await headerHelp.click();
+    else await clickHeaderButton(page, "Help");
+  }
+  await expect(page.getByTestId("help-overlay")).toBeVisible();
+  await expect(page.getByTestId("help-overlay")).toHaveAttribute("data-state", "placed");
+}
+
+async function activeIsVisibleControl(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    return (
+      active !== null &&
+      active !== document.body &&
+      active.getClientRects().length > 0 &&
+      (active.tagName === "BUTTON" ||
+        active.tagName === "A" ||
+        active.getAttribute("role") === "button")
+    );
+  });
+}
+
+test("board: Setup é sheet modal acima do chrome (T2/Menu), inerte, com foco e Escape (#1041)", async ({
+  page,
+}, testInfo) => {
+  test.fixme(
+    true,
+    "aguardando #1041 (PR #1070: Setup sheet acima do chrome, inert/Escape) — issue filha #1076",
+  );
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+  await endTurn(page);
+  expect(await turnNumber(page)).toBeGreaterThanOrEqual(2);
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await openSetup(page);
+      await expect(page.getByRole("dialog", { name: "Setup" })).toBeVisible();
+      const audit = await assertOverlay(page, {
+        name: `Setup ${viewport.name} ${theme}`,
+        root: "#practice-setup",
+        panel: "#practice-setup",
+        dialog: "#practice-setup",
+        actions: ["Close setup"],
+        modal: true,
+        requireInert: true,
+      });
+      expect(audit.dialogRole, "Setup dialog role").toBe("dialog");
+      expect(audit.ariaModal, "Setup aria-modal").toBe("true");
+      await testInfo.attach(`setup-${viewport.name}-${theme}.png`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#practice-setup")).toHaveCount(0);
+      const restored = await page.evaluate(() => ({
+        headerInert:
+          document
+            .querySelector<HTMLElement>('[data-testid="match-header"]')
+            ?.hasAttribute("inert") ?? null,
+        headerAriaHidden:
+          document
+            .querySelector<HTMLElement>('[data-testid="match-header"]')
+            ?.getAttribute("aria-hidden") ?? null,
+      }));
+      expect(restored.headerInert).toBe(false);
+      expect(restored.headerAriaHidden).toBeNull();
+      await expect.poll(() => activeIsVisibleControl(page)).toBe(true);
+      if (viewport.width < 900) {
+        const toggle = page.getByTestId("match-menu-toggle");
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      }
+    }
+  }
+});
+
+test("board: Trash com 5 cartas reais é o topo, rola interno e fecha em todos os viewports/temas", async ({
+  page,
+}, testInfo) => {
+  void testInfo;
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await reachTrashWithFiveCards(page);
+  await expect(page.locator('[data-pile="trash"][aria-label^="You: Trash,"]')).toHaveAttribute(
+    "aria-label",
+    /5 cards/,
+  );
+
+  for (const viewport of OVERLAY_VIEWPORTS.filter((entry) => entry.width !== 844)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      const details = page.locator('details[data-area="trash"]');
+      await details.locator("summary").click();
+      await expect(details).toHaveAttribute("open", "");
+      const list = details.locator(":scope > div");
+      await expect(list).toContainText("Trash · 5 cards");
+      await expect(list.getByRole("img")).toHaveCount(5);
+      const audit = await assertOverlay(page, {
+        name: `Trash ${viewport.name} ${theme}`,
+        root: 'details[data-area="trash"] > div',
+        panel: 'details[data-area="trash"] > div',
+        actions: [],
+        modal: false,
+        skipTargets: true,
+      });
+      const scroll = await list.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          overflowY: style.overflowY,
+          canScroll:
+            el.scrollHeight <= el.clientHeight + 1 ||
+            style.overflowY === "auto" ||
+            style.overflowY === "scroll",
+        };
+      });
+      if (scroll.scrollHeight > scroll.clientHeight + 1) {
+        expect(scroll.canScroll, `Trash ${viewport.name} ${theme}: list scrolls internally`).toBe(
+          true,
+        );
+      }
+      expect(
+        audit.chromeViolations,
+        `Trash ${viewport.name} ${theme}: chrome/markers above list`,
+      ).toEqual([]);
+      await details.locator("summary").click();
+      await expect(details).not.toHaveAttribute("open", "");
+    }
+  }
+});
+
+test("board: Trash em paisagem 844x390 fica acima do toast do bot (#1051 filha)", async ({
+  page,
+}) => {
+  test.fixme(
+    true,
+    "aguardando issue filha #1076 (Trash/pile viewer acima de toasts/chrome em paisagem; resto do #1041)",
+  );
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await reachTrashWithFiveCards(page);
+  await resizeAndTheme(page, { width: 844, height: 390 }, "dark");
+  const details = page.locator('details[data-area="trash"]');
+  await details.locator("summary").click();
+  await expect(details).toHaveAttribute("open", "");
+  await assertOverlay(page, {
+    name: "Trash 844x390 dark",
+    root: 'details[data-area="trash"] > div',
+    panel: 'details[data-area="trash"] > div',
+    actions: [],
+    modal: false,
+    skipTargets: true,
+  });
+});
+
+test("board: hot-seat Main Deck revelado é um pile viewer topmost e fecha (#1041)", async ({
+  page,
+}, testInfo) => {
+  test.fixme(
+    true,
+    "aguardando #1041 (PR #1070: Setup sheet acessível para ligar Reveal) — issue filha #1076",
+  );
+  test.setTimeout(180_000);
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await page.goto("/practice?scenario=main-phase");
+      await expect(page.getByTestId("match-table")).toBeVisible();
+      await openSetup(page);
+      await page.getByLabel("Reveal the opponent's hand and deck").check();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#practice-setup")).toHaveCount(0);
+      const details = page.locator('details:has(> summary[aria-label^="Opponent: Main Deck"])');
+      await details.locator("summary").click();
+      await expect(details).toHaveAttribute("open", "");
+      const list = page.getByRole("list", { name: "Opponent: Main Deck, top first" });
+      await expect(list.getByRole("listitem").first()).toBeVisible();
+      await assertOverlay(page, {
+        name: `Main Deck ${viewport.name} ${theme}`,
+        root: 'details:has(> summary[aria-label^="Opponent: Main Deck"]) > div',
+        panel: 'details:has(> summary[aria-label^="Opponent: Main Deck"]) > div',
+        actions: [],
+        modal: false,
+        skipTargets: true,
+      });
+      await details.locator("summary").click();
+      await expect(details).not.toHaveAttribute("open", "");
+    }
+  }
+});
+
+test("board: Menu, Log e Help ficam no topo, contidos no viewport e devolvem o foco", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      const mobile = viewport.width < 900;
+
+      // Menu (só no celular/paisagem): todos os itens dentro do viewport, >=44px e clicáveis.
+      if (mobile) {
+        await page.getByTestId("match-menu-toggle").click();
+        const menu = page.locator('#match-menu[data-open="true"]');
+        await expect(menu).toBeVisible();
+        const audit = await assertOverlay(page, {
+          name: `Menu ${viewport.name} ${theme}`,
+          root: '#match-menu[data-open="true"]',
+          panel: '#match-menu[data-open="true"]',
+          actions: ["Help", "Log", "Setup", "Concede"],
+          modal: false,
+        });
+        expect(audit.actions.every((action) => action.inViewport && action.hit)).toBe(true);
+        await page.getByTestId("match-menu-toggle").click();
+        await expect(page.getByTestId("match-menu-toggle")).toHaveAttribute(
+          "aria-expanded",
+          "false",
+        );
+      }
+
+      // Log: sheet/drawer do turno (só onde é sheet; no desktop é painel lateral fixo).
+      if (mobile) {
+        const logButton = page.getByRole("button", { name: "Board log" });
+        if (await logButton.isVisible().catch(() => false)) await logButton.click();
+        else await clickHeaderButton(page, "Log");
+        const log = page.locator('[data-testid="log-section"][data-open="true"]');
+        await expect(log).toBeVisible();
+        const audit = await assertOverlay(page, {
+          name: `Log ${viewport.name} ${theme}`,
+          root: '[data-testid="log-section"][data-open="true"]',
+          panel: '[data-testid="log-section"][data-open="true"]',
+          actions: ["Close log"],
+          modal: false,
+        });
+        expect(audit.actions[0]?.hit, `Log ${viewport.name} ${theme}: Close log hit`).toBe(true);
+        await log.getByRole("button", { name: "Close log" }).click();
+        await expect(page.locator('[data-testid="log-section"][data-open="true"]')).toHaveCount(0);
+      }
+
+      // Help: overlay modal com callouts, fundo coberto, foco preso, 44px e Escape.
+      const opener = mobile
+        ? page.getByRole("button", { name: "Board help" })
+        : page.getByTestId("match-header").getByRole("button", { name: "Help" });
+      await expect(opener).toBeVisible();
+      await opener.focus();
+      await openHelp(page);
+      await assertOverlay(page, {
+        name: `Help ${viewport.name} ${theme}`,
+        root: '[data-testid="help-overlay"]',
+        panel: '[data-testid="help-panel"]',
+        actions: ["Close help", "Glossary", "Replay tips"],
+        modal: true,
+      });
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("help-overlay")).toHaveCount(0);
+      await expect.poll(() => activeIsVisibleControl(page)).toBe(true);
+      await expect(opener).toBeFocused();
+    }
+  }
+});
+
+test("board: action bar de Confirm play/View card abre, é topmost, >=44px e o zoom fecha com foco", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+  const keeper = handCard(page, "Clockwork Keeper");
+  await expect(keeper).toBeVisible();
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await page.keyboard.press("Escape");
+      const card = handCard(page, "Clockwork Keeper");
+      await card.click();
+      const bar = page.getByTestId("play-action");
+      await expect(bar).toBeVisible();
+      await page.waitForTimeout(250);
+      await assertOverlay(page, {
+        name: `Play action ${viewport.name} ${theme}`,
+        root: '[data-testid="play-action"]',
+        panel: '[data-testid="play-action"]',
+        actions: ["Confirm play", "Cancel"],
+        modal: false,
+      });
+
+      // Zoom de carta pelo View card: dialog modal, Close 44px, foco preso e Esc devolve ao botão.
+      const view = bar.getByRole("button", { name: "View card" });
+      const hasView = await view.isVisible().catch(() => false);
+      if (testInfo.project.name === "desktop") {
+        expect(hasView, "desktop action bar keeps View card").toBe(true);
+      }
+      if (hasView) {
+        await clickCentre(view);
+        const dialog = page.getByTestId("card-preview-backdrop");
+        await expect(dialog).toBeVisible();
+        await assertOverlay(page, {
+          name: `Card preview ${viewport.name} ${theme}`,
+          root: '[data-testid="card-preview-backdrop"]',
+          panel: '[data-testid="card-preview"]',
+          dialog: '[data-testid="card-preview-backdrop"]',
+          actions: ["Close preview"],
+          allowOutsidePanel: ["Close preview"],
+          modal: true,
+        });
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(view).toBeFocused();
+      }
+      await bar.getByRole("button", { name: "Cancel" }).click();
+      await expect(bar).toHaveCount(0);
+    }
+  }
+});
+
+test("board: no touch a action bar mantém View card >=44px e abre o zoom (#1045)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "touch path");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+  await handCard(page, "Clockwork Keeper").click();
+  const bar = page.getByTestId("play-action");
+  await expect(bar).toBeVisible();
+  await page.waitForTimeout(300);
+  const view = bar.getByRole("button", { name: "View card" });
+  await expect(view).toBeVisible();
+  const box = (await view.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await clickCentre(view);
+  await expect(page.getByTestId("card-preview-backdrop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("card-preview-backdrop")).toHaveCount(0);
+  await expect(view).toBeFocused();
+});
+
+test("board: assign damage 12 (combate real) fica contido, inerte, e Confirm aplica o dano", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await reachCombatDamageAssignment(page);
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      const modal = viewport.width < 900;
+      if (modal) {
+        await expect(page.getByTestId("decision")).toHaveAttribute("data-modal", "true");
+      }
+      await assertOverlay(page, {
+        name: `Assign damage ${viewport.name} ${theme}`,
+        root: '[data-testid="decision"]',
+        panel: '[data-testid="decision"]',
+        dialog: '[data-testid="decision"]',
+        actions: ["Auto-assign", "Confirm damage"],
+        modal,
+        requireDialogRole: modal,
+        requireInert: modal,
+        allowBackground: modal ? undefined : undefined,
+      });
+    }
+  }
+
+  await resizeAndTheme(page, { width: 390, height: 844 }, "dark");
+  const form = page.getByRole("form", { name: "Assign combat damage" });
+  await clickCentre(form.getByTestId("auto-assign"));
+  await expect(form.getByTestId("damage-assigned")).toHaveText("Assigned 12 of 12");
+  await expect(form.getByTestId("damage-problem")).toContainText("Ready to confirm");
+  await expect(form.getByRole("button", { name: "Confirm damage" })).toBeEnabled();
+  const seq = Number(await page.getByTestId("match-table").getAttribute("data-seq"));
+  await clickCentre(form.getByRole("button", { name: "Confirm damage" }));
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("decision")).not.toContainText("Assign 12 damage among");
+  await expect
+    .poll(async () => Number(await page.getByTestId("match-table").getAttribute("data-seq")))
+    .toBeGreaterThan(seq);
+});
+
+test("board: orderItems com 5 itens reais mantém topo/rodapé visíveis, rola interno e ordena", async ({
+  page,
+}, testInfo) => {
+  test.fixme(
+    true,
+    "aguardando #1050 (PR #1065: decision sheet contido com listas longas) — issue filha #1076",
+  );
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const count = await reachLongOrderItems(page);
+  expect(count).toBeGreaterThanOrEqual(4);
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      const modal = viewport.width < 900;
+      const audit = await assertOverlay(page, {
+        name: `Order items ${viewport.name} ${theme}`,
+        root: '[data-testid="decision"]',
+        panel: '[data-testid="decision"]',
+        dialog: '[data-testid="decision"]',
+        actions: ["Confirm order"],
+        modal,
+        requireDialogRole: modal,
+        requireInert: modal,
+        skipTargets: true,
+      });
+      // Botões rotativos (↑/↓) e controle do topo continuam dentro do sheet/viewport.
+      const controls = await page
+        .getByTestId("decision")
+        .locator("button")
+        .evaluateAll((buttons) =>
+          buttons
+            .filter((button) => {
+              const r = button.getBoundingClientRect();
+              return r.width > 0 && r.height > 0;
+            })
+            .map((button) => {
+              const r = button.getBoundingClientRect();
+              return {
+                label: (button.getAttribute("aria-label") ?? button.textContent ?? "").trim(),
+                w: r.width,
+                h: r.height,
+                inViewport:
+                  r.x >= -1 &&
+                  r.y >= -1 &&
+                  r.right <= innerWidth + 1 &&
+                  r.bottom <= innerHeight + 1,
+              };
+            }),
+        );
+      for (const control of controls) {
+        if (/^Move .* (up|down)$/.test(control.label)) {
+          // Os itens fora da área visível só precisam caber na lista que rola internamente.
+          expect(
+            control.w,
+            `${viewport.name} ${theme}: ${control.label} width`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            control.h,
+            `${viewport.name} ${theme}: ${control.label} height`,
+          ).toBeGreaterThanOrEqual(44);
+        } else {
+          expect(
+            control.inViewport,
+            `${viewport.name} ${theme}: ${control.label} in viewport`,
+          ).toBe(true);
+          expect(
+            control.w,
+            `${viewport.name} ${theme}: ${control.label} width`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            control.h,
+            `${viewport.name} ${theme}: ${control.label} height`,
+          ).toBeGreaterThanOrEqual(44);
+        }
+      }
+      const list = page.getByTestId("decision").getByRole("list", { name: "Items in order" });
+      const scroll = await list.evaluate((el) => ({
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        overflowY: getComputedStyle(el).overflowY,
+      }));
+      if (scroll.scrollHeight > scroll.clientHeight + 1) {
+        expect(
+          audit.actionsVisibleAfterScroll,
+          `${viewport.name} ${theme}: Confirm order after list scroll`,
+        ).toBe(true);
+        expect(
+          ["auto", "scroll"].includes(scroll.overflowY),
+          `${viewport.name} ${theme}: list scrolls internally`,
+        ).toBe(true);
+      }
+    }
+  }
+
+  await resizeAndTheme(page, { width: 390, height: 844 }, "dark");
+  const list = page.getByTestId("decision").getByRole("list", { name: "Items in order" });
+  const rows = list.getByRole("listitem");
+  const before = (await rows.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim());
+  await rows
+    .first()
+    .getByRole("button", { name: / down$/ })
+    .click();
+  await expect
+    .poll(async () => (await rows.first().innerText()).replace(/\s+/g, " ").trim())
+    .not.toBe(before[0]);
+  const seq = Number(await page.getByTestId("match-table").getAttribute("data-seq"));
+  await clickCentre(page.getByTestId("decision").getByRole("button", { name: "Confirm order" }));
+  await expect(page.getByTestId("decision")).not.toContainText("Put the items in order.");
+  await expect
+    .poll(async () => Number(await page.getByTestId("match-table").getAttribute("data-seq")))
+    .toBeGreaterThan(seq);
+});
+
+test("board: painéis de decisão distribute e chooseObjects cabem no modal (scenario determinístico)", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  for (const scenario of ["decision-distribute", "decision-choose-objects"] as const) {
+    for (const viewport of viewportsFor(testInfo)) {
+      for (const theme of OVERLAY_THEMES) {
+        await resizeAndTheme(page, viewport, theme);
+        await page.goto(`/practice?scenario=${scenario}`);
+        const decision = page.getByTestId("decision");
+        await expect(decision).toBeVisible();
+        const modal = viewport.width < 900;
+        if (modal) await expect(decision).toHaveAttribute("data-modal", "true");
+        const allowBackground =
+          scenario === "decision-choose-objects" ? ['[data-area="field"]'] : undefined;
+        await assertOverlay(page, {
+          name: `${scenario} ${viewport.name} ${theme}`,
+          root: '[data-testid="decision"]',
+          panel: '[data-testid="decision"]',
+          dialog: '[data-testid="decision"]',
+          actions: ["Confirm"],
+          modal,
+          requireDialogRole: modal,
+          requireInert: modal,
+          allowBackground: modal ? allowBackground : undefined,
+        });
+      }
+    }
+  }
+});
+
+test("board: resultado da partida é overlay topmost com ações >=44px e rematch muda a seed", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+  await clickHeaderButton(page, "Concede");
+  const confirm = page.getByRole("button", { name: "Concede game" });
+  await expect(confirm).toBeVisible();
+  await confirm.click();
+  const result = page.getByTestId("game-result");
+  await expect(result).toBeVisible();
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await expect(result).toBeVisible();
+      const audit = await assertOverlay(page, {
+        name: `Result ${viewport.name} ${theme}`,
+        root: '[data-testid="game-result"]',
+        panel: '[data-testid="game-result"]',
+        actions: ["View board", "New game", "Replay same shuffle", "Change deck", "Back to Play"],
+        modal: false,
+        allowPageScroll: false,
+      });
+      expect(audit.box, `Result ${viewport.name} ${theme}: box`).not.toBeNull();
+    }
+  }
+
+  await resizeAndTheme(page, { width: 390, height: 844 }, "dark");
+  const before = new URL(page.url()).searchParams.get("seed");
+  await clickCentre(result.getByRole("button", { name: "New game" }));
+  await expect.poll(async () => new URL(page.url()).searchParams.get("seed")).not.toBe(before);
+});
+
+test("board: resultado expõe role dialog/aria-modal e mantém foco/board inerte (#1036)", async ({
+  page,
+}, testInfo) => {
+  test.fixme(true, "aguardando #1036 (PR #1054: role dialog no resultado) — issue filha #1076");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+  await clickHeaderButton(page, "Concede");
+  await page.getByRole("button", { name: "Concede game" }).click();
+  const result = page.getByTestId("game-result");
+  await expect(result).toBeVisible();
+  const audit = await assertOverlay(page, {
+    name: `Result ARIA ${testInfo.project.name}`,
+    root: '[data-testid="game-result"]',
+    panel: '[data-testid="game-result"]',
+    actions: ["View board", "New game"],
+    modal: true,
+    requireDialogRole: true,
+    allowPageScroll: false,
+  });
+  expect(audit.ariaModal).toBe("true");
+  await expect(page.locator('[data-area="field"]')).toHaveAttribute("inert", "");
+});
