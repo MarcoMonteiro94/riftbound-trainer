@@ -100,6 +100,12 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
   const contextB: BrowserContext = await browser.newContext({ ...DESKTOP });
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
+  for (const page of [pageA, pageB]) {
+    await page.addInitScript((wsUrl: string) => {
+      (window as Window & { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
+        wsUrl;
+    }, fixture.wsUrl);
+  }
 
   await pageA.goto(`/online?seed=${SEED}`);
   await openPrivateRoom(pageA);
