@@ -3052,3 +3052,54 @@ a.boardRailButton {
     top: 28px;
   }
 }
+
+/* ---- #1073: the phone hand is a fixed dock above the rail/controls ---- */
+/* Growing Base rows (Gold/tokens/units), Combat/Focus and prompts change the
+   field, never the hand: the dock sits above the 46px portrait rail (or at the
+   bottom of the landscape field, left of the 44px rail), and the field
+   reserves its measured height so the board stays whole above it. The 2px gap
+   keeps the fan's rotated corners clear of the rail. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table[data-testid="match-table"] [data-area="hand"] {
+    position: fixed;
+    right: 0;
+    bottom: calc(46px + 2px + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 2;
+    min-height: var(--hand-card-height);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--color-surface);
+    box-shadow: 0 -1px 0 var(--color-border);
+  }
+
+  .table[data-testid="match-table"] [data-area="field"] {
+    padding-top: 0;
+    padding-bottom: calc(46px + 2px + var(--hand-dock-height, 81px) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  /* Landscape keeps the board's full height for the right column (plates and
+     chain); only the centre column (`you`) reserves the dock at its foot. */
+  .table[data-testid="match-table"] [data-area="hand"] {
+    position: fixed;
+    right: calc(44px + 166px + 2px);
+    bottom: calc(2px + env(safe-area-inset-bottom));
+    left: calc(2px + 38px);
+    z-index: 2;
+    min-height: var(--hand-card-height);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--color-surface);
+    box-shadow: 0 -1px 0 var(--color-border);
+  }
+
+  .table[data-testid="match-table"] [data-area="you"] {
+    padding-bottom: calc(var(--hand-dock-height, 68px) + 6px);
+  }
+}

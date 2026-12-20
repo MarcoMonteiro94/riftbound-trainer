@@ -313,7 +313,8 @@ test("mobile portrait: the hand sits above the rail, the battlefield art is a la
     const railBox = (await rail.boundingBox())!;
     expect(handBox.y + handBox.height).toBeLessThanOrEqual(railBox.y + 1);
     expect(handBox.y).toBeGreaterThan(viewport.height * 0.6);
-    expect(await hand.evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed");
+    // #1073: the hand is a fixed dock above the rail, with its height reserved in the field.
+    expect(await hand.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
     expect(await rail.evaluate((el) => getComputedStyle(el).display)).toBe("flex");
 
     const action = page.getByTestId("chain-action");
