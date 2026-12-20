@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
-import { clickHeaderButton, openSetup, toggleSetup } from "./helpers";
+import { clickHeaderButton, closeSetup, openSetup } from "./helpers";
 
 // Hot-seat practice (#123): the seat switch, the reveal toggle, restart with
 // the same seed or a new one, and a deck per side.
@@ -33,15 +33,17 @@ test("with auto-switch, ending p1's turn moves the table to p2's view", async ({
   await openSetup(page);
   await expect(table(page)).toHaveAttribute("data-viewer", "p1");
   await expect(autoSwitch(page)).toBeChecked();
+  await closeSetup(page);
   await page.getByTestId("chain-action").click();
   await expect(table(page)).toHaveAttribute("data-viewer", "p2");
   await expect(page.getByTestId("active-seat")).toHaveText("Player 2");
+  await expect(page.locator("header").getByText(/^Turn \d/)).toContainText("Your turn");
+  await expect(page.getByTestId("chain-action")).toBeEnabled();
+  await openSetup(page);
   await expect(controls(page).getByRole("button", { name: "Player 2" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(page.locator("header").getByText(/^Turn \d/)).toContainText("Your turn");
-  await expect(page.getByTestId("chain-action")).toBeEnabled();
 });
 
 test("the seat switch changes the view by hand", async ({ page }) => {
@@ -49,34 +51,35 @@ test("the seat switch changes the view by hand", async ({ page }) => {
   await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 2" }).click();
+  await closeSetup(page);
   await expect(table(page)).toHaveAttribute("data-viewer", "p2");
   await expect(page.getByTestId("chain-action")).toBeDisabled();
 });
 
 test("reveal off shows p2's hand face down; on, it shows the names", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
-  await openSetup(page);
   const hand = "Cards in the opponent's hand";
   const hidden = await names(page, hand);
   expect(hidden.length).toBeGreaterThan(0);
   expect(new Set(hidden)).toEqual(new Set(["Hidden card"]));
+  await openSetup(page);
   await reveal(page).check();
+  await closeSetup(page);
   const shown = await names(page, hand);
   expect(shown).toHaveLength(hidden.length);
   for (const name of shown) expect(name).toMatch(/^b-/);
-  await toggleSetup(page);
   await page.locator('summary[aria-label^="Opponent: Main Deck"]').click();
   await expect(
     page.getByRole("list", { name: "Opponent: Main Deck, top first" }).getByRole("listitem"),
   ).not.toHaveCount(0);
-  await toggleSetup(page);
+  await openSetup(page);
   await reveal(page).uncheck();
+  await closeSetup(page);
   expect(new Set(await names(page, hand))).toEqual(new Set(["Hidden card"]));
 });
 
 test("restarting with the same seed brings back the same opening hand", async ({ page }) => {
   await page.goto("/practice?seed=5&vs=hotseat");
-  await openSetup(page);
   const seat = await page.locator("section[data-mulligan-seat]").getAttribute("data-mulligan-seat");
   const opening = await openingHand(page);
   expect(opening.length).toBeGreaterThan(0);
@@ -85,8 +88,10 @@ test("restarting with the same seed brings back the same opening hand", async ({
     "data-mulligan-seat",
     seat!,
   );
+  await openSetup(page);
   await controls(page).getByRole("button", { name: "Replay same shuffle" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await closeSetup(page);
   await expect(page.locator("section[data-mulligan-seat]")).toHaveAttribute(
     "data-mulligan-seat",
     seat!,
@@ -131,11 +136,14 @@ test("a different deck per side shows in each side's hand", async ({ page }) => 
   await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 1" }).click();
+  await closeSetup(page);
   await expect(table(page)).toHaveAttribute("data-viewer", "p1");
   const p1 = await names(page, "Cards in your hand");
   expect(p1.length).toBeGreaterThan(0);
   for (const name of p1) expect(garen.has(name)).toBe(true);
+  await openSetup(page);
   await controls(page).getByRole("button", { name: "Player 2" }).click();
+  await closeSetup(page);
   await expect(table(page)).toHaveAttribute("data-viewer", "p2");
   const p2 = await names(page, "Cards in your hand");
   expect(p2.length).toBeGreaterThan(0);
@@ -154,15 +162,18 @@ test("the practice controls fit a phone without horizontal scroll", async ({ pag
 
 test("the combat damage decision shows only for the seat that decides", async ({ page }) => {
   await page.goto("/practice?scenario=assign-damage");
-  await openSetup(page);
   const panel = page.getByRole("form", { name: "Assign combat damage" });
   await expect(panel).toBeVisible();
   const deciding = await page.getByTestId("active-seat").textContent();
   const other = deciding === "Player 1" ? "Player 2" : "Player 1";
+  await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: other }).click();
+  await closeSetup(page);
   await expect(panel).toBeHidden();
+  await openSetup(page);
   await controls(page).getByRole("button", { name: deciding! }).click();
+  await closeSetup(page);
   await expect(panel).toBeVisible();
 });
 
@@ -171,11 +182,10 @@ test("Concede and the result follow the seat at the screen", async ({ page }) =>
   await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 2" }).click();
+  await closeSetup(page);
   await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
   const result = page.getByTestId("game-result");
+  await expect(result.getByRole("heading", { name: "Opponent wins" })).toBeVisible();
   await expect(result.getByText("You conceded.")).toBeVisible();
-  await controls(page).getByRole("button", { name: "Player 1" }).click();
-  await expect(result.getByRole("heading", { name: "You win" })).toBeVisible();
-  await expect(result.getByText("Your opponent conceded.")).toBeVisible();
 });

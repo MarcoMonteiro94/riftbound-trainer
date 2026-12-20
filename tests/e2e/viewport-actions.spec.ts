@@ -106,8 +106,7 @@ test("mobile: the Chain action and hand are in the first screen and Setup is col
   await toggle.click();
   await expect(page.getByTestId("setup-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("region", { name: "Practice" })).toBeVisible();
-  await openMenu(page);
-  await page.getByTestId("setup-toggle").click();
+  await page.getByRole("button", { name: "Close setup" }).click();
   await expect(page.getByRole("region", { name: "Practice" })).toBeHidden();
 
   // Selecting from the hand needs no scroll: the prompt lands in view.

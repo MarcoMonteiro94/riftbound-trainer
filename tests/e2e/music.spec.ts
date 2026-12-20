@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { closeSetup, openSetup } from "./helpers";
 
 // #848: background music is temporarily disabled. No audio request or playback
 // happens after clicks on the home or the board, and the menu/Setup controls
@@ -67,6 +67,7 @@ test("no audio loads or plays after clicks on the board; setup has no music cont
   await expect(page.getByTestId("setup-section").getByTestId("music-control")).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "Background music" })).toHaveCount(0);
   await expect(page.getByRole("slider", { name: "Music volume" })).toHaveCount(0);
+  await closeSetup(page);
 
   await page.getByTestId("match-table").click({ position: { x: 10, y: 10 } });
   await page.keyboard.press("Tab");

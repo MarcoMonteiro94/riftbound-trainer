@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectChainEmpty, openChainList, openSetup } from "./helpers";
+import { closeSetup, expectChainEmpty, openChainList, openSetup } from "./helpers";
 
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const action = (page: Page) => page.getByTestId("chain-action");
@@ -11,6 +11,7 @@ async function stayAs(page: Page, seat: "Player 1" | "Player 2") {
   const controls = page.getByRole("region", { name: "Practice" });
   await controls.getByLabel("Switch to the player who acts").uncheck();
   await controls.getByRole("button", { name: seat }).click();
+  await closeSetup(page);
 }
 
 test("a spell on the chain resolves after both seats pass Priority", async ({ page }) => {

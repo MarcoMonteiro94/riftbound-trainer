@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
-import { openSetup } from "./helpers";
+import { closeSetup, openSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const table = (page: Page) => page.getByTestId("match-table");
@@ -28,10 +28,12 @@ test("changing the deck mid-match asks first and cancel keeps the table", async 
   await confirm.getByRole("button", { name: "Keep playing" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(p1).toHaveValue("annie");
+  await closeSetup(page);
   await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
   await expect(table(page)).toHaveAttribute("data-seq", seq!);
   await expect(hand).toHaveText(beforeHand!);
 
+  await openSetup(page);
   await p1.selectOption("garen");
   await abandon(page).getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat&p1=garen$/);

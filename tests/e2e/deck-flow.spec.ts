@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
-import { clickHeaderButton, openSetup } from "./helpers";
+import { clickHeaderButton, closeSetup, openSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const annieList = {
@@ -100,6 +100,7 @@ test("direct Play, deep link and result Change deck keep the saved deck context"
   await expect(page.getByTestId("match-source")).toContainText(name);
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(id);
+  await closeSetup(page);
 
   await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();

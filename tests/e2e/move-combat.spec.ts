@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { closeSetup, openSetup } from "./helpers";
 
 // Scenarios (seed 7, p1 at the screen): "two-units" has two ready a-unit-2 in
 // the Base and both battlefields empty; "occupied-battlefield" has the
@@ -15,6 +15,7 @@ async function playAs(page: Page, who: "Player 1" | "Player 2") {
   const auto = controls(page).getByLabel("Switch to the player who acts");
   if (await auto.isChecked()) await auto.uncheck();
   await controls(page).getByRole("button", { name: who }).click();
+  await closeSetup(page);
 }
 
 test("two units in the Base move together and Conquer the battlefield", async ({ page }) => {
