@@ -12,7 +12,7 @@
 
 .message {
   width: 100%;
-  max-width: 720px;
+  max-width: 860px;
   margin: 0 auto;
 }
 
@@ -1710,29 +1710,66 @@
   }
 }
 
-/* #1035: the lobby fits the phone viewport without extra page scroll. Cards,
-   gaps and the header tighten below 720px; on short landscape screens the
-   three columns sit side by side with the footer as a slim bottom row. */
+/* #1035: the lobby fits the phone viewport without extra page scroll. The
+   invite card puts the code and link side by side, cards/gaps tighten, and on
+   short landscape screens a two-column grid keeps header/invite beside the
+   seats and ready card. Duplicate summary labels stay available to readers. */
 @media (max-width: 720px) {
   .lobby {
     gap: var(--space-2);
-    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    padding: 8px var(--space-3) calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .lobbyHead {
     gap: var(--space-1);
   }
 
+  .lobbyGrid {
+    gap: var(--space-2);
+  }
+
   .lobbyBody,
   .lobbyReady {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .lobby .seats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lobby .seat {
+    gap: 1px;
+    padding: 6px 10px;
+  }
+
+  .lobby .inviteCard {
+    flex-wrap: nowrap;
     gap: 8px;
     padding: 10px 12px;
   }
 
-  .lobby .seat {
-    padding: 8px 10px;
+  .lobby .inviteCopy {
+    flex: 1 1 130px;
   }
 
+  .lobby .inviteCard .copyBlock {
+    flex: 1 1 160px;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .lobby .inviteCard .copyButton {
+    min-width: 0;
+  }
+
+  .lobby .inviteCard .inviteLink {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lobby [data-testid="online-lobby-deck-label"],
   .lobby [data-testid="online-lobby-seats-summary"] {
     position: absolute;
     width: 1px;
@@ -1746,10 +1783,27 @@
   }
 }
 
+@media (max-width: 380px) {
+  .lobby {
+    gap: 6px;
+    padding-top: 6px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lobbyGrid {
+    gap: 6px;
+  }
+
+  .lobbyBody,
+  .lobbyReady {
+    padding: 6px 10px;
+  }
+}
+
 @media (max-width: 979.98px) and (max-height: 500px) {
   .lobby {
     display: grid;
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 0.92fr) minmax(0, 1.06fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
     align-items: start;
     column-gap: var(--space-3);
     row-gap: var(--space-2);
@@ -1763,31 +1817,76 @@
     gap: 2px;
   }
 
-  .lobbyBody {
+  .lobby .inviteCard {
+    grid-column: 1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .lobbyGrid {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / span 2;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 8px;
+  }
+
+  .lobbyFooter {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding-top: 0;
+  }
+
+  .lobbyBody {
     gap: 6px;
     padding: 8px 10px;
   }
 
   .lobbyReady {
-    grid-column: 3;
-    grid-row: 1;
-    gap: 6px;
-    padding: 8px 10px;
+    gap: 4px;
+    padding: 6px 10px;
   }
 
-  .lobbyFooter {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    padding-top: 0;
+  .lobby .seats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 
   .lobby .seat {
     gap: 1px;
-    padding: 6px 10px;
+    padding: 5px 8px;
   }
 
+  .lobby .inviteCopy {
+    flex: 1 1 110px;
+  }
+
+  .lobby .inviteCard .roomCode {
+    align-self: flex-start;
+    font-size: 20px;
+    letter-spacing: 0.08em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .lobby .inviteCard .copyBlock {
+    flex: 1 1 140px;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .lobby .inviteCard .copyButton {
+    min-width: 0;
+  }
+
+  .lobby .inviteCard .inviteLink {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lobby [data-testid="online-lobby-deck-label"],
   .lobby [data-testid="online-lobby-seats-summary"] {
     position: absolute;
     width: 1px;

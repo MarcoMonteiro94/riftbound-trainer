@@ -27,9 +27,9 @@ describe("loading stability (#1035)", () => {
     );
   });
 
-  it("keeps the online message screen on the same centered column as the lobby", () => {
+  it("keeps the online message screen on the watch's centered column", () => {
     const css = readFileSync(path.join(root, "src/app/online/online.module.css"), "utf8");
-    expect(css).toMatch(/\.message\s*\{[^}]*max-width:\s*720px;/s);
+    expect(css).toMatch(/\.message\s*\{[^}]*max-width:\s*860px;/s);
   });
 
   it.each([
