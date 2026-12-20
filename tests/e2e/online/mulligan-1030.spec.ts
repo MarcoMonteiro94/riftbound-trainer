@@ -87,6 +87,7 @@ async function createAndJoin(
   browser: Browser,
   viewport: { width: number; height: number },
   mobile = false,
+  prepare?: (pages: { readonly pageA: Page; readonly pageB: Page }) => Promise<void>,
 ): Promise<{
   readonly contextA: BrowserContext;
   readonly contextB: BrowserContext;
@@ -109,6 +110,7 @@ async function createAndJoin(
   }, fixture.wsUrl);
   const framesA = recordFrames(pageA);
   const framesB = recordFrames(pageB);
+  if (prepare !== undefined) await prepare({ pageA, pageB });
 
   await pageA.goto(`/online?seed=${SEED}`);
   await openPrivateRoom(pageA);
@@ -266,6 +268,167 @@ test("two desktop players see both prompts at once, lock in without waiting, and
     ).toEqual(p2Opening);
   } finally {
     await contextC.close().catch(() => undefined);
+    await contextA.close().catch(() => undefined);
+    await contextB.close().catch(() => undefined);
+  }
+});
+
+async function startGameFromReady(pageA: Page, pageB: Page): Promise<void> {
+  const startA = pageA.getByRole("button", { name: "Start game", exact: true });
+  if (await visible(startA)) {
+    await startA.click();
+  } else {
+    await pageB.getByRole("button", { name: "Start game", exact: true }).click();
+  }
+  await expect(pageA.getByTestId("match-header")).toContainText(/Turn 1/);
+  await expect(pageB.getByTestId("match-header")).toContainText(/Turn 1/);
+}
+
+test("p2 can keep first and p1 keeps after, then both enter the match", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { contextA, contextB, pageA, pageB } = await createAndJoin(browser, {
+    width: 1440,
+    height: 900,
+  });
+  try {
+    await reachMulligan(pageA, pageB);
+    await pageB.getByRole("button", { name: "Keep hand" }).click();
+    await expect(pageB.getByTestId("remote-mulligan")).toContainText(
+      /Your mulligan is locked in\. Waiting for .+ to choose their mulligan…/,
+    );
+    await expect(
+      pageA.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
+    ).toBeVisible();
+    await expect(pageA.getByRole("button", { name: "Keep hand" })).toBeEnabled();
+    await pageA.getByRole("button", { name: "Keep hand" }).click();
+    await expect(pageA.getByTestId("ready-to-start")).toBeVisible();
+    await expect(pageB.getByTestId("ready-to-start")).toBeVisible();
+    await startGameFromReady(pageA, pageB);
+  } finally {
+    await contextA.close().catch(() => undefined);
+    await contextB.close().catch(() => undefined);
+  }
+});
+
+test("both Keep hand at once recover from a stale_seq rejection and enter the match", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  interface ParsedFrame {
+    readonly type?: string;
+    readonly intentId?: string;
+    readonly expectedSeq?: number;
+    readonly code?: string;
+    readonly seq?: number;
+    readonly intent?: {
+      readonly type?: string;
+      readonly seat?: string;
+      readonly cardIds?: string[];
+    };
+  }
+  const p2Sent: ParsedFrame[] = [];
+  const p2Incoming: ParsedFrame[] = [];
+  const held: string[] = [];
+  let hold = false;
+  const gate: { flush: (() => void) | null } = { flush: null };
+  const parse = (text: string): ParsedFrame | null => {
+    try {
+      return JSON.parse(text) as ParsedFrame;
+    } catch {
+      return null;
+    }
+  };
+  const { contextA, contextB, pageA, pageB } = await createAndJoin(
+    browser,
+    { width: 1440, height: 900 },
+    false,
+    async ({ pageB: gated }) => {
+      await gated.routeWebSocket(
+        (url) => url.pathname === "/ws",
+        (ws) => {
+          const server = ws.connectToServer();
+          ws.onMessage((message) => {
+            const parsed = parse(typeof message === "string" ? message : String(message));
+            if (parsed !== null) p2Sent.push(parsed);
+            server.send(message);
+          });
+          server.onMessage((message) => {
+            const text = typeof message === "string" ? message : String(message);
+            const parsed = parse(text);
+            if (parsed !== null) p2Incoming.push(parsed);
+            if (hold) {
+              held.push(text);
+              return;
+            }
+            ws.send(text);
+          });
+          gate.flush = () => {
+            hold = false;
+            for (const frame of held.splice(0)) ws.send(frame);
+          };
+        },
+      );
+    },
+  );
+  try {
+    await reachMulligan(pageA, pageB);
+    await expect(
+      pageA.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
+    ).toBeVisible();
+    await expect(
+      pageB.getByTestId("mulligan").getByRole("heading", { name: "Your mulligan" }),
+    ).toBeVisible();
+
+    // p1 locks in and the server advances to the next seq; keep p2's socket behind so
+    // p2 clicks Keep hand against the old seq, exactly like two humans clicking at once.
+    hold = true;
+    await pageA.getByRole("button", { name: "Keep hand" }).click();
+    await expect(pageA.getByTestId("remote-mulligan")).toBeVisible();
+    await expect
+      .poll(() =>
+        held.some((text) => {
+          const frame = parse(text);
+          return frame?.type === "state" && typeof frame.seq === "number" && frame.seq >= 4;
+        }),
+      )
+      .toBe(true);
+    await expect(pageB.getByRole("button", { name: "Keep hand" })).toBeEnabled();
+    await pageB.getByRole("button", { name: "Keep hand" }).click();
+    await expect
+      .poll(() =>
+        held.some((text) => {
+          const frame = parse(text);
+          return frame?.type === "rejected" && frame.code === "stale_seq";
+        }),
+      )
+      .toBe(true);
+    if (gate.flush === null) throw new Error("p2 WebSocket route was never installed");
+    gate.flush();
+
+    await expect(pageA.getByTestId("ready-to-start")).toBeVisible();
+    await expect(pageB.getByTestId("ready-to-start")).toBeVisible();
+    const mulligans = p2Sent.filter((frame) => frame.intent?.type === "mulligan");
+    expect(mulligans).toHaveLength(2);
+    const first = mulligans[0]!;
+    const retry = mulligans[1]!;
+    expect(first.intent).toEqual({ type: "mulligan", seat: "p2", cardIds: [] });
+    expect(retry.intent).toEqual(first.intent);
+    expect(retry.intentId).toBe(first.intentId);
+    const rejection = p2Incoming.find(
+      (frame) =>
+        frame.type === "rejected" &&
+        frame.code === "stale_seq" &&
+        frame.intentId === first.intentId,
+    );
+    expect(rejection).toBeDefined();
+    expect(retry.expectedSeq).toBe(rejection?.seq);
+    expect(retry.expectedSeq).toBeGreaterThan(first.expectedSeq ?? -1);
+    await testInfo.attach("mulligan-simultaneous-keep-ready", {
+      body: await pageB.screenshot(),
+      contentType: "image/png",
+    });
+    await startGameFromReady(pageA, pageB);
+  } finally {
     await contextA.close().catch(() => undefined);
     await contextB.close().catch(() => undefined);
   }

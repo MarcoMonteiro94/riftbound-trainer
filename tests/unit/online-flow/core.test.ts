@@ -5,6 +5,7 @@ import {
   chooseFlowAction,
   flowCandidates,
   formatFlowReport,
+  serverFrameError,
   summarizeLatencies,
   stateSignature,
   withoutStalled,
@@ -258,6 +259,59 @@ describe("flowCandidates", () => {
     const candidates = flowCandidates([button("Auto pay for Gust"), button("Confirm play")], "p1");
     const available = withoutStalled(candidates, new Set(["p1|Auto pay for Gust"]));
     expect(available.map((candidate) => candidate.name)).toEqual(["Confirm play"]);
+  });
+});
+
+describe("serverFrameError", () => {
+  it("ignores a stale_seq rejection because the client retries simultaneous setup intents", () => {
+    expect(
+      serverFrameError({
+        type: "rejected",
+        v: 1,
+        intentId: "m-1",
+        code: "stale_seq",
+        message: "Expected seq 3, but the game is at 4",
+        seq: 4,
+      }),
+    ).toBeNull();
+  });
+
+  it("reports every other rejection and transport error as a fatal ws error", () => {
+    expect(
+      serverFrameError({
+        type: "rejected",
+        v: 1,
+        intentId: "m-2",
+        code: "storage_error",
+        message: "The match could not be saved",
+        seq: 4,
+      }),
+    ).toBe("ws rejected: storage_error The match could not be saved seq=4");
+    expect(
+      serverFrameError({
+        type: "rejected",
+        v: 1,
+        intentId: "m-3",
+        code: "seat_mismatch",
+        message: "Intent seat p1 does not match seat p2",
+        seq: 5,
+      }),
+    ).toBe("ws rejected: seat_mismatch Intent seat p1 does not match seat p2 seq=5");
+    expect(
+      serverFrameError({
+        type: "error",
+        v: 1,
+        code: "unauthorized",
+        message: "Join or resume a room first",
+      }),
+    ).toBe("ws error: unauthorized Join or resume a room first seq=");
+  });
+
+  it("ignores frames that are not errors", () => {
+    expect(serverFrameError({ type: "state", seq: 4 })).toBeNull();
+    expect(serverFrameError({ type: "pong", nonce: 1 })).toBeNull();
+    expect(serverFrameError(null)).toBeNull();
+    expect(serverFrameError("not json")).toBeNull();
   });
 });
 
