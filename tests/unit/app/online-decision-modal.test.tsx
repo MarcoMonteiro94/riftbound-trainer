@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MatchProvider } from "@/lib/sim/client/react";
+import { PickProvider } from "@/components/table/pick-interaction";
+import { OnlineDecisionDialog } from "@/app/online/slots/decision-modal";
+import { createScenarioController, type MatchController } from "@/lib/sim/client";
+import { cardInstanceId } from "@/lib/sim/engine";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+function renderDialog(controller: MatchController, seat: "p1" | "p2" = "p1") {
+  act(() =>
+    root.render(
+      <MatchProvider controller={controller}>
+        <div data-testid="match-table" tabIndex={-1}>
+          <div data-area="field">
+            <button type="button">Board target</button>
+          </div>
+          <div data-area="panel">
+            <button type="button">Panel button</button>
+          </div>
+        </div>
+        <PickProvider seat={seat}>
+          <OnlineDecisionDialog seat={seat} connection="connected" />
+        </PickProvider>
+      </MatchProvider>,
+    ),
+  );
+}
+
+const dialog = () => document.querySelector<HTMLElement>('[data-testid="decision"]');
+const button = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (element) => element.textContent?.trim() === name,
+  );
+
+const KINDS: readonly (readonly [string, Parameters<typeof createScenarioController>[0]])[] = [
+  ["yesNo", "decision-yes-no"],
+  ["chooseMode", "decision-choose-mode"],
+  ["chooseNumber", "decision-choose-number"],
+  ["chooseObjects", "decision-choose-objects"],
+  ["chooseObjects", "decision-look-top"],
+  ["orderItems", "decision-order-items"],
+  ["distribute", "decision-distribute"],
+  ["chooseLocation", "decision-choose-location"],
+  ["chooseName", "decision-choose-name"],
+  ["chooseTopOrBottom", "decision-top-or-bottom"],
+  ["chooseOption", "decision-choose-option"],
+  ["choosePlayer", "decision-choose-player"],
+  ["chooseObjects", "assign-damage"],
+];
+
+describe("OnlineDecisionDialog (#1031)", () => {
+  for (const [kind, scenario] of KINDS) {
+    it(`shows ${kind} as a labelled modal dialog for the deciding seat (${scenario})`, () => {
+      const controller = createScenarioController(scenario);
+      renderDialog(controller);
+      const element = dialog();
+      expect(element).not.toBeNull();
+      expect(element!.getAttribute("role")).toBe("dialog");
+      expect(element!.getAttribute("aria-modal")).toBe("true");
+      expect(element!.getAttribute("aria-labelledby")).toBeTruthy();
+      expect(element!.dataset.modal).toBe("true");
+      expect(element!.dataset.onlineDecision).toBe("true");
+      const heading = element!.querySelector<HTMLElement>("h2");
+      expect(heading?.textContent).toBe("Decision");
+      expect(document.activeElement).toBe(heading);
+      expect(element!.getAttribute("aria-labelledby")).toBe(heading!.id);
+      expect(element!.textContent).not.toContain("No decision pending.");
+      expect(element!.textContent).not.toContain("Waiting for");
+    });
+  }
+
+  it("hides the rest of the table with inert/aria-hidden for a non-board decision", () => {
+    renderDialog(createScenarioController("decision-yes-no"));
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
+    expect(main.hasAttribute("inert")).toBe(true);
+    expect(main.getAttribute("aria-hidden")).toBe("true");
+    expect(dialog()!.textContent).toContain("Use this optional effect?");
+    act(() => button("Yes")!.click());
+    expect(dialog()).toBeNull();
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(main.getAttribute("aria-hidden")).toBeNull();
+    expect(main.contains(document.activeElement)).toBe(true);
+  });
+
+  it("keeps the board field live for chooseObjects on the table, so targets stay clickable", () => {
+    renderDialog(createScenarioController("decision-choose-objects"));
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
+    const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
+    const panel = main.querySelector<HTMLElement>('[data-area="panel"]')!;
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(field.hasAttribute("inert")).toBe(false);
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(panel.getAttribute("aria-hidden")).toBe("true");
+    const layer = document.querySelector<HTMLElement>('[data-testid="decision-layer"]')!;
+    expect(layer.dataset.passthrough).toBe("true");
+    expect(dialog()!.dataset.passthrough).toBe("true");
+    expect(dialog()!.dataset.placement).toMatch(/^(top|bottom)$/);
+  });
+
+  it("blocks the table for looked-at cards (off-board chooseObjects) and keeps the cards in a sized body", () => {
+    renderDialog(createScenarioController("decision-look-top"));
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
+    expect(main.hasAttribute("inert")).toBe(true);
+    expect(dialog()!.dataset.offBoard).toBe("true");
+    const layer = document.querySelector<HTMLElement>('[data-testid="decision-layer"]')!;
+    expect(layer.dataset.passthrough).toBeUndefined();
+  });
+
+  it("shows the replacement order (chooseMode variant) in the modal", () => {
+    const controller = createScenarioController("replacement-order");
+    const play = controller
+      .legalIntents("p1")
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          controller.getState().cards[cardInstanceId(intent.cardId)]?.defId === "a-unit-2",
+      )!;
+    controller.dispatch(play);
+    renderDialog(controller);
+    expect(dialog()!.textContent).toContain("Choose which replacement effect applies first.");
+    expect(dialog()!.dataset.decisionKind).toBe("chooseMode");
+  });
+
+  it("is absent for the waiting seat (no blocking overlay for the opponent)", () => {
+    renderDialog(createScenarioController("decision-opponent"), "p1");
+    expect(dialog()).toBeNull();
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
+    expect(main.hasAttribute("inert")).toBe(false);
+  });
+
+  it("shows the decider's decision to the second seat and answers it", () => {
+    const controller = createScenarioController("decision-opponent");
+    renderDialog(controller, "p2");
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.textContent).not.toContain("Waiting for");
+    act(() => button("No")!.click());
+    expect(controller.getState().pendingDecision).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it("traps Tab inside the dialog", () => {
+    const original = HTMLElement.prototype.getClientRects;
+    Object.defineProperty(HTMLElement.prototype, "getClientRects", {
+      configurable: true,
+      value() {
+        return [{ width: 44, height: 44 }];
+      },
+    });
+    try {
+      renderDialog(createScenarioController("decision-yes-no"));
+      const modal = dialog()!;
+      const yes = [...modal.querySelectorAll<HTMLButtonElement>("button")][0]!;
+      const no = [...modal.querySelectorAll<HTMLButtonElement>("button")].at(-1)!;
+      act(() => no.focus());
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      });
+      expect(document.activeElement).toBe(yes);
+      act(() => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
+        );
+      });
+      expect(document.activeElement).toBe(no);
+      act(() => modal.querySelector("h2")!.focus());
+      act(() => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
+        );
+      });
+      expect(document.activeElement).toBe(no);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "getClientRects", {
+        configurable: true,
+        value: original,
+      });
+    }
+  });
+});

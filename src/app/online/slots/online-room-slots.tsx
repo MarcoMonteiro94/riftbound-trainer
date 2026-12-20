@@ -15,6 +15,7 @@ import type { OnlineLobbySlots } from "../online-lobby";
 import type { OnlineRoomPanelSlots } from "../online-room-panel";
 import { LifecycleResultNotice, LifecycleWaitingNotice } from "./lifecycle-notice";
 import { PresenceNotice } from "./presence-notice";
+import { OnlineDecisionDialog } from "./decision-modal";
 import { PriorityNotice } from "./priority-notice";
 import { ResponseReopenSlot } from "./response-modal";
 import { WatchLink } from "./watch-link";
@@ -60,5 +61,6 @@ export function onlineTableSlotsFor({
       waiting: <LifecycleWaitingNotice />,
     },
     panel: <PriorityNotice room={room} seat={seat} />,
+    decision: <OnlineDecisionDialog seat={seat} connection={connection} />,
   };
 }
