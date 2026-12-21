@@ -552,6 +552,13 @@ describe("protocol v1 Casual/Ranked additions (#1008)", () => {
         v: 1,
         state: "waiting",
         mode: "ranked",
+        rating: { ...RANKED_PROFILE, season: "0000-01" },
+      },
+      {
+        type: "queue",
+        v: 1,
+        state: "waiting",
+        mode: "ranked",
         rating: { ...RANKED_PROFILE, accountId: "acct-leak" },
       },
       { type: "queue", v: 1, state: "waiting", mode: "ranked", position: 0 },

@@ -84,13 +84,13 @@ em `[0, 1]` ou `null` quando `games === 0`.
 
 Query validada com Zod (`src/lib/me-stats.ts` + `src/lib/stats`):
 
-| Parâmetro | Valores                                                                  | Default         | Erro 400                                         |
-| --------- | ------------------------------------------------------------------------ | --------------- | ------------------------------------------------ |
-| `mode`    | `all`, `casual`, `ranked`                                                | `all`           | `Mode must be one of: all, casual, ranked.`      |
-| `period`  | `7d`, `30d`, `season`, `all` (UTC)                                       | `all`           | `Period must be one of: 7d, 30d, season, all.`   |
-| `season`  | `YYYY-MM` (validado sempre que presente; aplicado só em `period=season`) | mês UTC atual   | `Season must use YYYY-MM (for example 2026-12).` |
-| `limit`   | inteiro `1..100`                                                         | `20`            | `Limit must be a whole number from 1 to 100.`    |
-| `cursor`  | cursor opaco base64url (`{v:1,t,m}`)                                     | primeira página | `Invalid cursor.`                                |
+| Parâmetro | Valores                                                                              | Default         | Erro 400                                         |
+| --------- | ------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------ |
+| `mode`    | `all`, `casual`, `ranked`                                                            | `all`           | `Mode must be one of: all, casual, ranked.`      |
+| `period`  | `7d`, `30d`, `season`, `all` (UTC)                                                   | `all`           | `Period must be one of: 7d, 30d, season, all.`   |
+| `season`  | `YYYY-MM`, ano `0001..9999` (ano `0000` é rejeitado; aplicado só em `period=season`) | mês UTC atual   | `Season must use YYYY-MM (for example 2026-12).` |
+| `limit`   | inteiro `1..100`                                                                     | `20`            | `Limit must be a whole number from 1 to 100.`    |
+| `cursor`  | cursor opaco base64url (`{v:1,t,m}`)                                                 | primeira página | `Invalid cursor.`                                |
 
 `period=7d/30d` usa janela móvel terminando em `now`; `period=season` usa
 início/fim do mês UTC, ambos inclusivos (`finished_at >= start AND <= end`).

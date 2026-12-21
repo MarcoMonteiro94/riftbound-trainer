@@ -285,13 +285,14 @@ export interface GlobalStatsPayload {
 
 const SEASON_OPTION_COUNT = 12;
 
-function monthShift(season: string, delta: number): string {
+function monthShift(season: string, delta: number): string | null {
   const parsed = statsSeasonSchema.safeParse(season);
   if (!parsed.success) throw new RangeError("season must be YYYY-MM");
   const [yearText, monthText] = season.split("-");
   const index = Number(yearText) * 12 + (Number(monthText) - 1) + delta;
   const year = Math.floor(index / 12);
   const month = (index % 12) + 1;
+  if (year < 1 || year > 9999) return null;
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
 }
 
@@ -310,10 +311,11 @@ export function recentSeasonOptions(
   }
   const seasons = new Set<string>();
   for (let offset = 0; offset < count; offset += 1) {
-    seasons.add(monthShift(currentSeason, -offset));
+    const shifted = monthShift(currentSeason, -offset);
+    if (shifted !== null) seasons.add(shifted);
   }
   if (selectedSeason !== null) {
-    monthShift(selectedSeason, 0);
+    if (monthShift(selectedSeason, 0) === null) throw new RangeError("season must be YYYY-MM");
     seasons.add(selectedSeason);
   }
   return [...seasons].sort().reverse();

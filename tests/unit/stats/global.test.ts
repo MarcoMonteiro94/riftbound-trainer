@@ -97,6 +97,16 @@ describe("global stats query filters (#1102)", () => {
     expect(all.ok && all.value).toMatchObject({ period: "all", season: null });
     const invalid = parse("period=7d&season=2026-13");
     expect(invalid).toEqual({ ok: false, field: "season", error: STATS_SEASON_ERROR });
+    expect(parse("period=season&season=0000-01")).toEqual({
+      ok: false,
+      field: "season",
+      error: STATS_SEASON_ERROR,
+    });
+    expect(parse("period=all&season=0000-12")).toEqual({
+      ok: false,
+      field: "season",
+      error: STATS_SEASON_ERROR,
+    });
   });
 
   it("accepts all/casual/ranked modes and rejects others with an English message", () => {
@@ -317,5 +327,7 @@ describe("season selector options (#1102)", () => {
     expect(() => recentSeasonOptions("2026-13", null, 2)).toThrow(RangeError);
     expect(() => recentSeasonOptions("2026-12", "bad", 2)).toThrow(RangeError);
     expect(() => recentSeasonOptions("2026-12", null, 0)).toThrow(RangeError);
+    expect(recentSeasonOptions("0001-01", null, 3)).toEqual(["0001-01"]);
+    expect(() => recentSeasonOptions("2026-12", "0000-01", 2)).toThrow(RangeError);
   });
 });

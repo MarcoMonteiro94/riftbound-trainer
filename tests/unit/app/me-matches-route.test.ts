@@ -136,6 +136,7 @@ describe("GET /api/me/matches (#1100)", () => {
     ["mode=other", "Mode must be one of: all, casual, ranked."],
     ["period=1y", "Period must be one of: 7d, 30d, season, all."],
     ["season=2026-13", "Season must use YYYY-MM (for example 2026-12)."],
+    ["period=season&season=0000-01", "Season must use YYYY-MM (for example 2026-12)."],
     ["limit=0", "Limit must be a whole number from 1 to 100."],
     ["limit=101", "Limit must be a whole number from 1 to 100."],
     ["cursor=bad", "Invalid cursor."],

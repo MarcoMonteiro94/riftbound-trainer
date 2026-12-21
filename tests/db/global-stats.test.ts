@@ -11,6 +11,7 @@ import type { MatchHistoryInput } from "@/lib/sim/online/history";
 import { assertStatsTestDatabase } from "../support/stats-database";
 import type { DeckMeta } from "@/lib/sim/online/decks";
 import { parseGlobalStatsQueryParams, type GlobalStatsQuery } from "@/lib/stats/global";
+import { STATS_SEASON_ERROR } from "@/lib/stats/period";
 import { NOT_ENOUGH_GAMES_LABEL } from "@/lib/stats/sample";
 
 const url = assertStatsTestDatabase(process.env.DATABASE_URL).url;
@@ -438,6 +439,12 @@ describe("global stats repository over match_history (#1102)", () => {
     expect(
       november.rankedDistribution?.buckets.find((bucket) => bucket.key === "1400-1499")?.count,
     ).toBe(2);
+  });
+
+  it("rejects season year 0000 at the parser instead of sending it to timestamptz", () => {
+    expect(
+      parseGlobalStatsQueryParams(new URLSearchParams("period=season&season=0000-01"), NOW),
+    ).toEqual({ ok: false, field: "season", error: STATS_SEASON_ERROR });
   });
 
   it("returns a valid empty state for a period with no matches or ranked players", async () => {

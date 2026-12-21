@@ -24,7 +24,7 @@ export const PROVISIONAL_GAMES = 10;
 export const K_PROVISIONAL = 32;
 export const K_ESTABLISHED = 16;
 
-export const SEASON_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const SEASON_PATTERN = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
 
 export interface RankedProfile {
   readonly accountId: string;

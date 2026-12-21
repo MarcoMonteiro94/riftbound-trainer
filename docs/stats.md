@@ -65,7 +65,8 @@ período/modo não recalculam a streak sem aviso.
 
 - Temporada = mês UTC `YYYY-MM` via `seasonFor(timestampMs)`/`defaultSeason(now)`.
   A virada acontece em `00:00:00.000Z` do dia 1; `isValidSeason` rejeita mês 00/13,
-  sem zero à esquerda, formatos extras e espaços.
+  sem zero à esquerda, formatos extras e espaços, e o ano `0000` (o PostgreSQL
+  não representa o ano zero em `timestamptz`: o ano aceito é `0001..9999`).
 - `seasonStartMs(season)` = `YYYY-MM-01T00:00:00.000Z`; `seasonEndMs(season)` =
   `23:59:59.999Z` do último dia do mês (inclusive em ano bissexto e virada de ano).
 - `periodRange({ period, season?, now? })` devolve

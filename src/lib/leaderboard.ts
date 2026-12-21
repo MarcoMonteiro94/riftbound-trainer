@@ -124,7 +124,7 @@ export function currentSeason(now: number = Date.now()): string {
 
 /** `2026-12` -> `December 2026` (UTC month, no local timezone drift). */
 export function seasonLabel(season: string): string {
-  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(season);
+  const match = /^(?!0000)(\d{4})-(0[1-9]|1[0-2])$/.exec(season);
   if (match === null) return season;
   const year = Number(match[1]);
   const month = Number(match[2]);

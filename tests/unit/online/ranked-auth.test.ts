@@ -299,11 +299,13 @@ describe("GET /ranked/me and account message rate limit (#1008)", () => {
       });
       expect(JSON.stringify(invalidBody)).not.toContain("wrong-token");
 
-      const badSeason = await fetch(`${server.url}/ranked/me?season=2026-13`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      expect(badSeason.status).toBe(400);
-      expect(await badSeason.json()).toMatchObject({ error: "invalid_request" });
+      for (const bad of ["2026-13", "0000-01"]) {
+        const badSeason = await fetch(`${server.url}/ranked/me?season=${bad}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        expect(badSeason.status).toBe(400);
+        expect(await badSeason.json()).toMatchObject({ error: "invalid_request" });
+      }
 
       const fresh = await fetch(`${server.url}/ranked/me`, {
         headers: { Authorization: `Bearer ${token}` },

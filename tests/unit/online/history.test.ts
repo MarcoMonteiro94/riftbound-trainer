@@ -51,6 +51,7 @@ describe("match history contract (#1046)", () => {
   it("validates the same invariants as the DB checks", () => {
     expect(() => validateMatchHistoryInput(input())).not.toThrow();
     expect(() => validateMatchHistoryInput(input({ season: "2026-13" }))).toThrow(/season/);
+    expect(() => validateMatchHistoryInput(input({ season: "0000-01" }))).toThrow(/season/);
     expect(() => validateMatchHistoryInput(input({ season: "2026-1" }))).toThrow(/season/);
     expect(() => validateMatchHistoryInput(input({ mode: "practice" as never }))).toThrow(/mode/);
     expect(() => validateMatchHistoryInput(input({ durationMs: -1 }))).toThrow(/durationMs/);

@@ -224,7 +224,7 @@ export const matchHistory = pgTable(
   },
   (t) => [
     check("match_history_mode_check", sql`${t.mode} in ('casual', 'ranked')`),
-    check("match_history_season_check", sql`${t.season} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("match_history_season_check", sql`${t.season} ~ '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("match_history_duration_check", sql`${t.durationMs} >= 0`),
     check("match_history_end_reason_check", sql`${t.endReason} in ('concede', 'victory')`),
     check("match_history_winner_seat_check", sql`${t.winnerSeat} in ('p1', 'p2')`),
@@ -281,7 +281,7 @@ export const rankedProfiles = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.accountId, t.season] }),
-    check("ranked_profiles_season_check", sql`${t.season} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("ranked_profiles_season_check", sql`${t.season} ~ '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check(
       "ranked_profiles_rating_check",
       sql`${t.rating} between 100 and 1000000 and ${t.peakRating} between 100 and 1000000`,
@@ -318,7 +318,7 @@ export const rankedMatches = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("ranked_matches_season_check", sql`${t.season} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("ranked_matches_season_check", sql`${t.season} ~ '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("ranked_matches_winner_seat_check", sql`${t.winnerSeat} in ('p1', 'p2')`),
     check("ranked_matches_reason_check", sql`${t.reason} in ('concede', 'victory')`),
     check("ranked_matches_accounts_check", sql`${t.accountP1} <> ${t.accountP2}`),

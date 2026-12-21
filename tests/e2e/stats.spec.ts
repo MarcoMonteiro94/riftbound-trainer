@@ -382,6 +382,9 @@ test("signed-in global stats show aggregates, filters, empty/invalid states, pri
   await expect(page.getByRole("heading", { level: 1, name: "Global stats" })).toBeVisible();
   await page.goto("/stats?mode=bogus");
   await expect(page.getByTestId("stats-invalid-filters")).toContainText("Mode must be one of");
+  await page.goto("/stats?period=season&season=0000-01");
+  await expect(page.getByTestId("stats-invalid-filters")).toContainText("YYYY-MM");
+  await expect(page.getByTestId("stats-error")).toHaveCount(0);
 
   // API: private short cache, public projection, ignored unknown params and validation.
   const api = await page.request.get(
@@ -432,7 +435,12 @@ test("signed-in global stats show aggregates, filters, empty/invalid states, pri
   expect(raw).not.toContain("accountId");
   expect(raw).not.toContain("deckId");
 
-  for (const query of ["period=year", "mode=bogus", `period=season&season=2031-13`]) {
+  for (const query of [
+    "period=year",
+    "mode=bogus",
+    `period=season&season=2031-13`,
+    "period=season&season=0000-01",
+  ]) {
     const bad = await page.request.get(`/api/stats/global?${query}`);
     expect(bad.status(), query).toBe(400);
     expect(await bad.json()).toMatchObject({ error: "invalid_request" });

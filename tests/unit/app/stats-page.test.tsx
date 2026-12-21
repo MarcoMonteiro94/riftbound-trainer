@@ -85,6 +85,7 @@ describe("/stats page (#1133)", () => {
   it.each([
     [{ period: "year" }, "Period must be one of"],
     [{ season: "2026-13" }, "YYYY-MM"],
+    [{ season: "0000-01" }, "YYYY-MM"],
     [{ mode: "bogus" }, "Mode must be one of"],
   ])(
     "shows an accessible invalid-filter state without rendering the loader for %j",
