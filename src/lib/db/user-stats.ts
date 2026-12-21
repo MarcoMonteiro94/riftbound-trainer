@@ -4,11 +4,12 @@
  * como argumento (roda em `pnpm test:db`). A conta vem sempre da sessão no
  * handler; toda consulta filtra por ela. Nenhuma projeção carrega e-mail,
  * account UUID, deck list, mãos, log ou intents; o nome do oponente usa
- * fallback "Player".
+ * fallback "Player". Com o pool `pg` max 10 (#1135), histórico e standing
+ * Ranked correm em paralelo no mesmo deadline de leitura.
  */
 import { and, desc, eq, gt, gte, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   encodeMatchCursor,
   streakForAccount,
@@ -33,10 +34,9 @@ import {
   type UserStatsResponse,
 } from "@/lib/me-stats";
 import { PROVISIONAL_GAMES } from "@/lib/sim/online/ranked";
-import { readSequential } from "./read";
 import { matchHistory, profiles, rankedMatches, rankedProfiles } from "./schema";
 
-export type UserStatsDb = PostgresJsDatabase<Record<string, unknown>>;
+export type UserStatsDb = NodePgDatabase<Record<string, unknown>>;
 
 const historyColumns = {
   matchId: matchHistory.matchId,
@@ -241,9 +241,9 @@ export async function getUserStats(
   db: UserStatsDb,
   input: GetUserStatsInput,
 ): Promise<UserStatsResponse> {
-  const [rows, ranked] = await readSequential([
-    () => db.select(historyColumns).from(matchHistory).where(accountMembership(input.accountId)),
-    () => getRankedStanding(db, input.accountId, input.season),
+  const [rows, ranked] = await Promise.all([
+    db.select(historyColumns).from(matchHistory).where(accountMembership(input.accountId)),
+    getRankedStanding(db, input.accountId, input.season),
   ]);
   const matches = rows.map(recordFromRow);
   return projectUserStats({

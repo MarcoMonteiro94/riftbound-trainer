@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDeck, deleteDeck, getDeck, listSavedDecks, updateDeck } from "@/lib/db/decks";
@@ -24,17 +25,20 @@ function withDatabase(base: string, name: string): string {
 
 let admin: postgres.Sql;
 let sql: postgres.Sql;
-let db: PostgresJsDatabase;
+let db: NodePgDatabase;
+let pool: Pool;
 
 beforeAll(async () => {
   admin = postgres(url, { max: 1, onnotice: () => {} });
   await admin.unsafe(`create database ${dbName}`);
   sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  db = drizzle(sql);
+  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
+  db = drizzle(pool);
   await migrate(db, { migrationsFolder: MIGRATIONS });
 });
 
 afterAll(async () => {
+  await pool?.end();
   await sql?.end();
   await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
   await admin?.end();

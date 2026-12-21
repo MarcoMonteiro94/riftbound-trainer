@@ -235,7 +235,8 @@ winRate, lowSample, notice }` com `winRate` só em n >= 20,
   recente; `starter`/`custom` agrupam pelo snapshot completo. Nunca saem
   `accountId`, UUID, e-mail, `deckId` nem lista de cartas. Todos os agregados
   saem de uma única query/round-trip com CTEs materializadas (#1111), para
-  caber no `readWithDeadline` de 4 s no pool `max: 1` (#1066/#1109).
+  caber no `readWithDeadline` de 4 s; o pool `pg` max 10 (#1135) substituiu o
+  `max: 1` do #1066/#1109.
 - `rankedDistribution`: `null` em `mode=casual`; senão
   `{ season, totalPlayers, buckets }` de `ranked_profiles` da temporada
   (`period=season` usa a temporada selecionada; os demais períodos usam o mês

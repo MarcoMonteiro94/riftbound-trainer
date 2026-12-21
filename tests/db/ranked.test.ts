@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -28,17 +29,20 @@ function withDatabase(base: string, name: string): string {
 
 let admin: postgres.Sql;
 let sql: postgres.Sql;
-let db: PostgresJsDatabase;
+let db: NodePgDatabase;
+let pool: Pool;
 
 beforeAll(async () => {
   admin = postgres(url, { max: 1, onnotice: () => {} });
   await admin.unsafe(`create database ${dbName}`);
   sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  db = drizzle(sql);
+  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
+  db = drizzle(pool);
   await migrate(db, { migrationsFolder: MIGRATIONS });
 });
 
 afterAll(async () => {
+  await pool?.end();
   await sql?.end();
   await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
   await admin?.end();
@@ -124,8 +128,8 @@ describe("ranked persistence (#1008)", () => {
     const p1 = "33333333-3333-4333-8333-333333333333";
     const p2 = "44444444-4444-4444-8444-444444444444";
     const matchId = randomUUID();
-    const secondSql = postgres(withDatabase(url!, dbName), { max: 1, onnotice: () => {} });
-    const secondDb = drizzle(secondSql);
+    const secondPool = new Pool({ connectionString: withDatabase(url!, dbName), max: 1 });
+    const secondDb = drizzle(secondPool);
     try {
       const results = await Promise.all([
         recordRankedMatch(db, {
@@ -158,7 +162,7 @@ describe("ranked persistence (#1008)", () => {
       });
       expect(await listRankedMatches(db, { accountId: p1, season: "2026-12" })).toHaveLength(1);
     } finally {
-      await secondSql.end();
+      await secondPool.end();
     }
   });
 

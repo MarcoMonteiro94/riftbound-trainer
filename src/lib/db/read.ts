@@ -3,10 +3,10 @@
  * conexão aquecida trave, a leitura falha em poucos segundos e o chamador cai
  * no fallback (starters/unavailable, profile null) em vez de pendurar o stream.
  *
- * O `query_timeout` do postgres.js já cancela a query e recicla a conexão; este
+ * O `query_timeout` do `pg` (#1135) já rejeita a query e descarta o socket; este
  * deadline é a última barreira no código da aplicação. Erros transitórios
- * (conexão morta/query cancelada) ganham um retry curto, sem repetir timeouts
- * do deadline nem erros de configuração.
+ * (conexão morta/query cancelada/timeout do driver) ganham um retry curto, sem
+ * repetir timeouts do deadline nem erros de configuração.
  */
 
 export const DB_READ_TIMEOUT_MS = 4000;
@@ -33,13 +33,6 @@ function codesOf(error: unknown): string[] {
 }
 
 const TRANSIENT_DB_CODES = new Set([
-  "QUERY_TIMEOUT",
-  "QUEUE_TIMEOUT",
-  "CONNECTION_CLOSED",
-  "CONNECTION_ENDED",
-  "CONNECTION_TIMEOUT",
-  "CONNECTION_DESTROYED",
-  "CANCEL_UNANSWERED",
   "ECONNRESET",
   "ECONNREFUSED",
   "ETIMEDOUT",
@@ -49,34 +42,41 @@ const TRANSIENT_DB_CODES = new Set([
   "57P01",
   "57P02",
   "57P03",
+  "57014",
   "53300",
 ]);
 
+const TRANSIENT_DB_MESSAGES = [
+  /query read timeout/i,
+  /connection terminated/i,
+  /timeout exceeded when trying to connect/i,
+];
+
+function messagesOf(error: unknown): string[] {
+  const messages: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
+    const record = current as { message?: unknown; cause?: unknown };
+    if (typeof record.message === "string") messages.push(record.message);
+    current = record.cause;
+  }
+  return messages;
+}
+
 /** A stale warm connection / cancelled query is worth one short retry; config errors are not. */
 export function isTransientDatabaseError(error: unknown): boolean {
-  // Drizzle wraps the postgres.js error in DrizzleQueryError.cause, so walk the chain.
-  return codesOf(error).some((code) => TRANSIENT_DB_CODES.has(code) || code.startsWith("08"));
+  // Drizzle wraps the pg error in DrizzleQueryError.cause, so walk the chain.
+  const codeTransient = codesOf(error).some(
+    (code) => TRANSIENT_DB_CODES.has(code) || code.startsWith("08"),
+  );
+  if (codeTransient) return true;
+  return messagesOf(error).some((message) =>
+    TRANSIENT_DB_MESSAGES.some((pattern) => pattern.test(message)),
+  );
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Runs database reads one after another so only one query is in flight on the
- * client at a time. The app serverless client uses `max: 1` (#1066): starting
- * several queries with `Promise.all` makes every query's `query_timeout` timer
- * tick while it waits in the pool queue; one timeout cancels the query and can
- * destroy the single connection, failing every queued read (#1109). Emitting
- * each read only after the previous one settles gives it the full timeout
- * budget instead. Callers still wrap the whole sequence in `readWithDeadline`.
- */
-export async function readSequential<const T extends readonly (() => Promise<unknown>)[]>(
-  tasks: T,
-): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
-  const results: unknown[] = [];
-  for (const task of tasks) results.push(await task());
-  return results as { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> };
 }
 
 export function withTimeout<T>(task: Promise<T>, timeoutMs: number, label: string): Promise<T> {

@@ -58,7 +58,7 @@ describe("Fly.io deploy target (issue #1001)", () => {
     expect(flyToml).not.toMatch(/postgres(?:ql)?:\/\/[^\s"']+@/);
     expect(flyToml).toContain("aws-1-sa-east-1.pooler.supabase.com");
     expect(flyToml).toContain("6543");
-    expect(flyToml).toContain("prepare:false");
+    expect(flyToml).toContain("pg Pool");
     expect(flyToml).not.toContain("aws-0-");
   });
 

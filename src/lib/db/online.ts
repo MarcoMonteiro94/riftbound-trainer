@@ -11,7 +11,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { and, eq, lte, sql } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Intent } from "@/lib/sim/engine";
 import {
   DEFAULT_ROOM_TTL_MS,
@@ -24,8 +24,8 @@ import {
 } from "@/lib/sim/online/store";
 import { onlineMatches, onlineRooms } from "./schema";
 
-/** `PostgresJsDatabase` com ou sem o schema tipado (o teste usa sem). */
-export type OnlineDb = PostgresJsDatabase<Record<string, unknown>>;
+/** `NodePgDatabase` com ou sem o schema tipado (o teste usa sem). */
+export type OnlineDb = NodePgDatabase<Record<string, unknown>>;
 
 export interface CreateRoomOptions {
   readonly id?: string;

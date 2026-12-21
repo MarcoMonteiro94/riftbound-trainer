@@ -4,14 +4,14 @@
  * públicos: nenhuma conta/UUID, e-mail, deckId ou lista de cartas sai daqui.
  *
  * Todos os agregados saem de uma única query com CTEs materializadas (#1111):
- * o pool serverless `max: 1` (#1066) serializa round-trips, e sete leituras
- * sequenciais estouravam o deadline SSR de 4 s do `readWithDeadline` (#1062).
- * As CTEs filtram por período/modo (limites UTC inclusivos) usando os índices
- * existentes e agrupam no Postgres; os lados de cada partida (p1/p2) entram com
- * um LATERAL `VALUES` para não duplicar SQL de filtro.
+ * sete leituras sequenciais estouravam o deadline SSR de 4 s do
+ * `readWithDeadline` (#1062) e continuam desnecessárias com o pool `pg` max 10
+ * (#1135). As CTEs filtram por período/modo (limites UTC inclusivos) usando os
+ * índices existentes e agrupam no Postgres; os lados de cada partida (p1/p2)
+ * entram com um LATERAL `VALUES` para não duplicar SQL de filtro.
  */
 import { sql, type SQL } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   GLOBAL_STATS_TOP_LIMIT,
   buildRankedDistribution,
@@ -27,7 +27,7 @@ import {
 import { formatPeriodLabel } from "@/lib/stats/format";
 import { STATS_MIN_DISTRIBUTION_GAMES } from "@/lib/stats/sample";
 
-export type GlobalStatsDb = PostgresJsDatabase<Record<string, unknown>>;
+export type GlobalStatsDb = NodePgDatabase<Record<string, unknown>>;
 
 interface SampleDbRow {
   readonly games: number;
@@ -375,7 +375,8 @@ export async function getGlobalStats(
   db: GlobalStatsDb,
   query: GlobalStatsQuery,
 ): Promise<GlobalStatsPayload> {
-  const rows = await db.execute(buildGlobalStatsQuery(query));
+  const result = await db.execute(buildGlobalStatsQuery(query));
+  const rows = result.rows;
   const data = ((rows[0] as { data?: unknown } | undefined)?.data ?? {}) as GlobalStatsDataRow;
 
   const totalsRow = data.totals ?? {};

@@ -2,7 +2,7 @@
 # Runbook em docs/DEPLOY.md (issue #1001). DATABASE_URL é secret
 # (`fly secrets set --app riftbound-ws DATABASE_URL=...`), nunca fica neste arquivo.
 # Formato do secret: Supabase transaction pooler, host aws-1-sa-east-1.pooler.supabase.com,
-# porta 6543, ?sslmode=require; o servidor aplica prepare:false automaticamente.
+# porta 6543, ?sslmode=require; o servidor usa pg Pool + drizzle-orm/node-postgres (#1135).
 # Migrations usam a session pooler (aws-1-sa-east-1.pooler.supabase.com:5432) via
 # DIRECT_DATABASE_URL/DATABASE_URL_SESSION, nunca o pooler de transação.
 app = "riftbound-ws"
