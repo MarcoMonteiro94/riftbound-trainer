@@ -48,6 +48,15 @@ const flush = async () => {
   });
 };
 
+const waitUntil = async (predicate: () => boolean, timeoutMs = 500) => {
+  const started = Date.now();
+  while (!predicate() && Date.now() - started < timeoutMs) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+  }
+};
+
 const query = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const queryAll = (id: string) => [
   ...container.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`),
@@ -234,6 +243,81 @@ describe("YouView loaded state (#1101)", () => {
     expect(text).not.toContain("Incinerate");
   });
 
+  it("serializes the initial /you reads and keeps loading until both finish (#1113)", async () => {
+    const pending: { stats?: () => void; matches?: () => void } = {};
+    const requested: string[] = [];
+    stubFetch((url) => {
+      requested.push(url);
+      if (url === "/api/me/stats") {
+        return new Promise<Response>((resolve) => {
+          pending.stats = () => resolve(jsonResponse(STATS_FIXTURE));
+        });
+      }
+      return new Promise<Response>((resolve) => {
+        pending.matches = () => resolve(jsonResponse({ items: [MATCH_FIXTURE], nextCursor: null }));
+      });
+    });
+    await act(async () => {
+      root.render(
+        <YouView profile={PROFILE} filters={DEFAULT_YOU_FILTERS} currentSeason={CURRENT_SEASON} />,
+      );
+    });
+    await flush();
+    expect(requested).toEqual(["/api/me/stats"]);
+    expect(query("you-loading")).not.toBeNull();
+    expect(query("you-summary")).toBeNull();
+
+    await act(async () => {
+      pending.stats?.();
+    });
+    await flush();
+    expect(requested).toEqual(["/api/me/stats", "/api/me/matches?mode=all&period=all&limit=20"]);
+    expect(query("you-loading")).not.toBeNull();
+    expect(query("you-summary")).toBeNull();
+
+    await act(async () => {
+      pending.matches?.();
+    });
+    await flush();
+    expect(query("you-loading")).toBeNull();
+    expect(query("you-summary")).not.toBeNull();
+    expect(queryAll("you-match")).toHaveLength(1);
+  });
+
+  it("loads /you when the APIs fail only if two reads run concurrently (#1113)", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      // Simula o pool max:1 do app serverless: duas leituras concorrentes
+      // estouram o deadline e falham; uma leitura sozinha devolve 200.
+      const overlapped = active > 1;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (overlapped) return jsonResponse({ error: "internal_error" }, 500);
+        if (url === "/api/me/stats") return jsonResponse(STATS_FIXTURE);
+        return jsonResponse({ items: [MATCH_FIXTURE], nextCursor: null });
+      } finally {
+        active -= 1;
+      }
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await render(
+      <YouView profile={PROFILE} filters={DEFAULT_YOU_FILTERS} currentSeason={CURRENT_SEASON} />,
+    );
+    await waitUntil(() => query("you-summary") !== null || query("you-error") !== null);
+    expect(maxActive).toBe(1);
+    expect(query("you-error")).toBeNull();
+    expect(query("you-summary")).not.toBeNull();
+    expect(queryAll("you-match")).toHaveLength(1);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "/api/me/stats",
+      "/api/me/matches?mode=all&period=all&limit=20",
+    ]);
+  });
+
   it("shows Premium badge and an Unrated CTA when the viewer has no ranked rating", async () => {
     stubFetch(
       statsHandler({
@@ -410,7 +494,8 @@ describe("YouView loaded state (#1101)", () => {
     expect(error.textContent).toContain("Couldn't load your stats");
     expect(container.querySelectorAll(".btn-primary")).toHaveLength(1);
     expect(container.textContent).not.toContain("internal_error");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // A falha nas stats encerra o carregamento inicial sem gastar outra leitura no pool.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     failStats = false;
     await act(async () => {
       (query("you-retry") as HTMLButtonElement).click();

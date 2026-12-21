@@ -540,6 +540,70 @@ test("signed-in /you shows loading, profile, summary, top decks, recent matches 
   expect(state.requests.some((url) => url.pathname === "/api/me/matches")).toBe(true);
 });
 
+test("/you stays sequential on the max:1 pool so both initial reads return 200 (#1113)", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  let active = 0;
+  let maxActive = 0;
+  const arrivals: string[] = [];
+  const responses: Array<{ path: string; status: number }> = [];
+
+  await page.route("**/api/me/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/me/stats" && url.pathname !== "/api/me/matches") {
+      await route.continue();
+      return;
+    }
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    arrivals.push(url.pathname);
+    // Proxy de atraso + pool max:1: uma leitura que sobrepõe outra na fila
+    // estoura o deadline e devolve 500; sozinha, dentro do orçamento, devolve 200.
+    const overlapped = active > 1;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    // Libera a vaga antes de entregar a resposta: a próxima leitura só pode
+    // começar depois que o browser recebe esta, nunca durante o fulfill.
+    active -= 1;
+    const status = overlapped ? 500 : 200;
+    responses.push({ path: url.pathname, status });
+    const body = overlapped
+      ? { error: "internal_error" }
+      : url.pathname === "/api/me/stats"
+        ? STATS_RESPONSE
+        : {
+            items: MATCHES.slice(0, PAGE_SIZE).map(apiItem),
+            nextCursor: "cursor-page-2",
+          };
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      headers: { "Cache-Control": "no-store" },
+      body: JSON.stringify(body),
+    });
+  });
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.goto("/you");
+    await expect(page.getByTestId("you-summary")).toBeVisible();
+    await expect(page.getByTestId("you-error")).toHaveCount(0);
+    await expect(page.locator('[data-testid="you-match"]')).toHaveCount(PAGE_SIZE);
+    await expect.poll(() => active).toBe(0);
+  }
+
+  expect(maxActive).toBe(1);
+  expect(responses.filter((entry) => entry.status !== 200)).toEqual([]);
+  expect(responses).toHaveLength(6);
+  expect(arrivals).toEqual([
+    "/api/me/stats",
+    "/api/me/matches",
+    "/api/me/stats",
+    "/api/me/matches",
+    "/api/me/stats",
+    "/api/me/matches",
+  ]);
+});
+
 test("filters, cursor pagination, detail, 404 of another account and error retry work", async ({
   page,
 }) => {
