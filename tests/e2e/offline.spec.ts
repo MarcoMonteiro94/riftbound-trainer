@@ -100,7 +100,7 @@ test("PWA manifest, install metadata and service worker are wired in production"
     caches: await caches.keys(),
   }));
   expect(sw.controller).toContain("/sw.js");
-  expect(sw.caches).toEqual(expect.arrayContaining(["riftbound-shell-v2", "riftbound-assets-v2"]));
+  expect(sw.caches).toEqual(expect.arrayContaining(["riftbound-shell-v3", "riftbound-assets-v3"]));
 
   // #1118: the user-specific pack is private/no-store while the public catalog stays cacheable.
   const pack = await page.request.get("/api/offline/pack?p1=annie");
