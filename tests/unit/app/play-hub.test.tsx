@@ -194,6 +194,35 @@ describe("PlayHub", () => {
     expect(link("Leaderboard")?.getAttribute("href")).toBe("/leaderboard");
   });
 
+  it("scrolls to the element named by the initial URL hash on mount (#1126)", () => {
+    window.history.replaceState(null, "", "/play#saved-decks");
+    const scrolled: Element[] = [];
+    const scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value: scrollIntoView,
+    });
+    try {
+      act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+      const target = container.querySelector("#saved-decks");
+      expect(target).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrolled).toEqual([target]);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    } finally {
+      if (descriptor === undefined) {
+        delete (Element.prototype as { scrollIntoView?: Element["scrollIntoView"] }).scrollIntoView;
+      } else {
+        Object.defineProperty(Element.prototype, "scrollIntoView", descriptor);
+      }
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("explains when saved decks are unavailable instead of showing a generic warning", () => {
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={true} />));
     expect(container.textContent).toContain(

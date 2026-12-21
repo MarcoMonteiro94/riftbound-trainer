@@ -16,7 +16,7 @@ import {
 import Link from "next/link";
 import { MatchHistory } from "./match-history";
 import { GuidedTutorialBlock } from "./guided-tutorial-block";
-import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { DeckCover, DomainGlyphs, domainList } from "@/app/decks/deck-art";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
@@ -119,6 +119,20 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
     hasCompletedFirstMatch,
     () => false,
   );
+
+  // #1126: a direct /play#saved-decks load can stream past the browser's own
+  // fragment scroll; re-run it once the hub is hydrated, honoring scroll-margin-top.
+  useEffect(() => {
+    const raw = window.location.hash.slice(1);
+    if (raw === "") return;
+    let id = raw;
+    try {
+      id = decodeURIComponent(raw);
+    } catch {
+      // Keep the raw fragment when it is not valid percent-encoding.
+    }
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, []);
 
   const equipped = decks.find((deck) => deck.id === equippedId) ?? decks[0];
   const starters = decks.filter((deck) => deck.kind === "starter");

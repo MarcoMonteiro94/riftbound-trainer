@@ -503,6 +503,8 @@
 
 .saved {
   min-width: 0;
+  /* #1126: keep the Change deck anchor clear of the sticky topbar. */
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-4));
 }
 
 .sectionHead {
