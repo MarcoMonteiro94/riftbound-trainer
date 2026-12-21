@@ -1,8 +1,9 @@
-/* Riftbound Trainer service worker (#997/#1042).
+/* Riftbound Trainer service worker (#997/#1042/#1121).
  *
  * Versioned caches:
- * - shell: public app routes (/ and /login), manifest/icons and (only after an
- *   AUTH_STATE signedIn message) the authenticated app routes visited/cached
+ * - shell: public app routes (/login and the guest root /), manifest/icons and
+ *   (only after an AUTH_STATE signedIn message) the authenticated app routes plus
+ *   a separate internal key for the signed-in root HTML
  * - assets: immutable /_next/static hashed files (cache-first)
  * - images: card art (same-origin /_next/image and remote art origins)
  * - api: read-only catalog GET endpoints only (never mutations, never /ws)
@@ -11,12 +12,14 @@
  * /offline page as fallbacks. A protected route is NEVER served offline unless the
  * signed-in marker is set; a guest is redirected to /login?next=<route>. The marker
  * is set/cleared by the page (OfflineProvider) purely to avoid serving cached
- * protected shells; server auth remains the real boundary. A new version installs
- * as "waiting"; the page asks before reloading so HTML and hashed JS never come
- * from different builds.
+ * protected shells; server auth remains the real boundary. `/` renders a different
+ * HTML per session, so the guest landing is precached without cookies and the
+ * signed-in root is cached under the internal auth key, cleared on sign-out. A new
+ * version installs as "waiting"; the page asks before reloading so HTML and hashed
+ * JS never come from different builds.
  */
 
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL_CACHE = `riftbound-shell-${VERSION}`;
 const ASSET_CACHE = `riftbound-assets-${VERSION}`;
 const IMAGE_CACHE = `riftbound-images-${VERSION}`;
@@ -37,6 +40,7 @@ const PROTECTED_SHELL_ROUTES = [
 ];
 const SHELL_ROUTES = [...PUBLIC_SHELL_ROUTES, ...PROTECTED_SHELL_ROUTES];
 const AUTH_MARKER_PATH = "/__auth__";
+const AUTH_ROOT_PATH = "/__auth_shell__";
 const SHELL_STATIC = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
@@ -60,8 +64,16 @@ function isPublicAppPath(pathname) {
   return pathname === "/" || pathname === "/login" || pathname.startsWith("/auth/");
 }
 
+function isAuthDependentPublicPath(pathname) {
+  return pathname === "/";
+}
+
 function authMarkerKey() {
   return `${self.location.origin}${AUTH_MARKER_PATH}`;
+}
+
+function authRootKey() {
+  return `${self.location.origin}${AUTH_ROOT_PATH}`;
 }
 
 async function readAuthMarker() {
@@ -75,13 +87,16 @@ async function readAuthMarker() {
   }
 }
 
-async function cacheRoute(shell, assets, route, seen) {
+async function cacheRoute(shell, assets, route, seen, options = {}) {
   try {
-    const response = await fetch(route, { cache: "no-store" });
+    const init = { cache: "no-store" };
+    if (options.credentials) init.credentials = options.credentials;
+    const response = await fetch(route, init);
     if (!response.ok || response.redirected) return;
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("text/html")) return;
-    await shell.put(route, response.clone());
+    if (options.shouldStore && !(await options.shouldStore())) return;
+    await shell.put(options.key ?? route, response.clone());
     const html = await response.text();
     for (const ref of extractStaticRefs(html)) await cacheStaticUrl(ref, assets, seen);
   } catch {
@@ -90,19 +105,29 @@ async function cacheRoute(shell, assets, route, seen) {
 }
 
 let protectedShellPromise = null;
+let protectedShellEpoch = -1;
+let authEpoch = 0;
 
-async function precacheProtectedShell() {
+async function precacheProtectedShell(epoch) {
   const shell = await caches.open(SHELL_CACHE);
   const assets = await caches.open(ASSET_CACHE);
   const seen = new Set();
-  for (const route of PROTECTED_SHELL_ROUTES) await cacheRoute(shell, assets, route, seen);
+  const current = async () => epoch === authEpoch && (await readAuthMarker());
+  await cacheRoute(shell, assets, "/", seen, { key: authRootKey(), shouldStore: current });
+  for (const route of PROTECTED_SHELL_ROUTES) {
+    await cacheRoute(shell, assets, route, seen, { shouldStore: current });
+  }
 }
 
 /** Singleton: AUTH_STATE and CACHE_URLS can request the same protected shell concurrently. */
-function ensureProtectedShell() {
-  if (protectedShellPromise === null) {
-    protectedShellPromise = precacheProtectedShell().finally(() => {
-      protectedShellPromise = null;
+function ensureProtectedShell(epoch = authEpoch) {
+  if (protectedShellPromise === null || protectedShellEpoch !== epoch) {
+    protectedShellEpoch = epoch;
+    protectedShellPromise = precacheProtectedShell(epoch).finally(() => {
+      if (protectedShellEpoch === epoch) {
+        protectedShellPromise = null;
+        protectedShellEpoch = -1;
+      }
     });
   }
   return protectedShellPromise;
@@ -130,6 +155,8 @@ async function clearProtectedShell() {
 
 async function writeAuthState(signedIn) {
   const wasSignedIn = await readAuthMarker();
+  if (!signedIn || !wasSignedIn) authEpoch += 1;
+  const epoch = authEpoch;
   try {
     const shell = await caches.open(SHELL_CACHE);
     await shell.put(authMarkerKey(), new Response(signedIn ? "1" : "0"));
@@ -137,7 +164,7 @@ async function writeAuthState(signedIn) {
     // Storage unavailable: keep the fail-closed default (guest).
   }
   if (signedIn) {
-    if (!wasSignedIn) await ensureProtectedShell();
+    if (!wasSignedIn) await ensureProtectedShell(epoch);
   } else {
     await clearProtectedShell();
   }
@@ -201,7 +228,9 @@ async function precacheShell() {
   const shell = await caches.open(SHELL_CACHE);
   const assets = await caches.open(ASSET_CACHE);
   const seen = new Set();
-  for (const route of PUBLIC_SHELL_ROUTES) await cacheRoute(shell, assets, route, seen);
+  for (const route of PUBLIC_SHELL_ROUTES) {
+    await cacheRoute(shell, assets, route, seen, { credentials: "omit" });
+  }
   if (await readAuthMarker()) await ensureProtectedShell();
   for (const path of SHELL_STATIC) {
     try {
@@ -274,6 +303,7 @@ async function cachedRouteFor(request, url) {
 async function navigationStrategy(request, url) {
   const isRsc = request.headers.get("RSC") === "1" || url.searchParams.has("_rsc");
   const protectedPage = !isPublicAppPath(url.pathname);
+  const authDependentPublic = isAuthDependentPublicPath(url.pathname);
   try {
     const response = await fetch(request);
     if (response.redirected) {
@@ -282,7 +312,7 @@ async function navigationStrategy(request, url) {
       if (!isRsc) return Response.redirect(response.url, 302);
       return response;
     }
-    if (response.ok && (!protectedPage || (await readAuthMarker()))) {
+    if (response.ok && !authDependentPublic && (!protectedPage || (await readAuthMarker()))) {
       const shell = await caches.open(SHELL_CACHE);
       if (isRsc) {
         await cacheResponse(shell, request, response);
@@ -297,6 +327,12 @@ async function navigationStrategy(request, url) {
   } catch {
     const shell = await caches.open(SHELL_CACHE);
     if (isRsc) {
+      if (authDependentPublic) {
+        return new Response("Offline", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      }
       const cached = await shell.match(request);
       if (cached) return cached;
       return new Response("Offline", {
@@ -304,9 +340,20 @@ async function navigationStrategy(request, url) {
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
     }
-    if (protectedPage && !(await readAuthMarker())) {
+    const signedIn = await readAuthMarker();
+    if (protectedPage && !signedIn) {
       const next = `${url.pathname}${url.search}`;
       return Response.redirect(`${url.origin}/login?next=${encodeURIComponent(next)}`, 302);
+    }
+    if (authDependentPublic) {
+      const cached = await shell.match(signedIn ? authRootKey() : `${url.origin}/`);
+      if (cached) return cached;
+      if (!signedIn) {
+        return new Response(offlineFallbackHtml(), {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
     }
     const route = await cachedRouteFor(request, url);
     if (route) return route;
@@ -511,9 +558,11 @@ self.__riftboundOffline = {
   PUBLIC_SHELL_ROUTES,
   PROTECTED_SHELL_ROUTES,
   AUTH_MARKER_PATH,
+  AUTH_ROOT_PATH,
   SHELL_STATIC,
   API_ALLOWLIST,
   isPublicAppPath,
+  isAuthDependentPublicPath,
   isCacheableApi,
   isImageRequest,
   extractStaticRefs,
