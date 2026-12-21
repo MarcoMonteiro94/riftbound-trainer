@@ -83,6 +83,8 @@ export interface ActiveRoom {
   session: MatchSession | null;
   sentDefs: Partial<Record<Seat, CardDefinitionMap>>;
   rematch: RematchView;
+  /** Whether the finished match's `match_history` row is committed (#1117). */
+  historyAvailable?: boolean;
 }
 
 export interface ClientBinding {

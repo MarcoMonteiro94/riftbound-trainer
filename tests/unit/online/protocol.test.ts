@@ -189,6 +189,18 @@ describe("protocol v1", () => {
     expect(parseServerMessage(JSON.stringify(message))).toEqual({ ok: true, message });
   });
 
+  it("round-trips the finished room history availability flag", () => {
+    for (const historyAvailable of [true, false]) {
+      const message: ServerMessage = {
+        type: "room",
+        v: PROTOCOL_VERSION,
+        room: { ...ROOM, status: "finished", historyAvailable },
+      };
+      expect(parseServerMessage(message)).toEqual({ ok: true, message });
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({ ok: true, message });
+    }
+  });
+
   it("accepts every DeckChoice kind", () => {
     const choices: readonly DeckChoice[] = [
       { kind: "starter", id: "annie" },

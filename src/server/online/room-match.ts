@@ -163,6 +163,7 @@ export async function startMatch(
   room.status = "playing";
   room.sentDefs = {};
   room.rematch = idleRematch();
+  room.historyAvailable = undefined;
   room.record = nextRecord;
 
   rt.broadcastRoom(room);
@@ -246,15 +247,16 @@ export async function applyIntentEnvelope(
 
   if (finished) {
     room.status = "finished";
+    room.historyAvailable = false;
     await rt.setRoomExpiry(room, rt.finishedRoomTtlMs);
+    await rt.notifyMatchFinished(room, session);
+    rt.broadcastRoom(room);
   }
   for (const viewer of SEATS) {
     const viewerConnection = room.conns[viewer];
     if (viewerConnection === undefined) continue;
     rt.send(viewerConnection, stateMessageFor(rt, room, viewer, session));
   }
-  if (finished) rt.broadcastRoom(room);
-  if (finished) await rt.notifyMatchFinished(room, session);
   await rt.notifyStateCommitted(room, {
     session,
     seq: result.seq,

@@ -178,6 +178,8 @@ export interface RoomView {
   readonly canSpectate: boolean;
   readonly practice: boolean;
   readonly mode: MatchMode;
+  /** Whether the finished match has a `match_history` row ready to view (#1117). */
+  readonly historyAvailable?: boolean;
   /** Cosméticos dos assentos (opcional em clientes antigos). */
   readonly cosmetics?: MatchCosmetics;
 }
@@ -547,6 +549,7 @@ export const roomViewSchema = z.strictObject({
   canSpectate: z.boolean(),
   practice: z.boolean(),
   mode: matchModeSchema.default("casual"),
+  historyAvailable: z.boolean().optional(),
   cosmetics: matchCosmeticsSchema.optional(),
 });
 

@@ -127,6 +127,22 @@ test("a real two-account private match writes match_history and a structured sta
     await expect(pageA.getByTestId("game-result")).toBeVisible();
     await expect(pageB.getByTestId("game-result")).toBeVisible();
 
+    // #1117: the result card only offers "View in history" after match_history
+    // is committed, so clicking it immediately resolves the detail (200).
+    const historyLink = pageA.getByTestId("online-view-history");
+    await expect(historyLink).toBeVisible();
+    await expect(historyLink).toHaveAttribute("href", `/you/matches/${matchId}`);
+    const detailResponse = pageA.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/me/matches/${matchId}`) &&
+        response.request().method() === "GET",
+    );
+    await historyLink.click();
+    await expect(pageA).toHaveURL(new RegExp(`/you/matches/${matchId}$`));
+    expect((await detailResponse).status()).toBe(200);
+    await expect(pageA.getByTestId("you-match-detail")).toHaveAttribute("data-state", "ready");
+    await expect(pageA.getByTestId("you-match-not-found")).toHaveCount(0);
+
     let row: Record<string, unknown> | undefined;
     await expect
       .poll(
