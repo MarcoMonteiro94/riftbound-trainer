@@ -130,7 +130,7 @@ test.describe("non-beta account (#1209)", () => {
     await expect(page.getByTestId("card-grid").or(page.getByTestId("no-results"))).toBeVisible();
 
     await page.goto("/decks");
-    await expect(page.getByTestId("deck-list").or(page.getByTestId("decks-empty"))).toBeVisible();
+    await expect(page.getByTestId("deck-list")).toBeVisible();
 
     await page.goto("/online");
     await expect(page.getByTestId("online-hub")).toBeVisible();
