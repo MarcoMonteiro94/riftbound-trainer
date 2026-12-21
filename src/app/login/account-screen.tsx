@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgeCheck, Crown, Mail, User } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Crown, History, Mail, User } from "lucide-react";
 import Link from "next/link";
 import { SignOutButton } from "@/components/shell/SignOutButton";
 import styles from "./login.module.css";
@@ -58,6 +58,10 @@ export function AccountScreen({ email, displayName, premium }: AccountScreenProp
             <Link href="/play" className={styles.switchAction} data-testid="account-continue">
               <User aria-hidden="true" size={14} strokeWidth={1.8} />
               Continue playing
+            </Link>
+            <Link href="/you" className={styles.switchAction} data-testid="account-you">
+              <History aria-hidden="true" size={14} strokeWidth={1.8} />
+              Stats &amp; match history
             </Link>
             <Link href="/cosmetics" className={styles.switchAction} data-testid="account-cosmetics">
               <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
