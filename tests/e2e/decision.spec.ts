@@ -161,7 +161,7 @@ test("phone: the decision is a compact card over the battlefields with source co
   );
   await expect(sheet.getByRole("button", { name: "Runes" })).toBeInViewport();
   // The Chain stays a chip in its bar instead of floating over the battlefield.
-  const chainBar = chain(page);
+  const chainBar = page.getByRole("region", { name: "Chain", exact: true, includeHidden: true });
   await expect(chainBar.getByTestId("chain-chip")).toContainText("Top: Party Favors");
   await expect(chainBar.getByRole("list", { name: "Chain items" })).toBeHidden();
   // #535: while the sheet holds the table the first-match tip waits unseen.
