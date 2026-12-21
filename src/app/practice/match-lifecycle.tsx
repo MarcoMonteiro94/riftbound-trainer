@@ -132,6 +132,7 @@ export interface OnlineLifecycle {
   readonly slots?: {
     readonly waiting?: ReactNode;
     readonly result?: ReactNode;
+    readonly rankedResult?: ReactNode;
   };
 }
 
@@ -801,6 +802,9 @@ function GameResult({
         onLeaveRoom: online.onLeaveRoom,
         ...(online.historyHref === undefined ? {} : { historyHref: online.historyHref }),
         resultNotice: online.slots?.result,
+        ...(online.slots?.rankedResult === undefined
+          ? {}
+          : { rankedResult: online.slots.rankedResult }),
       }
     : undefined;
   return (
@@ -838,6 +842,7 @@ interface ResultCardProps {
     readonly onLeaveRoom: () => void;
     readonly historyHref?: string;
     readonly resultNotice?: ReactNode;
+    readonly rankedResult?: ReactNode;
   };
   readonly onMinimize?: () => void;
 }
@@ -924,6 +929,7 @@ function ResultCard({
           </div>
         </dl>
       </div>
+      {online?.rankedResult}
       {online ? (
         <div className={styles.resultActions}>
           {online.resultNotice}

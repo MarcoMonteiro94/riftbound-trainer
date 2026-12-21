@@ -129,6 +129,14 @@ export interface RankedProfileView {
   readonly losses: number;
 }
 
+/** Own Ranked rating change for one finished match (#1177), sent per seat only. */
+export interface RankedResultView {
+  readonly matchId: string;
+  readonly season: string;
+  readonly previousRating: number;
+  readonly profile: RankedProfileView;
+}
+
 export interface PresenceView {
   readonly seats: Record<Seat, { readonly connected: boolean; readonly name: string }>;
   readonly spectators: number;
@@ -165,6 +173,10 @@ export interface MatchSnapshot {
   readonly cosmetics?: MatchCosmetics;
   /** Alt art visível para este viewer (nunca inclui carta oculta). */
   readonly altArt?: AltArtMap;
+  /** Own Ranked result already applied when the match was finished (#1177). */
+  readonly rankedResult?: RankedResultView;
+  /** Rating update failed for this finished match; the result stays final (#1177). */
+  readonly rankedResultError?: string;
 }
 
 export interface RoomView {
@@ -329,6 +341,15 @@ export type ServerMessage =
       readonly ratings?: Partial<Record<Seat, number>>;
     }
   | {
+      readonly type: "rankedResult";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly matchId: string;
+      /** Own rating change when the update succeeded; null on failure. */
+      readonly result: RankedResultView | null;
+      /** Player-safe message when the rating update failed; null on success. */
+      readonly error: string | null;
+    }
+  | {
       readonly type: "pong";
       readonly v: typeof PROTOCOL_VERSION;
       readonly nonce: number;
@@ -413,6 +434,12 @@ const rankedProfileViewSchema = z.strictObject({
   games: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   wins: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   losses: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
+const rankedResultViewSchema = z.strictObject({
+  matchId: matchIdSchema,
+  season: seasonSchema,
+  previousRating: z.number().int().min(0).max(1_000_000),
+  profile: rankedProfileViewSchema,
 });
 
 const deckListEntrySchema = z.strictObject({
@@ -585,6 +612,8 @@ export const matchSnapshotSchema = z.strictObject({
   mode: matchModeSchema.default("casual"),
   cosmetics: matchCosmeticsSchema.optional(),
   altArt: altArtMapSchema.optional(),
+  rankedResult: rankedResultViewSchema.optional(),
+  rankedResultError: messageTextSchema.optional(),
 });
 
 export const clientHelloMessageSchema = z.strictObject({
@@ -775,6 +804,14 @@ export const serverQueueMessageSchema = z.strictObject({
 
 export { matchModeSchema, rankedProfileViewSchema, seasonSchema };
 
+export const rankedResultMessageSchema = z.strictObject({
+  type: z.literal("rankedResult"),
+  v: z.literal(PROTOCOL_VERSION),
+  matchId: matchIdSchema,
+  result: rankedResultViewSchema.nullable(),
+  error: messageTextSchema.nullable(),
+});
+
 export const pongMessageSchema = z.strictObject({
   type: z.literal("pong"),
   v: z.literal(PROTOCOL_VERSION),
@@ -808,6 +845,7 @@ export const serverMessageSchema = withMessageLimit(
     presenceMessageSchema,
     clocksMessageSchema,
     serverQueueMessageSchema,
+    rankedResultMessageSchema,
     pongMessageSchema,
     errorMessageSchema,
   ]),

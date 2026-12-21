@@ -12,4 +12,5 @@ export * from "./timeouts";
 export * from "./store";
 export * from "./decks";
 export * from "./ranked";
+export * from "./ranks";
 export * from "./history";

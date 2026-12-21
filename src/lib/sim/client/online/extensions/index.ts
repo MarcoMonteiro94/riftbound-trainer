@@ -5,9 +5,15 @@
 
 import type { RemoteControllerExtension } from "../types";
 import { createQueueExtension } from "./queue";
+import { createRankedResultExtension } from "./ranked-result";
 import { createRematchExtension } from "./rematch";
 import { createRetryExtension } from "./retry";
 
 export function createRemoteExtensions(): readonly RemoteControllerExtension[] {
-  return [createRematchExtension(), createRetryExtension(), createQueueExtension()];
+  return [
+    createRematchExtension(),
+    createRetryExtension(),
+    createQueueExtension(),
+    createRankedResultExtension(),
+  ];
 }

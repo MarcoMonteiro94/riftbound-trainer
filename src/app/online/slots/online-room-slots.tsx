@@ -17,6 +17,7 @@ import { LifecycleResultNotice, LifecycleWaitingNotice } from "./lifecycle-notic
 import { PresenceNotice } from "./presence-notice";
 import { OnlineDecisionDialog } from "./decision-modal";
 import { PriorityNotice } from "./priority-notice";
+import { OnlineRankedResult } from "./ranked-result";
 import { ResponseReopenSlot } from "./response-modal";
 import { WatchLink } from "./watch-link";
 
@@ -55,6 +56,7 @@ export function onlineTableSlotsFor({
     lifecycle: {
       result: <LifecycleResultNotice />,
       waiting: <LifecycleWaitingNotice />,
+      ...(room.mode === "ranked" ? { rankedResult: <OnlineRankedResult /> } : {}),
     },
     panel: <PriorityNotice room={room} seat={seat} />,
     decision: <OnlineDecisionDialog seat={seat} connection={connection} />,

@@ -185,7 +185,8 @@ export function OnlineRoom({
         }
         case "rejected":
         case "clocks":
-        case "rematch": {
+        case "rematch":
+        case "rankedResult": {
           controllerRef.current?.applyServerMessage(message);
           return;
         }

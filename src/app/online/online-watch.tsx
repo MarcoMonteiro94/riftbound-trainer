@@ -205,6 +205,7 @@ export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchPro
             }
             case "rejected":
             case "queue":
+            case "rankedResult":
             case "pong": {
               return;
             }

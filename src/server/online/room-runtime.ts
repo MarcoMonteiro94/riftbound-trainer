@@ -24,6 +24,7 @@ import {
   PROTOCOL_VERSION,
   defaultClocks,
   idleRematch,
+  rankedResultForSeat,
   resolveDeckChoice,
   seasonFor,
   type ClientMessage,
@@ -35,6 +36,8 @@ import {
   type PresenceView,
   type RejectionCode,
   type ResolvedDeck,
+  type RankedProfile,
+  type RankedResultView,
   type RoomRecord,
   type RoomView,
   type SeatView,
@@ -530,13 +533,21 @@ export class RoomRuntime {
 
   snapshotFor(room: ActiveRoom, seat: Seat): MatchSnapshot {
     if (room.session === null) throw new Error("Room has no active match");
-    return room.session.snapshotFor(seat, {
+    const snapshot = room.session.snapshotFor(seat, {
       clocks: this.clocks(room),
       presence: this.presenceFor(room),
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
       practice: room.record.practice === true,
       mode: room.record.mode ?? "casual",
     });
+    const rankedResult = room.rankedResults?.[seat];
+    return {
+      ...snapshot,
+      ...(rankedResult === undefined ? {} : { rankedResult }),
+      ...(room.rankedResultError === undefined
+        ? {}
+        : { rankedResultError: room.rankedResultError }),
+    };
   }
 
   /**
@@ -713,6 +724,58 @@ export class RoomRuntime {
       }
     }
 
+    let rankedResults: Partial<Record<Seat, RankedResultView>> | undefined;
+    let rankedResultError: string | undefined;
+    if (status === "finished" && record.mode === "ranked" && record.currentMatchId !== null) {
+      try {
+        const rankedMatch = await this.store.getRankedMatch(record.currentMatchId);
+        if (rankedMatch === null) {
+          rankedResultError = "Ranked rating is unavailable.";
+        } else {
+          const results: Partial<Record<Seat, RankedResultView>> = {};
+          const profiles: Partial<Record<Seat, RankedProfile>> = {};
+          for (const seat of SEATS) {
+            const accountId = record.seats[seat]?.accountId;
+            if (accountId === undefined) continue;
+            let profile: RankedProfile | null = null;
+            try {
+              profile = await this.store.getRankedProfile(accountId, rankedMatch.season);
+            } catch (error) {
+              this.onError(error);
+            }
+            const before = seat === "p1" ? rankedMatch.p1RatingBefore : rankedMatch.p2RatingBefore;
+            const after = seat === "p1" ? rankedMatch.p1RatingAfter : rankedMatch.p2RatingAfter;
+            const winner = rankedMatch.winnerSeat === seat;
+            profiles[seat] = profile ?? {
+              accountId,
+              season: rankedMatch.season,
+              rating: after,
+              peakRating: Math.max(before, after),
+              games: 1,
+              wins: winner ? 1 : 0,
+              losses: winner ? 0 : 1,
+            };
+          }
+          if (profiles.p1 !== undefined && profiles.p2 !== undefined) {
+            const pair = { p1: profiles.p1, p2: profiles.p2 };
+            results.p1 = rankedResultForSeat(rankedMatch, pair, "p1");
+            results.p2 = rankedResultForSeat(rankedMatch, pair, "p2");
+            for (const seat of SEATS) {
+              const result = results[seat];
+              if (result !== undefined) {
+                rankedResults = { ...rankedResults, [seat]: result };
+              }
+            }
+          } else {
+            rankedResultError = "Ranked rating is unavailable.";
+          }
+        }
+      } catch (error) {
+        this.onError(error);
+        rankedResultError = "Ranked rating is unavailable.";
+      }
+    }
+
     const room: ActiveRoom = {
       record,
       rehydrated: true,
@@ -730,6 +793,8 @@ export class RoomRuntime {
       sentDefs: {},
       rematch: idleRematch(),
       ...(historyAvailable === undefined ? {} : { historyAvailable }),
+      ...(rankedResults === undefined ? {} : { rankedResults }),
+      ...(rankedResultError === undefined ? {} : { rankedResultError }),
     };
     this.roomsByCode.set(record.code, room);
     return room;
