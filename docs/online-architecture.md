@@ -166,6 +166,16 @@ Tipos `RoomRecord`, `MatchRecord`, `MatchProgress`, `NewRoomRecord`,
 (síncrono dentro do async, só avança se `match.seq === expectedSeq`), `close`.
 Relógio, gerador de id e TTL são injetáveis.
 
+TTL das salas (`#946`/`#1171`/`#1175`): sala criada com TTL ativo de 24 h;
+partida finalizada encurta para `finishedRoomTtlMs` (30 s) quando um assento
+sai ou desconecta; partida em curso abandonada por `leave` ou queda encurta
+para `abandonedRoomTtlMs` (30 s). O lobby **não** encurta em queda de
+WebSocket (aba fechada/celular suspenso): mantém o TTL ativo e continua em
+memória para reabrir o link e retomar o assento com o mesmo seed/nome; só o
+`leave` explícito do host fecha a sala (o do convidado liberta p2). O sweep não
+descarta lobby com conexão ativa (`ONLINE_FINISHED_ROOM_TTL_MS` e
+`ONLINE_ABANDONED_ROOM_TTL_MS` configuram os TTLs curtos).
+
 ### Decks — `src/lib/sim/online/decks.ts`
 
 `resolveDeckChoice(choice, options?)`:

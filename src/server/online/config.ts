@@ -6,6 +6,7 @@
  */
 
 import {
+  DEFAULT_ABANDONED_ROOM_TTL_MS,
   DEFAULT_FINISHED_ROOM_TTL_MS,
   DEFAULT_SWEEP_INTERVAL_MS,
   DEFAULT_TIMEOUT_POLICY,
@@ -35,6 +36,8 @@ export interface OnlineServerConfig {
   readonly actionTimeoutMs: number;
   readonly disconnectGraceMs: number;
   readonly finishedRoomTtlMs: number;
+  /** Short TTL after a playing room is abandoned by `leave` or disconnect. */
+  readonly abandonedRoomTtlMs: number;
   readonly sweepIntervalMs: number;
   readonly shutdownTimeoutMs: number;
 }
@@ -61,6 +64,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   actionTimeoutMs: DEFAULT_TIMEOUT_POLICY.actionTimeoutMs,
   disconnectGraceMs: DEFAULT_TIMEOUT_POLICY.disconnectGraceMs,
   finishedRoomTtlMs: DEFAULT_FINISHED_ROOM_TTL_MS,
+  abandonedRoomTtlMs: DEFAULT_ABANDONED_ROOM_TTL_MS,
   sweepIntervalMs: DEFAULT_SWEEP_INTERVAL_MS,
   shutdownTimeoutMs: 10_000,
 };
@@ -235,6 +239,12 @@ export function loadOnlineConfig(
     finishedRoomTtlMs: parseEnvInt(env, "ONLINE_FINISHED_ROOM_TTL_MS", defaults.finishedRoomTtlMs, {
       min: 0,
     }),
+    abandonedRoomTtlMs: parseEnvInt(
+      env,
+      "ONLINE_ABANDONED_ROOM_TTL_MS",
+      defaults.abandonedRoomTtlMs,
+      { min: 0 },
+    ),
     sweepIntervalMs: parseEnvInt(env, "ONLINE_SWEEP_INTERVAL_MS", defaults.sweepIntervalMs, {
       min: 0,
     }),

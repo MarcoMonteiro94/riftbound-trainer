@@ -188,9 +188,19 @@ export class RoomRuntime {
     }
   }
 
-  /** Deletes expired rooms/matches from the store and drops them from memory. */
+  /**
+   * Deletes expired rooms/matches from the store and drops them from memory.
+   * A lobby with an active seat connection is never discarded: its active TTL
+   * is refreshed before the store sweep (#1175).
+   */
   async sweepExpired(): Promise<void> {
     const now = this.now();
+    for (const room of this.roomsByCode.values()) {
+      if (room.status !== "lobby") continue;
+      if (this.hasNoSeatConnections(room)) continue;
+      if (room.record.expiresAt > now) continue;
+      await this.setRoomExpiry(room, this.roomTtlMs);
+    }
     if (this.store.sweep !== undefined) {
       try {
         await this.store.sweep(now);
@@ -200,6 +210,7 @@ export class RoomRuntime {
     }
     for (const [code, room] of [...this.roomsByCode.entries()]) {
       if (room.record.expiresAt > now) continue;
+      if (room.status === "lobby" && !this.hasNoSeatConnections(room)) continue;
       this.discardRoom(code, room);
       this.shortenedIdleRooms.delete(code);
     }
@@ -237,19 +248,17 @@ export class RoomRuntime {
   }
 
   /**
-   * Abandons a room once no seat is connected (explicit `leave`): short TTL
-   * and immediate memory release, dropping any attached spectator sockets.
-   * Lobby rooms stay in memory until the short sweep so a resume keeps the
-   * lobby seed (it is not persisted until the match starts).
+   * Abandons a room once no seat is connected (explicit `leave` in a running
+   * match, or a bound socket moving to another room): short TTL and immediate
+   * memory release, dropping any attached spectator sockets. Lobby rooms are
+   * never shortened here (#1175): only an explicit host `leave` closes them;
+   * a dropped socket or navigation keeps the invite alive for its active TTL.
    */
   async abandonRoomIfEmpty(room: ActiveRoom): Promise<boolean> {
     if (!this.hasNoSeatConnections(room)) return false;
+    if (room.status === "lobby") return false;
     const ttl = room.status === "finished" ? this.finishedRoomTtlMs : this.abandonedRoomTtlMs;
     await this.setRoomExpiry(room, ttl);
-    if (room.status === "lobby") {
-      this.shortenedIdleRooms.add(room.record.code);
-      return false;
-    }
     if (room.status === "playing") this.shortenedIdleRooms.add(room.record.code);
     if (this.roomsByCode.get(room.record.code) !== room) return false;
     this.discardRoom(room.record.code, room);
@@ -283,8 +292,10 @@ export class RoomRuntime {
    * seat or spectator remains and get the short TTL then; playing rooms with no
    * seats get the abandoned TTL and are dropped even if a spectator is
    * attached (spectators never count as occupancy; token resume rehydrates
-   * from the store and restores the active TTL); lobby rooms only get the
-   * short TTL so the lobby seed survives a resume.
+   * from the store and restores the active TTL). Lobby rooms keep their active
+   * TTL and stay in memory across WS drops so reopening the invite resumes the
+   * host seat with the same seed; only an explicit host `leave` closes them
+   * (#1175).
    */
   async releaseIdleRoom(room: ActiveRoom): Promise<boolean> {
     if (room.status === "finished") {
@@ -292,21 +303,22 @@ export class RoomRuntime {
       await this.setRoomExpiry(room, this.finishedRoomTtlMs);
       return this.releaseRoomIfEmpty(room);
     }
+    if (room.status === "lobby") return false;
     // Spectators never count as occupancy: an idle playing room with no seat
     // leaks no grace and is released even while someone watches it (#1120).
     if (!this.hasNoSeatConnections(room)) return false;
     await this.setRoomExpiry(room, this.abandonedRoomTtlMs);
     this.shortenedIdleRooms.add(room.record.code);
-    if (room.status === "lobby") return false;
     if (this.roomsByCode.get(room.record.code) !== room) return false;
     this.discardRoom(room.record.code, room);
     return true;
   }
 
   /**
-   * Restores the active TTL when a seat reconnects to a lobby or a playing
-   * match shortened by idle cleanup (the room may have been rehydrated from
-   * the store, so the marker lives by code and not by the in-memory object).
+   * Restores the active TTL when a seat reconnects to a playing match
+   * shortened by idle cleanup (the room may have been rehydrated from the
+   * store, so the marker lives by code and not by the in-memory object). Lobby
+   * rooms are never shortened (#1175), so this is a no-op for them.
    */
   async restoreIdleRoomExpiry(room: ActiveRoom): Promise<void> {
     if (!this.shortenedIdleRooms.has(room.record.code)) return;
@@ -674,7 +686,12 @@ export class RoomRuntime {
   async findRoom(code: string): Promise<ActiveRoom | null> {
     const active = this.roomsByCode.get(code);
     if (active !== undefined) {
-      if (active.record.expiresAt > this.now()) return active;
+      const now = this.now();
+      if (active.record.expiresAt > now) return active;
+      if (active.status === "lobby" && !this.hasNoSeatConnections(active)) {
+        await this.setRoomExpiry(active, this.roomTtlMs);
+        return active;
+      }
       this.discardRoom(code, active);
     }
     const record = await this.store.findRoomByCode(code);
