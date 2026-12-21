@@ -40,7 +40,6 @@ const PAYLOAD = {
     wins: 3,
     losses: 1,
     rank: 2,
-    provisional: true,
   },
   topDecks: [
     {

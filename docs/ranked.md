@@ -67,19 +67,31 @@ virou o modo **casual** compatível com clientes antigos.
 
 Implementação pura em `src/lib/sim/online/ranked.ts`:
 
-- Rating inicial `BASE_RATING = 1200`, mínimo `MIN_RATING = 100`.
+- Rating inicial (pontos) `BASE_RATING = 1500` (#1178), mínimo `MIN_RATING = 100`.
 - Média esperada Elo: `E = 1 / (1 + 10^((Rb - Ra) / 400))`.
 - K = 32 nas primeiras `PROVISIONAL_GAMES = 10` partidas **da temporada** e
-  K = 16 depois (`kFactorFor(games)`); cada jogador usa o próprio K.
+  K = 16 depois (`kFactorFor(games)`); cada jogador usa o próprio K. O K é só
+  convergência: não há mais colocações nem selo/nota "Provisional" na UI ou na
+  API pública (#1178).
 - Vitória vale `S = 1`, derrota `S = 0`; `rating' = max(100, round(rating + K * (S - E)))`
   (`Math.round`). O engine não tem resultado de empate (`GameEndReason` é
   `"concede" | "victory"` e o resultado tem `winner: Seat`); `ratingAfter` aceita
   `score` em `[0, 1]` caso um empate exista no futuro.
 - **Temporada = mês UTC** (`seasonFor(now) => "YYYY-MM"`). Ao virar o mês, a
-  conta começa com uma linha nova de perfil em rating inicial 1200 (reset
-  claro, **sem carryover**); a linha da temporada anterior fica preservada em
+  conta começa com uma linha nova de perfil em 1500 pontos (reset claro,
+  **sem carryover**); a linha da temporada anterior fica preservada em
   `ranked_profiles`/`ranked_matches` para histórico e leaderboard. Não há
   posicionamento nem bônus de temporada.
+- **Rank visível (#1178)**: o rank é só um rótulo derivado dos pontos por
+  `src/lib/sim/online/ranks.ts` (`rankFor`, `rankChange`), nunca guardado.
+  Faixas: Rookie `< 1300`, Iron `1300–1399`, Bronze `1400–1499`, Silver
+  `1500–1599` (todo mundo começa aqui), Gold `1600–1699`, Platinum
+  `1700–1799`, Emerald `1800–1899`, Diamond `1900–1999`, Master `>= 2000`.
+  A barra de progresso mostra quanto falta para a próxima faixa.
+- **Migração da base (#1178)**: `0012_ranked_1500.sql` muda os defaults para
+  1500 e desloca +300 os ratings (perfis e partidas) da temporada UTC corrente,
+  para ninguém perder a posição; o SQL de reversão está comentado na própria
+  migração e em `docs/ranked.md`.
 - O resultado é aplicado server-side **uma única vez** por partida ranked
   finalizada, na extensão `src/server/online/extensions/ranked.ts`
   (`onMatchFinished`), cobrindo vitória/derrota, conceder, timeout que termine
@@ -137,7 +149,7 @@ migração em `supabase/migrations/` (`online_rooms.mode` + tabelas novas):
 - `GET /ranked/me?season=YYYY-MM` no servidor HTTP: exige
   `Authorization: Bearer <accessToken>` (401 `unauthorized`/`not_configured`),
   valida `season` (400 `invalid_request`) e devolve `RankedProfileView` do
-  próprio usuário (perfil fresco 1200 se ainda não jogou na temporada); sem
+  próprio usuário (perfil fresco 1500 se ainda não jogou na temporada); sem
   `season`, usa o mês UTC atual. `Cache-Control: no-store`; CORS reflete o
   `Origin` permitido (allowlist do #995) e responde `OPTIONS` com
   `Access-Control-Allow-Headers: authorization, content-type` para o hook no
@@ -202,3 +214,25 @@ profile, error, code, refresh() }`; sem token fica `guest` e não busca.
   suporte a empate no engine atual.
 - O segredo `ONLINE_TEST_AUTH_SECRET` existe só para E2E hermético; produção usa
   o verifier Supabase.
+
+## Migração 0012 (base 1500, #1178)
+
+`supabase/migrations/0012_ranked_1500.sql` aplica:
+
+```sql
+ALTER TABLE "ranked_profiles" ALTER COLUMN "rating" SET DEFAULT 1500;
+ALTER TABLE "ranked_profiles" ALTER COLUMN "peak_rating" SET DEFAULT 1500;
+UPDATE "ranked_profiles"
+SET "rating" = "rating" + 300, "peak_rating" = "peak_rating" + 300
+WHERE "season" = to_char(now() at time zone 'utc', 'YYYY-MM');
+UPDATE "ranked_matches"
+SET "p1_rating_before" = "p1_rating_before" + 300,
+    "p1_rating_after" = "p1_rating_after" + 300,
+    "p2_rating_before" = "p2_rating_before" + 300,
+    "p2_rating_after" = "p2_rating_after" + 300
+WHERE "season" = to_char(now() at time zone 'utc', 'YYYY-MM');
+```
+
+Reversão (com a temporada em que a migração foi aplicada no lugar de
+`'YYYY-MM'`): subtrair 300 das mesmas colunas das duas tabelas e restaurar os
+defaults para 1200. O statement reverso está comentado no fim do arquivo SQL.

@@ -4,7 +4,6 @@ import {
   LEADERBOARD_DEFAULT_LIMIT,
   LEADERBOARD_MAX_LIMIT,
   compareLeaderboardRows,
-  isProvisional,
   leaderboardDisplayName,
   parseLeaderboardQueryParams,
   seasonLabel,
@@ -129,7 +128,7 @@ describe("leaderboard ordering and projection (#1048)", () => {
     ).toEqual(sorted.map((r) => r.accountId));
   });
 
-  it("projects only public fields, with fallback name and provisional badge", () => {
+  it("projects only public fields, with fallback name", () => {
     const entry = toLeaderboardEntry(
       row({ displayName: "   ", games: 9, wins: 5, losses: 4, rating: 1234, peakRating: 1300 }),
       3,
@@ -142,14 +141,12 @@ describe("leaderboard ordering and projection (#1048)", () => {
       games: 9,
       wins: 5,
       losses: 4,
-      provisional: true,
     });
     expect(Object.keys(entry).sort()).toEqual([
       "displayName",
       "games",
       "losses",
       "peakRating",
-      "provisional",
       "rank",
       "rating",
       "wins",
@@ -166,13 +163,6 @@ describe("leaderboard ordering and projection (#1048)", () => {
     expect(leaderboardDisplayName("")).toBe("Player");
     expect(leaderboardDisplayName("   ")).toBe("Player");
     expect(leaderboardDisplayName("  Ana  ")).toBe("Ana");
-  });
-
-  it("marks only fewer than 10 games as provisional", () => {
-    expect(isProvisional(0)).toBe(true);
-    expect(isProvisional(9)).toBe(true);
-    expect(isProvisional(10)).toBe(false);
-    expect(isProvisional(42)).toBe(false);
   });
 
   it("formats a UTC season label without depending on the local timezone", () => {

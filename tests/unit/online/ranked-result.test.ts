@@ -122,11 +122,11 @@ describe("Ranked result after a finished match (#1177)", () => {
       result: {
         matchId: expect.any(String),
         season: "1970-01",
-        previousRating: 1200,
+        previousRating: 1500,
         profile: {
           season: "1970-01",
-          rating: 1184,
-          peakRating: 1200,
+          rating: 1484,
+          peakRating: 1500,
           games: 1,
           wins: 0,
           losses: 1,
@@ -136,11 +136,11 @@ describe("Ranked result after a finished match (#1177)", () => {
     expect(resultB.result).toEqual({
       matchId: resultA.result!.matchId,
       season: "1970-01",
-      previousRating: 1200,
+      previousRating: 1500,
       profile: {
         season: "1970-01",
-        rating: 1216,
-        peakRating: 1216,
+        rating: 1516,
+        peakRating: 1516,
         games: 1,
         wins: 1,
         losses: 0,
@@ -156,10 +156,10 @@ describe("Ranked result after a finished match (#1177)", () => {
     const matchId = resultA.result!.matchId;
     expect(await store.getRankedMatch(matchId)).toMatchObject({
       matchId,
-      p1RatingBefore: 1200,
-      p1RatingAfter: 1184,
-      p2RatingBefore: 1200,
-      p2RatingAfter: 1216,
+      p1RatingBefore: 1500,
+      p1RatingAfter: 1484,
+      p2RatingBefore: 1500,
+      p2RatingAfter: 1516,
     });
   });
 

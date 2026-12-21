@@ -144,6 +144,14 @@ describe("YouView loaded state (#1101)", () => {
     expect(query("you-stat-ranked")?.textContent).toContain("Rank #2");
     expect(query("you-stat-ranked")?.textContent).toContain("Peak 1380");
     expect(query("you-ranked-season")?.textContent).toBe("December 2026 (UTC)");
+    expect(query("you-ranked-rank")?.getAttribute("data-tier")).toBe("iron");
+    expect(query("you-ranked-tier")?.textContent).toBe("Iron");
+    expect(
+      query("you-ranked-progress")
+        ?.querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuenow"),
+    ).toBe("50");
+    expect(container.textContent).not.toContain("Provisional");
 
     const modeTable = query("you-mode-table")!;
     expect(modeTable.tagName).toBe("TABLE");

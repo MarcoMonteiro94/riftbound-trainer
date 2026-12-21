@@ -96,7 +96,6 @@ const STATS_RESPONSE = {
     wins: 6,
     losses: 2,
     rank: 2,
-    provisional: false,
   },
   topDecks: [
     {
@@ -476,6 +475,11 @@ test("signed-in /you shows loading, profile, summary, top decks, recent matches 
   await expect(page.getByTestId("you-stat-ranked")).toContainText("1350");
   await expect(page.getByTestId("you-stat-ranked")).toContainText("Rank #2");
   await expect(page.getByTestId("you-stat-ranked")).toContainText("Peak 1380");
+  await expect(page.getByTestId("you-ranked-tier")).toHaveText("Iron");
+  await expect(page.getByTestId("you-ranked-rank")).toHaveAttribute("data-tier", "iron");
+  await expect(
+    page.getByTestId("you-ranked-progress").locator('[role="progressbar"]'),
+  ).toHaveAttribute("aria-valuenow", "50");
 
   await expect(page.getByTestId("you-mode-table").locator("caption")).toContainText("games played");
   const modeHeaders = await page

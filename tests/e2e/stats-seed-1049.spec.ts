@@ -75,7 +75,9 @@ test("stats seed feeds leaderboard and API without PII, then cleans everything u
   await expect(rows.nth(1)).toContainText("7–5");
   await expect(rows.nth(2)).toContainText("Player");
   await expect(rows.nth(2)).toContainText("1180");
-  await expect(rows.nth(2)).toContainText("Provisional");
+  await expect(rows.nth(2)).toContainText("Rookie");
+  await expect(rows.nth(0)).toContainText("Silver");
+  await expect(rows.nth(1)).toContainText("Bronze");
   // The signed-in E2E account has no ranked games in the isolated season.
   await expect(page.getByTestId("your-rank-line")).toHaveCount(0);
   await expect(page.getByTestId("your-rank")).toContainText(

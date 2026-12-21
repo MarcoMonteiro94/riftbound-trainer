@@ -95,8 +95,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Medido no run 50824366378: 38:62 deixou 1/2 em 287s e 2/2 em 772s;
-          # 50:50 reequilibra a suíte online atual (~7–8 min cada).
+          # Medido no run 50874783230 (com #1177/#1178/#1163/#1174): 55:45 deixou
+          # 1/2 em 11m55 (perto do teto de 12 min) e 2/2 em 6m28; 50:50 move os
+          # specs replaced-tab/response-modal para 2/2 e equilibra os dois.
           - shard: 1
             weights: "50:50"
           - shard: 2

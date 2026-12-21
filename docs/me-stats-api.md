@@ -49,8 +49,7 @@ em `[0, 1]` ou `null` quando `games === 0`.
     "games": 4,
     "wins": 3,
     "losses": 1,
-    "rank": 2,
-    "provisional": true
+    "rank": 2
   },
   "topDecks": [
     {
@@ -70,8 +69,9 @@ em `[0, 1]` ou `null` quando `games === 0`.
 
 - `ranked`: `null` quando não há linha em `ranked_profiles` para a temporada
   UTC corrente (`YYYY-MM`); `rank` usa a mesma ordem do leaderboard (rating
-  desc, jogos desc, account id asc) e é `null` com `games === 0`;
-  `provisional` = `games < 10`.
+  desc, jogos desc, account id asc) e é `null` com `games === 0`. O rank
+  visível (Rookie..Master) é derivado dos pontos no cliente via
+  `src/lib/sim/online/ranks.ts`; não existe campo `provisional` desde a #1178.
 - `topDecks`: até 5 decks por snapshot (`topDecksForAccount`): deck salvo
   agrupa por `deckId` e exibe o snapshot mais recente (rename/delete não
   quebram); starter/custom agrupam pelo snapshot completo. `lowSample` =

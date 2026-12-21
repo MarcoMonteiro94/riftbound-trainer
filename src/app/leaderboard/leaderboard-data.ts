@@ -29,7 +29,6 @@ const entrySchema = z.object({
   games: countSchema,
   wins: countSchema,
   losses: countSchema,
-  provisional: z.boolean(),
 });
 
 /** Schema explícito do payload público de `/api/leaderboard` (#1048). */

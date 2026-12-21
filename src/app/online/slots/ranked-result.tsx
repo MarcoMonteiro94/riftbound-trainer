@@ -10,58 +10,12 @@
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { RankEmblem } from "@/components/ranks/RankEmblem";
 import { RANKED_RESULT_FALLBACK_ERROR, useRankedResult } from "@/lib/sim/client/react";
-import { rankChange, rankFor, type RankTierId, type RankedResultView } from "@/lib/sim/online";
+import { rankChange, rankFor, type RankedResultView } from "@/lib/sim/online";
 import styles from "./ranked-result.module.css";
 
 export const RANKED_COUNT_DURATION_MS = 600;
-
-const RANK_EMBLEM_MARKS: Readonly<Record<RankTierId, string>> = {
-  rookie: "M12 10.4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
-  iron: "M7.5 14.5 12 8.5l4.5 6h-2.2L12 11.6l-2.3 2.9z",
-  bronze: "M7.5 13.5 12 7.5l4.5 6h-2.2L12 10.6l-2.3 2.9z M7.5 16.5h9v1.4h-9z",
-  silver: "M12 7.2 16 12l-4 4.8L8 12z",
-  gold: "M12 5.8 18 12l-6 6.2L6 12zm0 2.8L9.4 12l2.6 2.9 2.6-2.9z",
-  platinum: "M12 5.6 18 12l-6 6.4L6 12zm0 2.8L9.4 12l2.6 2.9 2.6-2.9z M12 8.3l1 1.2h-2z",
-  emerald: "M12 5.8 18 12l-6 6.2L6 12zm0 3.2-2.3 3 2.3 2.6 2.3-2.6z",
-  diamond:
-    "M12 5.4 18.4 12 12 18.6 5.6 12zm0 2.6L8.2 12l3.8 3.8 3.8-3.8z M12 9.8 14.2 12 12 14.2 9.8 12z",
-  master: "M6.8 15.5 8 8.6l4 3.1 4-3.1 1.2 6.9z M7 16.8h10v1.4H7z",
-};
-
-function RankEmblem({
-  tierId,
-  className,
-}: {
-  readonly tierId: RankTierId;
-  readonly className?: string;
-}) {
-  return (
-    <svg
-      className={className}
-      data-tier={tierId}
-      viewBox="0 0 24 24"
-      width="30"
-      height="30"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-    >
-      <path
-        d="M12 2.4 20 7v10l-8 4.6L4 17V7z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d={RANK_EMBLEM_MARKS[tierId]}
-        fill="currentColor"
-        fillRule="evenodd"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -190,7 +144,7 @@ function RankedError({ message }: { readonly message: string }) {
     >
       <div className={styles.head}>
         <span className={`${styles.emblemBox} ${styles.emblemMuted}`} aria-hidden="true">
-          <RankEmblem tierId="rookie" className={styles.emblem} />
+          <RankEmblem tier="rookie" size={30} className={styles.emblem} />
         </span>
         <div className={styles.main}>
           <p className={styles.kicker}>Ranked</p>
@@ -267,7 +221,7 @@ export function OnlineRankedResult() {
           data-change={change.direction}
           key={toTier.id}
         >
-          <RankEmblem tierId={toTier.id} className={styles.emblem} />
+          <RankEmblem tier={toTier.id} size={30} className={styles.emblem} />
         </span>
         <div className={styles.main}>
           <p className={styles.kicker}>Ranked</p>

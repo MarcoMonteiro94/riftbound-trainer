@@ -34,7 +34,6 @@ import {
   type UserStatsRanked,
   type UserStatsResponse,
 } from "@/lib/me-stats";
-import { PROVISIONAL_GAMES } from "@/lib/sim/online/ranked";
 import { matchHistory, profiles, rankedMatches, rankedProfiles } from "./schema";
 
 export type UserStatsDb = NodePgDatabase<Record<string, unknown>>;
@@ -227,7 +226,6 @@ async function getRankedStanding(
     wins: profile.wins,
     losses: profile.losses,
     rank,
-    provisional: profile.games < PROVISIONAL_GAMES,
   };
 }
 

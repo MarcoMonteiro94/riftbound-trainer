@@ -1,0 +1,41 @@
+.emblem {
+  display: block;
+  flex: none;
+  color: var(--color-rank-rookie);
+}
+
+.emblem[data-tier="rookie"] {
+  color: var(--color-rank-rookie);
+}
+
+.emblem[data-tier="iron"] {
+  color: var(--color-rank-iron);
+}
+
+.emblem[data-tier="bronze"] {
+  color: var(--color-rank-bronze);
+}
+
+.emblem[data-tier="silver"] {
+  color: var(--color-rank-silver);
+}
+
+.emblem[data-tier="gold"] {
+  color: var(--color-rank-gold);
+}
+
+.emblem[data-tier="platinum"] {
+  color: var(--color-rank-platinum);
+}
+
+.emblem[data-tier="emerald"] {
+  color: var(--color-rank-emerald);
+}
+
+.emblem[data-tier="diamond"] {
+  color: var(--color-rank-diamond);
+}
+
+.emblem[data-tier="master"] {
+  color: var(--color-rank-master);
+}

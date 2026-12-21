@@ -77,6 +77,16 @@
   --color-domain-body: #72b25c;
   --color-domain-chaos: #a970d8;
   --color-domain-order: #e3c25a;
+  /* rank bands (#1178): derived from points, never the brand accent */
+  --color-rank-rookie: #98a8aa;
+  --color-rank-iron: #b9c6cb;
+  --color-rank-bronze: #d79d6c;
+  --color-rank-silver: #dbe3e7;
+  --color-rank-gold: #e9c170;
+  --color-rank-platinum: #a4ddd4;
+  --color-rank-emerald: #74d29d;
+  --color-rank-diamond: #93d4f7;
+  --color-rank-master: #f2d28a;
   /* shadows: floating pieces only */
   --shadow: 0 6px 18px #00000059;
   --shadow-strong: 0 18px 48px #0000008c;
@@ -129,6 +139,15 @@
   --color-target: #0b6d86;
   --color-playable: #1f8a7c;
   --color-playable-hover: #16756a;
+  --color-rank-rookie: #4f5d63;
+  --color-rank-iron: #48555b;
+  --color-rank-bronze: #855428;
+  --color-rank-silver: #53646d;
+  --color-rank-gold: #7a5212;
+  --color-rank-platinum: #1b6259;
+  --color-rank-emerald: #1c6a43;
+  --color-rank-diamond: #175f86;
+  --color-rank-master: #5e3e0d;
   --shadow: 0 6px 18px #1d272c1f;
   --shadow-strong: 0 18px 48px #1d272c33;
 }

@@ -2,6 +2,7 @@
  * Faixas de rank do Ranked (#1177/#1178): função pura de pontos → tier
  * (Rookie < 1300, faixas de 100, Silver em 1500, Master >= 2000) e progresso
  * até o próximo rank. Não guarda rank: ele é sempre derivado dos pontos.
+ * O rank é só um rótulo: a mecânica continua Elo sobre os pontos.
  */
 
 export const RANK_TIER_IDS = [
@@ -79,6 +80,7 @@ export function rankFor(rating: number): RankPosition {
   if (next === null || tier.nextAt === null) {
     return { tier, tierIndex, next: null, progress: 1, pointsToNext: null };
   }
+  // Rookie não tem piso próprio: a barra cobre a faixa de 100 que termina em Iron.
   const bandStart = tier.id === "rookie" ? tier.nextAt - BAND_WIDTH : tier.min;
   const span = Math.max(1, tier.nextAt - bandStart);
   return {

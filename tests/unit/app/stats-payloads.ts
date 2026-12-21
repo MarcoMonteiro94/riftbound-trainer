@@ -98,7 +98,6 @@ export const LEADERBOARD_PAYLOAD: LeaderboardPayload = {
       games: 15,
       wins: 10,
       losses: 5,
-      provisional: false,
     },
     {
       rank: 2,
@@ -108,7 +107,6 @@ export const LEADERBOARD_PAYLOAD: LeaderboardPayload = {
       games: 12,
       wins: 8,
       losses: 4,
-      provisional: false,
     },
   ],
   me: {
@@ -119,6 +117,5 @@ export const LEADERBOARD_PAYLOAD: LeaderboardPayload = {
     games: 12,
     wins: 8,
     losses: 4,
-    provisional: false,
   },
 };

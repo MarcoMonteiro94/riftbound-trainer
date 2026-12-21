@@ -145,7 +145,6 @@ const userStatsSchema = z.object({
       wins: countSchema,
       losses: countSchema,
       rank: z.number().int().min(1).nullable(),
-      provisional: z.boolean(),
     })
     .nullable(),
   topDecks: z.array(topDeckSchema),

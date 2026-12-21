@@ -6,6 +6,9 @@
 import { ArrowLeft, Trophy, User } from "lucide-react";
 import Link from "next/link";
 import { seasonLabel, type LeaderboardEntry, type LeaderboardPayload } from "@/lib/leaderboard";
+import { rankFor } from "@/lib/sim/online/ranks";
+import { RankEmblem } from "@/components/ranks/RankEmblem";
+import { RankProgress } from "@/components/ranks/RankProgress";
 import styles from "./leaderboard.module.css";
 
 export interface LeaderboardViewProps {
@@ -18,14 +21,6 @@ function Stat({ label, value }: { readonly label: string; readonly value: string
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
-  );
-}
-
-function ProvisionalBadge() {
-  return (
-    <span className={`chip ${styles.provisional}`} data-testid="provisional-badge">
-      Provisional
-    </span>
   );
 }
 
@@ -45,6 +40,7 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
   const label = seasonLabel(data.season);
   const current = data.season === data.currentSeason;
   const me = data.me;
+  const meRank = me === null ? null : rankFor(me.rating);
   const isMe = (entry: LeaderboardEntry) => me !== null && entry.rank === me.rank;
 
   return (
@@ -152,8 +148,24 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                     Your rank: <b>#{me.rank}</b>
                   </p>
                   <span className={styles.youName}>{me.displayName}</span>
-                  {me.provisional ? <ProvisionalBadge /> : null}
                 </div>
+                {meRank === null ? null : (
+                  <div
+                    className={styles.youRank}
+                    data-testid="your-rank-tier"
+                    data-tier={meRank.tier.id}
+                  >
+                    <span className={styles.youRankEmblem} data-tier={meRank.tier.id}>
+                      <RankEmblem tier={meRank.tier.id} size={34} />
+                    </span>
+                    <div className={styles.youRankText}>
+                      <p className={styles.youTier} data-testid="your-rank-name">
+                        {meRank.tier.name}
+                      </p>
+                      <RankProgress rating={me.rating} testId="your-rank-progress" />
+                    </div>
+                  </div>
+                )}
                 <dl className={styles.statsRow}>
                   <Stat label="Rating" value={me.rating} />
                   <Stat label="Peak" value={me.peakRating} />
@@ -180,9 +192,10 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                 <thead>
                   <tr>
                     <th scope="col" className={styles.rankCol}>
-                      Rank
+                      Pos
                     </th>
                     <th scope="col">Player</th>
+                    <th scope="col">Rank</th>
                     <th scope="col" className={styles.numCol}>
                       Rating
                     </th>
@@ -195,12 +208,12 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                     <th scope="col" className={styles.numCol}>
                       Peak
                     </th>
-                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.entries.map((entry) => {
                     const mine = isMe(entry);
+                    const rank = rankFor(entry.rating);
                     return (
                       <tr
                         key={`${entry.rank}-${entry.displayName}`}
@@ -218,6 +231,16 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                           </span>
                           {mine ? <YouChip /> : null}
                         </td>
+                        <td className={styles.tierCell}>
+                          <span
+                            className={styles.tierBadge}
+                            data-testid="leaderboard-rank"
+                            data-tier={rank.tier.id}
+                          >
+                            <RankEmblem tier={rank.tier.id} size={20} />
+                            <span className={styles.tierName}>{rank.tier.name}</span>
+                          </span>
+                        </td>
                         <td className={`${styles.numCol} ${styles.numCell}`}>{entry.rating}</td>
                         <td className={`${styles.numCol} ${styles.numCell}`}>{entry.games}</td>
                         <td className={`${styles.numCol} ${styles.numCell}`}>
@@ -226,13 +249,6 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                           </span>
                         </td>
                         <td className={`${styles.numCol} ${styles.numCell}`}>{entry.peakRating}</td>
-                        <td className={styles.statusCell}>
-                          {entry.provisional ? (
-                            <ProvisionalBadge />
-                          ) : (
-                            <span className={styles.established}>Established</span>
-                          )}
-                        </td>
                       </tr>
                     );
                   })}
@@ -243,6 +259,7 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
             <ul className={styles.cardList} data-testid="leaderboard-list">
               {data.entries.map((entry) => {
                 const mine = isMe(entry);
+                const rank = rankFor(entry.rating);
                 return (
                   <li
                     key={`${entry.rank}-${entry.displayName}`}
@@ -258,6 +275,14 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                       </span>
                       {mine ? <YouChip /> : null}
                     </div>
+                    <span
+                      className={styles.tierBadge}
+                      data-testid="leaderboard-rank"
+                      data-tier={rank.tier.id}
+                    >
+                      <RankEmblem tier={rank.tier.id} size={20} />
+                      <span className={styles.tierName}>{rank.tier.name}</span>
+                    </span>
                     <div className={styles.cardStats}>
                       <span className={styles.cardPrimary}>
                         <span className={styles.cardLabel}>Rating</span>
@@ -276,14 +301,14 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                         <span className={styles.cardLabel}>Peak</span> {entry.peakRating}
                       </span>
                     </div>
-                    {entry.provisional ? <ProvisionalBadge /> : null}
                   </li>
                 );
               })}
             </ul>
 
             <p className={styles.footnote}>
-              Provisional until 10 Ranked games in the season. Wins–losses include conceded matches.
+              Rank follows your points: Silver at 1500, +100 per rank. Wins–losses include conceded
+              matches.
             </p>
           </section>
         </>

@@ -75,17 +75,17 @@ describe("ranked persistence (#1008)", () => {
       winnerSeat: "p1",
       winnerAccountId: A,
       reason: "concede",
-      p1RatingBefore: 1200,
-      p1RatingAfter: 1216,
-      p2RatingBefore: 1200,
-      p2RatingAfter: 1184,
+      p1RatingBefore: 1500,
+      p1RatingAfter: 1516,
+      p2RatingBefore: 1500,
+      p2RatingAfter: 1484,
       createdAt: DEC,
     });
     expect(first.p1).toMatchObject({
       accountId: A,
       season: "2026-12",
-      rating: 1216,
-      peakRating: 1216,
+      rating: 1516,
+      peakRating: 1516,
       games: 1,
       wins: 1,
       losses: 0,
@@ -93,8 +93,8 @@ describe("ranked persistence (#1008)", () => {
     expect(first.p2).toMatchObject({
       accountId: B,
       season: "2026-12",
-      rating: 1184,
-      peakRating: 1200,
+      rating: 1484,
+      peakRating: 1500,
       games: 1,
       wins: 0,
       losses: 1,
@@ -117,7 +117,7 @@ describe("ranked persistence (#1008)", () => {
     });
     expect(again.applied).toBe(false);
     expect(again.match).toEqual(first.match);
-    expect((await getRankedProfile(db, A, "2026-12"))?.rating).toBe(1216);
+    expect((await getRankedProfile(db, A, "2026-12"))?.rating).toBe(1516);
     expect((await getRankedProfile(db, A, "2026-12"))?.games).toBe(1);
     // A duplicate call never creates the next season's rows.
     expect(await getRankedProfile(db, A, "2027-01")).toBeNull();
@@ -151,12 +151,12 @@ describe("ranked persistence (#1008)", () => {
       ]);
       expect(results.map((result) => result.applied).sort()).toEqual([false, true]);
       expect(await getRankedProfile(db, p1, "2026-12")).toMatchObject({
-        rating: 1184,
+        rating: 1484,
         games: 1,
         losses: 1,
       });
       expect(await getRankedProfile(db, p2, "2026-12")).toMatchObject({
-        rating: 1216,
+        rating: 1516,
         games: 1,
         wins: 1,
       });
@@ -166,7 +166,7 @@ describe("ranked persistence (#1008)", () => {
     }
   });
 
-  it("resets rating to 1200 in a new UTC month and preserves the previous season", async () => {
+  it("resets rating to 1500 in a new UTC month and preserves the previous season", async () => {
     const p1 = "55555555-5555-4555-8555-555555555555";
     const p2 = "66666666-6666-4666-8666-666666666666";
     const decMatch = randomUUID();
@@ -189,23 +189,23 @@ describe("ranked persistence (#1008)", () => {
     });
     expect(await getRankedProfile(db, p1, "2026-12")).toMatchObject({
       season: "2026-12",
-      rating: 1216,
+      rating: 1516,
       games: 1,
       wins: 1,
       losses: 0,
     });
     expect(await getRankedProfile(db, p1, "2027-01")).toMatchObject({
       season: "2027-01",
-      rating: 1184,
-      peakRating: 1200,
+      rating: 1484,
+      peakRating: 1500,
       games: 1,
       wins: 0,
       losses: 1,
     });
     expect(await getRankedProfile(db, p2, "2027-01")).toMatchObject({
       season: "2027-01",
-      rating: 1216,
-      peakRating: 1216,
+      rating: 1516,
+      peakRating: 1516,
       games: 1,
       wins: 1,
       losses: 0,
@@ -286,12 +286,12 @@ describe("ranked persistence (#1008)", () => {
       now: DEC,
     });
     expect(result.applied).toBe(true);
-    expect(await store.getRankedProfile(accountP1, "2026-12")).toMatchObject({ rating: 1216 });
+    expect(await store.getRankedProfile(accountP1, "2026-12")).toMatchObject({ rating: 1516 });
     expect(await store.listRankedLeaderboard("2026-12")).toEqual(
-      expect.arrayContaining([expect.objectContaining({ accountId: accountP1, rating: 1216 })]),
+      expect.arrayContaining([expect.objectContaining({ accountId: accountP1, rating: 1516 })]),
     );
     expect(await store.listRankedMatches({ accountId: accountP2, season: "2026-12" })).toEqual([
-      expect.objectContaining({ matchId, p2RatingAfter: 1184 }),
+      expect.objectContaining({ matchId, p2RatingAfter: 1484 }),
     ]);
   });
 

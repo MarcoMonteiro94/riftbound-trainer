@@ -7,7 +7,7 @@
  * desempate e nunca sai na projeção pública). Temporada = mês UTC `YYYY-MM`.
  */
 import { z } from "zod";
-import { PROVISIONAL_GAMES, SEASON_PATTERN, seasonFor } from "@/lib/sim/online/ranked";
+import { SEASON_PATTERN, seasonFor } from "@/lib/sim/online/ranked";
 
 export const LEADERBOARD_DEFAULT_LIMIT = 50;
 export const LEADERBOARD_MAX_LIMIT = 100;
@@ -25,7 +25,6 @@ export interface LeaderboardEntry {
   readonly games: number;
   readonly wins: number;
   readonly losses: number;
-  readonly provisional: boolean;
 }
 
 export interface LeaderboardPayload {
@@ -162,11 +161,6 @@ export function leaderboardDisplayName(raw: string | null | undefined): string {
   return trimmed === "" ? LEADERBOARD_PLAYER_FALLBACK : trimmed;
 }
 
-/** Fewer than 10 ranked games in the season still use the provisional K factor. */
-export function isProvisional(games: number): boolean {
-  return games < PROVISIONAL_GAMES;
-}
-
 /** Explicit public projection: never carries the account id or any email. */
 export function toLeaderboardEntry(row: LeaderboardRow, rank: number): LeaderboardEntry {
   return {
@@ -177,6 +171,5 @@ export function toLeaderboardEntry(row: LeaderboardRow, rank: number): Leaderboa
     games: row.games,
     wins: row.wins,
     losses: row.losses,
-    provisional: isProvisional(row.games),
   };
 }

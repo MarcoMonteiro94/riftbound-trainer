@@ -33,7 +33,6 @@ const PAYLOAD = {
       games: 12,
       wins: 8,
       losses: 4,
-      provisional: false,
     },
   ],
   me: null,
