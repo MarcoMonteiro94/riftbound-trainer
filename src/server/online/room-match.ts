@@ -164,6 +164,7 @@ export async function startMatch(
   room.sentDefs = {};
   room.rematch = idleRematch();
   room.historyAvailable = undefined;
+  room.finishedAt = undefined;
   room.record = nextRecord;
 
   rt.broadcastRoom(room);

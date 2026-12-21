@@ -9,7 +9,6 @@
 
 import {
   deckMetaFromResolved,
-  seasonFor,
   type DeckMeta,
   type MatchHistoryInput,
   type MatchRecord,
@@ -46,7 +45,7 @@ function deckSnapshot(
 export function createStatsExtension(rt: RoomRuntime): RoomExtension {
   return {
     name: "stats",
-    async onMatchFinished(room, session) {
+    async onMatchFinished(room, session, info) {
       const matchId = session.matchId;
       const skip = (reason: string): void => {
         if (room.historyAvailable !== true) room.historyAvailable = false;
@@ -100,7 +99,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
         return;
       }
 
-      const finishedAt = rt.now();
+      const finishedAt = info.finishedAt;
       const startedAt = match?.createdAt ?? room.record.createdAt;
       const winnerSeat = status.winner;
       const input: MatchHistoryInput = {
@@ -108,7 +107,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
         roomId: room.record.id,
         rematchOf: match?.rematchOf ?? null,
         mode,
-        season: seasonFor(finishedAt),
+        season: info.season,
         startedAt,
         finishedAt,
         durationMs: Math.max(0, Math.trunc(finishedAt - startedAt)),

@@ -87,6 +87,8 @@ export interface ActiveRoom {
   historyAvailable?: boolean;
   /** true quando a sala veio do store (reidratada), não criada neste processo. */
   rehydrated?: boolean;
+  /** Finish instant captured once per match and shared by ranked/stats (#1116). */
+  finishedAt?: number;
 }
 
 export interface ClientBinding {

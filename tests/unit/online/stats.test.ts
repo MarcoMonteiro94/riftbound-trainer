@@ -8,6 +8,7 @@ import {
   type MatchHistoryInput,
   type MatchHistoryRecord,
   type MatchSnapshot,
+  type RankedMatchInput,
   type ServerMessage,
 } from "@/lib/sim/online";
 import type { OnlineLogger } from "@/server/online/log";
@@ -258,6 +259,21 @@ class FlakyHistoryStore extends MemoryOnlineStore {
   }
 }
 
+class RolloverClockStore extends MemoryOnlineStore {
+  private readonly onRankedRecorded: () => void;
+
+  constructor(options: { readonly now: () => number; readonly onRankedRecorded: () => void }) {
+    super({ now: options.now });
+    this.onRankedRecorded = options.onRankedRecorded;
+  }
+
+  override async recordRankedMatch(input: RankedMatchInput) {
+    const result = await super.recordRankedMatch(input);
+    this.onRankedRecorded();
+    return result;
+  }
+}
+
 class GatedHistoryStore extends MemoryOnlineStore {
   committed = false;
   private releaseHistory!: () => void;
@@ -398,6 +414,64 @@ describe("stats ingestion extension (#1046)", () => {
       createdAt: start + 1_000,
     });
     expect(await f.store.listMatchHistory({ season: "2026-12" })).toEqual([]);
+  });
+
+  it("uses one finish timestamp for ranked and match_history across a UTC month rollover", async () => {
+    const start = Date.UTC(2026, 11, 31, 23, 59, 50, 0);
+    const beforeMidnight = Date.UTC(2026, 11, 31, 23, 59, 59, 900);
+    const afterMidnight = Date.UTC(2027, 0, 1, 0, 0, 0, 0);
+    let current = start;
+    const now = () => current;
+    const store = new RolloverClockStore({
+      now,
+      onRankedRecorded: () => {
+        current = afterMidnight;
+      },
+    });
+    const f = furniture({ store, now });
+    const p1 = new TestConnection("rollover-p1");
+    const p2 = new TestConnection("rollover-p2");
+    await f.manager.handleMessage(p1, {
+      type: "queue",
+      v: V,
+      action: "join",
+      mode: "ranked",
+      name: "Alice",
+      authToken: "tok-a",
+      deck: ANNIE,
+    });
+    await f.manager.handleMessage(p2, {
+      type: "queue",
+      v: V,
+      action: "join",
+      mode: "ranked",
+      name: "Bob",
+      authToken: "tok-b",
+      deck: GAREN,
+    });
+    const snapshot = latestSnapshot(p1);
+    current = beforeMidnight;
+    await concede(f.manager, p1, "p1");
+
+    expect(current).toBe(afterMidnight);
+    const history = await store.getMatchHistory(snapshot.matchId);
+    expect(history).toMatchObject({
+      matchId: snapshot.matchId,
+      mode: "ranked",
+      season: "2026-12",
+      startedAt: start,
+      finishedAt: beforeMidnight,
+      durationMs: beforeMidnight - start,
+    });
+    const ranked = await store.listRankedMatches({ season: "2026-12" });
+    expect(ranked).toHaveLength(1);
+    expect(ranked[0]).toMatchObject({
+      matchId: snapshot.matchId,
+      season: history?.season,
+      createdAt: beforeMidnight,
+    });
+    expect(await store.listRankedMatches({ season: "2027-01" })).toEqual([]);
+    expect(await store.listMatchHistory({ season: "2027-01" })).toEqual([]);
   });
 
   it("ignores practice rooms even with two signed-in accounts", async () => {
