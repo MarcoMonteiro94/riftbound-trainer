@@ -72,6 +72,13 @@ describe("/leaderboard page (#1133)", () => {
     expect(html).not.toContain("22222222-2222-4222-8222-222222222222");
   });
 
+  it("accepts a season in years 0001-0099 from the URL (#1115)", async () => {
+    requirePageUser.mockResolvedValue(USER);
+    const html = await renderPage({ season: "0099-12" });
+    expect(html).toContain('data-testid="leaderboard-loading"');
+    expect(html).not.toContain('data-testid="invalid-season"');
+  });
+
   it("shows the invalid-season state without rendering the loader", async () => {
     requirePageUser.mockResolvedValue(USER);
     const html = await renderPage({ season: "2026-13" });

@@ -354,6 +354,44 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
   await expect(page.getByTestId("leaderboard")).toBeVisible();
 });
 
+test("past seasons in years 0001-0099 render their real year, not the 1900s (#1115)", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/leaderboard?season=0099-12");
+  await expect(page.getByTestId("leaderboard")).toBeVisible();
+  await expect(page.getByTestId("leaderboard")).toContainText(
+    "Top Ranked players for December 0099 (0099-12)",
+  );
+  await expect(page.getByTestId("leaderboard-empty")).toContainText(
+    "Nobody has finished a Ranked match in December 0099.",
+  );
+  await expect(page.getByTestId("leaderboard")).not.toContainText("1999");
+  await expect(page.getByTestId("season-select")).toHaveValue("0099-12");
+  const optionText = await page
+    .getByTestId("season-select")
+    .locator('option[value="0099-12"]')
+    .textContent();
+  expect(optionText).toBe("December 0099");
+
+  const ancient = await page.request.get("/api/leaderboard?season=0001-01");
+  expect(ancient.status()).toBe(200);
+  const ancientPayload = (await ancient.json()) as { season: string; seasons: string[] };
+  expect(ancientPayload.season).toBe("0001-01");
+  expect(ancientPayload.seasons).toContain("0001-01");
+
+  await page.goto("/leaderboard?season=0001-01");
+  await expect(page.getByTestId("leaderboard")).toBeVisible();
+  await expect(page.getByTestId("leaderboard")).toContainText(
+    "Top Ranked players for January 0001 (0001-01)",
+  );
+  await expect(page.getByTestId("leaderboard-empty")).toContainText(
+    "Nobody has finished a Ranked match in January 0001.",
+  );
+  await expect(page.getByTestId("leaderboard")).not.toContainText("1901");
+  await expect(page.getByTestId("season-select")).toHaveValue("0001-01");
+});
+
 test("leaderboard fits 1440, 390, 360 and 844x390 in dark and light with 44px targets, focus and no shift", async ({
   page,
 }) => {

@@ -72,6 +72,8 @@ describe("formatting helpers (#1047)", () => {
     expect(formatPeriodLabel("all")).toBe("All time (UTC)");
     expect(formatPeriodLabel("season", "2026-12")).toBe("December 2026 (UTC)");
     expect(formatPeriodLabel("season", "2027-01")).toBe("January 2027 (UTC)");
+    expect(formatPeriodLabel("season", "0001-01")).toBe("January 0001 (UTC)");
+    expect(formatPeriodLabel("season", "0099-12")).toBe("December 0099 (UTC)");
     expect(() => formatPeriodLabel("season", null)).toThrow(STATS_SEASON_ERROR);
     expect(() => formatPeriodLabel("season", "2026-13")).toThrow(STATS_SEASON_ERROR);
     expect(() => formatPeriodLabel("season", "0000-01")).toThrow(STATS_SEASON_ERROR);

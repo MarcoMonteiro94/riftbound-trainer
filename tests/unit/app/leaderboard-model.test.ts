@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatPeriodLabel } from "@/lib/stats/format";
 import {
   LEADERBOARD_DEFAULT_LIMIT,
   LEADERBOARD_MAX_LIMIT,
@@ -177,5 +178,20 @@ describe("leaderboard ordering and projection (#1048)", () => {
   it("formats a UTC season label without depending on the local timezone", () => {
     expect(seasonLabel("2026-12")).toBe("December 2026");
     expect(seasonLabel("2025-01")).toBe("January 2025");
+    expect(seasonLabel("2026-01")).toBe("January 2026");
+  });
+
+  it("keeps seasons in years 0001-0099 on their real year instead of mapping them to the 1900s", () => {
+    expect(seasonLabel("0001-01")).toBe("January 0001");
+    expect(seasonLabel("0099-12")).toBe("December 0099");
+    expect(seasonLabel("0100-01")).toBe("January 0100");
+    expect(seasonLabel("0099-12")).not.toContain("1999");
+    expect(`${seasonLabel("0099-12")} (UTC)`).toBe(formatPeriodLabel("season", "0099-12"));
+  });
+
+  it("leaves invalid seasons and year 0000 unformatted, matching season validation", () => {
+    for (const invalid of ["0000-01", "0000-12", "2026-13", "2026-1", "abcd-ef", ""]) {
+      expect(seasonLabel(invalid)).toBe(invalid);
+    }
   });
 });

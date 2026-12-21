@@ -93,6 +93,27 @@ describe("LeaderboardView (#1048)", () => {
     expect(query("leaderboard-you-link")?.getAttribute("href")).toBe("/you");
   });
 
+  it("labels seasons in years 0001-0099 with their real year in the header, empty state and selector", () => {
+    render(
+      <LeaderboardView
+        data={payload({
+          season: "0099-12",
+          currentSeason: "2026-12",
+          seasons: ["2026-12", "0099-12", "0001-01"],
+          entries: [],
+          me: null,
+        })}
+      />,
+    );
+    expect(container.textContent).toContain("Top Ranked players for December 0099 (0099-12)");
+    expect(container.textContent).toContain("Nobody has finished a Ranked match in December 0099.");
+    expect(container.textContent).not.toContain("1999");
+    const options = [...(query("season-select") as HTMLSelectElement).options].map(
+      (option) => option.textContent,
+    );
+    expect(options).toEqual(["December 2026 · Current", "December 0099", "January 0001"]);
+  });
+
   it("renders a semantic table with scopes, numbers, provisional text and the user row", () => {
     render(<LeaderboardView data={payload()} />);
     const table = query("leaderboard-table")!;
