@@ -7,16 +7,12 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
 }));
-const getSessionUser = vi.fn();
-vi.mock("@/lib/auth/server", () => ({ getSessionUser: () => getSessionUser() }));
-const getDb = vi.fn();
-vi.mock("@/lib/db", () => ({ getDb: () => getDb() }));
-const getRankedLeaderboard = vi.fn();
-vi.mock("@/lib/db/leaderboard", () => ({
-  getRankedLeaderboard: (...args: unknown[]) => getRankedLeaderboard(...args),
+const requirePageUser = vi.fn();
+vi.mock("@/lib/auth/guard", () => ({
+  requirePageUser: (nextPath: string) => requirePageUser(nextPath),
 }));
 
-const { default: LeaderboardPage } = await import("@/app/leaderboard/page");
+const { default: LeaderboardPage, metadata } = await import("@/app/leaderboard/page");
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 const USER = {
@@ -24,103 +20,64 @@ const USER = {
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
 };
-const DB = { marker: "db" };
-const PAYLOAD = {
-  season: "2026-12",
-  currentSeason: "2026-12",
-  seasons: ["2026-12"],
-  entries: [
-    {
-      rank: 1,
-      displayName: "Player One",
-      rating: 1350,
-      peakRating: 1380,
-      games: 12,
-      wins: 8,
-      losses: 4,
-      provisional: false,
-    },
-  ],
-  me: null,
-};
 
 const renderPage = async (searchParams: Record<string, string | string[] | undefined> = {}) =>
   renderToStaticMarkup(await LeaderboardPage({ searchParams: Promise.resolve(searchParams) }));
 
 beforeEach(() => {
-  getSessionUser.mockReset();
-  getDb.mockReset();
-  getRankedLeaderboard.mockReset();
-  getDb.mockReturnValue(DB);
+  requirePageUser.mockReset();
   vi.spyOn(Date, "now").mockReturnValue(NOW);
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe("/leaderboard page (#1048)", () => {
-  it("redirects guests to the login screen with next=/leaderboard", async () => {
-    getSessionUser.mockResolvedValue(null);
-    await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fleaderboard");
-    expect(getDb).not.toHaveBeenCalled();
-    expect(getRankedLeaderboard).not.toHaveBeenCalled();
+describe("/leaderboard page (#1133)", () => {
+  it("redirects guests to login with next=/leaderboard before reading filters", async () => {
+    requirePageUser.mockImplementation(async (nextPath: string) => {
+      throw new Error(`NEXT_REDIRECT:/login?next=${encodeURIComponent(nextPath)}`);
+    });
+    await expect(renderPage({ season: "2026-13" })).rejects.toThrow(
+      "NEXT_REDIRECT:/login?next=%2Fleaderboard",
+    );
+    expect(requirePageUser).toHaveBeenCalledWith("/leaderboard");
   });
 
-  it("loads the current UTC season for the signed-in viewer and renders the page", async () => {
-    getSessionUser.mockResolvedValue(USER);
-    getRankedLeaderboard.mockResolvedValue(PAYLOAD);
+  it("keeps metadata and renders the client loading shell without reading data on the server", async () => {
+    requirePageUser.mockResolvedValue(USER);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
     const html = await renderPage();
-    expect(getRankedLeaderboard).toHaveBeenCalledWith(DB, {
-      season: "2026-12",
-      currentSeason: "2026-12",
-      limit: 50,
-      viewerAccountId: USER.id,
-    });
-    expect(html).toContain("Leaderboard");
-    expect(html).toContain("December 2026");
-    expect(html).toContain('data-testid="leaderboard-table"');
+    expect(requirePageUser).toHaveBeenCalledWith("/leaderboard");
+    expect(metadata.title).toBe("Leaderboard · Riftbound Trainer");
+    expect(html).toContain('data-testid="leaderboard-page"');
+    expect(html).toContain('data-testid="leaderboard-loading"');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("Loading leaderboard");
     expect(html).not.toContain(USER.email);
     expect(html).not.toContain(USER.id);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("reads an explicit past season from the query string", async () => {
-    getSessionUser.mockResolvedValue(USER);
-    getRankedLeaderboard.mockResolvedValue({
-      ...PAYLOAD,
+  it("accepts an explicit past season from the URL and ignores unknown params", async () => {
+    requirePageUser.mockResolvedValue(USER);
+    const html = await renderPage({
       season: "2025-11",
-      seasons: ["2026-12", "2025-11"],
+      accountId: "22222222-2222-4222-8222-222222222222",
     });
-    const html = await renderPage({ season: "2025-11" });
-    expect(getRankedLeaderboard).toHaveBeenCalledWith(DB, {
-      season: "2025-11",
-      currentSeason: "2026-12",
-      limit: 50,
-      viewerAccountId: USER.id,
-    });
-    expect(html).toContain('data-testid="current-season-link"');
-    expect(html).toContain("November 2025");
+    expect(html).toContain('data-testid="leaderboard-loading"');
+    expect(html).not.toContain('data-testid="invalid-season"');
+    expect(html).not.toContain("22222222-2222-4222-8222-222222222222");
   });
 
-  it("shows the invalid-season state without querying the database", async () => {
-    getSessionUser.mockResolvedValue(USER);
+  it("shows the invalid-season state without rendering the loader", async () => {
+    requirePageUser.mockResolvedValue(USER);
     const html = await renderPage({ season: "2026-13" });
     expect(html).toContain('role="alert"');
     expect(html).toContain("YYYY-MM");
     expect(html).toContain('data-testid="invalid-season-current"');
-    expect(getRankedLeaderboard).not.toHaveBeenCalled();
-    expect(getDb).not.toHaveBeenCalled();
-  });
-
-  it("logs a sanitized event and lets the error boundary handle repository failures", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    getSessionUser.mockResolvedValue(USER);
-    getRankedLeaderboard.mockRejectedValue(new Error("connection refused password=hunter2"));
-    await expect(renderPage()).rejects.toThrow("connection refused");
-    const logged = errorSpy.mock.calls.flat().map(String).join(" ");
-    expect(logged).toContain("leaderboard_query_failed");
-    expect(logged).not.toContain("hunter2");
-    expect(logged).not.toContain(USER.email);
-    expect(logged).not.toContain(USER.id);
+    expect(html).not.toContain('data-testid="leaderboard-loading"');
   });
 });

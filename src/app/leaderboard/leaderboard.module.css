@@ -509,6 +509,13 @@ td.numCol {
 }
 
 /* ---------- loading skeleton ---------- */
+.skeletonBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
 .skeletonTitle,
 .skeletonSubtitle,
 .skeletonForm,

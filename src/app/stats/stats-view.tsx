@@ -236,7 +236,7 @@ function deckRows(rows: readonly GlobalStatsDecksRow[]): RankingRow[] {
   );
 }
 
-function StatsHeader() {
+export function StatsHeader() {
   return (
     <header className={styles.head}>
       <div className={styles.headCopy}>

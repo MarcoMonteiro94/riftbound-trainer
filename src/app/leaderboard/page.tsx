@@ -1,26 +1,25 @@
 import type { Metadata } from "next";
 import { requirePageUser } from "@/lib/auth/guard";
-import { getDb } from "@/lib/db";
-import { getRankedLeaderboard } from "@/lib/db/leaderboard";
-import { readWithDeadline } from "@/lib/db/read";
-import {
-  currentSeason,
-  parseLeaderboardQueryParams,
-  type LeaderboardPayload,
-} from "@/lib/leaderboard";
+import { currentSeason, parseLeaderboardQueryParams } from "@/lib/leaderboard";
 import styles from "./leaderboard.module.css";
-import { LeaderboardInvalidSeason, LeaderboardView } from "./leaderboard-view";
+import { LeaderboardScreen } from "./leaderboard-screen";
+import { LeaderboardInvalidSeason } from "./leaderboard-view";
 
 export const metadata: Metadata = { title: "Leaderboard · Riftbound Trainer" };
 export const dynamic = "force-dynamic";
 
-/** `/leaderboard` (S4, #1048): Ranked ladder RSC, protected by the session (#1042). */
+/**
+ * `/leaderboard` (S4, #1048; #1133): página protegida pela sessão (#1042),
+ * sem leitura DB no SSR. A temporada da URL é validada aqui e a tela cliente
+ * busca o ranking público na API autenticada `/api/leaderboard` (mesmo padrão
+ * de `/you`), evitando o deadline SSR de 4 s em produção.
+ */
 export default async function LeaderboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ season?: string | string[] | undefined }>;
 }) {
-  const user = await requirePageUser("/leaderboard");
+  await requirePageUser("/leaderboard");
 
   const params = await searchParams;
   const rawSeason = typeof params.season === "string" ? params.season : null;
@@ -36,28 +35,9 @@ export default async function LeaderboardPage({
     );
   }
 
-  let data: LeaderboardPayload;
-  try {
-    data = await readWithDeadline(
-      () =>
-        getRankedLeaderboard(getDb(), {
-          season: parsed.value.season,
-          currentSeason: current,
-          limit: parsed.value.limit,
-          viewerAccountId: user.id,
-        }),
-      { label: "Leaderboard" },
-    );
-  } catch (error) {
-    console.error("leaderboard_query_failed", {
-      name: error instanceof Error ? error.name : "unknown",
-    });
-    throw error;
-  }
-
   return (
     <main className={styles.page} data-testid="leaderboard-page">
-      <LeaderboardView data={data} />
+      <LeaderboardScreen filters={{ season: parsed.value.season, limit: parsed.value.limit }} />
     </main>
   );
 }

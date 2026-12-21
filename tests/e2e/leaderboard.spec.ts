@@ -106,11 +106,16 @@ test.afterAll(async () => {
 });
 
 async function openLeaderboard(page: Page): Promise<void> {
-  // Signed-in SSR /leaderboard must render directly (no 4s read deadline error, #1111).
+  // Signed-in /leaderboard fetches the authenticated API on the client (#1133).
+  const apiResponse = page.waitForResponse(
+    (response) => response.url().includes("/api/leaderboard") && response.status() === 200,
+  );
   const response = await page.goto("/leaderboard");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/leaderboard$/);
+  await apiResponse;
   await expect(page.getByTestId("leaderboard")).toBeVisible();
+  await expect(page.getByTestId("leaderboard-loading")).toHaveCount(0);
   await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
 }
 
@@ -139,6 +144,51 @@ test("guests are redirected from /leaderboard and get 401 from the API", async (
   } finally {
     await guest.close();
   }
+});
+
+test("signed-in /leaderboard loads from the authenticated API with error, retry and loading states", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  let calls = 0;
+  let openGate: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    openGate = resolve;
+  });
+  await page.route("**/api/leaderboard**", async (route) => {
+    calls += 1;
+    if (calls === 1) {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        headers: { "Cache-Control": "no-store" },
+        body: JSON.stringify({ error: "internal_error" }),
+      });
+      return;
+    }
+    await gate;
+    await route.continue();
+  });
+
+  const response = await page.goto("/leaderboard");
+  expect(response?.status()).toBe(200);
+  const error = page.getByTestId("leaderboard-error");
+  await expect(error).toBeVisible();
+  await expect(error).toHaveAttribute("role", "alert");
+  await expect(error).toContainText("Couldn't load the leaderboard");
+  await expect(page.locator(".btn-primary")).toHaveCount(1);
+  await expect(page.getByTestId("leaderboard")).not.toContainText("internal_error");
+
+  await page.getByTestId("leaderboard-retry").click();
+  const loading = page.getByTestId("leaderboard-loading");
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("status")).toContainText("Loading leaderboard");
+  openGate();
+  await expect(page.getByTestId("leaderboard")).toContainText("Player One");
+  await expect(page.getByTestId("your-rank-line")).toHaveText("Your rank: #2");
+  await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
+  expect(calls).toBeGreaterThanOrEqual(2);
 });
 
 test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seasons, empty, error and API privacy", async ({
@@ -409,7 +459,7 @@ test("leaderboard fits 1440, 390, 360 and 844x390 in dark and light with 44px ta
       expect(colors.bg.length).toBeGreaterThan(0);
       expect(colors.text.length).toBeGreaterThan(0);
 
-      // Layout must stay still once fonts are ready (the page is fully server-rendered).
+      // Layout must stay still once fonts are ready after the client data loaded.
       await page.evaluate(() => document.fonts.ready.then(() => true));
       await page.evaluate(() =>
         (window as unknown as { __lbResetCls?: () => void }).__lbResetCls?.(),

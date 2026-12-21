@@ -240,14 +240,21 @@ winRate, lowSample, notice }` com `winRate` só em n >= 20,
   (`period=season` usa a temporada selecionada; os demais períodos usam o mês
   UTC atual), só com `games >= 1`, buckets de 100 (`Under 1000` …
   `1500–1599`, `1600+`), incluindo zeros.
-- Página `/stats` (`src/app/stats/`): RSC no shell, filtros GET persistidos na
-  URL, cards, split casual/ranked, tabelas no desktop + cards no celular,
-  barras de rating com rótulo e contagem visíveis, empty `No matches yet`,
-  loading skeleton, error boundary e estado de filtro inválido.
+- Página `/stats` (`src/app/stats/`): RSC no shell apenas com
+  `requirePageUser`, metadata e validação dos filtros da URL (sem leitura DB no
+  SSR, #1133); a tela cliente (`stats-screen.tsx`, contrato Zod/URLs em
+  `stats-data.ts`) busca a API autenticada `/api/stats/global` com loading
+  skeleton acessível, empty `No matches yet`, erro com retry e estado de filtro
+  inválido. Filtros GET persistidos na URL, cards, split casual/ranked,
+  tabelas no desktop + cards no celular e barras de rating com rótulo e
+  contagem visíveis.
 - Testes: `tests/unit/stats/global.test.ts`,
   `tests/unit/app/stats-global-route.test.ts`, `stats-page.test.tsx`,
-  `stats-view.test.tsx`, `tests/db/global-stats.test.ts`,
-  `tests/db/global-stats-sample.test.ts` e `tests/e2e/stats.spec.ts`.
+  `stats-data.test.ts`, `stats-screen.test.tsx`, `stats-view.test.tsx`,
+  `tests/db/global-stats.test.ts`, `tests/db/global-stats-sample.test.ts` e
+  `tests/e2e/stats.spec.ts`. O leaderboard segue o mesmo padrão de cliente
+  (`leaderboard-screen.tsx`/`leaderboard-data.ts`, #1133) em
+  `tests/unit/app/leaderboard-*.test.*` e `tests/e2e/leaderboard.spec.ts`.
 
 ## Testes
 
