@@ -95,13 +95,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Medido no run 50862754299 (com #1177/#1178): 50:50 deixou os testes
-          # de 1/2 em ~3,5 min e os de 2/2 em 10,1 min (perto do teto de 12 min);
-          # 60:40 move os primeiros specs ranked para 1/2 e equilibra os dois.
+          # Medido no run 50870140821 (com #1177/#1178/#1163/#1174): 60:40 deixou
+          # 1/2 com 61 testes e >10 min (estourou 12 min) e 2/2 com 41 testes em
+          # 3,1 min; 55:45 move os specs spectator/replaced/response para 2/2.
           - shard: 1
-            weights: "60:40"
+            weights: "55:45"
           - shard: 2
-            weights: "60:40"
+            weights: "55:45"
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_ONLINE: "1"
