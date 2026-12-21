@@ -109,6 +109,23 @@ export interface DoThisStep {
 }
 
 /**
+ * "Do the following based on …": one Reflexive Trigger for every branch whose
+ * condition holds (not a choose-one). Several created at once are ordered by
+ * their controller (389.2); `label` names each in the order prompt.
+ */
+export interface DoThisWhenStep {
+  readonly kind: "doThisWhen";
+  readonly branches: readonly DoThisWhenBranch[];
+}
+
+export interface DoThisWhenBranch {
+  readonly condition?: Condition;
+  readonly step: Step;
+  /** Short English label for the trigger-order prompt. */
+  readonly label?: string;
+}
+
+/**
  * How many modes a `doModes` takes: exactly n ("Do one/two of the following")
  * or up to n ("Do up to two of the following", none included).
  */
@@ -144,6 +161,7 @@ export interface StepKinds {
   payToDo: PayToDoStep;
   ifYouDid: IfYouDidStep;
   doThis: DoThisStep;
+  doThisWhen: DoThisWhenStep;
   doModes: DoModesStep;
   createDelayed: CreateDelayedStep;
 }

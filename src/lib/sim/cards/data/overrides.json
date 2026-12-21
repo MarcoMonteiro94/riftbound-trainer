@@ -53,5 +53,8 @@
     "Trinity Force": 2,
     "Warmog's Armor": 1,
     "World Atlas": 2
+  },
+  "unitGear": {
+    "Patched Porobot": true
   }
 }

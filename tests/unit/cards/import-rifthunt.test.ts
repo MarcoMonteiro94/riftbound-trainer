@@ -341,6 +341,18 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     expect(findCatalogCard("Conflicted Conscript")).toBeDefined();
   });
 
+  it("applies the unitGear override as a Gear with printed Might and the unitGear flag", () => {
+    const forced = buildRiftHuntCatalog(bulk, search, {
+      ...CARD_OVERRIDES,
+      unitGear: { ...CARD_OVERRIDES.unitGear, "Backwoods Ascetic": true },
+    });
+    const card = forced.cards.find((entry) => entry.name === "Backwoods Ascetic");
+    expect(card).toBeDefined();
+    expect(card!.type).toBe("gear");
+    expect(card!.unitGear).toBe(true);
+    expect(card!.might).not.toBeNull();
+  });
+
   it("imports the RFTB bundle prints and keeps the legacy pr/rwb print ids", () => {
     for (const [name, id] of [
       ["Teemo - Swift Scout", "rftb-263a-298"],

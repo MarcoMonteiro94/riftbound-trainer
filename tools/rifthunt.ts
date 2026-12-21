@@ -33,6 +33,7 @@ import {
 
 export const RIFTHUNT_CARD_TYPES = {
   Unit: "unit",
+  "Unit Gear": "gear",
   Spell: "spell",
   Gear: "gear",
   Battlefield: "battlefield",
@@ -265,7 +266,8 @@ function imageOf(printings: readonly JoinedPrinting[], rep: JoinedPrinting): str
 export function buildRiftHuntCatalog(
   bulkCards: readonly RiftHuntBulkCard[],
   searchCards: readonly RiftHuntCard[],
-  overrides: Pick<CardOverrides, "rulesText"> & Partial<Pick<CardOverrides, "powerCost">> = {},
+  overrides: Pick<CardOverrides, "rulesText"> &
+    Partial<Pick<CardOverrides, "powerCost" | "unitGear">> = {},
 ): RiftHuntBuild {
   const searchByPrinting = new Map(searchCards.map((card) => [card.printing_id, card]));
   const joined: JoinedPrinting[] = [];
@@ -326,7 +328,10 @@ export function buildRiftHuntCatalog(
       sourcePrintIdToCard.set(printing.bulk.riftboundId, name);
     }
     const bulk = rep.bulk;
-    const type = RIFTHUNT_CARD_TYPES[bulk.type as keyof typeof RIFTHUNT_CARD_TYPES];
+    const unitGear = overrides.unitGear?.[name] === true || bulk.type === "Unit Gear";
+    const type = unitGear
+      ? "gear"
+      : RIFTHUNT_CARD_TYPES[bulk.type as keyof typeof RIFTHUNT_CARD_TYPES];
     const supertype = bulk.supertype?.toLowerCase() ?? null;
     const domains: Domain[] = catalogDomains(bulk.domains);
     const powerCount = bulk.power ?? 0;
@@ -348,6 +353,7 @@ export function buildRiftHuntCatalog(
       catalogCardSchema.parse({
         name,
         type,
+        ...(unitGear ? { unitGear: true as const } : {}),
         supertype:
           supertype === "champion" ||
           supertype === "signature" ||

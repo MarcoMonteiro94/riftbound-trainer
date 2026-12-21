@@ -46,6 +46,18 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
       step: stepSchema,
     }),
     z.strictObject({
+      kind: z.literal("doThisWhen"),
+      branches: z
+        .array(
+          z.strictObject({
+            condition: conditionSchema.optional(),
+            step: stepSchema,
+            label: z.string().trim().min(1).optional(),
+          }),
+        )
+        .min(1),
+    }),
+    z.strictObject({
       kind: z.literal("doModes"),
       pick: z.union([
         z.number().int().positive(),

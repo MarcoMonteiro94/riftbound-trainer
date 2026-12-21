@@ -135,6 +135,9 @@ export function findUnmodelledUses(source: UnmodelledScriptSource): UnmodelledUs
       case "doThis":
         walkStep(step.step);
         return;
+      case "doThisWhen":
+        for (const branch of step.branches) walkStep(branch.step);
+        return;
       case "doModes":
         for (const mode of step.modes) for (const inner of mode) walkStep(inner);
         return;

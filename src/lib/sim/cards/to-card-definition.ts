@@ -115,6 +115,7 @@ export function toCardDefinition(
     id: cardIdOf(card.name),
     name: card.name,
     type: card.type,
+    ...(card.unitGear === true ? { unitGear: true as const } : {}),
     ...(card.supertype !== null ? { supertype: card.supertype } : {}),
     domains: card.domains,
     energyCost: card.energyCost ?? 0,

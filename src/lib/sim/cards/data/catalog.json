@@ -23347,7 +23347,8 @@
   },
   {
     "name": "Patched Porobot",
-    "type": "unit",
+    "type": "gear",
+    "unitGear": true,
     "supertype": null,
     "domains": ["mind"],
     "energyCost": 2,

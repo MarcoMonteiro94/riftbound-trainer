@@ -181,6 +181,8 @@ function buffsTarget(step: Step | undefined): boolean {
     case "payToDo":
     case "doThis":
       return buffsTarget(step.step);
+    case "doThisWhen":
+      return step.branches.some((branch) => buffsTarget(branch.step));
     case "if":
     case "ifYouDid":
       return buffsTarget(step.then) || buffsTarget(step.else);
@@ -207,6 +209,8 @@ function amountsNonNegative(step: Step | undefined, kind: "giveMight" | "addCoun
     case "payToDo":
     case "doThis":
       return amountsNonNegative(step.step, kind);
+    case "doThisWhen":
+      return step.branches.every((branch) => amountsNonNegative(branch.step, kind));
     case "if":
     case "ifYouDid":
       return amountsNonNegative(step.then, kind) && amountsNonNegative(step.else, kind);
@@ -262,6 +266,11 @@ function chooseFilters(step: Step | undefined): Record<string, ObjectFilter> {
     case "payToDo":
     case "doThis":
       return chooseFilters(step.step);
+    case "doThisWhen":
+      return step.branches.reduce<Record<string, ObjectFilter>>(
+        (total, branch) => ({ ...total, ...chooseFilters(branch.step) }),
+        {},
+      );
     case "if":
     case "ifYouDid":
       return {
@@ -375,6 +384,11 @@ function effectValue(
       );
     case "doThis":
       return effectValue(step.step, input, weights, known);
+    case "doThisWhen":
+      return step.branches.reduce(
+        (best, branch) => Math.max(best, effectValue(branch.step, input, weights, known)),
+        0,
+      );
     case "doModes": {
       const pick = typeof step.pick === "number" ? step.pick : step.pick.upTo;
       const values = step.modes

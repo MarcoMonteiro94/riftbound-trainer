@@ -702,6 +702,10 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
     items.map((id) => {
       const trigger = pendingTriggerOf(view, id);
       if (trigger === undefined) return [id, null];
+      if (trigger.reflexive !== undefined) {
+        const label = trigger.reflexive.label;
+        return [id, label === undefined ? null : { text: label, optional: false }];
+      }
       const source = view.cards[trigger.sourceId];
       const name = defs[source?.defId ?? trigger.defId]?.name ?? "";
       return [

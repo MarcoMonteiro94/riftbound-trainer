@@ -41,8 +41,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 568   | 562             | 562           |
-| gear        | 138   | 138             | 138           |
+| unit        | 567   | 561             | 561           |
+| gear        | 139   | 139             | 139           |
 | spell       | 273   | 273             | 273           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 76    | 76              | 76            |
@@ -91,6 +91,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 - `disempower`
 - `doModes`
 - `doThis`
+- `doThisWhen`
 - `double`
 - `draw`
 - `empower`
@@ -826,7 +827,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 | Parallel Convergence                 | spell       | —                                       | —                    | Yes    | Pass       |
 | Party Crasher                        | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Party Favors                         | spell       | —                                       | —                    | Yes    | Pass       |
-| Patched Porobot                      | unit        | —                                       | —                    | Yes    | Pass       |
+| Patched Porobot                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Peak Guardian                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Pendulum Blade                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Perched Grimwyrm                     | unit        | —                                       | —                    | Yes    | Pass       |

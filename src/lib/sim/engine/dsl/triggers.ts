@@ -1586,6 +1586,23 @@ function putTriggerOnChain(
   const index = draft.pendingTriggers.findIndex((candidate) => candidate.id === trigger.id);
   if (index < 0) throw new InternalEngineError(`No pending trigger ${trigger.id}`);
   draft.pendingTriggers.splice(index, 1);
+  if (trigger.reflexive !== undefined) {
+    // 389.1: a Reflexive Trigger carries its own steps.
+    const reflexive = trigger.reflexive;
+    pushCarriedTrigger(draft, {
+      controller: trigger.controller,
+      source: trigger.sourceId,
+      defId: trigger.defId === "" ? null : trigger.defId,
+      step: reflexive.step,
+      may: reflexive.may === true,
+      bindings: reflexive.bindings,
+      ...(reflexive.sourceType === undefined ? {} : { sourceType: reflexive.sourceType }),
+      ...(reflexive.eventBattlefield === undefined
+        ? {}
+        : { eventBattlefield: reflexive.eventBattlefield }),
+    });
+    return;
+  }
   if (trigger.delayed !== undefined) {
     // 391.2: it carries its steps; finalized like a Reflexive Trigger's item.
     pushCarriedTrigger(draft, {

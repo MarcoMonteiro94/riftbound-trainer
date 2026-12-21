@@ -1,7 +1,7 @@
 /**
  * Semantic checks a Zod schema cannot express:
  * - a binding is defined (`bind: name`) before a step reads it (`{ bound: name }`);
- * - `doThis` and `doModes` (Reflexive Triggers, 388) only appear inside an effect;
+ * - `doThis`, `doThisWhen` and `doModes` (Reflexive Triggers, 388) only appear inside an effect;
  * - `chooseMode` and `doModes` choose no more modes than they have (unless
  *   `doModes` may repeat one);
  * - `ifYouDid` follows a `may` or `payToDo` in the same sequence;
@@ -251,6 +251,15 @@ class Checker {
       case "doThis":
         if (!ctx.inEffect) this.report(path, "doThis is only allowed inside an effect");
         this.step(scope, step.step, `${path}.step`, ctx);
+        return { next: scope };
+      case "doThisWhen":
+        if (!ctx.inEffect) this.report(path, "doThisWhen is only allowed inside an effect");
+        step.branches.forEach((branch, i) => {
+          if (branch.condition !== undefined) {
+            this.reads(scope, branch.condition, `${path}.branches.${i}.condition`);
+          }
+          this.step(scope, branch.step, `${path}.branches.${i}.step`, ctx);
+        });
         return { next: scope };
       case "doModes": {
         if (!ctx.inEffect) this.report(path, "doModes is only allowed inside an effect");

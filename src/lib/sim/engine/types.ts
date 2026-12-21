@@ -86,6 +86,8 @@ export interface CardDefinition {
   readonly id: string;
   readonly name: string;
   readonly type: CardType;
+  /** A printed Unit-Gear: both a Gear and a Unit (Patched Porobot). */
+  readonly unitGear?: true;
   readonly supertype?: CardSupertype;
   readonly domains: readonly Domain[];
   /** Energy part of the cost (131). */
@@ -1067,6 +1069,17 @@ export interface DelayedTriggerData {
   readonly bindings: Readonly<Record<string, BoundValue>>;
 }
 
+/** A Reflexive Trigger waiting in `pendingTriggers` for its controller's order (389.1–389.2). */
+export interface ReflexiveTriggerData {
+  readonly step: Step;
+  readonly may?: true;
+  readonly bindings: Readonly<Record<string, BoundValue>>;
+  readonly sourceType?: "spell" | "ability";
+  readonly eventBattlefield?: CardInstanceId;
+  /** Short English label for the trigger-order prompt ("Ready up to 2 runes"). */
+  readonly label?: string;
+}
+
 export type GameStatus =
   | { readonly kind: "setup" }
   | { readonly kind: "playing" }
@@ -1236,6 +1249,8 @@ export interface PendingTrigger {
   readonly paidAdditional?: readonly string[];
   /** A Delayed Trigger (391.2): what it runs, since no printed ability names it. */
   readonly delayed?: DelayedTriggerData;
+  /** A Reflexive Trigger (389.1): what it runs, since no printed ability names it. */
+  readonly reflexive?: ReflexiveTriggerData;
   /** The source's Location when it triggered, for a source that already left the board (383.2.c.3). */
   readonly sourceLocation?: Location;
   /** The origin and destination of a `unitMoved` event that triggered this ability. */
@@ -1782,4 +1797,22 @@ export type GameEvent =
 /** Whether `id` is a gear currently made a unit by a `unitGear` effect (Orianna). */
 export function isUnitGear(state: GameState, id: CardInstanceId): boolean {
   return state.effects.some((effect) => effect.target === id && effect.op.kind === "unitGear");
+}
+
+/**
+ * Whether `def` is a printed Unit-Gear (#1176): a Gear with printed Might
+ * (Patched Porobot). It is both Gear and Unit; on the board it carries the
+ * same `unitGear` effect as a Gear turned into one by Orianna/Upgrade!!!.
+ */
+export function isPrintedUnitGear(def: CardDefinition | undefined): boolean {
+  return def?.unitGear === true;
+}
+
+/** Whether `id` counts as a unit: a Unit, a printed Unit-Gear, or a Gear made a unit. */
+export function isUnitLike(
+  state: GameState,
+  def: CardDefinition | undefined,
+  id: CardInstanceId,
+): boolean {
+  return def?.type === "unit" || isPrintedUnitGear(def) || isUnitGear(state, id);
 }

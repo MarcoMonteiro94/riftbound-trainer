@@ -74,6 +74,7 @@ import { gainPoints, victoryScoreOf, victoryWinner, winGame, type PointSource } 
 import { shuffle } from "./rng";
 import { channel } from "./runes";
 import {
+  isPrintedUnitGear,
   opponentOf,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -1007,6 +1008,20 @@ function execute(
         placed = placeUnit(draft, event.card, location, { controller });
       }
       draft.cards[placed]!.exhausted = event.exhausted;
+      const placedDef = ctx.defs?.[draft.cards[placed]!.defId];
+      if (ctx.defs !== undefined && isPrintedUnitGear(placedDef)) {
+        addEffect(
+          draft,
+          ctx.defs,
+          {
+            sourceId: placed,
+            target: placed,
+            op: { kind: "unitGear", might: placedDef!.might! },
+            duration: "whileSourceOnBoard",
+          },
+          ctx.rules.effectProviders,
+        );
+      }
       return { event, cards: [placed] };
     }
   }

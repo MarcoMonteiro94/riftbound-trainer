@@ -49,7 +49,7 @@ import type {
   SpecialCleanup,
 } from "./types";
 import { facedownCardsOf, locateCard, moveAttachmentsWith, moveCard } from "./zones";
-import { isUnitGear } from "./types";
+import { isUnitLike } from "./types";
 import { trashZoneFor } from "./trash";
 
 /**
@@ -255,7 +255,7 @@ function unitsOnBoard(state: GameState, defs: CardDefinitionMap): CardInstanceId
     if (!Object.hasOwn(defs, defId)) {
       throw new InternalEngineError(`No definition ${defId} for card ${id} on the board`);
     }
-    return defs[defId]!.type === "unit" || isUnitGear(state, id);
+    return isUnitLike(state, defs[defId], id);
   });
 }
 
