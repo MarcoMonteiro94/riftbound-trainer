@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CURSOR_ERROR,
   DEFAULT_PAGE_LIMIT,
+  MAX_CURSOR_TIMESTAMP,
   MAX_PAGE_LIMIT,
   PAGE_LIMIT_ERROR,
   StatsCursorError,
@@ -42,7 +43,7 @@ describe("cursor encode/decode (#1047)", () => {
   it("round-trips unicode/space-free ids and timestamp zero", () => {
     for (const key of [
       { finishedAt: 0, matchId: "m1" },
-      { finishedAt: Number.MAX_SAFE_INTEGER, matchId: "match-with-ümlaut" },
+      { finishedAt: MAX_CURSOR_TIMESTAMP, matchId: "match-with-ümlaut" },
       { finishedAt: 5, matchId: "a b" },
     ] satisfies MatchCursor[]) {
       expect(decodeMatchCursor(encodeMatchCursor(key))).toEqual(key);
@@ -64,6 +65,11 @@ describe("cursor encode/decode (#1047)", () => {
       Buffer.from(JSON.stringify({ v: 1, t: -1, m: "m1" })).toString("base64url"),
       Buffer.from(JSON.stringify({ v: 1, t: 1.5, m: "m1" })).toString("base64url"),
       Buffer.from(JSON.stringify({ v: 1, t: "10", m: "m1" })).toString("base64url"),
+      Buffer.from(JSON.stringify({ v: 1, t: MAX_CURSOR_TIMESTAMP + 1, m: "m1" })).toString(
+        "base64url",
+      ),
+      Buffer.from(JSON.stringify({ v: 1, t: 253402300800000, m: "m1" })).toString("base64url"),
+      Buffer.from(JSON.stringify({ v: 1, t: 8640000000000000, m: "m1" })).toString("base64url"),
       Buffer.from(JSON.stringify({ v: 1, t: 10, m: "" })).toString("base64url"),
       Buffer.from(JSON.stringify({ v: 1, t: 10, m: "   " })).toString("base64url"),
       Buffer.from(JSON.stringify({ v: 1, t: 10, m: "bad\u0000id" })).toString("base64url"),
@@ -81,6 +87,9 @@ describe("cursor encode/decode (#1047)", () => {
       { finishedAt: -1, matchId: "m1" },
       { finishedAt: 1.5, matchId: "m1" },
       { finishedAt: Number.NaN, matchId: "m1" },
+      { finishedAt: MAX_CURSOR_TIMESTAMP + 1, matchId: "m1" },
+      { finishedAt: 253402300800000, matchId: "m1" },
+      { finishedAt: 8640000000000000, matchId: "m1" },
       { finishedAt: 10, matchId: "" },
       { finishedAt: 10, matchId: " " },
       { finishedAt: 10, matchId: "x".repeat(129) },

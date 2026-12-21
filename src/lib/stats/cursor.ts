@@ -19,6 +19,9 @@ import type { StatsMatchKey } from "./types";
 
 export const CURSOR_VERSION = 1;
 export const CURSOR_ERROR = "Invalid cursor.";
+export const MIN_CURSOR_TIMESTAMP = 0;
+/** Last millisecond of year 9999 (ISO year 0001..9999 accepted by Postgres/Drizzle). */
+export const MAX_CURSOR_TIMESTAMP = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
 export const MAX_MATCH_ID_LENGTH = 128;
 export const MAX_CURSOR_LENGTH = 512;
 export const DEFAULT_PAGE_LIMIT = 20;
@@ -39,9 +42,17 @@ export class StatsCursorError extends Error {
 const cursorPayloadSchema = z
   .object({
     v: z.literal(CURSOR_VERSION),
-    t: z.number().refine((value) => Number.isSafeInteger(value) && value >= 0, {
-      message: "t must be a non-negative integer timestamp",
-    }),
+    t: z
+      .number()
+      .refine(
+        (value) =>
+          Number.isSafeInteger(value) &&
+          value >= MIN_CURSOR_TIMESTAMP &&
+          value <= MAX_CURSOR_TIMESTAMP,
+        {
+          message: "t must be a non-negative integer timestamp within years 0001..9999",
+        },
+      ),
     m: z
       .string()
       .min(1, "m must not be empty")

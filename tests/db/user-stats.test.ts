@@ -641,6 +641,30 @@ describe("user matches keyset list (#1100)", () => {
     });
     expect(empty).toEqual({ items: [], nextCursor: null });
   });
+
+  it("accepts the last timestamp of year 9999 and rejects out-of-range cursors before SQL", async () => {
+    const lastRepresentable = await listUserMatches(db, {
+      accountId: P,
+      mode: "all",
+      range: ALL_RANGE,
+      cursor: { finishedAt: 253402300799999, matchId: pMatchId(1) },
+      limit: 100,
+    });
+    expect(lastRepresentable.items).toHaveLength(P_MATCH_COUNT);
+    expect(lastRepresentable.nextCursor).toBeNull();
+
+    for (const finishedAt of [253402300800000, 8640000000000000]) {
+      await expect(
+        listUserMatches(db, {
+          accountId: P,
+          mode: "all",
+          range: ALL_RANGE,
+          cursor: { finishedAt, matchId: pMatchId(1) },
+          limit: 20,
+        }),
+      ).rejects.toThrow("Invalid cursor.");
+    }
+  });
 });
 
 describe("participant-only match detail (#1100)", () => {

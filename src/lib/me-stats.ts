@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   CURSOR_ERROR,
   DEFAULT_TOP_DECKS_LIMIT,
+  MAX_CURSOR_TIMESTAMP,
   outcomeForAccount,
   parseMatchCursor,
   parsePageLimit,
@@ -75,8 +76,9 @@ interface ParamsReader {
  * Lê a query de `GET /api/me/matches`: `mode` (default `all`), `period`/`season`
  * (contrato de `parsePeriodQueryParams`; default `all`), `limit` (default 20,
  * 1..100) e `cursor` opaco. Cursors válidos sintaticamente mas com `matchId`
- * fora do formato UUID são rejeitados como "Invalid cursor." (a coluna é
- * `uuid`; evita erro de cast virar 500).
+ * fora do formato UUID ou `finishedAt` fora do intervalo representável
+ * (ano 0001..9999) são rejeitados como "Invalid cursor." (a coluna é `uuid` e
+ * Postgres rejeita ano >= 10000; evita erro de cast/faixa virar 500).
  */
 export function parseUserMatchesQueryParams(
   params: ParamsReader,
@@ -107,7 +109,8 @@ export function parseUserMatchesQueryParams(
   if (
     cursor.cursor !== null &&
     (!isMatchId(cursor.cursor.matchId) ||
-      !Number.isFinite(new Date(cursor.cursor.finishedAt).getTime()))
+      !Number.isFinite(new Date(cursor.cursor.finishedAt).getTime()) ||
+      cursor.cursor.finishedAt > MAX_CURSOR_TIMESTAMP)
   ) {
     return { ok: false, field: "cursor", error: CURSOR_ERROR };
   }

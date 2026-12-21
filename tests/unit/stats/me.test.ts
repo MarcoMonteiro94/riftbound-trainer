@@ -116,14 +116,28 @@ describe("parseUserMatchesQueryParams (#1100)", () => {
     expect(parsed).toEqual({ ok: false, field: "cursor", error: "Invalid cursor." });
   });
 
-  it("rejects a cursor timestamp outside the valid Date range", () => {
+  it("accepts the last representable timestamp (end of year 9999)", () => {
     const cursor = encodeMatchCursor({
-      finishedAt: Number.MAX_SAFE_INTEGER,
+      finishedAt: 253402300799999,
       matchId: MATCH_UUID,
     });
     const parsed = parseUserMatchesQueryParams(params(`cursor=${cursor}`), NOW);
-    expect(parsed).toEqual({ ok: false, field: "cursor", error: "Invalid cursor." });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.cursor).toEqual({ finishedAt: 253402300799999, matchId: MATCH_UUID });
+    }
   });
+
+  it.each([253402300800000, 8640000000000000, Number.MAX_SAFE_INTEGER])(
+    "rejects a cursor timestamp outside representable years 0001..9999: %s",
+    (finishedAt) => {
+      const raw = Buffer.from(JSON.stringify({ v: 1, t: finishedAt, m: MATCH_UUID })).toString(
+        "base64url",
+      );
+      const parsed = parseUserMatchesQueryParams(params(`cursor=${raw}`), NOW);
+      expect(parsed).toEqual({ ok: false, field: "cursor", error: "Invalid cursor." });
+    },
+  );
 
   it.each([
     ["mode=other", "mode", ME_MATCH_MODE_ERROR],

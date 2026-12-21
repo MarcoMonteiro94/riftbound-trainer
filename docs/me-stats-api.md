@@ -94,8 +94,10 @@ Query validada com Zod (`src/lib/me-stats.ts` + `src/lib/stats`):
 
 `period=7d/30d` usa janela móvel terminando em `now`; `period=season` usa
 início/fim do mês UTC, ambos inclusivos (`finished_at >= start AND <= end`).
-Cursor válido com `matchId` fora de UUID também devolve `400 Invalid cursor.`
-(a coluna é `uuid`; evita cast inválido virar 500).
+Cursor válido com `matchId` fora de UUID ou timestamp fora do intervalo
+representável (ano `0001..9999`, ou seja `finishedAt > 253402300799999`) também
+devolve `400 Invalid cursor.` (a coluna é `uuid` e o Postgres rejeita ano >=
+10000; evita cast/faixa inválida virar 500) sem consultar o banco.
 
 Ordem e paginação keyset: `finished_at DESC, match_id DESC`. O `nextCursor` é
 o cursor do último item da página quando ainda há mais linhas (senão `null`);
