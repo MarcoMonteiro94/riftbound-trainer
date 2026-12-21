@@ -185,7 +185,7 @@ test("signed-in /leaderboard loads from the authenticated API with error, retry 
   await expect(loading).toHaveAttribute("aria-busy", "true");
   await expect(page.getByRole("status")).toContainText("Loading leaderboard");
   openGate();
-  await expect(page.getByTestId("leaderboard-table")).toBeVisible();
+  await expect(page.getByTestId("leaderboard")).toContainText("Player One");
   await expect(page.getByTestId("your-rank-line")).toHaveText("Your rank: #2");
   await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
   expect(calls).toBeGreaterThanOrEqual(2);
