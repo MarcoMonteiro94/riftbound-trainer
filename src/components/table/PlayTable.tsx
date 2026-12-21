@@ -362,6 +362,7 @@ export function PlayTable({
     toggle: (id) => {
       setError(null);
       setSelection(null);
+      setEquipOffer(null);
       setAbilitySel(null);
       const ids = group.includes(id) ? group.filter((other) => other !== id) : [...group, id];
       setMoving(ids.length > 0 ? { ids, view } : null);
@@ -696,9 +697,10 @@ export function PlayTable({
     }
     setSelection(null);
   };
-  const equip = () => {
-    if (!selected) return;
-    const cardId = cardInstanceId(selected);
+  const equipCard = (id: string | null) => {
+    if (!id) return;
+    setMoving(null);
+    const cardId = cardInstanceId(id);
     const current = controller.getView(me);
     const currentIntents = controller.legalIntents(me);
     const intent = equipIntentFor(currentIntents, cardId);
@@ -725,6 +727,7 @@ export function PlayTable({
     }
     cancel();
   };
+  const equip = () => equipCard(selected);
   const reason = (id: string): string | null => {
     if (playable.has(id) || hideable.has(id)) return null;
     if (view.status.kind === "finished") return "Game over";
@@ -1171,6 +1174,17 @@ export function PlayTable({
                     </button>
                   ) : null}
                   {group.length === 1 ? abilityButtons(group[0]!, false) : null}
+                  {group.length === 1 && equipable.has(group[0]!) ? (
+                    <button
+                      type="button"
+                      className={styles.actionSecondary}
+                      aria-label="Equip"
+                      title="Equip this Gear"
+                      onClick={() => equipCard(group[0]!)}
+                    >
+                      Equip
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className={styles.actionClose}

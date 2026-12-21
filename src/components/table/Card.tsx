@@ -361,7 +361,16 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
  */
 function BoardCard({ card, children }: { card: CardView; children: ReactNode }) {
   const play = useContext(PlayContext);
-  if (!play || card.hidden || card.type !== "gear" || !play.canEquip(card.id)) {
+  const move = useContext(MoveContext);
+  // #1166: a unit gear is a unit first: its Move is the card's control, and Equip stays
+  // reachable from the Move action bar while it can still be equipped.
+  if (
+    !play ||
+    card.hidden ||
+    card.type !== "gear" ||
+    !play.canEquip(card.id) ||
+    (move?.canMove(card.id) ?? false)
+  ) {
     return <UnitCard card={card}>{children}</UnitCard>;
   }
   const selected = play.selected === card.id;
@@ -534,6 +543,9 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
   const targetMark = useTargetMark(gear.id);
   const pick = usePick();
   const play = useContext(PlayContext);
+  // The tag already sits inside a control of its own (Move, Equip, Pick): that control
+  // takes the click, so the tag must not cover it with a View button (#1166).
+  const controlled = useContext(CardControlContext);
   // An attached gear that is a chooseObjects target or can be Equipped again keeps its
   // own button action; otherwise the tag reads the gear card (#892).
   const ownAction =
@@ -541,7 +553,8 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
     (play !== null && !gear.hidden && gear.type === "gear" && play.canEquip(gear.id));
   const { bind, portal } = useCardPreview(previewOf(gear), {
     placement: "center",
-    clickToOpen: !ownAction,
+    clickToOpen: !ownAction && !controlled,
+    ...(controlled ? { peek: false } : {}),
   });
   const onClick = (e: MouseEvent<HTMLElement>) => {
     // #893: a keyboard activation of the passive gear tag opens the large preview.
@@ -603,6 +616,16 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
       <span className={styles.attachedHitArea} data-attached-hit="" aria-hidden="true" />
     </>
   );
+  if (controlled) {
+    return (
+      <>
+        <span className={styles.attachedHit} data-controlled="true" {...bind}>
+          {content}
+        </span>
+        {portal}
+      </>
+    );
+  }
   if (ownAction) {
     return (
       <>

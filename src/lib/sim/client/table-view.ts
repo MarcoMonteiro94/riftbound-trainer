@@ -10,6 +10,7 @@ import {
   DEFAULT_RULES,
   HIDDEN_DEF_ID,
   isHandle,
+  isUnitGear,
   keywordsOf,
   opponentOf,
   resolveMight,
@@ -52,7 +53,7 @@ export interface CardView {
   readonly domains: readonly Domain[];
   readonly energyCost: number | null;
   readonly powerCost: readonly PowerSymbol[];
-  /** Units only. */
+  /** Units and unit gears (Orianna, Upgrade!!!). */
   readonly might: MightView | null;
   readonly damage: number;
   readonly exhausted: boolean;
@@ -176,7 +177,8 @@ export interface BattlefieldView {
 /** The Might badge of one side of a battlefield: null without units there. */
 function sideMight(units: readonly CardView[]): number | null {
   if (units.length === 0) return null;
-  return sumCombatMight(units.map((unit) => unit.might?.effective ?? 0));
+  const cards = units.flatMap((unit) => [unit, ...(unit.equipped ?? [])]);
+  return sumCombatMight(cards.map((card) => card.might?.effective ?? 0));
 }
 
 export interface TableView {
@@ -294,7 +296,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     };
   }
   const might =
-    def.type === "unit"
+    def.type === "unit" || isUnitGear(ctx.state, id)
       ? (({ printed, effective }) => ({ printed, effective }))(
           resolveMight(ctx.state, ctx.defs, id, ctx.providers),
         )
@@ -467,15 +469,38 @@ function playerView(
   };
 }
 
+/** Whether `id` is a unit or a gear made a unit (Orianna, Upgrade!!!). */
+function isUnitLike(ctx: Ctx, id: CardInstanceId): boolean {
+  const def = ctx.defs[ctx.state.cards[id]?.defId ?? ""];
+  return def?.type === "unit" || (def !== undefined && isUnitGear(ctx.state, id));
+}
+
+/**
+ * Splits a zone's cards into its units and the rest: a unit gear is a unit,
+ * unless it is Attached to a unit of the same zone, where it rides on it (#618).
+ */
+function splitZone(
+  ctx: Ctx,
+  ids: readonly CardInstanceId[],
+): { readonly units: readonly CardInstanceId[]; readonly others: readonly CardInstanceId[] } {
+  const inZone = new Set(ids);
+  const onHost = (id: CardInstanceId) => {
+    const host = ctx.state.cards[id]?.attachedTo;
+    return host != null && inZone.has(host) && isUnitLike(ctx, host);
+  };
+  const units: CardInstanceId[] = [];
+  const others: CardInstanceId[] = [];
+  for (const id of ids) {
+    if (isUnitLike(ctx, id) && !onHost(id)) units.push(id);
+    else others.push(id);
+  }
+  return { units, others };
+}
+
 /** The Base in its order, a gear attached to a unit there drawn on the unit (#618). */
 function baseCards(ctx: Ctx, ids: readonly CardInstanceId[]): readonly CardView[] {
-  const isUnit = (id: CardInstanceId) =>
-    ctx.defs[ctx.state.cards[id]?.defId ?? ""]?.type === "unit";
-  const { units, loose } = withAttachments(
-    ctx,
-    ids.filter(isUnit),
-    ids.filter((id) => !isUnit(id)),
-  );
+  const { units: unitIds, others } = splitZone(ctx, ids);
+  const { units, loose } = withAttachments(ctx, unitIds, others);
   const byId = new Map([...units, ...loose].map((card) => [card.id, card]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
@@ -538,7 +563,8 @@ export function buildTableView(
         : status === "controlled"
           ? `Controlled by ${options.spectator === true ? seatLabel(bf.controller!) : whose(bf.controller!, viewer)}`
           : "Uncontrolled";
-    const { units, loose: gear } = withAttachments(ctx, bf.units, bf.gear);
+    const { units: unitIds, others } = splitZone(ctx, [...bf.units, ...bf.gear]);
+    const { units, loose: gear } = withAttachments(ctx, unitIds, others);
     const yourUnits = units.filter((unit) => unit.controller === viewer);
     const opponentUnits = units.filter((unit) => unit.controller !== viewer);
     const name = defs[state.cards[bf.card]?.defId ?? ""]?.name ?? "Battlefield";
