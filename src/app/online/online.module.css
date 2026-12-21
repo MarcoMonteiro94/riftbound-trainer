@@ -1932,6 +1932,49 @@
     white-space: nowrap;
     border: 0;
   }
+
+  /* #1173: no lobby em paisagem o picker vira uma folha de largura total
+     (2 colunas de ~400px em 844x390) em vez de 2 colunas de ~112px dentro da
+     coluna direita; o resto do lobby fica oculto enquanto a escolha está
+     aberta, e a lista rola por dentro se houver muitos decks. */
+  .lobby[data-picker-open="true"] {
+    display: block;
+    max-width: 100%;
+    padding: 8px var(--space-4);
+  }
+
+  .lobby[data-picker-open="true"] > :not(.lobbyGrid) {
+    display: none;
+  }
+
+  .lobby[data-picker-open="true"] .lobbyGrid {
+    display: block;
+  }
+
+  .lobby[data-picker-open="true"] .lobbyBody {
+    display: none;
+  }
+
+  .lobby[data-picker-open="true"] .lobbyReady {
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .lobby[data-picker-open="true"] .lobbyReady > :not([data-testid="deck-picker"]) {
+    display: none;
+  }
+
+  .lobby[data-picker-open="true"] .picker {
+    max-height: calc(100dvh - 16px);
+  }
+
+  .lobby[data-picker-open="true"] .pickerList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

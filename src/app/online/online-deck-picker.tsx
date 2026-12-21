@@ -77,6 +77,17 @@ export function OnlineDeckPicker({
     current?.focus({ preventScroll: true });
   }, []);
 
+  useEffect(() => {
+    if (onCancel === undefined) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onCancel();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
+
   return (
     <div className={styles.picker} data-testid="deck-picker">
       <div className={styles.pickerHead}>
