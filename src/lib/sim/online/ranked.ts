@@ -15,7 +15,7 @@
  */
 
 import type { GameEndReason, Seat } from "@/lib/sim/engine";
-import type { RankedProfileView } from "./protocol";
+import type { RankedProfileView, RankedResultView } from "./protocol";
 
 export const BASE_RATING = 1200;
 export const MIN_RATING = 100;
@@ -174,6 +174,22 @@ export function rankedProfileView(profile: RankedProfile): RankedProfileView {
     games: profile.games,
     wins: profile.wins,
     losses: profile.losses,
+  };
+}
+
+/** Own rating change for one finished match, derived from the applied match record. */
+export function rankedResultForSeat(
+  match: RankedMatchRecord,
+  profiles: { readonly p1: RankedProfile; readonly p2: RankedProfile },
+  seat: Seat,
+): RankedResultView {
+  const profile = seat === "p1" ? profiles.p1 : profiles.p2;
+  const previousRating = seat === "p1" ? match.p1RatingBefore : match.p2RatingBefore;
+  return {
+    matchId: match.matchId,
+    season: match.season,
+    previousRating,
+    profile: rankedProfileView(profile),
   };
 }
 

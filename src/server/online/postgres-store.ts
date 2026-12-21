@@ -17,6 +17,7 @@ import {
   recordMatchHistory as recordMatchHistoryRow,
 } from "@/lib/db/history";
 import {
+  getRankedMatch as getRankedMatchRow,
   getRankedProfile as getRankedProfileRow,
   listRankedLeaderboard as listRankedLeaderboardRows,
   listRankedMatches as listRankedMatchesRows,
@@ -178,6 +179,10 @@ export class PostgresOnlineStore implements OnlineStore {
 
   recordRankedMatch(input: RankedMatchInput): Promise<RankedMatchResult> {
     return this.run("recordRankedMatch", () => recordRankedMatchRow(this.db, input));
+  }
+
+  getRankedMatch(matchId: string): Promise<RankedMatchRecord | null> {
+    return this.run("getRankedMatch", () => getRankedMatchRow(this.db, matchId));
   }
 
   listRankedLeaderboard(season: string, limit?: number): Promise<RankedProfile[]> {

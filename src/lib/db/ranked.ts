@@ -192,6 +192,15 @@ export async function recordRankedMatch(
   });
 }
 
+/** One finished ranked match record by id (rehydration of the result screen). */
+export async function getRankedMatch(
+  db: RankedDb,
+  matchId: string,
+): Promise<RankedMatchRecord | null> {
+  const [row] = await db.select().from(rankedMatches).where(eq(rankedMatches.matchId, matchId));
+  return row === undefined ? null : matchFromRow(row);
+}
+
 /** Season leaderboard: rating desc, games desc, account id asc. */
 export async function listRankedLeaderboard(
   db: RankedDb,

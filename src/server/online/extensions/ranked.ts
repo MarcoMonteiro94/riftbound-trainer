@@ -1,18 +1,31 @@
 /**
- * Extensão Ranked (F8, #1008): aplica a atualização Elo/MMR autoritativa uma
- * única vez quando uma partida de sala `ranked` termina (vitória/derrota,
- * incluindo conceder, timeout que termina e desconexão que concede). Salas
- * casuais/privadas/practice nunca tocam o rating. O store é idempotente por
- * `matchId` (reconnect/replay/double-finalize não duplicam); erros de
- * persistência são logados sem derrubar o broadcast do resultado.
+ * Extensão Ranked (F8, #1008 e #1177): aplica a atualização Elo/MMR
+ * autoritativa uma única vez quando uma partida de sala `ranked` termina
+ * (vitória/derrota, incluindo conceder, timeout que termina e desconexão que
+ * concede). Salas casuais/privadas/practice nunca tocam o rating. O store é
+ * idempotente por `matchId` (reconnect/replay/double-finalize não duplicam);
+ * erros de persistência são logados sem derrubar o broadcast do resultado.
+ *
+ * Depois que o `state` final abre o resultado, cada assento recebe só o
+ * próprio `rankedResult` (antes → depois, pico, jogos) ou o erro com o
+ * resultado final preservado. Assentos reidratados recebem o mesmo dado pelo
+ * snapshot do `welcome`.
  */
 
+import type { Seat } from "@/lib/sim/engine";
+import { PROTOCOL_VERSION, rankedResultForSeat, type RankedResultView } from "@/lib/sim/online";
 import type { RoomRuntime } from "../room-runtime";
 import type { RoomExtension } from "./types";
+
+export const RANKED_RESULT_ERROR = "Ranked rating is unavailable.";
 
 export function createRankedExtension(rt: RoomRuntime): RoomExtension {
   return {
     name: "ranked",
+    onMatchStarted(room) {
+      delete room.rankedResults;
+      delete room.rankedResultError;
+    },
     async onMatchFinished(room, session, info) {
       if (room.record.mode !== "ranked") return;
       const status = session.state.status;
@@ -20,13 +33,15 @@ export function createRankedExtension(rt: RoomRuntime): RoomExtension {
       const accountP1 = room.seats.p1?.accountId;
       const accountP2 = room.seats.p2?.accountId;
       if (accountP1 === undefined || accountP2 === undefined || accountP1 === accountP2) {
+        room.rankedResultError = RANKED_RESULT_ERROR;
+        delete room.rankedResults;
         rt.onError(
           new Error("Ranked match finished without two distinct accounts; rating skipped"),
         );
         return;
       }
       try {
-        await rt.store.recordRankedMatch({
+        const result = await rt.store.recordRankedMatch({
           matchId: session.matchId,
           accountP1,
           accountP2,
@@ -34,8 +49,32 @@ export function createRankedExtension(rt: RoomRuntime): RoomExtension {
           reason: status.reason,
           now: info.finishedAt,
         });
+        const profiles = { p1: result.p1, p2: result.p2 };
+        const results: Partial<Record<Seat, RankedResultView>> = {};
+        results.p1 = rankedResultForSeat(result.match, profiles, "p1");
+        results.p2 = rankedResultForSeat(result.match, profiles, "p2");
+        room.rankedResults = results;
+        delete room.rankedResultError;
       } catch (error) {
+        room.rankedResultError = RANKED_RESULT_ERROR;
+        delete room.rankedResults;
         rt.onError(error);
+      }
+    },
+    onStateCommitted(room, info) {
+      if (!info.finished || room.record.mode !== "ranked") return;
+      const matchId = info.session.matchId;
+      for (const seat of ["p1", "p2"] as const) {
+        const connection = room.conns[seat];
+        if (connection === undefined) continue;
+        const result = room.rankedResults?.[seat] ?? null;
+        rt.send(connection, {
+          type: "rankedResult",
+          v: PROTOCOL_VERSION,
+          matchId,
+          result,
+          error: result === null ? (room.rankedResultError ?? RANKED_RESULT_ERROR) : null,
+        });
       }
     },
   };

@@ -11,6 +11,7 @@ import type {
   GetSavedDeck,
   MatchSession,
   OnlineStore,
+  RankedResultView,
   RematchView,
   ResolvedDeck,
   RoomRecord,
@@ -91,6 +92,10 @@ export interface ActiveRoom {
   finishedAt?: number;
   /** Ranked Matchmaking ratings per seat for the match-found screen (#1164). */
   ratings?: Partial<Record<Seat, number>>;
+  /** Own Ranked rating change per seat after the match finished (#1177). */
+  rankedResults?: Partial<Record<Seat, RankedResultView>>;
+  /** Rating update failure for the finished ranked match (#1177). */
+  rankedResultError?: string;
 }
 
 export interface ClientBinding {

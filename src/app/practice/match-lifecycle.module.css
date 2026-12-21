@@ -456,6 +456,61 @@
   }
 }
 
+/* Ranked result (#1177): the panel sits between the score and the actions. In
+   short landscape the card widens and puts head/reason/score beside the rating
+   panel so actions stay inside the viewport without scrolling. */
+.result:has([data-testid="ranked-result"]) .resultHead,
+.result:has([data-testid="ranked-result"]) .resultReason,
+.result:has([data-testid="ranked-result"]) .resultBody,
+.result:has([data-testid="ranked-result"]) [data-testid="ranked-result"],
+.result:has([data-testid="ranked-result"]) .resultActions {
+  min-width: 0;
+}
+
+@media (max-height: 500px) {
+  .result:has([data-testid="ranked-result"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head ranked"
+      "reason ranked"
+      "body ranked"
+      "actions actions";
+    column-gap: var(--space-4);
+    align-content: start;
+    width: min(704px, 100%);
+  }
+  .result:has([data-testid="ranked-result"]) .resultHead {
+    grid-area: head;
+  }
+  .result:has([data-testid="ranked-result"]) .resultReason {
+    grid-area: reason;
+  }
+  .result:has([data-testid="ranked-result"]) .resultBody {
+    grid-area: body;
+  }
+  .result:has([data-testid="ranked-result"]) [data-testid="ranked-result"] {
+    grid-area: ranked;
+    align-self: start;
+  }
+  .result:has([data-testid="ranked-result"]) .resultActions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    margin-top: 0;
+  }
+  /* Status text spans the row; Watch room, Rematch and the secondary links
+     share the row under it so the card fits the short landscape viewport. */
+  .result:has([data-testid="ranked-result"]) .resultActions > p {
+    grid-column: 1 / -1;
+  }
+  .result:has([data-testid="ranked-result"]) .resultActions > [data-testid="result-secondary"] {
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* The folded result: a chip at the top of the board. */
 .resultChip {
   display: inline-flex;

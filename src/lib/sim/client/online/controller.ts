@@ -243,6 +243,7 @@ export function createRemoteMatchController(
       case "rematch":
       case "room":
       case "queue":
+      case "rankedResult":
       case "pong":
       case "error": {
         for (const extension of extensions) {
@@ -436,6 +437,8 @@ export function createRemoteMatchController(
     getRematch: () => snapshot.rematch,
     getCosmetics: () => snapshot.cosmetics ?? DEFAULT_MATCH_COSMETICS,
     getAltArt: () => snapshot.altArt ?? EMPTY_ALT_ART,
+    getRankedResult: () => snapshot.rankedResult ?? null,
+    getRankedResultError: () => snapshot.rankedResultError ?? null,
     requestRematch() {
       if (connection.status !== "connected") return;
       connection.send({ type: "rematch", v: PROTOCOL_VERSION });

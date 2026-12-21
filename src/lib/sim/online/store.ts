@@ -142,6 +142,8 @@ export interface OnlineStore {
   getRankedProfile(accountId: string, season: string): Promise<RankedProfile | null>;
   /** Applies one ranked match once (idempotent by matchId) and returns both profiles. */
   recordRankedMatch(input: RankedMatchInput): Promise<RankedMatchResult>;
+  /** One finished ranked match record by id (rehydration of the result screen). */
+  getRankedMatch(matchId: string): Promise<RankedMatchRecord | null>;
   /** Season leaderboard (rating desc, games desc, account id asc). */
   listRankedLeaderboard(season: string, limit?: number): Promise<RankedProfile[]>;
   /** Ranked match history filtered by season/account (newest first). */
@@ -360,6 +362,10 @@ export class MemoryOnlineStore implements OnlineStore {
     };
     this.rankedMatches.set(match.matchId, match);
     return { applied: true, match, p1, p2 };
+  }
+
+  async getRankedMatch(matchId: string): Promise<RankedMatchRecord | null> {
+    return this.rankedMatches.get(matchId) ?? null;
   }
 
   async listRankedLeaderboard(season: string, limit = 100): Promise<RankedProfile[]> {

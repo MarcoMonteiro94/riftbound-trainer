@@ -14,5 +14,11 @@ export { usePresence } from "./online-presence";
 export { useRematch } from "./online-rematch";
 export { useRankedProfile } from "./online-ranked";
 export type { RankedProfileState, UseRankedProfileOptions } from "./online-ranked";
+export {
+  useRankedResult,
+  RANKED_RESULT_TIMEOUT_MS,
+  RANKED_RESULT_FALLBACK_ERROR,
+} from "./online-ranked-result";
+export type { RankedResultState } from "./online-ranked-result";
 
 export { useMatchCosmetics, useMatchAltArt } from "./online-cosmetics";

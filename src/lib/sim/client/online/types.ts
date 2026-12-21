@@ -11,6 +11,7 @@ import type {
   MatchCosmetics,
   MatchSnapshot,
   PresenceView,
+  RankedResultView,
   RematchView,
   ServerMessage,
 } from "@/lib/sim/online";
@@ -45,6 +46,10 @@ export interface RemoteMatchController extends MatchController {
   getRematch(): RematchView;
   getCosmetics(): MatchCosmetics;
   getAltArt(): AltArtMap;
+  /** Own Ranked rating change once the server sends it (#1177). */
+  getRankedResult(): RankedResultView | null;
+  /** Player-safe error when the Ranked rating update failed (#1177). */
+  getRankedResultError(): string | null;
   requestRematch(): void;
 }
 

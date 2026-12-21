@@ -1,0 +1,410 @@
+/* Ranked result panel (#1177): tokens only, The Archive. The panel lives inside
+   the game-result dialog; it keeps its own height in loading/ready so the
+   result never jumps when the rating arrives. */
+
+.ranked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 38px;
+}
+
+.emblemBox {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  color: var(--color-text-muted);
+}
+
+.emblem {
+  display: block;
+}
+
+.emblemBox[data-tier="silver"],
+.emblemBox[data-tier="platinum"],
+.emblemBox[data-tier="diamond"] {
+  color: var(--color-text);
+  border-color: var(--color-border-hover);
+}
+
+.emblemBox[data-tier="gold"],
+.emblemBox[data-tier="master"] {
+  color: var(--color-primary);
+  border-color: var(--color-primary-line);
+  background: var(--color-primary-soft);
+}
+
+.emblemBox[data-tier="emerald"] {
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 55%, var(--color-border));
+}
+
+.emblemBox[data-change="promoted"] {
+  animation: emblemIn var(--dur-moment) var(--ease);
+}
+
+@keyframes emblemIn {
+  from {
+    opacity: 0;
+    transform: scale(0.65) rotate(-14deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.points {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.previous {
+  color: var(--color-text-muted);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+}
+
+.arrow {
+  color: var(--color-text-muted);
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+}
+
+.current {
+  color: var(--color-text);
+}
+
+.delta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 28px;
+  padding: 2px var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-title);
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta[data-sign="positive"] {
+  color: var(--color-success-text);
+  background: var(--color-success-bg);
+  border-color: color-mix(in srgb, var(--color-success) 55%, var(--color-border));
+}
+
+.delta[data-sign="negative"] {
+  color: var(--color-danger-text);
+  background: var(--color-danger-bg);
+  border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-border));
+}
+
+.rankLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--leading-small);
+}
+
+.tierName {
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nextLabel {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-fill-2);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-primary-line), var(--color-primary));
+}
+
+.change {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  text-align: center;
+}
+
+.promoted {
+  color: var(--color-primary);
+  border-color: var(--color-primary-line);
+  background: var(--color-primary-soft);
+  animation: promoteIn var(--dur-fast) var(--ease);
+}
+
+.demoted {
+  color: var(--color-text-muted);
+  background: var(--color-fill-1);
+}
+
+@keyframes promoteIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--leading-caption);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.errorState {
+  gap: var(--space-2);
+}
+
+.errorTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+}
+
+.errorHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.leaderboardLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .leaderboardLink:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.leaderboardLink:active {
+  background: var(--color-tint-pressed);
+}
+
+.leaderboardLink:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Loading: same rows as ready, filled with quiet skeleton bars. */
+.loadingLine {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+
+.skeletonEmblem {
+  border-style: dashed;
+  background: var(--color-fill-1);
+}
+
+.deltaSkeleton {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-1);
+}
+
+.skeletonText {
+  display: inline-block;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-1);
+}
+
+.skeletonTier {
+  width: 56px;
+}
+
+.skeletonNext {
+  width: 84px;
+}
+
+.skeletonTrack {
+  background: var(--color-fill-1);
+}
+
+.skeletonMetaItem {
+  width: 72px;
+  height: 10px;
+}
+
+.skeletonPulse,
+.skeletonText,
+.skeletonTrack,
+.skeletonEmblem {
+  animation: skeletonPulse calc(var(--dur-moment) * 2) ease-in-out infinite;
+}
+
+@keyframes skeletonPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-height: 500px) {
+  .ranked {
+    gap: 3px;
+    padding: var(--space-1) var(--space-2);
+  }
+  .head {
+    min-height: 32px;
+  }
+  .emblemBox {
+    width: 32px;
+    height: 32px;
+  }
+  .emblem {
+    width: 24px;
+    height: 24px;
+  }
+  .points,
+  .loadingLine {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+  }
+  .change {
+    padding: 2px var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emblemBox[data-change="promoted"],
+  .promoted,
+  .skeletonPulse,
+  .skeletonText,
+  .skeletonTrack,
+  .skeletonEmblem {
+    animation: none;
+  }
+  .leaderboardLink {
+    transition: none;
+  }
+}

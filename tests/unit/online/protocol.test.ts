@@ -164,6 +164,32 @@ const SERVER_MESSAGES: readonly ServerMessage[] = [
     seat: "p2",
     token: "token-2",
   },
+  {
+    type: "rankedResult",
+    v: 1,
+    matchId: "match-1",
+    result: {
+      matchId: "match-1",
+      season: "2026-12",
+      previousRating: 1200,
+      profile: {
+        season: "2026-12",
+        rating: 1216,
+        peakRating: 1216,
+        games: 1,
+        wins: 1,
+        losses: 0,
+      },
+    },
+    error: null,
+  },
+  {
+    type: "rankedResult",
+    v: 1,
+    matchId: "match-1",
+    result: null,
+    error: "Ranked rating is unavailable.",
+  },
   { type: "pong", v: 1, nonce: 42, now: 1234 },
   { type: "error", v: 1, code: "room_full", message: "Room is full" },
 ];
@@ -214,6 +240,43 @@ describe("protocol v1", () => {
     expect(parsed).toEqual(message);
     expect(parseServerMessage(message)).toEqual({ ok: true, message });
     expect(parseServerMessage(JSON.stringify(message))).toEqual({ ok: true, message });
+  });
+
+  it("accepts a finished snapshot carrying the own Ranked result and rejects malformed ones", () => {
+    const message: ServerMessage = {
+      type: "welcome",
+      v: PROTOCOL_VERSION,
+      role: "player",
+      seat: "p1",
+      roomCode: "ABCD2345",
+      room: ROOM,
+      snapshot: {
+        ...SNAPSHOT,
+        mode: "ranked",
+        rankedResult: {
+          matchId: "match-1",
+          season: "2026-12",
+          previousRating: 1495,
+          profile: {
+            season: "2026-12",
+            rating: 1511,
+            peakRating: 1511,
+            games: 3,
+            wins: 2,
+            losses: 1,
+          },
+        },
+      },
+    };
+    expect(parseServerMessage(message)).toEqual({ ok: true, message });
+    const bad = {
+      type: "rankedResult",
+      v: 1,
+      matchId: "match-1",
+      result: { matchId: "match-1", season: "2026-12", previousRating: -1, profile: SNAPSHOT },
+      error: null,
+    };
+    expect(parseServerMessage(bad).ok).toBe(false);
   });
 
   it("round-trips the finished room history availability flag", () => {
