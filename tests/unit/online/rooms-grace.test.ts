@@ -36,7 +36,7 @@ interface LatestWire {
 const V = 1 as const;
 
 function hello(
-  action: "create" | "join" | "resume",
+  action: "create" | "join" | "resume" | "spectate",
   extra: Partial<Omit<Extract<ClientMessage, { type: "hello" }>, "type" | "v" | "action">> = {},
 ): Extract<ClientMessage, { type: "hello" }> {
   return { type: "hello", v: V, action, ...extra };
@@ -142,6 +142,32 @@ function latest(connection: TestConnection): LatestWire | null {
     }
   }
   return current;
+}
+
+async function attachSpectator(
+  manager: RoomManager,
+  code: string,
+  id = "spectator",
+): Promise<TestConnection> {
+  const connection = new TestConnection(id, `test-${id}`);
+  await manager.handleMessage(connection, hello("spectate", { roomCode: code }));
+  const welcome = connection.messages.find((message) => message.type === "welcome");
+  if (welcome?.type !== "welcome") throw new Error("missing spectator welcome");
+  return connection;
+}
+
+async function resumeSeat(
+  manager: RoomManager,
+  code: string,
+  token: string,
+  id: string,
+  accountId: string,
+): Promise<TestConnection> {
+  const connection = new TestConnection(id, accountId);
+  await manager.handleMessage(connection, hello("resume", { roomCode: code, token }));
+  const welcome = connection.messages.find((message) => message.type === "welcome");
+  if (welcome?.type !== "welcome") throw new Error("missing resume welcome");
+  return connection;
 }
 
 async function pickBattlefield(
@@ -484,5 +510,89 @@ describe("RoomManager disconnect grace (I6b)", () => {
       fixture.manager.runtime.clocks(fixture.manager.runtime.roomsByCode.get(fixture.code)!)
         .disconnectDeadlineAt,
     ).toEqual({});
+  });
+
+  it("treats both seats disconnecting the same with or without a spectator and never concedes with no seat present (#1120)", async () => {
+    for (const withSpectator of [false, true] as const) {
+      const clock = fakeClock(1_000);
+      const fixture = await createFixture({ graceMs: 5_000, clock });
+      const matchId = latest(fixture.p1)!.matchId;
+      const spectator = withSpectator ? await attachSpectator(fixture.manager, fixture.code) : null;
+
+      await fixture.manager.handleDisconnect(fixture.p1);
+      await fixture.manager.handleDisconnect(fixture.p2);
+      await fixture.manager.drain();
+
+      // Mesmo caminho nos dois casos: a sala playing sai da memória (o TTL
+      // abandonado fica no store) e o socket do espectador é descartado.
+      expect(
+        fixture.manager.runtime.roomsByCode.has(fixture.code),
+        `withSpectator=${withSpectator}`,
+      ).toBe(false);
+      if (spectator !== null) {
+        expect(spectator.closed).toHaveLength(1);
+        expect(spectator.closed[0]?.code).toBe(1000);
+      }
+      expect((await fixture.store.findRoomByCode(fixture.code))?.expiresAt).toBe(31_000);
+
+      clock.advance(5_500);
+      await fixture.manager.drain();
+
+      const stored = await fixture.store.getMatch(matchId);
+      expect(stored?.status, `withSpectator=${withSpectator}`).toBe("playing");
+      expect(stored?.result, `withSpectator=${withSpectator}`).toBeNull();
+      if (spectator !== null) {
+        const sawFinished = spectator.messages.some((message) => {
+          if (message.type === "state") return message.view.status.kind === "finished";
+          if (message.type === "welcome" || message.type === "matchStart") {
+            return message.snapshot?.view.status.kind === "finished";
+          }
+          return false;
+        });
+        expect(sawFinished).toBe(false);
+      }
+
+      const resumed1 = await resumeSeat(
+        fixture.manager,
+        fixture.code,
+        fixture.token1,
+        "p1-resumed",
+        "test-p1",
+      );
+      expect(latest(resumed1)?.seq).toBe(0);
+      expect(latest(resumed1)?.view.status.kind).toBe("setup");
+      const resumed2 = await resumeSeat(
+        fixture.manager,
+        fixture.code,
+        fixture.token2,
+        "p2-resumed",
+        "test-p2",
+      );
+      expect(latest(resumed2)?.seq).toBe(0);
+      expect(latest(resumed2)?.view.status.kind).toBe("setup");
+      expect(latest(resumed1)?.view.status.kind).toBe("setup");
+    }
+  });
+
+  it("still concedes the absent seat after grace when the other seat is present, with a spectator attached", async () => {
+    const clock = fakeClock(1_000);
+    const fixture = await createFixture({ graceMs: 5_000, clock });
+    const spectator = await attachSpectator(fixture.manager, fixture.code);
+
+    await fixture.manager.handleDisconnect(fixture.p2);
+    await fixture.manager.drain();
+    const room = fixture.manager.runtime.roomsByCode.get(fixture.code)!;
+    expect(fixture.manager.runtime.clocks(room).disconnectDeadlineAt).toEqual({ p2: 6_000 });
+
+    clock.advance(5_000);
+    await fixture.manager.drain();
+    const state = latest(fixture.p1)!;
+    expect(state.seq).toBe(1);
+    expect(state.view.status).toEqual({ kind: "finished", winner: "p1", reason: "concede" });
+    expect(
+      spectator.messages.some(
+        (message) => message.type === "state" && message.view.status.kind === "finished",
+      ),
+    ).toBe(true);
   });
 });

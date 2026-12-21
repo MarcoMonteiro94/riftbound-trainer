@@ -254,18 +254,26 @@ export class RoomRuntime {
 
   /**
    * Releases an idle room from memory: finished rooms already carry their short
-   * TTL (set on finish); playing rooms with no seats/spectators get the
-   * abandoned TTL and are dropped (token resume rehydrates from the store and
-   * restores the active TTL); lobby rooms only get the short TTL so the lobby
-   * seed survives a resume.
+   * TTL (set on finish) and leave memory once no seat or spectator remains;
+   * playing rooms with no seats get the abandoned TTL and are dropped even if a
+   * spectator is attached (spectators never count as occupancy; token resume
+   * rehydrates from the store and restores the active TTL); lobby rooms only
+   * get the short TTL so the lobby seed survives a resume.
    */
   async releaseIdleRoom(room: ActiveRoom): Promise<boolean> {
-    if (!this.isRoomEmpty(room)) return false;
-    if (room.status === "finished") return this.releaseRoomIfEmpty(room);
+    if (room.status === "finished") {
+      if (!this.isRoomEmpty(room)) return false;
+      return this.releaseRoomIfEmpty(room);
+    }
+    // Spectators never count as occupancy: an idle playing room with no seat
+    // leaks no grace and is released even while someone watches it (#1120).
+    if (!this.hasNoSeatConnections(room)) return false;
     await this.setRoomExpiry(room, this.abandonedRoomTtlMs);
     this.shortenedIdleRooms.add(room.record.code);
     if (room.status === "lobby") return false;
-    return this.releaseRoomIfEmpty(room);
+    if (this.roomsByCode.get(room.record.code) !== room) return false;
+    this.discardRoom(room.record.code, room);
+    return true;
   }
 
   /**
