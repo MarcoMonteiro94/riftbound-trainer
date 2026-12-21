@@ -91,84 +91,31 @@ test.describe("board decisions and setup overlays (#474)", () => {
     }
   });
 
-  test("each decision kind sits next to the battlefields with a green action", async ({ page }) => {
+  test("each decision kind opens as a centred dialog on the table with a green action", async ({
+    page,
+  }) => {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       for (const scenario of PROMPT_SCENARIOS) {
         const label = `${viewport.width}x${viewport.height} ${scenario}`;
         await page.goto(`/practice?scenario=${scenario}`);
         const sheet = page.getByTestId("decision");
+        await expect(sheet).toHaveAttribute("role", "dialog");
+        await expect(sheet).toHaveAttribute("aria-modal", "true");
         await expect(sheet).toHaveAttribute("data-layout", "prompt");
-        await expect(sheet).toHaveAttribute("data-anchored", "true");
         await expectNoPageScroll(page, label);
         await expectInViewport(page, sheet, label);
-        const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
         const box = (await sheet.boundingBox())!;
         const viewportSize = page.viewportSize()!;
-        // Centred on the battlefield row, unless the screen edge holds it in.
-        const centred = Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)) <= 2;
-        const header = (await page.getByTestId("match-header").boundingBox())!;
-        // On phones the header is the corner cell of the icon column (#504): nothing above it.
-        const headerFixed = await page
-          .getByTestId("match-header")
-          .evaluate((el) => getComputedStyle(el).position === "fixed");
-        const top = headerFixed ? 0 : header.y + header.height;
-        const atEdge = box.y <= top + 9 || box.y + box.height >= viewportSize.height - 9;
-        // #534: on a portrait phone, damage and distribution sit under the row instead, so the
-        // units they act on stay in sight and tappable.
-        const portraitPhone = viewport.width < 900 && viewport.height > 500;
-        const onTable = (await sheet.getAttribute("data-table-prompt")) === "true";
-        const beside = await sheet.getAttribute("data-beside");
-        const atChain = await sheet.getAttribute("data-at-chain");
-        if (atChain !== null) {
-          // #578: a chain item's optional effect is asked above the row, by the chain.
-          expect(box.y + box.height, `${label}: above the battlefields`).toBeLessThanOrEqual(
-            row.y + 1,
-          );
-        } else if (beside !== null) {
-          // #537: on desktop, combat damage sits right beside the contested battlefield.
-          const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
-          const gap =
-            beside === "left" ? target.x - (box.x + box.width) : box.x - (target.x + target.width);
-          expect(gap, `${label}: beside the battlefield`).toBeGreaterThanOrEqual(0);
-          expect(gap, `${label}: beside the battlefield`).toBeLessThanOrEqual(12);
-          expect(
-            Math.abs(box.y + box.height / 2 - (target.y + target.height / 2)),
-            `${label}: centred on the battlefield`,
-          ).toBeLessThanOrEqual(2);
-        } else if (portraitPhone && onTable) {
-          expect(box.y, `${label}: under the battlefields`).toBeGreaterThanOrEqual(
-            row.y + row.height - 1,
-          );
-        } else {
-          expect(centred || atEdge, `${label}: next to the battlefields`).toBe(true);
-        }
-        // Never under the header: its title and Setup stay readable (review, 844x390). Since
-        // #503 the desktop header lives in the side rail, so only a sheet across it counts.
-        const acrossHeader = box.x < header.x + header.width && box.x + box.width > header.x;
-        if (acrossHeader) {
-          expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
-        }
-        if (headerFixed) {
-          const covers =
-            box.x < header.x + header.width &&
-            box.x + box.width > header.x &&
-            box.y < header.y + header.height &&
-            box.y + box.height > header.y;
-          expect(covers, `${label}: clear of the turn cell`).toBe(false);
-        }
-        if (scenario === "assign-damage") {
-          // Over the other half of the row: the units that take the damage stay in sight.
-          const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
-          const overlap =
-            Math.max(
-              0,
-              Math.min(box.x + box.width, target.x + target.width) - Math.max(box.x, target.x),
-            ) / target.width;
-          if (viewport.width >= 900 && viewport.height > 500) {
-            expect(overlap, `${label}: covers the target battlefield`).toBeLessThanOrEqual(0.25);
-          }
-        }
+        expect(
+          Math.abs(box.x + box.width / 2 - viewportSize.width / 2),
+          `${label}: centred x`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(
+          Math.abs(box.y + box.height / 2 - viewportSize.height / 2),
+          `${label}: centred y`,
+        ).toBeLessThanOrEqual(1.5);
+        await expect(sheet.getByRole("button").first(), `${label}: action`).toBeVisible();
       }
     }
   });
@@ -181,12 +128,21 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const sheet = page.getByTestId("decision");
       await expect(sheet).toHaveAttribute("data-layout", "top");
       await expect(sheet).toBeVisible();
+      await expect(sheet).toHaveAttribute("role", "dialog");
       // The heading says what the effect did, not a generic "Choose 1 object.".
       await expect(sheet).toContainText("Stacked Deck: top 3 of your Main Deck · choose 1");
       await expectNoPageScroll(page, label);
       await expectInViewport(page, sheet, `${label} sheet`);
       const box = (await sheet.boundingBox())!;
-      expect(box.height, `${label}: sheet height`).toBeLessThanOrEqual(viewport.height * 0.65);
+      expect(
+        Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2),
+        `${label}: centred x`,
+      ).toBeLessThanOrEqual(1.5);
+      expect(
+        Math.abs(box.y + box.height / 2 - page.viewportSize()!.height / 2),
+        `${label}: centred y`,
+      ).toBeLessThanOrEqual(1.5);
+      expect(box.height, `${label}: fits the viewport`).toBeLessThanOrEqual(viewport.height - 8);
       const looked = sheet.getByRole("list", { name: "Looked cards" });
       const cards = looked.locator("button:not([data-view-card])");
       expect(await cards.count(), `${label}: looked cards`).toBe(3);

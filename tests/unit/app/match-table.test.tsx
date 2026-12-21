@@ -292,7 +292,7 @@ describe("mobile decision sheet (#275)", () => {
       expect(controller.dispatch(play).ok).toBe(true);
     });
 
-    const sheet = container.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    const sheet = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
     expect(sheet.getAttribute("role")).toBe("dialog");
     expect(sheet.getAttribute("aria-modal")).toBe("true");
     expect(sheet.getAttribute("aria-labelledby")).toBeTruthy();
@@ -317,7 +317,7 @@ describe("mobile decision sheet (#275)", () => {
       ...DEFAULT_HOT_SEAT_PREFS,
       autoSwitch: false,
     });
-    const sheet = container.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    const sheet = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
     expect(sheet.getAttribute("role")).toBeNull();
     expect(sheet.dataset.modal).toBeUndefined();
     expect(container.querySelector("header")!.hasAttribute("inert")).toBe(false);

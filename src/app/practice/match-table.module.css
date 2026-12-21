@@ -503,6 +503,44 @@
   min-width: 0;
 }
 
+/* #1163: minimized decision bar on practice (desktop in the rail, phones as
+   the compact top strip from #791). */
+.sheetCollapsed {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  margin: var(--space-2) var(--space-3);
+  padding: 4px var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow);
+}
+
+.collapsedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  width: 100%;
+}
+
+.collapsedTitle {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decisionHidden {
+  display: none;
+}
+
 .sheetControls {
   display: flex;
   flex: none;
@@ -566,12 +604,15 @@
   /* #791: minimized, the decision is a strip at the top, clear of the menu column,
      the bottom bar (Skip animation, Undo, Leave), the hand and the battlefields. */
   .sheetCollapsed {
+    position: fixed;
     top: calc(4px + env(safe-area-inset-top));
     right: auto;
     bottom: auto;
     left: calc((100vw - 52px) / 2);
+    z-index: 62;
     width: fit-content;
     max-width: calc(100vw - 68px);
+    margin: 0;
     padding: 4px var(--space-2);
     translate: -50% 0;
   }

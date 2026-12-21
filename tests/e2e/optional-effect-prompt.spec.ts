@@ -34,34 +34,38 @@ test.describe("optional effect prompt by the chain (#578)", () => {
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=decision-yes-no");
       const sheet = page.getByTestId("decision");
+      await expect(sheet).toHaveAttribute("role", "dialog");
+      await expect(sheet).toHaveAttribute("aria-modal", "true");
       await expect(sheet).toHaveAttribute("data-layout", "prompt");
-      await expect(sheet).toHaveAttribute("data-at-chain", /^(card|top)$/);
       await expect(sheet.getByTestId("decision-source")).toContainText("a-may-draw");
       await expect(chain(page).getByTestId("chain-action")).toHaveCount(0);
       await expectNoPageScroll(page, label);
 
       const box = (await sheet.boundingBox())!;
-      const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
-      expect(box.y, `${label}: on screen`).toBeGreaterThanOrEqual(0);
       expect(box.x, `${label}: on screen`).toBeGreaterThanOrEqual(0);
+      expect(box.y, `${label}: on screen`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${label}: on screen`).toBeLessThanOrEqual(viewport.width + 1);
-      expect(box.y + box.height, `${label}: above the battlefields`).toBeLessThanOrEqual(row.y + 1);
-      // The table behind is dimmed.
-      const spread = await sheet.evaluate((node) =>
-        Math.max(
-          0,
-          ...(getComputedStyle(node).boxShadow.match(/\d+(?:\.\d+)?(?=px)/g) ?? []).map(Number),
-        ),
-      );
-      expect(spread, `${label}: dims the table`).toBeGreaterThanOrEqual(
-        Math.max(viewport.width, viewport.height),
-      );
+      expect(box.y + box.height, `${label}: on screen`).toBeLessThanOrEqual(viewport.height + 1);
+      expect(
+        Math.abs(box.x + box.width / 2 - viewport.width / 2),
+        `${label}: centred x`,
+      ).toBeLessThanOrEqual(1.5);
+      expect(
+        Math.abs(box.y + box.height / 2 - viewport.height / 2),
+        `${label}: centred y`,
+      ).toBeLessThanOrEqual(1.5);
+      // The table behind is dimmed by the modal layer.
+      const scrim = await page
+        .getByTestId("decision-layer")
+        .evaluate((node) => getComputedStyle(node).backgroundColor);
+      expect(scrim, `${label}: dims the table`).not.toBe("rgba(0, 0, 0, 0)");
+      expect(scrim, `${label}: dims the table`).not.toBe("transparent");
 
       const yes = sheet.getByRole("button", { name: "Yes", exact: true });
       await expect(yes).toBeVisible();
       await yes.click();
       await expect(sheet).toContainText("No decision pending.");
-      await expect(sheet).not.toHaveAttribute("data-at-chain", /.+/);
+      await expect(sheet).not.toHaveAttribute("role", "dialog");
       await expectNoPageScroll(page, `${label} answered`);
     }
   });

@@ -125,7 +125,9 @@ for (const viewport of VIEWPORTS) {
   const phone = viewport.width < 900;
   const size = `${viewport.width}x${viewport.height}`;
 
-  test(`choose objects keeps the candidates in sight at ${size}`, async ({ page }, testInfo) => {
+  test(`choose objects is centred and Minimize exposes the candidates at ${size}`, async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "every viewport runs in the desktop project");
     test.setTimeout(90_000);
     await page.setViewportSize(viewport);
@@ -133,25 +135,24 @@ for (const viewport of VIEWPORTS) {
       const label = `${size}${mode ? " bot" : ""}`;
       await open(page, `/practice?scenario=decision-choose-objects${mode}`);
       const card = decision(page);
-      // The List button of the #533 bar.
+      await expect(card, label).toHaveAttribute("role", "dialog");
+      const box = (await card.boundingBox())!;
+      expect(
+        Math.abs(box.x + box.width / 2 - viewport.width / 2),
+        `${label}: centred x`,
+      ).toBeLessThanOrEqual(1.5);
+      expect(
+        Math.abs(box.y + box.height / 2 - viewport.height / 2),
+        `${label}: centred y`,
+      ).toBeLessThanOrEqual(1.5);
       const toggle = card.locator("form button[aria-controls]");
       const confirm = `${DECISION} button[type="submit"]`;
       if (!phone) {
-        // The desktop rail keeps the list; no List button.
         await expect(toggle, label).toBeHidden();
         continue;
       }
       await expect(toggle, label).toBeVisible();
-      const before = await layout(page);
-      expect(before.scroll, `${label}: page scroll`).toBeNull();
-      expect(before.covered, `${label}: candidates under the bar`).toEqual([]);
-      // The question and Confirm are in view and not under the bot strip.
-      const lead = await reachable(page, `${DECISION} form > div > p:first-child`);
-      expect(lead.inView && lead.hit, `${label}: question ${lead.box}`).toBe(true);
-      const first = await reachable(page, confirm);
-      expect(first.inView && first.hit, `${label}: Confirm ${first.box}`).toBe(true);
-
-      // The list opens on demand and closes again.
+      // The list opens on demand and closes again; Confirm stays reachable.
       await expect(card.locator("form > ul"), label).toBeHidden();
       await toggle.click();
       await expect(toggle, label).toHaveAttribute("aria-expanded", "true");
@@ -168,10 +169,18 @@ for (const viewport of VIEWPORTS) {
       await toggle.click();
       await expect(card.locator("form > ul"), label).toBeHidden();
 
-      // A candidate on the table takes a real tap, then Confirm resolves.
+      // The centred dialog may cover candidates; Minimize is the clear path to
+      // tap the table, then Show decision brings the counter/Confirm back.
+      await card.getByRole("button", { name: "Minimize" }).click();
+      await expect(card, label).toHaveAttribute("data-collapsed", "true");
+      const before = await layout(page);
+      expect(before.scroll, `${label}: page scroll`).toBeNull();
+      expect(before.covered, `${label}: candidates under the minimized bar`).toEqual([]);
       const candidate = page.locator("button[data-pick]").first();
       await clickCentre(page, "button[data-pick] >> nth=0");
       await expect(candidate, label).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Show decision" }).click();
+      await expect(card, label).toHaveAttribute("role", "dialog");
       await expect(card.getByTestId("objects-counter"), label).toContainText("1 of");
       const ok = await reachable(page, confirm);
       expect(ok.inView, `${label}: Confirm ${ok.box}`).toBe(true);
@@ -181,23 +190,41 @@ for (const viewport of VIEWPORTS) {
     }
   });
 
-  test(`assigning damage keeps the units in sight at ${size}`, async ({ page }, testInfo) => {
+  test(`assigning damage is centred and Minimize exposes the units at ${size}`, async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "every viewport runs in the desktop project");
     test.setTimeout(90_000);
     await page.setViewportSize(viewport);
     for (const mode of ["", "&vs=bot&level=mestre"]) {
       const label = `${size}${mode ? " bot" : ""}`;
       await open(page, `/practice?scenario=assign-damage${mode}`);
-      if (phone) await expect(decision(page), label).toHaveAttribute("data-table-prompt", "true");
-      const report = await layout(page);
-      expect(report.scroll, `${label}: page scroll`).toBeNull();
-      expect(report.covered, `${label}: battlefield units under the prompt`).toEqual([]);
-      expect(report.zones, `${label}: bot strip under the prompt`).not.toContain("bot-status");
+      const sheet = decision(page);
+      await expect(sheet, label).toHaveAttribute("role", "dialog");
+      if (phone) await expect(sheet, label).toHaveAttribute("data-table-prompt", "true");
+      const box = (await sheet.boundingBox())!;
+      expect(
+        Math.abs(box.x + box.width / 2 - viewport.width / 2),
+        `${label}: centred x`,
+      ).toBeLessThanOrEqual(1.5);
+      expect(
+        Math.abs(box.y + box.height / 2 - viewport.height / 2),
+        `${label}: centred y`,
+      ).toBeLessThanOrEqual(1.5);
       const confirm = `${DECISION} button[type="submit"]`;
       await expect(page.locator(confirm), label).toHaveText("Confirm damage");
       const ok = await reachable(page, confirm);
       expect(ok.inView, `${label}: Confirm damage ${ok.box}`).toBe(true);
       expect(ok.hit, `${label}: Confirm damage covered`).toBe(true);
+      // Minimizing gives the battlefield units back, with no scroll.
+      await sheet.getByRole("button", { name: "Minimize" }).click();
+      await expect(sheet, label).toHaveAttribute("data-collapsed", "true");
+      const report = await layout(page);
+      expect(report.scroll, `${label}: page scroll`).toBeNull();
+      expect(report.covered, `${label}: battlefield units under the minimized bar`).toEqual([]);
+      expect(report.zones, `${label}: bot strip under the minimized bar`).not.toContain(
+        "bot-status",
+      );
     }
   });
 }

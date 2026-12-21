@@ -38,7 +38,7 @@ async function decisionInfo(page: Page): Promise<DecisionInfo | null> {
   if (!text || /No decision pending/i.test(text)) return null;
   const lead = (
     (await decision
-      .locator("p")
+      .locator("p:not([data-decision-kicker])")
       .first()
       .innerText()
       .catch(() => "")) ?? ""

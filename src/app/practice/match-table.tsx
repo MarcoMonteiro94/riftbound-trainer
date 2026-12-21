@@ -9,15 +9,7 @@
  */
 
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
@@ -53,20 +45,12 @@ import { FocusSpotlightProvider } from "@/components/focus/focus-context";
 import { usePhoneLayout } from "@/components/focus/use-phone-layout";
 import { CueProvider, useFocusCueEngine } from "@/components/audio/CueProvider";
 import { CueSettingsButton } from "@/components/audio/CueSettings";
-import { DecisionHost } from "@/components/table/DecisionHost";
-import { PickProvider, usePick } from "@/components/table/pick-interaction";
-import { objectBounds, seatToAct, targetSides, type PracticeDecks } from "@/lib/sim/client";
+import { PickProvider } from "@/components/table/pick-interaction";
+import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { useResponseWindow } from "@/components/table/response-window-context";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
-import {
-  decisionFromChain,
-  decisionLayout,
-  pickFromHand,
-  promptOnTable,
-  targetPickSheet,
-} from "@/components/table/decision-layout";
-import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
+import { PracticeDecisionSection } from "./practice-decision";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle, type OnlineLifecycle } from "./match-lifecycle";
@@ -860,10 +844,10 @@ export function MatchTable({
                       {online?.slots?.decision !== undefined ? (
                         online.slots.decision
                       ) : (
-                        <DecisionSection
+                        <PracticeDecisionSection
                           seat={seat}
                           setupOpen={setupOpen}
-                          setupButton={modalDecision ? setupButton : null}
+                          setupButton={setupButton}
                         />
                       )}
                       {selectedPreview !== null && !finished ? (
@@ -1499,300 +1483,4 @@ function useMobileSheet(): boolean {
     return () => query.removeListener(update);
   }, []);
   return mobile;
-}
-
-/**
- * The pending decision, answered through the `DecisionHost` (#118). On a phone
- * a pending decision turns the section into a modal bottom sheet over the page,
- * whose bottom padding (`data-decision`) leaves room to scroll every card,
- * the source on the chain included, above it.
- */
-function DecisionSection({
-  seat,
-  setupOpen,
-  setupButton,
-}: {
-  seat: Seat;
-  setupOpen: boolean;
-  setupButton?: React.ReactNode;
-}) {
-  const { defs } = useMatchController();
-  const decision = usePendingDecision(seat);
-  const pending = decision !== null;
-  const mobile = useMobileSheet();
-  const view = useView(seat);
-  // #474: where the decision sits: over the battlefields (prompt), in a sheet
-  // from the top (deck peek) or out of the way of the table's targets.
-  const layout =
-    decision !== null && decision.seat === seat ? decisionLayout(view, decision) : null;
-  const bfRow = useAnchorRect(layout === null ? null : '[data-area="battlefields"]', decision?.id);
-  // #578: the optional effect of the resolving chain item sits beside that
-  // item on desktop (the large top card of the side column) and at the top of
-  // the field on phones, where the chain is a small floating card.
-  const atChain = layout === "prompt" && decisionFromChain(view, decision);
-  const field = useAnchorRect(
-    layout === "top" || atChain ? '[data-area="field"]' : null,
-    decision?.id,
-  );
-  const chainTop = useAnchorRect(atChain ? '[data-chain-top="true"]' : null, decision?.id);
-  const chainCard = chainTop !== null && chainTop.width > 0 ? chainTop : null;
-  // A prompt during a Showdown (combat damage, a reaction's choice) keeps the
-  // contested battlefield in sight: it sits over the other half of the row.
-  const contested = layout === "prompt" ? (view.showdown?.battlefield ?? null) : null;
-  const target = useAnchorRect(
-    contested === null ? null : `[data-battlefield-id="${contested}"]`,
-    decision?.id,
-  );
-  const side =
-    bfRow === null || target === null
-      ? undefined
-      : target.left + target.width / 2 >= bfRow.left + bfRow.width / 2
-        ? "left"
-        : "right";
-  // #579: a play's target is chosen on the table under the target toast: a
-  // single target opens no sheet over the hand, several start folded.
-  const pick = usePick();
-  const targetSheet =
-    decision !== null && pick !== null && pick.decisionId === decision.id
-      ? targetPickSheet({
-          targeting: pick.targeting,
-          onTable: pick.onTable,
-          bounds: objectBounds(decision),
-          selected: pick.selected.length,
-          onlyFriendly: targetSides(view, defs, decision)?.onlyFriendly === true,
-        })
-      : "open";
-  const sheetOpen =
-    mobile && decision !== null && decision.seat === seat && targetSheet !== "hidden";
-  // #534: on a phone, a prompt about units on the table (damage, distribution)
-  // sits beside their battlefield, not over it.
-  const tablePrompt = sheetOpen && layout === "prompt" && promptOnTable(decision);
-  // #684: a discard from the hand: on a landscape phone the bar sits at the top.
-  const fromHand = sheetOpen && layout === "objects" && pickFromHand(view, decision, seat);
-  // #537: on desktop, combat damage is assigned right beside the contested
-  // battlefield, on the side facing the rest of the row, with its units in sight.
-  const beside =
-    !mobile && layout === "prompt" && promptOnTable(decision) && target !== null ? side : undefined;
-  // The decision whose sheet the player folded or unfolded, against its default.
-  const [toggledId, setToggledId] = useState<string | null>(null);
-  const decisionId = decision?.id;
-  const toggled = decisionId !== undefined && toggledId === decisionId;
-  const collapsed = sheetOpen && (targetSheet === "collapsed") !== toggled;
-  const modal = sheetOpen && !collapsed;
-  // Choosing objects happens on the table itself: keep those targets clickable
-  // even though keyboard focus stays trapped inside the sheet.
-  const tableStaysLive = decision?.kind === "chooseObjects";
-  const headingId = useId();
-  const sectionRef = useRef<HTMLElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
-  const desktopPreviousFocus = useRef<HTMLElement | null>(null);
-  const desktopOpen = useRef(false);
-  const desktopFocusId = useRef<string | null>(null);
-  const setupOpenRef = useRef(setupOpen);
-  useEffect(() => {
-    setupOpenRef.current = setupOpen;
-  }, [setupOpen]);
-
-  // The modal sheet takes focus, keeps the rest of the table out of the tab
-  // order (`inert`) and, when it resolves, gives focus back to where it was.
-  useEffect(() => {
-    if (!modal || setupOpen) return;
-    const section = sectionRef.current;
-    const main = section?.closest<HTMLElement>('[data-testid="match-table"]') ?? null;
-    const active = document.activeElement;
-    previousFocus.current =
-      active instanceof HTMLElement &&
-      active !== document.body &&
-      active !== document.documentElement &&
-      !(section?.contains(active) ?? false)
-        ? active
-        : null;
-    const inerted: HTMLElement[] = [];
-    const marked: HTMLElement[] = [];
-    const onKey = (event: KeyboardEvent) => {
-      if (setupOpenRef.current) return;
-      if (event.key !== "Tab" || section === null) return;
-      const items = [...section.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (element) => element.tabIndex !== -1 && !element.closest("[inert]"),
-      );
-      if (items.length === 0) return;
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      const active = document.activeElement;
-      const index = items.indexOf(active as HTMLElement);
-      if (index === -1) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    let node: HTMLElement | null = section;
-    while (node !== null && node !== main) {
-      const parent = node.parentElement;
-      if (parent === null) break;
-      for (const child of Array.from(parent.children)) {
-        if (child === node || !(child instanceof HTMLElement)) continue;
-        if (tableStaysLive && child.getAttribute("data-area") === "field") continue;
-        // The Setup controls stay usable so the player can change seats/setup
-        // even while a modal decision is open; the focus trap still keeps
-        // keyboard focus inside the sheet.
-        if (child.getAttribute("data-testid") === "setup-section") continue;
-        child.setAttribute("data-decision-inert", "true");
-        marked.push(child);
-        if (child.hasAttribute("inert")) continue;
-        child.inert = true;
-        child.setAttribute("inert", "");
-        inerted.push(child);
-      }
-      node = parent;
-    }
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      for (const element of marked) element.removeAttribute("data-decision-inert");
-      for (const element of inerted) {
-        if (element.getAttribute("data-setup-inert") === null) {
-          element.inert = false;
-          element.removeAttribute("inert");
-        }
-      }
-      const target = previousFocus.current;
-      previousFocus.current = null;
-      if (setupOpenRef.current) return;
-      if (target !== null && target.isConnected && !target.hasAttribute("disabled")) {
-        target.focus({ preventScroll: true });
-      } else if (main !== null) {
-        main.focus({ preventScroll: true });
-      }
-    };
-  }, [modal, tableStaysLive, setupOpen]);
-
-  useEffect(() => {
-    if (!modal) return;
-    headingRef.current?.focus({ preventScroll: true });
-  }, [modal, decisionId]);
-
-  // #961: on desktop the decision takes focus when it opens (the heading, like
-  // the mobile sheet) and, once it resolves, returns focus to the primary
-  // action or the table instead of letting it fall back to the body.
-  const decidesHere = pending && decision !== null && decision.seat === seat;
-  useEffect(() => {
-    if (mobile) {
-      desktopOpen.current = false;
-      desktopFocusId.current = null;
-      desktopPreviousFocus.current = null;
-      return;
-    }
-    const section = sectionRef.current;
-    const main = section?.closest<HTMLElement>('[data-testid="match-table"]') ?? null;
-    if (!decidesHere) {
-      if (!desktopOpen.current) return;
-      desktopOpen.current = false;
-      desktopFocusId.current = null;
-      const active = document.activeElement;
-      const focusLost =
-        active === null ||
-        active === document.body ||
-        active === document.documentElement ||
-        !active.isConnected ||
-        (section !== null && section.contains(active));
-      const previous = desktopPreviousFocus.current;
-      desktopPreviousFocus.current = null;
-      if (!focusLost) return;
-      if (
-        previous !== null &&
-        previous.isConnected &&
-        !previous.hasAttribute("disabled") &&
-        previous.getAttribute("aria-disabled") !== "true"
-      ) {
-        previous.focus({ preventScroll: true });
-        return;
-      }
-      const primary = main?.querySelector<HTMLElement>(
-        '[data-testid="chain-action"]:not([disabled])',
-      );
-      if (primary !== null && primary !== undefined) {
-        primary.focus({ preventScroll: true });
-        return;
-      }
-      main?.focus({ preventScroll: true });
-      return;
-    }
-    if (!desktopOpen.current) {
-      desktopOpen.current = true;
-      const active = document.activeElement;
-      desktopPreviousFocus.current =
-        active instanceof HTMLElement &&
-        active !== document.body &&
-        active !== document.documentElement &&
-        !(section?.contains(active) ?? false)
-          ? active
-          : null;
-    }
-    if (desktopFocusId.current !== decisionId) {
-      desktopFocusId.current = decisionId ?? null;
-      headingRef.current?.focus({ preventScroll: true });
-    }
-  }, [mobile, decidesHere, decisionId]);
-
-  return (
-    <section
-      ref={sectionRef}
-      className={`${pending && (!mobile || sheetOpen) ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}${
-        collapsed ? ` ${styles.sheetCollapsed}` : ""
-      }`}
-      role={modal ? "dialog" : undefined}
-      aria-modal={modal ? true : undefined}
-      aria-labelledby={modal ? headingId : undefined}
-      aria-label={modal ? undefined : "Decision"}
-      data-testid="decision"
-      data-preview-avoid={pending ? true : undefined}
-      data-modal={modal ? "true" : undefined}
-      data-collapsed={collapsed ? "true" : undefined}
-      data-target-sheet={pending && targetSheet !== "open" ? targetSheet : undefined}
-      data-layout={layout ?? undefined}
-      data-anchored={bfRow !== null ? "true" : undefined}
-      data-side={side}
-      data-table-prompt={tablePrompt ? "true" : undefined}
-      data-from-hand={fromHand ? "true" : undefined}
-      data-beside={beside}
-      data-at-chain={atChain && bfRow !== null ? (chainCard !== null ? "card" : "top") : undefined}
-      style={
-        bfRow !== null
-          ? {
-              ...anchorVars("bf-row", bfRow),
-              ...(field !== null ? anchorVars("field", field) : {}),
-              ...(beside !== undefined && target !== null ? anchorVars("bf-target", target) : {}),
-              ...(chainCard !== null ? anchorVars("chain-card", chainCard) : {}),
-            }
-          : undefined
-      }
-    >
-      <div className={styles.sheetHead}>
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.panelTitle}>
-          Decision
-        </h2>
-        {sheetOpen ? (
-          <div className={styles.sheetControls}>
-            {setupButton}
-            <button
-              type="button"
-              className={styles.sheetToggle}
-              aria-expanded={!collapsed}
-              onClick={() => setToggledId(toggled ? null : (decisionId ?? null))}
-            >
-              {collapsed ? "Show decision" : "Minimize"}
-            </button>
-          </div>
-        ) : null}
-      </div>
-      {collapsed ? null : <DecisionHost seat={seat} defs={defs} />}
-    </section>
-  );
 }

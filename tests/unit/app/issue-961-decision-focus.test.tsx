@@ -57,9 +57,10 @@ describe("desktop decision focus (#961)", () => {
       expect(controller.dispatch(play!).ok).toBe(true);
     });
 
-    const sheet = container.querySelector<HTMLElement>('[data-testid="decision"]')!;
-    expect(sheet.getAttribute("role")).toBeNull();
-    expect(sheet.dataset.modal).toBeUndefined();
+    const sheet = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    expect(sheet.getAttribute("role")).toBe("dialog");
+    expect(sheet.getAttribute("aria-modal")).toBe("true");
+    expect(sheet.dataset.modal).toBe("true");
     expect(document.activeElement).toBe(sheet.querySelector("h2"));
 
     const yes = [...sheet.querySelectorAll<HTMLButtonElement>("button")].find(

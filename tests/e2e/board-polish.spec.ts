@@ -132,20 +132,18 @@ test("the combat damage decision and the turn log stay usable on screen", async 
   const panel = page.getByRole("form", { name: "Assign combat damage" });
   await expect(panel).toBeVisible();
   await expect(page.getByTestId("battlefield-status").first()).toBeVisible();
-  // #474: the combat decision sits next to the battlefields, centred on their row; on a portrait
-  // phone (#534) it sits under the row so the units taking damage stay in sight.
+  // #1163: the combat decision is a centred dialog on the table in every viewport.
   const decision = (await page.getByTestId("decision").boundingBox())!;
-  const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
   const viewport = page.viewportSize()!;
-  if (isMobile && viewport.height > 500) {
-    await expect(page.getByTestId("decision")).toHaveAttribute("data-table-prompt", "true");
-    const placed = (await page.getByTestId("decision").boundingBox())!;
-    expect(placed.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
-  } else {
-    expect(
-      Math.abs(decision.y + decision.height / 2 - (row.y + row.height / 2)),
-    ).toBeLessThanOrEqual(2);
-  }
+  await expect(page.getByTestId("decision")).toHaveAttribute("role", "dialog");
+  expect(
+    Math.abs(decision.x + decision.width / 2 - viewport.width / 2),
+    "centred x",
+  ).toBeLessThanOrEqual(1.5);
+  expect(
+    Math.abs(decision.y + decision.height / 2 - viewport.height / 2),
+    "centred y",
+  ).toBeLessThanOrEqual(1.5);
   expect(decision.y).toBeGreaterThanOrEqual(0);
   expect(decision.y + decision.height).toBeLessThanOrEqual(viewport.height);
   if (isMobile) expect(decision.width).toBeLessThanOrEqual(390);

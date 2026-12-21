@@ -35,9 +35,13 @@ test("Falling Star: first target on play, second after the first deal, same unit
 
   // Resolving deals 3 to the first target, then asks for the second.
   await expect(decision(page)).toContainText("Falling Star: choose 1 unit");
+  // #1163: Minimize exposes the table target while the centred decision is open.
+  await decision(page).getByRole("button", { name: "Minimize" }).click();
   await expect(page.locator(`[data-card-id="${targetId}"]`)).toHaveAttribute("data-damage", "3");
   await expect(page.locator(`[data-pick-id="${targetId}"]`)).toBeVisible();
   await page.locator(`[data-pick-id="${targetId}"]`).click();
+  await page.getByRole("button", { name: "Show decision" }).click();
+  await expect(decision(page)).toHaveAttribute("role", "dialog");
   await decision(page).getByRole("button", { name: "Confirm" }).click();
   await expect(decision(page)).toContainText("No decision pending.");
   // The same unit took both deals (3 + 3) and died in the Cleanup.

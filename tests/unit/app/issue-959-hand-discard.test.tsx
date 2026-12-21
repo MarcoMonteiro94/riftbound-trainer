@@ -51,7 +51,7 @@ describe("hand discard on a phone (#959)", () => {
     );
     await act(async () => {});
 
-    const sheet = container.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    const sheet = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
     expect(sheet.dataset.fromHand).toBe("true");
     expect(sheet.dataset.modal).toBe("true");
     expect(sheet.getAttribute("role")).toBe("dialog");

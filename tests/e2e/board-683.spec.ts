@@ -112,23 +112,30 @@ for (const viewport of VIEWPORTS) {
       expect(await onTop(page, confirm), `${label}: Confirm damage on top`).toBe(true);
     });
 
-    test("a top sheet keeps Minimize clear of the Menu, and the Menu opens after it", async ({
+    test("a centred decision keeps the Menu behind it and Minimize restores the Menu", async ({
       page,
     }) => {
       await page.goto("/practice?scenario=decision-look-top");
       const sheet = page.getByTestId("decision");
       await expect(sheet).toHaveAttribute("data-layout", "top");
+      await expect(sheet).toHaveAttribute("role", "dialog");
       await settle(sheet);
       const minimize = sheet.getByRole("button", { name: "Minimize" });
-      const menu = page.getByRole("button", { name: "Menu", exact: true });
-      expect(overlap(await box(minimize), await box(menu)), `${label}: Minimize under Menu`).toBe(
-        0,
-      );
+      const menu = page.getByTestId("match-menu-toggle");
+      // While the modal is open the header (and its Menu) is inert behind it.
+      await expect(page.getByTestId("match-header")).toHaveAttribute("inert", "");
+      const menuBox = await menu.boundingBox();
+      expect(menuBox, `${label}: Menu box`).not.toBeNull();
+      expect(overlap(await box(minimize), menuBox!), `${label}: Minimize under Menu`).toBe(0);
       expect(await onTop(page, minimize), `${label}: Minimize on top`).toBe(true);
       await minimize.click();
-      expect(await onTop(page, menu), `${label}: Menu on top`).toBe(true);
-      await menu.click();
-      await expect(menu).toHaveAttribute("aria-expanded", "true");
+      await expect(sheet).toHaveAttribute("data-collapsed", "true");
+      await expect(page.getByTestId("match-header")).not.toHaveAttribute("inert", "");
+      const visibleMenu = page.getByRole("button", { name: "Menu", exact: true });
+      await expect(visibleMenu).toBeVisible();
+      expect(await onTop(page, visibleMenu), `${label}: Menu on top`).toBe(true);
+      await visibleMenu.click();
+      await expect(visibleMenu).toHaveAttribute("aria-expanded", "true");
     });
 
     test("exhausted runes pile under a counter, the ready rune whole", async ({ page }) => {

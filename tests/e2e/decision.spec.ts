@@ -146,13 +146,12 @@ test("phone: the decision is a compact card over the battlefields with source co
   await page.goto("/practice?scenario=decision-choose-option");
   const sheet = decision(page);
   await expect(sheet).toBeInViewport();
-  // #474: a prompt sits next to the battlefields, centred on their row.
+  await expect(sheet).toHaveAttribute("role", "dialog");
   await expect(sheet).toHaveAttribute("data-layout", "prompt");
-  await expect(sheet).toHaveAttribute("data-anchored", "true");
   const viewport = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
-  const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
-  expect(Math.abs(box.y + box.height / 2 - (row.y + row.height / 2))).toBeLessThanOrEqual(2);
+  expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
   expect(box.height).toBeLessThanOrEqual(viewport.height * 0.6);
@@ -162,7 +161,7 @@ test("phone: the decision is a compact card over the battlefields with source co
   );
   await expect(sheet.getByRole("button", { name: "Runes" })).toBeInViewport();
   // The Chain stays a chip in its bar instead of floating over the battlefield.
-  const chainBar = chain(page);
+  const chainBar = page.getByRole("region", { name: "Chain", exact: true, includeHidden: true });
   await expect(chainBar.getByTestId("chain-chip")).toContainText("Top: Party Favors");
   await expect(chainBar.getByRole("list", { name: "Chain items" })).toBeHidden();
   // #535: while the sheet holds the table the first-match tip waits unseen.
@@ -272,9 +271,7 @@ test("choosePlayer: source card and You/Opponent labels, not p1 and p2", async (
 test("chooseLocation: lists the destination names and sends decide", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-location");
   await expect(decision(page)).toContainText("Choose a location.");
-  // The sheet moves once it is anchored to the battlefield row; tap it where it settles.
-  await expect(decision(page)).toHaveAttribute("data-anchored", "true");
-  // The open sheet heads with Setup and Minimize; the destinations follow.
+  // The open dialog heads with Setup and Minimize; the destinations follow.
   const buttons = decision(page)
     .getByRole("button")
     .filter({ hasNotText: /^(Setup|Minimize)$/ });

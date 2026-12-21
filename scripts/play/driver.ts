@@ -164,9 +164,10 @@ export function escapeRe(text: string): string {
 
 /** As cartas de uma região da mesa ("Your Base"), com o texto de acessibilidade. */
 export async function regionCards(page: Page, region: string | RegExp): Promise<string[]> {
+  // A modal decision hides the board from the a11y tree; read its labels anyway.
   return page
-    .getByRole("region", { name: region })
-    .getByRole("img")
+    .getByRole("region", { name: region, includeHidden: true })
+    .getByRole("img", { includeHidden: true })
     .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? "").filter(Boolean));
 }
 
@@ -277,6 +278,7 @@ export async function passChain(page: Page): Promise<void> {
   const decisionOpen = async (): Promise<boolean> => {
     const count = await decision.count().catch(() => 0);
     if (count === 0) return false;
+    if (!(await decision.isVisible().catch(() => false))) return false;
     const text = (await decision.textContent({ timeout: 500 }).catch(() => "")) ?? "";
     return text.trim().length > 0 && !text.includes("No decision pending.");
   };

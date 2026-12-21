@@ -25,7 +25,6 @@ const VIEWPORTS = [
 const TABLE = '[data-testid="match-table"]';
 const decision = (page: Page) => page.getByTestId("decision");
 const tip = (page: Page) => page.getByTestId("onboarding-tip");
-const shownTip = (page: Page) => page.locator('[data-testid="coach-mark"] [data-shown="true"]');
 
 type Placement = {
   inView: boolean;
@@ -80,11 +79,12 @@ for (const viewport of VIEWPORTS) {
         const label = `${viewport.width}x${viewport.height}${withTip ? " tip" : " no tip"}${mode ? " bot" : ""}`;
         await open(page, `/practice?scenario=decision-choose-objects${mode}`);
         if (withTip) {
-          // The first-match tip shows on desktop as a card in free space or, when no
-          // free space clears the board zones (#577), as its chip; phones mute it
-          // after turn 1 and landscape has no room for it.
-          if (viewport.width >= 900 && viewport.height > 500)
-            await expect(shownTip(page), label).toBeVisible();
+          // #1163: the centred decision modal holds the table, so the first-match
+          // tip waits unseen behind it until the player minimizes/answers.
+          await expect(page.getByTestId("coach-mark"), label).toHaveAttribute(
+            "data-state",
+            "hidden",
+          );
         } else {
           while ((await tip(page).count()) > 0 && (await tip(page).isVisible())) {
             await tip(page).getByRole("button", { name: "Dismiss tip" }).click();

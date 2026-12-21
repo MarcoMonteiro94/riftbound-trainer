@@ -195,7 +195,7 @@ for (const viewport of VIEWPORTS) {
       const covered = await page.getByTestId("score-track-you").evaluate((track) => {
         if (document.querySelector('[data-testid="mulligan"]')) return [];
         const floating = document.querySelectorAll<HTMLElement>(
-          'section[aria-label="Chain"], [data-testid="battlefield-prompt"], [data-testid="chain-action"], [data-testid="decision"], [data-testid="coach-mark"] button, [role="dialog"]',
+          'section[aria-label="Chain"], [data-testid="battlefield-prompt"], [data-testid="chain-action"], [data-testid="decision"]:not([data-modal="true"]), [data-testid="coach-mark"] button, [role="dialog"]:not([data-testid="decision"])',
         );
         return [...track.querySelectorAll("li")].flatMap((node, index) => {
           const n = node.getBoundingClientRect();

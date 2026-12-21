@@ -100,21 +100,20 @@ test("#642/#981: a mouse hover previews the battlefield art, and a click opens i
   await expect(art).toBeFocused();
 });
 
-test("#642: at 1280x720 the rail's decision shows its whole list and its Confirm", async ({
+test("#1163: at 1280x720 the centred decision keeps its Confirm on screen", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "short desktop rail");
+  test.skip(testInfo.project.name !== "desktop", "short desktop");
   await page.setViewportSize({ width: 1280, height: 720 });
   for (const scenario of ["annie-ready-runes", "decision-fallback"]) {
     await page.goto(`/practice?scenario=${scenario}`);
     const decision = page.getByTestId("decision");
     await expect(decision).toBeVisible();
+    await expect(decision).toHaveAttribute("role", "dialog");
     await page.waitForTimeout(300);
-    const list = await decision
-      .locator("ul")
-      .first()
-      .evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
-    expect(list.scroll, `${scenario}: the list scrolls`).toBeLessThanOrEqual(list.client + 1);
+    const box = (await decision.boundingBox())!;
+    expect(box.x + box.width / 2, `${scenario}: centred x`).toBeCloseTo(640, 0);
+    expect(box.y + box.height / 2, `${scenario}: centred y`).toBeCloseTo(360, 0);
     const confirm = (await decision.getByRole("button", { name: "Confirm" }).boundingBox())!;
     expect(confirm.y + confirm.height, `${scenario}: Confirm below the fold`).toBeLessThanOrEqual(
       720,

@@ -522,20 +522,16 @@ test("board: assign damage 12 (combate real) fica contido, inerte, e Confirm apl
   for (const viewport of viewportsFor(testInfo)) {
     for (const theme of OVERLAY_THEMES) {
       await resizeAndTheme(page, viewport, theme);
-      const modal = viewport.width < 900;
-      if (modal) {
-        await expect(page.getByTestId("decision")).toHaveAttribute("data-modal", "true");
-      }
+      await expect(page.getByTestId("decision")).toHaveAttribute("data-modal", "true");
       await assertOverlay(page, {
         name: `Assign damage ${viewport.name} ${theme}`,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Auto-assign", "Confirm damage"],
-        modal,
-        requireDialogRole: modal,
-        requireInert: modal,
-        allowBackground: modal ? undefined : undefined,
+        modal: true,
+        requireDialogRole: true,
+        requireInert: true,
       });
     }
   }
@@ -566,16 +562,16 @@ test("board: orderItems com 5 itens reais mantém topo/rodapé visíveis, rola i
   for (const viewport of viewportsFor(testInfo)) {
     for (const theme of OVERLAY_THEMES) {
       await resizeAndTheme(page, viewport, theme);
-      const modal = viewport.width < 900;
+      await expect(page.getByTestId("decision")).toHaveAttribute("data-modal", "true");
       const audit = await assertOverlay(page, {
         name: `Order items ${viewport.name} ${theme}`,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Confirm order"],
-        modal,
-        requireDialogRole: modal,
-        requireInert: modal,
+        modal: true,
+        requireDialogRole: true,
+        requireInert: true,
         skipTargets: true,
       });
       // Botões rotativos (↑/↓) e controle do topo continuam dentro do sheet/viewport.
@@ -677,8 +673,7 @@ test("board: painéis de decisão distribute e chooseObjects cabem no modal (sce
         await page.goto(`/practice?scenario=${scenario}`);
         const decision = page.getByTestId("decision");
         await expect(decision).toBeVisible();
-        const modal = viewport.width < 900;
-        if (modal) await expect(decision).toHaveAttribute("data-modal", "true");
+        await expect(decision).toHaveAttribute("data-modal", "true");
         const allowBackground =
           scenario === "decision-choose-objects" ? ['[data-area="field"]'] : undefined;
         await assertOverlay(page, {
@@ -687,10 +682,10 @@ test("board: painéis de decisão distribute e chooseObjects cabem no modal (sce
           panel: '[data-testid="decision"]',
           dialog: '[data-testid="decision"]',
           actions: ["Confirm"],
-          modal,
-          requireDialogRole: modal,
-          requireInert: modal,
-          allowBackground: modal ? allowBackground : undefined,
+          modal: true,
+          requireDialogRole: true,
+          requireInert: true,
+          allowBackground,
         });
       }
     }

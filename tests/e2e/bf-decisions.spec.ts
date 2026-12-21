@@ -124,26 +124,32 @@ test.describe("decisions beside the battlefield or the chain (#537)", () => {
     }
   });
 
-  test("desktop combat damage is assigned beside the contested battlefield", async ({ page }) => {
+  test("combat damage is assigned in a centred decision in every viewport", async ({ page }) => {
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.width}x${viewport.height}`;
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=assign-damage");
       const sheet = page.getByTestId("decision");
-      await expect(sheet).toHaveAttribute("data-anchored", "true");
+      await expect(sheet).toHaveAttribute("role", "dialog");
+      await expect(sheet).toHaveAttribute("aria-modal", "true");
+      await expect(sheet).toHaveAttribute("data-layout", "prompt");
       await expectInViewport(page, sheet.getByRole("button", { name: /Confirm/ }), label);
       await expectNoPageScroll(page, label);
-      if (isPhone(viewport)) continue;
-      await expect(sheet).toHaveAttribute("data-beside", /left|right/);
-      const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
       const box = (await sheet.boundingBox())!;
-      const overlap = Math.max(
-        0,
-        Math.min(box.x + box.width, target.x + target.width) - Math.max(box.x, target.x),
-      );
-      expect(overlap, `${label}: covers the contested battlefield`).toBe(0);
-      const offset = box.y + box.height / 2 - (target.y + target.height / 2);
-      expect(Math.abs(offset), `${label}: centred on it`).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(box.x + box.width / 2 - viewport.width / 2),
+        `${label}: centred x`,
+      ).toBeLessThanOrEqual(1.5);
+      expect(
+        Math.abs(box.y + box.height / 2 - viewport.height / 2),
+        `${label}: centred y`,
+      ).toBeLessThanOrEqual(1.5);
+      // Minimize gives the board back when the panel sits over the units.
+      await sheet.getByRole("button", { name: "Minimize" }).click();
+      await expect(page.getByTestId("decision")).toHaveAttribute("data-collapsed", "true");
+      await expect(page.locator('[data-testid="match-table"]')).not.toHaveAttribute("inert", "");
+      await page.getByRole("button", { name: "Show decision" }).click();
+      await expect(page.getByTestId("decision")).toHaveAttribute("role", "dialog");
     }
   });
 });
