@@ -99,10 +99,23 @@ export function askingChainItem(
 ): GameState["chain"]["items"][number] | undefined {
   const named = decision?.params.chainItem;
   const items = view.chain.items;
-  return (
-    (typeof named === "string" ? items.find((item) => item.id === named) : undefined) ??
-    items.at(-1)
-  );
+  const byName = typeof named === "string" ? items.find((item) => item.id === named) : undefined;
+  return byName ?? askingItem(view) ?? items.at(-1);
+}
+
+/**
+ * #1138: the Chain item asking now. The resolving item asks during its resolution;
+ * while nothing resolves, the oldest pending item is being finalized (337.1.b), so
+ * two triggers ordered together (`orderItems`) name the one being finalized, not
+ * the newest item placed on top of the Chain.
+ */
+function askingItem(
+  view: Pick<GameState, "chain">,
+): GameState["chain"]["items"][number] | undefined {
+  const items = view.chain.items;
+  const resolving = items.find((item) => item.id === view.chain.resolvingItem);
+  if (resolving !== undefined) return resolving;
+  return items.find((item) => item.status === "pending");
 }
 
 /** The card that asks a "you may" and its printed text, for the question to name it (#616). */
@@ -554,8 +567,8 @@ export function peekPrompt(
 /**
  * #639: the card a `chooseObjects` comes from, by name: the card being played
  * (`params.source`, for the decider only, as it is not on the Chain yet), the
- * resolving Chain item, or the pending item on top of the Chain (a triggered
- * ability choosing its targets). Null when none is known.
+ * resolving Chain item, or the oldest pending item being finalized (a triggered
+ * ability choosing its targets, #1138). Null when none is known.
  */
 export function objectsSource(
   view: Pick<GameState, "cards" | "chain">,
@@ -567,21 +580,16 @@ export function objectsSource(
     return card ? (defs[card.defId]?.name ?? null) : null;
   };
   if (typeof decision.params.source === "string") return nameOf(decision.params.source);
-  const resolving = view.chain.items.find((item) => item.id === view.chain.resolvingItem);
-  if (resolving !== undefined) return nameOf(resolving.sourceId);
-  const top = view.chain.items.at(-1);
-  return top !== undefined && top.status === "pending" ? nameOf(top.sourceId) : null;
+  const asking = askingItem(view);
+  return asking === undefined ? null : nameOf(asking.sourceId);
 }
 
-/** #762: the ability of the Chain item that asks `decision` (the resolving item, else the pending top). */
+/** #762: the ability of the Chain item that asks `decision` (the resolving item, else the oldest pending). */
 function askingAbilityId(
   view: Pick<GameState, "chain">,
   decision: PendingDecision,
 ): string | undefined {
-  const item = view.chain.items.find((candidate) => candidate.id === view.chain.resolvingItem);
-  const top = view.chain.items.at(-1);
-  const asking = item ?? (top !== undefined && top.status === "pending" ? top : undefined);
-  return decision.params.source === undefined ? asking?.abilityId : undefined;
+  return decision.params.source === undefined ? askingItem(view)?.abilityId : undefined;
 }
 
 /** #762: the choice is the Equipment a Weaponmaster trigger attaches. */
