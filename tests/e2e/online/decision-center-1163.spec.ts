@@ -394,6 +394,9 @@ test("online decision stays centred, targets stay clickable and the top strip is
     await expect(pageA.getByTestId("decision")).toContainText(
       "Annie - Dark Child: ready up to 2 runes",
     );
+    await pageA.getByTestId("decision").evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
 
     for (const viewport of VIEWPORTS) {
       await pageA.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -516,6 +519,9 @@ test("online decision stays centred, targets stay clickable and the top strip is
     await reopen.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("objects-counter")).toHaveText("1 of up to 2 chosen");
+    await dialog.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
     const reopened = await readDecision(pageA);
     expect(
       Math.abs(reopened.dialog.x + reopened.dialog.width / 2 - 720),
