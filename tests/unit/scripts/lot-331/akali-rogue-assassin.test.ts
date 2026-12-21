@@ -88,6 +88,7 @@ describe("Akali - Rogue Assassin", () => {
     resolveAll(game);
     expect(field(game, 0).units).toContain(ally);
     expect(game.state.cards[legend]!.exhausted).toBe(true);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
   });
 
   it("only moves a friendly unit in the showdown, never the enemy unit", () => {

@@ -57,6 +57,17 @@ const testSplit: StepHandler<TestSplitStep> = {
   },
 };
 
+/** A resolution step that binds the first enemy unit in p2's base (`bind`). */
+interface TestBindStep {
+  readonly kind: "testBind";
+}
+const testBind: StepHandler<TestBindStep> = {
+  run: (draft) => {
+    const enemy = draft.players.p2.base[0];
+    return enemy === undefined ? { did: false, value: [] } : { did: true, value: [enemy] };
+  },
+};
+
 const DEFS: CardDefinitionMap = {
   ...BASE_DEFS,
   /** "Exhaust an enemy unit." (costs 1) */
@@ -137,6 +148,22 @@ const DEFS: CardDefinitionMap = {
       },
     ),
   ),
+  /** "Bind an enemy unit; if there is one, exhaust an enemy unit." */
+  conditionalChoose: spellDef(
+    "conditionalChoose",
+    seq({ kind: "testBind", bind: "seen" } as unknown as Step, {
+      kind: "if",
+      condition: {
+        kind: "count",
+        filter: { type: "unit", in: { bound: "seen" } },
+        compare: { op: "gte", value: 1 },
+      },
+      then: seq(
+        { kind: "choose", filter: ENEMY_UNIT, count: { exact: 1 }, bind: "t" },
+        { kind: "exhaust", target: { bound: "t" } },
+      ),
+    }),
+  ),
   /** A unit with "[E]: exhaust an enemy unit." */
   actSource: {
     ...BASE_DEFS.unit!,
@@ -187,7 +214,9 @@ const DEFS: CardDefinitionMap = {
   },
 };
 
-const RULES = engineRules({ stepHandlers: { testSplit: testSplit as StepHandler } });
+const RULES = engineRules({
+  stepHandlers: { testSplit: testSplit as StepHandler, testBind: testBind as StepHandler },
+});
 
 type Zone = "hand" | "base";
 
@@ -445,6 +474,53 @@ describe("a target that changed zones before the resolution (124, 359.3.e.4, 359
     const shielded = produce(played, (draft) => untargetable(draft, enemy, enemy));
     const resolved = resolveAll(shielded);
     expect(resolved.cards[enemy]!.exhausted).toBe(false);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  Conditional choices inside an if (resolution-dependent)         */
+/* ---------------------------------------------------------------- */
+
+describe("a choose inside an if whose condition reads a resolution binding (#1176)", () => {
+  it("is not asked while playing and is asked only when resolving, with no targeted event", () => {
+    const { state, ids } = setup([
+      { defId: "conditionalChoose", seat: "p1", zone: "hand" },
+      { defId: "unit", seat: "p2", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    const [spell, a, b] = ids as [CardInstanceId, CardInstanceId, CardInstanceId];
+    const played = play(state, spell);
+    expect(played.state.pendingDecision).toBeNull();
+    expect(targetedEvents(played.events)).toEqual([]);
+    expect(played.state.chain.items[0]!.frame?.targets ?? {}).toEqual({});
+    const resolving = resolveAll(played.state);
+    const decision = resolving.pendingDecision;
+    expect(decision).toMatchObject({ kind: "chooseObjects" });
+    expect([...decision!.options].sort()).toEqual([a, b].sort());
+    expect(decision!.params).toMatchObject({ min: 1, max: 1 });
+    expect(resolving.cards[a]!.exhausted).toBe(false);
+    const resolved = decide(resolving, [b]).state;
+    expect(resolved.pendingDecision).toBeNull();
+    expect(resolved.cards[a]!.exhausted).toBe(false);
+    expect(resolved.cards[b]!.exhausted).toBe(true);
+    expect(resolved.players.p1.trash).toHaveLength(1);
+  });
+
+  it("asks nothing when the branch is not taken", () => {
+    const { state, ids } = setup([
+      { defId: "conditionalChoose", seat: "p1", zone: "hand" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    const [spell] = ids as [CardInstanceId];
+    const noEnemy = produce(state, (draft) => {
+      for (const id of draft.players.p2.base) delete draft.cards[id];
+      draft.players.p2.base = [];
+    });
+    const played = play(noEnemy, spell);
+    expect(played.state.pendingDecision).toBeNull();
+    const resolved = resolveAll(played.state);
+    expect(resolved.pendingDecision).toBeNull();
+    expect(resolved.players.p1.trash).toHaveLength(1);
   });
 });
 
