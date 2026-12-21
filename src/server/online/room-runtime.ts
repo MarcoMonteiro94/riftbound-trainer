@@ -51,6 +51,7 @@ import {
   defaultSchedule,
   reconstructDefs,
   resolvedFromMatch,
+  resolvedFromSnapshot,
   sameTokenHash,
 } from "./room-support";
 import type {
@@ -653,8 +654,18 @@ export class RoomRuntime {
       }
     }
 
+    if (record.currentMatchId === null) {
+      const catalog = getCardCatalog();
+      for (const seat of SEATS) {
+        const snapshot = record.seatDecks?.[seat];
+        if (snapshot === undefined || resolvedDecks[seat] !== undefined) continue;
+        resolvedDecks[seat] = resolvedFromSnapshot(seat, snapshot, catalog);
+      }
+    }
+
     const room: ActiveRoom = {
       record,
+      rehydrated: true,
       seats: {
         ...(record.seats.p1 === undefined ? {} : { p1: record.seats.p1 }),
         ...(record.seats.p2 === undefined ? {} : { p2: record.seats.p2 }),

@@ -35,6 +35,7 @@ import {
   deckChoiceOf,
   deckOptionKey,
   defaultDeckOptionKey,
+  syncSelectedDeckKey,
   type OnlineDeckError,
   type OnlineDeckOption,
 } from "../online-lobby";
@@ -98,12 +99,15 @@ export function OnlineRoom({
       switch (message.type) {
         case "welcome": {
           if (message.seat !== undefined) {
-            seatRef.current = message.seat;
-            setSeat(message.seat);
-            setSelectedDeck((current) => current ?? defaultDeckOptionKey(message.seat!));
+            const activeSeat = message.seat;
+            seatRef.current = activeSeat;
+            setSeat(activeSeat);
+            setSelectedDeck((current) =>
+              syncSelectedDeckKey(current, decks, activeSeat, message.room),
+            );
             if (message.token !== undefined) {
               tokenRef.current = message.token;
-              writeOnlineSession(code, message.token, message.seat);
+              writeOnlineSession(code, message.token, activeSeat);
             }
           }
           setRoom(message.room);
@@ -127,6 +131,12 @@ export function OnlineRoom({
             return;
           }
           setRoom(message.room);
+          if (seatRef.current !== null) {
+            const activeSeat = seatRef.current;
+            setSelectedDeck((current) =>
+              syncSelectedDeckKey(current, decks, activeSeat, message.room),
+            );
+          }
           setDeckError(null);
           return;
         }
@@ -207,7 +217,7 @@ export function OnlineRoom({
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode, router, online, serverAuthToken]);
+  }, [code, validCode, router, online, serverAuthToken, decks]);
 
   const sendReady = (ready: boolean) => {
     if (ready && deckError !== null) return;

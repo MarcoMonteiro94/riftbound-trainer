@@ -118,6 +118,8 @@ export const onlineRooms = pgTable(
     code: text("code").notNull().unique(),
     hostSeat: text("host_seat").notNull(),
     seats: jsonb("seats").$type<RoomRecord["seats"]>().notNull(),
+    /** Decks escolhidos no lobby por assento (#1119); nullable em salas antigas. */
+    seatDecks: jsonb("seat_decks").$type<RoomRecord["seatDecks"]>(),
     practice: boolean("practice").notNull().default(false),
     mode: text("mode").notNull().default("casual"),
     currentMatchId: uuid("current_match_id"),

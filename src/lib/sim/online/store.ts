@@ -9,6 +9,7 @@
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
+import type { SeatCosmetics } from "@/lib/cosmetics";
 import type { DeckMeta } from "./decks";
 import {
   validateMatchHistoryInput,
@@ -41,6 +42,14 @@ export const DEFAULT_ABANDONED_ROOM_TTL_MS = 30_000;
 /** How often the manager sweeps expired rooms (short TTLs need a tighter loop). */
 export const DEFAULT_SWEEP_INTERVAL_MS = 10_000;
 
+/** Snapshot do deck escolhido no lobby por assento; sobrevive à reidratação da sala. */
+export interface RoomDeckSnapshot {
+  readonly list: DeckList;
+  readonly meta: DeckMeta;
+  readonly cosmetics: SeatCosmetics;
+  readonly cardArts: CardArtMap;
+}
+
 export interface RoomRecord {
   readonly id: string;
   readonly code: string;
@@ -52,6 +61,8 @@ export interface RoomRecord {
   readonly practice: boolean;
   /** Matchmaking mode of the room (default casual; private rooms are casual). */
   readonly mode: MatchMode;
+  /** Decks escolhidos no lobby por assento (#1119); ausente em salas antigas. */
+  readonly seatDecks?: Partial<Record<Seat, RoomDeckSnapshot>>;
   readonly currentMatchId: string | null;
   readonly rematchVotes: readonly Seat[];
   readonly createdAt: number;

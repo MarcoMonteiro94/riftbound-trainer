@@ -7,7 +7,7 @@
 import type { PlayDeckView } from "@/app/play/play-decks";
 import type { Seat } from "@/lib/sim/engine";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
-import type { DeckChoice } from "@/lib/sim/online";
+import type { DeckChoice, PublicDeckSummary, RoomView } from "@/lib/sim/online";
 
 /** One deck the online screens can submit as `DeckChoice` (starters and saved decks). */
 export interface OnlineDeckOption {
@@ -72,6 +72,48 @@ export function deckChoiceOf(option: OnlineDeckOption, cosmetics?: SeatCosmetics
 
 export function defaultDeckOptionKey(seat: Seat): string {
   return seat === "p1" ? "starter:annie" : "starter:garen";
+}
+
+/** Finds the picker key whose public summary matches the deck the server holds. */
+export function deckKeyForSummary(
+  decks: readonly OnlineDeckOption[],
+  summary: Pick<PublicDeckSummary, "name" | "legend">,
+): string | undefined {
+  const exact = decks.filter(
+    (option) => option.name === summary.name && option.legend === summary.legend,
+  );
+  const starter = exact.find((option) => option.kind === "starter");
+  if (starter !== undefined) return deckOptionKey(starter);
+  if (exact[0] !== undefined) return deckOptionKey(exact[0]);
+  const byName = decks.find((option) => option.name === summary.name);
+  if (byName !== undefined) return deckOptionKey(byName);
+  const byLegend = decks.find((option) => option.legend === summary.legend);
+  return byLegend === undefined ? undefined : deckOptionKey(byLegend);
+}
+
+/**
+ * Keeps the lobby deck key in sync with the server's seat deck (#1119): a
+ * reload starts with no local key, so it must show the deck stored in the room
+ * instead of the seat's default starter.
+ */
+export function syncSelectedDeckKey(
+  current: string | null,
+  decks: readonly OnlineDeckOption[],
+  seat: Seat,
+  room: RoomView,
+): string {
+  const summary = room.seats[seat]?.deck;
+  if (summary === undefined) return current ?? defaultDeckOptionKey(seat);
+  const currentOption = decks.find((option) => deckOptionKey(option) === current);
+  if (
+    current !== null &&
+    currentOption !== undefined &&
+    currentOption.name === summary.name &&
+    currentOption.legend === summary.legend
+  ) {
+    return current;
+  }
+  return deckKeyForSummary(decks, summary) ?? current ?? defaultDeckOptionKey(seat);
 }
 
 /** The hub's default deck: Annie when present, otherwise the first legal option. */

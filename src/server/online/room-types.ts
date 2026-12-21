@@ -85,6 +85,8 @@ export interface ActiveRoom {
   rematch: RematchView;
   /** Whether the finished match's `match_history` row is committed (#1117). */
   historyAvailable?: boolean;
+  /** true quando a sala veio do store (reidratada), não criada neste processo. */
+  rehydrated?: boolean;
 }
 
 export interface ClientBinding {

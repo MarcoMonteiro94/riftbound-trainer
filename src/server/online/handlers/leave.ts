@@ -30,7 +30,13 @@ async function freeLobbyGuest(
 ): Promise<void> {
   const nextSeats = { ...room.record.seats };
   delete nextSeats[seat];
-  const nextRecord = { ...room.record, seats: nextSeats };
+  const nextSeatDecks = { ...room.record.seatDecks };
+  delete nextSeatDecks[seat];
+  const nextRecord: typeof room.record = {
+    ...room.record,
+    seats: nextSeats,
+    seatDecks: Object.keys(nextSeatDecks).length === 0 ? undefined : nextSeatDecks,
+  };
   try {
     await rt.store.updateRoom(nextRecord);
   } catch (error) {
