@@ -21,6 +21,22 @@ export function formatClock(deadline: number | undefined, now: number): string |
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+function useClockNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function clockTexts(clocks: MatchClocks, now: number): Record<Seat, string | undefined> {
+  const clockFor = (who: Seat) =>
+    formatClock(clocks.actionDeadlineAt[who], now) ??
+    formatClock(clocks.disconnectDeadlineAt[who], now);
+  return { p1: clockFor("p1"), p2: clockFor("p2") };
+}
+
 export interface OnlineSeatPlatesInput {
   readonly seat: Seat;
   readonly opponentSeat: Seat;
@@ -34,19 +50,25 @@ export function useOnlineSeatPlates({
   opponentName,
   clocks,
 }: OnlineSeatPlatesInput): SeatPlates {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, []);
-  const clockFor = (who: Seat) =>
-    formatClock(clocks.actionDeadlineAt[who], now) ??
-    formatClock(clocks.disconnectDeadlineAt[who], now);
+  const clocksBySeat = clockTexts(clocks, useClockNow());
+  const youClock = clocksBySeat[seat];
+  const opponentClock = clocksBySeat[opponentSeat];
   return {
-    [seat]: { name: "You", ...(clockFor(seat) === undefined ? {} : { clock: clockFor(seat) }) },
+    [seat]: { name: "You", ...(youClock === undefined ? {} : { clock: youClock }) },
     [opponentSeat]: {
       name: opponentName,
-      ...(clockFor(opponentSeat) === undefined ? {} : { clock: clockFor(opponentSeat) }),
+      ...(opponentClock === undefined ? {} : { clock: opponentClock }),
     },
   };
+}
+
+/** Neutral seat plates (name + clock) for the read-only spectator board. */
+export function useSpectatorSeatPlates(clocks: MatchClocks): SeatPlates {
+  const clocksBySeat = clockTexts(clocks, useClockNow());
+  const plate = (seat: Seat) => {
+    const name = seat === "p1" ? "Player 1" : "Player 2";
+    const clock = clocksBySeat[seat];
+    return { name, ...(clock === undefined ? {} : { clock }) };
+  };
+  return { p1: plate("p1"), p2: plate("p2") };
 }

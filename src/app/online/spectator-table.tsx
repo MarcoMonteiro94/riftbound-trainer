@@ -19,7 +19,9 @@ import {
   type SpectatorSnapshot,
 } from "@/lib/sim/client/react/online-spectate";
 import { Table } from "@/components/table/Table";
+import { PlayerNamesProvider } from "@/components/table/player-names";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
+import { useSpectatorSeatPlates } from "./slots/online-plates";
 import { TurnLog } from "@/app/practice/turn-log";
 import { endReason } from "@/app/practice/match-lifecycle";
 import {
@@ -273,7 +275,8 @@ function SpectatorBoard({
   readonly connection: ConnectionStatus;
   readonly snapshot: SpectatorSnapshot;
 }) {
-  const { view, defs, log, presence, cosmetics, altArt } = snapshot;
+  const { view, defs, log, clocks, presence, cosmetics, altArt } = snapshot;
+  const plates = useSpectatorSeatPlates(clocks);
   const observeField = useBoardCanvas();
   const [logOpen, setLogOpen] = useState(false);
   const table = buildTableView(view, defs, "p1", undefined, {
@@ -321,13 +324,15 @@ function SpectatorBoard({
           data-testid="spectator-table"
         >
           <div className={watchStyles.boardWrap}>
-            <Table
-              table={table}
-              spectator
-              activeSeat={spotlight === null ? undefined : spotlight.actor}
-              taskYou={spotlight?.taskYou}
-              taskOpponent={spotlight?.taskOpponent}
-            />
+            <PlayerNamesProvider plates={plates}>
+              <Table
+                table={table}
+                spectator
+                activeSeat={spotlight === null ? undefined : spotlight.actor}
+                taskYou={spotlight?.taskYou}
+                taskOpponent={spotlight?.taskOpponent}
+              />
+            </PlayerNamesProvider>
           </div>
           <WatchResult view={view} log={log} victoryScore={table.victoryScore} />
         </div>

@@ -273,6 +273,7 @@ async function resumeSeat(
   });
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);
+  rt.broadcastClocks(room);
 }
 
 async function persistSeatDecks(

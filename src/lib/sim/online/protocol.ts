@@ -306,6 +306,12 @@ export type ServerMessage =
       readonly presence: PresenceView;
     }
   | {
+      /** Updated action/disconnect deadlines after a presence change (#1125). */
+      readonly type: "clocks";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly clocks: MatchClocks;
+    }
+  | {
       readonly type: "queue";
       readonly v: typeof PROTOCOL_VERSION;
       readonly state: "waiting" | "matched" | "cancelled";
@@ -733,6 +739,12 @@ export const presenceMessageSchema = z.strictObject({
   presence: presenceViewSchema,
 });
 
+export const clocksMessageSchema = z.strictObject({
+  type: z.literal("clocks"),
+  v: z.literal(PROTOCOL_VERSION),
+  clocks: matchClocksSchema,
+});
+
 export const serverQueueMessageSchema = z.strictObject({
   type: z.literal("queue"),
   v: z.literal(PROTOCOL_VERSION),
@@ -778,6 +790,7 @@ export const serverMessageSchema = withMessageLimit(
     rejectedMessageSchema,
     serverRematchMessageSchema,
     presenceMessageSchema,
+    clocksMessageSchema,
     serverQueueMessageSchema,
     pongMessageSchema,
     errorMessageSchema,

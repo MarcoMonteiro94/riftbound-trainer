@@ -186,6 +186,7 @@ export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchPro
             case "state":
             case "stateSync":
             case "presence":
+            case "clocks":
             case "rematch": {
               controllerRef.current?.applyServerMessage(message);
               return;

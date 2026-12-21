@@ -35,6 +35,7 @@ export interface RoomExtension {
   onConnectionClosed?(connection: RoomConnection): void;
   onRoomBroadcast?(room: ActiveRoom): void;
   onPresenceBroadcast?(room: ActiveRoom): void;
+  onClocksBroadcast?(room: ActiveRoom, clocks: MatchClocks): void;
   onRematchBroadcast?(room: ActiveRoom): void;
   /** Returns true when the extension consumed/rejected the message before dispatch. */
   onBeforeMessage?(connection: RoomConnection, message: ClientMessage): boolean;

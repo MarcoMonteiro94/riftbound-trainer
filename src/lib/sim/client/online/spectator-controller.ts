@@ -145,6 +145,11 @@ export function createSpectatorMatchController(
         notify();
         return;
       }
+      case "clocks": {
+        snapshot = { ...snapshot, clocks: message.clocks };
+        notify();
+        return;
+      }
       case "rematch": {
         snapshot = { ...snapshot, rematch: message.rematch };
         notify();

@@ -67,7 +67,7 @@ Tipos e schemas Zod v1 completos para:
 - Cliente: `hello` (create/join/resume/spectate), `deck`, `ready`, `intent`
   (`intentId`, `expectedSeq`, `intent`), `rematch`, `leave`, `queue`, `ping`.
 - Servidor: `welcome`, `room`, `matchStart`, `state`, `rejected`, `rematch`,
-  `presence`, `queue`, `pong`, `error`.
+  `presence`, `clocks`, `queue`, `pong`, `error`.
 - Snapshots: `DeckChoice` (`starter`/`saved`/`list` com deck list limitado),
   `RoomView`, `SeatView`, `MatchSnapshot`, `MatchClocks`, `PresenceView`,
   `RematchView`, `WireLogEntry`.
