@@ -3,6 +3,7 @@ import { getGlobalStats } from "@/lib/db/global-stats";
 import type { GlobalStatsDb } from "@/lib/db/global-stats";
 import { getRankedLeaderboard } from "@/lib/db/leaderboard";
 import type { LeaderboardDb } from "@/lib/db/leaderboard";
+import { readWithDeadline } from "@/lib/db/read";
 import { getUserStats } from "@/lib/db/user-stats";
 import type { UserStatsDb } from "@/lib/db/user-stats";
 
@@ -10,9 +11,10 @@ import type { UserStatsDb } from "@/lib/db/user-stats";
  * Fake Drizzle-like client whose reads resolve on a timers queue and record the
  * maximum number of overlapping reads. The app serverless pool uses `max: 1`
  * (#1066), so starting several reads at once queues them behind the single
- * connection while postgres.js `query_timeout` timers tick (#1109).
+ * connection while postgres.js `query_timeout` timers tick (#1109). Stats and
+ * leaderboard SSR reads therefore stay in one round trip (#1111).
  */
-function serialDbProbe() {
+function serialDbProbe(delayMs = 1) {
   let active = 0;
   let maxActive = 0;
   let executed = 0;
@@ -24,7 +26,7 @@ function serialDbProbe() {
       setTimeout(() => {
         active -= 1;
         resolve([]);
-      }, 1);
+      }, delayMs);
     });
   };
   const builder = (): unknown => {
@@ -64,50 +66,75 @@ function serialDbProbe() {
 
 const NOW_SEASON = "2026-12";
 
-describe("stats repositories keep one read in flight on a single-connection client (#1109)", () => {
-  it("serializes the seven getGlobalStats aggregate queries", async () => {
+const GLOBAL_QUERY = {
+  period: "all",
+  season: null,
+  mode: "all",
+  startMs: null,
+  endMs: null,
+  currentSeason: NOW_SEASON,
+  rankedSeason: NOW_SEASON,
+} as const;
+
+const LEADERBOARD_INPUT = {
+  season: NOW_SEASON,
+  currentSeason: NOW_SEASON,
+  limit: 50,
+  viewerAccountId: "11111111-1111-4111-8111-111111111111",
+} as const;
+
+describe("stats repositories stay in budget on a single-connection client (#1109/#1111)", () => {
+  it("keeps getGlobalStats in one round trip on a single-connection client", async () => {
     const probe = serialDbProbe();
-    const payload = await getGlobalStats(probe.db as unknown as GlobalStatsDb, {
-      period: "all",
-      season: null,
-      mode: "all",
-      startMs: null,
-      endMs: null,
-      currentSeason: NOW_SEASON,
-      rankedSeason: NOW_SEASON,
-    });
-    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 7 });
+    const payload = await getGlobalStats(probe.db as unknown as GlobalStatsDb, GLOBAL_QUERY);
+    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 1 });
     expect(payload.totals.matches).toBe(0);
     expect(payload.rankedDistribution).not.toBeNull();
   });
 
-  it("skips the ranked distribution query for casual-only global stats", async () => {
+  it("keeps casual-only getGlobalStats in one round trip and omits the ranked distribution", async () => {
     const probe = serialDbProbe();
     const payload = await getGlobalStats(probe.db as unknown as GlobalStatsDb, {
-      period: "all",
-      season: null,
+      ...GLOBAL_QUERY,
       mode: "casual",
-      startMs: null,
-      endMs: null,
-      currentSeason: NOW_SEASON,
-      rankedSeason: NOW_SEASON,
     });
-    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 6 });
+    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 1 });
     expect(payload.rankedDistribution).toBeNull();
   });
 
-  it("serializes the ranked leaderboard top rows, seasons and viewer rank reads", async () => {
+  it("keeps getRankedLeaderboard in one round trip on a single-connection client", async () => {
     const probe = serialDbProbe();
-    const payload = await getRankedLeaderboard(probe.db as unknown as LeaderboardDb, {
-      season: NOW_SEASON,
-      currentSeason: NOW_SEASON,
-      limit: 50,
-      viewerAccountId: "11111111-1111-4111-8111-111111111111",
-    });
-    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 4 });
+    const payload = await getRankedLeaderboard(
+      probe.db as unknown as LeaderboardDb,
+      LEADERBOARD_INPUT,
+    );
+    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 1 });
     expect(payload.entries).toEqual([]);
     expect(payload.seasons).toEqual([NOW_SEASON]);
     expect(payload.me).toBeNull();
+  });
+
+  it("renders both SSR repositories inside the read deadline even with slow round trips", async () => {
+    // 7 sequential 110ms round trips (770ms) or 4 x 190ms (760ms) would miss the
+    // 700ms simulated deadline; the single round trip still has ample margin.
+    const globalProbe = serialDbProbe(110);
+    await expect(
+      readWithDeadline(
+        () => getGlobalStats(globalProbe.db as unknown as GlobalStatsDb, GLOBAL_QUERY),
+        { timeoutMs: 700, retryDelayMs: 1, label: "Global stats" },
+      ),
+    ).resolves.toMatchObject({ period: "all" });
+    expect(globalProbe.stats().executed).toBe(1);
+
+    const leaderboardProbe = serialDbProbe(190);
+    await expect(
+      readWithDeadline(
+        () =>
+          getRankedLeaderboard(leaderboardProbe.db as unknown as LeaderboardDb, LEADERBOARD_INPUT),
+        { timeoutMs: 700, retryDelayMs: 1, label: "Leaderboard" },
+      ),
+    ).resolves.toMatchObject({ season: NOW_SEASON });
+    expect(leaderboardProbe.stats().executed).toBe(1);
   });
 
   it("serializes the user history and ranked standing reads", async () => {

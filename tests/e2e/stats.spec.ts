@@ -192,8 +192,11 @@ test.afterAll(async () => {
 const statsUrl = `/stats?period=season&season=${SEASON}`;
 
 async function openStats(page: Page, url = statsUrl): Promise<void> {
-  await page.goto(url);
+  // Signed-in SSR /stats must render directly (no 4s read deadline error, #1111).
+  const response = await page.goto(url);
+  expect(response?.status()).toBe(200);
   await expect(page.getByTestId("stats")).toBeVisible();
+  await expect(page.getByTestId("stats-error")).toHaveCount(0);
 }
 
 async function visibleRows(page: Page, testId: string) {
