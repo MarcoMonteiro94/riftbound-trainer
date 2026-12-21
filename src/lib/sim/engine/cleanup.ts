@@ -48,7 +48,7 @@ import type {
   Seat,
   SpecialCleanup,
 } from "./types";
-import { facedownCardsOf, locateCard, moveCard } from "./zones";
+import { facedownCardsOf, locateCard, moveAttachmentsWith, moveCard } from "./zones";
 import { isUnitGear } from "./types";
 import { trashZoneFor } from "./trash";
 
@@ -424,6 +424,8 @@ function recallAndRemoveHidden(
   for (const card of recalls) {
     const seat = draft.cards[card]!.controller;
     moveCard(draft, card, { zone: "base", seat });
+    // 718.5.c: the Attached cards go with their Top-Most Card.
+    moveAttachmentsWith(draft, card);
     events.push({ kind: "recalled", card, seat });
   }
 

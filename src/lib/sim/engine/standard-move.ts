@@ -184,6 +184,14 @@ function assertUnit(
   if (!from || !onBoard || (def?.type !== "unit" && !isUnitGear(state, unit))) {
     return reject("invalid_target", `${unit} is not a unit on the board`);
   }
+  if (card.attachedTo !== undefined) {
+    // 718.5.c/459.1: an Attached card shares its Top-Most Card's Location and
+    // cannot Move on its own.
+    return reject(
+      "invalid_target",
+      `${unit} is Attached to ${card.attachedTo} and cannot Standard Move on its own (718.5.c)`,
+    );
+  }
   if (card.controller !== seat) {
     reject("not_controller", `${card.controller} controls ${unit}, not ${seat} (191.4)`);
   }

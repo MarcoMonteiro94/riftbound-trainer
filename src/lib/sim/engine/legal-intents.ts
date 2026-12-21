@@ -515,6 +515,8 @@ function standardMoveCandidates(
       card !== undefined &&
       card.controller === seat &&
       !card.exhausted &&
+      // 718.5.c: an Attached card cannot Move on its own.
+      card.attachedTo === undefined &&
       (definitionOf(state, defs, id)?.type === "unit" || isUnitGear(state, id))
     );
   };

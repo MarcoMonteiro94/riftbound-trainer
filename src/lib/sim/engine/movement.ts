@@ -160,11 +160,15 @@ function executeMovePlan(
       recalled.push(unit);
       // 449.2.c: recalled instead; one already in its Base stays there.
       if (from.kind === "base" && from.seat === seat) continue;
+      // 718.5.c: an Attached card moved by an effect leaves its Top-Most Card
+      // first (an Attached card cannot move on its own).
+      if (draft.cards[unit]?.attachedTo !== undefined) detachCard(draft, unit);
       moveCard(draft, unit, { zone: "base", seat });
       moveAttachmentsWith(draft, unit);
       events?.push({ kind: "recalled", card: unit, seat });
       continue;
     }
+    if (draft.cards[unit]?.attachedTo !== undefined) detachCard(draft, unit);
     moveCard(
       draft,
       unit,
