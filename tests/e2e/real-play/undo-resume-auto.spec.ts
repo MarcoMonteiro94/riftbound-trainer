@@ -13,8 +13,15 @@ test.use(realPlayUse);
 
 const SEED = 6;
 
-const undoButton = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
-const redoButton = (page: Page) => page.getByRole("button", { name: "Redo", exact: true });
+// Desktop header names the buttons Undo/Redo; the phone bottom rail uses "Board undo"/"Board redo".
+const undoButton = (page: Page) =>
+  page
+    .getByRole("button", { name: "Undo", exact: true })
+    .or(page.getByRole("button", { name: "Board undo", exact: true }));
+const redoButton = (page: Page) =>
+  page
+    .getByRole("button", { name: "Redo", exact: true })
+    .or(page.getByRole("button", { name: "Board redo", exact: true }));
 
 const baseHasScuttle = async (page: Page): Promise<boolean> =>
   (await regionCards(page, "Your Base")).some((label) => label.startsWith("Scuttle Crab"));
