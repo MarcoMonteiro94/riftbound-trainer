@@ -123,7 +123,8 @@ async function expectModalA11y(page: Page, label: string): Promise<void> {
     tableInert: true,
     tableAriaHidden: "true",
   });
-  expect(audit.enterHeight, `${label}: Enter match height`).toBeGreaterThanOrEqual(44);
+  // getBoundingClientRect pode devolver 43.99997 por arredondamento de subpixel.
+  expect(audit.enterHeight, `${label}: Enter match height`).toBeGreaterThanOrEqual(43.99);
   expect(audit.enterWidth, `${label}: Enter match width`).toBeGreaterThanOrEqual(44);
   expect(audit.overflow, `${label}: horizontal overflow`).toBeLessThanOrEqual(1);
 }
