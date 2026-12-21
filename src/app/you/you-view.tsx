@@ -735,23 +735,24 @@ function YouViewInner({ profile, filters, currentSeason }: YouViewProps) {
     const currentGeneration = generation.current;
     const controller = new AbortController();
     let active = true;
-    Promise.all([
-      fetchUserStats(controller.signal),
-      fetchUserMatches({ mode, period }, null, controller.signal),
-    ])
-      .then(([stats, page]) => {
-        if (!active || generation.current !== currentGeneration) return;
-        setState({
-          kind: "ready",
-          stats,
-          matches: page.items,
-          nextCursor: page.nextCursor,
-        });
-      })
-      .catch((error: unknown) => {
-        if (!active || generation.current !== currentGeneration || isAbortError(error)) return;
-        setState({ kind: "error" });
+    // O app serverless usa um pool `max: 1` (#1066): duas leituras concorrentes
+    // do cliente compartilham a única conexão e estouram o deadline (#1109/#1113).
+    // Busca em sequência para cada endpoint ter o orçamento inteiro.
+    (async () => {
+      const stats = await fetchUserStats(controller.signal);
+      if (!active || controller.signal.aborted || generation.current !== currentGeneration) return;
+      const page = await fetchUserMatches({ mode, period }, null, controller.signal);
+      if (!active || generation.current !== currentGeneration) return;
+      setState({
+        kind: "ready",
+        stats,
+        matches: page.items,
+        nextCursor: page.nextCursor,
       });
+    })().catch((error: unknown) => {
+      if (!active || generation.current !== currentGeneration || isAbortError(error)) return;
+      setState({ kind: "error" });
+    });
     return () => {
       active = false;
       controller.abort();
