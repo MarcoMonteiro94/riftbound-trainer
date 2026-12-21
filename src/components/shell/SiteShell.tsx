@@ -116,6 +116,7 @@ function Sidebar({
   readonly viewer: ShellViewer | null;
 }) {
   const signedIn = viewer !== null;
+  const cosmeticsActive = isActivePath(pathname, "/cosmetics");
   return (
     <aside className={styles.sidebar} aria-label="Workspace" data-testid="site-sidebar">
       <Brand />
@@ -157,10 +158,9 @@ function Sidebar({
       <div className={styles.sideFoot}>
         <Link
           href={protectedHref("/cosmetics", signedIn)}
+          aria-current={cosmeticsActive ? "page" : undefined}
           className={
-            isActivePath(pathname, "/cosmetics")
-              ? `${styles.sideLink} ${styles.sideLinkActive}`
-              : styles.sideLink
+            cosmeticsActive ? `${styles.sideLink} ${styles.sideLinkActive}` : styles.sideLink
           }
           data-testid="shell-cosmetics"
         >
