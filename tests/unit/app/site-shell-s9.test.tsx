@@ -102,6 +102,7 @@ describe("SiteShell global navigation (S9, #1107)", () => {
       ["/you", "You"],
       ["/stats", "Stats"],
       ["/leaderboard", "Leaderboard"],
+      ["/feedback", "Feedback"],
       ["/cosmetics", "Cosmetics"],
     ] as const;
     for (const [route, activeLabel] of routes) {
@@ -109,11 +110,19 @@ describe("SiteShell global navigation (S9, #1107)", () => {
       act(() => root.render(<SiteShell viewer={SIGNED_IN}>content</SiteShell>));
       const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
       const navLinks = links(sidebar).filter((link) =>
-        ["Home", "Play", "Cards", "Decks", "You", "Stats", "Leaderboard", "Cosmetics"].includes(
-          link.textContent?.trim() ?? "",
-        ),
+        [
+          "Home",
+          "Play",
+          "Cards",
+          "Decks",
+          "You",
+          "Stats",
+          "Leaderboard",
+          "Feedback",
+          "Cosmetics",
+        ].includes(link.textContent?.trim() ?? ""),
       );
-      expect(navLinks).toHaveLength(8);
+      expect(navLinks).toHaveLength(9);
       const current = navLinks.filter((link) => link.getAttribute("aria-current") === "page");
       expect(
         current.map((link) => link.textContent?.trim()),

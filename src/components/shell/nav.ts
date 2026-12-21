@@ -1,4 +1,5 @@
-export type NavIcon = "home" | "play" | "cards" | "decks" | "you" | "stats" | "leaderboard";
+export type NavIcon =
+  "home" | "play" | "cards" | "decks" | "you" | "stats" | "leaderboard" | "feedback";
 
 export interface NavItem {
   readonly href: string;
@@ -21,6 +22,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/you", label: "You", icon: "you", beta: true },
   { href: "/stats", label: "Stats", icon: "stats", beta: true },
   { href: "/leaderboard", label: "Leaderboard", icon: "leaderboard", beta: true },
+  { href: "/feedback", label: "Feedback", icon: "feedback" },
 ];
 
 /** Mobile bottom tabs: five slots, with Play elevated in the centre; You points to /you (S9 #1107). */

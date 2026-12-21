@@ -132,6 +132,12 @@ export default defineConfig({
             NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
             BETA_ACCESS_CUTOFF: E2E_BETA_CUTOFF,
             BETA_ALLOWLIST_EMAILS: E2E_BETA_ALLOWLIST,
+            // Feedback (#1210): player@riftbound.gg is the admin account in E2E;
+            // GitHub issue creation talks to the local mock endpoint.
+            ADMIN_EMAILS: "player@riftbound.gg",
+            GITHUB_TOKEN: "test-github-token",
+            GITHUB_REPO: "test/repo",
+            GITHUB_API_URL: `${mockSupabaseUrl}/github`,
           },
         },
         {

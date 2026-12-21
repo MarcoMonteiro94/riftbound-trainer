@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "../sim/engine";
 import type { DeckList } from "../sim/cards/deck-list";
+import type { BugReportContext, FeedbackStatus, FeedbackType } from "../feedback";
 import type { DeckMeta } from "../sim/online/decks";
 import type { RoomRecord } from "../sim/online/store";
 
@@ -333,5 +334,54 @@ export const rankedMatches = pgTable(
     index("ranked_matches_season_created_idx").on(t.season, t.createdAt),
     index("ranked_matches_account_p1_idx").on(t.accountP1),
     index("ranked_matches_account_p2_idx").on(t.accountP2),
+  ],
+);
+
+/**
+ * Feedback e bug reports (#1210): o usuário cria e lê os seus; o admin
+ * (allowlist `ADMIN_EMAILS` no servidor e `app.admin_emails` na RLS) lê todos
+ * e atualiza status/resposta/issue do GitHub. `context` guarda o snapshot
+ * estruturado do bug report (turno/fase/placar/log redigido).
+ */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    type: text("type").$type<FeedbackType>().notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    screenshotUrl: text("screenshot_url"),
+    status: text("status").$type<FeedbackStatus>().notNull().default("open"),
+    adminResponse: text("admin_response"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    respondedBy: uuid("responded_by"),
+    githubIssueUrl: text("github_issue_url"),
+    githubIssueNumber: integer("github_issue_number"),
+    context: jsonb("context").$type<BugReportContext | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("feedback_type_check", sql`${t.type} in ('bug', 'feedback')`),
+    check("feedback_status_check", sql`${t.status} in ('open', 'resolved', 'closed')`),
+    check(
+      "feedback_title_check",
+      sql`char_length(btrim(${t.title})) > 0 and char_length(${t.title}) <= 200`,
+    ),
+    check(
+      "feedback_description_check",
+      sql`char_length(btrim(${t.description})) > 0 and char_length(${t.description}) <= 5000`,
+    ),
+    check(
+      "feedback_admin_response_check",
+      sql`${t.adminResponse} is null or (char_length(btrim(${t.adminResponse})) > 0 and char_length(${t.adminResponse}) <= 5000)`,
+    ),
+    check(
+      "feedback_github_issue_check",
+      sql`(${t.githubIssueUrl} is null and ${t.githubIssueNumber} is null) or (${t.githubIssueUrl} is not null and ${t.githubIssueNumber} is not null and ${t.githubIssueNumber} > 0)`,
+    ),
+    index("feedback_user_created_idx").on(t.userId, t.createdAt.desc()),
+    index("feedback_status_created_idx").on(t.status, t.createdAt.desc()),
+    index("feedback_created_idx").on(t.createdAt.desc()),
   ],
 );
