@@ -215,8 +215,20 @@ test.describe.serial("cosmetics premium and alt art", () => {
     await expect(page.getByTestId("cancel-reset-cosmetics")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await page.getByTestId("reset-cosmetics").click();
+    // #1183: every way of closing hands focus back to the trigger.
+    const trigger = page.getByTestId("reset-cosmetics");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.getByTestId("cancel-reset-cosmetics").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await trigger.click();
     await page.getByTestId("confirm-reset-cosmetics").click();
+    await expect(trigger).toBeFocused();
     await expect(page.getByTestId("saved-status")).toHaveText("Cosmetics reset to defaults.");
     await expect(page.getByTestId("cosmetic-tile-playmat")).toContainText("Archive Gold");
     await expect(page.getByTestId("cosmetic-tile-cardback")).toContainText("Archive Gold");
@@ -278,14 +290,22 @@ test.describe.serial("cosmetics premium and alt art", () => {
     await expect(savedRow).toContainText("Alternate art");
 
     await page.getByRole("button", { name: "Card art for Vi - Destructive" }).click();
-    await page
+    const altTrigger = page
       .getByTestId("card-art-panel")
-      .getByRole("button", { name: "Reset alt arts" })
-      .click();
+      .getByRole("button", { name: "Reset alt arts" });
+    await altTrigger.click();
     const resetDialog = page.getByRole("dialog");
     await expect(resetDialog).toContainText("Reset alternate arts?");
     await expect(page.getByTestId("cancel-reset-alt-arts")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(resetDialog).toHaveCount(0);
+    await expect(altTrigger).toBeFocused();
+    await altTrigger.click();
+    await page.getByTestId("cancel-reset-alt-arts").click();
+    await expect(altTrigger).toBeFocused();
+    await altTrigger.click();
     await page.getByTestId("confirm-reset-alt-arts").click();
+    await expect(altTrigger).toBeFocused();
     await expect(page.getByTestId("art-status")).toContainText(
       "Alt arts reset to default printing.",
     );
