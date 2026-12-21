@@ -3193,3 +3193,54 @@ a.boardRailButton {
     padding-bottom: calc(var(--hand-dock-height, 68px) + 6px);
   }
 }
+
+/* #1132: the replaced-seat error keeps lobby parity inside the table notice
+   rail; the dead-session controls read disabled and have no hover. */
+.onlineError {
+  margin: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.table .noticeRail[data-error="true"] {
+  flex-direction: column;
+  height: auto;
+  min-height: 24px;
+  overflow: visible;
+}
+
+.table .noticeRail[data-error="true"] > * {
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  min-height: 20px;
+  padding: 1px var(--space-3);
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.table .noticeRail[data-error="true"] > .onlineError {
+  padding: 2px var(--space-3);
+  border-width: 0 0 1px;
+  border-radius: 0;
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.menuToggle:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .menuToggle:disabled:hover {
+    border-color: var(--color-border);
+  }
+}
