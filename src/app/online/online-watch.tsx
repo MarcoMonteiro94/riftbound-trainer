@@ -29,6 +29,10 @@ import { ConnectionBanner, SpectatorMatch } from "./spectator-table";
 import styles from "./online.module.css";
 import watchStyles from "./online-watch.module.css";
 
+function closedRoomMessage(code: string): string {
+  return `Room ${code} is closed`;
+}
+
 export interface OnlineWatchViewProps {
   readonly code: string;
   readonly room: RoomView | null;
@@ -45,20 +49,22 @@ export function OnlineWatchView({
   connection,
   error = null,
 }: OnlineWatchViewProps) {
+  const failure =
+    error ?? (room !== null && room.status === "closed" ? closedRoomMessage(room.code) : null);
+  if (failure !== null) {
+    return (
+      <main className={styles.message} data-testid="online-watch-error">
+        <h1 className={styles.heading}>Could not watch the room</h1>
+        <p className={styles.error} role="alert">
+          {failure}
+        </p>
+        <Link href="/online" className={styles.backLink}>
+          Back to online
+        </Link>
+      </main>
+    );
+  }
   if (room === null) {
-    if (error !== null) {
-      return (
-        <main className={styles.message} data-testid="online-watch-error">
-          <h1 className={styles.heading}>Could not watch the room</h1>
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-          <Link href="/online" className={styles.backLink}>
-            Back to online
-          </Link>
-        </main>
-      );
-    }
     return (
       <OnlineWatchSkeleton
         code={code}
@@ -150,8 +156,18 @@ export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchPro
       }),
       handlers: {
         onMessage(message) {
+          const stopWatching = (reason: string) => {
+            setRoom(null);
+            controllerRef.current = null;
+            setController(null);
+            setError(reason);
+          };
           switch (message.type) {
             case "welcome": {
+              if (message.room.status === "closed") {
+                stopWatching(closedRoomMessage(message.room.code));
+                return;
+              }
               setRoom(message.room);
               setError(null);
               if (message.snapshot !== undefined) {
@@ -175,11 +191,15 @@ export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchPro
               return;
             }
             case "room": {
+              if (message.room.status === "closed") {
+                stopWatching(closedRoomMessage(message.room.code));
+                return;
+              }
               setRoom(message.room);
               return;
             }
             case "error": {
-              setError(message.message);
+              stopWatching(message.message);
               return;
             }
             case "rejected":
