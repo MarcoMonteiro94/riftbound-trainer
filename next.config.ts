@@ -8,11 +8,22 @@ const nextConfig: NextConfig = {
   // O badge "N" do dev ficava sobre o nome do jogador no canto inferior esquerdo do board (#696).
   devIndicators: { position: "bottom-right" },
   async headers() {
+    const immutable = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
     return [
+      // Cosmetics SVGs are static, versioned by id: cache aggressively. Scope only the
+      // asset folders so the authenticated /cosmetics page and its RSC payloads never match.
+      { source: "/cosmetics/playmats/:path*", headers: immutable },
+      { source: "/cosmetics/cardbacks/:path*", headers: immutable },
       {
-        // Cosmetics SVGs are static, versioned by id: cache aggressively.
-        source: "/cosmetics/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+        // /cosmetics renders the signed-in account (name, email, Premium status): keep it out
+        // of browser and shared caches, like every other protected route (#1179).
+        source: "/cosmetics",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "private, no-cache, no-store, max-age=0, must-revalidate",
+          },
+        ],
       },
     ];
   },
