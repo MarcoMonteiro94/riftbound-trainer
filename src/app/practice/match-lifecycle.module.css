@@ -194,28 +194,37 @@
 }
 
 @media (hover: hover) {
-  .secondary:hover,
-  .quiet:hover,
-  .backToPlay:hover {
+  .secondary:hover:not(:disabled),
+  .quiet:hover:not(:disabled),
+  .backToPlay:hover:not(:disabled) {
     border-color: var(--color-border-hover);
   }
-  .primary:hover {
+  .primary:hover:not(:disabled) {
     background: var(--color-primary-hover);
   }
-  .danger:hover {
+  .danger:hover:not(:disabled) {
     background: var(--color-tint-pressed);
   }
 }
 
-.secondary:active,
-.quiet:active,
-.danger:active,
-.backToPlay:active {
+.secondary:active:not(:disabled),
+.quiet:active:not(:disabled),
+.danger:active:not(:disabled),
+.backToPlay:active:not(:disabled) {
   background: var(--color-tint-pressed);
 }
 
-.primary:active {
+.primary:active:not(:disabled) {
   background: var(--color-primary-pressed);
+}
+
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled,
+.quiet:disabled,
+.backToPlay:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
 }
 
 .primary:focus-visible,

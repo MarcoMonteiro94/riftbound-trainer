@@ -286,6 +286,7 @@ export function OnlineRoom({
         seat={seat}
         room={room}
         connection={shownStatus}
+        error={error}
         onLeaveRoom={leaveRoom}
       />
     );

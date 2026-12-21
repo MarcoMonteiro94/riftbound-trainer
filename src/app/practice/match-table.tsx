@@ -116,6 +116,8 @@ export interface OnlineTableChrome {
   readonly opponentName: string;
   readonly opponentSeat: Seat;
   readonly connection: ConnectionStatus;
+  /** Explicit room/seat error kept by the room screen (e.g. seat replaced in another tab). */
+  readonly error?: string | null;
   readonly pendingIntent?: boolean;
   readonly rematch: RematchView;
   readonly onRematch: () => void;
@@ -643,6 +645,7 @@ export function MatchTable({
               : ""
         }`}
         data-testid="online-notice-rail"
+        data-error={online.error ? "true" : undefined}
       >
         {online.connection !== "connected" ? (
           <div
@@ -657,6 +660,11 @@ export function MatchTable({
                 ? "Connecting…"
                 : "Offline"}
           </div>
+        ) : null}
+        {online.error ? (
+          <p className={styles.onlineError} role="alert" data-testid="online-room-error">
+            {online.error}
+          </p>
         ) : null}
         {online.pendingIntent ? (
           <div
@@ -1306,6 +1314,7 @@ function MatchHeader({
   const opponentLabel = useOpponentName();
   const response = useResponseWindow();
   const newlyScored = (who: Seat) => scoreFeedback?.seat === who;
+  const deadConnection = online?.connection === "closed";
   return (
     <header
       className={styles.header}
@@ -1415,6 +1424,7 @@ function MatchHeader({
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-controls="match-menu"
+        disabled={deadConnection}
         onClick={onToggleMenu}
       >
         Menu
@@ -1466,7 +1476,7 @@ function MatchHeader({
         {/* Keyed by seat: a confirmation never carries over to the other player. */}
         {concede ? (
           <div className={styles.concedeArea}>
-            <ConcedeControl key={seat} seat={seat} />
+            <ConcedeControl key={seat} seat={seat} disabled={deadConnection} />
           </div>
         ) : null}
       </div>

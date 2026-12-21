@@ -135,6 +135,47 @@ describe("MatchTable online", () => {
     expect(panel?.querySelector('[data-testid="online-leave"]')).not.toBeNull();
     expect(container.querySelector('[data-panel-section="practice"]')).toBeNull();
   });
+
+  it("shows the replaced-seat error in the table and disables Concede and Menu on a closed connection", () => {
+    const session = scenarioSession("incinerate");
+    const snapshot = session.snapshotFor("p1");
+    const connection = new FakeConnection();
+    connection.status = "closed";
+    const controller = createRemoteMatchController({
+      connection,
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: snapshot,
+    });
+    act(() =>
+      root.render(
+        <OnlineTable
+          controller={controller}
+          seat="p1"
+          room={ROOM}
+          connection="closed"
+          error="This seat was opened in another tab."
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    const banner = container.querySelector('[data-testid="online-connection-banner"]');
+    expect(banner?.textContent).toBe("Offline");
+    expect(banner?.getAttribute("data-connection")).toBe("closed");
+    const error = container.querySelector('[data-testid="online-room-error"]');
+    expect(error?.getAttribute("role")).toBe("alert");
+    expect(error?.textContent).toBe("This seat was opened in another tab.");
+    const menu = container.querySelector<HTMLButtonElement>('[data-testid="match-menu-toggle"]')!;
+    expect(menu.disabled).toBe(true);
+    const concede = container.querySelector<HTMLButtonElement>(
+      '[data-testid="match-header"] button[aria-label="Concede"]',
+    )!;
+    expect(concede.disabled).toBe(true);
+    act(() => concede.click());
+    expect(container.textContent).not.toContain("Concede game");
+    const leave = container.querySelector<HTMLButtonElement>('[data-testid="board-leave"]')!;
+    expect(leave.disabled).toBe(false);
+  });
 });
 
 describe("OnlineRoomPanel", () => {

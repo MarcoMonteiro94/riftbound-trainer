@@ -1038,7 +1038,10 @@ function ResultChip({
  * Concede, com confirmação inline (DESIGN.md: nada de modais no caminho).
  * Some quando a partida acaba.
  */
-export function ConcedeControl({ seat }: { readonly seat?: Seat } = {}) {
+export function ConcedeControl({
+  seat,
+  disabled = false,
+}: { readonly seat?: Seat; readonly disabled?: boolean } = {}) {
   const viewer = useActiveSeat(seat);
   const opponentName = useOpponentName();
   const view = useView(viewer);
@@ -1062,6 +1065,7 @@ export function ConcedeControl({ seat }: { readonly seat?: Seat } = {}) {
         ref={concedeButton}
         className={styles.quiet}
         aria-label="Concede"
+        disabled={disabled}
         onClick={() => setConfirming(true)}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
@@ -1098,7 +1102,7 @@ export function ConcedeControl({ seat }: { readonly seat?: Seat } = {}) {
         >
           Keep playing
         </button>
-        <button type="button" className={styles.danger} onClick={concede}>
+        <button type="button" className={styles.danger} disabled={disabled} onClick={concede}>
           Concede game
         </button>
       </div>

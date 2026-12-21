@@ -36,13 +36,27 @@ export interface OnlineTableProps {
   readonly seat: Seat;
   readonly room: RoomView;
   readonly connection: ConnectionStatus;
+  readonly error?: string | null;
   readonly onLeaveRoom: () => void;
 }
 
-export function OnlineTable({ controller, seat, room, connection, onLeaveRoom }: OnlineTableProps) {
+export function OnlineTable({
+  controller,
+  seat,
+  room,
+  connection,
+  error = null,
+  onLeaveRoom,
+}: OnlineTableProps) {
   return (
     <MatchProvider controller={controller}>
-      <OnlineMatch seat={seat} room={room} connection={connection} onLeaveRoom={onLeaveRoom} />
+      <OnlineMatch
+        seat={seat}
+        room={room}
+        connection={connection}
+        error={error}
+        onLeaveRoom={onLeaveRoom}
+      />
     </MatchProvider>
   );
 }
@@ -51,6 +65,7 @@ function OnlineMatch({
   seat,
   room,
   connection,
+  error,
   onLeaveRoom,
 }: Omit<OnlineTableProps, "controller">) {
   const controller = useMatchController() as RemoteMatchController;
@@ -97,6 +112,7 @@ function OnlineMatch({
             opponentName,
             opponentSeat,
             connection,
+            error,
             pendingIntent,
             rematch,
             onRematch: () => controller.requestRematch(),
