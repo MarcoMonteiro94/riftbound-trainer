@@ -91,6 +91,46 @@ describe("SiteShell global navigation (S9, #1107)", () => {
     expect(linkByText(sidebar, "Leaderboard").getAttribute("aria-current")).toBe("page");
   });
 
+  it("marks exactly the current route with aria-current=page in the sidebar, including /cosmetics", () => {
+    const routes = [
+      ["/", "Home"],
+      ["/play", "Play"],
+      ["/online", "Play"],
+      ["/cards", "Cards"],
+      ["/decks", "Decks"],
+      ["/you", "You"],
+      ["/stats", "Stats"],
+      ["/leaderboard", "Leaderboard"],
+      ["/cosmetics", "Cosmetics"],
+    ] as const;
+    for (const [route, activeLabel] of routes) {
+      pathname = route;
+      act(() => root.render(<SiteShell viewer={SIGNED_IN}>content</SiteShell>));
+      const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+      const navLinks = links(sidebar).filter((link) =>
+        ["Home", "Play", "Cards", "Decks", "You", "Stats", "Leaderboard", "Cosmetics"].includes(
+          link.textContent?.trim() ?? "",
+        ),
+      );
+      expect(navLinks).toHaveLength(8);
+      const current = navLinks.filter((link) => link.getAttribute("aria-current") === "page");
+      expect(
+        current.map((link) => link.textContent?.trim()),
+        route,
+      ).toEqual([activeLabel]);
+      const cosmetics = sidebar.querySelector<HTMLAnchorElement>(
+        '[data-testid="shell-cosmetics"]',
+      )!;
+      if (activeLabel === "Cosmetics") {
+        expect(cosmetics.getAttribute("aria-current")).toBe("page");
+        expect(cosmetics.className).toContain("sideLinkActive");
+      } else {
+        expect(cosmetics.hasAttribute("aria-current")).toBe(false);
+        expect(cosmetics.className).not.toContain("sideLinkActive");
+      }
+    }
+  });
+
   it("redirects guests through login and never exposes protected hrefs", () => {
     pathname = "/play";
     act(() => root.render(<SiteShell viewer={null}>content</SiteShell>));

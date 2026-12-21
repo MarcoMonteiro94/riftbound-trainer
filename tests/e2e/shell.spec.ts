@@ -5,6 +5,10 @@ const SHELL_ROUTES = [
   { path: "/play", active: "Play" },
   { path: "/cards", active: "Cards" },
   { path: "/decks", active: "Decks" },
+  { path: "/you", active: "You" },
+  { path: "/stats", active: "Stats" },
+  { path: "/leaderboard", active: "Leaderboard" },
+  { path: "/cosmetics", active: "Cosmetics" },
 ] as const;
 
 const MOBILE_TABS = ["Home", "Cards", "Play", "Decks", "You"] as const;
@@ -93,7 +97,16 @@ test("shell appears on every top-level route with the active page marked", async
       const sidebar = page.getByTestId("site-sidebar");
       await expect(sidebar).toBeVisible();
       expect((await sidebar.boundingBox())!.width).toBe(232);
-      for (const label of ["Home", "Play", "Cards", "Decks"]) {
+      for (const label of [
+        "Home",
+        "Play",
+        "Cards",
+        "Decks",
+        "You",
+        "Stats",
+        "Leaderboard",
+        "Cosmetics",
+      ]) {
         const link = sidebar.getByRole("link", { name: label, exact: true });
         await expect(link).toBeVisible();
         const box = (await link.boundingBox())!;
