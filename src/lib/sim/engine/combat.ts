@@ -38,7 +38,7 @@ import {
   type GameState,
   type Seat,
 } from "./types";
-import { moveCard } from "./zones";
+import { moveAttachmentsWith, moveCard } from "./zones";
 
 export interface CombatContext {
   readonly defs: CardDefinitionMap;
@@ -332,6 +332,8 @@ export function recallAttackers(draft: Draft<GameState>, ctx: CombatContext): bo
   for (const card of attackers) {
     const seat = draft.cards[card]!.controller;
     moveCard(draft, card, { zone: "base", seat });
+    // 718.5.c: the Attached cards go with their Top-Most Card.
+    moveAttachmentsWith(draft, card);
     delete designations[card];
     ctx.events.push({ kind: "recalled", card, seat });
   }

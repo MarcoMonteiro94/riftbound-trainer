@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { moveCard } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { becomeField, conquerWith, defsOf, free, makeGame, namedIn, type Game } from "./helpers";
 
@@ -71,6 +72,7 @@ describe("Veiled Temple: When you conquer here, you may ready a friendly gear. I
     const detach = conquer();
     detach.game.edit((draft) => {
       draft.cards[detach.axe]!.exhausted = true;
+      moveCard(draft, detach.axe, { zone: "battlefield", battlefield: 0, slot: "gear" });
       draft.cards[detach.axe]!.attachedTo = detach.mine;
     });
     const asked = runDecisions(detach.game, { pick: detach.axe, yes: [true, true] });
@@ -81,6 +83,7 @@ describe("Veiled Temple: When you conquer here, you may ready a friendly gear. I
     const keep = conquer();
     keep.game.edit((draft) => {
       draft.cards[keep.axe]!.exhausted = true;
+      moveCard(draft, keep.axe, { zone: "battlefield", battlefield: 0, slot: "gear" });
       draft.cards[keep.axe]!.attachedTo = keep.mine;
     });
     runDecisions(keep.game, { pick: keep.axe, yes: [true, false] });

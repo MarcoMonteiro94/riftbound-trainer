@@ -1,9 +1,11 @@
+import { produce } from "immer";
 import { describe, expect, it } from "vitest";
 import {
   assertConservation,
   cardInstanceId,
   chainItemId,
   ConservationError,
+  moveCard,
   type GameState,
 } from "@/lib/sim/engine";
 import { makeState } from "./fixtures";
@@ -95,5 +97,19 @@ describe("assertConservation", () => {
       battlefields: [{ ...bf, facedown: cardInstanceId("hidden") }],
     };
     expect(() => assertConservation(facedownOrphan)).toThrow(/hidden/);
+  });
+
+  it("throws when an attached card is not at its Top-Most Card's Location (718.5.c)", () => {
+    const unit = cardInstanceId("c5");
+    const gear = cardInstanceId("c3");
+    const broken = produce(makeState(), (draft) => {
+      draft.players.p1.hand = draft.players.p1.hand.filter((id) => id !== gear);
+      draft.players.p1.base.push(gear);
+      draft.cards[gear]!.attachedTo = unit;
+      draft.cards[unit]!.attachments = [gear];
+      moveCard(draft, unit, { zone: "battlefield", battlefield: 0, slot: "units" });
+    });
+    expect(() => assertConservation(broken)).toThrow(ConservationError);
+    expect(() => assertConservation(broken)).toThrow(/c3/);
   });
 });
