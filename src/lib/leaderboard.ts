@@ -122,17 +122,31 @@ export function currentSeason(now: number = Date.now()): string {
   return seasonFor(now);
 }
 
-/** `2026-12` -> `December 2026` (UTC month, no local timezone drift). */
+const SEASON_MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/**
+ * `2026-12` -> `December 2026` (UTC season, no local timezone drift).
+ * Formata a partir do `YYYY-MM` validado, sem `Date.UTC` (que mapeia anos
+ * 0..99 para 1900..1999) e mantendo o ano com 4 dígitos (#1115).
+ */
 export function seasonLabel(season: string): string {
-  const match = /^(?!0000)(\d{4})-(0[1-9]|1[0-2])$/.exec(season);
-  if (match === null) return season;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
+  if (!SEASON_PATTERN.test(season)) return season;
+  const [year, monthText] = season.split("-");
+  const month = Number(monthText);
+  return `${SEASON_MONTH_NAMES[month - 1]} ${year}`;
 }
 
 /** Deterministic order: rating desc, games desc, account id asc. */
