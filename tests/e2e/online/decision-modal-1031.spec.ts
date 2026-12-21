@@ -477,7 +477,7 @@ test("desktop: a board-target decision is an in-screen modal, unlocks on the boa
       label: "desktop rune choice",
     });
     expect(metrics.offBoard).toBe(false);
-    expect(metrics.placement).toMatch(/^(top|bottom)$/);
+    expect(metrics.placement).toBe("center");
     expect(metrics.fieldInert, "board field stays live").toBe(false);
     expect(metrics.scrim, "dimmed scrim").not.toBe("rgba(0, 0, 0, 0)");
     await expect(pageA.getByTestId("decision")).toContainText(

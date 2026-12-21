@@ -8,7 +8,7 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import type { RoomView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
@@ -266,6 +266,24 @@ function SpectatorHeader({
   );
 }
 
+/** Desktop keeps notices inside the side panel (#1163); phones keep the reserved strip. */
+function useDesktopNotices(): boolean {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(min-width: 900px) and (min-height: 501px)");
+    const update = () => setDesktop(query.matches);
+    update();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update);
+      return () => query.removeEventListener("change", update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+  return desktop;
+}
+
 function SpectatorBoard({
   room,
   connection,
@@ -279,6 +297,7 @@ function SpectatorBoard({
   const plates = useSpectatorSeatPlates(clocks);
   const observeField = useBoardCanvas();
   const [logOpen, setLogOpen] = useState(false);
+  const desktopNotices = useDesktopNotices();
   const table = buildTableView(view, defs, "p1", undefined, {
     opponentName: "Player 2",
     spectator: true,
@@ -296,6 +315,12 @@ function SpectatorBoard({
     view.status.kind === "playing"
       ? (["p1", "p2"] as const).filter((seat) => !presence.seats[seat].connected)
       : [];
+  const notices = (
+    <div className={matchStyles.noticeRail} data-testid="watch-notice-rail">
+      <ConnectionBanner connection={connection} />
+      <PresenceNotices disconnected={disconnected} />
+    </div>
+  );
   return (
     <main
       className={`${matchStyles.table} ${watchStyles.watchTable}`}
@@ -312,10 +337,7 @@ function SpectatorBoard({
         onToggleLog={() => setLogOpen((open) => !open)}
         spotlight={spotlight}
       />
-      <div className={matchStyles.noticeRail} data-testid="watch-notice-rail">
-        <ConnectionBanner connection={connection} />
-        <PresenceNotices disconnected={disconnected} />
-      </div>
+      {desktopNotices ? null : notices}
       <div className={`${matchStyles.body} ${watchStyles.body}`}>
         <div
           ref={observeField}
@@ -337,6 +359,7 @@ function SpectatorBoard({
           <WatchResult view={view} log={log} victoryScore={table.victoryScore} />
         </div>
         <aside className={matchStyles.panel} aria-label="Match panel" data-area="panel">
+          {desktopNotices ? notices : null}
           {spotlight !== null ? (
             <FocusHero
               state={spotlight}

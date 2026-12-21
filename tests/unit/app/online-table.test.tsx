@@ -119,6 +119,13 @@ describe("MatchTable online", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Online");
     const banner = container.querySelector('[data-testid="online-connection-banner"]');
     expect(banner?.textContent).toBe("Reconnecting…");
+    // #1163: desktop notices live inside the side panel, never in a strip above the board.
+    expect(
+      container.querySelector('[data-area="panel"] [data-testid="online-notice-rail"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="match-table"] > [data-testid="online-notice-rail"]'),
+    ).toBeNull();
 
     const opponentPlate = container.querySelector('[data-testid="player-plate-opponent"]');
     expect(opponentPlate?.textContent).toContain("Bia");

@@ -159,42 +159,23 @@
   min-height: 0;
 }
 
-/* Board targets (chooseObjects): the scrim dims but lets clicks reach the table
-   and the dialog docks to the edge away from the legal targets. */
+/* Board targets (chooseObjects): the scrim dims but lets clicks reach the table.
+   The dialog stays centred like every other decision; Minimize folds it away
+   so no target is ever unreachable. */
 .layer[data-passthrough="true"] {
   pointer-events: none;
-  display: block;
-  padding: 0;
   background: color-mix(in srgb, var(--color-overlay) 35%, transparent);
 }
 
 .dialog[data-passthrough="true"] {
   pointer-events: auto;
-  position: fixed;
-  left: 50%;
   width: min(560px, calc(100vw - 16px));
-  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  animation: decisionDock 160ms var(--ease) 1;
-}
-
-.dialog[data-passthrough="true"][data-placement="top"] {
-  top: calc(8px + env(safe-area-inset-top));
-  bottom: auto;
-}
-
-.dialog[data-passthrough="true"][data-placement="bottom"] {
-  top: auto;
-  bottom: calc(8px + env(safe-area-inset-bottom));
-}
-
-@keyframes decisionDock {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  /* #1163: leave the board targets below the centred panel visible on short
+     desktops; the body scrolls internally with its sticky footer. */
+  max-height: min(
+    38dvh,
+    calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+  );
 }
 
 .dialog[data-passthrough="true"] .head {
@@ -216,6 +197,100 @@
 .dialog[data-passthrough="true"] .body [data-decision-footer] {
   margin: 0 -12px;
   padding: 8px 12px 10px;
+}
+
+/* #1163: a clear way out of the centred modal so board targets stay
+   reachable even when the panel covers them. */
+.minimize {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.minimize:active {
+  background: var(--color-tint-pressed);
+}
+
+.minimize:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .minimize:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+/* Minimized: sits in the desktop rail (where the component is mounted) and as
+   a compact strip under the header on phones, never over the board targets. */
+.reopen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: var(--touch-min);
+  margin: var(--space-2) var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  cursor: pointer;
+}
+
+.reopen:active {
+  background: var(--color-tint-pressed);
+}
+
+.reopen:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .reopen:hover {
+    border-color: var(--color-primary);
+  }
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .reopen {
+    position: fixed;
+    top: calc(var(--header-height, 48px) + 6px);
+    left: calc((100vw - 52px) / 2);
+    z-index: 81;
+    width: fit-content;
+    max-width: calc(100vw - 68px);
+    margin: 0;
+    transform: translateX(-50%);
+    box-shadow: var(--shadow-strong);
+  }
+}
+
+@media (max-width: 899.98px) and (max-height: 500px) {
+  .minimize {
+    padding: 0 6px;
+    font-size: var(--text-caption);
+  }
 }
 
 /* #118 panels already bring the 44px controls and the touched/disabled styles. */
@@ -253,18 +328,8 @@
 
   .dialog[data-passthrough="true"] {
     width: calc(100vw - 16px);
-    max-height: min(28dvh, 240px);
+    max-height: min(40dvh, 320px);
     border-radius: var(--radius-lg);
-  }
-
-  .dialog[data-passthrough="true"][data-placement="top"] {
-    top: calc(4px + env(safe-area-inset-top));
-    bottom: auto;
-  }
-
-  .dialog[data-passthrough="true"][data-placement="bottom"] {
-    top: auto;
-    bottom: calc(4px + env(safe-area-inset-bottom));
   }
 
   .dialog[data-passthrough="true"] .head {
@@ -313,27 +378,38 @@
   }
 
   .dialog[data-passthrough="true"] {
-    width: min(560px, calc(100vw - 16px));
+    width: min(760px, calc(100vw - 16px));
     max-height: min(52dvh, 210px);
   }
 
-  .dialog[data-passthrough="true"][data-placement="top"] {
-    top: calc(4px + env(safe-area-inset-top));
-    bottom: auto;
-  }
-
-  .dialog[data-passthrough="true"][data-placement="bottom"] {
-    top: auto;
-    bottom: calc(4px + env(safe-area-inset-bottom));
+  /* #1163: a tight strip in landscape so the centred panel stays clear of the
+     board targets below it. */
+  .dialog[data-passthrough="true"] .head {
+    padding: 0 8px;
   }
 
   .dialog[data-passthrough="true"] .body {
-    padding: 4px 8px 0;
+    position: relative;
+    padding: 0 8px;
   }
 
   .dialog[data-passthrough="true"] .body [data-decision-footer] {
     margin: 0 -8px;
-    padding: 4px 8px 6px;
+    padding: 0 168px 0 8px;
+  }
+
+  /* Keep the counter readable in the footer row instead of adding a line that
+     would push the centred panel over the targets. */
+  .dialog[data-passthrough="true"] .body [data-testid="objects-counter"] {
+    position: absolute;
+    right: 12px;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    height: var(--touch-min);
+    margin: 0;
+    white-space: nowrap;
   }
 
   .dialog[data-off-board="true"] .body {

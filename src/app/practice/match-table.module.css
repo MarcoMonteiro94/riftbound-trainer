@@ -2227,7 +2227,9 @@
   }
 
   .panel {
-    padding-top: var(--panel-head);
+    /* #1163: header abs top 5 + 156 tall ends at 161; panel starts at body
+       padding 4, so 157 keeps the content 1px clear below it. */
+    padding-top: calc(var(--panel-head) + 1px);
   }
 
   /* The log is the panel's body: always shown, after the chain and decision. */
@@ -3009,10 +3011,38 @@ a.boardRailButton {
 }
 
 @media (min-width: 900px) and (min-height: 501px) {
-  /* Desktop puts the header in the side panel; keep the notice line over the
-     board column so it never sits under the panel chrome. */
-  .noticeRail {
-    margin-right: calc(var(--rail) + 8px);
+  /* #1163: desktop notices live inside the side panel below its header, so the
+     board starts at the top with no empty strip and notices never push it. */
+  .panel > .noticeRail {
+    flex: none;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .panel > .noticeRail:empty {
+    display: none;
+  }
+  .panel > .noticeRail > * {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    min-height: 24px;
+    padding: 4px var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    overflow: visible;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .panel > .noticeRail[data-error="true"] {
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
   }
 }
 

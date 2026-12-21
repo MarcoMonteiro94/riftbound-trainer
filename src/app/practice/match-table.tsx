@@ -196,9 +196,9 @@ function shortHeading(title: string): string {
 }
 
 /** Where online notices live so they never move or shrink the board (#1029):
- * desktop reserves a slim top line beside the board column; a short landscape
- * header shows them in its free middle; a portrait phone puts them in the
- * existing bottom rail. */
+ * desktop renders them inside the side panel below its header (no empty strip
+ * above the board, #1163); a short landscape header shows them in its free
+ * middle; a portrait phone puts them in the existing bottom rail. */
 type NoticeSpot = "top" | "header" | "rail";
 
 function useNoticeSpot(): NoticeSpot {
@@ -768,8 +768,6 @@ export function MatchTable({
                   <div className={styles.fixedNotice}>
                     <OfflineStatusBanner compact testId="practice-offline-banner" />
                   </div>
-                ) : noticeSpot === "top" ? (
-                  onlineNotices
                 ) : null}
                 {online?.slots?.reopen !== undefined ? (
                   <div className={styles.reopenLayer} data-testid="online-reopen-layer">
@@ -829,6 +827,7 @@ export function MatchTable({
                       />
                     </div>
                     <aside className={styles.panel} aria-label="Match panel" data-area="panel">
+                      {online !== undefined && noticeSpot === "top" ? onlineNotices : null}
                       {bot ? (
                         <BotStatus
                           viewer={seat}

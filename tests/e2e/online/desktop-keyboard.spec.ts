@@ -177,12 +177,12 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
     contentType: "image/png",
   });
 
-  // From the decision focus, Confirm is reached in at most 3 Tabs (choosing a rune
-  // with Enter when the Tab lands on its More button).
+  // From the decision focus, Confirm is reached in at most 4 Tabs (Minimize first,
+  // then choosing a rune with Enter when the Tab lands on its More button).
   const confirm = decision.getByRole("button", { name: "Confirm", exact: true });
   let stops = 0;
   let reached = false;
-  for (let step = 0; step < 3; step += 1) {
+  for (let step = 0; step < 4; step += 1) {
     await pageA.keyboard.press("Tab");
     stops += 1;
     const focused = await pageA.evaluate(() => {
@@ -202,7 +202,7 @@ test("#961: Enter on End Turn focuses the decision, Tab reaches Confirm and Ente
     }
   }
   expect(reached, `Tab reached Confirm after ${stops} stops`).toBe(true);
-  expect(stops, "Tab stops to Confirm").toBeLessThanOrEqual(3);
+  expect(stops, "Tab stops to Confirm").toBeLessThanOrEqual(4);
   await expect(confirm).toBeEnabled();
   await testInfo.attach("confirm-focused", {
     body: await pageA.screenshot(),

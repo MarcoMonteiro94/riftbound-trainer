@@ -9,7 +9,7 @@
  * e o campo continua clicável, para os alvos na mesa responderem o pick.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Seat } from "@/lib/sim/engine";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
@@ -63,8 +63,6 @@ function useDecisionClock(seat: Seat, connection: ConnectionStatus): DecisionClo
   return { label, aria: `Time left ${label}`, muted: false };
 }
 
-type Placement = "center" | "top" | "bottom";
-
 interface InertChange {
   readonly element: HTMLElement;
   readonly hadInert: boolean;
@@ -111,7 +109,8 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const titleId = `${baseId}-title`;
   const dialogRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [placement, setPlacement] = useState<Placement>("center");
+  const reopenRef = useRef<HTMLButtonElement>(null);
+  const [minimizedId, setMinimizedId] = useState<string | null>(null);
 
   const mine = decision !== null && decision.seat === seat ? decision : null;
   const onTable = mine !== null && mine.kind === "chooseObjects" && !offBoardOptions(view, mine);
@@ -119,64 +118,14 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const fromHand = mine !== null && onTable ? pickFromHand(view, mine, seat) : false;
   const sourceName = mine === null ? null : decisionSourceName(view, controller.defs, mine);
   const decisionId = mine?.id;
-
-  useLayoutEffect(() => {
-    if (decisionId === undefined || !onTable) return;
-    const choose = () => {
-      const dialog = dialogRef.current;
-      if (dialog === null) return;
-      const rect = dialog.getBoundingClientRect();
-      const width = Math.min(560, Math.max(0, window.innerWidth - 16));
-      const height = rect.height > 0 ? rect.height : 220;
-      const margin = 8;
-      const left = Math.max(margin, (window.innerWidth - width) / 2);
-      const topBox = {
-        left,
-        top: margin,
-        right: left + width,
-        bottom: margin + height,
-      };
-      const bottomBox = {
-        left,
-        top: window.innerHeight - margin - height,
-        right: left + width,
-        bottom: window.innerHeight - margin,
-      };
-      const targets = [
-        ...document.querySelectorAll<HTMLElement>('[data-testid="match-table"] [data-pick-id]'),
-      ].map((element) => element.getBoundingClientRect());
-      const overlap = (
-        a: { left: number; top: number; right: number; bottom: number },
-        b: DOMRect,
-      ) =>
-        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-        Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      const topOverlap = targets.reduce((sum, target) => sum + overlap(topBox, target), 0);
-      const bottomOverlap = targets.reduce((sum, target) => sum + overlap(bottomBox, target), 0);
-      const next: Placement =
-        topOverlap < bottomOverlap
-          ? "top"
-          : bottomOverlap < topOverlap
-            ? "bottom"
-            : fromHand
-              ? "top"
-              : "bottom";
-      setPlacement((previous) => (previous === next ? previous : next));
-    };
-    choose();
-    window.addEventListener("resize", choose);
-    const frame = window.requestAnimationFrame(choose);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", choose);
-    };
-  }, [decisionId, onTable, fromHand]);
+  const minimized = decisionId !== undefined && minimizedId === decisionId;
+  const openId = minimized ? undefined : decisionId;
 
   // Focus starts on the heading, Tab stays inside the dialog, the rest of the
   // table is inert/aria-hidden (except the field for board targets) and focus
   // returns where it was when the decision resolves.
   useEffect(() => {
-    if (decisionId === undefined) return;
+    if (openId === undefined) return;
     const dialog = dialogRef.current;
     if (dialog === null) return;
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]');
@@ -311,9 +260,27 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         }
       }
     };
-  }, [decisionId, onTable]);
+  }, [openId, onTable]);
 
-  if (mine === null || typeof document === "undefined") return null;
+  useEffect(() => {
+    if (minimized) reopenRef.current?.focus({ preventScroll: true });
+  }, [minimized]);
+
+  if (mine === null) return null;
+  if (minimized) {
+    return (
+      <button
+        ref={reopenRef}
+        type="button"
+        className={styles.reopen}
+        data-testid="decision-reopen"
+        onClick={() => setMinimizedId(null)}
+      >
+        Show decision
+      </button>
+    );
+  }
+  if (typeof document === "undefined") return null;
   const layer = (
     <div
       className={styles.layer}
@@ -334,7 +301,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         data-modal="true"
         data-online-decision="true"
         data-decision-kind={mine.kind}
-        data-placement={onTable ? placement : "center"}
+        data-placement="center"
         data-passthrough={onTable ? "true" : undefined}
         data-off-board={offBoard ? "true" : undefined}
         data-from-hand={fromHand ? "true" : undefined}
@@ -367,6 +334,14 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
             >
               {clock.label}
             </span>
+            <button
+              type="button"
+              className={styles.minimize}
+              data-testid="decision-minimize"
+              onClick={() => setMinimizedId(decisionId ?? null)}
+            >
+              Minimize
+            </button>
           </div>
         </header>
         <div className={styles.body}>
