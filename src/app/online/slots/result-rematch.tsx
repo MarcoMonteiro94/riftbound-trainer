@@ -3,6 +3,7 @@
 /** Ações de rematch do resultado online (F7 I7b, extraído do lifecycle). */
 
 import type { RematchView } from "@/lib/sim/online";
+import { useMatchController, usePresence } from "@/lib/sim/client/react";
 import styles from "../../practice/match-lifecycle.module.css";
 
 export interface OnlineResultRematchProps {
@@ -18,9 +19,13 @@ export function OnlineResultRematch({
   status,
   onRematch,
 }: OnlineResultRematchProps) {
+  const controller = useMatchController();
+  const opponentSeat = controller.viewer === "p1" ? "p2" : "p1";
+  const presence = usePresence();
+  const opponentGone = presence.seats[opponentSeat].connected === false;
   return (
     <>
-      {opponentVoted && !youVoted ? (
+      {!opponentGone && opponentVoted && !youVoted ? (
         <p className={styles.muted} data-testid="online-rematch-hint" role="status">
           Opponent wants a rematch.
         </p>
@@ -29,7 +34,7 @@ export function OnlineResultRematch({
         <p className={styles.muted} data-testid="online-rematch-starting" role="status">
           Starting rematch…
         </p>
-      ) : (
+      ) : opponentGone ? null : (
         <button
           type="button"
           className={`${styles.primary} ${styles.resultPrimary}`}

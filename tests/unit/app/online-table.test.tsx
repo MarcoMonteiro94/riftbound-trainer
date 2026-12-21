@@ -161,6 +161,31 @@ describe("OnlineRoomPanel", () => {
     act(() => rematch!.click());
     expect(onRematch).toHaveBeenCalledTimes(1);
   });
+
+  it("hides the rematch vote while the opponent is disconnected", () => {
+    const finished: RoomView = { ...ROOM, status: "finished" };
+    act(() =>
+      root.render(
+        <OnlineRoomPanel
+          room={finished}
+          seat="p1"
+          opponentName="Bia"
+          inviteUrl="http://localhost/online/room/ROOM2345"
+          presence={{
+            seats: {
+              p1: { connected: true, name: "Ana" },
+              p2: { connected: false, name: "Bia" },
+            },
+            spectators: 0,
+          }}
+          rematch={{ status: "idle", votes: [] }}
+          onRematch={() => undefined}
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-rematch"]')).toBeNull();
+  });
 });
 
 describe("MatchLifecycle online", () => {
@@ -373,7 +398,7 @@ describe("MatchLifecycle online", () => {
     expect(rematchButton.textContent).toBe("Waiting for Opponent…");
   });
 
-  it("shows the opponent left notice and re-enables Rematch when the vote was cancelled", () => {
+  it("shows the opponent left notice and keeps Rematch unavailable while the opponent is gone", () => {
     const session = scenarioSession("opening");
     session.apply("p2", {
       intentId: "concede-1",
@@ -418,16 +443,63 @@ describe("MatchLifecycle online", () => {
     const result = container.querySelector('[data-testid="game-result"]');
     expect(result?.textContent).toContain("Bia left the room. The rematch was cancelled.");
     expect(result?.textContent).toContain("The result is final. Leave the room");
-    const rematchButton = container.querySelector<HTMLButtonElement>(
-      '[data-testid="game-result"] [data-testid="online-rematch"]',
-    )!;
-    expect(rematchButton.disabled).toBe(false);
-    expect(rematchButton.textContent).toBe("Rematch");
+    expect(result?.querySelector('[data-testid="online-rematch"]')).toBeNull();
+    expect(result?.querySelector('[data-testid="online-rematch-hint"]')).toBeNull();
+    expect(result?.textContent).not.toContain("Waiting for Opponent…");
     const history = container.querySelector<HTMLAnchorElement>(
       '[data-testid="game-result"] [data-testid="online-view-history"]',
     );
     expect(history?.textContent).toBe("View in history");
     expect(history?.getAttribute("href")).toBe("/you/matches/match-x");
+  });
+
+  it("never shows Waiting for Opponent when the opponent is gone and a vote was pending", () => {
+    const session = scenarioSession("opening");
+    session.apply("p2", {
+      intentId: "concede-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "concede", seat: "p2" },
+    });
+    const room: RoomView = {
+      ...ROOM,
+      status: "finished",
+      seats: {
+        p1: { seat: "p1", name: "Ana", connected: true, ready: true },
+        p2: { seat: "p2", name: "Bia", connected: false, ready: true },
+      },
+    };
+    const snapshot = session.snapshotFor("p1", {
+      presence: {
+        seats: {
+          p1: { connected: true, name: "Ana" },
+          p2: { connected: false, name: "Bia" },
+        },
+        spectators: 0,
+      },
+      rematch: { status: "waiting", votes: ["p1"] },
+    });
+    const controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: snapshot,
+    });
+    act(() =>
+      root.render(
+        <OnlineTable
+          controller={controller}
+          seat="p1"
+          room={room}
+          connection="connected"
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    const result = container.querySelector('[data-testid="game-result"]');
+    expect(result?.textContent).toContain("Bia left the room. The rematch was cancelled.");
+    expect(result?.querySelector('[data-testid="online-rematch"]')).toBeNull();
+    expect(result?.querySelector('[data-testid="online-rematch-hint"]')).toBeNull();
+    expect(result?.textContent).not.toContain("Waiting for Opponent…");
   });
 
   it("omits the View in history link for practice rooms without a match history entry", () => {
