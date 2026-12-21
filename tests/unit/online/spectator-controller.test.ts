@@ -337,4 +337,79 @@ describe("OnlineWatchView component", () => {
     expect(result?.textContent).toContain("Player 1 conceded.");
     expect(container.textContent).not.toMatch(/\bYou\b/);
   });
+
+  it("shows the error instead of a stale lobby when the room closed (#1130)", () => {
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: { ...ROOM, status: "lobby", matchId: null },
+          controller: null,
+          connection: "connected",
+          error: `Room ${ROOM.code} was not found`,
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-watch-lobby"]')).toBeNull();
+    const error = container.querySelector('[data-testid="online-watch-error"]');
+    expect(error).not.toBeNull();
+    expect(error?.querySelector('[role="alert"]')?.textContent).toBe(
+      `Room ${ROOM.code} was not found`,
+    );
+    expect(container.querySelector('[data-testid="online-watch"]')).toBeNull();
+  });
+
+  it("shows the error instead of a stale live board after a previous snapshot (#1130)", () => {
+    const session = scenarioSession("incinerate");
+    const controller = createSpectatorMatchController({
+      connection: new FakeConnection(),
+      initial: spectatorSnapshot(session),
+    });
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: ROOM,
+          controller,
+          connection: "connected",
+          error: `Room ${ROOM.code} was not found`,
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-testid="spectator-table"]')).toBeNull();
+    expect(container.querySelector('[data-testid="online-watch-error"]')).not.toBeNull();
+  });
+
+  it("treats a closed room view as an error even before the error message arrives (#1130)", () => {
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: { ...ROOM, status: "closed", matchId: null },
+          controller: null,
+          connection: "connected",
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-watch-lobby"]')).toBeNull();
+    const error = container.querySelector('[data-testid="online-watch-error"]');
+    expect(error).not.toBeNull();
+    expect(error?.textContent).toContain(`Room ${ROOM.code} is closed`);
+  });
+
+  it("clears the error when a welcome arrives on reconnect", () => {
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: { ...ROOM, status: "lobby", matchId: null },
+          controller: null,
+          connection: "connected",
+          error: null,
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-watch-error"]')).toBeNull();
+    expect(container.querySelector('[data-testid="online-watch-lobby"]')).not.toBeNull();
+  });
 });

@@ -19,7 +19,14 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { clickHeaderButton } from "../helpers";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  openPrivateRoom,
+  selectLobbyDeck,
+  type OnlineFixture,
+} from "./fixture";
 
 test.use({
   video: "on",
@@ -521,6 +528,102 @@ test("a spectator does not affect a player's disconnect grace and sees the final
     await contextB.close().catch(() => undefined);
     await contextC.close().catch(() => undefined);
     await contextA.close().catch(() => undefined);
+    await started.stop();
+  }
+});
+
+test("a spectator leaves the stale lobby and sees the error when the host closes the room (#1130)", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const started = await startMatch(browser, {
+    ONLINE_ACTION_TIMEOUT_MS: "300000",
+    ONLINE_DISCONNECT_GRACE_MS: "30000",
+  });
+  const { pageA, code } = started.players;
+  const contextC = await newAuthedContext(browser);
+  const pageC = await contextC.newPage();
+  try {
+    // Two players sit in the lobby; the spectator enters through the hub's Watch form.
+    await pageC.goto("/online");
+    await pageC.getByTestId("watch-room-code-input").fill(code);
+    await pageC.getByTestId("watch-room").click();
+    await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
+    await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
+    await expect(pageC.getByTestId("watch-lobby-status")).toHaveText("Match not started yet");
+
+    // The host leaves the lobby: the room is closed and removed.
+    await pageA.getByTestId("online-leave").click();
+    await expect(pageA).toHaveURL(/\/online$/);
+
+    // The spectator leaves the obsolete lobby and sees the closed/not-found error.
+    await expect(pageC.getByTestId("online-watch-lobby")).toHaveCount(0, { timeout: 10_000 });
+    const error = pageC.getByTestId("online-watch-error");
+    await expect(error).toBeVisible();
+    await expect(error).toContainText(/closed|not found/i);
+    await expect(error.getByRole("alert")).toBeVisible();
+    await expect(pageC.getByTestId("online-watch")).toHaveCount(0);
+    await testInfo.attach("spectator-closed-lobby", {
+      body: await pageC.screenshot(),
+      contentType: "image/png",
+    });
+  } finally {
+    await contextC.close().catch(() => undefined);
+    await started.stop();
+  }
+});
+
+test("a spectator with a loaded snapshot shows the error after the room disappears (#1130)", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const started = await startMatch(browser, {
+    ONLINE_ACTION_TIMEOUT_MS: "300000",
+    ONLINE_DISCONNECT_GRACE_MS: "30000",
+  });
+  const { pageA, pageB, code } = started.players;
+  const contextC = await newAuthedContext(browser);
+  const pageC = await contextC.newPage();
+  let restarted: OnlineFixture | null = null;
+  try {
+    await pageA.getByTestId("online-ready").click();
+    await pageB.getByTestId("online-ready").click();
+    await expect(pageA.getByTestId("match-table")).toBeVisible();
+    await expect(pageB.getByTestId("match-table")).toBeVisible();
+
+    // The spectator receives welcome + a live snapshot and renders the real board.
+    await pageC.goto(`/online/watch/${code}`);
+    await expect(pageC.getByTestId("spectator-table")).toBeVisible();
+
+    // End the match and let both seats leave.
+    await clickHeaderButton(pageA, "Concede");
+    await pageA.getByRole("button", { name: "Concede game" }).click();
+    await expect(pageA.getByTestId("game-result")).toBeVisible();
+    await expect(pageB.getByTestId("game-result")).toBeVisible();
+    await expect(pageC.getByTestId("watch-result")).toBeVisible();
+    await pageA.getByTestId("online-leave").click();
+    await expect(pageA).toHaveURL(/\/online$/);
+    await pageB.getByTestId("online-leave").click();
+    await expect(pageB).toHaveURL(/\/online$/);
+
+    // The room disappears (fresh server store, like an expired room): the
+    // spectator reconnect gets room_not_found and must drop the stale board.
+    await started.stop();
+    restarted = await startOnlineFixture({ env: { ONLINE_STORE: "memory" } });
+
+    await expect(pageC.getByTestId("spectator-table")).toHaveCount(0, { timeout: 15_000 });
+    const error = pageC.getByTestId("online-watch-error");
+    await expect(error).toBeVisible();
+    await expect(error).toContainText(/closed|not found/i);
+    await expect(error.getByRole("alert")).toBeVisible();
+    await expect(pageC.getByTestId("online-watch")).toHaveCount(0);
+    await testInfo.attach("spectator-room-gone-after-snapshot", {
+      body: await pageC.screenshot(),
+      contentType: "image/png",
+    });
+  } finally {
+    await contextC.close().catch(() => undefined);
+    await restarted?.stop();
     await started.stop();
   }
 });
