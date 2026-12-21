@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
 import type { GlobalStatsPayload } from "@/lib/stats/global";
 import { fetchGlobalStats, isAbortError, type StatsFilters } from "./stats-data";
 import { StatsBodySkeleton } from "./stats-skeleton";
@@ -11,6 +12,7 @@ import styles from "./stats.module.css";
 type LoadState =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
+  | { readonly kind: "unauthorized" }
   | { readonly kind: "ready"; readonly data: GlobalStatsPayload };
 
 export interface StatsScreenProps {
@@ -45,6 +47,10 @@ function StatsScreenInner({ filters }: StatsScreenProps) {
       })
       .catch((error: unknown) => {
         if (!active || isAbortError(error)) return;
+        if (isUnauthorizedError(error)) {
+          setState({ kind: "unauthorized" });
+          return;
+        }
         setState({ kind: "error" });
       });
     return () => {
@@ -52,6 +58,11 @@ function StatsScreenInner({ filters }: StatsScreenProps) {
       controller.abort();
     };
   }, [attempt, mode, period, season]);
+
+  useEffect(() => {
+    if (state.kind !== "unauthorized") return;
+    redirectToLogin();
+  }, [state.kind]);
 
   const retry = useCallback(() => {
     setState({ kind: "loading" });
@@ -63,6 +74,30 @@ function StatsScreenInner({ filters }: StatsScreenProps) {
       <div className={styles.pageInner} data-testid="stats" data-state="loading">
         <StatsHeader />
         <StatsBodySkeleton />
+      </div>
+    );
+  }
+
+  if (state.kind === "unauthorized") {
+    return (
+      <div className={styles.pageInner} data-testid="stats" data-state="unauthorized">
+        <StatsHeader />
+        <section
+          className={styles.errorState}
+          role="alert"
+          aria-labelledby="stats-session-expired-title"
+          data-testid="stats-session-expired"
+        >
+          <h2 id="stats-session-expired-title" className={styles.errorTitle}>
+            Your session has expired
+          </h2>
+          <p className={styles.muted}>Sign in again to see the global stats.</p>
+          <div className={styles.errorActions}>
+            <a href={loginPathForPage()} className="btn btn-primary" data-testid="stats-sign-in">
+              Sign in
+            </a>
+          </div>
+        </section>
       </div>
     );
   }

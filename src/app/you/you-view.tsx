@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
 import { formatPeriodLabel, formatStreak } from "@/lib/stats/format";
 import {
   DEFAULT_YOU_FILTERS,
@@ -57,6 +58,7 @@ export interface YouViewProps {
 type LoadState =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
+  | { readonly kind: "unauthorized" }
   | {
       readonly kind: "ready";
       readonly stats: UserStats;
@@ -546,6 +548,20 @@ function YouBody({
 }) {
   if (state.kind === "loading") return <YouBodySkeleton />;
 
+  if (state.kind === "unauthorized") {
+    return (
+      <section className={styles.errorState} role="alert" data-testid="you-session-expired">
+        <h2 className={styles.errorTitle}>Your session has expired</h2>
+        <p className={styles.muted}>Sign in again to see your stats and match history.</p>
+        <div className={styles.errorActions}>
+          <a href={loginPathForPage()} className="btn btn-primary" data-testid="you-sign-in">
+            Sign in
+          </a>
+        </div>
+      </section>
+    );
+  }
+
   if (state.kind === "error") {
     return (
       <section className={styles.errorState} role="alert" data-testid="you-error">
@@ -751,6 +767,10 @@ function YouViewInner({ profile, filters, currentSeason }: YouViewProps) {
       });
     })().catch((error: unknown) => {
       if (!active || generation.current !== currentGeneration || isAbortError(error)) return;
+      if (isUnauthorizedError(error)) {
+        setState({ kind: "unauthorized" });
+        return;
+      }
       setState({ kind: "error" });
     });
     return () => {
@@ -758,6 +778,11 @@ function YouViewInner({ profile, filters, currentSeason }: YouViewProps) {
       controller.abort();
     };
   }, [mode, period, attempt]);
+
+  useEffect(() => {
+    if (state.kind !== "unauthorized") return;
+    redirectToLogin();
+  }, [state.kind]);
 
   const retry = useCallback(() => {
     setState({ kind: "loading" });
@@ -788,6 +813,11 @@ function YouViewInner({ profile, filters, currentSeason }: YouViewProps) {
       })
       .catch((error: unknown) => {
         if (generation.current !== currentGeneration || isAbortError(error)) return;
+        if (isUnauthorizedError(error)) {
+          setState({ kind: "unauthorized" });
+          setMoreError(false);
+          return;
+        }
         setMoreError(true);
       })
       .finally(() => {
