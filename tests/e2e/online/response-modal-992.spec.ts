@@ -427,6 +427,11 @@ async function startRoom(
 
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
+  const opponentName = (await pageA
+    .getByTestId("online-seat-p2")
+    .locator("strong")
+    .textContent())!.trim();
+  expect(opponentName).not.toBe("Player 2");
 
   await selectLobbyDeck(pageA, "starter:annie");
   await selectLobbyDeck(pageB, "starter:garen");
@@ -436,7 +441,7 @@ async function startRoom(
   await expect(pageB.getByTestId("match-table")).toBeVisible();
   await passInteractiveSetup(pageA, pageB, shape.mobile);
   await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
-  return { contextA, contextB, pageA, pageB, code };
+  return { contextA, contextB, pageA, pageB, code, opponentName };
 }
 
 /**
@@ -465,13 +470,13 @@ async function reachResponseWindow(pageA: Page, pageB: Page, shape: Shape): Prom
   await expect(pageA.getByTestId("response-dialog")).toBeVisible();
 }
 
-async function expectResponseDialogContent(page: Page): Promise<void> {
+async function expectResponseDialogContent(page: Page, opponentName: string): Promise<void> {
   const dialog = page.getByTestId("response-dialog");
   await expect(dialog).toHaveAttribute("role", "dialog");
   await expect(dialog).toHaveAttribute("aria-modal", "true");
-  await expect(dialog).toContainText("Respond to Player 2's spell");
+  await expect(dialog).toContainText(`Respond to ${opponentName}'s spell`);
   await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("Confront");
-  await expect(dialog).toContainText("Player 2 has the Chain");
+  await expect(dialog).toContainText(`${opponentName} has the Chain`);
   await expect(dialog).toContainText("You can respond with");
   await expect(
     page.locator('[data-testid="response-option"][data-card-name="Flash"]'),
@@ -583,12 +588,13 @@ for (const shape of SHAPES) {
       pageA: initialPageA,
       pageB,
       code,
+      opponentName,
     } = await startRoom(browser, shape, { practice });
     let pageA = initialPageA;
     let contextC: BrowserContext | null = null;
     try {
       await reachResponseWindow(pageA, pageB, shape);
-      await expectResponseDialogContent(pageA);
+      await expectResponseDialogContent(pageA, opponentName);
       await expect(pageA.getByTestId("response-dialog")).toBeVisible();
       await expect(pageB.getByTestId("response-dialog")).toHaveCount(0);
       await expect(pageB.getByTestId("response-pill")).toHaveCount(0);
