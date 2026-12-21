@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickHeaderButton } from "./helpers";
+import { clickHeaderButton, waitForBoard } from "./helpers";
 
 // #501: the board bands never draw over each other. Battlefields and their titles,
 // rune rows with their label, legend, champion, base, piles, hands, score tracks
@@ -152,7 +152,8 @@ async function bandReport(page: Page): Promise<Report> {
 async function open(page: Page, url: string) {
   await page.goto(url);
   await expect(page.locator(TABLE)).toBeVisible();
-  // Let the board settle (fonts, measured hand fan) before measuring.
+  // Let the board hydrate and settle its measurements before measuring.
+  await waitForBoard(page);
   await page.waitForTimeout(150);
 }
 
