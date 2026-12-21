@@ -386,6 +386,18 @@ test("signed-in global stats show aggregates, filters, empty/invalid states, pri
   await expect(page.getByTestId("stats-invalid-filters")).toContainText("YYYY-MM");
   await expect(page.getByTestId("stats-error")).toHaveCount(0);
 
+  // Repeated query params use the first value, matching the API's URLSearchParams.get (#1168).
+  await openStats(
+    page,
+    `/stats?period=season&period=all&mode=ranked&mode=all&season=${SEASON}&season=2031-12`,
+  );
+  await expect(page.getByTestId("period-select")).toHaveValue("season");
+  await expect(page.getByTestId("mode-select")).toHaveValue("ranked");
+  await expect(page.getByTestId("season-select")).toHaveValue(SEASON);
+  await expect(page.getByTestId("stats-card-matches")).toContainText("3");
+  await page.goto("/stats?period=year&period=season");
+  await expect(page.getByTestId("stats-invalid-filters")).toContainText("Period must be one of");
+
   // API: private short cache, public projection, ignored unknown params and validation.
   const api = await page.request.get(
     `/api/stats/global?period=season&season=${SEASON}&mode=all&accountId=${PLAYER_B}`,

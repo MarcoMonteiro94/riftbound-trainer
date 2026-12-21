@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requirePageUser } from "@/lib/auth/guard";
 import { getViewer } from "@/lib/auth/profile";
+import { firstSearchParam } from "@/lib/search-params";
 import { defaultSeason } from "@/lib/stats";
 import { parseYouFilters } from "./you-data";
 import { YouFilterInvalid, YouView } from "./you-view";
@@ -23,10 +24,7 @@ export default async function YouPage({
   const viewer = await getViewer();
   const params = await searchParams;
   const parsed = parseYouFilters({
-    get: (name) => {
-      const value = params[name];
-      return typeof value === "string" ? value : null;
-    },
+    get: (name) => firstSearchParam(params[name]),
   });
   const displayName =
     viewer?.profile?.displayName?.trim() ||

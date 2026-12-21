@@ -75,11 +75,19 @@ describe("/stats page (#1133)", () => {
     expect(html).not.toContain("22222222-2222-4222-8222-222222222222");
   });
 
-  it("uses the default filters when a repeated query param arrives as an array", async () => {
+  it("uses the first value when a repeated query param arrives as an array (#1168)", async () => {
     requirePageUser.mockResolvedValue(USER);
-    const html = await renderPage({ period: ["7d", "bad"], mode: ["ranked", "all"] });
+    const html = await renderPage({
+      period: ["season", "year"],
+      mode: ["ranked", "all"],
+      season: ["2026-11", "2026-12"],
+    });
     expect(html).toContain('data-testid="stats-loading"');
     expect(html).not.toContain('data-testid="stats-invalid-filters"');
+
+    const invalidFirst = await renderPage({ period: ["year", "season"] });
+    expect(invalidFirst).toContain('data-testid="stats-invalid-filters"');
+    expect(invalidFirst).not.toContain('data-testid="stats-loading"');
   });
 
   it.each([

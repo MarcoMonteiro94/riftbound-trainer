@@ -686,6 +686,30 @@ test("filters, cursor pagination, detail, 404 of another account and error retry
   await expect(page).toHaveURL(/\/you$/);
   await expect(page.getByTestId("you-summary")).toBeVisible();
 
+  // Repeated query params use the first value, matching the API's URLSearchParams.get (#1168).
+  await page.goto("/you?mode=ranked&mode=casual&period=season&period=all");
+  await expect(page.getByTestId("you-summary")).toBeVisible();
+  await expect(page.getByTestId("you-filter-mode-ranked")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByTestId("you-filter-period-season")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(page.getByTestId("you-filter-summary")).toContainText(
+    `Ranked · ${monthLabel(currentSeason())}`,
+  );
+  const duplicateRequest = [...state.requests]
+    .reverse()
+    .find((url) => url.pathname === "/api/me/matches");
+  expect(duplicateRequest?.searchParams.get("mode")).toBe("ranked");
+  expect(duplicateRequest?.searchParams.get("period")).toBe("season");
+
+  await page.goto("/you?mode=bogus&mode=ranked");
+  await expect(page.getByTestId("you-invalid-filters")).toBeVisible();
+  await expect(page.getByTestId("you-invalid-filters")).toContainText(
+    "Mode must be All, Casual or Ranked.",
+  );
+  await page.goto("/you");
+
   // Match detail from the list link.
   const firstLink = page.getByTestId("you-match-link").first();
   await expect(firstLink).toHaveAttribute("href", `/you/matches/${FIRST.matchId}`);
