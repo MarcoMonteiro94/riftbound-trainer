@@ -127,6 +127,8 @@ export interface OnlineLifecycle {
   readonly rematch: RematchView;
   readonly onRematch: () => void;
   readonly onLeaveRoom: () => void;
+  /** Link para o detalhe da partida online no histórico (/you/matches/[id]). */
+  readonly historyHref?: string;
   readonly slots?: {
     readonly waiting?: ReactNode;
     readonly result?: ReactNode;
@@ -797,6 +799,7 @@ function GameResult({
         status: online.rematch.status,
         onRematch: online.onRematch,
         onLeaveRoom: online.onLeaveRoom,
+        ...(online.historyHref === undefined ? {} : { historyHref: online.historyHref }),
         resultNotice: online.slots?.result,
       }
     : undefined;
@@ -833,6 +836,7 @@ interface ResultCardProps {
     readonly status: RematchView["status"];
     readonly onRematch: () => void;
     readonly onLeaveRoom: () => void;
+    readonly historyHref?: string;
     readonly resultNotice?: ReactNode;
   };
   readonly onMinimize?: () => void;
@@ -930,6 +934,15 @@ function ResultCard({
             onRematch={online.onRematch}
           />
           <div className={styles.resultSecondary} data-testid="result-secondary">
+            {online.historyHref ? (
+              <Link
+                href={online.historyHref}
+                className={styles.secondary}
+                data-testid="online-view-history"
+              >
+                View in history
+              </Link>
+            ) : null}
             <OnlineResultConcede onLeaveRoom={online.onLeaveRoom} />
           </div>
         </div>

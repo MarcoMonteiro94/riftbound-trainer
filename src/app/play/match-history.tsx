@@ -103,7 +103,7 @@ export function MatchHistory() {
       {live && (
         <div className={styles.continue} data-testid="continue-match">
           <div className={styles.copy}>
-            <p className={styles.overline}>Match in progress</p>
+            <p className={styles.overline}>Local practice · Match in progress</p>
             <h2 id="history-title" className={styles.title}>
               {deckTitle(live)}
             </h2>
@@ -120,9 +120,12 @@ export function MatchHistory() {
       {results.length > 0 && (
         <div className={styles.recent} data-testid="recent-matches">
           <div className={styles.recentHead}>
-            <h2 id={live ? undefined : "history-title"} className={styles.recentTitle}>
-              Recent matches
-            </h2>
+            <div>
+              <p className={styles.overline}>Local practice history</p>
+              <h2 id={live ? undefined : "history-title"} className={styles.recentTitle}>
+                Recent matches
+              </h2>
+            </div>
             <button type="button" className={styles.textButton} onClick={() => clearMatchResults()}>
               Clear history
             </button>
@@ -174,6 +177,12 @@ export function MatchHistory() {
           </ul>
         </div>
       )}
+      <div className={styles.foot}>
+        <p className={styles.localNote}>Local practice results stay on this device.</p>
+        <Link href="/you" className={styles.outline} data-testid="match-history-full-link">
+          Full match history
+        </Link>
+      </div>
     </section>
   );
 }

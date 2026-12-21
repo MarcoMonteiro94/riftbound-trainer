@@ -3,11 +3,14 @@
 import {
   ArrowRight,
   BookOpen,
+  ChartColumn,
   Check,
   GraduationCap,
   LibraryBig,
   Play,
   Plus,
+  Trophy,
+  User,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -200,6 +203,28 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
             <span className={styles.statNumber}>{starters.length}</span> starter decks ·{" "}
             <span className={styles.statNumber}>{decks.length}</span> decks ready to play
           </p>
+          <nav
+            className={styles.recordLinks}
+            aria-label="Your record and community stats"
+            data-testid="play-record-links"
+          >
+            <Link href="/you" className={styles.recordLink} data-testid="play-you-link">
+              <User aria-hidden="true" size={15} strokeWidth={1.8} />
+              Your match history
+            </Link>
+            <Link href="/stats" className={styles.recordLink} data-testid="play-stats-link">
+              <ChartColumn aria-hidden="true" size={15} strokeWidth={1.8} />
+              Global stats
+            </Link>
+            <Link
+              href="/leaderboard"
+              className={styles.recordLink}
+              data-testid="play-leaderboard-link"
+            >
+              <Trophy aria-hidden="true" size={15} strokeWidth={1.8} />
+              Leaderboard
+            </Link>
+          </nav>
         </div>
         {equipped && (
           <section className={styles.equipped} aria-label="Equipped deck">

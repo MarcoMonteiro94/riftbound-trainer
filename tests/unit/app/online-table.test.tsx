@@ -423,6 +423,38 @@ describe("MatchLifecycle online", () => {
     )!;
     expect(rematchButton.disabled).toBe(false);
     expect(rematchButton.textContent).toBe("Rematch");
+    const history = container.querySelector<HTMLAnchorElement>(
+      '[data-testid="game-result"] [data-testid="online-view-history"]',
+    );
+    expect(history?.textContent).toBe("View in history");
+    expect(history?.getAttribute("href")).toBe("/you/matches/match-x");
+  });
+
+  it("omits the View in history link for practice rooms without a match history entry", () => {
+    const session = scenarioSession("opening");
+    session.apply("p2", {
+      intentId: "concede-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "concede", seat: "p2" },
+    });
+    const controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: session.snapshotFor("p1"),
+    });
+    act(() =>
+      root.render(
+        <OnlineTable
+          controller={controller}
+          seat="p1"
+          room={{ ...ROOM, status: "finished", practice: true }}
+          connection="connected"
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-view-history"]')).toBeNull();
   });
 });
 

@@ -185,6 +185,15 @@ describe("PlayHub", () => {
     expect(play.searchParams.get("p2")).toBe("garen");
   });
 
+  it("links your match history, global stats and the leaderboard from the hub", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    const nav = container.querySelector('[data-testid="play-record-links"]');
+    expect(nav).not.toBeNull();
+    expect(link("Your match history")?.getAttribute("href")).toBe("/you");
+    expect(link("Global stats")?.getAttribute("href")).toBe("/stats");
+    expect(link("Leaderboard")?.getAttribute("href")).toBe("/leaderboard");
+  });
+
   it("explains when saved decks are unavailable instead of showing a generic warning", () => {
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={true} />));
     expect(container.textContent).toContain(

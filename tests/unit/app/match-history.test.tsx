@@ -71,6 +71,12 @@ describe("MatchHistory (hub)", () => {
     expect(container.textContent).toContain("Turn 4");
     expect(container.querySelector("#history-title")!.textContent).toBe("Annie");
     expect(container.textContent).not.toContain("Seed 3");
+    expect(container.textContent).toContain("Local practice");
+    const full = container.querySelector<HTMLAnchorElement>(
+      "[data-testid=match-history-full-link]",
+    )!;
+    expect(full.textContent).toBe("Full match history");
+    expect(full.getAttribute("href")).toBe("/you");
   });
 
   it("#677: Rematch drops the seed, and `new=1` stands in when nothing else is left", () => {
@@ -122,6 +128,7 @@ describe("MatchHistory (hub)", () => {
     expect(rows()).toHaveLength(5);
     expect(rows()[0]!.textContent).toContain("Won"); // r7, the newest
     expect(rows()[0]!.textContent).toContain("Bot · Hard");
+    expect(container.textContent).toContain("Local practice history");
     expect(rows()[0]!.textContent).toContain("9 turns");
     expect(rows()[1]!.textContent).toContain("Lost"); // r6
     const rematch = rows()[0]!.querySelector<HTMLAnchorElement>("a")!;

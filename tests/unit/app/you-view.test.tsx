@@ -117,6 +117,8 @@ describe("YouView loaded state (#1101)", () => {
     expect(container.querySelector("h1")?.textContent).toBe("You");
     expect(query("you-profile-name")?.textContent).toBe("Player One");
     expect(query("you-plan-badge")?.textContent).toContain("Free");
+    expect(query("you-stats-link")?.getAttribute("href")).toBe("/stats");
+    expect(query("you-leaderboard-link")?.getAttribute("href")).toBe("/leaderboard");
     expect([...container.querySelectorAll("h2")].map((heading) => heading.textContent)).toEqual([
       "Summary",
       "Top decks",

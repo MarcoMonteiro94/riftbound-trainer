@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+let pathname = "/play";
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("@/app/login/actions", () => ({ signOutAction: vi.fn() }));
+
+import { SiteShell } from "@/components/shell/SiteShell";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+function links(scope: ParentNode = container): HTMLAnchorElement[] {
+  return [...scope.querySelectorAll<HTMLAnchorElement>("a")];
+}
+
+function linkByText(scope: ParentNode, text: string): HTMLAnchorElement {
+  const link = links(scope).find((candidate) => candidate.textContent?.trim() === text);
+  expect(link, text).toBeDefined();
+  return link!;
+}
+
+const SIGNED_IN = { email: "player@riftbound.gg", displayName: "Player One", premium: false };
+
+describe("SiteShell global navigation (S9, #1107)", () => {
+  it("links You, Stats and Leaderboard in the desktop sidebar and marks the active route", () => {
+    pathname = "/stats";
+    act(() => root.render(<SiteShell viewer={SIGNED_IN}>content</SiteShell>));
+    const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+    for (const [label, href] of [
+      ["You", "/you"],
+      ["Stats", "/stats"],
+      ["Leaderboard", "/leaderboard"],
+    ] as const) {
+      const link = linkByText(sidebar, label);
+      expect(link.getAttribute("href")).toBe(href);
+      const box = link.getBoundingClientRect();
+      expect(box.height).toBeGreaterThanOrEqual(0);
+    }
+    expect(linkByText(sidebar, "Stats").getAttribute("aria-current")).toBe("page");
+    expect(linkByText(sidebar, "You").hasAttribute("aria-current")).toBe(false);
+    expect(linkByText(sidebar, "Leaderboard").hasAttribute("aria-current")).toBe(false);
+    const header = container.querySelector('[data-testid="site-header"]')!;
+    expect(header.textContent).toContain("Stats");
+  });
+
+  it("marks You active on /you and on a match detail sub-route", () => {
+    for (const route of ["/you", "/you/matches/abc"]) {
+      pathname = route;
+      act(() => root.render(<SiteShell viewer={SIGNED_IN}>content</SiteShell>));
+      const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+      expect(linkByText(sidebar, "You").getAttribute("aria-current")).toBe("page");
+      expect(linkByText(sidebar, "Stats").hasAttribute("aria-current")).toBe(false);
+      const tabs = container.querySelector('[data-testid="mobile-tab-bar"]')!;
+      expect(linkByText(tabs, "You").getAttribute("href")).toBe("/you");
+      expect(linkByText(tabs, "You").getAttribute("aria-current")).toBe("page");
+    }
+  });
+
+  it("points the mobile You tab to /you when signed in without adding tabs", () => {
+    pathname = "/leaderboard";
+    act(() => root.render(<SiteShell viewer={SIGNED_IN}>content</SiteShell>));
+    const tabs = container.querySelector('[data-testid="mobile-tab-bar"]')!;
+    expect(links(tabs).map((link) => link.textContent?.trim())).toEqual([
+      "Home",
+      "Cards",
+      "Play",
+      "Decks",
+      "You",
+    ]);
+    expect(linkByText(tabs, "You").getAttribute("href")).toBe("/you");
+    const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+    expect(linkByText(sidebar, "Leaderboard").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("redirects guests through login and never exposes protected hrefs", () => {
+    pathname = "/play";
+    act(() => root.render(<SiteShell viewer={null}>content</SiteShell>));
+    const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+    for (const [label, next] of [
+      ["You", "/you"],
+      ["Stats", "/stats"],
+      ["Leaderboard", "/leaderboard"],
+    ] as const) {
+      const link = linkByText(sidebar, label);
+      expect(link.getAttribute("href")).toBe(`/login?next=${encodeURIComponent(next)}`);
+    }
+    const tabs = container.querySelector('[data-testid="mobile-tab-bar"]')!;
+    expect(linkByText(tabs, "You").getAttribute("href")).toBe(
+      `/login?next=${encodeURIComponent("/you")}`,
+    );
+    for (const link of links()) {
+      const href = link.getAttribute("href") ?? "";
+      expect(href === "/you" || href.startsWith("/you/")).toBe(false);
+      expect(href === "/stats").toBe(false);
+      expect(href === "/leaderboard").toBe(false);
+    }
+  });
+});

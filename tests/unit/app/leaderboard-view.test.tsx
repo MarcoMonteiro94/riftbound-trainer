@@ -90,6 +90,7 @@ describe("LeaderboardView (#1048)", () => {
     expect(options[1]).toBe("November 2025");
     expect(container.textContent).toContain("December 2026 (2026-12)");
     expect(query("season-submit")?.textContent).toBe("View season");
+    expect(query("leaderboard-you-link")?.getAttribute("href")).toBe("/you");
   });
 
   it("renders a semantic table with scopes, numbers, provisional text and the user row", () => {

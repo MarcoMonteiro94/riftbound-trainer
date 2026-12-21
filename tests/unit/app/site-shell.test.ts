@@ -10,12 +10,28 @@ import {
 import { normalizeTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/components/shell/theme";
 
 describe("shell navigation", () => {
-  it("offers Home, Play, Cards and Decks in the sidebar", () => {
-    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Home", "Play", "Cards", "Decks"]);
-    expect(NAV_ITEMS.map((item) => item.href)).toEqual(["/", "/play", "/cards", "/decks"]);
+  it("offers Home, Play, Cards, Decks, You, Stats and Leaderboard in the sidebar", () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual([
+      "Home",
+      "Play",
+      "Cards",
+      "Decks",
+      "You",
+      "Stats",
+      "Leaderboard",
+    ]);
+    expect(NAV_ITEMS.map((item) => item.href)).toEqual([
+      "/",
+      "/play",
+      "/cards",
+      "/decks",
+      "/you",
+      "/stats",
+      "/leaderboard",
+    ]);
   });
 
-  it("offers five mobile tabs with Play elevated in the centre", () => {
+  it("offers five mobile tabs with Play elevated in the centre and You pointing to /you", () => {
     expect(MOBILE_TAB_ITEMS.map((item) => item.label)).toEqual([
       "Home",
       "Cards",
@@ -28,7 +44,7 @@ describe("shell navigation", () => {
       "/cards",
       "/play",
       "/decks",
-      "/account",
+      "/you",
     ]);
     expect(MOBILE_TAB_ITEMS.find((item) => item.elevated)?.label).toBe("Play");
   });
@@ -40,6 +56,9 @@ describe("shell navigation", () => {
     expect(isActivePath("/play", "/cards")).toBe(false);
     expect(isActivePath("/", "/")).toBe(true);
     expect(isActivePath("/play", "/")).toBe(false);
+    expect(isActivePath("/you/matches/abc", "/you")).toBe(true);
+    expect(isActivePath("/stats", "/stats")).toBe(true);
+    expect(isActivePath("/leaderboard", "/leaderboard")).toBe(true);
   });
 
   it("marks Play as the active nav item on the online hub", () => {
@@ -47,6 +66,16 @@ describe("shell navigation", () => {
     expect(isNavActive("/online/room/ABCD", "/play")).toBe(true);
     expect(isNavActive("/cards", "/play")).toBe(false);
     expect(isNavActive("/online", "/cards")).toBe(false);
+  });
+
+  it("marks You, Stats and Leaderboard active on their own routes only", () => {
+    expect(isNavActive("/you", "/you")).toBe(true);
+    expect(isNavActive("/you/matches/abc", "/you")).toBe(true);
+    expect(isNavActive("/stats", "/stats")).toBe(true);
+    expect(isNavActive("/leaderboard", "/leaderboard")).toBe(true);
+    expect(isNavActive("/you", "/stats")).toBe(false);
+    expect(isNavActive("/stats", "/leaderboard")).toBe(false);
+    expect(isNavActive("/leaderboard", "/you")).toBe(false);
   });
 
   it("keeps the global shell off focus mode, login and dev previews", () => {
@@ -60,6 +89,13 @@ describe("shell navigation", () => {
     expect(hidesSiteShell("/play")).toBe(false);
     expect(hidesSiteShell("/cards")).toBe(false);
     expect(hidesSiteShell("/decks/abc")).toBe(false);
+  });
+
+  it("keeps the global shell on /you, /stats, /leaderboard and match detail", () => {
+    expect(hidesSiteShell("/you")).toBe(false);
+    expect(hidesSiteShell("/you/matches/abc")).toBe(false);
+    expect(hidesSiteShell("/stats")).toBe(false);
+    expect(hidesSiteShell("/leaderboard")).toBe(false);
   });
 
   it("leaves guests on the public landing without the workspace shell (#1043)", () => {
@@ -80,6 +116,10 @@ describe("shell navigation", () => {
     expect(sectionLabel("/play")).toBe("Play");
     expect(sectionLabel("/cards/abc")).toBe("Cards");
     expect(sectionLabel("/decks/abc")).toBe("Decks");
+    expect(sectionLabel("/you")).toBe("You");
+    expect(sectionLabel("/you/matches/abc")).toBe("You");
+    expect(sectionLabel("/stats")).toBe("Stats");
+    expect(sectionLabel("/leaderboard")).toBe("Leaderboard");
     expect(sectionLabel("/online")).toBe("Online");
     expect(sectionLabel("/unknown")).toBe("Workspace");
   });

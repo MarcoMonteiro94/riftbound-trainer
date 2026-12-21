@@ -66,6 +66,45 @@
   font-variant-numeric: tabular-nums;
 }
 
+.recordLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.recordLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  text-decoration: none;
+  transition: color var(--dur-quick) var(--ease);
+}
+
+.recordLink svg {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .recordLink:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recordLink {
+    transition: none;
+  }
+}
+
 .equipped {
   display: flex;
   align-items: center;

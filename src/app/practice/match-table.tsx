@@ -120,6 +120,7 @@ export interface OnlineTableChrome {
   readonly rematch: RematchView;
   readonly onRematch: () => void;
   readonly onLeaveRoom: () => void;
+  readonly historyHref?: string;
   readonly lobbyPanel: React.ReactNode;
   readonly slots?: OnlineTableSlots;
 }
@@ -925,6 +926,9 @@ export function MatchTable({
                                 rematch: online.rematch,
                                 onRematch: online.onRematch,
                                 onLeaveRoom: online.onLeaveRoom,
+                                ...(online.historyHref === undefined
+                                  ? {}
+                                  : { historyHref: online.historyHref }),
                                 ...(online.slots?.lifecycle === undefined
                                   ? {}
                                   : { slots: online.slots.lifecycle }),
