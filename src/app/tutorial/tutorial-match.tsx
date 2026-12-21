@@ -103,6 +103,7 @@ function TutorialSession() {
     <MatchProvider key={match.round} controller={controller}>
       <PlayerNamesProvider plates={PLATES}>
         <MatchTable
+          title="Tutorial"
           sourceLabel="Tutorial"
           vs="bot"
           undoEnabled={false}

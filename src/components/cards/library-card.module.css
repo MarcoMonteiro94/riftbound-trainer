@@ -127,32 +127,30 @@
 }
 
 .name {
-  display: -webkit-box;
-  min-height: calc(2 * 1.25em);
+  /* Two lines reserved, matching the clamped link below. */
+  height: calc(2 * 1.25em);
   margin: 0;
-  overflow: hidden;
   color: var(--color-text);
   font-family: var(--font-text);
   font-size: var(--text-small);
   font-weight: 600;
   line-height: 1.25;
+}
+
+/* The text keeps its 16px look and two-line clamp; the link's own box is a
+   44px touch target extending below the reserved title lines, above the meta
+   text that is not interactive. */
+.nameLink {
+  position: relative;
+  z-index: 1;
+  display: -webkit-box;
+  min-height: var(--touch-min);
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-}
-
-.nameLink {
-  color: inherit;
-  text-decoration: none;
-}
-
-/* Touch: the name is a link, so its row is a 44px target. */
-@media (pointer: coarse) {
-  .nameLink {
-    display: flex;
-    align-items: center;
-    min-height: var(--touch-min);
-  }
 }
 
 .nameLink:focus-visible {
