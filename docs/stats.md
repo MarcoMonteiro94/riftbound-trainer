@@ -232,7 +232,9 @@ winRate, lowSample, notice }` com `winRate` só em n >= 20,
   listas (até 10) ordenadas por jogos desc, vitórias desc e texto
   `COLLATE "C"`. Decks `saved` agrupam por `deck_id` usando o snapshot mais
   recente; `starter`/`custom` agrupam pelo snapshot completo. Nunca saem
-  `accountId`, UUID, e-mail, `deckId` nem lista de cartas.
+  `accountId`, UUID, e-mail, `deckId` nem lista de cartas. Todos os agregados
+  saem de uma única query/round-trip com CTEs materializadas (#1111), para
+  caber no `readWithDeadline` de 4 s no pool `max: 1` (#1066/#1109).
 - `rankedDistribution`: `null` em `mode=casual`; senão
   `{ season, totalPlayers, buckets }` de `ranked_profiles` da temporada
   (`period=season` usa a temporada selecionada; os demais períodos usam o mês

@@ -3,11 +3,12 @@
  * `ranked_profiles`. Recebe o `db` como argumento e só devolve agregados
  * públicos: nenhuma conta/UUID, e-mail, deckId ou lista de cartas sai daqui.
  *
- * As queries filtram por período/modo (limites UTC inclusivos) usando os
- * índices existentes (`match_history_finished_idx`, `match_history_mode_finished_idx`,
- * `match_history_season_mode_idx`, `ranked_profiles_season_rating_idx`) e
- * agrupam no Postgres; os lados de cada partida (p1/p2) entram com um LATERAL
- * `VALUES` para não duplicar SQL de filtro.
+ * Todos os agregados saem de uma única query com CTEs materializadas (#1111):
+ * o pool serverless `max: 1` (#1066) serializa round-trips, e sete leituras
+ * sequenciais estouravam o deadline SSR de 4 s do `readWithDeadline` (#1062).
+ * As CTEs filtram por período/modo (limites UTC inclusivos) usando os índices
+ * existentes e agrupam no Postgres; os lados de cada partida (p1/p2) entram com
+ * um LATERAL `VALUES` para não duplicar SQL de filtro.
  */
 import { sql, type SQL } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -25,7 +26,6 @@ import {
 } from "@/lib/stats/global";
 import { formatPeriodLabel } from "@/lib/stats/format";
 import { STATS_MIN_DISTRIBUTION_GAMES } from "@/lib/stats/sample";
-import { readSequential } from "./read";
 
 export type GlobalStatsDb = PostgresJsDatabase<Record<string, unknown>>;
 
@@ -52,6 +52,19 @@ interface DeckDbRow extends SampleDbRow {
   readonly legend: string;
   readonly champion: string;
   readonly source: string;
+}
+
+interface GlobalStatsDataRow {
+  readonly totals?: { readonly matches?: unknown; readonly active_players?: unknown };
+  readonly byMode?: {
+    readonly casual?: { readonly matches?: unknown; readonly activePlayers?: unknown };
+    readonly ranked?: { readonly matches?: unknown; readonly activePlayers?: unknown };
+  };
+  readonly legends?: readonly LegendDbRow[];
+  readonly champions?: readonly ChampionDbRow[];
+  readonly deckPairs?: readonly DeckPairDbRow[];
+  readonly topDecks?: readonly DeckDbRow[];
+  readonly rankedDistribution?: unknown;
 }
 
 function toNumber(value: unknown): number {
@@ -81,206 +94,23 @@ function whereClause(conditions: readonly SQL[]): SQL {
   return conditions.length === 0 ? sql`` : sql`where ${sql.join([...conditions], sql` and `)}`;
 }
 
-function sidesCte(where: SQL): SQL {
-  return sql`with sides as (
-    select
-      side.legend,
-      side.champion,
-      side.source,
-      side.deck_id,
-      side.name,
-      side.side_finished_at,
-      side.side_match_id,
-      side.won
-    from match_history m
-    cross join lateral (
-      values
-        (
-          m.p1_legend,
-          m.p1_champion,
-          m.p1_deck_source,
-          m.p1_deck_id,
-          m.p1_deck_name,
-          m.finished_at,
-          m.match_id,
-          case when m.winner_seat = 'p1' then 1 else 0 end
-        ),
-        (
-          m.p2_legend,
-          m.p2_champion,
-          m.p2_deck_source,
-          m.p2_deck_id,
-          m.p2_deck_name,
-          m.finished_at,
-          m.match_id,
-          case when m.winner_seat = 'p2' then 1 else 0 end
-        )
-    ) as side(
-      legend,
-      champion,
-      source,
-      deck_id,
-      name,
-      side_finished_at,
-      side_match_id,
-      won
-    )
-    ${where}
-  )`;
-}
-
-/**
- * Agregados globais para um filtro já validado (`parseGlobalStatsQueryParams`).
- * `byMode` sempre separa casual/ranked no período (ignora o filtro `mode`);
- * `rankedDistribution` é `null` quando o filtro é `mode=casual`.
- */
-export async function getGlobalStats(
-  db: GlobalStatsDb,
-  query: GlobalStatsQuery,
-): Promise<GlobalStatsPayload> {
-  const filteredWhere = whereClause(conditionsFor(query, true));
+function buildGlobalStatsQuery(query: GlobalStatsQuery): SQL {
   const periodWhere = whereClause(conditionsFor(query, false));
-  const sides = sidesCte(filteredWhere);
+  const checkedModeWhere = query.mode === "all" ? sql`` : sql`where mode = ${query.mode}`;
+  const participantModeWhere = query.mode === "all" ? sql`` : sql`where p.mode = ${query.mode}`;
 
-  const [
-    totalsRows,
-    byModeRows,
-    legendRows,
-    championRows,
-    deckPairRows,
-    deckRows,
-    distributionRows,
-  ] = await readSequential([
-    () =>
-      db.execute(sql`
-    with filtered as (
-      select p1_account_id, p2_account_id
-      from match_history m
-      ${filteredWhere}
-    )
-    select
-      (select count(*)::int from filtered) as matches,
-      (
-        select count(distinct account_id)::int
+  const distributionJson =
+    query.mode === "casual"
+      ? sql`null::json`
+      : sql`(
+        select coalesce(
+          json_agg(
+            json_build_object('bucket', d.bucket, 'count', d.count)
+            order by d.bucket
+          ),
+          '[]'::json
+        )
         from (
-          select p1_account_id as account_id from filtered where p1_account_id is not null
-          union all
-          select p2_account_id as account_id from filtered where p2_account_id is not null
-        ) participants
-      ) as active_players
-  `),
-    () =>
-      db.execute(sql`
-    with filtered as (
-      select "mode", p1_account_id, p2_account_id
-      from match_history m
-      ${periodWhere}
-    ),
-    participants as (
-      select "mode", p1_account_id as account_id
-      from filtered
-      where p1_account_id is not null
-      union all
-      select "mode", p2_account_id as account_id
-      from filtered
-      where p2_account_id is not null
-    )
-    select
-      count(*) filter (where "mode" = 'casual')::int as casual_matches,
-      count(*) filter (where "mode" = 'ranked')::int as ranked_matches,
-      (
-        select count(distinct account_id)::int
-        from participants
-        where "mode" = 'casual'
-      ) as casual_players,
-      (
-        select count(distinct account_id)::int
-        from participants
-        where "mode" = 'ranked'
-      ) as ranked_players
-    from filtered
-  `),
-    () =>
-      db.execute(sql`
-    ${sides}
-    select legend, count(*)::int as games, coalesce(sum(won), 0)::int as wins
-    from sides
-    group by legend
-    order by games desc, wins desc, legend collate "C" asc
-    limit ${GLOBAL_STATS_TOP_LIMIT}
-  `),
-    () =>
-      db.execute(sql`
-    ${sides}
-    select champion, count(*)::int as games, coalesce(sum(won), 0)::int as wins
-    from sides
-    group by champion
-    order by games desc, wins desc, champion collate "C" asc
-    limit ${GLOBAL_STATS_TOP_LIMIT}
-  `),
-    () =>
-      db.execute(sql`
-    ${sides}
-    select
-      legend,
-      champion,
-      count(*)::int as games,
-      coalesce(sum(won), 0)::int as wins
-    from sides
-    group by legend, champion
-    order by games desc, wins desc, legend collate "C" asc, champion collate "C" asc
-    limit ${GLOBAL_STATS_TOP_LIMIT}
-  `),
-    () =>
-      db.execute(sql`
-    ${sides},
-    grouped as (
-      select
-        (
-          array_agg(sides.source order by sides.side_finished_at desc, sides.side_match_id desc)
-        )[1] as source,
-        (
-          array_agg(sides.deck_id::text order by sides.side_finished_at desc, sides.side_match_id desc)
-        )[1] as deck_id,
-        (
-          array_agg(sides.name order by sides.side_finished_at desc, sides.side_match_id desc)
-        )[1] as name,
-        (
-          array_agg(sides.legend order by sides.side_finished_at desc, sides.side_match_id desc)
-        )[1] as legend,
-        (
-          array_agg(sides.champion order by sides.side_finished_at desc, sides.side_match_id desc)
-        )[1] as champion,
-        count(*)::int as games,
-        coalesce(sum(sides.won), 0)::int as wins
-      from sides
-      group by
-        case
-          when sides.source = 'saved' then 'saved:' || sides.deck_id::text
-          else 'snap:' || jsonb_build_array(
-            sides.source,
-            sides.name,
-            sides.legend,
-            sides.champion
-          )::text
-        end
-    )
-    select *
-    from grouped
-    order by
-      games desc,
-      wins desc,
-      source collate "C" asc,
-      name collate "C" asc,
-      legend collate "C" asc,
-      champion collate "C" asc,
-      coalesce(deck_id, '') collate "C" asc
-    limit ${GLOBAL_STATS_TOP_LIMIT}
-  `),
-    () =>
-      query.mode === "casual"
-        ? Promise.resolve(null)
-        : db.execute(sql`
           select
             case
               when rating < 1000 then 'under-1000'
@@ -296,41 +126,291 @@ export async function getGlobalStats(
           from ranked_profiles
           where season = ${query.rankedSeason} and games >= ${STATS_MIN_DISTRIBUTION_GAMES}
           group by 1
-        `),
-  ]);
+          order by 1
+        ) d
+      )`;
 
-  const totalsRow = (totalsRows[0] ?? {}) as { matches?: unknown; active_players?: unknown };
+  return sql`
+with base as materialized (
+  select
+    m."mode" as mode,
+    m."p1_account_id" as p1_account_id,
+    m."p2_account_id" as p2_account_id,
+    m."p1_deck_source" as p1_deck_source,
+    m."p1_deck_id" as p1_deck_id,
+    m."p1_deck_name" as p1_deck_name,
+    m."p1_legend" as p1_legend,
+    m."p1_champion" as p1_champion,
+    m."p2_deck_source" as p2_deck_source,
+    m."p2_deck_id" as p2_deck_id,
+    m."p2_deck_name" as p2_deck_name,
+    m."p2_legend" as p2_legend,
+    m."p2_champion" as p2_champion,
+    m."finished_at" as finished_at,
+    m."match_id" as match_id,
+    m."winner_seat" as winner_seat
+  from match_history m
+  ${periodWhere}
+),
+filtered as materialized (
+  select * from base
+  ${checkedModeWhere}
+),
+participants as (
+  select mode, p1_account_id as account_id
+  from base
+  where p1_account_id is not null
+  union all
+  select mode, p2_account_id as account_id
+  from base
+  where p2_account_id is not null
+),
+sides as materialized (
+  select
+    side.legend,
+    side.champion,
+    side.source,
+    side.deck_id,
+    side.name,
+    side.side_finished_at,
+    side.side_match_id,
+    side.won
+  from filtered m
+  cross join lateral (
+    values
+      (
+        m.p1_legend,
+        m.p1_champion,
+        m.p1_deck_source,
+        m.p1_deck_id,
+        m.p1_deck_name,
+        m.finished_at,
+        m.match_id,
+        case when m.winner_seat = 'p1' then 1 else 0 end
+      ),
+      (
+        m.p2_legend,
+        m.p2_champion,
+        m.p2_deck_source,
+        m.p2_deck_id,
+        m.p2_deck_name,
+        m.finished_at,
+        m.match_id,
+        case when m.winner_seat = 'p2' then 1 else 0 end
+      )
+  ) as side(
+    legend,
+    champion,
+    source,
+    deck_id,
+    name,
+    side_finished_at,
+    side_match_id,
+    won
+  )
+),
+grouped_decks as (
+  select
+    (
+      array_agg(sides.source order by sides.side_finished_at desc, sides.side_match_id desc)
+    )[1] as source,
+    (
+      array_agg(sides.deck_id::text order by sides.side_finished_at desc, sides.side_match_id desc)
+    )[1] as deck_id,
+    (
+      array_agg(sides.name order by sides.side_finished_at desc, sides.side_match_id desc)
+    )[1] as name,
+    (
+      array_agg(sides.legend order by sides.side_finished_at desc, sides.side_match_id desc)
+    )[1] as legend,
+    (
+      array_agg(sides.champion order by sides.side_finished_at desc, sides.side_match_id desc)
+    )[1] as champion,
+    count(*)::int as games,
+    coalesce(sum(sides.won), 0)::int as wins
+  from sides
+  group by
+    case
+      when sides.source = 'saved' then 'saved:' || sides.deck_id::text
+      else 'snap:' || jsonb_build_array(
+        sides.source,
+        sides.name,
+        sides.legend,
+        sides.champion
+      )::text
+    end
+)
+select json_build_object(
+  'totals', (
+    select json_build_object(
+      'matches', count(*)::int,
+      'active_players', (
+        select count(distinct p.account_id)::int
+        from participants p
+        ${participantModeWhere}
+      )
+    )
+    from filtered
+  ),
+  'byMode', (
+    select json_build_object(
+      'casual', json_build_object(
+        'matches', (select count(*)::int from base where mode = 'casual'),
+        'activePlayers', (
+          select count(distinct account_id)::int from participants where mode = 'casual'
+        )
+      ),
+      'ranked', json_build_object(
+        'matches', (select count(*)::int from base where mode = 'ranked'),
+        'activePlayers', (
+          select count(distinct account_id)::int from participants where mode = 'ranked'
+        )
+      )
+    )
+  ),
+  'legends', (
+    select coalesce(
+      json_agg(
+        json_build_object('legend', l.legend, 'games', l.games, 'wins', l.wins)
+        order by l.games desc, l.wins desc, l.legend collate "C" asc
+      ),
+      '[]'::json
+    )
+    from (
+      select legend, count(*)::int as games, coalesce(sum(won), 0)::int as wins
+      from sides
+      group by legend
+      order by games desc, wins desc, legend collate "C" asc
+      limit ${GLOBAL_STATS_TOP_LIMIT}
+    ) l
+  ),
+  'champions', (
+    select coalesce(
+      json_agg(
+        json_build_object('champion', c.champion, 'games', c.games, 'wins', c.wins)
+        order by c.games desc, c.wins desc, c.champion collate "C" asc
+      ),
+      '[]'::json
+    )
+    from (
+      select champion, count(*)::int as games, coalesce(sum(won), 0)::int as wins
+      from sides
+      group by champion
+      order by games desc, wins desc, champion collate "C" asc
+      limit ${GLOBAL_STATS_TOP_LIMIT}
+    ) c
+  ),
+  'deckPairs', (
+    select coalesce(
+      json_agg(
+        json_build_object(
+          'legend', p.legend,
+          'champion', p.champion,
+          'games', p.games,
+          'wins', p.wins
+        )
+        order by p.games desc, p.wins desc, p.legend collate "C" asc, p.champion collate "C" asc
+      ),
+      '[]'::json
+    )
+    from (
+      select
+        legend,
+        champion,
+        count(*)::int as games,
+        coalesce(sum(won), 0)::int as wins
+      from sides
+      group by legend, champion
+      order by games desc, wins desc, legend collate "C" asc, champion collate "C" asc
+      limit ${GLOBAL_STATS_TOP_LIMIT}
+    ) p
+  ),
+  'topDecks', (
+    select coalesce(
+      json_agg(
+        json_build_object(
+          'name', d.name,
+          'legend', d.legend,
+          'champion', d.champion,
+          'source', d.source,
+          'games', d.games,
+          'wins', d.wins
+        )
+        order by
+          d.games desc,
+          d.wins desc,
+          d.source collate "C" asc,
+          d.name collate "C" asc,
+          d.legend collate "C" asc,
+          d.champion collate "C" asc,
+          coalesce(d.deck_id, '') collate "C" asc
+      ),
+      '[]'::json
+    )
+    from (
+      select *
+      from grouped_decks
+      order by
+        games desc,
+        wins desc,
+        source collate "C" asc,
+        name collate "C" asc,
+        legend collate "C" asc,
+        champion collate "C" asc,
+        coalesce(deck_id, '') collate "C" asc
+      limit ${GLOBAL_STATS_TOP_LIMIT}
+    ) d
+  ),
+  'rankedDistribution', ${distributionJson}
+) as data`;
+}
+
+/**
+ * Agregados globais para um filtro já validado (`parseGlobalStatsQueryParams`).
+ * `byMode` sempre separa casual/ranked no período (ignora o filtro `mode`);
+ * `rankedDistribution` é `null` quando o filtro é `mode=casual`. Uma única
+ * query/round-trip em cada chamada (#1111).
+ */
+export async function getGlobalStats(
+  db: GlobalStatsDb,
+  query: GlobalStatsQuery,
+): Promise<GlobalStatsPayload> {
+  const rows = await db.execute(buildGlobalStatsQuery(query));
+  const data = ((rows[0] as { data?: unknown } | undefined)?.data ?? {}) as GlobalStatsDataRow;
+
+  const totalsRow = data.totals ?? {};
   const totals = globalStatsTotals(toNumber(totalsRow.matches), toNumber(totalsRow.active_players));
 
-  const modeRow = (byModeRows[0] ?? {}) as {
-    casual_matches?: unknown;
-    ranked_matches?: unknown;
-    casual_players?: unknown;
-    ranked_players?: unknown;
-  };
+  const modeRow = data.byMode ?? {};
   const byMode = {
     casual: {
-      matches: toNumber(modeRow.casual_matches),
-      activePlayers: toNumber(modeRow.casual_players),
+      matches: toNumber(modeRow.casual?.matches),
+      activePlayers: toNumber(modeRow.casual?.activePlayers),
     },
     ranked: {
-      matches: toNumber(modeRow.ranked_matches),
-      activePlayers: toNumber(modeRow.ranked_players),
+      matches: toNumber(modeRow.ranked?.matches),
+      activePlayers: toNumber(modeRow.ranked?.activePlayers),
     },
   };
 
+  const distributionRows = Array.isArray(data.rankedDistribution)
+    ? (data.rankedDistribution as readonly { bucket?: unknown; count?: unknown }[])
+    : [];
   const distribution =
-    distributionRows === null
+    query.mode === "casual"
       ? null
       : buildRankedDistribution(
           query.rankedSeason,
-          (distributionRows as unknown as readonly { bucket: string; count: unknown }[]).map(
-            (row) => ({
-              bucket: String(row.bucket),
-              count: toNumber(row.count),
-            }),
-          ),
+          distributionRows.map((row) => ({
+            bucket: String(row.bucket),
+            count: toNumber(row.count),
+          })),
         );
+
+  const legends = Array.isArray(data.legends) ? data.legends : [];
+  const champions = Array.isArray(data.champions) ? data.champions : [];
+  const deckPairs = Array.isArray(data.deckPairs) ? data.deckPairs : [];
+  const topDecks = Array.isArray(data.topDecks) ? data.topDecks : [];
 
   return {
     period: query.period,
@@ -340,16 +420,12 @@ export async function getGlobalStats(
     periodLabel: formatPeriodLabel(query.period, query.season),
     totals,
     byMode,
-    legends: (legendRows as unknown as readonly LegendDbRow[]).map((row) =>
-      toLegendsRow(String(row.legend), sampleInput(row)),
-    ),
-    champions: (championRows as unknown as readonly ChampionDbRow[]).map((row) =>
-      toChampionsRow(String(row.champion), sampleInput(row)),
-    ),
-    deckPairs: (deckPairRows as unknown as readonly DeckPairDbRow[]).map((row) =>
+    legends: legends.map((row) => toLegendsRow(String(row.legend), sampleInput(row))),
+    champions: champions.map((row) => toChampionsRow(String(row.champion), sampleInput(row))),
+    deckPairs: deckPairs.map((row) =>
       toDeckPairsRow(String(row.legend), String(row.champion), sampleInput(row)),
     ),
-    topDecks: (deckRows as unknown as readonly DeckDbRow[]).map((row) =>
+    topDecks: topDecks.map((row) =>
       toDecksRow(
         {
           name: String(row.name),

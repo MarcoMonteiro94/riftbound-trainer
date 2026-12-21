@@ -106,9 +106,12 @@ test.afterAll(async () => {
 });
 
 async function openLeaderboard(page: Page): Promise<void> {
-  await page.goto("/leaderboard");
+  // Signed-in SSR /leaderboard must render directly (no 4s read deadline error, #1111).
+  const response = await page.goto("/leaderboard");
+  expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/leaderboard$/);
   await expect(page.getByTestId("leaderboard")).toBeVisible();
+  await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
 }
 
 async function visibleRows(page: Page) {
