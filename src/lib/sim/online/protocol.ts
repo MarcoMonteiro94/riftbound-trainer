@@ -28,6 +28,7 @@ import {
   type CardbackId,
   type PlaymatId,
 } from "@/lib/cosmetics";
+import { SEASON_PATTERN } from "./ranked";
 
 export const PROTOCOL_VERSION = 1 as const;
 /** Client→server frame limit (hello, intents, deck choices). */
@@ -394,7 +395,7 @@ const historyViewSchema = z.strictObject({
 const deckCardNameSchema = z.string().min(1).max(120);
 const authTokenSchema = z.string().min(1).max(MAX_AUTH_TOKEN_LENGTH);
 const matchModeSchema = z.enum(MATCH_MODES);
-const seasonSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Season must be YYYY-MM");
+const seasonSchema = z.string().regex(SEASON_PATTERN, "Season must be YYYY-MM");
 const rankedProfileViewSchema = z.strictObject({
   season: seasonSchema,
   rating: z.number().int().min(0).max(1_000_000),

@@ -282,9 +282,11 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
   }
   expect(raw).not.toContain("@");
 
-  const badSeason = await page.request.get("/api/leaderboard?season=2026-13");
-  expect(badSeason.status()).toBe(400);
-  expect(await badSeason.json()).toMatchObject({ error: "invalid_request" });
+  for (const bad of ["2026-13", "0000-01"]) {
+    const badSeason = await page.request.get(`/api/leaderboard?season=${bad}`);
+    expect(badSeason.status()).toBe(400);
+    expect(await badSeason.json()).toMatchObject({ error: "invalid_request" });
+  }
   const badLimit = await page.request.get("/api/leaderboard?limit=0");
   expect(badLimit.status()).toBe(400);
   expect(await badLimit.json()).toMatchObject({ error: "invalid_request" });
@@ -333,6 +335,9 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
   // Invalid season shows a clear error state with a way back.
   await page.goto("/leaderboard?season=bad");
   await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
+  await page.goto("/leaderboard?season=0000-01");
+  await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
+  await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
   const back = page.getByTestId("invalid-season-current");
   await expect(back).toHaveAttribute("href", "/leaderboard");
   await back.click();

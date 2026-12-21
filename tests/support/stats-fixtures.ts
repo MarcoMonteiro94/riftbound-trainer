@@ -8,7 +8,7 @@ import type { DeckMeta } from "../../src/lib/sim/online/decks";
 import type { MatchHistoryInput } from "../../src/lib/sim/online/history";
 
 export const STATS_SEED_DEFAULT_SEASON = "2000-01";
-const SEASON_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+const SEASON_PATTERN = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
 
 export interface StatsSeedAccount {
   readonly id: string;

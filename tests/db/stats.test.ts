@@ -232,6 +232,7 @@ describe("match_history schema, constraints and RLS (#1046)", () => {
     const insertRaw = (overrides: Partial<typeof matchHistory.$inferInsert> = {}) =>
       db.insert(matchHistory).values(rawRow(overrides));
     await expect(insertRaw({ season: "2026-13" })).rejects.toThrow();
+    await expect(insertRaw({ season: "0000-01" })).rejects.toThrow();
     await expect(insertRaw({ season: "2026-1" })).rejects.toThrow();
     await expect(insertRaw({ mode: "practice" })).rejects.toThrow();
     await expect(insertRaw({ durationMs: -1 })).rejects.toThrow();

@@ -153,6 +153,7 @@ describe("GET /api/stats/global (#1102)", () => {
   it.each([
     ["period=year", "Period must be one of"],
     ["season=2026-13", "YYYY-MM"],
+    ["period=season&season=0000-01", "YYYY-MM"],
     ["mode=bogus", "Mode must be one of"],
     ["period=season&season=bad", "YYYY-MM"],
   ])("returns 400 invalid_request for %s", async (query, expected) => {

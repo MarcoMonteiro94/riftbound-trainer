@@ -79,5 +79,11 @@ describe("/leaderboard page (#1133)", () => {
     expect(html).toContain("YYYY-MM");
     expect(html).toContain('data-testid="invalid-season-current"');
     expect(html).not.toContain('data-testid="leaderboard-loading"');
+
+    const zeroYear = await renderPage({ season: "0000-01" });
+    expect(zeroYear).toContain('role="alert"');
+    expect(zeroYear).toContain("YYYY-MM");
+    expect(zeroYear).toContain('data-testid="invalid-season-current"');
+    expect(zeroYear).not.toContain('data-testid="leaderboard-loading"');
   });
 });

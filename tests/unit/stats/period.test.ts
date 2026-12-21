@@ -35,7 +35,11 @@ describe("UTC season rollover (#1047)", () => {
   it("validates YYYY-MM seasons", () => {
     expect(isValidSeason("2026-12")).toBe(true);
     expect(isValidSeason("2027-01")).toBe(true);
+    expect(isValidSeason("0001-01")).toBe(true);
+    expect(isValidSeason("9999-12")).toBe(true);
     for (const invalid of [
+      "0000-01",
+      "0000-12",
       "2026-00",
       "2026-13",
       "2026-1",
@@ -56,7 +60,10 @@ describe("UTC season rollover (#1047)", () => {
     expect(seasonStartMs("2027-01")).toBe(JAN_1_FIRST_MS);
     expect(seasonEndMs("2027-01")).toBe(Date.UTC(2027, 1, 1, 0, 0, 0, 0) - 1);
     expect(seasonEndMs("2028-02")).toBe(Date.UTC(2028, 2, 1, 0, 0, 0, 0) - 1);
+    expect(new Date(seasonStartMs("0001-01")).toISOString()).toBe("0001-01-01T00:00:00.000Z");
+    expect(new Date(seasonEndMs("9999-12")).toISOString()).toBe("9999-12-31T23:59:59.999Z");
     expect(() => seasonStartMs("2026-13")).toThrow(STATS_SEASON_ERROR);
+    expect(() => seasonStartMs("0000-01")).toThrow(STATS_SEASON_ERROR);
     expect(() => seasonEndMs("2026-1")).toThrow(STATS_SEASON_ERROR);
   });
 });
@@ -177,6 +184,18 @@ describe("parsePeriodQueryParams (#1047)", () => {
     expect(
       parsePeriodQueryParams(new URLSearchParams("period=season"), JAN_1_FIRST_MS),
     ).toMatchObject({ ok: true, value: { season: "2027-01" } });
+    for (const season of ["0001-01", "9999-12"]) {
+      const boundary = parsePeriodQueryParams(
+        new URLSearchParams({ period: "season", season }),
+        fixedNow,
+      );
+      expect(boundary.ok).toBe(true);
+      if (boundary.ok) {
+        expect(boundary.value.season).toBe(season);
+        expect(Number.isFinite(boundary.value.startMs)).toBe(true);
+        expect(Number.isFinite(boundary.value.endMs)).toBe(true);
+      }
+    }
   });
 
   it("returns field-level English errors for invalid period and season", () => {
@@ -188,7 +207,7 @@ describe("parsePeriodQueryParams (#1047)", () => {
         expect(parsed.error).toBe(STATS_PERIOD_ERROR);
       }
     }
-    for (const season of ["", "2026-13", "2026-1", "2026-12-01", "2026-12x"]) {
+    for (const season of ["", "0000-01", "2026-13", "2026-1", "2026-12-01", "2026-12x"]) {
       const parsed = parsePeriodQueryParams(
         new URLSearchParams({ period: "season", season }),
         fixedNow,

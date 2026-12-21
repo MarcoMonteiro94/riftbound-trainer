@@ -88,6 +88,27 @@ afterAll(async () => {
 });
 
 describe("ranked leaderboard repository (#1048)", () => {
+  it("rejects season year 0000 in ranked_profiles and ranked_matches checks", async () => {
+    await expect(
+      db.insert(rankedProfiles).values({ accountId: D, season: "0000-01" }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(rankedMatches).values({
+        matchId: randomUUID(),
+        season: "0000-01",
+        accountP1: A,
+        accountP2: B,
+        winnerSeat: "p1",
+        winnerAccountId: A,
+        reason: "victory",
+        p1RatingBefore: 1200,
+        p1RatingAfter: 1216,
+        p2RatingBefore: 1200,
+        p2RatingAfter: 1184,
+      }),
+    ).rejects.toThrow();
+  });
+
   it("orders deterministically, paginates and computes the viewer rank outside the page", async () => {
     const payload = await getRankedLeaderboard(db, {
       season,

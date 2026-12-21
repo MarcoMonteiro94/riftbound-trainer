@@ -110,6 +110,7 @@ describe("GET /api/leaderboard (#1048)", () => {
 
   it.each([
     ["season=2026-13", "YYYY-MM"],
+    ["season=0000-01", "YYYY-MM"],
     ["season=", "YYYY-MM"],
     ["limit=0", "1 to 100"],
     ["limit=101", "1 to 100"],

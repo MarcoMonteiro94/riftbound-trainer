@@ -513,6 +513,7 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       "mode=other",
       "period=1y",
       "period=all&season=2026-13",
+      "period=season&season=0000-01",
       "limit=0",
       "limit=101",
       "cursor=bad",

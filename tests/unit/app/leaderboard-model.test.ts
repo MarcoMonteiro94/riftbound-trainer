@@ -48,19 +48,35 @@ describe("leaderboard season and limit validation (#1048)", () => {
       ok: true,
       value: { season: "2026-12", limit: 25 },
     });
+    expect(parseLeaderboardQueryParams(new URLSearchParams("season=0001-01"), DEC)).toEqual({
+      ok: true,
+      value: { season: "0001-01", limit: LEADERBOARD_DEFAULT_LIMIT },
+    });
+    expect(parseLeaderboardQueryParams(new URLSearchParams("season=9999-12"), DEC)).toEqual({
+      ok: true,
+      value: { season: "9999-12", limit: LEADERBOARD_DEFAULT_LIMIT },
+    });
   });
 
-  it.each(["2026-13", "2026-00", "2026-1", "2026-12-01", "", " 2026-12", "abcd-ef", "2026-12x"])(
-    "rejects invalid season %j with a clear message",
-    (season) => {
-      const parsed = parseLeaderboardQueryParams(new URLSearchParams({ season }), DEC);
-      expect(parsed.ok).toBe(false);
-      if (!parsed.ok) {
-        expect(parsed.field).toBe("season");
-        expect(parsed.error).toContain("YYYY-MM");
-      }
-    },
-  );
+  it.each([
+    "0000-01",
+    "0000-12",
+    "2026-13",
+    "2026-00",
+    "2026-1",
+    "2026-12-01",
+    "",
+    " 2026-12",
+    "abcd-ef",
+    "2026-12x",
+  ])("rejects invalid season %j with a clear message", (season) => {
+    const parsed = parseLeaderboardQueryParams(new URLSearchParams({ season }), DEC);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.field).toBe("season");
+      expect(parsed.error).toContain("YYYY-MM");
+    }
+  });
 
   it.each(["0", "101", "abc", "1.5", "-1", "", " 10"])(
     "rejects invalid limit %j with a clear message",

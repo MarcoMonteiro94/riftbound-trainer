@@ -78,6 +78,13 @@
       "when": 1798400000000,
       "tag": "0010_room_decks",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0011_useful_marauders",
+      "breakpoints": true
     }
   ]
 }

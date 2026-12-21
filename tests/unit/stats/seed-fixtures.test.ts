@@ -63,6 +63,7 @@ describe("stats seed fixtures (#1049)", () => {
       expect(new Date(end).toISOString().slice(0, 7)).toBe(season);
     }
     expect(() => createStatsSeedIdentifiers("2026-13")).toThrow(/YYYY-MM/);
+    expect(() => createStatsSeedIdentifiers("0000-01")).toThrow(/YYYY-MM/);
     expect(() => createStatsSeedIdentifiers("2026-1")).toThrow(/YYYY-MM/);
   });
 
