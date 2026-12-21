@@ -120,6 +120,34 @@ describe("OnlineLobby decks", () => {
     expect(container.querySelector('[data-testid="deck-picker"]')).toBeNull();
   });
 
+  it("flags the picker sheet and returns focus to Change on Escape (#1173)", () => {
+    act(() =>
+      root.render(
+        <OnlineLobby
+          room={ROOM}
+          seat="p1"
+          connection="connected"
+          decks={DECKS}
+          selectedDeck="starter:annie"
+          onReady={() => undefined}
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    const lobby = container.querySelector<HTMLElement>('[data-testid="online-lobby"]')!;
+    const change = container.querySelector<HTMLButtonElement>('[data-testid="deck-change"]')!;
+    expect(lobby.getAttribute("data-picker-open")).toBe("false");
+    act(() => change.click());
+    expect(lobby.getAttribute("data-picker-open")).toBe("true");
+    expect(document.activeElement?.getAttribute("role")).toBe("radio");
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="deck-picker"]')).toBeNull();
+    expect(lobby.getAttribute("data-picker-open")).toBe("false");
+    expect(document.activeElement).toBe(change);
+  });
+
   it("blocks Ready and lists the issues when the deck is invalid", () => {
     act(() =>
       root.render(

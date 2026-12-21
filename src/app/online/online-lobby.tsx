@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import type { RoomView, SeatView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
@@ -97,6 +97,13 @@ export function OnlineLobby({
   const selected = decks.find((option) => deckOptionKey(option) === selectedDeck);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftKey, setDraftKey] = useState<string | undefined>(undefined);
+  const changeRef = useRef<HTMLButtonElement | null>(null);
+  const pickerWasOpen = useRef(false);
+
+  useEffect(() => {
+    if (pickerWasOpen.current && !pickerOpen) changeRef.current?.focus();
+    pickerWasOpen.current = pickerOpen;
+  }, [pickerOpen]);
   const origin = useSyncExternalStore(subscribeOrigin, originSnapshot, originServerSnapshot);
   const selectedLabel =
     selected === undefined
@@ -120,7 +127,11 @@ export function OnlineLobby({
   })();
 
   return (
-    <main className={styles.lobby} data-testid="online-lobby">
+    <main
+      className={styles.lobby}
+      data-testid="online-lobby"
+      data-picker-open={pickerOpen ? "true" : "false"}
+    >
       <header className={styles.lobbyHead}>
         <div className={styles.lobbyIntro}>
           <p className={styles.kicker}>Online lobby</p>
@@ -219,6 +230,7 @@ export function OnlineLobby({
                 </>
               )}
               <button
+                ref={changeRef}
                 type="button"
                 className={styles.secondary}
                 data-testid="deck-change"
