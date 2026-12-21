@@ -49,6 +49,8 @@ export function OnlineRoomPanel({
   const self = room.seats[seat];
   const them = room.seats[opponent];
   const youVoted = rematch.votes.includes(seat);
+  const opponentConnected =
+    presence === undefined ? them?.connected !== false : presence.seats[opponent].connected;
   return (
     <section
       className={styles.panel}
@@ -94,7 +96,7 @@ export function OnlineRoomPanel({
       </ul>
       <div className={styles.panelActions}>
         {slots?.actions}
-        {room.status === "finished" ? (
+        {room.status === "finished" && opponentConnected ? (
           <RoomRematchButton youVoted={youVoted} rematch={rematch} onRematch={onRematch} />
         ) : null}
         <RoomLeaveButton onLeaveRoom={onLeaveRoom} />

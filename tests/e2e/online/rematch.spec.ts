@@ -33,6 +33,13 @@ test.use({
 
 const SEED = 7;
 
+async function pointToFixture(page: Page): Promise<void> {
+  await page.addInitScript((wsUrl: string) => {
+    (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
+      wsUrl;
+  }, fixture.wsUrl);
+}
+
 const OPPONENT_ONLY_NAMES: Readonly<Record<"p1" | "p2", readonly string[]>> = {
   p1: [
     "Daring Poro",
@@ -175,6 +182,8 @@ test("two votes start a rematch with a fresh seed while one vote only waits", as
   const contextB: BrowserContext = await newAuthedContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
+  await pointToFixture(pageA);
+  await pointToFixture(pageB);
   const framesA = recordFrames(pageA);
   const framesB = recordFrames(pageB);
 
@@ -324,6 +333,8 @@ test("a rematch voter sees the opponent leave, the vote is cancelled and can lea
   const contextB: BrowserContext = await newAuthedContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
+  await pointToFixture(pageA);
+  await pointToFixture(pageB);
 
   // A creates a room with a fixed seed; B joins by room code.
   await pageA.goto(`/online?seed=${SEED}`);
@@ -357,13 +368,15 @@ test("a rematch voter sees the opponent leave, the vote is cancelled and can lea
   await resultB.getByTestId("online-leave").click();
   await expect(pageB).toHaveURL(/\/online$/);
 
-  // A sees that the opponent left and the vote was cancelled; Rematch is available again.
+  // A sees that the opponent left and the vote was cancelled; Rematch stays gone
+  // and the result never falls into Waiting for Opponent.
   const leftNotice = resultA.getByTestId("online-result-opponent-left");
   await expect(leftNotice).toBeVisible();
   await expect(leftNotice).toContainText("left the room");
   await expect(leftNotice).toContainText("rematch was cancelled");
-  await expect(rematchA).toBeEnabled();
-  await expect(rematchA).toHaveText("Rematch");
+  await expect(resultA.getByTestId("online-rematch")).toHaveCount(0);
+  await expect(resultA.getByTestId("online-rematch-hint")).toHaveCount(0);
+  await expect(resultA).not.toContainText("Waiting for Opponent…");
   await expect(resultA.getByTestId("online-lifecycle-result")).not.toContainText(
     "Rematch or leave",
   );
@@ -375,6 +388,69 @@ test("a rematch voter sees the opponent leave, the vote is cancelled and can lea
   // A leaves the room and reaches /online without a dead end.
   await resultA.getByTestId("online-leave").click();
   await expect(pageA).toHaveURL(/\/online$/);
+
+  await contextA.close();
+  await contextB.close();
+});
+
+test("Rematch stays unavailable after the opponent leaves a finished result", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const contextA: BrowserContext = await newAuthedContext(browser);
+  const contextB: BrowserContext = await newAuthedContext(browser);
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+  await pointToFixture(pageA);
+  await pointToFixture(pageB);
+
+  // A creates a room with a fixed seed; B joins by room code.
+  await pageA.goto(`/online?seed=${SEED}`);
+  await openPrivateRoom(pageA);
+  await pageA.getByTestId("online-create-name").fill("Ana");
+  await pageA.getByTestId("online-create").click();
+  await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+  const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
+  await pageB.goto(`/online/room/${code}`);
+  await expect(pageB.getByTestId("online-lobby")).toBeVisible();
+  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+
+  await pageA.getByTestId("online-ready").click();
+  await pageB.getByTestId("online-ready").click();
+  await expect(pageA.getByTestId("match-table")).toBeVisible();
+  await expect(pageB.getByTestId("match-table")).toBeVisible();
+
+  // A concedes; B wins and both see the result.
+  await clickHeaderButton(pageA, "Concede");
+  await pageA.getByRole("button", { name: "Concede game" }).click();
+  const resultA = pageA.getByTestId("game-result");
+  const resultB = pageB.getByTestId("game-result");
+  await expect(resultA).toBeVisible();
+  await expect(resultB).toBeVisible();
+
+  // A leaves from the result without ever voting.
+  await resultA.getByTestId("online-leave").click();
+  await expect(pageA).toHaveURL(/\/online$/);
+
+  // B sees the opponent left notice and no Rematch vote or Waiting state at all.
+  const leftNotice = resultB.getByTestId("online-result-opponent-left");
+  await expect(leftNotice).toBeVisible();
+  await expect(leftNotice).toContainText("left the room");
+  await expect(leftNotice).toContainText("rematch was cancelled");
+  await expect(resultB.getByTestId("online-rematch")).toHaveCount(0);
+  await expect(resultB.getByTestId("online-rematch-hint")).toHaveCount(0);
+  await expect(resultB).not.toContainText("Waiting for Opponent…");
+  await expect(resultB.getByTestId("online-lifecycle-result")).not.toContainText(
+    "Rematch or leave",
+  );
+  await testInfo.attach("rematch-opponent-left-no-vote", {
+    body: await pageB.screenshot(),
+    contentType: "image/png",
+  });
+
+  // B can still leave the room cleanly.
+  await resultB.getByTestId("online-leave").click();
+  await expect(pageB).toHaveURL(/\/online$/);
 
   await contextA.close();
   await contextB.close();

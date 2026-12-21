@@ -43,6 +43,20 @@ export async function handleRematch(rt: RoomRuntime, connection: RoomConnection)
     rt.sendError(connection, "not_allowed", "A rematch is only available after the match ends");
     return;
   }
+  const opponentSeat = seat === "p1" ? "p2" : "p1";
+  if (room.conns[opponentSeat] === undefined) {
+    const cleared = await cancelRematchVotesOnDeparture(rt, room);
+    if (cleared) {
+      rt.broadcastRematch(room);
+      rt.broadcastRoom(room);
+    }
+    rt.sendError(
+      connection,
+      "not_allowed",
+      "Your opponent is not connected, so a rematch is not available",
+    );
+    return;
+  }
   if (room.rematch.status === "starting" || room.rematch.votes.includes(seat)) return;
 
   const next = rematchViewWithVote(room.rematch, seat);

@@ -344,6 +344,40 @@ describe("online rematch (#875)", () => {
     expect(room.seats.p2).toMatchObject({ name: "Bob", connected: false });
     expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
     expect(matchStarts(f.p1)).toHaveLength(1);
+
+    // Voting again while the opponent is gone is refused and never starts a wait.
+    const beforeRetry = f.p1.messages.length;
+    await f.manager.handleMessage(f.p1, { type: "rematch", v: V });
+    expect(f.p1.messages.slice(beforeRetry).at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+      message: "Your opponent is not connected, so a rematch is not available",
+    });
+    expect(activeRoom(f).rematch).toEqual({ status: "idle", votes: [] });
+    expect(lastMessage(f.p1, "rematch").rematch).toEqual({ status: "idle", votes: [] });
+    expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
+    expect(matchStarts(f.p1)).toHaveLength(1);
+  });
+
+  it("rejects a vote and never enters waiting when the opponent already left the result", async () => {
+    const f = await fixture();
+    await concede(f, f.p1, { type: "concede", seat: "p1" });
+    const oldMatchId = activeRoom(f).record.currentMatchId;
+    await f.manager.handleMessage(f.p2, { type: "leave", v: V });
+
+    const before = f.p1.messages.length;
+    await f.manager.handleMessage(f.p1, { type: "rematch", v: V });
+
+    expect(f.p1.messages.slice(before).at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+      message: "Your opponent is not connected, so a rematch is not available",
+    });
+    expect(f.p1.messages.slice(before).some((message) => message.type === "rematch")).toBe(false);
+    expect(activeRoom(f).rematch).toEqual({ status: "idle", votes: [] });
+    expect(activeRoom(f).record.currentMatchId).toBe(oldMatchId);
+    expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
+    expect(matchStarts(f.p1)).toHaveLength(1);
   });
 
   it("cancels a pending vote when a seat disconnects after the result", async () => {
@@ -366,6 +400,18 @@ describe("online rematch (#875)", () => {
     expect(room.status).toBe("finished");
     expect(room.rematch).toEqual({ status: "idle", votes: [] });
     expect(room.seats.p1).toMatchObject({ name: "Alice", connected: false });
+    expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
+    expect(matchStarts(f.p2)).toHaveLength(1);
+
+    // A vote after the opponent disconnected is refused instead of waiting forever.
+    const beforeRetry = f.p2.messages.length;
+    await f.manager.handleMessage(f.p2, { type: "rematch", v: V });
+    expect(f.p2.messages.slice(beforeRetry).at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+      message: "Your opponent is not connected, so a rematch is not available",
+    });
+    expect(activeRoom(f).rematch).toEqual({ status: "idle", votes: [] });
     expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
     expect(matchStarts(f.p2)).toHaveLength(1);
   });
