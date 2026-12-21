@@ -51,6 +51,12 @@ import styles from "../online.module.css";
 
 const OPPONENT_LEFT_ABORT_MS = 3_500;
 
+/** Rejeições de `hello resume` em que o token guardado é inválido para a sessão atual (#1174). */
+const STALE_SEAT_TOKEN_ERRORS: ReadonlySet<string> = new Set([
+  "Seat belongs to another account",
+  "Invalid seat token",
+]);
+
 export interface OnlineRoomProps {
   readonly code: string;
   readonly decks?: readonly OnlineDeckOption[];
@@ -194,6 +200,27 @@ export function OnlineRoom({
           if (message.code === "invalid_deck") {
             setDeckError({ message: message.message, issues: message.issues ?? [] });
             setError(null);
+          } else if (
+            message.code === "unauthorized" &&
+            tokenRef.current !== null &&
+            STALE_SEAT_TOKEN_ERRORS.has(message.message)
+          ) {
+            // #1174: o token guardado é de outra conta/sessão. Descarta e tenta
+            // entrar como novo assento conforme o estado da sala (sem loop).
+            tokenRef.current = null;
+            seatRef.current = null;
+            setSeat(null);
+            clearOnlineSession(code);
+            setError(null);
+            const fallbackAuthToken = readOnlineAuthToken(serverAuthToken);
+            connectionRef.current?.send({
+              type: "hello",
+              v: PROTOCOL_VERSION,
+              action: "join",
+              roomCode: code,
+              ...(preferredName === undefined ? {} : { name: preferredName }),
+              ...(fallbackAuthToken === undefined ? {} : { authToken: fallbackAuthToken }),
+            });
           } else {
             setError(message.message);
           }

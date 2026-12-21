@@ -204,6 +204,19 @@ async function resumeSeat(
   seat: "p1" | "p2",
   token: string,
 ): Promise<void> {
+  // #1174: a conta dona do assento é checada antes de qualquer efeito colateral
+  // (detach/close 4001). Um token de outra conta rejeita sem derrubar a conexão legítima.
+  const existingSeat = room.seats[seat];
+  if (
+    existingSeat !== undefined &&
+    existingSeat.accountId !== undefined &&
+    connection.accountId !== undefined &&
+    existingSeat.accountId !== connection.accountId
+  ) {
+    rt.sendError(connection, "unauthorized", "Seat belongs to another account");
+    return;
+  }
+
   const previousBinding = rt.bindingOf(connection);
   if (previousBinding !== undefined && previousBinding.room !== room) {
     await rt.detachPreviousRoom(connection);
@@ -218,16 +231,6 @@ async function resumeSeat(
     } catch {
       // already closed
     }
-  }
-  const existingSeat = room.seats[seat];
-  if (
-    existingSeat !== undefined &&
-    existingSeat.accountId !== undefined &&
-    connection.accountId !== undefined &&
-    existingSeat.accountId !== connection.accountId
-  ) {
-    rt.sendError(connection, "unauthorized", "Seat belongs to another account");
-    return;
   }
   if (
     existingSeat !== undefined &&

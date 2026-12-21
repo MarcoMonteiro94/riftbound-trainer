@@ -461,6 +461,34 @@ describe("RoomManager", () => {
     expect(oldP2.messages.length).toBeGreaterThanOrEqual(beforeOldCount);
   });
 
+  it("rejects a resume token from another account without closing the legit seat connection (#1174)", async () => {
+    const fixture = await createFixture(7);
+    await startMatch(fixture);
+    const beforeP1Count = fixture.p1.messages.length;
+
+    const intruder = new TestConnection("intruder", "other-account");
+    await fixture.manager.handleMessage(
+      intruder,
+      hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
+    );
+    expect(intruder.messages).toContainEqual({
+      type: "error",
+      v: V,
+      code: "unauthorized",
+      message: "Seat belongs to another account",
+    });
+    expect(intruder.messages.some((message) => message.type === "welcome")).toBe(false);
+    expect(fixture.p1.closed).toEqual([]);
+    expect(fixture.p1.messages).toHaveLength(beforeP1Count);
+
+    // A keeps playing on the same socket after the rejected takeover.
+    const p1State = latest(fixture.p1)!;
+    const pick = p1State.legal.find((intent) => intent.type === "chooseBattlefield")!;
+    await sendIntent(fixture.manager, fixture.p1, p1State, pick, "after-mismatch");
+    expect(latest(fixture.p1)?.seq).toBe(1);
+    expect(fixture.manager.runtime.bindingOf(fixture.p1)?.seat).toBe("p1");
+  });
+
   it("resumes after five actions while disconnected with the final snapshot and continues", async () => {
     const fixture = await createFixture(7);
     await startMatch(fixture);
