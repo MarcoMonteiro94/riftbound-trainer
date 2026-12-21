@@ -16,12 +16,17 @@ Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
 | Peça                | Onde                                                                   | Papel                                                                                                                                                    |
 | ------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App web             | Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`)                            | Next em runtime serverless; domínio custom `https://riftbound.prizecard.app`; build padrão (sem standalone).                                             |
-| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `iad`, `internal_port = 3011`, `force_https`, 1 máquina sempre ligada.                                               |
+| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `iad`, `internal_port = 3011`, `force_https`, para quando ociosa.                                                    |
 | Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pela session pooler 5432 (6543 não).                                              |
 | Cliente Postgres    | `src/lib/db/connection.ts`, `pool.ts`, `index.ts`, `drizzle.config.ts` | `pg` Pool + `drizzle-orm/node-postgres` + `attachDatabasePool` (#1135): pooler 6543, pool 10, timeouts 10/20/10s; migrations usam `DIRECT_DATABASE_URL`. |
 | Proxy/allowlist     | `src/server/online/config.ts`, `security.ts`, `server.ts`              | Origin allowlist e IP real por `X-Forwarded-For` (Caddy) ou `Fly-Client-IP` (Fly, `ONLINE_CLIENT_IP_HEADER`).                                            |
 | Validação local     | `scripts/deploy/validate-target.ts` (`pnpm deploy:validate`)           | Confere `fly.toml`, `.env.example`, este runbook e o standalone opt-in do `next.config.ts`; roda nos testes.                                             |
 | Fallback VPS (#995) | `Dockerfile`, `Dockerfile.online`, `docker-compose.yml`, `Caddyfile`   | Mesmo servidor online atrás do Caddy com TLS; backup/restore em `scripts/deploy/`.                                                                       |
+
+`vercel.json` limita a Vercel à branch `main`: `git.deploymentEnabled` desliga
+todas as outras branches (`"**": false`, sem preview por PR/branch) e o
+`ignoreCommand` pula o build se algum deploy de outra ref escapar. A produção
+continua deployando a cada merge na `main`.
 
 `next.config.ts` só usa `output: "standalone"` quando `NEXT_STANDALONE=1`
 (imagem Docker); o build da Vercel fica no output serverless padrão. Não há
@@ -199,8 +204,11 @@ estado vive no Supabase.
    O `Dockerfile.online` empacota `src/server/online/main.ts` com esbuild num
    bundle non-root; o healthcheck usa `ONLINE_PORT`. O `fly.toml` fixa
    `shared-cpu-1x`/512 MB em `iad` (deploy real em `iad`; `gru` está deprecated e recusa novas máquinas), `internal_port = 3011`, `force_https = true`,
-   `min_machines_running = 1` e `auto_stop_machines = "off"` para WebSockets e
-   timers continuarem vivos. O check HTTP da Fly bate em `/health`; `/readyz`
+   `auto_stop_machines = "stop"`, `auto_start_machines = true` e
+   `min_machines_running = 0`: a máquina para quando não há conexões (custo) e o
+   proxy da Fly a religa na próxima requisição (cold start de alguns segundos no
+   primeiro WS). Conexões WS abertas mantêm a máquina ligada; as salas vivem no
+   Postgres e são reidratadas depois de um stop. O check HTTP da Fly bate em `/health`; `/readyz`
    é o readiness com `select 1` no banco.
 
 4. Valide o servidor pelo hostname da Fly:

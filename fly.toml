@@ -37,10 +37,12 @@ primary_region = "iad"
 [http_service]
   internal_port = 3011
   force_https = true
-  # Mantém a máquina ligada para WebSockets e timers de sala/reconexão.
-  auto_stop_machines = "off"
+  # Para a máquina quando não há conexões (custo); o proxy da Fly a religa na
+  # próxima requisição/WS. Conexões WS abertas mantêm a máquina ligada e as salas
+  # vivem no Postgres (ONLINE_STORE=postgres), então sobrevivem ao stop.
+  auto_stop_machines = "stop"
   auto_start_machines = true
-  min_machines_running = 1
+  min_machines_running = 0
   processes = ["app"]
 
 [[http_service.checks]]
