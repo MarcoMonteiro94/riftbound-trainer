@@ -19,15 +19,15 @@ describe("Fly.io deploy target (issue #1001)", () => {
     expect(vm?.memory).toMatch(/^(256|384|512)mb$/);
   });
 
-  it("keeps WebSockets and timers alive behind Fly's HTTPS proxy", () => {
+  it("stops the machine when idle and wakes it on traffic behind Fly's HTTPS proxy", () => {
     const service = parsed.values.http_service;
     expect(service).toMatchObject({
       internal_port: "3011",
       force_https: "true",
-      min_machines_running: "1",
+      min_machines_running: "0",
       auto_start_machines: "true",
+      auto_stop_machines: "stop",
     });
-    expect(["off", "false"].some((value) => service?.auto_stop_machines === value)).toBe(true);
     const checks = parsed.arrays["http_service.checks"] ?? [];
     expect(checks.some((check) => ["/health", "/readyz"].includes(check.path ?? ""))).toBe(true);
   });
