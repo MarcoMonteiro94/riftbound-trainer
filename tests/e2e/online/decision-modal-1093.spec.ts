@@ -365,6 +365,7 @@ interface DecisionMetrics {
     readonly clipped: boolean;
     readonly inDialog: boolean;
     readonly inViewport: boolean;
+    readonly inHeader: boolean;
     readonly inFooter: boolean;
   })[];
   readonly footerPosition: string;
@@ -458,6 +459,7 @@ async function readDecision(page: Page): Promise<DecisionMetrics> {
       ...(footer?.querySelectorAll<HTMLElement>("button, input, select, a[href]") ?? []),
     ].filter(visible);
     const footerBox = footer !== null ? box(footer) : null;
+    const headerBox = box(header);
     const actions = controls.map((element) => {
       const elementBox = box(element);
       const rect = element.getBoundingClientRect();
@@ -477,6 +479,7 @@ async function readDecision(page: Page): Promise<DecisionMetrics> {
           element.scrollHeight > element.clientHeight + 1,
         inDialog: inside(elementBox, dialogBox),
         inViewport: inside(elementBox, viewportBox),
+        inHeader: inside(elementBox, headerBox),
         inFooter: footerBox !== null && inside(elementBox, footerBox),
       };
     });
@@ -675,6 +678,10 @@ async function expectDecisionLayout(
     Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - metrics.viewport.width / 2),
     `${label}: dialog horizontally centered`,
   ).toBeLessThanOrEqual(1.5);
+  expect(
+    Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - metrics.viewport.height / 2),
+    `${label}: dialog vertically centered`,
+  ).toBeLessThanOrEqual(1.5);
   if (options.expectedPlacement === "center") {
     expect(metrics.passthrough, `${label}: centered modal`).toBe(false);
   }
@@ -748,7 +755,10 @@ async function expectDecisionLayout(
     expect(action.visible, `${label}: ${action.name} visible`).toBe(true);
     expect(action.inDialog, `${label}: ${action.name} inside dialog`).toBe(true);
     expect(action.inViewport, `${label}: ${action.name} inside viewport`).toBe(true);
-    expect(action.inFooter, `${label}: ${action.name} inside footer`).toBe(true);
+    expect(
+      action.inFooter || action.inHeader,
+      `${label}: ${action.name} inside footer or header`,
+    ).toBe(true);
     expect(action.hit, `${label}: ${action.name} hit-testable`).toBe(true);
     expect(action.clipped, `${label}: ${action.name} not clipped`).toBe(false);
   }

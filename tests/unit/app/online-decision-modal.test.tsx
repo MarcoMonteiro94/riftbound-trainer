@@ -84,6 +84,14 @@ describe("OnlineDecisionDialog (#1031)", () => {
       expect(element!.getAttribute("aria-labelledby")).toBe(heading!.id);
       expect(element!.textContent).not.toContain("No decision pending.");
       expect(element!.textContent).not.toContain("Waiting for");
+      expect(element!.dataset.placement).toBe("center");
+      const minimize = element!.querySelector<HTMLButtonElement>(
+        'header [data-testid="decision-minimize"]',
+      );
+      expect(minimize).not.toBeNull();
+      expect(minimize!.getAttribute("aria-label")).toBe("Minimize decision");
+      expect(minimize!.getAttribute("aria-expanded")).toBe("true");
+      expect(minimize!.getAttribute("aria-controls")).toBe(element!.id);
     });
   }
 
@@ -141,7 +149,7 @@ describe("OnlineDecisionDialog (#1031)", () => {
     const layer = document.querySelector<HTMLElement>('[data-testid="decision-layer"]')!;
     expect(layer.dataset.passthrough).toBe("true");
     expect(dialog()!.dataset.passthrough).toBe("true");
-    expect(dialog()!.dataset.placement).toMatch(/^(top|bottom)$/);
+    expect(dialog()!.dataset.placement).toBe("center");
   });
 
   it("blocks the table for looked-at cards (off-board chooseObjects) and keeps the cards in a sized body", () => {
@@ -183,6 +191,50 @@ describe("OnlineDecisionDialog (#1031)", () => {
     act(() => button("No")!.click());
     expect(controller.getState().pendingDecision).toBeNull();
     expect(dialog()).toBeNull();
+  });
+
+  it("minimizes a board-target decision, keeps the field live and reopens it centred", () => {
+    renderDialog(createScenarioController("decision-choose-objects"));
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
+    const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
+    const panel = main.querySelector<HTMLElement>('[data-area="panel"]')!;
+    act(() => button("Minimize")!.click());
+    expect(dialog()).toBeNull();
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(main.getAttribute("aria-hidden")).toBeNull();
+    expect(field.hasAttribute("inert")).toBe(false);
+    expect(panel.hasAttribute("inert")).toBe(false);
+    const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
+    expect(reopen?.textContent).toContain("Decision");
+    expect(reopen?.textContent).toContain("No timer");
+    expect(reopen?.getAttribute("aria-label")).toMatch(/^Show decision:/);
+    expect(reopen?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(reopen);
+    act(() => reopen!.click());
+    const element = dialog();
+    expect(element).not.toBeNull();
+    expect(element!.dataset.placement).toBe("center");
+    expect(element!.dataset.passthrough).toBe("true");
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(element!.querySelector("h2"));
+  });
+
+  it("minimizes a blocking decision and restores the table", () => {
+    renderDialog(createScenarioController("decision-yes-no"));
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
+    expect(main.hasAttribute("inert")).toBe(true);
+    act(() => button("Minimize")!.click());
+    expect(dialog()).toBeNull();
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(main.getAttribute("aria-hidden")).toBeNull();
+    const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
+    expect(reopen).not.toBeNull();
+    expect(reopen!.getAttribute("aria-expanded")).toBe("false");
+    expect(reopen!.getAttribute("aria-label")).toMatch(/^Show decision:/);
+    act(() => reopen!.click());
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.dataset.placement).toBe("center");
+    expect(main.hasAttribute("inert")).toBe(true);
   });
 
   it("traps Tab inside the dialog", () => {
