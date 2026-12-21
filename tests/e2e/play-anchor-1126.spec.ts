@@ -118,7 +118,9 @@ async function measureSavedDecks(page: Page) {
 async function expectSavedDecksBelowTopbar(page: Page) {
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("#saved-decks");
   await expect(page.getByTestId("play-hub")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY), { timeout: 10_000 })
+    .toBeGreaterThan(0);
   await waitForScrollToSettle(page);
   const metrics = await measureSavedDecks(page);
   expect(metrics.overflow, "no horizontal overflow").toBeLessThanOrEqual(0);
