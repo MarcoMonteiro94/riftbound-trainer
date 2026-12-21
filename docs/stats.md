@@ -203,6 +203,50 @@ match_id desc` numa cópia.
   `globalWinRate` / `sampleNotice` (n >= 20) e `topDecksGlobal` (top 10).
   Cache curto privado sem PII.
 
+## Estatísticas globais S8 (#1102)
+
+- `src/lib/stats/global.ts` (puro, reexportado por `src/lib/stats`):
+  `parseGlobalStatsQueryParams` (`period`/`season`/`mode` com Zod e `now`
+  injetável), `globalStatsSample`/`globalStatsTotals`, `ratingBucketKey`,
+  `buildRankedDistribution`, `recentSeasonOptions` e constantes de cache/limite.
+  Parâmetros desconhecidos (ex.: `accountId`, `userId`) são ignorados.
+- `GET /api/stats/global` (`src/app/api/stats/global/route.ts`): sessão
+  obrigatória (#1042; 401 `unauthorized`), 400 `invalid_request` com mensagem
+  em inglês, 500 `internal_error` genérico, sucesso com
+  `Cache-Control: private, max-age=30, must-revalidate` e `Vary: Cookie` (a
+  resposta não depende de identidade e não mistura usuários). Chama
+  `getGlobalStats` (`src/lib/db/global-stats.ts`) sob `readWithDeadline`.
+- Filtros: `period=7d|30d|season|all` (default `all`), `mode=all|casual|ranked`
+  (default `all`), `season=YYYY-MM` (validado sempre; default = mês UTC atual
+  quando `period=season`). `season` é `null` fora de `period=season`.
+- Payload público: `{ period, season, mode, currentSeason, periodLabel, totals,
+byMode, legends, champions, deckPairs, topDecks, rankedDistribution }`.
+  `totals` = `{ matches, activePlayers, games, wins, losses, winRate,
+lowSample, notice }` onde `games = 2 * matches` (um W e um L por partida);
+  `byMode` separa `casual`/`ranked` no período ignorando o filtro `mode`.
+  Linhas de legendas/campeões/pares/decks = `{ ..., games, wins, losses,
+winRate, lowSample, notice }` com `winRate` só em n >= 20,
+  `notice: "Not enough games yet"` abaixo disso e `lowSample` em n < 5.
+- Agregação no Postgres via `LATERAL VALUES` dos dois lados de cada partida,
+  filtros de período/modo em `finished_at`/`mode` (índices existentes) e top
+  listas (até 10) ordenadas por jogos desc, vitórias desc e texto
+  `COLLATE "C"`. Decks `saved` agrupam por `deck_id` usando o snapshot mais
+  recente; `starter`/`custom` agrupam pelo snapshot completo. Nunca saem
+  `accountId`, UUID, e-mail, `deckId` nem lista de cartas.
+- `rankedDistribution`: `null` em `mode=casual`; senão
+  `{ season, totalPlayers, buckets }` de `ranked_profiles` da temporada
+  (`period=season` usa a temporada selecionada; os demais períodos usam o mês
+  UTC atual), só com `games >= 1`, buckets de 100 (`Under 1000` …
+  `1500–1599`, `1600+`), incluindo zeros.
+- Página `/stats` (`src/app/stats/`): RSC no shell, filtros GET persistidos na
+  URL, cards, split casual/ranked, tabelas no desktop + cards no celular,
+  barras de rating com rótulo e contagem visíveis, empty `No matches yet`,
+  loading skeleton, error boundary e estado de filtro inválido.
+- Testes: `tests/unit/stats/global.test.ts`,
+  `tests/unit/app/stats-global-route.test.ts`, `stats-page.test.tsx`,
+  `stats-view.test.tsx`, `tests/db/global-stats.test.ts`,
+  `tests/db/global-stats-sample.test.ts` e `tests/e2e/stats.spec.ts`.
+
 ## Testes
 
 `tests/unit/stats/`: `totals.test.ts`, `period.test.ts`, `cursor.test.ts`,
