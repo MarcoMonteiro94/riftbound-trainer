@@ -635,6 +635,7 @@ export function CosmeticsScreen({
                   href="/cosmetics?picker=playmat"
                   className={styles.secondary}
                   data-testid="change-playmat"
+                  data-no-offline-intercept
                   onClick={(event) => {
                     event.preventDefault();
                     enterPicker("playmat");
@@ -654,6 +655,7 @@ export function CosmeticsScreen({
                   href="/cosmetics?picker=cardback"
                   className={styles.secondary}
                   data-testid="change-cardback"
+                  data-no-offline-intercept
                   onClick={(event) => {
                     event.preventDefault();
                     enterPicker("cardback");

@@ -52,8 +52,10 @@ Regras de segurança/consistência:
 - `activate` apaga caches `riftbound-*` de versões antigas e chama `clients.claim()`;
 - enquanto offline, cliques em links internos viram navegação de documento (o router do Next
   pediria um payload RSC não cacheado); o handler em `OfflineProvider` não intercepta áreas com
-  guarda própria (mesa, editor de deck, lobby online) e `navigation.ts` usa `location` para
-  `router.push/replace` quando `navigator.onLine === false`.
+  guarda própria (mesa, editor de deck, lobby online) nem links marcados com
+  `data-no-offline-intercept` (os pickers de `/cosmetics` e o `BackLink` da carta, que tratam o clique
+  no React, #1182), e `navigation.ts` usa `location` para `router.push/replace` quando
+  `navigator.onLine === false`.
 
 ## Dados offline (IndexedDB)
 
