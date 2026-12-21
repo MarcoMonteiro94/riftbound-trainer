@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { endTurn, handCard, startMatch, turnNumber } from "../../scripts/play/driver";
-import { clickHeaderButton, openSetup } from "./helpers";
+import { clickHeaderButton, openSetup, passSetup } from "./helpers";
 import {
   OVERLAY_THEMES,
   OVERLAY_VIEWPORTS,
@@ -107,6 +107,116 @@ test("board: Setup é sheet modal acima do chrome (T2/Menu), inerte, com foco e 
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
       }
+    }
+  }
+});
+
+test("board: mulligan fica contido no contêiner, sem scroll de página e com alvos de 44px em 4 viewports × dark/light (#1185)", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Setup interativo real (seed fixa, decks padrão), do pick do campo ao mulligan.
+  await page.goto("/practice?seed=3&vs=bot");
+  await passSetup(page);
+  const mulligan = page.getByTestId("mulligan");
+  await expect(mulligan).toBeVisible();
+  const hand = mulligan.getByRole("list", { name: "Opening hand" });
+  await expect(hand.locator("button:not([data-view-card])")).toHaveCount(4);
+
+  for (const viewport of OVERLAY_VIEWPORTS) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await expect(mulligan).toBeVisible();
+      const audit = await assertOverlay(page, {
+        name: `Mulligan ${viewport.name} ${theme}`,
+        root: '[data-testid="mulligan"]',
+        panel: '[data-testid="mulligan"]',
+        actions: ["Keep hand"],
+        modal: false,
+        // O mulligan não é modal: o header do board fica visível acima da camada.
+        chromeSelectors: [],
+        allowBackground: ['[data-testid="match-header"]'],
+        maxOverflowX: 1,
+        requireChildrenInsideRoot: true,
+      });
+      expect(
+        audit.rootOverflowX,
+        `Mulligan ${viewport.name} ${theme}: root overflow`,
+      ).toBeLessThanOrEqual(1);
+      const sizes = await mulligan.evaluate((root) => {
+        const box = (el: HTMLElement) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const list = root.querySelector<HTMLElement>('ul[aria-label="Opening hand"]');
+        const cards = [
+          ...(list?.querySelectorAll<HTMLElement>("button:not([data-view-card])") ?? []),
+        ];
+        const views = [...(list?.querySelectorAll<HTMLElement>("button[data-view-card]") ?? [])];
+        const keep = [...root.querySelectorAll<HTMLElement>("button")].find((button) =>
+          (button.textContent ?? "").includes("Keep hand"),
+        );
+        return {
+          cards: cards.map(box),
+          views: views.map(box),
+          keep: keep ? box(keep) : null,
+        };
+      });
+      expect(sizes.cards, `Mulligan ${viewport.name} ${theme}: 4 cards`).toHaveLength(4);
+      expect(sizes.views, `Mulligan ${viewport.name} ${theme}: 4 View card targets`).toHaveLength(
+        4,
+      );
+      expect(sizes.keep, `Mulligan ${viewport.name} ${theme}: Keep hand`).not.toBeNull();
+      const targets = [
+        ...sizes.cards.map((entry) => ({ name: "card", ...entry })),
+        ...sizes.views.map((entry) => ({ name: "View card", ...entry })),
+        { name: "Keep hand", ...sizes.keep! },
+      ];
+      for (const target of targets) {
+        expect(
+          target.width,
+          `Mulligan ${viewport.name} ${theme}: ${target.name} width >= 44`,
+        ).toBeGreaterThanOrEqual(43.5);
+        expect(
+          target.height,
+          `Mulligan ${viewport.name} ${theme}: ${target.name} height >= 44`,
+        ).toBeGreaterThanOrEqual(43.5);
+      }
+      for (let index = 0; index < sizes.cards.length; index += 1) {
+        const card = sizes.cards[index]!;
+        expect(
+          Math.abs(card.y - sizes.cards[0]!.y),
+          `Mulligan ${viewport.name} ${theme}: card ${index} on one row`,
+        ).toBeLessThanOrEqual(1);
+        if (index > 0) {
+          const previous = sizes.cards[index - 1]!;
+          expect(
+            card.x,
+            `Mulligan ${viewport.name} ${theme}: card ${index} after the previous one`,
+          ).toBeGreaterThan(previous.x + previous.width - 1);
+        }
+      }
+      const expected =
+        viewport.width === 390
+          ? { width: 77, height: 108 }
+          : viewport.width === 360
+            ? { width: 69, height: 98 }
+            : null;
+      if (expected !== null) {
+        expect(
+          Math.abs(sizes.cards[0]!.width - expected.width),
+          `Mulligan ${viewport.name} ${theme}: card width`,
+        ).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(sizes.cards[0]!.height - expected.height),
+          `Mulligan ${viewport.name} ${theme}: card height`,
+        ).toBeLessThanOrEqual(3);
+      }
+      await testInfo.attach(`mulligan-${viewport.name}-${theme}.png`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
     }
   }
 });

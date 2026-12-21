@@ -98,6 +98,10 @@ export interface OverlayAudit {
   };
   readonly rootOverflowX: number;
   readonly panelOverflowX: number;
+  readonly rootOverflowingChildren: readonly {
+    readonly label: string;
+    readonly box: OverlayBox;
+  }[];
   readonly scrollables: readonly {
     readonly label: string;
     readonly scrollHeight: number;
@@ -147,6 +151,10 @@ export interface OverlayOptions {
   readonly skipTargets?: boolean;
   /** Ignora alvos que casam com estes seletores (ex.: lista compacta). */
   readonly ignoreTargets?: string;
+  /** Tolerância máxima de overflow horizontal (px); padrão: root 2, panel 1. */
+  readonly maxOverflowX?: number;
+  /** Exige que nenhum filho visível ultrapasse o rect do root na horizontal. */
+  readonly requireChildrenInsideRoot?: boolean;
 }
 
 const DEFAULT_ALLOW_BACKGROUND = ['[data-testid="pick-interaction"]'];
@@ -582,6 +590,15 @@ export async function auditOverlay(page: Page, options: OverlayOptions): Promise
         }
       }
 
+      const rootOverflowingChildren: Array<{ label: string; box: typeof rootBox }> = [];
+      for (const el of root.querySelectorAll<HTMLElement>("*")) {
+        if (!visible(el)) continue;
+        const b = boxOf(el);
+        if (b.width <= 0 || b.height <= 0) continue;
+        if (b.x >= rootBox.x - 1 && b.right <= rootBox.right + 1) continue;
+        rootOverflowingChildren.push({ label: labelOf(el), box: b });
+      }
+
       const labelledBy = dialog.getAttribute("aria-labelledby");
       const accessibleName =
         norm(dialog.getAttribute("aria-label")) ||
@@ -616,6 +633,7 @@ export async function auditOverlay(page: Page, options: OverlayOptions): Promise
         documentScroll,
         rootOverflowX: root.scrollWidth - root.clientWidth,
         panelOverflowX: panel.scrollWidth - panel.clientWidth,
+        rootOverflowingChildren,
         scrollables,
         pageScrolledOnInternalScroll,
         actionsVisibleAfterScroll,
@@ -653,8 +671,23 @@ export async function assertOverlay(page: Page, options: OverlayOptions): Promis
 
   expect(audit.box, `${label}: overlay is visible`).not.toBeNull();
   expect(audit.panelBox, `${label}: panel is visible`).not.toBeNull();
-  expect(audit.rootOverflowX, `${label}: overlay horizontal overflow`).toBeLessThanOrEqual(2);
-  expect(audit.panelOverflowX, `${label}: panel horizontal overflow`).toBeLessThanOrEqual(1);
+  const maxRootOverflowX = options.maxOverflowX ?? 2;
+  const maxPanelOverflowX = options.maxOverflowX ?? 1;
+  expect(audit.rootOverflowX, `${label}: overlay horizontal overflow`).toBeLessThanOrEqual(
+    maxRootOverflowX,
+  );
+  expect(audit.panelOverflowX, `${label}: panel horizontal overflow`).toBeLessThanOrEqual(
+    maxPanelOverflowX,
+  );
+  if (options.requireChildrenInsideRoot ?? false) {
+    const outside = audit.rootOverflowingChildren.map(
+      (child) => `${child.label} [${child.box.x}..${child.box.right}]`,
+    );
+    expect(
+      outside,
+      `${label}: children inside overlay rect (root [${audit.box!.x}..${audit.box!.right}])`,
+    ).toEqual([]);
+  }
   expect(boxInsideViewport(audit.box!, audit.viewport), `${label}: overlay inside viewport`).toBe(
     true,
   );

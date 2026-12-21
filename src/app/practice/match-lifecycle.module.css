@@ -944,10 +944,12 @@
 /* Portrait phones (#544, spec §9): the four cards stay in one row with the
    18px gap, 77x108 at 390 and 69x98 at 360. The 1st/2nd badge moves above
    our row, with room for a marked card's 20px nudge toward the centre: it
-   never reaches the badge, the title or the instruction. */
+   never reaches the badge, the title or the instruction. #1185: no side
+   padding so the row (362px at 390) fits inside the 366px container. */
 @media (max-width: 899.98px) and (min-height: 501px) {
   .setup {
-    --mull-w: min(200px, calc((100cqw + 11px - 3 * var(--mull-gap)) / 4));
+    padding-inline: 0;
+    --mull-w: min(200px, calc((100cqw - 3 * var(--mull-gap) - 4px) / 4));
     --back-w: calc(var(--mull-w) * 0.6);
   }
   .setupRow[data-side="you"] {
