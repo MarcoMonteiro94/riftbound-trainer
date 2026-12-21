@@ -26,6 +26,12 @@ export const GOOGLE_OAUTH_MESSAGES = {
   failed: "Google sign-in couldn't be completed. Try again or use email and password.",
 } as const;
 
+/** Mensagens do Sign out quando a sessão não pode ser encerrada (#1123). */
+export const SIGN_OUT_MESSAGES = {
+  offline: "You're offline. Connect to the internet to sign out — you're still signed in.",
+  failed: "Couldn't sign out. Check your connection and try again — you're still signed in.",
+} as const;
+
 export const OAUTH_CALLBACK_ERROR_CODES = [
   "missing_code",
   "cancelled",
