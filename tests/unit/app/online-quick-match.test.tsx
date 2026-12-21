@@ -20,7 +20,8 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/auth/guard", () => ({
   requirePageUser: async () => ({ id: "test", email: null, displayName: null }),
 }));
-vi.mock("@/lib/auth/profile", () => ({ getViewer: async () => null }));
+const getViewerMock = vi.fn(async (): Promise<unknown> => null);
+vi.mock("@/lib/auth/profile", () => ({ getViewer: () => getViewerMock() }));
 vi.mock("@/app/play/deck-catalog", () => ({
   loadDeckCatalog: () => loadDeckCatalogMock(),
 }));
@@ -42,6 +43,7 @@ const { onlineDeckOptions } = await import("@/app/online/online-decks");
 const { OnlineHub } = await import("@/app/online/online-hub");
 const { formatElapsed, queueEstimate } = await import("@/app/online/queue-panel");
 const { default: OnlinePage } = await import("@/app/online/page");
+const { default: OnlineRoomPage } = await import("@/app/online/room/[code]/page");
 
 const view = (
   overrides: Partial<PlayDeckView> & Pick<PlayDeckView, "id" | "name" | "kind">,
@@ -190,7 +192,11 @@ function renderHub(
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => root.render(<OnlineHub decks={decks} {...extra} />));
+  act(() =>
+    root.render(
+      <OnlineHub decks={decks} account={{ kind: "signed-in", name: "Player One" }} {...extra} />,
+    ),
+  );
   return {
     container,
     root,
@@ -213,8 +219,13 @@ describe("onlineDeckOptions", () => {
     expect(onlineDeckOptions(DECKS, { legalOnly: true })).toEqual(OPTIONS);
   });
 
-  it("the /online page passes starters and saved decks (invalid ones included) to the hub", async () => {
+  it("the /online page passes starters, saved decks and the real account name to the hub", async () => {
     loadDeckCatalogMock.mockResolvedValue({ decks: DECKS, unavailable: false });
+    getViewerMock.mockResolvedValueOnce({
+      user: { id: "u1", email: "marco@riftbound.gg", displayName: "Marco" },
+      profile: { displayName: null },
+      premium: false,
+    });
     const element = (await OnlinePage({
       searchParams: Promise.resolve({ seed: "7", mode: "ranked" }),
     })) as {
@@ -223,14 +234,30 @@ describe("onlineDeckOptions", () => {
         seedParam?: string;
         modeParam?: string;
         authToken?: string;
-        account?: { kind: string };
+        account?: { kind: string; name?: string };
       };
     };
     expect(element.props.decks).toEqual([...OPTIONS, INVALID_OPTION]);
     expect(element.props.seedParam).toBe("7");
     expect(element.props.modeParam).toBe("ranked");
     expect(element.props.authToken).toBe("test-token");
-    expect(element.props.account).toMatchObject({ kind: "signed-in" });
+    expect(element.props.account).toEqual({ kind: "signed-in", name: "Marco" });
+  });
+});
+
+describe("online account name propagation", () => {
+  it("the /online/room page passes the real account name to the room", async () => {
+    loadDeckCatalogMock.mockResolvedValue({ decks: DECKS, unavailable: false });
+    getViewerMock.mockResolvedValueOnce({
+      user: { id: "u1", email: "marco@riftbound.gg", displayName: "Marco" },
+      profile: { displayName: null },
+      premium: false,
+    });
+    const element = (await OnlineRoomPage({
+      params: Promise.resolve({ code: "room2345" }),
+    })) as { props: { code?: string; accountName?: string } };
+    expect(element.props.code).toBe("ROOM2345");
+    expect(element.props.accountName).toBe("Marco");
   });
 });
 
@@ -350,6 +377,7 @@ describe("OnlineHub Match Finder (Option A)", () => {
         type: "queue",
         v: PROTOCOL_VERSION,
         action: "join",
+        name: "Player One",
         deck: { kind: "starter", id: "annie" },
       });
 
@@ -463,7 +491,10 @@ describe("OnlineHub Match Finder (Option A)", () => {
       window as unknown as { __RIFTBOUND_ONLINE_AUTH_TOKEN__?: string }
     ).__RIFTBOUND_ONLINE_AUTH_TOKEN__ = "tok-ranked";
     try {
-      mounted = renderHub(OPTIONS, { modeParam: "ranked" });
+      mounted = renderHub(OPTIONS, {
+        modeParam: "ranked",
+        account: { kind: "signed-in", name: "Marco" },
+      });
       expect(mounted.byTestId("mode-ranked")?.getAttribute("aria-checked")).toBe("true");
       expect(mounted.byTestId("account-chip")?.getAttribute("data-account")).toBe("signed-in");
       mounted.click("quick-match");
@@ -473,6 +504,7 @@ describe("OnlineHub Match Finder (Option A)", () => {
         v: PROTOCOL_VERSION,
         action: "join",
         mode: "ranked",
+        name: "Marco",
         deck: { kind: "starter", id: "annie" },
         authToken: "tok-ranked",
       });
@@ -512,6 +544,23 @@ describe("OnlineHub Match Finder (Option A)", () => {
       type: "hello",
       action: "create",
       authToken: "server-token",
+    });
+  });
+
+  it("prefills private room names from the account and sends them without editing", () => {
+    mounted = renderHub(OPTIONS, { account: { kind: "signed-in", name: "Marco" } });
+    mounted.click("open-private");
+    expect(mounted.byTestId<HTMLInputElement>("online-create-name")?.value).toBe("Marco");
+    expect(mounted.byTestId<HTMLInputElement>("online-join-name")?.value).toBe("Marco");
+    act(() => {
+      mounted!.byTestId("online-create")!.click();
+    });
+    const options = connectOnlineMock.mock.calls[0]![0] as { hello: () => unknown };
+    expect(options.hello()).toEqual({
+      type: "hello",
+      v: PROTOCOL_VERSION,
+      action: "create",
+      name: "Marco",
     });
   });
 

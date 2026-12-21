@@ -31,5 +31,5 @@ Preconditions:
 
 - **Saved decks are global in this phase.** Without login/accounts the `decks` table has no owner and the local Postgres is shared: every `Guest` sees every saved deck in `/decks`, `/play` and the room's `online-deck-select` (`saved:*` options in `deckOptions`). Confirmed in the 19/12 friends test; not a bug this phase (user scoping comes with Supabase/auth) and not a reason to fail the driver or open a feature issue.
 - Deck changes are only accepted in the lobby; changing a deck after Ready un-readies the seat server-side, so the driver switches decks before pressing Ready.
-- Seat names come from the hub; joining by `/online/room/<code>` link directly shows the server default `Player 2`.
+- Seat names come from the signed-in account: the hub prefills `Your name` with it and a direct `/online/room/<code>` link falls back to it (a name typed in the hub still wins). The server default `Player 1`/`Player 2` only applies when both are absent.
 - Ready state updates arrive over WebSocket; assert on the status text instead of a fixed sleep.

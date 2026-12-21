@@ -3,6 +3,7 @@ import { requirePageUser } from "@/lib/auth/guard";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId, getSessionAccessToken } from "@/lib/auth/server";
 import { getViewer } from "@/lib/auth/profile";
+import { displayNameForAccount } from "@/lib/auth/user-metadata";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { OnlineRoom } from "../online-room";
 import { onlineDeckOptions } from "../../online-decks";
@@ -16,9 +17,9 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
   const { code } = await params;
   const { decks } = await loadDeckCatalog(await getOwnerId());
   const options = onlineDeckOptions(decks);
+  const viewer = await getViewer();
   let seatCosmetics = DEFAULT_SEAT_COSMETICS;
   try {
-    const viewer = await getViewer();
     if (viewer?.premium && viewer.profile) {
       seatCosmetics = normalizeSeatCosmetics({
         playmat: viewer.profile.playmatId,
@@ -28,12 +29,18 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
   } catch {
     seatCosmetics = DEFAULT_SEAT_COSMETICS;
   }
+  const accountName = displayNameForAccount({
+    profileName: viewer?.profile?.displayName,
+    userName: viewer?.user.displayName,
+    email: viewer?.user.email,
+  });
   return (
     <OnlineRoom
       code={decodeURIComponent(code).toUpperCase()}
       decks={options}
       seatCosmetics={seatCosmetics}
       authToken={authToken}
+      accountName={accountName}
     />
   );
 }

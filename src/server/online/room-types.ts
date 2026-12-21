@@ -23,6 +23,8 @@ export interface RoomConnection {
   readonly id: string;
   /** Conta verificada no handshake (#1003/#1008); ausente para guest. */
   accountId?: string;
+  /** Nome público verificado da conta (fallback de assento quando o cliente omite o nome). */
+  displayName?: string;
   send(message: ServerMessage): void;
   close(code?: number, reason?: string): void;
 }

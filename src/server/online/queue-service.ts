@@ -34,7 +34,7 @@ import {
   type MatchmakerTicket,
 } from "./matchmaker";
 import { startMatch } from "./room-match";
-import { hashToken, messageOf } from "./room-support";
+import { hashToken, messageOf, resolveSeatName } from "./room-support";
 import { SlidingWindowLimiter } from "./security";
 import type { ActiveRoom, RoomConnection, RoomScheduleHandle } from "./room-types";
 import type { RoomRuntime } from "./room-runtime";
@@ -161,12 +161,13 @@ export class QueueService {
       }
     }
 
+    const seatName = resolveSeatName(message.name, connection.displayName);
     let result;
     try {
       result = await this.matchmaker.enqueue({
         playerId: connection.id,
         ...(accountId === undefined ? {} : { accountId }),
-        ...(message.name === undefined ? {} : { name: message.name }),
+        ...(seatName === undefined ? {} : { name: seatName }),
         deck: message.deck ?? DEFAULT_DECK,
         mode,
         ...(ownRatingValue === undefined ? {} : { rating: ownRatingValue }),

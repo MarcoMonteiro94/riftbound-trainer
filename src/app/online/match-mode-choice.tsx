@@ -15,8 +15,6 @@ export type OnlineAccount = {
   readonly rating?: number;
 };
 
-export const SIGNED_IN_ACCOUNT: OnlineAccount = { kind: "signed-in", name: "Player" };
-
 export interface MatchModeChoiceProps {
   readonly mode: MatchMode;
   readonly account: OnlineAccount;

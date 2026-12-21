@@ -10,7 +10,12 @@
  * contrato público.
  */
 
-import { DEFAULT_SWEEP_INTERVAL_MS, PROTOCOL_VERSION, type ClientMessage } from "@/lib/sim/online";
+import {
+  DEFAULT_SWEEP_INTERVAL_MS,
+  MAX_NAME_LENGTH,
+  PROTOCOL_VERSION,
+  type ClientMessage,
+} from "@/lib/sim/online";
 import { dispatchRoomMessage, createRoomHandlers, type RoomHandlers } from "./handlers/registry";
 import { handleDisconnect } from "./handlers/presence";
 import { RoomRuntime } from "./room-runtime";
@@ -79,6 +84,9 @@ export class RoomManager {
           return false;
         }
         connection.accountId = account.id;
+        const displayName = account.displayName?.trim().slice(0, MAX_NAME_LENGTH);
+        if (displayName !== undefined && displayName !== "") connection.displayName = displayName;
+        else delete connection.displayName;
         return true;
       }
       if (connection.accountId !== undefined) return true;

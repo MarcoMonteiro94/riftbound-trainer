@@ -9,6 +9,7 @@ import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import {
+  MAX_NAME_LENGTH,
   deckMetaFromResolved,
   publicDeckSummary,
   type DeckChoice,
@@ -140,4 +141,16 @@ export function defaultSchedule(callback: () => void, ms: number): RoomScheduleH
       clearTimeout(timer);
     },
   };
+}
+
+/** Nome do assento: o escolhido pelo cliente, senão o nome verificado da conta. */
+export function resolveSeatName(
+  provided: string | undefined,
+  accountDisplayName: string | undefined,
+): string | undefined {
+  for (const candidate of [provided, accountDisplayName]) {
+    const trimmed = candidate?.trim();
+    if (trimmed !== undefined && trimmed !== "") return trimmed.slice(0, MAX_NAME_LENGTH);
+  }
+  return undefined;
 }

@@ -8,7 +8,7 @@ A player chooses a deck on the hub (starters + legal saved decks, default Annie)
 - `quick-wait` shows `Searching for an opponent…` and a Cancel button after pressing Quick match.
 - `quick-cancel` cancels during the wait, restores Quick match and keeps the player on `/online`.
 - `quick-pair` pairs two contexts that pressed Quick match into the same `/online/room/<code>` with Player 1/Player 2 seats and the setup board.
-- `match-found` (#1164) shows the Match found dialog for up to 5 seconds or until **Enter match**; if the opponent leaves while it is open, the remaining seat returns to the queue with a clear notice. `tests/e2e/online/match-found-1164.spec.ts` drives casual, ranked, private room by code and opponent-drop with two browsers.
+- `match-found` (#1164/#1206) shows the Match found dialog for up to 5 seconds or until **Enter match**, with both real account names on the cards, subtitle and avatar initials; if the opponent leaves while it is open, the remaining seat returns to the queue with a clear notice. `tests/e2e/online/match-found-1164.spec.ts` drives casual, ranked, private room by code and opponent-drop with two browsers; `tests/e2e/online/match-found-names-1206.spec.ts` checks the real names in all three modes.
 - `quick-third` keeps a third waiter on `/online` with no table and no pairing, and lets them cancel.
 
 ## How to get to it (user POV)
