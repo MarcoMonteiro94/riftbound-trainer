@@ -787,6 +787,50 @@ test("empty state invites the first match with /play and /online CTAs", async ({
   }
 });
 
+test("every /you filter link keeps a 44x44 touch target on desktop and mobile, dark and light", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const state = newState();
+  await installYouApi(page, state);
+  await openYou(page);
+  const filterLinks = [
+    "you-filter-mode-all",
+    "you-filter-mode-casual",
+    "you-filter-mode-ranked",
+    "you-filter-period-all",
+    "you-filter-period-30d",
+    "you-filter-period-season",
+  ];
+  for (const theme of ["dark", "light"] as const) {
+    for (const viewport of [
+      { name: "desktop", width: 1440, height: 900 },
+      { name: "mobile", width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.evaluate((nextTheme) => {
+        localStorage.setItem("riftbound.theme", nextTheme);
+      }, theme);
+      await openYou(page);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      for (const testId of filterLinks) {
+        const link = page.getByTestId(testId);
+        await expect(link).toBeVisible();
+        const box = await link.boundingBox();
+        expect(box, `${theme} ${viewport.name} ${testId} box`).not.toBeNull();
+        expect(
+          box!.width,
+          `${theme} ${viewport.name} ${testId} width ${box!.width}`,
+        ).toBeGreaterThanOrEqual(44 - 0.5);
+        expect(
+          box!.height,
+          `${theme} ${viewport.name} ${testId} height ${box!.height}`,
+        ).toBeGreaterThanOrEqual(44 - 0.5);
+      }
+    }
+  }
+});
+
 test("you and match detail fit 1440, 390, 360 and 844x390 dark/light with 44px targets, a11y and screenshots", async ({
   page,
 }, testInfo) => {
@@ -857,7 +901,7 @@ test("you and match detail fit 1440, 390, 360 and 844x390 dark/light with 44px t
             height: element.getBoundingClientRect().height,
             width: element.getBoundingClientRect().width,
           }))
-          .filter((target) => target.height < 44 - 0.5);
+          .filter((target) => target.height < 44 - 0.5 || target.width < 44 - 0.5);
         const h1 = [...document.querySelectorAll("h1")].map((element) => element.textContent);
         const mainCount = document.querySelectorAll("main").length;
         const filterNav = document.querySelector('nav[aria-label="Match filters"]');
