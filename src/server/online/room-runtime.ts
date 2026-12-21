@@ -25,6 +25,7 @@ import {
   defaultClocks,
   idleRematch,
   resolveDeckChoice,
+  seasonFor,
   type ClientMessage,
   type DeckChoice,
   type GetSavedDeck,
@@ -42,7 +43,7 @@ import {
 } from "@/lib/sim/online";
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
-import type { RoomExtension, StateCommittedInfo } from "./extensions/types";
+import type { MatchFinishedInfo, RoomExtension, StateCommittedInfo } from "./extensions/types";
 import type { OnlineLogger } from "./log";
 import {
   SEATS,
@@ -606,8 +607,11 @@ export class RoomRuntime {
   }
 
   async notifyMatchFinished(room: ActiveRoom, session: MatchSession): Promise<void> {
+    const finishedAt = room.finishedAt ?? this.now();
+    room.finishedAt = finishedAt;
+    const info: MatchFinishedInfo = { finishedAt, season: seasonFor(finishedAt) };
     for (const extension of this.extensions) {
-      const result = extension.onMatchFinished?.(room, session);
+      const result = extension.onMatchFinished?.(room, session, info);
       if (result !== undefined) await result;
     }
   }

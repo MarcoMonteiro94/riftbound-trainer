@@ -13,7 +13,7 @@ import type { RoomExtension } from "./types";
 export function createRankedExtension(rt: RoomRuntime): RoomExtension {
   return {
     name: "ranked",
-    async onMatchFinished(room, session) {
+    async onMatchFinished(room, session, info) {
       if (room.record.mode !== "ranked") return;
       const status = session.state.status;
       if (status.kind !== "finished") return;
@@ -32,7 +32,7 @@ export function createRankedExtension(rt: RoomRuntime): RoomExtension {
           accountP2,
           winnerSeat: status.winner,
           reason: status.reason,
-          now: rt.now(),
+          now: info.finishedAt,
         });
       } catch (error) {
         rt.onError(error);

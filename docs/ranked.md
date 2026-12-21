@@ -88,6 +88,10 @@ Implementação pura em `src/lib/sim/online/ranked.ts`:
   lock pelo `match_id` + `FOR UPDATE` nos perfis, então reconexão,
   double-finalize e finalizações concorrentes são idempotentes; um rematch cria
   uma partida nova e conta como outra partida, sem duplicar a anterior.
+- O instante de término e a temporada UTC são capturados **uma única vez** no
+  runtime no início de `notifyMatchFinished` e reutilizados pelas extensões
+  `ranked` e `stats` (#1116): uma escrita ranked que cruze `00:00 UTC` do dia 1
+  não diverge de `match_history` para o mesmo `match_id`.
 
 ## Persistência e RLS
 

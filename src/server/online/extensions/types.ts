@@ -21,12 +21,22 @@ export interface StateCommittedInfo {
   readonly intent: Intent;
 }
 
+/** Shared finish clock captured once by the runtime before any extension runs. */
+export interface MatchFinishedInfo {
+  readonly finishedAt: number;
+  readonly season: string;
+}
+
 export interface RoomExtension {
   readonly name: string;
   onRoomCreated?(room: ActiveRoom): void;
   onRoomDiscarded?(room: ActiveRoom): void;
   onMatchStarted?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
-  onMatchFinished?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
+  onMatchFinished?(
+    room: ActiveRoom,
+    session: MatchSession,
+    info: MatchFinishedInfo,
+  ): void | Promise<void>;
   onStateCommitted?(room: ActiveRoom, info: StateCommittedInfo): void | Promise<void>;
   /** Undo/Redo moved the shared history; resync timers and observer projections. */
   onStateSynced?(room: ActiveRoom, session: MatchSession): void | Promise<void>;

@@ -112,7 +112,10 @@ async function runFinish(
     store,
   } as unknown as RoomRuntime;
   const extension = createStatsExtension(runtime);
-  await extension.onMatchFinished?.(options.room ?? activeRoom(), SESSION);
+  await extension.onMatchFinished?.(options.room ?? activeRoom(), SESSION, {
+    finishedAt: 5_000,
+    season: "1970-01",
+  });
   return { logs, recorded };
 }
 
