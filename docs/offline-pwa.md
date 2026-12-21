@@ -40,6 +40,10 @@ Regras de segurança/consistência:
 - desde a #1121 o `/` tem HTML/RSC separado por sessão: a landing guest é precacheada com
   `credentials: "omit"`, o root logado fica numa chave interna (`/__auth_shell__`) que o sign out
   apaga, e navegação/RSC de `/` online não sobrescreve a cópia guest;
+- desde a #1123 o **Sign out** offline não finge logout: sem conexão o botão não chama a server
+  action, mostra um aviso (`role="alert"`) de que precisa de internet e mantém sessão, cookie e
+  UI logada; com rede, a server action limpa o cookie, o `AUTH_STATE` limpa o shell protegido e o
+  app volta à landing guest;
 - `/ws`, `/ws/*` e requisições WebSocket são ignoradas; `/online` só pode vir do precache de
   navegação como qualquer rota do shell, nunca o socket;
 - HTML novo nunca é servido com JS velho: navegação é network-first, assets hash são imutáveis
@@ -148,6 +152,7 @@ pnpm exec playwright test tests/e2e/pwa-root-cache-1121.spec.ts --project=deskto
 pnpm exec playwright test tests/e2e/pwa-root-cache-1121.spec.ts --project=mobile
 pnpm exec playwright test tests/e2e/pwa-s9-offline-1124.spec.ts --project=desktop
 pnpm exec playwright test tests/e2e/pwa-s9-offline-1124.spec.ts --project=mobile
+pnpm exec playwright test tests/e2e/offline-signout-1123.spec.ts --project=desktop --project=mobile
 ```
 
 O E2E sobe o build de produção, baixa o pacote, força `context.setOffline(true)` e verifica
