@@ -473,6 +473,106 @@ test("online decision stays centred, targets stay clickable and the top strip is
           contentType: "image/png",
         });
       }
+
+      // Minimize works in every viewport: the compact bar carries the decision
+      // title and timer, leaves the hand/targets uncovered and clickable, and
+      // restores the centred dialog.
+      const dialog = pageA.getByTestId("decision");
+      const minimize = dialog.getByTestId("decision-minimize");
+      await expect(minimize).toHaveAttribute("aria-label", "Minimize decision");
+      await expect(minimize).toHaveAttribute("aria-expanded", "true");
+      await minimize.click();
+      await expect(dialog).toHaveCount(0);
+      const reopen = pageA.getByTestId("decision-reopen");
+      await expect(reopen).toBeVisible();
+      await expect(reopen).toBeFocused();
+      await expect(reopen).toHaveAttribute("aria-label", /^Show decision: /);
+      await expect(reopen).toHaveAttribute("aria-expanded", "false");
+      await expect(reopen).toContainText("Decision");
+      await expect(reopen).toContainText("Show");
+      await expect(reopen.getByTestId("decision-reopen-timer")).toHaveText(/^\d+:\d+$/);
+      const bar = await pageA.evaluate(() => {
+        const round = (value: number) => Math.round(value * 10) / 10;
+        const box = (element: Element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            x: round(rect.x),
+            y: round(rect.y),
+            width: round(rect.width),
+            height: round(rect.height),
+            right: round(rect.right),
+            bottom: round(rect.bottom),
+          };
+        };
+        const reopenElement = document.querySelector<HTMLElement>(
+          '[data-testid="decision-reopen"]',
+        )!;
+        const reopenBox = box(reopenElement);
+        const hit = document.elementFromPoint(
+          reopenBox.x + reopenBox.width / 2,
+          reopenBox.y + reopenBox.height / 2,
+        );
+        const handElement = document.querySelector<HTMLElement>('[data-area="hand"]');
+        const hand = handElement === null ? null : box(handElement);
+        const targets = [...document.querySelectorAll<HTMLElement>("[data-pick-id]")].map(
+          (element) => {
+            const target = box(element);
+            const targetHit = document.elementFromPoint(
+              target.x + target.width / 2,
+              target.y + target.height / 2,
+            );
+            return {
+              label: element.getAttribute("aria-label") ?? "",
+              ...target,
+              hitSelf: targetHit !== null && (targetHit === element || element.contains(targetHit)),
+            };
+          },
+        );
+        return {
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          reopen: reopenBox,
+          hitSelf: hit !== null && (hit === reopenElement || reopenElement.contains(hit)),
+          hand,
+          targets,
+        };
+      });
+      expect(bar.reopen.width, `${viewport.name} minimized: width`).toBeGreaterThanOrEqual(44);
+      expect(bar.reopen.height, `${viewport.name} minimized: height`).toBeGreaterThanOrEqual(44);
+      expect(bar.reopen.x, `${viewport.name} minimized: left`).toBeGreaterThanOrEqual(-1);
+      expect(bar.reopen.y, `${viewport.name} minimized: top`).toBeGreaterThanOrEqual(-1);
+      expect(bar.reopen.right, `${viewport.name} minimized: right`).toBeLessThanOrEqual(
+        bar.viewport.width + 1,
+      );
+      expect(bar.reopen.bottom, `${viewport.name} minimized: bottom`).toBeLessThanOrEqual(
+        bar.viewport.height + 1,
+      );
+      expect(bar.hitSelf, `${viewport.name} minimized: bar hit-testable`).toBe(true);
+      expect(bar.hand, `${viewport.name} minimized: hand exists`).not.toBeNull();
+      expect(
+        intersectionArea(bar.reopen, bar.hand!),
+        `${viewport.name} minimized: bar does not cover the hand`,
+      ).toBe(0);
+      for (const target of bar.targets) {
+        expect(
+          intersectionArea(bar.reopen, target),
+          `${viewport.name} minimized: bar does not cover ${target.label}`,
+        ).toBe(0);
+        expect(target.hitSelf, `${viewport.name} minimized: ${target.label} clickable`).toBe(true);
+      }
+      await reopen.click();
+      await expect(dialog).toBeVisible();
+      await dialog.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((animation) => animation.finished));
+      });
+      const restored = await readDecision(pageA);
+      expect(
+        Math.abs(restored.dialog.x + restored.dialog.width / 2 - viewport.width / 2),
+        `${viewport.name} restored: centered x`,
+      ).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(restored.dialog.y + restored.dialog.height / 2 - viewport.height / 2),
+        `${viewport.name} restored: centered y`,
+      ).toBeLessThanOrEqual(2);
     }
 
     // Minimize is the clear escape hatch for board targets: it restores the
@@ -484,6 +584,8 @@ test("online decision stays centred, targets stay clickable and the top strip is
     const minimize = dialog.getByTestId("decision-minimize");
     await expect(minimize).toBeVisible();
     await expect(minimize).toHaveText("Minimize");
+    await expect(minimize).toHaveAttribute("aria-label", "Minimize decision");
+    await expect(minimize).toHaveAttribute("aria-expanded", "true");
     const minimizeBox = await minimize.boundingBox();
     expect(minimizeBox!.width).toBeGreaterThanOrEqual(44);
     expect(minimizeBox!.height).toBeGreaterThanOrEqual(44);
@@ -493,6 +595,11 @@ test("online decision stays centred, targets stay clickable and the top strip is
     const reopen = pageA.getByTestId("decision-reopen");
     await expect(reopen).toBeVisible();
     await expect(reopen).toBeFocused();
+    await expect(reopen).toHaveAttribute("aria-label", /^Show decision: /);
+    await expect(reopen).toHaveAttribute("aria-expanded", "false");
+    await expect(reopen).toContainText("Decision");
+    await expect(reopen).toContainText("Show");
+    await expect(reopen.getByTestId("decision-reopen-timer")).toHaveText(/^\d+:\d+$/);
     const reopenBox = await reopen.boundingBox();
     expect(reopenBox!.width).toBeGreaterThanOrEqual(44);
     expect(reopenBox!.height).toBeGreaterThanOrEqual(44);

@@ -107,6 +107,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const clock = useDecisionClock(seat, connection);
   const baseId = useId();
   const titleId = `${baseId}-title`;
+  const dialogId = `${baseId}-dialog`;
   const dialogRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const reopenRef = useRef<HTMLButtonElement>(null);
@@ -274,9 +275,32 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         type="button"
         className={styles.reopen}
         data-testid="decision-reopen"
+        aria-label={`Show decision: ${sourceName ?? "Decision"}, ${clock.label}`}
+        aria-expanded="false"
+        aria-controls={dialogId}
         onClick={() => setMinimizedId(null)}
       >
-        Show decision
+        <span className={styles.reopenCopy}>
+          <span className={styles.reopenTitle}>Decision</span>
+          {sourceName === null ? null : (
+            <span className={styles.reopenSource} data-testid="decision-reopen-source">
+              {sourceName}
+            </span>
+          )}
+        </span>
+        <span className={styles.reopenMeta}>
+          <span
+            className={styles.reopenTimer}
+            role="timer"
+            aria-label={clock.aria}
+            data-testid="decision-reopen-timer"
+          >
+            {clock.label}
+          </span>
+          <span className={styles.reopenAction} aria-hidden="true">
+            Show
+          </span>
+        </span>
       </button>
     );
   }
@@ -293,6 +317,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
     >
       <section
         ref={dialogRef}
+        id={dialogId}
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
@@ -338,6 +363,9 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
               type="button"
               className={styles.minimize}
               data-testid="decision-minimize"
+              aria-label="Minimize decision"
+              aria-expanded="true"
+              aria-controls={dialogId}
               onClick={() => setMinimizedId(decisionId ?? null)}
             >
               Minimize

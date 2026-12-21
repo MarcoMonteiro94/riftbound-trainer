@@ -85,7 +85,13 @@ describe("OnlineDecisionDialog (#1031)", () => {
       expect(element!.textContent).not.toContain("No decision pending.");
       expect(element!.textContent).not.toContain("Waiting for");
       expect(element!.dataset.placement).toBe("center");
-      expect(element!.querySelector('[data-testid="decision-minimize"]')).not.toBeNull();
+      const minimize = element!.querySelector<HTMLButtonElement>(
+        'header [data-testid="decision-minimize"]',
+      );
+      expect(minimize).not.toBeNull();
+      expect(minimize!.getAttribute("aria-label")).toBe("Minimize decision");
+      expect(minimize!.getAttribute("aria-expanded")).toBe("true");
+      expect(minimize!.getAttribute("aria-controls")).toBe(element!.id);
     });
   }
 
@@ -199,7 +205,10 @@ describe("OnlineDecisionDialog (#1031)", () => {
     expect(field.hasAttribute("inert")).toBe(false);
     expect(panel.hasAttribute("inert")).toBe(false);
     const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
-    expect(reopen?.textContent).toBe("Show decision");
+    expect(reopen?.textContent).toContain("Decision");
+    expect(reopen?.textContent).toContain("No timer");
+    expect(reopen?.getAttribute("aria-label")).toMatch(/^Show decision:/);
+    expect(reopen?.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(reopen);
     act(() => reopen!.click());
     const element = dialog();
@@ -220,6 +229,8 @@ describe("OnlineDecisionDialog (#1031)", () => {
     expect(main.getAttribute("aria-hidden")).toBeNull();
     const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
     expect(reopen).not.toBeNull();
+    expect(reopen!.getAttribute("aria-expanded")).toBe("false");
+    expect(reopen!.getAttribute("aria-label")).toMatch(/^Show decision:/);
     act(() => reopen!.click());
     expect(dialog()).not.toBeNull();
     expect(dialog()!.dataset.placement).toBe("center");
