@@ -448,6 +448,86 @@ describe("service worker (#997)", () => {
     }
   });
 
+  it("precaches the S9 nav routes and /cosmetics for the signed-in shell and serves them offline", async () => {
+    const routesToCache = ["/you", "/stats", "/leaderboard", "/cosmetics", "/decks/import"];
+    const overrides: Record<string, RouteHandler> = {};
+    for (const route of routesToCache) {
+      overrides[route] = () =>
+        new Response(`<html><aside data-testid="site-sidebar">${route}</aside></html>`, {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+    }
+    const routes = appRoutes(overrides);
+    const worker = await loadWorker(routes);
+    await worker.install();
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
+    for (const route of routesToCache) {
+      expect(await worker.caches.has("riftbound-shell-v3", `${ORIGIN}${route}`)).toBe(true);
+    }
+    for (const route of routesToCache) {
+      routes[route] = () => new Error("offline");
+    }
+    routes["*"] = () => new Error("offline");
+    for (const route of routesToCache) {
+      const result = await worker.fetchEvent({ url: `${ORIGIN}${route}`, mode: "navigate" });
+      expect(result.handled).toBe(true);
+      if (!result.handled) continue;
+      const html = await result.response.text();
+      expect(html).toContain(route);
+      expect(html).toContain("site-sidebar");
+      expect(html).not.toContain("You're offline");
+    }
+    const withQuery = await worker.fetchEvent({
+      url: `${ORIGIN}/you?mode=ranked&period=month`,
+      mode: "navigate",
+    });
+    expect(withQuery.handled).toBe(true);
+    if (withQuery.handled) {
+      const html = await withQuery.response.text();
+      expect(html).toContain("/you");
+      expect(html).toContain("site-sidebar");
+    }
+  });
+
+  it("never serves the cached S9 routes to a guest offline and clears them on sign-out", async () => {
+    const routesToCache = ["/you", "/stats", "/leaderboard", "/cosmetics", "/decks/import"];
+    const routes = appRoutes();
+    const worker = await loadWorker(routes);
+    await worker.install();
+    routes["*"] = () => new Error("offline");
+    for (const route of routesToCache) {
+      const guest = await worker.fetchEvent({ url: `${ORIGIN}${route}`, mode: "navigate" });
+      expect(guest.handled).toBe(true);
+      if (!guest.handled) continue;
+      expect(guest.response.status).toBe(302);
+      expect(guest.response.headers.get("location")).toBe(
+        `${ORIGIN}/login?next=${encodeURIComponent(route)}`,
+      );
+    }
+    routes["*"] = () =>
+      new Response("<html>protected shell</html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      });
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
+    for (const route of routesToCache) {
+      expect(await worker.caches.has("riftbound-shell-v3", `${ORIGIN}${route}`)).toBe(true);
+    }
+    await worker.message({ type: "AUTH_STATE", signedIn: false });
+    routes["*"] = () => new Error("offline");
+    for (const route of routesToCache) {
+      expect(await worker.caches.has("riftbound-shell-v3", `${ORIGIN}${route}`)).toBe(false);
+      const guest = await worker.fetchEvent({ url: `${ORIGIN}${route}`, mode: "navigate" });
+      expect(guest.handled).toBe(true);
+      if (!guest.handled) continue;
+      expect(guest.response.status).toBe(302);
+      expect(guest.response.headers.get("location")).toBe(
+        `${ORIGIN}/login?next=${encodeURIComponent(route)}`,
+      );
+    }
+  });
+
   it("caches only allowlisted catalog GETs, never mutations or websocket routes", async () => {
     const routes = appRoutes({
       "/api/cards": () =>

@@ -1,4 +1,4 @@
-/* Riftbound Trainer service worker (#997/#1042/#1121).
+/* Riftbound Trainer service worker (#997/#1042/#1121/#1124).
  *
  * Versioned caches:
  * - shell: public app routes (/login and the guest root /), manifest/icons and
@@ -32,11 +32,16 @@ const PROTECTED_SHELL_ROUTES = [
   "/cards",
   "/decks",
   "/decks/new",
+  "/decks/import",
   "/practice",
   "/tutorial",
   "/online",
   "/offline",
   "/account",
+  "/you",
+  "/stats",
+  "/leaderboard",
+  "/cosmetics",
 ];
 const SHELL_ROUTES = [...PUBLIC_SHELL_ROUTES, ...PROTECTED_SHELL_ROUTES];
 const AUTH_MARKER_PATH = "/__auth__";
