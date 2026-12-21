@@ -384,6 +384,7 @@ export class RoomRuntime {
     this.broadcastPresence(room);
     this.broadcastRoom(room);
     this.notifySeatDisconnected(room, binding.seat);
+    this.broadcastClocks(room);
     await this.abandonRoomIfEmpty(room);
   }
 
@@ -557,6 +558,18 @@ export class RoomRuntime {
       });
     }
     for (const extension of this.extensions) extension.onPresenceBroadcast?.(room);
+  }
+
+  /** Pushes recomputed deadlines after a presence change without advancing the match. */
+  broadcastClocks(room: ActiveRoom): void {
+    if (room.session === null || room.status !== "playing") return;
+    const clocks = this.clocks(room);
+    for (const seat of SEATS) {
+      const connection = room.conns[seat];
+      if (connection === undefined) continue;
+      this.send(connection, { type: "clocks", v: PROTOCOL_VERSION, clocks });
+    }
+    for (const extension of this.extensions) extension.onClocksBroadcast?.(room, clocks);
   }
 
   broadcastRematch(room: ActiveRoom): void {

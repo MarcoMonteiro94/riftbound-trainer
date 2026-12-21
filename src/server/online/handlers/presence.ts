@@ -26,6 +26,7 @@ export async function handleDisconnect(rt: RoomRuntime, connection: RoomConnecti
   rt.broadcastRoom(room);
   if (cancelled) rt.broadcastRematch(room);
   rt.notifySeatDisconnected(room, seat);
+  rt.broadcastClocks(room);
   rt.notifyConnectionClosed(connection);
   await rt.releaseIdleRoom(room);
 }

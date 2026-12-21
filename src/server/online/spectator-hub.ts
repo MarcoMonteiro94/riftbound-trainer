@@ -18,6 +18,7 @@ import {
 import {
   PROTOCOL_VERSION,
   knownDefs,
+  type MatchClocks,
   type MatchSession,
   type MatchSnapshot,
   type ServerMessage,
@@ -166,6 +167,14 @@ export class SpectatorHub {
     const presence = rt.presenceFor(room);
     for (const connection of [...map.keys()]) {
       rt.send(connection, { type: "presence", v: PROTOCOL_VERSION, presence });
+    }
+  }
+
+  broadcastClocks(rt: RoomRuntime, room: ActiveRoom, clocks: MatchClocks): void {
+    const map = this.rooms.get(room);
+    if (map === undefined) return;
+    for (const connection of [...map.keys()]) {
+      rt.send(connection, { type: "clocks", v: PROTOCOL_VERSION, clocks });
     }
   }
 

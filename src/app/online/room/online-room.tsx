@@ -151,6 +151,7 @@ export function OnlineRoom({
         }
         case "rejected":
         case "presence":
+        case "clocks":
         case "rematch": {
           controllerRef.current?.applyServerMessage(message);
           return;

@@ -154,6 +154,7 @@ const SERVER_MESSAGES: readonly ServerMessage[] = [
   },
   { type: "rematch", v: 1, rematch: { status: "waiting", votes: ["p1"] } },
   { type: "presence", v: 1, presence: SNAPSHOT.presence },
+  { type: "clocks", v: 1, clocks: SNAPSHOT.clocks },
   {
     type: "queue",
     v: 1,
@@ -271,6 +272,11 @@ describe("protocol v1", () => {
         type: "presence",
         v: 1,
         presence: { seats: { p1: { connected: true, name: "Ada" } }, spectators: 0 },
+      },
+      {
+        type: "clocks",
+        v: 1,
+        clocks: { actionDeadlineAt: {}, disconnectDeadlineAt: { p3: 1 } },
       },
       { type: "rematch", v: 1, rematch: { status: "waiting", votes: ["p3"] } },
       { type: "pong", v: 1, nonce: 1 },

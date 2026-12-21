@@ -359,6 +359,22 @@ describe("RemoteMatchController", () => {
     });
   });
 
+  it("applies clocks frames for presence changes without advancing the match seq", () => {
+    const { controller, snapshot } = setup();
+    const clocks: MatchClocks = {
+      actionDeadlineAt: { p1: 2_000 },
+      disconnectDeadlineAt: { p2: 3_000 },
+    };
+    const listener = vi.fn();
+    controller.subscribe(listener);
+    const before = controller.getState();
+    controller.applyServerMessage({ type: "clocks", v: PROTOCOL_VERSION, clocks });
+    expect(controller.getClocks()).toEqual(clocks);
+    expect(controller.getState()).toBe(before);
+    expect(controller.getState().seq).toBe(snapshot.seq);
+    expect(listener).toHaveBeenCalled();
+  });
+
   it("accepts welcome/matchStart snapshots and clears the pending intent on resume", () => {
     const { connection, controller, snapshot } = setup();
     controller.dispatch(snapshot.legal[0]!);

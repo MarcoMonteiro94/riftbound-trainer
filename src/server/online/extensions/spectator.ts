@@ -50,6 +50,9 @@ export function createSpectatorExtension(rt: RoomRuntime): RoomExtension {
     onPresenceBroadcast(room) {
       hub.broadcastPresence(rt, room);
     },
+    onClocksBroadcast(room, clocks) {
+      hub.broadcastClocks(rt, room, clocks);
+    },
     onRematchBroadcast(room) {
       hub.broadcastRematch(rt, room);
     },

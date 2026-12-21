@@ -235,6 +235,11 @@ export function createRemoteMatchController(
         notify();
         return;
       }
+      case "clocks": {
+        snapshot = { ...snapshot, clocks: message.clocks };
+        notify();
+        return;
+      }
       case "rematch":
       case "room":
       case "queue":

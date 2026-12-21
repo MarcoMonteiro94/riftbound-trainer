@@ -81,7 +81,9 @@ function fakeClock(start = 1_000): FakeClock {
   };
 }
 
-async function createFixture(options: { seed?: number; graceMs?: number; clock?: FakeClock } = {}) {
+async function createFixture(
+  options: { seed?: number; graceMs?: number; actionTimeoutMs?: number; clock?: FakeClock } = {},
+) {
   const clock = options.clock ?? fakeClock();
   const store = new MemoryOnlineStore({ now: () => 1_000 });
   const manager = new RoomManager({
@@ -90,6 +92,7 @@ async function createFixture(options: { seed?: number; graceMs?: number; clock?:
     schedule: clock.schedule,
     onError: () => {},
     sweepIntervalMs: 0,
+    ...(options.actionTimeoutMs === undefined ? {} : { actionTimeoutMs: options.actionTimeoutMs }),
     disconnectGraceMs: options.graceMs ?? 5_000,
   });
   const p1 = new TestConnection("p1");
@@ -139,6 +142,15 @@ function latest(connection: TestConnection): LatestWire | null {
         clocks: message.clocks,
         presence: message.presence,
       };
+    } else if (message.type === "clocks" && current !== null) {
+      current = {
+        matchId: current.matchId,
+        seq: current.seq,
+        view: current.view,
+        legal: current.legal,
+        clocks: message.clocks,
+        presence: current.presence,
+      };
     }
   }
   return current;
@@ -168,6 +180,11 @@ async function resumeSeat(
   const welcome = connection.messages.find((message) => message.type === "welcome");
   if (welcome?.type !== "welcome") throw new Error("missing resume welcome");
   return connection;
+}
+
+function lastClocksFrame(connection: TestConnection) {
+  const frame = [...connection.messages].reverse().find((message) => message.type === "clocks");
+  return frame?.type === "clocks" ? frame : undefined;
 }
 
 async function pickBattlefield(
@@ -210,6 +227,83 @@ describe("RoomManager disconnect grace (I6b)", () => {
     clock.advance(4_999);
     await fixture.manager.drain();
     expect(latest(fixture.p1)?.view.status.kind).toBe("setup");
+  });
+
+  it("broadcasts updated clocks on disconnect and resume without waiting for an action", async () => {
+    const clock = fakeClock(1_000);
+    const fixture = await createFixture({
+      graceMs: 5_000,
+      actionTimeoutMs: 10_000,
+      clock,
+    });
+    const started = latest(fixture.p1)!;
+    expect(started.seq).toBe(0);
+    expect(started.clocks).toEqual({
+      actionDeadlineAt: { p1: 11_000, p2: 11_000 },
+      disconnectDeadlineAt: {},
+    });
+
+    await fixture.manager.handleDisconnect(fixture.p2);
+    await fixture.manager.drain();
+    expect(latest(fixture.p1)!.seq).toBe(0);
+    expect(lastClocksFrame(fixture.p1)?.clocks).toEqual({
+      actionDeadlineAt: { p1: 11_000 },
+      disconnectDeadlineAt: { p2: 6_000 },
+    });
+    expect(latest(fixture.p1)!.clocks).toEqual(lastClocksFrame(fixture.p1)?.clocks);
+
+    clock.advance(1_000);
+    const resumed = new TestConnection("p2-resumed", "test-p2");
+    await fixture.manager.handleMessage(
+      resumed,
+      hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
+    );
+    const welcome = resumed.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type).toBe("welcome");
+    if (welcome?.type !== "welcome") throw new Error("missing welcome");
+    const rearmed = {
+      actionDeadlineAt: { p1: 11_000, p2: 12_000 },
+      disconnectDeadlineAt: {},
+    };
+    expect(welcome.snapshot?.clocks).toEqual(rearmed);
+    expect(lastClocksFrame(fixture.p1)?.clocks).toEqual(rearmed);
+    expect(latest(fixture.p1)!.seq).toBe(0);
+  });
+
+  it("broadcasts updated clocks to a spectator on disconnect and resume", async () => {
+    const clock = fakeClock(1_000);
+    const fixture = await createFixture({
+      graceMs: 5_000,
+      actionTimeoutMs: 10_000,
+      clock,
+    });
+    const spectator = new TestConnection("watch");
+    await fixture.manager.handleMessage(spectator, hello("spectate", { roomCode: fixture.code }));
+    const welcome = spectator.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type).toBe("welcome");
+    if (welcome?.type !== "welcome") throw new Error("missing welcome");
+    expect(welcome.snapshot?.clocks).toEqual({
+      actionDeadlineAt: { p1: 11_000, p2: 11_000 },
+      disconnectDeadlineAt: {},
+    });
+
+    await fixture.manager.handleDisconnect(fixture.p2);
+    await fixture.manager.drain();
+    expect(lastClocksFrame(spectator)?.clocks).toEqual({
+      actionDeadlineAt: { p1: 11_000 },
+      disconnectDeadlineAt: { p2: 6_000 },
+    });
+
+    clock.advance(1_000);
+    const resumed = new TestConnection("p2-resumed", "test-p2");
+    await fixture.manager.handleMessage(
+      resumed,
+      hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
+    );
+    expect(lastClocksFrame(spectator)?.clocks).toEqual({
+      actionDeadlineAt: { p1: 11_000, p2: 12_000 },
+      disconnectDeadlineAt: {},
+    });
   });
 
   it("cancels the grace on resume inside the deadline and returns the current snapshot", async () => {

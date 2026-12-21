@@ -120,6 +120,7 @@ export async function handleLeave(rt: RoomRuntime, connection: RoomConnection): 
     rt.broadcastRoom(detached);
     if (cancelled) rt.broadcastRematch(detached);
     rt.notifySeatDisconnected(detached, seat);
+    rt.broadcastClocks(detached);
   }
   rt.notifyConnectionClosed(connection);
   closeSocket(connection, "left");

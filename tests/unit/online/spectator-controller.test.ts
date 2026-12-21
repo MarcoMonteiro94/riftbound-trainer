@@ -159,6 +159,12 @@ describe("spectator match controller", () => {
     };
     controller.applyServerMessage({ type: "presence", v: V, presence });
     expect(controller.getPresence()).toEqual(presence);
+    const clocks = {
+      actionDeadlineAt: { p1: 2_000 },
+      disconnectDeadlineAt: { p2: 3_000 },
+    };
+    controller.applyServerMessage({ type: "clocks", v: V, clocks });
+    expect(controller.getClocks()).toEqual(clocks);
     const rematch = { status: "waiting" as const, votes: ["p1" as Seat] };
     controller.applyServerMessage({ type: "rematch", v: V, rematch });
     expect(controller.getRematch()).toEqual(rematch);
@@ -304,6 +310,47 @@ describe("OnlineWatchView component", () => {
       expect(button.getAttribute("aria-label") ?? "").toMatch(/^(View |Preview )/);
     }
     expect(container.querySelector('[data-testid="turn-log"]')).not.toBeNull();
+  });
+
+  it("renders and updates seat clocks from clocks frames on the watch board", () => {
+    const session = scenarioSession("incinerate");
+    const controller = createSpectatorMatchController({
+      connection: new FakeConnection(),
+      initial: spectatorSnapshot(session),
+    });
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: ROOM,
+          controller,
+          connection: "connected",
+        }),
+      ),
+    );
+    expect(container.querySelectorAll('[data-testid="player-clock"]')).toHaveLength(0);
+
+    const now = Date.now();
+    act(() =>
+      controller.applyServerMessage({
+        type: "clocks",
+        v: V,
+        clocks: {
+          actionDeadlineAt: { p1: now + 90_000 },
+          disconnectDeadlineAt: { p2: now + 4_000 },
+        },
+      }),
+    );
+    const clockText = (side: "you" | "opponent") =>
+      container.querySelector(`[data-testid="player-plate-${side}"] [data-testid="player-clock"]`)
+        ?.textContent ?? "";
+    expect(container.querySelectorAll('[data-testid="player-clock"]')).toHaveLength(2);
+    const secondsOf = (side: "you" | "opponent") => {
+      const [minutesText, secondsText] = clockText(side).split(":");
+      return Number(minutesText) * 60 + Number(secondsText);
+    };
+    expect(secondsOf("you")).toBeGreaterThan(80);
+    expect(secondsOf("opponent")).toBeLessThanOrEqual(5);
   });
 
   it("shows the final result neutrally when the match is finished", () => {
