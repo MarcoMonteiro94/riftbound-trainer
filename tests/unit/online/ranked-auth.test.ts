@@ -258,8 +258,8 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
       position: 1,
       rating: {
         season: expect.stringMatching(/^\d{4}-\d{2}$/),
-        rating: 1200,
-        peakRating: 1200,
+        rating: 1500,
+        peakRating: 1500,
         games: 0,
         wins: 0,
         losses: 0,
@@ -315,8 +315,8 @@ describe("GET /ranked/me and account message rate limit (#1008)", () => {
       const freshBody = await fresh.json();
       expect(freshBody).toEqual({
         season: "2026-12",
-        rating: 1200,
-        peakRating: 1200,
+        rating: 1500,
+        peakRating: 1500,
         games: 0,
         wins: 0,
         losses: 0,
@@ -336,8 +336,8 @@ describe("GET /ranked/me and account message rate limit (#1008)", () => {
       });
       expect(await updated.json()).toMatchObject({
         season: "2026-12",
-        rating: 1216,
-        peakRating: 1216,
+        rating: 1516,
+        peakRating: 1516,
         games: 1,
         wins: 1,
         losses: 0,
@@ -347,7 +347,7 @@ describe("GET /ranked/me and account message rate limit (#1008)", () => {
       const previous = await fetch(`${server.url}/ranked/me?season=2026-11`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      expect(await previous.json()).toMatchObject({ season: "2026-11", rating: 1200, games: 0 });
+      expect(await previous.json()).toMatchObject({ season: "2026-11", rating: 1500, games: 0 });
 
       // CORS allows the app origin (with the Authorization preflight) for the hook.
       const preflight = await fetch(`${server.url}/ranked/me`, {

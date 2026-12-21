@@ -262,7 +262,7 @@ export const matchHistory = pgTable(
 
 /**
  * Perfil Ranked por conta e temporada UTC (`YYYY-MM`, F8 #1008). Cada mês tem
- * sua própria linha (reset para 1200 ao virar o mês) e as linhas anteriores
+ * sua própria linha (reset para 1500 ao virar o mês, #1178) e as linhas anteriores
  * ficam preservadas para o registro/leaderboard da temporada. O servidor
  * (service role/owner) é o único que lê e escreve; RLS fica ligada sem policy.
  */
@@ -271,8 +271,8 @@ export const rankedProfiles = pgTable(
   {
     accountId: uuid("account_id").notNull(),
     season: text("season").notNull(),
-    rating: integer("rating").notNull().default(1200),
-    peakRating: integer("peak_rating").notNull().default(1200),
+    rating: integer("rating").notNull().default(1500),
+    peakRating: integer("peak_rating").notNull().default(1500),
     games: integer("games").notNull().default(0),
     wins: integer("wins").notNull().default(0),
     losses: integer("losses").notNull().default(0),

@@ -18,8 +18,8 @@ import {
 } from "@/lib/sim/online";
 
 describe("Ranked Elo model (#1008)", () => {
-  it("documents the constants: base 1200, floor 100, K=32/16, provisional 10 games", () => {
-    expect(BASE_RATING).toBe(1200);
+  it("documents the constants: base 1500, floor 100, K=32/16 for the first 10 games", () => {
+    expect(BASE_RATING).toBe(1500);
     expect(MIN_RATING).toBe(100);
     expect(PROVISIONAL_GAMES).toBe(10);
     expect(K_PROVISIONAL).toBe(32);
@@ -31,28 +31,28 @@ describe("Ranked Elo model (#1008)", () => {
   });
 
   it("uses the standard expected score (equal ratings = 0.5, 400 points = ~0.909)", () => {
-    expect(expectedScore(1200, 1200)).toBeCloseTo(0.5, 12);
-    expect(expectedScore(1600, 1200)).toBeCloseTo(1 / (1 + 10 ** -1), 12);
-    expect(expectedScore(1200, 1600)).toBeCloseTo(1 / (1 + 10 ** 1), 12);
-    expect(expectedScore(1200, 1600) + expectedScore(1600, 1200)).toBeCloseTo(1, 12);
+    expect(expectedScore(1500, 1500)).toBeCloseTo(0.5, 12);
+    expect(expectedScore(1900, 1500)).toBeCloseTo(1 / (1 + 10 ** -1), 12);
+    expect(expectedScore(1500, 1900)).toBeCloseTo(1 / (1 + 10 ** 1), 12);
+    expect(expectedScore(1500, 1900) + expectedScore(1900, 1500)).toBeCloseTo(1, 12);
   });
 
-  it("rounds to the nearest integer and gives +16/-16 for two 1200 players", () => {
-    const win = ratingAfter({ rating: 1200, opponentRating: 1200, score: 1, gamesPlayed: 0 });
-    const loss = ratingAfter({ rating: 1200, opponentRating: 1200, score: 0, gamesPlayed: 0 });
-    expect(win).toBe(1216);
-    expect(loss).toBe(1184);
+  it("rounds to the nearest integer and gives +16/-16 for two 1500 players", () => {
+    const win = ratingAfter({ rating: 1500, opponentRating: 1500, score: 1, gamesPlayed: 0 });
+    const loss = ratingAfter({ rating: 1500, opponentRating: 1500, score: 0, gamesPlayed: 0 });
+    expect(win).toBe(1516);
+    expect(loss).toBe(1484);
     expect(Number.isInteger(win)).toBe(true);
     // Rounding is Math.round, not floor/ceil.
-    const near = ratingAfter({ rating: 1201, opponentRating: 1200, score: 0, gamesPlayed: 0 });
-    expect(near).toBe(Math.round(1201 + 32 * (0 - expectedScore(1201, 1200))));
+    const near = ratingAfter({ rating: 1501, opponentRating: 1500, score: 0, gamesPlayed: 0 });
+    expect(near).toBe(Math.round(1501 + 32 * (0 - expectedScore(1501, 1500))));
   });
 
-  it("applies the smaller K after the provisional games", () => {
-    const before = ratingAfter({ rating: 1400, opponentRating: 1200, score: 1, gamesPlayed: 9 });
-    const after = ratingAfter({ rating: 1400, opponentRating: 1200, score: 1, gamesPlayed: 10 });
-    expect(before - 1400).toBeGreaterThan(after - 1400);
-    expect(after - 1400).toBe(Math.round(16 * (1 - expectedScore(1400, 1200))));
+  it("applies the smaller K after the first 10 games", () => {
+    const before = ratingAfter({ rating: 1700, opponentRating: 1500, score: 1, gamesPlayed: 9 });
+    const after = ratingAfter({ rating: 1700, opponentRating: 1500, score: 1, gamesPlayed: 10 });
+    expect(before - 1700).toBeGreaterThan(after - 1700);
+    expect(after - 1700).toBe(Math.round(16 * (1 - expectedScore(1700, 1500))));
   });
 
   it("never drops below the rating floor", () => {
@@ -67,8 +67,8 @@ describe("Ranked Elo model (#1008)", () => {
     expect(winner).toEqual({
       accountId: "acct-1",
       season: "2026-12",
-      rating: 1216,
-      peakRating: 1216,
+      rating: 1516,
+      peakRating: 1516,
       games: 1,
       wins: 1,
       losses: 0,
@@ -76,8 +76,8 @@ describe("Ranked Elo model (#1008)", () => {
     expect(loser).toEqual({
       accountId: "acct-2",
       season: "2026-12",
-      rating: 1184,
-      peakRating: 1200,
+      rating: 1484,
+      peakRating: 1500,
       games: 1,
       wins: 0,
       losses: 1,
@@ -106,12 +106,12 @@ describe("Ranked Elo model (#1008)", () => {
   });
 
   it("exposes the public view without the account id", () => {
-    const profile = { ...freshRankedProfile("acct-secret", "2026-12"), rating: 1234 };
+    const profile = { ...freshRankedProfile("acct-secret", "2026-12"), rating: 1534 };
     const view = rankedProfileView(profile);
     expect(view).toEqual({
       season: "2026-12",
-      rating: 1234,
-      peakRating: 1200,
+      rating: 1534,
+      peakRating: 1500,
       games: 0,
       wins: 0,
       losses: 0,

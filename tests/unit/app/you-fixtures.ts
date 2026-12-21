@@ -18,7 +18,6 @@ export const STATS_FIXTURE: UserStats = {
     wins: 6,
     losses: 2,
     rank: 2,
-    provisional: false,
   },
   topDecks: [
     {

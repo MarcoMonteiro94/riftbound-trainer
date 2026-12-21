@@ -333,19 +333,60 @@ td.numCol {
   white-space: nowrap;
 }
 
-.statusCell {
+.tierCell {
   white-space: nowrap;
 }
 
-.provisional {
-  border-color: var(--color-primary-line);
-  background-color: var(--color-primary-soft);
-  color: var(--color-primary-hover);
+.tierBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
 }
 
-.established {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
+.tierName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.youRank {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.youRankEmblem {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-deep);
+}
+
+.youRankText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.youTier {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: var(--leading-title);
 }
 
 .meRow td {

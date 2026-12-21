@@ -255,10 +255,10 @@ test("ranked Quick match shows mode, both ratings and enters the match", async (
     await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expectModalA11y(pageA, "ranked");
     await expect(pageA.getByTestId("match-found-mode")).toHaveText("Ranked");
-    await expect(pageA.getByTestId("match-found-rating-you")).toContainText("1200");
-    await expect(pageA.getByTestId("match-found-rating-opponent")).toContainText("1200");
-    await expect(pageB.getByTestId("match-found-rating-you")).toContainText("1200");
-    await expect(pageB.getByTestId("match-found-rating-opponent")).toContainText("1200");
+    await expect(pageA.getByTestId("match-found-rating-you")).toContainText("1500");
+    await expect(pageA.getByTestId("match-found-rating-opponent")).toContainText("1500");
+    await expect(pageB.getByTestId("match-found-rating-you")).toContainText("1500");
+    await expect(pageB.getByTestId("match-found-rating-opponent")).toContainText("1500");
 
     await pageA.getByTestId("match-found-enter").click();
     await pageB.getByTestId("match-found-enter").click();

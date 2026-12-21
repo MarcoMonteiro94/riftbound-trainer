@@ -13,6 +13,9 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
+import { rankFor } from "@/lib/sim/online/ranks";
+import { RankEmblem } from "@/components/ranks/RankEmblem";
+import { RankProgress } from "@/components/ranks/RankProgress";
 import { formatPeriodLabel, formatStreak } from "@/lib/stats/format";
 import {
   DEFAULT_YOU_FILTERS,
@@ -162,6 +165,7 @@ function StatCard({
 function SummarySection({ stats }: { readonly stats: UserStats }) {
   const streak = formatStreak(stats.streak);
   const ranked = stats.ranked;
+  const rankedRank = ranked === null ? null : rankFor(ranked.rating);
   const modes: { readonly key: YouMode; readonly totals: UserStats["byMode"]["casual"] }[] = [
     { key: "all", totals: { games: stats.games, wins: stats.wins, losses: stats.losses } },
     { key: "casual", totals: stats.byMode.casual },
@@ -209,16 +213,30 @@ function SummarySection({ stats }: { readonly stats: UserStats }) {
               <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
             </Link>
           </StatCard>
-        ) : (
+        ) : rankedRank === null ? null : (
           <StatCard
             label="Ranked rating"
             value={String(ranked.rating)}
             detail={`${ranked.rank === null ? "Unranked" : `Rank #${ranked.rank}`} · Peak ${ranked.peakRating}`}
             testId="you-stat-ranked"
           >
+            <div
+              className={styles.rankedRank}
+              data-testid="you-ranked-rank"
+              data-tier={rankedRank.tier.id}
+            >
+              <span className={styles.rankedRankIcon} data-tier={rankedRank.tier.id}>
+                <RankEmblem tier={rankedRank.tier.id} size={28} />
+              </span>
+              <div className={styles.rankedRankText}>
+                <p className={styles.rankedRankName} data-testid="you-ranked-tier">
+                  {rankedRank.tier.name}
+                </p>
+                <RankProgress rating={ranked.rating} testId="you-ranked-progress" />
+              </div>
+            </div>
             <p className={styles.statSubdetail} data-testid="you-ranked-season">
               {formatPeriodLabel("season", ranked.season)}
-              {ranked.provisional ? " · Provisional" : ""}
             </p>
           </StatCard>
         )}

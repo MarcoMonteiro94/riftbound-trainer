@@ -133,7 +133,6 @@ describe("ranked leaderboard repository (#1048)", () => {
         games: 15,
         wins: 10,
         losses: 5,
-        provisional: false,
       },
       {
         rank: 2,
@@ -143,7 +142,6 @@ describe("ranked leaderboard repository (#1048)", () => {
         games: 12,
         wins: 8,
         losses: 4,
-        provisional: false,
       },
       {
         rank: 3,
@@ -153,7 +151,6 @@ describe("ranked leaderboard repository (#1048)", () => {
         games: 12,
         wins: 6,
         losses: 6,
-        provisional: false,
       },
     ]);
     expect(payload.me).toEqual({
@@ -164,7 +161,6 @@ describe("ranked leaderboard repository (#1048)", () => {
       games: 3,
       wins: 1,
       losses: 2,
-      provisional: true,
     });
 
     const again = await getRankedLeaderboard(db, {
@@ -176,7 +172,7 @@ describe("ranked leaderboard repository (#1048)", () => {
     expect(again).toEqual(payload);
   });
 
-  it("returns the full season order with limit above the roster and marks provisional", async () => {
+  it("returns the full season order with limit above the roster", async () => {
     const payload = await getRankedLeaderboard(db, {
       season,
       currentSeason: season,
@@ -190,8 +186,6 @@ describe("ranked leaderboard repository (#1048)", () => {
       [4, "Player", 1250],
       [5, "Low Rated", 1100],
     ]);
-    expect(payload.entries[3]?.provisional).toBe(true);
-    expect(payload.entries[0]?.provisional).toBe(false);
     expect(payload.me).toBeNull();
     expect(payload.entries.some((entry) => entry.displayName === "Zero Games")).toBe(false);
   });
@@ -260,7 +254,6 @@ describe("ranked leaderboard repository (#1048)", () => {
       "games",
       "losses",
       "peakRating",
-      "provisional",
       "rank",
       "rating",
       "wins",

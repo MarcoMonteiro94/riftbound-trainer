@@ -151,8 +151,8 @@ beforeAll(async () => {
     {
       accountId: E,
       season: "2026-12",
-      rating: 1200,
-      peakRating: 1200,
+      rating: 1500,
+      peakRating: 1500,
       games: 0,
       wins: 0,
       losses: 0,
@@ -359,7 +359,6 @@ describe("user stats repository (#1100)", () => {
         wins: 3,
         losses: 1,
         rank: 3,
-        provisional: true,
       },
       topDecks: [
         {
@@ -419,13 +418,12 @@ describe("user stats repository (#1100)", () => {
     expect(zeroGames.losses).toBe(1);
     expect(zeroGames.ranked).toEqual({
       season: "2026-12",
-      rating: 1200,
-      peakRating: 1200,
+      rating: 1500,
+      peakRating: 1500,
       games: 0,
       wins: 0,
       losses: 0,
       rank: null,
-      provisional: true,
     });
   });
 
@@ -435,8 +433,6 @@ describe("user stats repository (#1100)", () => {
     const d = await getUserStats(db, { accountId: D, season: "2026-12" });
     const b = await getUserStats(db, { accountId: B, season: "2026-12" });
     expect([b.ranked?.rank, d.ranked?.rank, a.ranked?.rank, c.ranked?.rank]).toEqual([1, 2, 3, 4]);
-    expect(b.ranked?.provisional).toBe(false);
-    expect(a.ranked?.provisional).toBe(true);
   });
 });
 

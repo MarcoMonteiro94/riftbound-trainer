@@ -1,0 +1,67 @@
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.track {
+  position: relative;
+  height: 6px;
+  min-width: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-2);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+}
+
+.progress[data-tier="rookie"] .fill {
+  background-color: var(--color-rank-rookie);
+}
+
+.progress[data-tier="iron"] .fill {
+  background-color: var(--color-rank-iron);
+}
+
+.progress[data-tier="bronze"] .fill {
+  background-color: var(--color-rank-bronze);
+}
+
+.progress[data-tier="silver"] .fill {
+  background-color: var(--color-rank-silver);
+}
+
+.progress[data-tier="gold"] .fill {
+  background-color: var(--color-rank-gold);
+}
+
+.progress[data-tier="platinum"] .fill {
+  background-color: var(--color-rank-platinum);
+}
+
+.progress[data-tier="emerald"] .fill {
+  background-color: var(--color-rank-emerald);
+}
+
+.progress[data-tier="diamond"] .fill {
+  background-color: var(--color-rank-diamond);
+}
+
+.progress[data-tier="master"] .fill {
+  background-color: var(--color-rank-master);
+}
+
+.caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-variant-numeric: tabular-nums;
+}

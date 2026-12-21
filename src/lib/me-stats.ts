@@ -132,7 +132,6 @@ export interface UserStatsRanked {
   readonly losses: number;
   /** 1-based position in the season ladder; `null` without ranked games. */
   readonly rank: number | null;
-  readonly provisional: boolean;
 }
 
 export interface UserTopDeck {

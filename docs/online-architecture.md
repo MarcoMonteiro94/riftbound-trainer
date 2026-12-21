@@ -403,7 +403,7 @@ tem um ticket por conta e pareia por Elo com janela que cresce com a espera do
 ticket mais antigo (base 100 + 25/s, menor diferença, timer `nextPairAt`, sem
 starvation). O rating é aplicado uma vez por partida ranked finalizada
 (`ranked_matches.match_id` PK + advisory lock/`FOR UPDATE`), em temporada mensal
-UTC (`YYYY-MM`, reset 1200, temporadas anteriores preservadas); casual nunca
+UTC (`YYYY-MM`, reset 1500, temporadas anteriores preservadas; #1178); casual nunca
 altera rating. Persistência em `ranked_profiles`/`ranked_matches` com RLS ligada
 sem policies para terceiros, fallback `MemoryOnlineStore` e
 `PostgresOnlineStore`. Protocolo: `mode`, `position` (1-based em `waiting`),

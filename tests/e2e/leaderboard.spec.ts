@@ -191,7 +191,7 @@ test("signed-in /leaderboard loads from the authenticated API with error, retry 
   expect(calls).toBeGreaterThanOrEqual(2);
 });
 
-test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seasons, empty, error and API privacy", async ({
+test("signed-in leaderboard shows rank, tie-break, tiers, your rank, seasons, empty, error and API privacy", async ({
   page,
   browser,
 }) => {
@@ -213,7 +213,9 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
   await expect(rows.nth(1)).toContainText("Player One");
   await expect(rows.nth(1)).toContainText("1350");
   await expect(rows.nth(2)).toContainText("Player");
-  await expect(rows.nth(3)).toContainText("Provisional");
+  await expect(rows.nth(3)).toContainText("Rookie");
+  await expect(rows.nth(0)).toContainText("Silver");
+  await expect(rows.nth(1)).toContainText("Iron");
   await expect(rows.nth(4)).toContainText("Low Rated");
 
   const tableVisible = await page.getByTestId("leaderboard-table").isVisible();
@@ -262,7 +264,7 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
     season: string;
     currentSeason: string;
     seasons: string[];
-    entries: { rank: number; displayName: string; rating: number; provisional: boolean }[];
+    entries: { rank: number; displayName: string; rating: number }[];
     me: { rank: number; displayName: string; rating: number } | null;
   };
   expect(payload.season).toBe(season);
@@ -273,7 +275,6 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
     [4, "Player", 1250],
     [5, "Low Rated", 1100],
   ]);
-  expect(payload.entries[3]?.provisional).toBe(true);
   expect(payload.me).toMatchObject({ rank: 2, displayName: "Player One", rating: 1350 });
   for (const entry of payload.entries) expect(entry).not.toHaveProperty("accountId");
   const raw = JSON.stringify(payload);

@@ -2,22 +2,24 @@
  * Ranked (F8, #1008): modelo Elo/MMR puro e temporada mensal UTC.
  *
  * Decisões conservadoras:
- * - rating inicial 1200, mínimo 100; vitória vale 1 e derrota 0; o engine não
- *   tem empate hoje (o placar 0.5 continua representável em `ratingAfter`).
- * - K = 32 nas primeiras 10 partidas da temporada (provisório) e K = 16 depois.
+ * - rating inicial 1500 (#1178), mínimo 100; vitória vale 1 e derrota 0; o engine
+ *   não tem empate hoje (o placar 0.5 continua representável em `ratingAfter`).
+ * - K = 32 nas primeiras 10 partidas da temporada e K = 16 depois. O K menor é
+ *   só ajuste de convergência: o rank visível vem das faixas de `ranks.ts` e não
+ *   existe mais selo "Provisional" (#1178).
  * - média esperada padrão Elo: E = 1 / (1 + 10^((Rb - Ra) / 400)).
  * - arredondamento para o inteiro mais próximo (`Math.round`) e piso em
  *   `MIN_RATING`; cada jogador usa o próprio K (não é soma zero entre Ks
  *   diferentes).
  * - temporada = mês UTC (`YYYY-MM`); cada temporada tem sua própria linha de
- *   perfil (reset para 1200 ao virar o mês), preservando as anteriores.
+ *   perfil (reset para 1500 ao virar o mês), preservando as anteriores.
  * - sem carryover de rating entre temporadas.
  */
 
 import type { GameEndReason, Seat } from "@/lib/sim/engine";
 import type { RankedProfileView, RankedResultView } from "./protocol";
 
-export const BASE_RATING = 1200;
+export const BASE_RATING = 1500;
 export const MIN_RATING = 100;
 export const MAX_RATING = 1_000_000;
 export const PROVISIONAL_GAMES = 10;
@@ -94,7 +96,7 @@ export function expectedScore(rating: number, opponentRating: number): number {
   return 1 / (1 + 10 ** ((opponentRating - rating) / 400));
 }
 
-/** K factor: provisional 32 for the first 10 games of the season, 16 afterwards. */
+/** K factor: 32 for the first 10 games of the season, 16 afterwards. */
 export function kFactorFor(gamesPlayed: number): number {
   return gamesPlayed < PROVISIONAL_GAMES ? K_PROVISIONAL : K_ESTABLISHED;
 }

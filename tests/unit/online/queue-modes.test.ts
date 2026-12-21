@@ -140,7 +140,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       mode: "casual",
       position: 1,
     });
-    expect(queueMessages(alice).at(-1)?.rating).toMatchObject({ rating: 1200, games: 0 });
+    expect(queueMessages(alice).at(-1)?.rating).toMatchObject({ rating: 1500, games: 0 });
 
     await manager.handleMessage(bob, queueMessage({ name: "Bob" }));
     const matchedA = queueMessages(alice).at(-1);
@@ -169,7 +169,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       state: "waiting",
       mode: "casual",
       position: 1,
-      rating: { rating: 1200, games: 0 },
+      rating: { rating: 1500, games: 0 },
     });
     await manager.handleMessage(
       bob,
@@ -235,7 +235,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       state: "waiting",
       mode: "ranked",
       position: 1,
-      rating: { season: "1970-01", rating: 1200, peakRating: 1200, games: 0 },
+      rating: { season: "1970-01", rating: 1500, peakRating: 1500, games: 0 },
     });
     expect(waitingA?.rating).not.toHaveProperty("accountId");
 
@@ -249,13 +249,13 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       state: "matched",
       mode: "ranked",
       seat: "p1",
-      ratings: { p1: 1200, p2: 1200 },
+      ratings: { p1: 1500, p2: 1500 },
     });
     expect(matchedB).toMatchObject({
       state: "matched",
       mode: "ranked",
       seat: "p2",
-      ratings: { p1: 1200, p2: 1200 },
+      ratings: { p1: 1500, p2: 1500 },
     });
     expect(matchedA?.roomCode).toBe(matchedB?.roomCode);
     expect(latestSnapshot(alice)?.mode).toBe("ranked");
@@ -265,7 +265,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     expect(room.record.mode).toBe("ranked");
     expect(room.seats.p1?.accountId).toBe(ACCOUNTS.a);
     expect(room.seats.p2?.accountId).toBe(ACCOUNTS.b);
-    expect(manager.runtime.roomView(room).ratings).toEqual({ p1: 1200, p2: 1200 });
+    expect(manager.runtime.roomView(room).ratings).toEqual({ p1: 1500, p2: 1500 });
 
     const wireA = JSON.stringify(alice.messages);
     const wireB = JSON.stringify(bob.messages);
@@ -278,7 +278,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       expect(wireB).not.toContain(account);
     }
 
-    // p1 concedes: counts as a loss for p1 and a win for p2 (K=32 -> 1184/1216).
+    // p1 concedes: counts as a loss for p1 and a win for p2 (K=32 -> 1484/1516).
     await manager.handleMessage(alice, {
       type: "intent",
       v: V,
@@ -288,15 +288,15 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     });
     expect(room.status).toBe("finished");
     expect(await store.getRankedProfile(ACCOUNTS.a, "1970-01")).toMatchObject({
-      rating: 1184,
-      peakRating: 1200,
+      rating: 1484,
+      peakRating: 1500,
       games: 1,
       wins: 0,
       losses: 1,
     });
     expect(await store.getRankedProfile(ACCOUNTS.b, "1970-01")).toMatchObject({
-      rating: 1216,
-      peakRating: 1216,
+      rating: 1516,
+      peakRating: 1516,
       games: 1,
       wins: 1,
       losses: 0,
@@ -310,15 +310,15 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       winnerSeat: "p2",
       winnerAccountId: ACCOUNTS.b,
       reason: "concede",
-      p1RatingBefore: 1200,
-      p1RatingAfter: 1184,
-      p2RatingBefore: 1200,
-      p2RatingAfter: 1216,
+      p1RatingBefore: 1500,
+      p1RatingAfter: 1484,
+      p2RatingBefore: 1500,
+      p2RatingAfter: 1516,
     });
 
     // Double finalize/reconnect notification is idempotent for the same match.
     await manager.runtime.notifyMatchFinished(room, room.session!);
-    expect((await store.getRankedProfile(ACCOUNTS.b, "1970-01"))?.rating).toBe(1216);
+    expect((await store.getRankedProfile(ACCOUNTS.b, "1970-01"))?.rating).toBe(1516);
     expect((await store.getRankedProfile(ACCOUNTS.b, "1970-01"))?.games).toBe(1);
     expect(await store.listRankedMatches({ season: "1970-01" })).toHaveLength(1);
   });
@@ -337,7 +337,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       });
     }
     const seeded = (await store.getRankedProfile(ACCOUNTS.a, "1970-01"))!;
-    const diff = seeded.rating - 1200;
+    const diff = seeded.rating - 1500;
     expect(diff).toBeGreaterThanOrEqual(100);
 
     const alice = new TestConnection("alice");
@@ -495,7 +495,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     const room = manager.runtime.roomsByCode.get(roomCode);
     expect(room?.status).toBe("finished");
     // Absent p2 conceded: p1 wins (+16), p2 loses (-16).
-    expect(await store.getRankedProfile(ACCOUNTS.a, "1970-01")).toMatchObject({ rating: 1216 });
-    expect(await store.getRankedProfile(ACCOUNTS.b, "1970-01")).toMatchObject({ rating: 1184 });
+    expect(await store.getRankedProfile(ACCOUNTS.a, "1970-01")).toMatchObject({ rating: 1516 });
+    expect(await store.getRankedProfile(ACCOUNTS.b, "1970-01")).toMatchObject({ rating: 1484 });
   });
 });

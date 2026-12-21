@@ -273,8 +273,8 @@ test("ranked accounts: cancel, pair, reconnect, concede and update own rating", 
     const beforeA = await fetchOwnProfile(tokenA);
     const beforeB = await fetchOwnProfile(tokenB);
     expect(beforeA.season, "UTC month season").toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
-    expect(beforeA).toMatchObject({ rating: 1200, peakRating: 1200, games: 0, wins: 0, losses: 0 });
-    expect(beforeB).toMatchObject({ rating: 1200, peakRating: 1200, games: 0, wins: 0, losses: 0 });
+    expect(beforeA).toMatchObject({ rating: 1500, peakRating: 1500, games: 0, wins: 0, losses: 0 });
+    expect(beforeB).toMatchObject({ rating: 1500, peakRating: 1500, games: 0, wins: 0, losses: 0 });
 
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();

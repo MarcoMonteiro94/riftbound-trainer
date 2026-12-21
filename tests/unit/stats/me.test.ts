@@ -335,7 +335,6 @@ describe("projectUserStats (#1100)", () => {
     wins: 3,
     losses: 1,
     rank: 2,
-    provisional: true,
   };
 
   it("projects totals, streak, ranked standing and top decks without internal keys", () => {

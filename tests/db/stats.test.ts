@@ -722,12 +722,10 @@ describe("isolated stats seed helper (#1049)", () => {
           losses: entry.losses,
         })),
       ).toEqual(seed.data.leaderboardOrder);
-      expect(leaderboard.entries[2]?.provisional).toBe(true);
       expect(leaderboard.me).toMatchObject({
         rank: 2,
         displayName: "Stats Player",
         rating: 1420,
-        provisional: false,
       });
       const serialized = JSON.stringify(leaderboard);
       for (const account of [accounts.player, accounts.rival, accounts.fallback]) {

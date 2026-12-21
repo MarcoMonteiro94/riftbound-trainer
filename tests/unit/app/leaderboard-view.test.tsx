@@ -31,7 +31,6 @@ const entry = (overrides: Partial<LeaderboardEntry> = {}): LeaderboardEntry => (
   games: 12,
   wins: 8,
   losses: 4,
-  provisional: false,
   ...overrides,
 });
 
@@ -52,13 +51,12 @@ const payload = (overrides: Partial<LeaderboardPayload> = {}): LeaderboardPayloa
     entry({ rank: 2, displayName: "Player One", rating: 1350, peakRating: 1380 }),
     entry({
       rank: 3,
-      displayName: "Provisional Pup",
+      displayName: "Rookie Player",
       rating: 1250,
       peakRating: 1260,
       games: 3,
       wins: 1,
       losses: 2,
-      provisional: true,
     }),
   ],
   me: entry({ rank: 2, displayName: "Player One", rating: 1350, peakRating: 1380 }),
@@ -114,7 +112,7 @@ describe("LeaderboardView (#1048)", () => {
     expect(options).toEqual(["December 2026 · Current", "December 0099", "January 0001"]);
   });
 
-  it("renders a semantic table with scopes, numbers, provisional text and the user row", () => {
+  it("renders a semantic table with scopes, numbers, tier emblems and the user row", () => {
     render(<LeaderboardView data={payload()} />);
     const table = query("leaderboard-table")!;
     expect(table.tagName).toBe("TABLE");
@@ -122,7 +120,7 @@ describe("LeaderboardView (#1048)", () => {
     expect(caption?.textContent).toContain("December 2026");
     expect(caption?.textContent).toContain("UTC");
     const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual(["Rank", "Player", "Rating", "Games", "W–L", "Peak", "Status"]);
+    expect(headers).toEqual(["Pos", "Player", "Rank", "Rating", "Games", "W–L", "Peak"]);
     for (const th of table.querySelectorAll("thead th")) {
       expect(th.getAttribute("scope")).toBe("col");
     }
@@ -137,8 +135,17 @@ describe("LeaderboardView (#1048)", () => {
     expect(rows[0]?.textContent).toContain("1520");
     expect(rows[0]?.querySelector('[aria-label="10 wins, 5 losses"]')?.textContent).toBe("10–5");
     expect(rows[2]?.querySelector('[aria-label="1 win, 2 losses"]')?.textContent).toBe("1–2");
-    expect(rows[0]?.textContent).not.toContain("Provisional");
-    expect(rows[2]?.textContent).toContain("Provisional");
+    expect(
+      rows[0]?.querySelector('[data-testid="leaderboard-rank"]')?.getAttribute("data-tier"),
+    ).toBe("silver");
+    expect(rows[0]?.textContent).toContain("Silver");
+    expect(
+      rows[1]?.querySelector('[data-testid="leaderboard-rank"]')?.getAttribute("data-tier"),
+    ).toBe("iron");
+    expect(
+      rows[2]?.querySelector('[data-testid="leaderboard-rank"]')?.getAttribute("data-tier"),
+    ).toBe("rookie");
+    expect(rows[2]?.textContent).toContain("Rookie");
     const meRows = [...table.querySelectorAll('tbody tr[data-me="true"]')];
     expect(meRows).toHaveLength(1);
     expect(meRows[0]?.getAttribute("data-rank")).toBe("2");
@@ -146,6 +153,13 @@ describe("LeaderboardView (#1048)", () => {
     expect(query("your-rank-line")?.textContent).toBe("Your rank: #2");
     expect(query("your-rank")?.textContent).toContain("Player One");
     expect(query("your-rank")?.textContent).toContain("1380");
+    expect(query("your-rank-tier")).not.toBeNull();
+    expect(query("your-rank-name")?.textContent).toBe("Iron");
+    expect(
+      query("your-rank-progress")
+        ?.querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuenow"),
+    ).toBe("50");
   });
 
   it("renders the mobile card list with the same public data", () => {
@@ -158,7 +172,7 @@ describe("LeaderboardView (#1048)", () => {
     expect(cards[0]?.textContent).toContain("Rival Two");
     expect(cards[0]?.textContent).toContain("1500");
     expect(cards[0]?.textContent).toContain("1520");
-    expect(cards[2]?.textContent).toContain("Provisional");
+    expect(cards[2]?.textContent).toContain("Rookie");
     expect(cards[1]?.getAttribute("data-me")).toBe("true");
     expect(cards[1]?.textContent).toContain("You");
   });
@@ -175,7 +189,6 @@ describe("LeaderboardView (#1048)", () => {
             games: 4,
             wins: 1,
             losses: 3,
-            provisional: true,
           }),
         })}
       />,
@@ -184,7 +197,7 @@ describe("LeaderboardView (#1048)", () => {
     expect(container.querySelector('tbody tr[data-me="true"]')).toBeNull();
     expect(query("your-rank-line")?.textContent).toBe("Your rank: #7");
     expect(query("your-rank")?.textContent).toContain("1210");
-    expect(query("your-rank")?.textContent).toContain("Provisional");
+    expect(query("your-rank-name")?.textContent).toBe("Rookie");
   });
 
   it("offers a Play Ranked link when the viewer has no games but others do", () => {
