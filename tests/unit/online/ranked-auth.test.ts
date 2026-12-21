@@ -81,7 +81,11 @@ describe("online identity verifier (#1008)", () => {
       expect(headers.apikey).toBe("anon-key");
       expect(headers.Authorization).toBe("Bearer good-token");
       return new Response(
-        JSON.stringify({ id: "550e8400-e29b-41d4-a716-446655440000", email: "a@b.co" }),
+        JSON.stringify({
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          email: "a@b.co",
+          user_metadata: { display_name: "Marco", full_name: "Other" },
+        }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
     });
@@ -92,6 +96,7 @@ describe("online identity verifier (#1008)", () => {
     expect(await verify("good-token")).toEqual({
       id: "550e8400-e29b-41d4-a716-446655440000",
       email: "a@b.co",
+      displayName: "Marco",
     });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
 
@@ -193,6 +198,49 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
     expect(manager.runtime.roomsByCode.size).toBe(1);
   });
 
+  it("uses the verified account display name when the client omits the seat name", async () => {
+    const verify = vi.fn(async (token: string) =>
+      token === "good-token"
+        ? { id: "acct-name", email: null, displayName: "Marco" }
+        : { id: "acct-other", email: null, displayName: "Rival" },
+    );
+    const manager = managerWith(verify);
+    const host = new TestConnection("host");
+    await manager.handleMessage(host, {
+      type: "hello",
+      v: V,
+      action: "create",
+      authToken: "good-token",
+    });
+    const welcome = host.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type === "welcome" ? welcome.room.seats.p1?.name : null).toBe("Marco");
+
+    const guest = new TestConnection("guest");
+    if (welcome?.type !== "welcome") throw new Error("missing welcome");
+    await manager.handleMessage(guest, {
+      type: "hello",
+      v: V,
+      action: "join",
+      roomCode: welcome.roomCode,
+      authToken: "other-token",
+    });
+    const guestWelcome = guest.messages.find((message) => message.type === "welcome");
+    expect(guestWelcome?.type === "welcome" ? guestWelcome.room.seats.p2?.name : null).toBe(
+      "Rival",
+    );
+
+    const named = new TestConnection("named");
+    await manager.handleMessage(named, {
+      type: "hello",
+      v: V,
+      action: "create",
+      name: "Ada",
+      authToken: "good-token",
+    });
+    const namedWelcome = named.messages.find((message) => message.type === "welcome");
+    expect(namedWelcome?.type === "welcome" ? namedWelcome.room.seats.p1?.name : null).toBe("Ada");
+  });
+
   it("rejects a token clearly when no identity verifier is configured", async () => {
     const manager = managerWith();
     const client = new TestConnection("client");
@@ -208,6 +256,28 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
       code: "unauthorized",
       message: "Account sign-in is not configured on this server",
     });
+  });
+
+  it("carries the verified account display name into matched queue seats", async () => {
+    const verify = vi.fn(async (value: string) =>
+      value === "tok-marco"
+        ? { id: "acct-marco", email: null, displayName: "Marco" }
+        : { id: "acct-rival", email: null, displayName: "Rival" },
+    );
+    const manager = managerWith(verify);
+    const alice = new TestConnection("alice");
+    const bob = new TestConnection("bob");
+    await manager.handleMessage(alice, queue({ name: "Ada", authToken: "tok-marco" }));
+    await manager.handleMessage(bob, queue({ authToken: "tok-rival" }));
+    const matching = alice.messages.find(
+      (message) => message.type === "queue" && message.state === "matched",
+    );
+    expect(matching?.type).toBe("queue");
+    if (matching?.type !== "queue") return;
+    const room = manager.runtime.roomsByCode.get(matching.roomCode!);
+    expect(room?.seats.p1?.name).toBe("Ada");
+    expect(room?.seats.p2?.name).toBe("Rival");
+    expect(room?.record.seats.p2?.name).toBe("Rival");
   });
 
   it("rejects ranked without an account or with an invalid token and never queues them", async () => {

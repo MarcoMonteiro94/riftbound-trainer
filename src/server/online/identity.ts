@@ -11,10 +11,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isValidAccountId } from "@/lib/sim/online";
 import { MAX_AUTH_TOKEN_LENGTH } from "@/lib/sim/online";
+import { displayNameFromMetadata } from "@/lib/auth/user-metadata";
 
 export interface VerifiedAccount {
   readonly id: string;
   readonly email: string | null;
+  /** Nome público da conta vindo do perfil de autenticação (metadata), quando houver. */
+  readonly displayName?: string;
 }
 
 export type AccessTokenVerifier = (token: string) => Promise<VerifiedAccount | null>;
@@ -68,7 +71,12 @@ export function createSupabaseTokenVerifier(
       if (typeof body !== "object" || body === null) return null;
       const record = body as Record<string, unknown>;
       if (typeof record.id !== "string" || !isValidAccountId(record.id)) return null;
-      return { id: record.id, email: typeof record.email === "string" ? record.email : null };
+      const displayName = displayNameFromMetadata(record.user_metadata);
+      return {
+        id: record.id,
+        email: typeof record.email === "string" ? record.email : null,
+        ...(displayName === null ? {} : { displayName }),
+      };
     } catch {
       return null;
     }

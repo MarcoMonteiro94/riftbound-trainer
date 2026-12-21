@@ -32,12 +32,7 @@ import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connectio
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
-import {
-  MatchModeChoice,
-  SIGNED_IN_ACCOUNT,
-  type MatchMode,
-  type OnlineAccount,
-} from "./match-mode-choice";
+import { MatchModeChoice, type MatchMode, type OnlineAccount } from "./match-mode-choice";
 import {
   deckChoiceOf,
   deckMeta,
@@ -49,9 +44,9 @@ import { DeckArt, DeckBadge, OnlineDeckPicker } from "./online-deck-picker";
 import { QueueBar, QueuePanel, type QueueViewState } from "./queue-panel";
 import {
   ONLINE_ROOM_CODE,
+  normalizeOnlineName,
   onlineWsUrl,
   readOnlineAuthToken,
-  readOnlineName,
   takeRequeueRequest,
   writeMatchOrigin,
   writeOnlineName,
@@ -67,7 +62,7 @@ export interface OnlineHubProps {
   /** Starters and saved decks offered in the hub (invalid saved decks included). */
   readonly decks?: readonly OnlineDeckOption[];
   /** Conta logada exibida no hub (nome vem do servidor). */
-  readonly account?: OnlineAccount;
+  readonly account: OnlineAccount;
   /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
   readonly authToken?: string;
   /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
@@ -122,7 +117,7 @@ export function OnlineHub({
   seedParam,
   noticeParam,
   decks = [],
-  account = SIGNED_IN_ACCOUNT,
+  account,
   authToken: serverAuthToken,
   modeParam,
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
@@ -157,8 +152,9 @@ export function OnlineHub({
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   const requeuedRef = useRef(false);
 
-  const [name, setName] = useState("");
-  const [joinName, setJoinName] = useState("");
+  const defaultSeatName = normalizeOnlineName(account.name) ?? "Player";
+  const [name, setName] = useState(() => defaultSeatName);
+  const [joinName, setJoinName] = useState(() => defaultSeatName);
   const [code, setCode] = useState("");
   const [inlineJoinCode, setInlineJoinCode] = useState("");
   const [inlineJoinError, setInlineJoinError] = useState<string | null>(null);
@@ -256,11 +252,10 @@ export function OnlineHub({
       });
       setPendingFocus("queue-cancel");
 
-      const nameValue = readOnlineName();
       const deck = option === undefined ? undefined : deckChoiceOf(option, seatCosmetics);
       const joinMessage = queueJoinMessage({
         mode: kind,
-        ...(nameValue === undefined ? {} : { name: nameValue }),
+        name: defaultSeatName,
         ...(deck === undefined ? {} : { deck }),
         ...(authToken === undefined ? {} : { authToken }),
       });
@@ -342,7 +337,7 @@ export function OnlineHub({
         setPendingFocus("retry-match");
       }
     },
-    [decks, disposeClient, online, router, seatCosmetics, authToken],
+    [decks, defaultSeatName, disposeClient, online, router, seatCosmetics, authToken],
   );
 
   useEffect(() => {
@@ -455,7 +450,7 @@ export function OnlineHub({
     connectionRef.current?.dispose();
     setCreateError(null);
     setBusy("create");
-    const trimmed = name.trim();
+    const trimmed = normalizeOnlineName(name) ?? defaultSeatName;
     let settled = false;
     const connection = connectOnline({
       url: onlineWsUrl(),
@@ -463,7 +458,7 @@ export function OnlineHub({
         type: "hello",
         v: PROTOCOL_VERSION,
         action: "create",
-        ...(trimmed === "" ? {} : { name: trimmed }),
+        name: trimmed,
         ...(parsedSeed.seed === undefined ? {} : { seed: parsedSeed.seed }),
         ...(practice ? { practice: true } : {}),
         ...(authToken === undefined ? {} : { authToken }),
@@ -482,7 +477,7 @@ export function OnlineHub({
             if (message.token !== undefined && message.seat !== undefined) {
               writeOnlineSession(message.roomCode, message.token, message.seat);
             }
-            if (trimmed !== "") writeOnlineName(trimmed);
+            writeOnlineName(trimmed);
             settled = true;
             setBusy(null);
             connection.dispose();
@@ -514,7 +509,7 @@ export function OnlineHub({
       return;
     }
     setJoinError(null);
-    const result = goToRoom(code, joinName);
+    const result = goToRoom(code, normalizeOnlineName(joinName) ?? defaultSeatName);
     if (!result.ok) {
       setJoinError(result.error);
       setPendingFocus("online-join-code");
@@ -530,7 +525,7 @@ export function OnlineHub({
       return;
     }
     setInlineJoinError(null);
-    const result = goToRoom(inlineJoinCode, undefined);
+    const result = goToRoom(inlineJoinCode, defaultSeatName);
     if (!result.ok) {
       setInlineJoinError(result.error);
       setPendingFocus("join-code-inline");
@@ -569,7 +564,9 @@ export function OnlineHub({
         <User size={18} strokeWidth={1.8} />
       </span>
       <span className={styles.accountText}>
-        <span className={styles.accountName}>{effectiveAccount.name}</span>
+        <span className={styles.accountName} data-testid="account-name">
+          {effectiveAccount.name}
+        </span>
         <span className={styles.accountSub}>
           {effectiveAccount.rating === undefined
             ? "Signed in"

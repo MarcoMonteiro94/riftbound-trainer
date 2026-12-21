@@ -64,7 +64,7 @@ describe("offline UI states (#997)", () => {
   it("blocks the online hub actions with a clear message while offline", () => {
     render(
       <OfflineProvider>
-        <OnlineHub decks={[]} />
+        <OnlineHub decks={[]} account={{ kind: "signed-in", name: "Player One" }} />
       </OfflineProvider>,
     );
     expect(host.querySelector('[data-testid="online-offline-banner"]')).toBeNull();
@@ -93,7 +93,7 @@ describe("offline UI states (#997)", () => {
   it("blocks the private room create and join actions while offline", () => {
     render(
       <OfflineProvider>
-        <OnlineHub decks={[]} />
+        <OnlineHub decks={[]} account={{ kind: "signed-in", name: "Player One" }} />
       </OfflineProvider>,
     );
     act(() => {

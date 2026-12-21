@@ -27,6 +27,7 @@ import {
   clearOnlineSession,
   hasSeenMatchFound,
   markMatchFoundSeen,
+  normalizeOnlineName,
   onlineWsUrl,
   readMatchOrigin,
   readOnlineAuthToken,
@@ -63,6 +64,8 @@ export interface OnlineRoomProps {
   readonly seatCosmetics?: SeatCosmetics;
   /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
   readonly authToken?: string;
+  /** Nome real da conta logada (server-rendered), usado quando não há nome escolhido. */
+  readonly accountName?: string;
 }
 
 export function OnlineRoom({
@@ -70,6 +73,7 @@ export function OnlineRoom({
   decks = [],
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
   authToken: serverAuthToken,
+  accountName,
 }: OnlineRoomProps) {
   const router = useRouter();
   const online = useIsOnline();
@@ -100,7 +104,7 @@ export function OnlineRoom({
     tokenRef.current = saved?.token ?? null;
     seatRef.current = saved?.seat ?? null;
     setSeat(seatRef.current);
-    const preferredName = readOnlineName();
+    const preferredName = readOnlineName() ?? normalizeOnlineName(accountName);
 
     const openMatchFoundIfNeeded = () => {
       if (hasSeenMatchFound(code)) return;
@@ -279,7 +283,7 @@ export function OnlineRoom({
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode, router, online, serverAuthToken, decks]);
+  }, [code, validCode, router, online, serverAuthToken, decks, accountName]);
 
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const opponentConnected =

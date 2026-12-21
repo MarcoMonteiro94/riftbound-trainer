@@ -89,7 +89,7 @@ for (const viewport of VIEWPORTS) {
       await expect(pageB.getByTestId("online-seat-p1")).toContainText("Ana");
       await pageA.getByTestId("online-ready").click();
       await expect(pageA.getByTestId("online-lobby-status")).toContainText(
-        "Waiting for Player 2 to get ready",
+        /Waiting for .+ to get ready/,
       );
       await pageB.getByTestId("online-ready").click();
 

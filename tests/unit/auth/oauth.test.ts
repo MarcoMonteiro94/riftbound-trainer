@@ -6,7 +6,7 @@ import {
   oauthCallbackErrorMessage,
 } from "@/lib/auth/errors";
 import { googleCallbackUrl, googleProviderStatus, oauthLoginErrorUrl } from "@/lib/auth/oauth";
-import { displayNameFromMetadata } from "@/lib/auth/user-metadata";
+import { displayNameForAccount, displayNameFromMetadata } from "@/lib/auth/user-metadata";
 
 const config = { url: "https://project.supabase.co", anonKey: "public-anon-key" };
 
@@ -141,5 +141,22 @@ describe("displayNameFromMetadata", () => {
     expect(displayNameFromMetadata({ display_name: "" })).toBeNull();
     expect(displayNameFromMetadata(null)).toBeNull();
     expect(displayNameFromMetadata("not-an-object")).toBeNull();
+  });
+});
+
+describe("displayNameForAccount", () => {
+  it("prefers the profile name, then metadata, then the e-mail prefix, then Player", () => {
+    expect(
+      displayNameForAccount({
+        profileName: "Marco",
+        userName: "Metadata",
+        email: "player@riftbound.gg",
+      }),
+    ).toBe("Marco");
+    expect(
+      displayNameForAccount({ profileName: "  ", userName: "Player One", email: "p@x.co" }),
+    ).toBe("Player One");
+    expect(displayNameForAccount({ profileName: null, userName: null, email: "p@x.co" })).toBe("p");
+    expect(displayNameForAccount({ profileName: " ", userName: "", email: null })).toBe("Player");
   });
 });

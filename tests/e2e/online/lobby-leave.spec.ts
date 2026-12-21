@@ -140,7 +140,7 @@ for (const { name, options } of VIEWPORTS) {
       // The host is ready when the guest leaves: the host must not stay waiting for that guest.
       await host.page.getByTestId("online-ready").click();
       await expect(host.page.getByTestId("online-lobby-status")).toContainText(
-        "Waiting for Player 2 to get ready",
+        /Waiting for .+ to get ready/,
       );
       await guest.page.getByTestId("online-leave").click();
       await expect(guest.page).toHaveURL(/\/online$/);

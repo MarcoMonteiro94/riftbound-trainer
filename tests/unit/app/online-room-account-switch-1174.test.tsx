@@ -98,8 +98,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderRoom(authToken = "auth-b") {
-  act(() => root.render(<OnlineRoom code={CODE} authToken={authToken} />));
+function renderRoom(authToken = "auth-b", accountName?: string) {
+  act(() =>
+    root.render(
+      <OnlineRoom
+        code={CODE}
+        authToken={authToken}
+        {...(accountName === undefined ? {} : { accountName })}
+      />,
+    ),
+  );
   if (captured === null) throw new Error("connection was not created");
   return captured;
 }
@@ -174,6 +182,16 @@ describe("OnlineRoom stale seat token recovery (#1174)", () => {
     emitError("unauthorized", "Join or resume a room first");
     expect(readOnlineSession(CODE)).toEqual({ token: "valid-seat-token", seat: "p1" });
     expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the signed-in account name when joining a room link directly", () => {
+    const options = renderRoom("auth-b", "Marco");
+    expect(options.hello()).toMatchObject({
+      type: "hello",
+      action: "join",
+      roomCode: CODE,
+      name: "Marco",
+    });
   });
 
   it("joins the open seat after dropping an invalid stored token", () => {

@@ -3,6 +3,7 @@ import { requirePageUser } from "@/lib/auth/guard";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId, getSessionAccessToken } from "@/lib/auth/server";
 import { getViewer } from "@/lib/auth/profile";
+import { displayNameForAccount } from "@/lib/auth/user-metadata";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { OnlineHub } from "./online-hub";
 import { onlineDeckOptions } from "./online-decks";
@@ -39,11 +40,11 @@ export default async function OnlinePage({
   } catch {
     seatCosmetics = DEFAULT_SEAT_COSMETICS;
   }
-  const displayName =
-    viewer?.profile?.displayName ??
-    viewer?.user.displayName ??
-    viewer?.user.email?.split("@")[0] ??
-    "Player";
+  const displayName = displayNameForAccount({
+    profileName: viewer?.profile?.displayName,
+    userName: viewer?.user.displayName,
+    email: viewer?.user.email,
+  });
   return (
     <OnlineHub
       seedParam={seed}

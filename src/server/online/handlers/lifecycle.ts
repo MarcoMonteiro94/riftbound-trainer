@@ -7,7 +7,7 @@
 import { idleRematch, PROTOCOL_VERSION, ReplayDriftError } from "@/lib/sim/online";
 import type { ClientMessage, ResolvedDeck, RoomRecord } from "@/lib/sim/online";
 import { startMatch } from "../room-match";
-import { hashToken, messageOf, snapshotFromResolved } from "../room-support";
+import { hashToken, messageOf, resolveSeatName, snapshotFromResolved } from "../room-support";
 import type { ActiveRoom, RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
 
@@ -33,7 +33,7 @@ export async function handleCreate(
 
   const token = rt.newToken();
   const tokenHash = hashToken(token);
-  const name = message.name ?? "Player 1";
+  const name = resolveSeatName(message.name, connection.displayName) ?? "Player 1";
   const accountId = connection.accountId;
   const p1Seat = { name, tokenHash, ...(accountId === undefined ? {} : { accountId }) };
   let record: RoomRecord | null = null;
@@ -153,7 +153,7 @@ export async function handleJoinOrResume(
 
   const token = rt.newToken();
   const tokenHash = hashToken(token);
-  const name = message.name ?? "Player 2";
+  const name = resolveSeatName(message.name, connection.displayName) ?? "Player 2";
   const accountId = connection.accountId;
   const p2Seat = { name, tokenHash, ...(accountId === undefined ? {} : { accountId }) };
   const nextRecord: RoomRecord = {

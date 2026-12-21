@@ -182,7 +182,7 @@ test("two contexts create/join, ready with default starters, reach the table and
   await expect(pageB.getByTestId("online-lobby")).toContainText("Garen – Might of Demacia");
   await pageA.getByTestId("online-ready").click();
   await expect(pageA.getByTestId("online-lobby-status")).toContainText(
-    "Waiting for Player 2 to get ready",
+    /Waiting for .+ to get ready/,
   );
   await expect(pageB.getByTestId("online-lobby-status")).toContainText("Ana is ready");
   await pageB.getByTestId("online-ready").click();

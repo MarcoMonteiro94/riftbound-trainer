@@ -5,6 +5,7 @@
  */
 
 import type { Seat } from "@/lib/sim/engine";
+import { MAX_NAME_LENGTH } from "@/lib/sim/online";
 
 export interface StoredOnlineSession {
   readonly token: string;
@@ -55,6 +56,13 @@ export function clearOnlineSession(code: string): void {
   } catch {
     // ignore
   }
+}
+
+/** Normaliza um nome de assento vindo da conta (trim + limite do protocolo). */
+export function normalizeOnlineName(name: string | undefined): string | undefined {
+  const trimmed = name?.trim();
+  if (trimmed === undefined || trimmed === "") return undefined;
+  return trimmed.slice(0, MAX_NAME_LENGTH);
 }
 
 export function readOnlineName(): string | undefined {

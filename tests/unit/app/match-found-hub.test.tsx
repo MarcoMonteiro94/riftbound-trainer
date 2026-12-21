@@ -88,7 +88,11 @@ function renderHub(props: Partial<Parameters<typeof OnlineHub>[0]> = {}) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => root.render(<OnlineHub decks={DECKS} {...props} />));
+  act(() =>
+    root.render(
+      <OnlineHub decks={DECKS} account={{ kind: "signed-in", name: "Player One" }} {...props} />,
+    ),
+  );
   return {
     container,
     byTestId: <T extends HTMLElement = HTMLElement>(id: string) =>
