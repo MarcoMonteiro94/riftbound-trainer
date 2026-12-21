@@ -8,7 +8,7 @@
 
 import { ConservationError } from "./errors";
 import { SEATS, type CardInstanceId, type GameState, type Seat } from "./types";
-import { isBoardZone, locateCard } from "./zones";
+import { isBoardZone, locateCard, type CardLocation } from "./zones";
 
 export function assertConservation(state: GameState): void {
   const seen = new Map<CardInstanceId, string>();
@@ -69,6 +69,19 @@ export function assertConservation(state: GameState): void {
       throw new ConservationError(`Card keyed ${key} has id ${instance.id}`);
     }
     if (!seen.has(instance.id)) throw new ConservationError(`Card ${key} is in no zone`);
+    if (instance.attachedTo !== undefined) {
+      const top = state.cards[instance.attachedTo];
+      if (top === undefined) {
+        throw new ConservationError(
+          `Attached card ${key} names unknown Top-Most Card ${instance.attachedTo}`,
+        );
+      }
+      if (!sameAttachedLocation(locateCard(state, instance.id), locateCard(state, top.id))) {
+        throw new ConservationError(
+          `Attached card ${key} is not at its Top-Most Card ${top.id}'s Location (718.5.c)`,
+        );
+      }
+    }
   }
 
   assertShowdown(state);
@@ -100,6 +113,14 @@ function assertShowdown(state: GameState): void {
       throw new ConservationError(`Designated unit ${unit} is not at ${showdown.battlefield}`);
     }
   }
+}
+
+/** 718.5.c: an Attached card shares its Top-Most Card's Location (Base or battlefield). */
+function sameAttachedLocation(a: CardLocation | null, b: CardLocation | null): boolean {
+  if (a === null || b === null) return false;
+  if (a.zone === "base" && b.zone === "base") return a.seat === b.seat;
+  if (a.zone === "battlefield" && b.zone === "battlefield") return a.battlefield === b.battlefield;
+  return false;
 }
 
 /** 472: each player Scores a battlefield at most once per turn. */

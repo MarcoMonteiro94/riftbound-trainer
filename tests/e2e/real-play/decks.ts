@@ -186,3 +186,44 @@ export const ORDER_TRIGGERS_DECK: DeckFile = {
   ],
   battlefields: ["Bandle Scouts' Academy", "Altar to Unity", "Navori Fighting Pit"],
 };
+
+// #1137: Irelia (calm/chaos) with Cull (Equip: Chaos, +1 Might), Scuttle Crab (0 Might,
+// Deathknell) and Back Off (3, stun). Seed 6 brings Scuttle Crab on turn 1 and Cull, Back
+// Off and Boots of Swiftness on turn 5; the bot holds Trifarian War Camp with an exhausted
+// Garen - Commander (6 Might). Equipping Cull, stunning Garen and attacking with Scuttle
+// Crab ends the Combat with both units alive, so Combat Cleanup step 3d recalls the equipped
+// attacker and Cull must come back to the Base with it (718.5.c/459.1).
+export const RECALL_ATTACHMENT_DECK: DeckFile = {
+  legend: "Irelia - Blade Dancer",
+  champion: "Irelia - Fervent",
+  mainDeck: [
+    { name: "Cull", count: 3 },
+    { name: "Scuttle Crab", count: 3 },
+    { name: "Reckless Innovator", count: 2 },
+    { name: "Charm", count: 1 },
+    { name: "Defy", count: 2 },
+    { name: "En Garde", count: 1 },
+    { name: "Gust", count: 1 },
+    { name: "Hunker Down", count: 2 },
+    { name: "Defiant Dance", count: 3 },
+    { name: "Twilight Shroud", count: 1 },
+    { name: "Meditation", count: 1 },
+    { name: "Discipline", count: 3 },
+    { name: "Rebuke", count: 1 },
+    { name: "Ride The Wind", count: 1 },
+    { name: "Battle Preparations", count: 1 },
+    { name: "Not So Fast", count: 1 },
+    { name: "Switcheroo", count: 1 },
+    { name: "Find Your Center", count: 2 },
+    { name: "Star-Crossed", count: 1 },
+    { name: "Guardian Angel", count: 2 },
+    { name: "The Good Stuff", count: 1 },
+    { name: "Boots of Swiftness", count: 2 },
+    { name: "Back Off", count: 3 },
+  ],
+  runes: [
+    { name: "Calm Rune", count: 5 },
+    { name: "Chaos Rune", count: 7 },
+  ],
+  battlefields: ["Targon's Peak", "Sunken Temple", "Abandoned Hall"],
+};

@@ -5,6 +5,7 @@ import { CARD_OVERRIDES, toCardDefinition } from "@/lib/sim/cards/to-card-defini
 import {
   IllegalIntentError,
   legalIntents,
+  moveAttachmentsWith,
   moveCard,
   type CardDefinition,
   type CardDefinitionMap,
@@ -68,6 +69,7 @@ export function placeAt(game: Game, index: 0 | 1, seat: Seat, ids: readonly Card
     draft.battlefields[index]!.units.push(...ids);
     draft.battlefields[index]!.controller = seat;
     draft.cards[draft.battlefields[index]!.card]!.controller = seat;
+    for (const id of ids) moveAttachmentsWith(draft, id);
   });
 }
 
