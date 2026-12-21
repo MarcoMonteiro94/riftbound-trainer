@@ -8,7 +8,7 @@ Two players in the same room see its code, seed, invite link and both seats; eac
 - `lobby-deck` lets each seat switch between server-validated decks; the lobby label and the opponent's seat update with the chosen deck.
 - `lobby-ready` disables Ready and shows `Cancel ready` while ready, with `Waiting for <name> to get ready…` on the ready seat and `<name> is ready. Press Ready to start.` on the other.
 - `lobby-unready` restores Ready and `Your opponent is here. Press Ready to start.` on both seats.
-- `lobby-start` with both seats ready transitions both to the interactive battlefield pick at the same code/seed and opposite seats.
+- `lobby-start` with both seats ready transitions both to the interactive battlefield pick at the same code/seed and opposite seats, after the Match found dialog (#1164) with both names, legends, mode and **Enter match**.
 
 ## How to get to it (user POV)
 

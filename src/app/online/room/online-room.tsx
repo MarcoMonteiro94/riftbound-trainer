@@ -4,7 +4,7 @@ import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { OnlineRoomSkeleton } from "@/components/states/Skeletons";
@@ -13,6 +13,7 @@ import {
   PROTOCOL_VERSION,
   type DeckChoice,
   type MatchSnapshot,
+  type PresenceView,
   type RoomView,
   type ServerMessage,
 } from "@/lib/sim/online";
@@ -24,11 +25,15 @@ import {
 import {
   ONLINE_ROOM_CODE,
   clearOnlineSession,
+  hasSeenMatchFound,
+  markMatchFoundSeen,
   onlineWsUrl,
+  readMatchOrigin,
   readOnlineAuthToken,
   readOnlineName,
   readOnlineSession,
   writeOnlineSession,
+  writeRequeueRequest,
 } from "../online-session";
 import {
   OnlineLobby,
@@ -40,8 +45,11 @@ import {
   type OnlineDeckOption,
 } from "../online-lobby";
 import { OnlineTable } from "../online-table";
+import { MatchFoundModal } from "../match-found-modal";
 import { lobbySlotsFor } from "../slots/online-room-slots";
 import styles from "../online.module.css";
+
+const OPPONENT_LEFT_ABORT_MS = 3_500;
 
 export interface OnlineRoomProps {
   readonly code: string;
@@ -66,11 +74,17 @@ export function OnlineRoom({
   const [error, setError] = useState<string | null>(null);
   const [selectedDeck, setSelectedDeck] = useState<string | null>(null);
   const [deckError, setDeckError] = useState<OnlineDeckError | null>(null);
+  const [presence, setPresence] = useState<PresenceView | null>(null);
+  const [matchFoundOpen, setMatchFoundOpen] = useState(false);
+  const [matchFoundRatings, setMatchFoundRatings] = useState<
+    Partial<Record<Seat, number>> | undefined
+  >(undefined);
   const tokenRef = useRef<string | null>(null);
   const seatRef = useRef<Seat | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
   const controllerRef = useRef<RemoteMatchController | null>(null);
   const disposedRef = useRef(false);
+  const abortedRef = useRef(false);
   const validCode = ONLINE_ROOM_CODE.test(code);
 
   useEffect(() => {
@@ -81,6 +95,14 @@ export function OnlineRoom({
     seatRef.current = saved?.seat ?? null;
     setSeat(seatRef.current);
     const preferredName = readOnlineName();
+
+    const openMatchFoundIfNeeded = () => {
+      if (hasSeenMatchFound(code)) return;
+      markMatchFoundSeen(code);
+      const origin = readMatchOrigin(code);
+      if (origin?.ratings !== undefined) setMatchFoundRatings(origin.ratings);
+      setMatchFoundOpen(true);
+    };
 
     const attachSnapshot = (snapshot: MatchSnapshot, activeSeat: Seat) => {
       const connection = connectionRef.current;
@@ -113,7 +135,9 @@ export function OnlineRoom({
           setRoom(message.room);
           setError(null);
           if (message.snapshot !== undefined && seatRef.current !== null) {
+            setPresence(message.snapshot.presence);
             attachSnapshot(message.snapshot, seatRef.current);
+            if (message.room.status === "playing") openMatchFoundIfNeeded();
           } else {
             controllerRef.current = null;
             setController(null);
@@ -123,6 +147,7 @@ export function OnlineRoom({
         case "room": {
           if (message.room.status === "closed") {
             disposedRef.current = true;
+            setMatchFoundOpen(false);
             clearOnlineSession(code);
             connectionRef.current?.dispose();
             connectionRef.current = null;
@@ -141,7 +166,11 @@ export function OnlineRoom({
           return;
         }
         case "matchStart": {
-          if (seatRef.current !== null) attachSnapshot(message.snapshot, seatRef.current);
+          if (seatRef.current !== null) {
+            setPresence(message.snapshot.presence);
+            attachSnapshot(message.snapshot, seatRef.current);
+            openMatchFoundIfNeeded();
+          }
           return;
         }
         case "state":
@@ -149,8 +178,12 @@ export function OnlineRoom({
           controllerRef.current?.applyServerMessage(message);
           return;
         }
+        case "presence": {
+          setPresence(message.presence);
+          controllerRef.current?.applyServerMessage(message);
+          return;
+        }
         case "rejected":
-        case "presence":
         case "clocks":
         case "rematch": {
           controllerRef.current?.applyServerMessage(message);
@@ -220,6 +253,47 @@ export function OnlineRoom({
     };
   }, [code, validCode, router, online, serverAuthToken, decks]);
 
+  const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
+  const opponentConnected =
+    room?.seats[opponentSeat]?.connected !== false &&
+    presence?.seats[opponentSeat]?.connected !== false;
+
+  const enterMatchFound = useCallback(() => {
+    markMatchFoundSeen(code);
+    setMatchFoundOpen(false);
+  }, [code]);
+
+  const abortMatchFound = useCallback(() => {
+    if (abortedRef.current) return;
+    abortedRef.current = true;
+    const origin = readMatchOrigin(code);
+    if (origin !== null) {
+      const deckKey = origin.deckKey ?? selectedDeck ?? undefined;
+      writeRequeueRequest({
+        mode: origin.mode,
+        ...(deckKey === undefined || deckKey === "" ? {} : { deckKey }),
+      });
+    }
+    disposedRef.current = true;
+    setMatchFoundOpen(false);
+    const connection = connectionRef.current;
+    connection?.send({ type: "leave", v: PROTOCOL_VERSION });
+    connection?.dispose();
+    connectionRef.current = null;
+    controllerRef.current = null;
+    clearOnlineSession(code);
+    const params = new URLSearchParams({ notice: "opponent-left" });
+    if (origin !== null) params.set("mode", origin.mode);
+    router.replace(`/online?${params.toString()}`);
+  }, [code, router, selectedDeck]);
+
+  useEffect(() => {
+    if (!matchFoundOpen || room === null || seat === null) return;
+    if (opponentConnected) return;
+    const timer = window.setTimeout(abortMatchFound, OPPONENT_LEFT_ABORT_MS);
+    return () => window.clearTimeout(timer);
+  }, [matchFoundOpen, room, seat, opponentConnected, abortMatchFound]);
+
   const sendReady = (ready: boolean) => {
     if (ready && deckError !== null) return;
     const sent = connectionRef.current?.send({ type: "ready", v: PROTOCOL_VERSION, ready });
@@ -241,6 +315,7 @@ export function OnlineRoom({
 
   const leaveRoom = () => {
     disposedRef.current = true;
+    setMatchFoundOpen(false);
     const connection = connectionRef.current;
     connection?.send({ type: "leave", v: PROTOCOL_VERSION });
     connection?.dispose();
@@ -282,14 +357,26 @@ export function OnlineRoom({
 
   if (room !== null && seat !== null && controller !== null) {
     return (
-      <OnlineTable
-        controller={controller}
-        seat={seat}
-        room={room}
-        connection={shownStatus}
-        error={error}
-        onLeaveRoom={leaveRoom}
-      />
+      <>
+        <OnlineTable
+          controller={controller}
+          seat={seat}
+          room={room}
+          connection={shownStatus}
+          error={error}
+          onLeaveRoom={leaveRoom}
+        />
+        {matchFoundOpen ? (
+          <MatchFoundModal
+            room={room}
+            seat={seat}
+            opponentConnected={opponentConnected}
+            {...(matchFoundRatings === undefined ? {} : { rankedRatings: matchFoundRatings })}
+            onEnter={enterMatchFound}
+            onOpponentLeft={abortMatchFound}
+          />
+        ) : null}
+      </>
     );
   }
 

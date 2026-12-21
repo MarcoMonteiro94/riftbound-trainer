@@ -169,6 +169,32 @@ const SERVER_MESSAGES: readonly ServerMessage[] = [
 ];
 
 describe("protocol v1", () => {
+  it("round-trips ranked ratings in a matched room view and rejects malformed ones", () => {
+    const message = {
+      type: "room" as const,
+      v: PROTOCOL_VERSION,
+      room: { ...ROOM, mode: "ranked" as const, ratings: { p1: 1240, p2: 1215 } },
+    };
+    expect(parseServerMessage(message)).toEqual({ ok: true, message });
+    const matched = {
+      type: "queue" as const,
+      v: PROTOCOL_VERSION,
+      state: "matched" as const,
+      mode: "ranked" as const,
+      roomCode: "ABCD2345",
+      seat: "p1" as const,
+      token: "token-1",
+      ratings: { p1: 1240, p2: 1215 },
+    };
+    expect(parseServerMessage(matched)).toEqual({ ok: true, message: matched });
+    const bad = {
+      type: "room",
+      v: PROTOCOL_VERSION,
+      room: { ...ROOM, mode: "ranked", ratings: { p1: -1 } },
+    };
+    expect(parseServerMessage(bad).ok).toBe(false);
+  });
+
   it("exports the version and the message size limits", () => {
     expect(PROTOCOL_VERSION).toBe(1);
     expect(MAX_MESSAGE_BYTES).toBe(64 * 1024);

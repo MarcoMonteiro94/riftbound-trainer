@@ -45,6 +45,8 @@ export function clearOnlineSession(code: string): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(onlineSessionKey(code));
+    window.localStorage.removeItem(matchOriginKey(code));
+    window.localStorage.removeItem(matchFoundSeenKey(code));
   } catch {
     // ignore
   }
@@ -138,5 +140,146 @@ export function onlineHttpUrl(): string {
     return `${protocol}//${parsed.host}`;
   } catch {
     return "http://localhost:3001";
+  }
+}
+
+/** Where the current room was paired (queue matches can return to the queue). */
+export interface OnlineMatchOrigin {
+  readonly kind: "queue";
+  readonly mode: "casual" | "ranked";
+  readonly deckKey?: string;
+  readonly ratings?: Partial<Record<"p1" | "p2", number>>;
+}
+
+export interface OnlineRequeueRequest {
+  readonly mode: "casual" | "ranked";
+  readonly deckKey?: string;
+}
+
+const ORIGIN_PREFIX = "riftbound.online.matchOrigin.";
+const SEEN_PREFIX = "riftbound.online.matchFoundSeen.";
+const REQUEUE_KEY = "riftbound.online.requeue";
+
+export function matchOriginKey(code: string): string {
+  return `${ORIGIN_PREFIX}${code}`;
+}
+
+export function matchFoundSeenKey(code: string): string {
+  return `${SEEN_PREFIX}${code}`;
+}
+
+export function writeMatchOrigin(code: string, origin: OnlineMatchOrigin): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(matchOriginKey(code), JSON.stringify(origin));
+  } catch {
+    // Storage blocked: the room still works, just without queue return.
+  }
+}
+
+export function readMatchOrigin(code: string): OnlineMatchOrigin | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(matchOriginKey(code));
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { kind, mode, deckKey, ratings } = parsed as {
+      kind?: unknown;
+      mode?: unknown;
+      deckKey?: unknown;
+      ratings?: unknown;
+    };
+    if (kind !== "queue" || (mode !== "casual" && mode !== "ranked")) return null;
+    let cleanRatings: Partial<Record<"p1" | "p2", number>> | undefined;
+    if (typeof ratings === "object" && ratings !== null) {
+      const raw = ratings as { p1?: unknown; p2?: unknown };
+      const p1 = typeof raw.p1 === "number" && Number.isFinite(raw.p1) ? raw.p1 : undefined;
+      const p2 = typeof raw.p2 === "number" && Number.isFinite(raw.p2) ? raw.p2 : undefined;
+      if (p1 !== undefined || p2 !== undefined) {
+        cleanRatings = {
+          ...(p1 === undefined ? {} : { p1 }),
+          ...(p2 === undefined ? {} : { p2 }),
+        };
+      }
+    }
+    return {
+      kind,
+      mode,
+      ...(typeof deckKey === "string" && deckKey !== "" ? { deckKey } : {}),
+      ...(cleanRatings === undefined ? {} : { ratings: cleanRatings }),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearMatchOrigin(code: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(matchOriginKey(code));
+  } catch {
+    // ignore
+  }
+}
+
+export function hasSeenMatchFound(code: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(matchFoundSeenKey(code)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markMatchFoundSeen(code: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(matchFoundSeenKey(code), "1");
+  } catch {
+    // ignore
+  }
+}
+
+export function clearMatchFoundSeen(code: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(matchFoundSeenKey(code));
+  } catch {
+    // ignore
+  }
+}
+
+export function writeRequeueRequest(request: OnlineRequeueRequest): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(REQUEUE_KEY, JSON.stringify(request));
+  } catch {
+    // Storage blocked: the hub still shows the opponent-left notice.
+  }
+}
+
+/** Reads and removes the pending requeue request; invalid payloads are discarded. */
+export function takeRequeueRequest(): OnlineRequeueRequest | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(REQUEUE_KEY);
+    if (raw === null) return null;
+    window.sessionStorage.removeItem(REQUEUE_KEY);
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { mode, deckKey } = parsed as { mode?: unknown; deckKey?: unknown };
+    if (mode !== "casual" && mode !== "ranked") return null;
+    return {
+      mode,
+      ...(typeof deckKey === "string" && deckKey !== "" ? { deckKey } : {}),
+    };
+  } catch {
+    try {
+      window.sessionStorage.removeItem(REQUEUE_KEY);
+    } catch {
+      // ignore
+    }
+    return null;
   }
 }

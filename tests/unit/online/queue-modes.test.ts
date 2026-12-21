@@ -152,6 +152,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     expect(latestSnapshot(bob)?.mode).toBe("casual");
     const room = manager.runtime.roomsByCode.get(matchedA!.roomCode!);
     expect(room?.record.mode).toBe("casual");
+    expect(manager.runtime.roomView(room!).ratings).toBeUndefined();
     expect(room?.record.seats.p1?.accountId).toBe("test-alice");
     expect(await store.listRankedMatches()).toEqual([]);
   });
@@ -244,8 +245,18 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     );
     const matchedA = queueMessages(alice).at(-1);
     const matchedB = queueMessages(bob).at(-1);
-    expect(matchedA).toMatchObject({ state: "matched", mode: "ranked", seat: "p1" });
-    expect(matchedB).toMatchObject({ state: "matched", mode: "ranked", seat: "p2" });
+    expect(matchedA).toMatchObject({
+      state: "matched",
+      mode: "ranked",
+      seat: "p1",
+      ratings: { p1: 1200, p2: 1200 },
+    });
+    expect(matchedB).toMatchObject({
+      state: "matched",
+      mode: "ranked",
+      seat: "p2",
+      ratings: { p1: 1200, p2: 1200 },
+    });
     expect(matchedA?.roomCode).toBe(matchedB?.roomCode);
     expect(latestSnapshot(alice)?.mode).toBe("ranked");
     expect(latestSnapshot(bob)?.mode).toBe("ranked");
@@ -254,6 +265,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
     expect(room.record.mode).toBe("ranked");
     expect(room.seats.p1?.accountId).toBe(ACCOUNTS.a);
     expect(room.seats.p2?.accountId).toBe(ACCOUNTS.b);
+    expect(manager.runtime.roomView(room).ratings).toEqual({ p1: 1200, p2: 1200 });
 
     const wireA = JSON.stringify(alice.messages);
     const wireB = JSON.stringify(bob.messages);

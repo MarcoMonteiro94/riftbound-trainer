@@ -89,6 +89,8 @@ export interface ActiveRoom {
   rehydrated?: boolean;
   /** Finish instant captured once per match and shared by ranked/stats (#1116). */
   finishedAt?: number;
+  /** Ranked Matchmaking ratings per seat for the match-found screen (#1164). */
+  ratings?: Partial<Record<Seat, number>>;
 }
 
 export interface ClientBinding {

@@ -273,6 +273,14 @@ async function openContext(
     isMobile: options.mobile === true,
     recordVideo: { dir: videoDir, size: viewport },
   });
+  await context.addInitScript(() => {
+    const clickEnter = () => {
+      const enter = document.querySelector<HTMLButtonElement>('[data-testid="match-found-enter"]');
+      if (enter !== null && !enter.disabled) enter.click();
+    };
+    window.setInterval(clickEnter, 25);
+    clickEnter();
+  });
   context.setDefaultTimeout(EXPECT.timeout);
   context.setDefaultNavigationTimeout(20_000);
   try {

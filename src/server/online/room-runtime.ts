@@ -519,6 +519,7 @@ export class RoomRuntime {
         p1: normalizeSeatCosmetics(room.resolvedDecks.p1?.cosmetics),
         p2: normalizeSeatCosmetics(room.resolvedDecks.p2?.cosmetics),
       },
+      ...(room.ratings === undefined ? {} : { ratings: room.ratings }),
     };
     for (const extension of this.extensions) {
       const next = extension.decorateRoomView?.(room, view);
