@@ -19,6 +19,11 @@ test("chooseObjects up to 2: tap two units on the table, a third won't select, c
   await expect(counter).toHaveText("0 of up to 2 chosen");
   const confirm = decision(page).getByRole("button", { name: "Confirm" });
 
+  // #1163: the centred decision covers part of the row; Minimize is the path to
+  // the table targets, and restoring shows the counter/Confirm again.
+  await decision(page).getByRole("button", { name: "Minimize" }).click();
+  await expect(decision(page)).toHaveAttribute("data-collapsed", "true");
+
   // The eligible units are buttons on the table itself.
   const units = page.locator('[data-area="battlefield"], main').getByRole("button", {
     name: /^Choose /,
@@ -27,12 +32,12 @@ test("chooseObjects up to 2: tap two units on the table, a third won't select, c
   await units.nth(0).scrollIntoViewIfNeeded();
   await units.nth(0).click();
   await units.nth(1).click();
-  await expect(counter).toHaveText("2 of up to 2 chosen");
   await expect(units.nth(0)).toHaveAttribute("aria-pressed", "true");
   await expect(units.nth(1)).toHaveAttribute("aria-pressed", "true");
   // A third does not select.
   await expect(units.nth(2)).toBeDisabled();
   await expect(units.nth(2)).toHaveAttribute("aria-pressed", "false");
+  await decision(page).getByRole("button", { name: "Show decision" }).click();
   await expect(counter).toHaveText("2 of up to 2 chosen");
 
   await confirm.click();
@@ -133,14 +138,19 @@ test("distribute 3: Confirm only enables when the parts add up to 3", async ({ p
   await expect(decision(page)).toContainText("No decision pending.");
 });
 
-test("phone: the object list stays inside the bottom sheet", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "the sheet is the phone layout");
+test("phone: the decision is a centred modal with Confirm inside it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "the phone layout");
   await page.goto("/practice?scenario=decision-choose-objects");
   const sheet = decision(page);
   await expect(sheet).toBeInViewport();
+  await expect(sheet).toHaveAttribute("role", "dialog");
+  await expect(sheet).toHaveAttribute("aria-modal", "true");
   const viewport = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
-  expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
+  expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
   expect(box.height).toBeLessThanOrEqual(viewport.height * 0.5);
   await expect(sheet.getByRole("button", { name: "Confirm" })).toBeAttached();
 });

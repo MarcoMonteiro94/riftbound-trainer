@@ -230,8 +230,11 @@ export function CoachMark({
     const card = cardRef.current;
     const chip = chipRef.current;
     if (root === null || card === null || chip === null) return;
-    // A modal (the phone's decision sheet) makes the table inert: the tip waits unseen.
-    if (root.closest("[inert]") !== null) {
+    // A modal (a pending decision dialog) makes the table inert: the tip waits unseen.
+    if (
+      root.closest("[inert]") !== null ||
+      document.querySelector('[data-testid="decision"][data-modal="true"]') !== null
+    ) {
       if (layoutRef.current.mode !== "hidden") setLayout({ mode: "hidden" });
       return;
     }
@@ -373,7 +376,14 @@ export function CoachMark({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["inert", "aria-hidden", "hidden", "data-collapsed", "data-layout"],
+      attributeFilter: [
+        "inert",
+        "aria-hidden",
+        "hidden",
+        "data-collapsed",
+        "data-layout",
+        "data-modal",
+      ],
     });
     window.addEventListener("resize", schedule);
     document.addEventListener("transitionend", schedule, true);

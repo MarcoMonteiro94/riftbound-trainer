@@ -12,6 +12,88 @@
   background: var(--color-overlay);
 }
 
+/* Practice keeps Setup/Leave/preview above the decision layer (z 65-90). */
+.layer[data-surface="practice"] {
+  z-index: 62;
+}
+
+/* Practice previously opened decisions without an entrance transform. */
+.dialog[data-surface="practice"] {
+  animation: none;
+}
+
+/* Practice keeps the lead, counter and actions fixed while a long list scrolls
+   inside itself, like the old sheet (#532/#1050). */
+.dialog[data-surface="practice"]:not([data-off-board="true"]) .body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dialog[data-surface="practice"]:not([data-off-board="true"]) .body > * {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dialog[data-surface="practice"]:not([data-off-board="true"]) .body > * > * {
+  flex: none;
+}
+
+.dialog[data-surface="practice"] .body form,
+.dialog[data-surface="practice"] .body [data-decision-footer] {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.dialog[data-surface="practice"]:not([data-off-board="true"]) .body > * > ul,
+.dialog[data-surface="practice"]:not([data-off-board="true"]) .body > * > ol {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  /* Leave the phone's bottom rail clear while keeping the dialog centred. */
+  .dialog[data-surface="practice"] {
+    max-height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+/* #684: a hand discard's list is a compact grid that fits in view. */
+.dialog[data-surface="practice"][data-passthrough="true"] {
+  max-height: min(
+    44dvh,
+    calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+  );
+}
+
+@media (max-height: 500px) {
+  .dialog[data-surface="practice"][data-passthrough="true"] {
+    max-height: min(56dvh, 220px);
+  }
+}
+
+.dialog[data-surface="practice"][data-from-hand="true"] .body [data-on-table] > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  max-height: none;
+  overflow: visible;
+}
+
+.dialog[data-surface="practice"][data-from-hand="true"] .body [data-on-table] > ul[data-folded] {
+  display: none;
+}
+
+.dialog[data-surface="practice"][data-from-hand="true"] .body [data-on-table] > ul button {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
 .dialog {
   display: flex;
   flex-direction: column;

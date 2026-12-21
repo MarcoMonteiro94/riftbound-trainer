@@ -46,15 +46,21 @@ test("a discard from the hand on a landscape phone: bar on top, tap in the hand,
     await expect(page.locator(TABLE)).toBeVisible();
     const decision = page.locator(DECISION);
     await expect(decision).toHaveAttribute("data-from-hand", "true");
+    await expect(decision).toHaveAttribute("role", "dialog");
+    await expect(decision).toHaveAttribute("aria-modal", "true");
 
-    // The bar sits at the top, clear of the 44px rail; the hand under it is whole.
+    // #1163: the decision is centred; the hand below it stays visible and tappable.
     const bar = (await decision.boundingBox())!;
-    expect(bar.y, label).toBe(0);
-    expect(bar.x + bar.width, label).toBeLessThanOrEqual(viewport.width - 44);
+    expect(bar.x + bar.width / 2, `${label}: centred x`).toBeCloseTo(viewport.width / 2, 0);
+    expect(bar.y + bar.height / 2, `${label}: centred y`).toBeCloseTo(viewport.height / 2, 0);
+    expect(bar.x, label).toBeGreaterThanOrEqual(-1);
+    expect(bar.y, label).toBeGreaterThanOrEqual(-1);
+    expect(bar.x + bar.width, label).toBeLessThanOrEqual(viewport.width + 1);
+    expect(bar.y + bar.height, label).toBeLessThanOrEqual(viewport.height + 1);
     const cards = await handCards(page);
     expect(cards.length, label).toBeGreaterThan(0);
     for (const card of cards) {
-      expect(card.top, label).toBeGreaterThan(bar.y + bar.height);
+      expect(card.top, label).toBeGreaterThan(bar.y + bar.height - 1);
       expect(card.bottom, label).toBeLessThanOrEqual(viewport.height);
       expect(card.uncovered, label).toBe(true);
     }
@@ -93,7 +99,9 @@ test("a discard from the hand on a landscape phone: bar on top, tap in the hand,
   }
 });
 
-test("a choice of units on the table keeps its bar at the bottom", async ({ page }, testInfo) => {
+test("a choice of units on the table is centred and minimizes to reach the board", async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone layout");
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/practice?scenario=decision-choose-objects");
@@ -101,8 +109,24 @@ test("a choice of units on the table keeps its bar at the bottom", async ({ page
   const decision = page.locator(DECISION);
   await expect(decision).toHaveAttribute("data-layout", "objects");
   await expect(decision).not.toHaveAttribute("data-from-hand", "true");
+  await expect(decision).toHaveAttribute("role", "dialog");
   const bar = (await decision.boundingBox())!;
-  expect(Math.round(bar.y + bar.height)).toBe(390);
+  expect(bar.x + bar.width / 2).toBeCloseTo(422, 0);
+  expect(bar.y + bar.height / 2).toBeCloseTo(195, 0);
+  await decision.getByRole("button", { name: "Minimize" }).tap();
+  await expect(decision).toHaveAttribute("data-collapsed", "true");
+  const pick = page.locator("button[data-pick]").first();
+  const pickBox = (await pick.boundingBox())!;
+  expect(
+    await pick.evaluate(
+      (el, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return hit !== null && (hit === el || el.contains(hit));
+      },
+      { x: pickBox.x + pickBox.width / 2, y: pickBox.y + pickBox.height / 2 },
+    ),
+    "target clickable after minimize",
+  ).toBe(true);
 });
 
 test("the result of a match against the bot is not covered by a bot toast", async ({

@@ -29,11 +29,9 @@ test("decision sheets stay inside the modal and viewport on every viewport and t
       await page.goto(`/practice?scenario=${entry.scenario}`);
       const decision = page.getByTestId("decision");
       await expect(decision).toBeVisible();
-      if (viewport.width < 900) {
-        await expect(decision).toHaveAttribute("data-modal", "true");
-      } else if (entry.scenario !== "decision-distribute") {
-        await expect(decision).toHaveAttribute("data-anchored", "true");
-      }
+      await expect(decision).toHaveAttribute("role", "dialog");
+      await expect(decision).toHaveAttribute("aria-modal", "true");
+      await expect(decision).toHaveAttribute("data-modal", "true");
       for (const theme of DECISION_THEMES) {
         await setTheme(page, theme);
         await expectSheetContained(page, {

@@ -27,7 +27,7 @@ import {
   pickFromHand,
 } from "@/components/table/decision-layout";
 import { formatClock } from "./online-plates";
-import styles from "./decision-modal.module.css";
+import styles from "@/components/table/decision-dialog.module.css";
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -333,7 +333,9 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
       >
         <header className={styles.head}>
           <div className={styles.headCopy}>
-            <p className={styles.kicker}>Your Decision</p>
+            <p className={styles.kicker} data-decision-kicker="">
+              Your Decision
+            </p>
             <h2
               id={titleId}
               ref={headingRef}

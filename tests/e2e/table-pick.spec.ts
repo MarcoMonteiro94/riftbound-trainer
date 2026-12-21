@@ -139,17 +139,22 @@ test("a spell: tap 1 unit on the table, the list follows, Confirm targets it", a
     const units = page.locator(TABLE).getByRole("button", { name: /^Choose / });
     await expect(units, at).toHaveCount(4);
 
+    // #1163: the centred decision covers part of the row; Minimize exposes the table.
+    await decision(page).getByRole("button", { name: "Minimize" }).click();
+    await expect(decision(page)).toHaveAttribute("data-collapsed", "true");
     await units.nth(0).click();
-    await expect(counter, at).toHaveText("1 of up to 2 chosen");
     await expect(units.nth(0), at).toHaveAttribute("data-pick", "chosen");
-    await expectListPressed(page, 1, at);
     // Tapping again un-chooses, tapping once more chooses back.
     await units.nth(0).click();
-    await expect(counter, at).toHaveText("0 of up to 2 chosen");
+    await expect(units.nth(0), at).toHaveAttribute("data-pick", "eligible");
     await units.nth(0).click();
-    await expect(counter, at).toHaveText("1 of up to 2 chosen");
+    await expect(units.nth(0), at).toHaveAttribute("data-pick", "chosen");
     await expectNoScroll(page, at);
 
+    await decision(page).getByRole("button", { name: "Show decision" }).click();
+    await expect(decision(page)).toHaveAttribute("role", "dialog");
+    await expect(counter, at).toHaveText("1 of up to 2 chosen");
+    await expectListPressed(page, 1, at);
     await decision(page).getByRole("button", { name: "Confirm" }).click();
     await expect(decision(page), at).toContainText("No decision pending.");
     await expect(page.locator("[data-pick]"), at).toHaveCount(0);

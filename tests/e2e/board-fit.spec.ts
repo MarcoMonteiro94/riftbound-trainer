@@ -90,6 +90,7 @@ async function boardMetrics(page: Page) {
     }
     const outOfBounds: string[] = [];
     for (const el of root.querySelectorAll<HTMLElement>("*")) {
+      if (el.closest('[inert], [aria-hidden="true"]')) continue;
       let node: HTMLElement | null = el;
       let hidden = false;
       while (node !== null && node !== root.parentElement) {
@@ -243,8 +244,7 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
       await expect(page.locator(TABLE)).toBeVisible();
       await waitForBoard(page);
       if (scenario !== "restricted-pool") {
-        // The prompt sits over the battlefields once their row is measured (#474).
-        await expect(page.getByTestId("decision")).toHaveAttribute("data-anchored", "true");
+        await expect(page.getByTestId("decision")).toHaveAttribute("role", "dialog");
       }
       const metrics = await boardMetrics(page);
       const label = `${viewport.width}x${viewport.height} ${scenario}`;
@@ -265,14 +265,18 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
       } else {
         const sheet = page.getByTestId("decision");
         await expect(sheet).toBeVisible();
-        if (viewport.width < 900) {
-          const sheetBox = (await sheet.boundingBox())!;
-          const ratio = viewport.width > viewport.height ? 0.55 : 0.4;
-          expect(sheetBox.height, `${label}: sheet height`).toBeLessThanOrEqual(
-            viewport.height * ratio + 1,
-          );
-          await expect(page.getByTestId("chain-chip")).toBeVisible();
-        }
+        const sheetBox = (await sheet.boundingBox())!;
+        expect(
+          Math.abs(sheetBox.x + sheetBox.width / 2 - viewport.width / 2),
+          `${label}: centred x`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(
+          Math.abs(sheetBox.y + sheetBox.height / 2 - viewport.height / 2),
+          `${label}: centred y`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(sheetBox.height, `${label}: fits the viewport`).toBeLessThanOrEqual(
+          viewport.height - 8,
+        );
       }
     }
   }

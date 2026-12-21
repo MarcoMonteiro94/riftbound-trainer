@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // #642: on every desktop size the board never scrolls and neither does the side panel.
 // A decision waiting in the panel shows whole, its Confirm on screen, with no inner
@@ -16,45 +16,44 @@ const VIEWPORTS = [
 
 const SCENARIOS = ["annie-ready-runes", "decision-fallback"] as const;
 
-async function fit(page: Page) {
-  return page.evaluate(() => {
-    const decision = document.querySelector('[data-testid="decision"]')!;
-    const scrollers: string[] = [];
-    for (const el of [decision, ...decision.querySelectorAll("*")]) {
-      const overflow = getComputedStyle(el).overflowY;
-      if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll|hidden|clip)/.test(overflow))
-        scrollers.push(`${el.tagName}.${String(el.className).slice(0, 30)}`);
-    }
-    const confirm = [...decision.querySelectorAll("button")].find((b) =>
-      /Confirm/.test(b.textContent ?? ""),
-    );
-    const box = confirm?.getBoundingClientRect();
-    const root = document.scrollingElement!;
-    return {
-      scrollers,
-      confirmBottom: box ? box.bottom : null,
-      confirmTop: box ? box.top : null,
-      innerHeight,
-      pageScrolls: root.scrollHeight > root.clientHeight + 1,
-    };
-  });
-}
-
 for (const [width, height] of VIEWPORTS) {
   for (const scenario of SCENARIOS) {
     for (const bot of [false, true]) {
-      test(`#642: ${scenario}${bot ? " vs bot" : ""} fits whole at ${width}x${height}`, async ({
+      test(`#1163: ${scenario}${bot ? " vs bot" : ""} is centred and fits at ${width}x${height}`, async ({
         page,
       }, testInfo) => {
-        test.skip(testInfo.project.name !== "desktop", "desktop rail");
+        test.skip(testInfo.project.name !== "desktop", "desktop viewports");
         await page.setViewportSize({ width, height });
         await page.goto(`/practice?scenario=${scenario}${bot ? "&vs=bot" : ""}`);
-        const decision = page.locator('[data-area="panel"] [data-testid="decision"]');
+        const decision = page.getByTestId("decision");
         await expect(decision).toBeVisible();
-        await expect(decision.getByRole("button", { name: /Confirm/ })).toBeVisible();
+        await expect(decision).toHaveAttribute("role", "dialog");
+        const confirm = decision.getByRole("button", { name: /Confirm/ });
+        await expect(confirm).toBeVisible();
         await page.waitForTimeout(300);
-        const result = await fit(page);
-        expect(result.scrollers, "nothing in the decision scrolls").toEqual([]);
+        const result = await page.evaluate(() => {
+          const dialog = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
+          const box = dialog.getBoundingClientRect();
+          const confirmButton = [...dialog.querySelectorAll<HTMLButtonElement>("button")].find(
+            (button) => /Confirm/.test(button.textContent ?? ""),
+          )!;
+          const confirmBox = confirmButton.getBoundingClientRect();
+          const root = document.scrollingElement!;
+          return {
+            box: { x: box.x, y: box.y, width: box.width, height: box.height },
+            confirmBottom: confirmBox.bottom,
+            confirmTop: confirmBox.top,
+            innerHeight,
+            pageScrolls: root.scrollHeight > root.clientHeight + 1,
+          };
+        });
+        expect(result.box.x + result.box.width / 2, "centred x").toBeCloseTo(width / 2, 0);
+        expect(result.box.y + result.box.height / 2, "centred y").toBeCloseTo(height / 2, 0);
+        expect(result.box.y, "dialog top inside viewport").toBeGreaterThanOrEqual(-1);
+        expect(
+          result.box.y + result.box.height,
+          "dialog bottom inside viewport",
+        ).toBeLessThanOrEqual(height + 1);
         expect(result.confirmBottom, "Confirm is on screen").not.toBeNull();
         expect(result.confirmTop!).toBeGreaterThanOrEqual(0);
         expect(result.confirmBottom!).toBeLessThanOrEqual(result.innerHeight);
