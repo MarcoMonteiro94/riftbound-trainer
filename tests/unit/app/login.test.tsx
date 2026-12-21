@@ -190,6 +190,7 @@ describe("LoginScreen", () => {
       email: "marco@riftbound.gg",
       password: "correcthorse",
       next: "/decks",
+      keepSignedIn: true,
     });
 
     await act(async () => {
@@ -198,6 +199,27 @@ describe("LoginScreen", () => {
     });
     expect(replace).toHaveBeenCalledWith("/decks");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("sends the unchecked Keep me signed in choice to sign in and Google", async () => {
+    const { signInAction, startGoogleAuthAction } = screen();
+    const keep = byTestId("login-keep-signed-in") as HTMLInputElement;
+    expect(keep.checked).toBe(true);
+    await click(keep);
+    expect(keep.checked).toBe(false);
+
+    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
+    type(byId("login-password") as HTMLInputElement, "correcthorse");
+    await click(byTestId("login-submit")!);
+    expect(signInAction).toHaveBeenCalledWith({
+      email: "marco@riftbound.gg",
+      password: "correcthorse",
+      next: "/decks",
+      keepSignedIn: false,
+    });
+
+    await click(byTestId("login-google")!);
+    expect(startGoogleAuthAction).toHaveBeenCalledWith({ next: "/decks", keepSignedIn: false });
   });
 
   it("shows a clear auth error and clears it on edit", async () => {
@@ -255,6 +277,7 @@ describe("LoginScreen", () => {
       email: "marco@riftbound.gg",
       password: "correcthorse",
       next: "/decks",
+      keepSignedIn: true,
     });
     expect(byTestId("login-notice")!.textContent).toContain(
       "Check your email to confirm your account",
@@ -344,7 +367,7 @@ describe("LoginScreen", () => {
     expect(google.getAttribute("aria-busy")).toBe("true");
     expect(google.textContent).toContain("Redirecting to Google…");
     expect(google.disabled).toBe(true);
-    expect(startGoogleAuthAction).toHaveBeenCalledWith({ next: "/decks" });
+    expect(startGoogleAuthAction).toHaveBeenCalledWith({ next: "/decks", keepSignedIn: true });
 
     await act(async () => {
       resolveStart({ ok: true, url: googleUrl });

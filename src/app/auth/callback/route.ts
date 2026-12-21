@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
+import { isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { classifyOAuthCallbackError, type OAuthCallbackErrorCode } from "@/lib/auth/errors";
 import { authRequestOrigin, oauthLoginErrorUrl } from "@/lib/auth/oauth";
 import { safeLoginNext } from "@/lib/auth/routes";
@@ -58,8 +59,9 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 
   let exchangeError: OAuthCallbackErrorCode | null = null;
+  const persistent = !isSessionOnlyHint(request.cookies.get(SESSION_ONLY_COOKIE)?.value);
   try {
-    const supabase = await createServerSupabase();
+    const supabase = await createServerSupabase({ persistent });
     const { data, error } = await supabase.auth.exchangeCodeForSession(
       code,
       flowIdRaw === null ? undefined : { flowId: flowIdRaw },

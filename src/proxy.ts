@@ -9,6 +9,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
+import { applyCookiePersistence, isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
 import {
   isPublicApiPath,
@@ -34,6 +35,7 @@ export async function proxy(request: NextRequest) {
   const hasSessionCookie = request.cookies
     .getAll()
     .some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"));
+  const persistent = !isSessionOnlyHint(request.cookies.get(SESSION_ONLY_COOKIE)?.value);
   const config = hasSessionCookie ? readSupabasePublicConfig() : null;
 
   let user: { id: string } | null = null;
@@ -55,7 +57,7 @@ export async function proxy(request: NextRequest) {
               name,
               value,
               options: {
-                ...options,
+                ...applyCookiePersistence(options, persistent),
                 httpOnly: true,
                 sameSite: "lax",
                 path: "/",
