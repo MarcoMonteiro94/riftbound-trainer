@@ -30,9 +30,9 @@ async function endTurnToOrianna(page: Page): Promise<void> {
       })
       .catch(() => {});
   for (let i = 0; i < 40; i++) {
-    const text = (await action.textContent().catch(() => "")) ?? "";
+    const text = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
     if (text === "End Turn") break;
-    if (await action.isEnabled().catch(() => false)) await clickIfEnabled();
+    if (await action.isEnabled({ timeout: 500 }).catch(() => false)) await clickIfEnabled();
     await page.waitForTimeout(150);
   }
   await expect(action).toHaveText("End Turn");
@@ -40,7 +40,10 @@ async function endTurnToOrianna(page: Page): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     const decision = page.getByTestId("decision");
-    const text = ((await decision.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ");
+    const text = ((await decision.textContent({ timeout: 500 }).catch(() => "")) ?? "").replace(
+      /\s+/g,
+      " ",
+    );
     const yes = decision.getByRole("button", { name: "Yes", exact: true });
     if (
       text.includes("Orianna - Lady of Clockwork") &&
@@ -48,8 +51,8 @@ async function endTurnToOrianna(page: Page): Promise<void> {
     ) {
       return;
     }
-    const label = (await action.textContent().catch(() => "")) ?? "";
-    if (label !== "End Turn" && (await action.isEnabled().catch(() => false))) {
+    const label = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
+    if (label !== "End Turn" && (await action.isEnabled({ timeout: 500 }).catch(() => false))) {
       await clickIfEnabled();
     }
     await page.waitForTimeout(100);
