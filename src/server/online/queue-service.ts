@@ -431,6 +431,14 @@ export class QueueService {
       session: null,
       sentDefs: {},
       rematch: idleRematch(),
+      ...(match.mode === "ranked"
+        ? {
+            ratings: {
+              ...(match.p1.rating === undefined ? {} : { p1: match.p1.rating }),
+              ...(match.p2.rating === undefined ? {} : { p2: match.p2.rating }),
+            },
+          }
+        : {}),
     };
     rt.roomsByCode.set(record.code, room);
 
@@ -454,6 +462,13 @@ export class QueueService {
       return;
     }
 
+    const matchedRatings =
+      match.mode === "ranked"
+        ? {
+            ...(match.p1.rating === undefined ? {} : { p1: match.p1.rating }),
+            ...(match.p2.rating === undefined ? {} : { p2: match.p2.rating }),
+          }
+        : undefined;
     if (p1Connection !== undefined) {
       rt.notifySeatConnected(room, "p1");
       rt.send(p1Connection, {
@@ -464,6 +479,7 @@ export class QueueService {
         roomCode: record.code,
         seat: "p1",
         token: tokenP1,
+        ...(matchedRatings === undefined ? {} : { ratings: matchedRatings }),
       });
     }
     if (p2Connection !== undefined) {
@@ -476,6 +492,7 @@ export class QueueService {
         roomCode: record.code,
         seat: "p2",
         token: tokenP2,
+        ...(matchedRatings === undefined ? {} : { ratings: matchedRatings }),
       });
     }
   }

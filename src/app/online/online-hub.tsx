@@ -52,6 +52,8 @@ import {
   onlineWsUrl,
   readOnlineAuthToken,
   readOnlineName,
+  takeRequeueRequest,
+  writeMatchOrigin,
   writeOnlineName,
   writeOnlineSession,
 } from "./online-session";
@@ -98,6 +100,9 @@ function parseSeed(raw: string | undefined): { readonly seed?: number; readonly 
 
 const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
 const CANCEL_NOTICE = "Search cancelled.";
+const OPPONENT_LEFT_NOTICE = "Your opponent left before the match started.";
+const OPPONENT_LEFT_REQUEUE_NOTICE =
+  "Your opponent left before the match started. Searching again…";
 const ROOM_CODE_ERROR = "Enter a room code (4–16 uppercase letters and digits).";
 const RANKED_AVAILABLE = true;
 const subscribeAuthToken = () => () => {};
@@ -142,9 +147,15 @@ export function OnlineHub({
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [queueError, setQueueError] = useState<QueueFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(
-    noticeParam === "room-closed" ? ROOM_CLOSED_NOTICE : null,
+    noticeParam === "room-closed"
+      ? ROOM_CLOSED_NOTICE
+      : noticeParam === "opponent-left"
+        ? OPPONENT_LEFT_NOTICE
+        : null,
   );
+  const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
+  const requeuedRef = useRef(false);
 
   const [name, setName] = useState("");
   const [joinName, setJoinName] = useState("");
@@ -212,10 +223,11 @@ export function OnlineHub({
   const clearFeedback = () => {
     setQueueError(null);
     setNotice(null);
+    setQueueNotice(null);
   };
 
   const startSearch = useCallback(
-    (kind: MatchMode, key: string) => {
+    (kind: MatchMode, key: string, keepQueueNotice = false) => {
       if (!online) {
         setQueueError({
           kind: "server",
@@ -230,6 +242,7 @@ export function OnlineHub({
       disposeClient();
       setQueueError(null);
       setNotice(null);
+      if (!keepQueueNotice) setQueueNotice(null);
       const startedAt = Date.now();
       startedAtRef.current = startedAt;
       setQueue({
@@ -255,6 +268,7 @@ export function OnlineHub({
       const fail = (failure: QueueFailure) => {
         disposeClient();
         setQueue(null);
+        setQueueNotice(null);
         setQueueError(failure);
         setPendingFocus("retry-match");
       };
@@ -289,11 +303,18 @@ export function OnlineHub({
               const { roomCode, seat, token } = message;
               disposeClient();
               writeOnlineSession(roomCode, token, seat);
+              writeMatchOrigin(roomCode, {
+                kind: "queue",
+                mode: kind,
+                ...(key === "" ? {} : { deckKey: key }),
+                ...(message.ratings === undefined ? {} : { ratings: message.ratings }),
+              });
               setQueue(null);
               router.push(`/online/room/${roomCode}`);
             } else if (message.state === "cancelled") {
               disposeClient();
               setQueue(null);
+              setQueueNotice(null);
               setNotice(CANCEL_NOTICE);
               setPendingFocus("quick-match");
             } else if (message.state === "waiting") {
@@ -324,8 +345,28 @@ export function OnlineHub({
     [decks, disposeClient, online, router, seatCosmetics, authToken],
   );
 
+  useEffect(() => {
+    if (noticeParam !== "opponent-left" || !online) return;
+    const timer = window.setTimeout(() => {
+      if (requeuedRef.current) return;
+      requeuedRef.current = true;
+      const request = takeRequeueRequest();
+      if (request === null) return;
+      const hasDeck =
+        request.deckKey !== undefined &&
+        decks.some((option) => deckOptionKey(option) === request.deckKey);
+      const nextDeck = hasDeck ? request.deckKey : defaultHubDeckKey(decks);
+      setMode(request.mode);
+      if (nextDeck !== undefined) setDeckKey(nextDeck);
+      startSearch(request.mode, nextDeck ?? "", true);
+      setQueueNotice(OPPONENT_LEFT_REQUEUE_NOTICE);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [decks, noticeParam, online, startSearch]);
+
   const cancelSearch = () => {
     const client = clientRef.current;
+    setQueueNotice(null);
     if (client === null) {
       setQueue(null);
       return;
@@ -362,6 +403,7 @@ export function OnlineHub({
     setMode(next);
     setQueueError(null);
     setNotice(null);
+    setQueueNotice(null);
   };
 
   const openPicker = () => {
@@ -690,7 +732,9 @@ export function OnlineHub({
                 {ctaLabel}
               </button>
               <p className={styles.hint}>You can cancel any time.</p>
-              {notice !== null && notice !== ROOM_CLOSED_NOTICE ? (
+              {notice !== null &&
+              notice !== ROOM_CLOSED_NOTICE &&
+              notice !== OPPONENT_LEFT_NOTICE ? (
                 <p className={styles.hint} role="status" data-testid="online-hub-notice">
                   {notice}
                 </p>
@@ -1025,9 +1069,14 @@ export function OnlineHub({
           {accountChip}
         </header>
         {offlineBanner}
-        {notice === ROOM_CLOSED_NOTICE ? (
+        {notice === ROOM_CLOSED_NOTICE || notice === OPPONENT_LEFT_NOTICE ? (
           <p className={styles.banner} role="status" data-testid="online-hub-notice">
             {notice}
+          </p>
+        ) : null}
+        {queueNotice !== null && queue !== null ? (
+          <p className={styles.banner} role="status" data-testid="online-hub-notice">
+            {queueNotice}
           </p>
         ) : null}
         {queueBar}

@@ -390,6 +390,16 @@ export async function runFlowMatch(
       (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
         wsUrl;
     }, options.wsUrl);
+    await context.addInitScript(() => {
+      const clickEnter = () => {
+        const enter = document.querySelector<HTMLButtonElement>(
+          '[data-testid="match-found-enter"]',
+        );
+        if (enter !== null && !enter.disabled) enter.click();
+      };
+      window.setInterval(clickEnter, 25);
+      clickEnter();
+    });
     let tracing = false;
     try {
       await context.tracing.start({ screenshots: true, snapshots: true, sources: false });

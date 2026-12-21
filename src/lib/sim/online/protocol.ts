@@ -183,6 +183,8 @@ export interface RoomView {
   readonly historyAvailable?: boolean;
   /** Cosméticos dos assentos (opcional em clientes antigos). */
   readonly cosmetics?: MatchCosmetics;
+  /** Own and opponent Matchmaking rating for a ranked room (never stored or public elsewhere). */
+  readonly ratings?: Partial<Record<Seat, number>>;
 }
 
 export interface SeatView {
@@ -323,6 +325,8 @@ export type ServerMessage =
       readonly roomCode?: string;
       readonly seat?: Seat;
       readonly token?: string;
+      /** Ranked Matchmaking ratings per seat on matched (before rehydration). */
+      readonly ratings?: Partial<Record<Seat, number>>;
     }
   | {
       readonly type: "pong";
@@ -558,6 +562,12 @@ export const roomViewSchema = z.strictObject({
   mode: matchModeSchema.default("casual"),
   historyAvailable: z.boolean().optional(),
   cosmetics: matchCosmeticsSchema.optional(),
+  ratings: z
+    .strictObject({
+      p1: z.number().int().min(0).max(1_000_000).optional(),
+      p2: z.number().int().min(0).max(1_000_000).optional(),
+    })
+    .optional(),
 });
 
 export const matchSnapshotSchema = z.strictObject({
@@ -755,6 +765,12 @@ export const serverQueueMessageSchema = z.strictObject({
   roomCode: roomCodeSchema.optional(),
   seat: seatSchema.optional(),
   token: tokenSchema.optional(),
+  ratings: z
+    .strictObject({
+      p1: z.number().int().min(0).max(1_000_000).optional(),
+      p2: z.number().int().min(0).max(1_000_000).optional(),
+    })
+    .optional(),
 });
 
 export { matchModeSchema, rankedProfileViewSchema, seasonSchema };

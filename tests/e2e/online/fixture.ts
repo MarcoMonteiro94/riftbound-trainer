@@ -32,13 +32,33 @@ export function nextTestAuthState(): string {
   return statePath;
 }
 
+/** Instala o clique automático no "Enter match" para specs que não testam o modal (#1164). */
+async function installAutoEnterMatch(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const button = () => {
+      const enter = document.querySelector<HTMLButtonElement>('[data-testid="match-found-enter"]');
+      if (enter !== null && !enter.disabled) enter.click();
+    };
+    window.setInterval(button, 25);
+    button();
+  });
+}
+
+export interface NewAuthedContextOptions extends BrowserContextOptions {
+  /** `false` keeps the Match found modal on screen for specs that test it (#1164). */
+  readonly autoEnterMatch?: boolean;
+}
+
 /** Novo contexto autenticado (sessão de teste do projeto `auth`), para specs com 2+ browsers. */
-export function newAuthedContext(
+export async function newAuthedContext(
   browser: Browser,
-  options: BrowserContextOptions = {},
+  options: NewAuthedContextOptions = {},
 ): Promise<BrowserContext> {
-  const storageState = options.storageState ?? nextTestAuthState();
-  return browser.newContext({ ...options, storageState });
+  const { autoEnterMatch = true, ...contextOptions } = options;
+  const storageState = contextOptions.storageState ?? nextTestAuthState();
+  const context = await browser.newContext({ ...contextOptions, storageState });
+  if (autoEnterMatch) await installAutoEnterMatch(context);
+  return context;
 }
 
 /** Segredo HMAC local do servidor E2E (nunca em produção). */
