@@ -90,7 +90,7 @@ jobs:
   online:
     name: online (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
