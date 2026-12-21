@@ -71,6 +71,6 @@ export async function GET(request: Request): Promise<Response> {
       cardNames: [...names],
       imageUrls: [...imageUrls],
     },
-    { headers: { "Cache-Control": "public, max-age=300" } },
+    { headers: { "Cache-Control": "private, no-store" } },
   );
 }
