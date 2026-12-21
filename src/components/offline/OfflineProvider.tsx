@@ -63,6 +63,30 @@ export function useOfflineUpdate(): OfflineContextValue {
 const NO_INTERCEPT =
   '[data-testid="match-table"], [data-testid="deck-editor"], [data-testid="online-lobby"], [data-testid="deck-import"], [data-no-offline-intercept]';
 
+/** Returns the internal URL to intercept for an offline click, or null when the click is left alone. */
+export function offlineInterceptTarget(event: MouseEvent): URL | null {
+  if (event.defaultPrevented || event.button !== 0) return null;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!(target instanceof HTMLAnchorElement)) return null;
+  if (target.target && target.target !== "_self") return null;
+  if (target.hasAttribute("download")) return null;
+  if (target.closest(NO_INTERCEPT) !== null) return null;
+  const url = new URL(target.href, window.location.href);
+  if (url.origin !== window.location.origin) return null;
+  if (
+    url.pathname === window.location.pathname &&
+    url.search === window.location.search &&
+    url.hash !== ""
+  ) {
+    return null;
+  }
+  if (url.pathname === window.location.pathname && url.hash === "" && url.search === "") {
+    return null;
+  }
+  return url;
+}
+
 function serviceWorkerEnabled(): boolean {
   if (process.env.NODE_ENV !== "production") return false;
   // E2E sets NEXT_PUBLIC_E2E=1 on the production build for dev hooks: keep the
@@ -183,23 +207,8 @@ export function OfflineProvider({
   useEffect(() => {
     if (online) return;
     const onClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0) return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (!(target instanceof HTMLAnchorElement)) return;
-      if (target.target && target.target !== "_self") return;
-      if (target.hasAttribute("download")) return;
-      if (target.closest(NO_INTERCEPT) !== null) return;
-      const url = new URL(target.href, window.location.href);
-      if (url.origin !== window.location.origin) return;
-      if (
-        url.pathname === window.location.pathname &&
-        url.search === window.location.search &&
-        url.hash !== ""
-      ) {
-        return;
-      }
-      if (url.pathname === window.location.pathname && url.hash === "" && url.search === "") return;
+      const url = offlineInterceptTarget(event);
+      if (url === null) return;
       event.preventDefault();
       const next = `${url.pathname}${url.search}`;
       window.history.pushState(null, "", next);

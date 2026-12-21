@@ -88,6 +88,13 @@ describe("Cosmetics screen (#1019)", () => {
     expect(document.querySelector('[data-account="premium"]')).not.toBeNull();
   });
 
+  it("picker links opt out of the offline intercept so React opens the picker (#1182)", () => {
+    render();
+    for (const id of ["change-playmat", "change-cardback"]) {
+      expect(buttonExact(id).hasAttribute("data-no-offline-intercept"), id).toBe(true);
+    }
+  });
+
   it("playmat picker uses a radiogroup and saves the selected mat to the account", async () => {
     saveMock.mockResolvedValue({
       ok: true,
