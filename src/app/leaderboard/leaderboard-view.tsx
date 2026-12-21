@@ -150,7 +150,11 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                   <span className={styles.youName}>{me.displayName}</span>
                 </div>
                 {meRank === null ? null : (
-                  <div className={styles.youRank} data-testid="your-rank-tier">
+                  <div
+                    className={styles.youRank}
+                    data-testid="your-rank-tier"
+                    data-tier={meRank.tier.id}
+                  >
                     <span className={styles.youRankEmblem} data-tier={meRank.tier.id}>
                       <RankEmblem tier={meRank.tier.id} size={34} />
                     </span>

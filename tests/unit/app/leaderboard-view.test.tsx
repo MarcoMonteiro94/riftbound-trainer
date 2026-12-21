@@ -153,7 +153,7 @@ describe("LeaderboardView (#1048)", () => {
     expect(query("your-rank-line")?.textContent).toBe("Your rank: #2");
     expect(query("your-rank")?.textContent).toContain("Player One");
     expect(query("your-rank")?.textContent).toContain("1380");
-    expect(query("your-rank-tier")).not.toBeNull();
+    expect(query("your-rank-tier")?.getAttribute("data-tier")).toBe("iron");
     expect(query("your-rank-name")?.textContent).toBe("Iron");
     expect(
       query("your-rank-progress")
