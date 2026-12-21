@@ -15,6 +15,7 @@ import {
   streakForAccount,
   summarizeAccountMatches,
   topDecksForAccount,
+  validateMatchCursor,
   type MatchCursor,
   type PeriodRange,
   type StatsDeckSource,
@@ -276,6 +277,7 @@ export async function listUserMatches(
     conditions.push(lte(matchHistory.finishedAt, new Date(input.range.endMs)));
   }
   if (input.cursor !== null) {
+    validateMatchCursor(input.cursor);
     const cursorDate = new Date(input.cursor.finishedAt);
     conditions.push(
       or(

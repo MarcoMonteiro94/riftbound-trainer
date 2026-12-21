@@ -524,6 +524,36 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       expect(response.headers()["cache-control"]).toBe("no-store");
     }
 
+    // Cursor timestamps: end of year 9999 is accepted; year 10000+ is 400, never 500.
+    const cursorFor = (t: number): string =>
+      Buffer.from(JSON.stringify({ v: 1, t, m: "10000000-0000-4000-8000-000000000001" })).toString(
+        "base64url",
+      );
+    const lastRepresentable = await api.get(
+      `/api/me/matches?cursor=${encodeURIComponent(cursorFor(253402300799999))}`,
+    );
+    expect(lastRepresentable.status()).toBe(200);
+    expect(lastRepresentable.headers()["cache-control"]).toBe("no-store");
+    expect(await lastRepresentable.json()).toMatchObject({
+      nextCursor: null,
+      items: [
+        { matchId: M_FALLBACK },
+        { matchId: M_TIE_2 },
+        { matchId: M_TIE_1 },
+        { matchId: M_RANKED },
+        { matchId: M_OLD },
+      ],
+    });
+    for (const t of [253402300800000, 8640000000000000]) {
+      const response = await api.get(`/api/me/matches?cursor=${encodeURIComponent(cursorFor(t))}`);
+      expect(response.status(), String(t)).toBe(400);
+      expect(response.headers()["cache-control"]).toBe("no-store");
+      expect(await response.json()).toEqual({
+        error: "invalid_request",
+        message: "Invalid cursor.",
+      });
+    }
+
     // Detail: ranked ratings before/after, casual without ratings, participant-only 404.
     const detailResponse = await api.get(`/api/me/matches/${M_RANKED}`);
     expect(detailResponse.status()).toBe(200);
