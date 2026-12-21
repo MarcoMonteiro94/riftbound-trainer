@@ -101,6 +101,24 @@ describe("postgresClientOptions", () => {
     expect(options).not.toHaveProperty("ssl");
   });
 
+  it("keeps max 1 and all hard timeouts on the serverless transaction pooler (#1109)", () => {
+    const options = postgresClientOptions(POOLER_URL, {
+      purpose: "app",
+      env: { VERCEL: "1" },
+    });
+    expect(options).toMatchObject({
+      prepare: false,
+      max: 1,
+      connect_timeout: DB_CONNECT_TIMEOUT_SECONDS,
+      query_timeout: DB_QUERY_TIMEOUT_SECONDS,
+      queue_timeout: DB_QUEUE_TIMEOUT_SECONDS,
+      cancel_timeout: DB_CANCEL_TIMEOUT_SECONDS,
+      max_lifetime: DB_MAX_LIFETIME_SECONDS,
+      connection: { statement_timeout: DB_STATEMENT_TIMEOUT_MS },
+    });
+    expect(options).not.toHaveProperty("ssl");
+  });
+
   it("adds require TLS automatically for Supabase hosts without sslmode", () => {
     const options = postgresClientOptions(
       "postgresql://postgres:secret@db.abcdefghijklmnop.supabase.co:5432/postgres",

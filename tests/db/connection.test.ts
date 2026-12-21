@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { sql as rawSql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { databaseUrlFor, postgresClientOptions } from "@/lib/db/connection";
+import { readSequential } from "@/lib/db/read";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -43,5 +44,14 @@ describe("database connection helper against a real Postgres", () => {
     expect(info.max).toBe(1);
     const rows = await db.execute(rawSql`select 1 as ok`);
     expect(Number(rows[0]!.ok)).toBe(1);
+  });
+
+  it("serializes reads on the serverless max:1 client without queue timeouts (#1109)", async () => {
+    const reads = Array.from(
+      { length: 6 },
+      (_, index) => () => db.execute(rawSql`select pg_sleep(0.45), ${index}::int as n`),
+    );
+    const results = await readSequential(reads);
+    expect(results.map((rows) => Number(rows[0]!.n))).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });

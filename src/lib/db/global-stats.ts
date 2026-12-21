@@ -25,6 +25,7 @@ import {
 } from "@/lib/stats/global";
 import { formatPeriodLabel } from "@/lib/stats/format";
 import { STATS_MIN_DISTRIBUTION_GAMES } from "@/lib/stats/sample";
+import { readSequential } from "./read";
 
 export type GlobalStatsDb = PostgresJsDatabase<Record<string, unknown>>;
 
@@ -141,7 +142,17 @@ export async function getGlobalStats(
   const periodWhere = whereClause(conditionsFor(query, false));
   const sides = sidesCte(filteredWhere);
 
-  const totalsPromise = db.execute(sql`
+  const [
+    totalsRows,
+    byModeRows,
+    legendRows,
+    championRows,
+    deckPairRows,
+    deckRows,
+    distributionRows,
+  ] = await readSequential([
+    () =>
+      db.execute(sql`
     with filtered as (
       select p1_account_id, p2_account_id
       from match_history m
@@ -157,9 +168,9 @@ export async function getGlobalStats(
           select p2_account_id as account_id from filtered where p2_account_id is not null
         ) participants
       ) as active_players
-  `);
-
-  const byModePromise = db.execute(sql`
+  `),
+    () =>
+      db.execute(sql`
     with filtered as (
       select "mode", p1_account_id, p2_account_id
       from match_history m
@@ -188,27 +199,27 @@ export async function getGlobalStats(
         where "mode" = 'ranked'
       ) as ranked_players
     from filtered
-  `);
-
-  const legendsPromise = db.execute(sql`
+  `),
+    () =>
+      db.execute(sql`
     ${sides}
     select legend, count(*)::int as games, coalesce(sum(won), 0)::int as wins
     from sides
     group by legend
     order by games desc, wins desc, legend collate "C" asc
     limit ${GLOBAL_STATS_TOP_LIMIT}
-  `);
-
-  const championsPromise = db.execute(sql`
+  `),
+    () =>
+      db.execute(sql`
     ${sides}
     select champion, count(*)::int as games, coalesce(sum(won), 0)::int as wins
     from sides
     group by champion
     order by games desc, wins desc, champion collate "C" asc
     limit ${GLOBAL_STATS_TOP_LIMIT}
-  `);
-
-  const deckPairsPromise = db.execute(sql`
+  `),
+    () =>
+      db.execute(sql`
     ${sides}
     select
       legend,
@@ -219,9 +230,9 @@ export async function getGlobalStats(
     group by legend, champion
     order by games desc, wins desc, legend collate "C" asc, champion collate "C" asc
     limit ${GLOBAL_STATS_TOP_LIMIT}
-  `);
-
-  const decksPromise = db.execute(sql`
+  `),
+    () =>
+      db.execute(sql`
     ${sides},
     grouped as (
       select
@@ -265,12 +276,11 @@ export async function getGlobalStats(
       champion collate "C" asc,
       coalesce(deck_id, '') collate "C" asc
     limit ${GLOBAL_STATS_TOP_LIMIT}
-  `);
-
-  const distributionPromise =
-    query.mode === "casual"
-      ? Promise.resolve(null)
-      : db.execute(sql`
+  `),
+    () =>
+      query.mode === "casual"
+        ? Promise.resolve(null)
+        : db.execute(sql`
           select
             case
               when rating < 1000 then 'under-1000'
@@ -286,24 +296,7 @@ export async function getGlobalStats(
           from ranked_profiles
           where season = ${query.rankedSeason} and games >= ${STATS_MIN_DISTRIBUTION_GAMES}
           group by 1
-        `);
-
-  const [
-    totalsRows,
-    byModeRows,
-    legendRows,
-    championRows,
-    deckPairRows,
-    deckRows,
-    distributionRows,
-  ] = await Promise.all([
-    totalsPromise,
-    byModePromise,
-    legendsPromise,
-    championsPromise,
-    deckPairsPromise,
-    decksPromise,
-    distributionPromise,
+        `),
   ]);
 
   const totalsRow = (totalsRows[0] ?? {}) as { matches?: unknown; active_players?: unknown };

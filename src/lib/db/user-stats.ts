@@ -33,6 +33,7 @@ import {
   type UserStatsResponse,
 } from "@/lib/me-stats";
 import { PROVISIONAL_GAMES } from "@/lib/sim/online/ranked";
+import { readSequential } from "./read";
 import { matchHistory, profiles, rankedMatches, rankedProfiles } from "./schema";
 
 export type UserStatsDb = PostgresJsDatabase<Record<string, unknown>>;
@@ -240,9 +241,9 @@ export async function getUserStats(
   db: UserStatsDb,
   input: GetUserStatsInput,
 ): Promise<UserStatsResponse> {
-  const [rows, ranked] = await Promise.all([
-    db.select(historyColumns).from(matchHistory).where(accountMembership(input.accountId)),
-    getRankedStanding(db, input.accountId, input.season),
+  const [rows, ranked] = await readSequential([
+    () => db.select(historyColumns).from(matchHistory).where(accountMembership(input.accountId)),
+    () => getRankedStanding(db, input.accountId, input.season),
   ]);
   const matches = rows.map(recordFromRow);
   return projectUserStats({

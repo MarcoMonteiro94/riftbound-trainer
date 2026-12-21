@@ -3,6 +3,7 @@ import {
   DB_READ_TIMEOUT_MS,
   DatabaseTimeoutError,
   isTransientDatabaseError,
+  readSequential,
   readWithDeadline,
   withTimeout,
 } from "@/lib/db/read";
@@ -105,5 +106,54 @@ describe("readWithDeadline", () => {
     await vi.advanceTimersByTimeAsync(300);
     await expectation;
     expect(calls).toBe(2);
+  });
+});
+
+describe("readSequential", () => {
+  it("runs reads one at a time in order and returns the tuple result", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const release: Array<() => void> = [];
+    const task =
+      <T>(value: T) =>
+      () =>
+        new Promise<T>((resolve) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          release.push(() => {
+            active -= 1;
+            resolve(value);
+          });
+        });
+
+    const pending = readSequential([task("first"), task(2), task(true)] as const);
+    expect(release).toHaveLength(1);
+    release[0]!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(release).toHaveLength(2);
+    release[1]!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(release).toHaveLength(3);
+    release[2]!();
+    await expect(pending).resolves.toEqual(["first", 2, true]);
+    expect(maxActive).toBe(1);
+  });
+
+  it("does not start later reads after one rejects", async () => {
+    const later = vi.fn<() => Promise<string>>().mockResolvedValue("late");
+    await expect(
+      readSequential([
+        () => Promise.resolve("ok"),
+        () => Promise.reject(new FakeDbError("CONNECTION_CLOSED")),
+        later,
+      ]),
+    ).rejects.toThrow("CONNECTION_CLOSED");
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it("resolves an empty list without touching any reader", async () => {
+    await expect(readSequential([])).resolves.toEqual([]);
   });
 });
