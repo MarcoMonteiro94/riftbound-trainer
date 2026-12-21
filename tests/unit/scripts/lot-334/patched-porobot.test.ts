@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_RULES,
-  getMight,
-  isPrintedUnitGear,
-  isUnitGear,
-  legalIntents,
-  matchesFilter,
-} from "@/lib/sim/engine";
+import { DEFAULT_RULES, getMight, isUnitGear, legalIntents, matchesFilter } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
@@ -59,8 +52,11 @@ describe("Patched Porobot: (I enter exhausted.) When you play me, if you control
 
   it("is a printed Unit-Gear: a Gear that is also a Unit, with Might and Standard Move", () => {
     const { game, unit } = playWithGear(0);
-    expect(game.defs[porobot.id]!.type).toBe("gear");
-    expect(isPrintedUnitGear(game.defs[porobot.id]!)).toBe(true);
+    const definition = game.defs[porobot.id]! as (typeof game.defs)[string] & {
+      readonly unitGear?: boolean;
+    };
+    expect(definition.type).toBe("gear");
+    expect(definition.unitGear).toBe(true);
     expect(isUnitGear(game.state, unit)).toBe(true);
     const ctx = {
       defs: game.defs,

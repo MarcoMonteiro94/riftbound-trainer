@@ -342,15 +342,19 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
   });
 
   it("applies the unitGear override as a Gear with printed Might and the unitGear flag", () => {
-    const forced = buildRiftHuntCatalog(bulk, search, {
-      ...CARD_OVERRIDES,
-      unitGear: { ...CARD_OVERRIDES.unitGear, "Backwoods Ascetic": true },
-    });
-    const card = forced.cards.find((entry) => entry.name === "Backwoods Ascetic");
-    expect(card).toBeDefined();
-    expect(card!.type).toBe("gear");
-    expect(card!.unitGear).toBe(true);
-    expect(card!.might).not.toBeNull();
+    const overrides = { ...CARD_OVERRIDES } as typeof CARD_OVERRIDES & {
+      unitGear?: Record<string, boolean>;
+    };
+    const current = overrides.unitGear ?? {};
+    overrides.unitGear = { ...current, "Backwoods Ascetic": true };
+    const forced = buildRiftHuntCatalog(bulk, search, overrides);
+    const card = forced.cards.find((entry) => entry.name === "Backwoods Ascetic") as
+      (typeof forced.cards)[number] | undefined;
+    const withFlag = card as (typeof card & { readonly unitGear?: boolean }) | undefined;
+    expect(withFlag).toBeDefined();
+    expect(withFlag!.type).toBe("gear");
+    expect(withFlag!.unitGear).toBe(true);
+    expect(withFlag!.might).not.toBeNull();
   });
 
   it("imports the RFTB bundle prints and keeps the legacy pr/rwb print ids", () => {

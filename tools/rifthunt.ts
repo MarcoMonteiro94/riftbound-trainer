@@ -267,7 +267,9 @@ export function buildRiftHuntCatalog(
   bulkCards: readonly RiftHuntBulkCard[],
   searchCards: readonly RiftHuntCard[],
   overrides: Pick<CardOverrides, "rulesText"> &
-    Partial<Pick<CardOverrides, "powerCost" | "unitGear">> = {},
+    Partial<Pick<CardOverrides, "powerCost">> & {
+      readonly unitGear?: Readonly<Record<string, boolean>>;
+    } = {},
 ): RiftHuntBuild {
   const searchByPrinting = new Map(searchCards.map((card) => [card.printing_id, card]));
   const joined: JoinedPrinting[] = [];

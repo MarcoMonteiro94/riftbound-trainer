@@ -127,17 +127,25 @@ describe("catalog.json (versioned snapshot)", () => {
     for (const name of Object.keys(CARD_OVERRIDES.rulesText ?? {})) {
       expect(findCatalogCard(name), name).toBeDefined();
     }
-    for (const name of Object.keys(CARD_OVERRIDES.unitGear ?? {})) {
+    const overrides = CARD_OVERRIDES as typeof CARD_OVERRIDES & {
+      readonly unitGear?: Readonly<Record<string, boolean>>;
+    };
+    for (const name of Object.keys(overrides.unitGear ?? {})) {
       expect(findCatalogCard(name), name).toBeDefined();
     }
   });
 
   it("stores Patched Porobot as a printed Unit-Gear: Gear type with printed Might and the unitGear flag", () => {
-    const porobot = findCatalogCard("Patched Porobot")!;
+    const porobot = findCatalogCard("Patched Porobot")! as NonNullable<
+      ReturnType<typeof findCatalogCard>
+    > & { readonly unitGear?: boolean };
+    const overrides = CARD_OVERRIDES as typeof CARD_OVERRIDES & {
+      readonly unitGear?: Readonly<Record<string, boolean>>;
+    };
     expect(porobot.type).toBe("gear");
     expect(porobot.unitGear).toBe(true);
     expect(porobot.might).toBe(2);
-    expect(CARD_OVERRIDES.unitGear?.["Patched Porobot"]).toBe(true);
+    expect(overrides.unitGear?.["Patched Porobot"]).toBe(true);
   });
 
   it("applies the rulesText override of The Zero Drive and its printed keywords", () => {
