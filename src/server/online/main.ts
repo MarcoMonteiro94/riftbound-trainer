@@ -52,6 +52,8 @@ async function main(): Promise<void> {
     ...(verifyAccessToken === undefined ? {} : { verifyAccessToken }),
     actionTimeoutMs: config.actionTimeoutMs,
     disconnectGraceMs: config.disconnectGraceMs,
+    finishedRoomTtlMs: config.finishedRoomTtlMs,
+    sweepIntervalMs: config.sweepIntervalMs,
   });
 
   logger.info("online_server_started", {

@@ -115,6 +115,7 @@ export async function handleLeave(rt: RoomRuntime, connection: RoomConnection): 
   }
   const detached = rt.detachClient(connection);
   if (detached !== null) {
+    await rt.syncFinishedRoomExpiry(detached);
     const cancelled = await cancelRematchVotesOnDeparture(rt, detached);
     rt.broadcastPresence(detached);
     rt.broadcastRoom(detached);

@@ -254,16 +254,39 @@ export class RoomRuntime {
   }
 
   /**
-   * Releases an idle room from memory: finished rooms already carry their short
-   * TTL (set on finish) and leave memory once no seat or spectator remains;
-   * playing rooms with no seats get the abandoned TTL and are dropped even if a
-   * spectator is attached (spectators never count as occupancy; token resume
-   * rehydrates from the store and restores the active TTL); lobby rooms only
-   * get the short TTL so the lobby seed survives a resume.
+   * Finished-room TTL policy (#1171): while both seats stay connected on the
+   * result screen the room keeps the active TTL so a rematch vote is accepted
+   * no matter how long they read the result; as soon as a seat leaves or
+   * disconnects it drops to the short finished TTL. With `extendShort` false
+   * (token resume of a single seat) an already-short TTL is not refreshed
+   * until both seats are back.
+   */
+  async syncFinishedRoomExpiry(
+    room: ActiveRoom,
+    options: { readonly extendShort?: boolean } = {},
+  ): Promise<void> {
+    if (room.status !== "finished") return;
+    const bothConnected = room.conns.p1 !== undefined && room.conns.p2 !== undefined;
+    if (bothConnected) {
+      await this.setRoomExpiry(room, this.roomTtlMs);
+      return;
+    }
+    if (options.extendShort === false) return;
+    await this.setRoomExpiry(room, this.finishedRoomTtlMs);
+  }
+
+  /**
+   * Releases an idle room from memory: finished rooms leave memory once no
+   * seat or spectator remains and get the short TTL then; playing rooms with no
+   * seats get the abandoned TTL and are dropped even if a spectator is
+   * attached (spectators never count as occupancy; token resume rehydrates
+   * from the store and restores the active TTL); lobby rooms only get the
+   * short TTL so the lobby seed survives a resume.
    */
   async releaseIdleRoom(room: ActiveRoom): Promise<boolean> {
     if (room.status === "finished") {
       if (!this.isRoomEmpty(room)) return false;
+      await this.setRoomExpiry(room, this.finishedRoomTtlMs);
       return this.releaseRoomIfEmpty(room);
     }
     // Spectators never count as occupancy: an idle playing room with no seat
@@ -385,6 +408,7 @@ export class RoomRuntime {
     this.broadcastPresence(room);
     this.broadcastRoom(room);
     this.notifySeatDisconnected(room, binding.seat);
+    await this.syncFinishedRoomExpiry(room);
     this.broadcastClocks(room);
     await this.abandonRoomIfEmpty(room);
   }

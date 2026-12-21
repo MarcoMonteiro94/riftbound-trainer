@@ -378,8 +378,10 @@ from pg_policies where schemaname = 'public' and tablename = 'match_history';
   `mode='ranked'`, decks sentinela) pode ser escrito depois; não é feito agora.
 - **Retenção:** `match_history` guarda uma linha enxuta por partida finalizada e
   pode ser retida indefinidamente; não contém `intents`, log ou `deck_lists`.
-  `online_rooms`/`online_matches` continuam efêmeros (TTL de sala finalizada ~30 s
-  e sweep a cada 10 s; cascade de `online_matches` não afeta `match_history`).
+  `online_rooms`/`online_matches` continuam efêmeros (TTL curto de sala finalizada
+  ~30 s depois que um assento desconecta/sai, ou TTL ativo enquanto os dois seguem
+  conectados no resultado, #1171; sweep a cada 10 s; cascade de `online_matches`
+  não afeta `match_history`).
 - **Privacidade:** a tabela guarda só UUIDs (pseudoidentificadores), motivo/duração/
   temporada e snapshot público do deck (origem, nome, legenda, campeão). Nunca
   nome/e-mail/token/listas de cartas/intents. O histórico pessoal será lido por

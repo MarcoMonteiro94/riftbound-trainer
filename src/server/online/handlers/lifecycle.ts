@@ -256,6 +256,7 @@ async function resumeSeat(
   }
   rt.bindClient(connection, room, seat);
   await rt.restoreIdleRoomExpiry(room);
+  await rt.syncFinishedRoomExpiry(room, { extendShort: false });
   rt.notifySeatConnected(room, seat);
 
   const snapshot = room.session === null ? undefined : rt.snapshotFor(room, seat);
