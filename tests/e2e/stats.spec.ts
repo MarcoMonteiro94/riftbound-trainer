@@ -192,10 +192,15 @@ test.afterAll(async () => {
 const statsUrl = `/stats?period=season&season=${SEASON}`;
 
 async function openStats(page: Page, url = statsUrl): Promise<void> {
-  // Signed-in SSR /stats must render directly (no 4s read deadline error, #1111).
+  // Signed-in /stats fetches the authenticated API on the client (#1133).
+  const apiResponse = page.waitForResponse(
+    (response) => response.url().includes("/api/stats/global") && response.status() === 200,
+  );
   const response = await page.goto(url);
   expect(response?.status()).toBe(200);
+  await apiResponse;
   await expect(page.getByTestId("stats")).toBeVisible();
+  await expect(page.getByTestId("stats-loading")).toHaveCount(0);
   await expect(page.getByTestId("stats-error")).toHaveCount(0);
 }
 
@@ -225,6 +230,50 @@ test("guests are redirected from /stats and get 401 from the API", async ({ brow
   } finally {
     await guest.close();
   }
+});
+
+test("signed-in /stats loads from the authenticated API with error, retry and loading states", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  let calls = 0;
+  let openGate: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    openGate = resolve;
+  });
+  await page.route("**/api/stats/global**", async (route) => {
+    calls += 1;
+    if (calls === 1) {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        headers: { "Cache-Control": "no-store" },
+        body: JSON.stringify({ error: "internal_error" }),
+      });
+      return;
+    }
+    await gate;
+    await route.continue();
+  });
+
+  const response = await page.goto(statsUrl);
+  expect(response?.status()).toBe(200);
+  const error = page.getByTestId("stats-error");
+  await expect(error).toBeVisible();
+  await expect(error).toHaveAttribute("role", "alert");
+  await expect(error).toContainText("Couldn't load global stats");
+  await expect(page.locator(".btn-primary")).toHaveCount(1);
+  await expect(page.getByTestId("stats")).not.toContainText("internal_error");
+
+  await page.getByTestId("stats-retry").click();
+  const loading = page.getByTestId("stats-loading");
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("status")).toContainText("Loading global stats");
+  openGate();
+  await expect(page.getByTestId("stats-card-matches")).toContainText("5");
+  await expect(page.getByTestId("stats-error")).toHaveCount(0);
+  expect(calls).toBeGreaterThanOrEqual(2);
 });
 
 test("signed-in global stats show aggregates, filters, empty/invalid states, privacy and API", async ({

@@ -1,6 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GlobalStatsPayload } from "@/lib/stats/global";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
@@ -8,16 +7,12 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
 }));
-const getSessionUser = vi.fn();
-vi.mock("@/lib/auth/server", () => ({ getSessionUser: () => getSessionUser() }));
-const getDb = vi.fn();
-vi.mock("@/lib/db", () => ({ getDb: () => getDb() }));
-const getGlobalStats = vi.fn();
-vi.mock("@/lib/db/global-stats", () => ({
-  getGlobalStats: (...args: unknown[]) => getGlobalStats(...args),
+const requirePageUser = vi.fn();
+vi.mock("@/lib/auth/guard", () => ({
+  requirePageUser: (nextPath: string) => requirePageUser(nextPath),
 }));
 
-const { default: StatsPage } = await import("@/app/stats/page");
+const { default: StatsPage, metadata } = await import("@/app/stats/page");
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 const USER = {
@@ -25,125 +20,66 @@ const USER = {
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
 };
-const DB = { marker: "db" };
-
-const PAYLOAD: GlobalStatsPayload = {
-  period: "all",
-  season: null,
-  mode: "all",
-  currentSeason: "2026-12",
-  periodLabel: "All time (UTC)",
-  totals: {
-    matches: 1,
-    activePlayers: 2,
-    games: 2,
-    wins: 1,
-    losses: 1,
-    winRate: null,
-    lowSample: true,
-    notice: "Not enough games yet",
-  },
-  byMode: {
-    casual: { matches: 1, activePlayers: 2 },
-    ranked: { matches: 0, activePlayers: 0 },
-  },
-  legends: [
-    {
-      legend: "Annie",
-      games: 1,
-      wins: 1,
-      losses: 0,
-      winRate: null,
-      lowSample: true,
-      notice: "Not enough games yet",
-    },
-  ],
-  champions: [],
-  deckPairs: [],
-  topDecks: [],
-  rankedDistribution: {
-    season: "2026-12",
-    totalPlayers: 0,
-    buckets: [{ key: "under-1000", label: "Under 1000", minRating: 0, maxRating: 999, count: 0 }],
-  },
-};
 
 const renderPage = async (searchParams: Record<string, string | string[] | undefined> = {}) =>
   renderToStaticMarkup(await StatsPage({ searchParams: Promise.resolve(searchParams) }));
 
 beforeEach(() => {
-  getSessionUser.mockReset();
-  getDb.mockReset();
-  getGlobalStats.mockReset();
-  getDb.mockReturnValue(DB);
+  requirePageUser.mockReset();
   vi.spyOn(Date, "now").mockReturnValue(NOW);
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe("/stats page (#1102)", () => {
-  it("redirects guests to the login screen with next=/stats", async () => {
-    getSessionUser.mockResolvedValue(null);
-    await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fstats");
-    expect(getDb).not.toHaveBeenCalled();
-    expect(getGlobalStats).not.toHaveBeenCalled();
+describe("/stats page (#1133)", () => {
+  it("redirects guests to login with next=/stats before reading filters", async () => {
+    requirePageUser.mockImplementation(async (nextPath: string) => {
+      throw new Error(`NEXT_REDIRECT:/login?next=${encodeURIComponent(nextPath)}`);
+    });
+    await expect(renderPage({ period: "year" })).rejects.toThrow(
+      "NEXT_REDIRECT:/login?next=%2Fstats",
+    );
+    expect(requirePageUser).toHaveBeenCalledWith("/stats");
   });
 
-  it("loads the default all-time all-mode aggregates and renders public stats only", async () => {
-    getSessionUser.mockResolvedValue(USER);
-    getGlobalStats.mockResolvedValue(PAYLOAD);
+  it("keeps metadata and renders the client loading shell without reading data on the server", async () => {
+    requirePageUser.mockResolvedValue(USER);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
     const html = await renderPage();
-    expect(getGlobalStats).toHaveBeenCalledWith(DB, {
-      period: "all",
-      season: null,
-      mode: "all",
-      startMs: null,
-      endMs: null,
-      currentSeason: "2026-12",
-      rankedSeason: "2026-12",
-    });
-    expect(html).toContain("Global stats");
-    expect(html).toContain('data-testid="stats"');
-    expect(html).toContain("All time (UTC)");
-    expect(html).toContain("Annie");
+    expect(requirePageUser).toHaveBeenCalledWith("/stats");
+    expect(metadata.title).toBe("Global stats · Riftbound Trainer");
+    expect(html).toContain('data-testid="stats-page"');
+    expect(html).toContain('data-testid="stats-loading"');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("Loading global stats");
+    expect(html).not.toContain("No matches yet");
     expect(html).not.toContain(USER.email);
     expect(html).not.toContain(USER.id);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("reads period, mode and season from the query string", async () => {
-    getSessionUser.mockResolvedValue(USER);
-    getGlobalStats.mockResolvedValue({
-      ...PAYLOAD,
+  it("accepts valid URL filters and ignores unknown params like accountId", async () => {
+    requirePageUser.mockResolvedValue(USER);
+    const html = await renderPage({
       period: "season",
-      season: "2026-11",
       mode: "ranked",
-      periodLabel: "November 2026 (UTC)",
-      totals: { ...PAYLOAD.totals, matches: 0, activePlayers: 0, games: 0, wins: 0, losses: 0 },
-    });
-    const html = await renderPage({ period: "season", season: "2026-11", mode: "ranked" });
-    expect(getGlobalStats).toHaveBeenCalledWith(DB, {
-      period: "season",
       season: "2026-11",
-      mode: "ranked",
-      startMs: Date.UTC(2026, 10, 1, 0, 0, 0),
-      endMs: Date.UTC(2026, 11, 1, 0, 0, 0) - 1,
-      currentSeason: "2026-12",
-      rankedSeason: "2026-11",
+      accountId: "22222222-2222-4222-8222-222222222222",
     });
-    expect(html).toContain("November 2026 (UTC)");
-    expect(html).toContain("No matches yet");
+    expect(html).toContain('data-testid="stats-loading"');
+    expect(html).not.toContain('data-testid="stats-invalid-filters"');
+    expect(html).not.toContain("22222222-2222-4222-8222-222222222222");
   });
 
   it("uses the default filters when a repeated query param arrives as an array", async () => {
-    getSessionUser.mockResolvedValue(USER);
-    getGlobalStats.mockResolvedValue(PAYLOAD);
-    await renderPage({ period: ["7d", "bad"] });
-    expect(getGlobalStats).toHaveBeenCalledWith(
-      DB,
-      expect.objectContaining({ period: "all", mode: "all" }),
-    );
+    requirePageUser.mockResolvedValue(USER);
+    const html = await renderPage({ period: ["7d", "bad"], mode: ["ranked", "all"] });
+    expect(html).toContain('data-testid="stats-loading"');
+    expect(html).not.toContain('data-testid="stats-invalid-filters"');
   });
 
   it.each([
@@ -151,29 +87,16 @@ describe("/stats page (#1102)", () => {
     [{ season: "2026-13" }, "YYYY-MM"],
     [{ mode: "bogus" }, "Mode must be one of"],
   ])(
-    "shows an accessible invalid-filter state without querying for %j",
+    "shows an accessible invalid-filter state without rendering the loader for %j",
     async (params, expected) => {
-      getSessionUser.mockResolvedValue(USER);
+      requirePageUser.mockResolvedValue(USER);
       const html = await renderPage(params);
       expect(html).toContain('data-testid="stats-invalid-filters"');
       expect(html).toContain('role="alert"');
       expect(html).toContain(expected);
       expect(html).toContain('data-testid="stats-invalid-reset"');
       expect(html).toContain('href="/stats"');
-      expect(getGlobalStats).not.toHaveBeenCalled();
-      expect(getDb).not.toHaveBeenCalled();
+      expect(html).not.toContain('data-testid="stats-loading"');
     },
   );
-
-  it("logs a sanitized event and lets the error boundary handle repository failures", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    getSessionUser.mockResolvedValue(USER);
-    getGlobalStats.mockRejectedValue(new Error("connection refused password=hunter2"));
-    await expect(renderPage()).rejects.toThrow("connection refused");
-    const logged = errorSpy.mock.calls.flat().map(String).join(" ");
-    expect(logged).toContain("global_stats_query_failed");
-    expect(logged).not.toContain("hunter2");
-    expect(logged).not.toContain(USER.email);
-    expect(logged).not.toContain(USER.id);
-  });
 });
