@@ -7,6 +7,7 @@ import {
   type MatchController,
   type MatchControllerOptions,
 } from "@/lib/sim/client";
+import type { ResumeHistory } from "@/lib/sim/client/match-controller";
 import { DECK_DEFS, duelConfig } from "@/lib/sim/client/fixtures/decks";
 import { SCRIPTED_DEFS, scriptedDuelConfig } from "@/lib/sim/client/fixtures/scripted-decks";
 
@@ -125,6 +126,8 @@ function reachTrigger(controller: MatchController): void {
   throw new Error("no trigger reached");
 }
 
+type ResumedWithAuto = ResumeHistory & { readonly auto?: readonly number[] };
+
 describe("exportHistory / resume keeps automatic passes (#1139)", () => {
   const AUTO_OPTIONS: MatchControllerOptions = {
     config: scriptedDuelConfig(11),
@@ -137,7 +140,7 @@ describe("exportHistory / resume keeps automatic passes (#1139)", () => {
     const first = createMatchController(AUTO_OPTIONS);
     reachTrigger(first);
     expect(first.getLog().at(-1)!.intent).toMatchObject({ type: "passPriority", seat: "p1" });
-    const saved = first.exportHistory();
+    const saved = first.exportHistory() as unknown as ResumedWithAuto;
     expect(saved.auto).toEqual([saved.intents.length - 1]);
 
     const second = createMatchController({ ...AUTO_OPTIONS, resume: saved });
@@ -152,7 +155,7 @@ describe("exportHistory / resume keeps automatic passes (#1139)", () => {
     expect(second.canRedo()).toBe(true);
 
     // The auto pass of the undone future also survives a save after the undo.
-    const undone = first.exportHistory();
+    const undone = first.exportHistory() as unknown as ResumedWithAuto;
     expect(undone.applied).toBeLessThan(undone.intents.length);
     expect(undone.auto).toEqual([undone.intents.length - 1]);
     const third = createMatchController({ ...AUTO_OPTIONS, resume: undone });
@@ -168,12 +171,15 @@ describe("exportHistory / resume keeps automatic passes (#1139)", () => {
   it("accepts an older save without the auto marker and rejects bad indices", () => {
     const first = createMatchController(AUTO_OPTIONS);
     reachTrigger(first);
-    const saved = first.exportHistory();
+    const saved = first.exportHistory() as unknown as ResumedWithAuto;
     const legacy = { intents: saved.intents, applied: saved.applied };
     const resumed = createMatchController({ ...AUTO_OPTIONS, resume: legacy });
     expect(hashState(resumed.getState())).toBe(hashState(first.getState()));
     expect(() =>
-      createMatchController({ ...AUTO_OPTIONS, resume: { ...saved, auto: [99] } }),
+      createMatchController({
+        ...AUTO_OPTIONS,
+        resume: { ...saved, auto: [99] } as unknown as ResumeHistory,
+      }),
     ).toThrow();
   });
 });

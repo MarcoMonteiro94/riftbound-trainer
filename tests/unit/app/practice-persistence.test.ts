@@ -32,6 +32,9 @@ function advance(controller: MatchController, times: number): void {
   }
 }
 
+const savedAuto = (): readonly number[] | undefined =>
+  (readActiveMatch() as unknown as { readonly auto?: readonly number[] } | null)?.auto;
+
 /** Saved deck dos fixtures scripted: p1 joga uma unidade com gatilho obrigatório próprio. */
 const SCRIPTED_DECK: SavedPracticeDeck = {
   id: "scripted-auto",
@@ -193,7 +196,7 @@ describe("practice persistence (#600)", () => {
     const stop = persistMatch(first, { setup: AUTO_SETUP, savedDecks: [SCRIPTED_DECK] });
     reachTrigger(first);
     expect(first.getLog().at(-1)!.intent).toMatchObject({ type: "passPriority", seat: "p1" });
-    expect(readActiveMatch()?.auto).toEqual([readActiveMatch()!.intents.length - 1]);
+    expect(savedAuto()).toEqual([readActiveMatch()!.intents.length - 1]);
     stop();
 
     const reloaded = createPersistedController(AUTO_SETUP, [SCRIPTED_DECK]);
