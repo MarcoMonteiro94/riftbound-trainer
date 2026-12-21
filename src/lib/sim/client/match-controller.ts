@@ -74,6 +74,12 @@ export interface ResumeHistory {
   readonly intents: readonly IntentInput[];
   /** How many of `intents` are applied (the rest is the undone future). */
   readonly applied: number;
+  /**
+   * Indices into `intents` of automatic trigger passes (#641, #1139): they ride the
+   * undo step of the intent before them instead of opening their own. Absent in
+   * older saves, which then keep every viewer intent as a step.
+   */
+  readonly auto?: readonly number[];
 }
 
 /** The slice of an intent a log entry needs to group/label lines (online entries carry no more). */
@@ -187,8 +193,12 @@ export interface MatchController {
   canRedo(): boolean;
   /** The timeline steps after the baseline, with the applied position. */
   getHistory(): MatchHistory;
-  /** Every intent after the baseline (undone future included) and how many are applied: what to save. */
-  exportHistory(): { readonly intents: readonly Intent[]; readonly applied: number };
+  /** Every intent after the baseline (undone future included), how many are applied, and the auto passes: what to save. */
+  exportHistory(): {
+    readonly intents: readonly Intent[];
+    readonly applied: number;
+    readonly auto?: readonly number[];
+  };
   /**
    * Move to the state after `step` (0-based in `getHistory().steps`): backward
    * replays the kept prefix, forward applies the undone future. A new dispatch
@@ -257,9 +267,16 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let appliedCount = 0;
   let state = baseline.state;
   if (options.resume) {
-    const { intents, applied } = options.resume;
+    const { intents, applied, auto = [] } = options.resume;
     if (!Number.isInteger(applied) || applied < 0 || applied > intents.length) {
       throw new Error(`resume: applied ${applied} is outside the ${intents.length} saved intents`);
+    }
+    const autoIndices = new Set<number>();
+    for (const index of auto) {
+      if (!Number.isInteger(index) || index < 0 || index >= intents.length) {
+        throw new Error(`resume: auto ${index} is outside the ${intents.length} saved intents`);
+      }
+      autoIndices.add(index);
     }
     const records: HistoryRecord[] = [];
     let cursor = baseline.state;
@@ -270,6 +287,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       records.push({
         entry: logEntry(cursor, result),
         turnBefore: cursor.turn.number,
+        ...(autoIndices.has(index) ? { auto: true } : {}),
       });
       cursor = result.state;
     });
@@ -551,6 +569,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     exportHistory: () => ({
       intents: history.map((record) => record.entry.intent as Intent),
       applied: appliedCount,
+      auto: history.flatMap((record, index) => (record.auto === true ? [index] : [])),
     }),
     goToStep(step) {
       if (conceded()) return false;

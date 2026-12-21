@@ -51,6 +51,7 @@ export function createPersistedController(
       const controller = createPracticeController(setup, savedDecks, {
         intents: saved.intents as unknown as ResumeHistory["intents"],
         applied: saved.applied,
+        ...(saved.auto === undefined ? {} : { auto: saved.auto }),
       });
       if (hashState(controller.getState()) === saved.hash) return controller;
     } catch {
@@ -86,7 +87,7 @@ export function persistMatch(
 
   let lastSignature = "";
   const sync = () => {
-    const { intents, applied } = controller.exportHistory();
+    const { intents, applied, auto = [] } = controller.exportHistory();
     // Notifications also come from "bot thinking": only a changed log is worth a write.
     const signature = `${intents.length}:${applied}`;
     if (signature === lastSignature) return;
@@ -139,6 +140,7 @@ export function persistMatch(
       turn: state.turn.number,
       intents: intents as unknown as ActiveMatch["intents"],
       applied,
+      ...(auto.length > 0 ? { auto: [...auto] } : {}),
       hash: hashState(state),
     };
     writeActiveMatch(active, store);
