@@ -241,8 +241,8 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
   it("uses the verified account display name when the client omits the seat name", async () => {
     const verify = vi.fn(async (token: string) =>
       token === "good-token"
-        ? { id: "acct-name", email: null, displayName: "Marco" }
-        : { id: "acct-other", email: null, displayName: "Rival" },
+        ? { id: "acct-name", email: null, displayName: "Marco", beta: true }
+        : { id: "acct-other", email: null, displayName: "Rival", beta: true },
     );
     const manager = managerWith(verify);
     const host = new TestConnection("host");
@@ -301,8 +301,8 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
   it("carries the verified account display name into matched queue seats", async () => {
     const verify = vi.fn(async (value: string) =>
       value === "tok-marco"
-        ? { id: "acct-marco", email: null, displayName: "Marco" }
-        : { id: "acct-rival", email: null, displayName: "Rival" },
+        ? { id: "acct-marco", email: null, displayName: "Marco", beta: true }
+        : { id: "acct-rival", email: null, displayName: "Rival", beta: true },
     );
     const manager = managerWith(verify);
     const alice = new TestConnection("alice");
