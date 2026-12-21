@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
 import type { LeaderboardPayload } from "@/lib/leaderboard";
 import { fetchLeaderboard, isAbortError, type LeaderboardFilters } from "./leaderboard-data";
 import { LeaderboardBodySkeleton } from "./leaderboard-skeleton";
@@ -11,6 +12,7 @@ import styles from "./leaderboard.module.css";
 type LoadState =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
+  | { readonly kind: "unauthorized" }
   | { readonly kind: "ready"; readonly data: LeaderboardPayload };
 
 export interface LeaderboardScreenProps {
@@ -55,6 +57,10 @@ function LeaderboardScreenInner({ filters }: LeaderboardScreenProps) {
       })
       .catch((error: unknown) => {
         if (!active || isAbortError(error)) return;
+        if (isUnauthorizedError(error)) {
+          setState({ kind: "unauthorized" });
+          return;
+        }
         setState({ kind: "error" });
       });
     return () => {
@@ -62,6 +68,11 @@ function LeaderboardScreenInner({ filters }: LeaderboardScreenProps) {
       controller.abort();
     };
   }, [attempt, limit, season]);
+
+  useEffect(() => {
+    if (state.kind !== "unauthorized") return;
+    redirectToLogin();
+  }, [state.kind]);
 
   const retry = useCallback(() => {
     setState({ kind: "loading" });
@@ -73,6 +84,34 @@ function LeaderboardScreenInner({ filters }: LeaderboardScreenProps) {
       <div className={styles.pageInner} data-testid="leaderboard" data-state="loading">
         <StaticHeader />
         <LeaderboardBodySkeleton />
+      </div>
+    );
+  }
+
+  if (state.kind === "unauthorized") {
+    return (
+      <div className={styles.pageInner} data-testid="leaderboard" data-state="unauthorized">
+        <StaticHeader />
+        <section
+          className={styles.errorState}
+          role="alert"
+          aria-labelledby="leaderboard-session-expired-title"
+          data-testid="leaderboard-session-expired"
+        >
+          <h2 id="leaderboard-session-expired-title" className={styles.errorTitle}>
+            Your session has expired
+          </h2>
+          <p className={styles.muted}>Sign in again to see the ranked leaderboard.</p>
+          <div className={styles.errorActions}>
+            <a
+              href={loginPathForPage()}
+              className="btn btn-primary"
+              data-testid="leaderboard-sign-in"
+            >
+              Sign in
+            </a>
+          </div>
+        </section>
       </div>
     );
   }

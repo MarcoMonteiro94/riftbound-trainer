@@ -3,6 +3,7 @@
 import { ArrowLeft, Swords, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
 import {
   YouApiError,
   deckSourceLabel,
@@ -23,6 +24,7 @@ type DetailState =
   | { readonly kind: "loading" }
   | { readonly kind: "not-found" }
   | { readonly kind: "error" }
+  | { readonly kind: "unauthorized" }
   | { readonly kind: "ready"; readonly detail: UserMatchDetail };
 
 export interface YouMatchDetailProps {
@@ -52,6 +54,10 @@ function YouMatchDetailInner({ matchId }: YouMatchDetailProps) {
       })
       .catch((error: unknown) => {
         if (!active || isAbortError(error)) return;
+        if (isUnauthorizedError(error)) {
+          setState({ kind: "unauthorized" });
+          return;
+        }
         if (error instanceof YouApiError && error.status === 404) {
           setState({ kind: "not-found" });
           return;
@@ -63,6 +69,11 @@ function YouMatchDetailInner({ matchId }: YouMatchDetailProps) {
       controller.abort();
     };
   }, [attempt, matchId]);
+
+  useEffect(() => {
+    if (state.kind !== "unauthorized") return;
+    redirectToLogin();
+  }, [state.kind]);
 
   const retry = useCallback(() => {
     setState({ kind: "loading" });
@@ -97,6 +108,22 @@ function YouMatchDetailInner({ matchId }: YouMatchDetailProps) {
           <Link href="/you" className="btn btn-secondary" data-testid="you-match-not-found-back">
             Back to your stats
           </Link>
+        </section>
+      ) : null}
+
+      {state.kind === "unauthorized" ? (
+        <section className={styles.errorState} role="alert" data-testid="you-match-session-expired">
+          <h2 className={styles.errorTitle}>Your session has expired</h2>
+          <p className={styles.muted}>Sign in again to see this match.</p>
+          <div className={styles.errorActions}>
+            <a
+              href={loginPathForPage()}
+              className="btn btn-primary"
+              data-testid="you-match-sign-in"
+            >
+              Sign in
+            </a>
+          </div>
         </section>
       ) : null}
 
