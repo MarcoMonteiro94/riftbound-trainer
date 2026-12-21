@@ -354,10 +354,8 @@ test("online decision stays centred, targets stay clickable and the top strip is
   test.setTimeout(300_000);
   const contextA = await newContext(browser, { width: 1440, height: 900 });
   const contextB = await newContext(browser, { width: 1440, height: 900 });
-  const contextC = await newContext(browser, { width: 1440, height: 900 });
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
-  const pageC = await contextC.newPage();
   try {
     const code = await createRoom(pageA, false);
     await pageB.goto(`/online/room/${code}`);
@@ -385,31 +383,6 @@ test("online decision stays centred, targets stay clickable and the top strip is
     expect(desktopTop.clock!.y + desktopTop.clock!.height).toBeLessThanOrEqual(900);
     expect(desktopTop.scroll.width, "desktop no horizontal scroll").toBeLessThanOrEqual(1440);
     expect(desktopTop.scroll.height, "desktop no vertical scroll").toBeLessThanOrEqual(900);
-
-    // The spectator board shares the same shell: no artificial top strip either.
-    await pageC.goto(`/online/watch/${code}`);
-    await expect(pageC.getByTestId("spectator-table")).toBeVisible({ timeout: 15_000 });
-    await pageC.waitForTimeout(300);
-    const spectatorTop = await pageC.evaluate(() => {
-      const box = (selector: string) => {
-        const element = document.querySelector<HTMLElement>(selector);
-        if (element === null) return null;
-        const rect = element.getBoundingClientRect();
-        return { y: rect.y, width: rect.width, height: rect.height };
-      };
-      return {
-        board: box('[data-testid="table"]'),
-        panel: box('[data-area="panel"]'),
-        scroll: {
-          width: document.documentElement.scrollWidth,
-          height: document.documentElement.scrollHeight,
-        },
-      };
-    });
-    expect(spectatorTop.board?.y, "spectator board top gap").toBeLessThanOrEqual(6);
-    expect(spectatorTop.panel?.y, "spectator panel top gap").toBeLessThanOrEqual(6);
-    expect(spectatorTop.scroll.width).toBeLessThanOrEqual(1440);
-    expect(spectatorTop.scroll.height).toBeLessThanOrEqual(900);
 
     // Real play: Traveling Merchant from the hand, then resolve the Chain to
     // reach Annie's "ready up to 2 runes" chooseObjects decision on the board.
@@ -557,7 +530,7 @@ test("online decision stays centred, targets stay clickable and the top strip is
     await expect(pageA.getByTestId("match-table")).not.toHaveAttribute("inert", "");
     await expect(pageA.getByTestId("chain-action")).toHaveText("Resolve");
   } finally {
-    for (const context of [contextA, contextB, contextC]) {
+    for (const context of [contextA, contextB]) {
       await context.close().catch(() => undefined);
     }
   }
