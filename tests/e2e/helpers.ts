@@ -147,16 +147,31 @@ export async function passSetup(page: Page): Promise<void> {
 }
 
 /**
- * #717: on a desktop the board is laid out unscaled and transparent until
- * use-board-canvas sets its scale after hydration (#642, #701). `toBeVisible`
- * passes on that transparent first frame, so a measurement taken right after it
- * reads the unscaled layout (a 1280x720 battlefield 373px wide instead of 451px).
- * Waits for the scale wherever the canvas applies (the query in board-canvas.ts);
- * the phone layout has no canvas and shows from the first frame.
+ * #717/#1213: the board's geometry settles after hydration. On a desktop
+ * use-board-canvas sets the scale (#642, #701); on a phone PlayTable's effect
+ * measures the hand dock and sets --hand-dock-height, which the field reserves
+ * (#1073). `toBeVisible` passes on the server HTML before both, so a measurement
+ * right after it reads the unscaled desktop layout (a 1280x720 battlefield 373px
+ * wide instead of 451px, bands over each other) or the 81px phone fallback
+ * instead of the measured 71px dock (a 360x740 battlefield 10px shorter).
+ * Waits for the fonts and for the measurements that match the current layout.
  */
 export async function waitForBoard(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   const canvas = await page.evaluate(
     () => window.matchMedia("(min-width: 900px) and (min-height: 501px)").matches,
   );
   if (canvas) await expect(page.locator("[data-canvas]")).toHaveAttribute("data-canvas", "true");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const root = document.querySelector<HTMLElement>('[data-testid="match-table"]');
+        if (root === null) return true;
+        const hand = root.querySelector<HTMLElement>('[data-area="hand"]');
+        if (hand === null) return true;
+        const measured = `${Math.round(hand.getBoundingClientRect().height)}px`;
+        return root.style.getPropertyValue("--hand-dock-height") === measured;
+      }),
+    )
+    .toBe(true);
 }

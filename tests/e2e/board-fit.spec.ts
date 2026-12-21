@@ -293,6 +293,7 @@ test("mobile portrait: the hand sits above the rail, the battlefield art is a la
     await page.setViewportSize(viewport);
     await page.goto("/practice?scenario=incinerate");
     await expect(page.locator(TABLE)).toBeVisible();
+    await waitForBoard(page);
     const fieldUnit = page
       .locator('[data-area="battlefield"] [class*="bfUnits"] [role="img"]')
       .first();
@@ -437,6 +438,7 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
+  await waitForBoard(page);
   const hand = (await page.locator('[data-area="hand"]').boundingBox())!;
   expect(hand.x).toBeGreaterThanOrEqual(0);
   expect(hand.x + hand.width).toBeLessThanOrEqual(845);
