@@ -877,6 +877,7 @@ function ResultCard({
       aria-labelledby="result-title"
       data-testid="game-result"
       data-outcome={won ? "win" : "loss"}
+      data-online={online ? "true" : undefined}
       onKeyDown={(event) => {
         if (event.key === "Escape" && onMinimize) {
           event.stopPropagation();

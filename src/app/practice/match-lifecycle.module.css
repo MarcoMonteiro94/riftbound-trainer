@@ -511,6 +511,37 @@
   }
 }
 
+/* Online result without Ranked (#1172): the notice, Rematch and the secondary
+   row make the single column taller than the 844x390 card. In short landscape
+   the actions sit beside the score so every button fits inside the card. */
+@media (max-height: 500px) {
+  .result[data-online]:not(:has([data-testid="ranked-result"])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head actions"
+      "reason actions"
+      "body actions";
+    column-gap: var(--space-4);
+    align-content: start;
+    width: min(704px, 100%);
+  }
+  .result[data-online]:not(:has([data-testid="ranked-result"])) .resultHead {
+    grid-area: head;
+  }
+  .result[data-online]:not(:has([data-testid="ranked-result"])) .resultReason {
+    grid-area: reason;
+  }
+  .result[data-online]:not(:has([data-testid="ranked-result"])) .resultBody {
+    grid-area: body;
+  }
+  .result[data-online]:not(:has([data-testid="ranked-result"])) .resultActions {
+    grid-area: actions;
+    align-self: start;
+    margin-top: 0;
+  }
+}
+
 /* The folded result: a chip at the top of the board. */
 .resultChip {
   display: inline-flex;
