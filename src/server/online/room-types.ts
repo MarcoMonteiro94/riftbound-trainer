@@ -49,7 +49,7 @@ export interface RoomManagerOptions {
   readonly roomTtlMs?: number;
   /** Short TTL after a match finishes (default 30 s). */
   readonly finishedRoomTtlMs?: number;
-  /** Short TTL after a room is abandoned by `leave` (default 30 s). */
+  /** Short TTL after a playing room is abandoned by `leave` or disconnect (default 30 s). */
   readonly abandonedRoomTtlMs?: number;
   /** Saved-deck lookup; absent when no database is configured. */
   readonly getSavedDeck?: GetSavedDeck;

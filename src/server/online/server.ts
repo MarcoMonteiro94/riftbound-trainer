@@ -100,6 +100,8 @@ export interface OnlineServerOptions {
   readonly disconnectGraceMs?: number;
   /** Short TTL for a finished room with seats disconnected (default 30 s). */
   readonly finishedRoomTtlMs?: number;
+  /** Short TTL after a playing room is abandoned by `leave` or disconnect (default 30 s). */
+  readonly abandonedRoomTtlMs?: number;
   /** Periodic expired-room sweep in ms (default 10 s; 0 disables the timer). */
   readonly sweepIntervalMs?: number;
 }
@@ -283,6 +285,9 @@ export async function startOnlineServer(
       ...(options.finishedRoomTtlMs === undefined
         ? {}
         : { finishedRoomTtlMs: options.finishedRoomTtlMs }),
+      ...(options.abandonedRoomTtlMs === undefined
+        ? {}
+        : { abandonedRoomTtlMs: options.abandonedRoomTtlMs }),
       ...(options.sweepIntervalMs === undefined
         ? {}
         : { sweepIntervalMs: options.sweepIntervalMs }),

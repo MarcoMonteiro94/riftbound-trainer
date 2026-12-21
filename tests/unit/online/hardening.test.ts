@@ -58,6 +58,7 @@ describe("loadOnlineConfig", () => {
     expect(config.actionRateLimit).toEqual({ maxActions: 60, windowMs: 10_000 });
     expect(config.shutdownTimeoutMs).toBe(10_000);
     expect(config.finishedRoomTtlMs).toBe(30_000);
+    expect(config.abandonedRoomTtlMs).toBe(30_000);
     expect(config.sweepIntervalMs).toBe(10_000);
   });
 
@@ -82,6 +83,7 @@ describe("loadOnlineConfig", () => {
       ONLINE_HTTP_REQUEST_TIMEOUT_MS: "9000",
       ONLINE_SHUTDOWN_TIMEOUT_MS: "4000",
       ONLINE_FINISHED_ROOM_TTL_MS: "1500",
+      ONLINE_ABANDONED_ROOM_TTL_MS: "1200",
       ONLINE_SWEEP_INTERVAL_MS: "250",
     });
     expect(config).toMatchObject({
@@ -102,6 +104,7 @@ describe("loadOnlineConfig", () => {
       httpRequestTimeoutMs: 9000,
       shutdownTimeoutMs: 4000,
       finishedRoomTtlMs: 1500,
+      abandonedRoomTtlMs: 1200,
       sweepIntervalMs: 250,
     });
   });
@@ -118,6 +121,7 @@ describe("loadOnlineConfig", () => {
       ONLINE_ACTION_RATE_LIMIT_WINDOW_MS: "-5",
       ONLINE_TRUST_PROXY: "nope",
       ONLINE_FINISHED_ROOM_TTL_MS: "abc",
+      ONLINE_ABANDONED_ROOM_TTL_MS: "nope",
       ONLINE_SWEEP_INTERVAL_MS: "-10",
     });
     expect(config.port).toBe(DEFAULT_ONLINE_CONFIG.port);
@@ -128,6 +132,7 @@ describe("loadOnlineConfig", () => {
     expect(config.actionRateLimit).toEqual(DEFAULT_ONLINE_CONFIG.actionRateLimit);
     expect(config.trustProxy).toBe(false);
     expect(config.finishedRoomTtlMs).toBe(DEFAULT_ONLINE_CONFIG.finishedRoomTtlMs);
+    expect(config.abandonedRoomTtlMs).toBe(DEFAULT_ONLINE_CONFIG.abandonedRoomTtlMs);
     expect(config.sweepIntervalMs).toBe(DEFAULT_ONLINE_CONFIG.sweepIntervalMs);
   });
 

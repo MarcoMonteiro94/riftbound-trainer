@@ -36,7 +36,11 @@ export const DEFAULT_ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 /** Short TTL after a match finishes: enough to vote rematch or resume by token. */
 export const DEFAULT_FINISHED_ROOM_TTL_MS = 30_000;
 
-/** Short TTL for a room abandoned by `leave` (token resume still works inside it). */
+/**
+ * Short TTL for a playing room abandoned by `leave` or WS drop (token resume
+ * still works inside it). Lobby rooms keep the active TTL until an explicit
+ * host `leave` closes them (#1175).
+ */
 export const DEFAULT_ABANDONED_ROOM_TTL_MS = 30_000;
 
 /** How often the manager sweeps expired rooms (short TTLs need a tighter loop). */
