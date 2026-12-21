@@ -418,7 +418,10 @@ campos no topo (`time`, `level`, `event`, ...), texto sensível redigido. Evento
 
 Nunca logue token, nome de assento, e-mail, `accountId` ou nome do deck; `error` é
 um resumo de uma linha redigido (sem stack). A extensão captura erros e nunca
-derruba o broadcast do resultado; a idempotência (`ON CONFLICT (match_id) DO NOTHING`)
+derruba o broadcast do resultado; antes de transmitir o estado/room final, o
+servidor aguarda a ingestão (`onMatchFinished` antes do broadcast) e expõe
+`historyAvailable` no `RoomView` (`false` quando a linha não foi gravada, o que
+omite o link "View in history"); a idempotência (`ON CONFLICT (match_id) DO NOTHING`)
 permite retry sem duplicar. Para conferir após um deploy, filtre apenas linhas
 com `event` iniciando em `stats_ingest_` e valide `matchId` + `reason`/`mode`.
 

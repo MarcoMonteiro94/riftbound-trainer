@@ -476,6 +476,7 @@ export class RoomRuntime {
       ...(room.seed !== undefined ? { seed: room.seed } : {}),
       seats,
       matchId: room.record.currentMatchId,
+      ...(room.historyAvailable === undefined ? {} : { historyAvailable: room.historyAvailable }),
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
       spectatorCount: 0,
       canSpectate: false,
@@ -620,6 +621,7 @@ export class RoomRuntime {
     let session: MatchSession | null = null;
     let status: ActiveRoom["status"] = record.currentMatchId === null ? "lobby" : "playing";
     let seed: number | undefined;
+    let historyAvailable: boolean | undefined;
     const resolvedDecks: Partial<Record<Seat, ResolvedDeck>> = {};
     if (record.currentMatchId !== null) {
       const match = await this.store.getMatch(record.currentMatchId);
@@ -630,6 +632,14 @@ export class RoomRuntime {
       session = MatchSession.fromPersisted(match, defs);
       seed = match.config.seed;
       status = match.status === "finished" ? "finished" : "playing";
+      if (status === "finished") {
+        historyAvailable = false;
+        try {
+          historyAvailable = (await this.store.getMatchHistory(match.id)) !== null;
+        } catch (error) {
+          this.onError(error);
+        }
+      }
       const catalog = getCardCatalog();
       for (const seat of SEATS) {
         const list = match.deckLists[seat];
@@ -658,6 +668,7 @@ export class RoomRuntime {
       session,
       sentDefs: {},
       rematch: idleRematch(),
+      ...(historyAvailable === undefined ? {} : { historyAvailable }),
     };
     this.roomsByCode.set(record.code, room);
     return room;

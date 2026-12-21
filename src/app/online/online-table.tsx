@@ -72,7 +72,9 @@ function OnlineMatch({
   const slotContext = { room, seat, connection };
   const pendingIntent = onlineConnection.pendingIntentId !== null;
   const historyHref =
-    room.practice || room.matchId === null ? undefined : matchDetailPath(room.matchId);
+    room.practice || room.matchId === null || room.historyAvailable === false
+      ? undefined
+      : matchDetailPath(room.matchId);
   return (
     <PlayerNamesProvider plates={plates}>
       <OnlineResponseProvider

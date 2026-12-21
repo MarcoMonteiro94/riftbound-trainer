@@ -49,6 +49,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
     async onMatchFinished(room, session) {
       const matchId = session.matchId;
       const skip = (reason: string): void => {
+        if (room.historyAvailable !== true) room.historyAvailable = false;
         rt.logger.info("stats_ingest_skipped", { matchId, reason });
       };
 
@@ -125,6 +126,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
       for (let attempt = 1; attempt <= INGEST_ATTEMPTS; attempt += 1) {
         try {
           await rt.store.recordMatchHistory(input);
+          room.historyAvailable = true;
           rt.logger.info("stats_ingest_recorded", {
             matchId,
             mode: input.mode,
@@ -136,6 +138,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
           if (attempt < INGEST_ATTEMPTS) await delay(INGEST_RETRY_DELAY_MS);
         }
       }
+      if (room.historyAvailable !== true) room.historyAvailable = false;
       rt.logger.error("stats_ingest_failed", {
         matchId,
         reason: "store_error",

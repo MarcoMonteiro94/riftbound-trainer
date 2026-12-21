@@ -258,6 +258,43 @@ class FlakyHistoryStore extends MemoryOnlineStore {
   }
 }
 
+class GatedHistoryStore extends MemoryOnlineStore {
+  committed = false;
+  private releaseHistory!: () => void;
+  private readonly entered: Promise<void>;
+  private readonly released: Promise<void>;
+
+  constructor(options: { readonly now?: () => number } = {}) {
+    super(options);
+    let markEntered!: () => void;
+    this.entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    this.released = new Promise<void>((resolve) => {
+      this.releaseHistory = resolve;
+    });
+    this.markEntered = markEntered;
+  }
+
+  private readonly markEntered: () => void;
+
+  async waitUntilEntered(): Promise<void> {
+    await this.entered;
+  }
+
+  release(): void {
+    this.releaseHistory();
+  }
+
+  override async recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord> {
+    this.markEntered();
+    await this.released;
+    const record = await super.recordMatchHistory(input);
+    this.committed = true;
+    return record;
+  }
+}
+
 describe("stats ingestion extension (#1046)", () => {
   it("records one row for a finished private casual room with two signed-in accounts", async () => {
     const f = furniture();
@@ -427,6 +464,38 @@ describe("stats ingestion extension (#1046)", () => {
     expect(f.logs.filter((entry) => entry.event === "stats_ingest_failed")).toEqual([]);
   });
 
+  it("commits match_history before broadcasting the finished state and room", async () => {
+    const gated = new GatedHistoryStore({ now: () => 1_000 });
+    const f = furniture({ store: gated });
+    const room = await createPrivate(f.manager, { p1Token: "tok-a", p2Token: "tok-b" });
+    await readyBoth(f.manager, room.p1, room.p2);
+    const matchId = latestSnapshot(room.p1).matchId;
+
+    const finish = concede(f.manager, room.p1, "p1");
+    await gated.waitUntilEntered();
+
+    const finishedStateEarly = room.p1.messages.some(
+      (message) => message.type === "state" && message.view.status.kind === "finished",
+    );
+    const finishedRoomEarly = room.p1.messages.some(
+      (message) => message.type === "room" && message.room.status === "finished",
+    );
+    expect(finishedStateEarly).toBe(false);
+    expect(finishedRoomEarly).toBe(false);
+    expect(gated.committed).toBe(false);
+    expect(await gated.getMatchHistory(matchId)).toBeNull();
+
+    gated.release();
+    await finish;
+
+    const roomMessage = room.p1.messages.filter((message) => message.type === "room").at(-1);
+    expect(roomMessage?.type === "room" ? roomMessage.room.status : null).toBe("finished");
+    expect(roomMessage?.type === "room" ? roomMessage.room.historyAvailable : null).toBe(true);
+    const state = room.p1.messages.filter((message) => message.type === "state").at(-1);
+    expect(state?.type === "state" ? state.view.status.kind : null).toBe("finished");
+    expect(await gated.getMatchHistory(matchId)).not.toBeNull();
+  });
+
   it("is idempotent on double finish and retries a short store failure once", async () => {
     const flaky = new FlakyHistoryStore({ now: () => 1_000 });
     flaky.remainingFailures = 1;
@@ -437,11 +506,14 @@ describe("stats ingestion extension (#1046)", () => {
     expect(flaky.attempts).toBe(2);
     expect(await flaky.listMatchHistory()).toHaveLength(1);
     expect(f.logs.filter((entry) => entry.event === "stats_ingest_failed")).toEqual([]);
+    const finishedRoom = room.p1.messages.filter((message) => message.type === "room").at(-1);
+    expect(finishedRoom?.type === "room" ? finishedRoom.room.historyAvailable : null).toBe(true);
 
     const activeRoom = f.manager.runtime.roomsByCode.get(room.code)!;
     await f.manager.runtime.notifyMatchFinished(activeRoom, activeRoom.session!);
     await f.manager.runtime.notifyMatchFinished(activeRoom, activeRoom.session!);
     expect(await flaky.listMatchHistory()).toHaveLength(1);
+    expect(activeRoom.historyAvailable).toBe(true);
   });
 
   it("logs a structured failure without PII and still delivers the finished state", async () => {
@@ -464,6 +536,74 @@ describe("stats ingestion extension (#1046)", () => {
     expect(serialized).not.toContain(ACCOUNTS.b);
     const state = room.p1.messages.filter((message) => message.type === "state").at(-1);
     expect(state?.type === "state" ? state.view.status.kind : null).toBe("finished");
+    const roomMessage = room.p1.messages.filter((message) => message.type === "room").at(-1);
+    expect(roomMessage?.type === "room" ? roomMessage.room.historyAvailable : null).toBe(false);
+  });
+
+  it("rehydrates a finished room with history availability derived from match_history", async () => {
+    const present = furniture();
+    const presentRoom = await createPrivate(present.manager, {
+      p1Token: "tok-a",
+      p2Token: "tok-b",
+    });
+    await readyBoth(present.manager, presentRoom.p1, presentRoom.p2);
+    await concede(present.manager, presentRoom.p1, "p1");
+    const presentMatchId = latestSnapshot(presentRoom.p1).matchId;
+    const reloaded = new RoomManager({
+      store: present.store,
+      now: () => 1_000,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      schedule: () => ({ cancel() {} }),
+      actionTimeoutMs: 600_000,
+      disconnectGraceMs: 600_000,
+      verifyAccessToken: verify,
+    });
+    const resumed = new TestConnection("resume-present");
+    await reloaded.handleMessage(
+      resumed,
+      hello("resume", {
+        roomCode: presentRoom.code,
+        token: presentRoom.token1,
+        authToken: "tok-a",
+      }),
+    );
+    const welcome = resumed.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type === "welcome" ? welcome.room.historyAvailable : null).toBe(true);
+    expect(await present.store.getMatchHistory(presentMatchId)).not.toBeNull();
+
+    const missing = new FlakyHistoryStore({ now: () => 1_000 });
+    missing.failAlways = true;
+    const failed = furniture({ store: missing });
+    const failedRoom = await createPrivate(failed.manager, {
+      p1Token: "tok-a",
+      p2Token: "tok-b",
+    });
+    await readyBoth(failed.manager, failedRoom.p1, failedRoom.p2);
+    await concede(failed.manager, failedRoom.p1, "p1");
+    const reloadedFailed = new RoomManager({
+      store: missing,
+      now: () => 1_000,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      schedule: () => ({ cancel() {} }),
+      actionTimeoutMs: 600_000,
+      disconnectGraceMs: 600_000,
+      verifyAccessToken: verify,
+    });
+    const resumedFailed = new TestConnection("resume-missing");
+    await reloadedFailed.handleMessage(
+      resumedFailed,
+      hello("resume", {
+        roomCode: failedRoom.code,
+        token: failedRoom.token1,
+        authToken: "tok-a",
+      }),
+    );
+    const failedWelcome = resumedFailed.messages.find((message) => message.type === "welcome");
+    expect(failedWelcome?.type === "welcome" ? failedWelcome.room.historyAvailable : null).toBe(
+      false,
+    );
   });
 
   it("records another row on rematch chained by rematchOf", async () => {

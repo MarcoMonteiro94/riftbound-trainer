@@ -456,6 +456,33 @@ describe("MatchLifecycle online", () => {
     );
     expect(container.querySelector('[data-testid="online-view-history"]')).toBeNull();
   });
+
+  it("omits the View in history link when the server marks match history unavailable", () => {
+    const session = scenarioSession("opening");
+    session.apply("p2", {
+      intentId: "concede-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "concede", seat: "p2" },
+    });
+    const controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: session.snapshotFor("p1"),
+    });
+    act(() =>
+      root.render(
+        <OnlineTable
+          controller={controller}
+          seat="p1"
+          room={{ ...ROOM, status: "finished", historyAvailable: false }}
+          connection="connected"
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-view-history"]')).toBeNull();
+  });
 });
 
 describe("PlayTable online queued intents", () => {
