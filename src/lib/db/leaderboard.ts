@@ -15,6 +15,7 @@ import {
   type LeaderboardRow,
 } from "@/lib/leaderboard";
 import { SEASON_PATTERN } from "@/lib/sim/online/ranked";
+import { readSequential } from "./read";
 import { profiles, rankedMatches, rankedProfiles } from "./schema";
 
 export type LeaderboardDb = PostgresJsDatabase<Record<string, unknown>>;
@@ -102,9 +103,9 @@ export async function listLeaderboardSeasons(
   selectedSeason: string,
   currentSeason: string,
 ): Promise<string[]> {
-  const [profileSeasons, matchSeasons] = await Promise.all([
-    db.selectDistinct({ season: rankedProfiles.season }).from(rankedProfiles),
-    db.selectDistinct({ season: rankedMatches.season }).from(rankedMatches),
+  const [profileSeasons, matchSeasons] = await readSequential([
+    () => db.selectDistinct({ season: rankedProfiles.season }).from(rankedProfiles),
+    () => db.selectDistinct({ season: rankedMatches.season }).from(rankedMatches),
   ]);
   const seasons = new Set<string>([currentSeason, selectedSeason]);
   for (const row of [...profileSeasons, ...matchSeasons]) {
@@ -122,12 +123,13 @@ export async function getRankedLeaderboard(
   input: LeaderboardQueryInput,
 ): Promise<LeaderboardPayload> {
   const viewerAccountId = input.viewerAccountId ?? null;
-  const [rows, seasons, viewerRow] = await Promise.all([
-    listTopRows(db, input.season, input.limit),
-    listLeaderboardSeasons(db, input.season, input.currentSeason),
-    viewerAccountId === null
-      ? Promise.resolve(null)
-      : getViewerRow(db, input.season, viewerAccountId),
+  const [rows, seasons, viewerRow] = await readSequential([
+    () => listTopRows(db, input.season, input.limit),
+    () => listLeaderboardSeasons(db, input.season, input.currentSeason),
+    () =>
+      viewerAccountId === null
+        ? Promise.resolve(null)
+        : getViewerRow(db, input.season, viewerAccountId),
   ]);
   const entries: LeaderboardEntry[] = rows.map((row, index) => toLeaderboardEntry(row, index + 1));
   let me: LeaderboardEntry | null = null;

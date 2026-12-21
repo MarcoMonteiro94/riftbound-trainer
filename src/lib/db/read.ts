@@ -62,6 +62,23 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Runs database reads one after another so only one query is in flight on the
+ * client at a time. The app serverless client uses `max: 1` (#1066): starting
+ * several queries with `Promise.all` makes every query's `query_timeout` timer
+ * tick while it waits in the pool queue; one timeout cancels the query and can
+ * destroy the single connection, failing every queued read (#1109). Emitting
+ * each read only after the previous one settles gives it the full timeout
+ * budget instead. Callers still wrap the whole sequence in `readWithDeadline`.
+ */
+export async function readSequential<const T extends readonly (() => Promise<unknown>)[]>(
+  tasks: T,
+): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
+  const results: unknown[] = [];
+  for (const task of tasks) results.push(await task());
+  return results as { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> };
+}
+
 export function withTimeout<T>(task: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let settled = false;
