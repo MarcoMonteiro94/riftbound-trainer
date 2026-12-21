@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PlayDeckView } from "@/app/play/play-decks";
 import { readDeckSnapshot, saveDeckSnapshot } from "@/lib/offline/store";
-import { useIsOnline } from "./OfflineProvider";
+import { isOfflineNow, useIsOnline } from "./OfflineProvider";
 
 export function DeckSnapshotSync({ decks }: { readonly decks: readonly PlayDeckView[] }) {
   const router = useRouter();
@@ -22,6 +22,9 @@ export function DeckSnapshotSync({ decks }: { readonly decks: readonly PlayDeckV
   }, [online, router]);
 
   useEffect(() => {
+    // Cached HTML offline can carry an older deck list: never overwrite the snapshot with it.
+    // Depending only on `decks` makes reconnect wait for the refreshed server props.
+    if (isOfflineNow()) return;
     void saveDeckSnapshot(decks).catch(() => {});
   }, [decks]);
 

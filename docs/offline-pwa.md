@@ -59,7 +59,9 @@ privado. `src/lib/offline/store.ts` valida tudo com Zod na leitura:
 
 - `decks/savedDecks.v1`: snapshot da lista de decks (`PlayDeckView`) gravado por
   `DeckSnapshotSync` em `/play` e `/decks`; offline o hub usa o snapshot para completar o que
-  faltar no HTML cacheado;
+  faltar no HTML cacheado. `DeckSnapshotSync` só grava quando o navegador está online (inclusive
+  não grava ao hidratar HTML cacheado offline nem ao reconectar antes do `router.refresh()`), para
+  que a lista antiga do shell cacheado nunca apague um deck salvo do snapshot (#1122);
 - `preferences`: tema, música (quando ligada), `boardTextScale`, nível do bot, skip animation,
   auto-resolve, deck equipado e rascunhos locais (`riftbound.localDecks`). Cada writer de
   preferência continua usando `localStorage` (fonte síncrona) e espelha no IndexedDB via
