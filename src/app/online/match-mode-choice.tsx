@@ -20,6 +20,8 @@ export interface MatchModeChoiceProps {
   readonly account: OnlineAccount;
   readonly rankedLocked?: boolean;
   readonly disabled?: boolean;
+  /** Contas beta (#1209): usuários novos só veem Casual; Ranked fica oculto. */
+  readonly showRanked?: boolean;
   readonly onChange: (mode: MatchMode) => void;
 }
 
@@ -28,12 +30,17 @@ export function MatchModeChoice({
   account,
   rankedLocked = false,
   disabled = false,
+  showRanked = true,
   onChange,
 }: MatchModeChoiceProps) {
   const rankedSub =
     account.rating !== undefined ? `Play for rating · ${account.rating}` : "Play for rating";
   return (
-    <div className={styles.modes} role="radiogroup" aria-label="Match mode">
+    <div
+      className={showRanked ? styles.modes : `${styles.modes} ${styles.modesSingle}`}
+      role="radiogroup"
+      aria-label="Match mode"
+    >
       <button
         type="button"
         role="radio"
@@ -55,28 +62,35 @@ export function MatchModeChoice({
           <Check className={styles.modeCheckIcon} aria-hidden="true" size={15} strokeWidth={2.4} />
         ) : null}
       </button>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={mode === "ranked"}
-        className={styles.modeTile}
-        data-testid="mode-ranked"
-        disabled={disabled}
-        aria-describedby={rankedLocked ? "ranked-note" : undefined}
-        onClick={() => onChange("ranked")}
-      >
-        <span className={styles.modeIcon} aria-hidden="true">
-          <Trophy size={18} strokeWidth={1.8} />
-        </span>
-        <span className={styles.modeCopy}>
-          <span className={styles.modeTitle}>Ranked</span>
-          <span className={styles.modeSub}>{rankedSub}</span>
-          <span className={styles.modeNote}>Matched near your rating</span>
-        </span>
-        {mode === "ranked" ? (
-          <Check className={styles.modeCheckIcon} aria-hidden="true" size={15} strokeWidth={2.4} />
-        ) : null}
-      </button>
+      {showRanked ? (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === "ranked"}
+          className={styles.modeTile}
+          data-testid="mode-ranked"
+          disabled={disabled}
+          aria-describedby={rankedLocked ? "ranked-note" : undefined}
+          onClick={() => onChange("ranked")}
+        >
+          <span className={styles.modeIcon} aria-hidden="true">
+            <Trophy size={18} strokeWidth={1.8} />
+          </span>
+          <span className={styles.modeCopy}>
+            <span className={styles.modeTitle}>Ranked</span>
+            <span className={styles.modeSub}>{rankedSub}</span>
+            <span className={styles.modeNote}>Matched near your rating</span>
+          </span>
+          {mode === "ranked" ? (
+            <Check
+              className={styles.modeCheckIcon}
+              aria-hidden="true"
+              size={15}
+              strokeWidth={2.4}
+            />
+          ) : null}
+        </button>
+      ) : null}
     </div>
   );
 }

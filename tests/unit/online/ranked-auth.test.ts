@@ -33,7 +33,9 @@ class TestConnection implements RoomConnection {
 const V = PROTOCOL_VERSION;
 
 function managerWith(
-  verifyAccessToken?: (token: string) => Promise<{ id: string; email: string | null } | null>,
+  verifyAccessToken?: (
+    token: string,
+  ) => Promise<{ id: string; email: string | null; beta: boolean } | null>,
 ) {
   return new RoomManager({
     now: () => 1_000,
@@ -56,7 +58,7 @@ describe("online identity verifier (#1008)", () => {
     const verify = createTestTokenVerifier(secret);
     const accountId = "550e8400-e29b-41d4-a716-446655440000";
     const token = signTestAccountToken(secret, accountId);
-    expect(await verify(token)).toEqual({ id: accountId, email: null });
+    expect(await verify(token)).toEqual({ id: accountId, email: null, beta: true });
 
     const wrongSecret = createTestTokenVerifier("other-secret");
     expect(await wrongSecret(token)).toBeNull();
@@ -70,6 +72,42 @@ describe("online identity verifier (#1008)", () => {
     ).toBeNull();
     expect(() => signTestAccountToken("", accountId)).toThrow();
     expect(() => signTestAccountToken(secret, "bad id")).toThrow();
+  });
+
+  it("computes beta access from created_at and the allowlist env (#1209)", async () => {
+    const verifyFor = (body: Record<string, unknown>, env: Record<string, string | undefined>) =>
+      createSupabaseTokenVerifier(
+        { url: "https://proj.supabase.co", anonKey: "anon-key" },
+        (async () =>
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })) as unknown as typeof fetch,
+        env,
+      );
+    const env = {
+      BETA_ACCESS_CUTOFF: "2026-12-01T00:00:00.000Z",
+      BETA_ALLOWLIST_EMAILS: "allowed@riftbound.gg",
+    };
+    const old = verifyFor(
+      { id: "acct-old", email: "old@riftbound.gg", created_at: "2026-06-01T00:00:00Z" },
+      env,
+    );
+    expect(await old("token")).toEqual({ id: "acct-old", email: "old@riftbound.gg", beta: true });
+    const fresh = verifyFor(
+      { id: "acct-new", email: "new@riftbound.gg", created_at: "2026-12-15T00:00:00Z" },
+      env,
+    );
+    expect(await fresh("token")).toEqual({
+      id: "acct-new",
+      email: "new@riftbound.gg",
+      beta: false,
+    });
+    const allowed = verifyFor(
+      { id: "acct-allowed", email: "allowed@riftbound.gg", created_at: "2026-12-15T00:00:00Z" },
+      env,
+    );
+    expect(await allowed("token")).toMatchObject({ id: "acct-allowed", beta: true });
   });
 
   it("verifies Supabase access tokens through GoTrue without leaking the token", async () => {
@@ -97,6 +135,7 @@ describe("online identity verifier (#1008)", () => {
       id: "550e8400-e29b-41d4-a716-446655440000",
       email: "a@b.co",
       displayName: "Marco",
+      beta: false,
     });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
 
@@ -135,13 +174,14 @@ describe("online identity verifier (#1008)", () => {
       (async () =>
         new Response(JSON.stringify({ id: "acct-1" }), { status: 200 })) as unknown as typeof fetch,
     );
-    expect(await supabaseVerify?.("token")).toEqual({ id: "acct-1", email: null });
+    expect(await supabaseVerify?.("token")).toEqual({ id: "acct-1", email: null, beta: false });
 
     const testOnly = createOnlineAccessTokenVerifier({ ONLINE_TEST_AUTH_SECRET: secret });
     expect(testOnly).toBeDefined();
     expect(await testOnly?.(signTestAccountToken(secret, "acct-test"))).toEqual({
       id: "acct-test",
       email: null,
+      beta: true,
     });
     expect(createOnlineAccessTokenVerifier({})).toBeUndefined();
   });
@@ -164,7 +204,7 @@ describe("online identity verifier (#1008)", () => {
 describe("RoomManager account identity and ranked gate (#1008)", () => {
   it("verifies the account token server-side, persists it on the seat and rejects invalid tokens", async () => {
     const verify = vi.fn(async (token: string) =>
-      token === "good-token" ? { id: "acct-1", email: "a@b.c" } : null,
+      token === "good-token" ? { id: "acct-1", email: "a@b.c", beta: true } : null,
     );
     const manager = managerWith(verify);
     const host = new TestConnection("host");
@@ -282,7 +322,7 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
 
   it("rejects ranked without an account or with an invalid token and never queues them", async () => {
     const verify = vi.fn(async (token: string) =>
-      token === "good-token" ? { id: "acct-ranked", email: null } : null,
+      token === "good-token" ? { id: "acct-ranked", email: null, beta: true } : null,
     );
     const manager = managerWith(verify);
     const guest = new TestConnection("guest");
@@ -309,11 +349,56 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
     ).toBeDefined();
   });
 
+  it("rejects ranked from a verified non-beta account and keeps casual without a rating (#1209)", async () => {
+    const verify = vi.fn(async (value: string) => {
+      if (value === "new-token") {
+        return { id: "acct-new", email: "new@riftbound.gg", beta: false };
+      }
+      if (value === "beta-token") {
+        return { id: "acct-beta", email: "old@riftbound.gg", beta: true };
+      }
+      return null;
+    });
+    const manager = managerWith(verify);
+    const fresh = new TestConnection("fresh");
+    await manager.handleMessage(
+      fresh,
+      queue({ mode: "ranked", name: "New", authToken: "new-token" }),
+    );
+    expect(fresh.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+      message: "Ranked isn't available yet.",
+    });
+    expect(
+      manager.runtime.extensions.find((extension) => extension.name === "queue"),
+    ).toBeDefined();
+
+    await manager.handleMessage(
+      fresh,
+      queue({ mode: "casual", name: "New", authToken: "new-token" }),
+    );
+    const waiting = fresh.messages.find(
+      (message) => message.type === "queue" && message.state === "waiting",
+    );
+    expect(waiting).toMatchObject({ type: "queue", state: "waiting", mode: "casual" });
+    expect(waiting).not.toHaveProperty("rating");
+
+    const beta = new TestConnection("beta");
+    await manager.handleMessage(
+      beta,
+      queue({ mode: "ranked", name: "Old", authToken: "beta-token" }),
+    );
+    expect(beta.messages.find((message) => message.type === "queue")?.rating).toMatchObject({
+      rating: 1500,
+    });
+  });
+
   it("queues a verified ranked player with mode/position/own rating and no identity leak", async () => {
     const accountId = "550e8400-e29b-41d4-a716-446655440000";
     const token = "secret-ranked-token";
     const verify = vi.fn(async (value: string) =>
-      value === token ? { id: accountId, email: null } : null,
+      value === token ? { id: accountId, email: null, beta: true } : null,
     );
     const manager = managerWith(verify);
     const player = new TestConnection("p1");
@@ -342,6 +427,40 @@ describe("RoomManager account identity and ranked gate (#1008)", () => {
 });
 
 describe("GET /ranked/me and account message rate limit (#1008)", () => {
+  it("returns 403 beta_required for non-beta accounts (#1209)", async () => {
+    const { startOnlineServer } = await import("@/server/online/server");
+    const store = new (await import("@/lib/sim/online")).MemoryOnlineStore();
+    const server = await startOnlineServer({
+      port: 0,
+      heartbeatIntervalMs: 0,
+      now: () => Date.UTC(2026, 11, 15, 12, 0, 0),
+      store,
+      verifyAccessToken: async (token) =>
+        token === "new-token"
+          ? { id: "acct-new", email: "new@riftbound.gg", beta: false }
+          : token === "beta-token"
+            ? { id: "acct-beta", email: "old@riftbound.gg", beta: true }
+            : null,
+    });
+    try {
+      const blocked = await fetch(`${server.url}/ranked/me`, {
+        headers: { Authorization: "Bearer new-token" },
+      });
+      expect(blocked.status).toBe(403);
+      expect(await blocked.json()).toEqual({
+        error: "beta_required",
+        message: "This feature is coming soon.",
+      });
+      const allowed = await fetch(`${server.url}/ranked/me`, {
+        headers: { Authorization: "Bearer beta-token" },
+      });
+      expect(allowed.status).toBe(200);
+      expect(await allowed.json()).toMatchObject({ rating: 1500 });
+    } finally {
+      await server.close();
+    }
+  });
+
   it("serves only the authenticated player's own profile and validates season", async () => {
     const { startOnlineServer } = await import("@/server/online/server");
     const store = new (await import("@/lib/sim/online")).MemoryOnlineStore();

@@ -4,6 +4,8 @@ export interface NavItem {
   readonly href: string;
   readonly label: string;
   readonly icon: NavIcon;
+  /** Restrito a contas beta (#1209): oculto na navegação de usuários novos. */
+  readonly beta?: boolean;
 }
 
 export interface MobileTabItem extends NavItem {
@@ -16,9 +18,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/play", label: "Play", icon: "play" },
   { href: "/cards", label: "Cards", icon: "cards" },
   { href: "/decks", label: "Decks", icon: "decks" },
-  { href: "/you", label: "You", icon: "you" },
-  { href: "/stats", label: "Stats", icon: "stats" },
-  { href: "/leaderboard", label: "Leaderboard", icon: "leaderboard" },
+  { href: "/you", label: "You", icon: "you", beta: true },
+  { href: "/stats", label: "Stats", icon: "stats", beta: true },
+  { href: "/leaderboard", label: "Leaderboard", icon: "leaderboard", beta: true },
 ];
 
 /** Mobile bottom tabs: five slots, with Play elevated in the centre; You points to /you (S9 #1107). */
@@ -27,8 +29,16 @@ export const MOBILE_TAB_ITEMS: readonly MobileTabItem[] = [
   { href: "/cards", label: "Cards", icon: "cards" },
   { href: "/play", label: "Play", icon: "play", elevated: true },
   { href: "/decks", label: "Decks", icon: "decks" },
-  { href: "/you", label: "You", icon: "you" },
+  { href: "/you", label: "You", icon: "you", beta: true },
 ];
+
+/** Nav visível para o usuário: itens beta somem quando a conta não tem acesso (#1209). */
+export function visibleNavItems<T extends NavItem>(
+  items: readonly T[],
+  betaAccess: boolean,
+): readonly T[] {
+  return betaAccess ? items : items.filter((item) => item.beta !== true);
+}
 
 /** True when `pathname` is `href` or one of its sub-routes. */
 export function isActivePath(pathname: string, href: string): boolean {

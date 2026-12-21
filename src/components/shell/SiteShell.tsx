@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   hidesSiteShell,
   isActivePath,
@@ -26,6 +26,7 @@ import {
   MOBILE_TAB_ITEMS,
   NAV_ITEMS,
   sectionLabel,
+  visibleNavItems,
   type NavIcon,
 } from "./nav";
 import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
@@ -39,6 +40,8 @@ export interface ShellViewer {
   readonly email: string | null;
   readonly displayName: string | null;
   readonly premium: boolean;
+  /** Acesso às features beta (#1209); ausente mantém a navegação completa. */
+  readonly beta?: boolean;
 }
 
 /** Links de área logada no shell público apontam para login com `next` (#1042). */
@@ -116,6 +119,8 @@ function Sidebar({
   readonly viewer: ShellViewer | null;
 }) {
   const signedIn = viewer !== null;
+  const betaAccess = viewer === null || viewer.beta !== false;
+  const items = visibleNavItems(NAV_ITEMS, betaAccess);
   const cosmeticsActive = isActivePath(pathname, "/cosmetics");
   return (
     <aside className={styles.sidebar} aria-label="Workspace" data-testid="site-sidebar">
@@ -139,7 +144,7 @@ function Sidebar({
       </div>
       <nav aria-label="Main" className={styles.sideNav}>
         <p className={styles.sideLabel}>Workspace</p>
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const Icon = ICONS[item.icon];
           const active = isNavActive(pathname, item.href);
           return (
@@ -257,13 +262,21 @@ function TabIcon({ icon }: { readonly icon: NavIcon }) {
 function MobileTabBar({
   pathname,
   signedIn,
+  betaAccess,
 }: {
   readonly pathname: string;
   readonly signedIn: boolean;
+  readonly betaAccess: boolean;
 }) {
+  const items = visibleNavItems(MOBILE_TAB_ITEMS, betaAccess);
   return (
-    <nav aria-label="Primary" className={styles.tabBar} data-testid="mobile-tab-bar">
-      {MOBILE_TAB_ITEMS.map((item) => {
+    <nav
+      aria-label="Primary"
+      className={styles.tabBar}
+      data-testid="mobile-tab-bar"
+      style={{ "--tab-count": items.length } as CSSProperties}
+    >
+      {items.map((item) => {
         const active = isNavActive(pathname, item.href);
         const className = item.elevated
           ? [styles.tabLink, styles.tabPlay, active ? styles.tabLinkActive : ""]
@@ -351,6 +364,7 @@ export function SiteShell({
 }) {
   const pathname = usePathname() ?? "/";
   if (hidesSiteShell(pathname, viewer !== null)) return <>{children}</>;
+  const betaAccess = viewer === null || viewer.beta !== false;
 
   return (
     <div className={styles.shell}>
@@ -374,7 +388,7 @@ export function SiteShell({
         </div>
         <SiteFooter signedIn={viewer !== null} />
       </div>
-      <MobileTabBar pathname={pathname} signedIn={viewer !== null} />
+      <MobileTabBar pathname={pathname} signedIn={viewer !== null} betaAccess={betaAccess} />
     </div>
   );
 }

@@ -194,6 +194,21 @@ describe("PlayHub", () => {
     expect(link("Leaderboard")?.getAttribute("href")).toBe("/leaderboard");
   });
 
+  it("hides record links and Ranked copy for non-beta accounts (#1209)", () => {
+    act(() =>
+      root.render(
+        <PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} betaAccess={false} />,
+      ),
+    );
+    expect(container.querySelector('[data-testid="play-record-links"]')).toBeNull();
+    expect(link("Your match history")).toBeUndefined();
+    expect(link("Global stats")).toBeUndefined();
+    expect(link("Leaderboard")).toBeUndefined();
+    const online = container.querySelector<HTMLElement>('[data-testid="mode-online"]')!;
+    expect(online.textContent).not.toContain("Ranked");
+    expect(online.textContent).toContain("Casual matchmaking");
+  });
+
   it("scrolls to the element named by the initial URL hash on mount (#1126)", () => {
     window.history.replaceState(null, "", "/play#saved-decks");
     const scrolled: Element[] = [];

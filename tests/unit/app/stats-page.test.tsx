@@ -19,6 +19,7 @@ const USER = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 
 const renderPage = async (searchParams: Record<string, string | string[] | undefined> = {}) =>
@@ -43,6 +44,23 @@ describe("/stats page (#1133)", () => {
       "NEXT_REDIRECT:/login?next=%2Fstats",
     );
     expect(requirePageUser).toHaveBeenCalledWith("/stats");
+  });
+
+  it("shows the friendly Coming soon screen for non-beta accounts without fetching (#1209)", async () => {
+    requirePageUser.mockResolvedValue({
+      ...USER,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const html = await renderPage({ period: "7d" });
+    expect(html).toContain('data-testid="stats-page"');
+    expect(html).toContain('data-testid="beta-locked"');
+    expect(html).toContain("Global stats are coming soon");
+    expect(html).toContain('data-testid="beta-locked-play"');
+    expect(html).not.toContain('data-testid="stats-loading"');
+    expect(html).not.toContain('data-testid="stats-invalid-filters"');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("keeps metadata and renders the client loading shell without reading data on the server", async () => {

@@ -5,7 +5,7 @@
  * aceita accountId/userId da query. A resposta é a projeção pública do
  * ranking (sem UUID/e-mail) mais a posição do próprio usuário via sessão.
  */
-import { requireApiUser } from "@/lib/auth/guard";
+import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { getRankedLeaderboard } from "@/lib/db/leaderboard";
 import { readWithDeadline } from "@/lib/db/read";
@@ -24,7 +24,7 @@ function json(body: unknown, status: number, headers: Record<string, string> = n
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
   const user = auth.user;
 

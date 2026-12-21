@@ -4,7 +4,7 @@
  * `season` (UTC) e `limit` (default 20). Protegido por `getSessionUser()`;
  * `accountId`/`userId` na query são ignorados. `Cache-Control: no-store`.
  */
-import { requireApiUser } from "@/lib/auth/guard";
+import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { readWithDeadline } from "@/lib/db/read";
 import { listUserMatches } from "@/lib/db/user-stats";
@@ -19,7 +19,7 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
   const user = auth.user;
 

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { requirePageUser } from "@/lib/auth/guard";
+import { BetaLocked } from "@/components/beta/BetaLocked";
 import { firstSearchParam } from "@/lib/search-params";
 import { parseGlobalStatsQueryParams } from "@/lib/stats/global";
 import styles from "./stats.module.css";
@@ -24,7 +26,14 @@ export default async function StatsPage({
     season?: string | string[] | undefined;
   }>;
 }) {
-  await requirePageUser("/stats");
+  const user = await requirePageUser("/stats");
+  if (!canUseBetaFeatures(user)) {
+    return (
+      <main className={styles.page} data-testid="stats-page">
+        <BetaLocked feature="stats" />
+      </main>
+    );
+  }
 
   const params = await searchParams;
   const read = (name: string): string | null =>

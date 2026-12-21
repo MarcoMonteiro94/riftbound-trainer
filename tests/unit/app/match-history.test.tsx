@@ -79,6 +79,13 @@ describe("MatchHistory (hub)", () => {
     expect(full.getAttribute("href")).toBe("/you");
   });
 
+  it("hides the full history link for non-beta accounts (#1209)", () => {
+    recordMatchResult({ ...result("new"), deck: "Annie", label: "Annie · Seed 3" });
+    act(() => root.render(<MatchHistory showFullHistory={false} />));
+    expect(container.querySelector("[data-testid=match-history-full-link]")).toBeNull();
+    expect(container.querySelector("[data-testid=recent-match]")).not.toBeNull();
+  });
+
   it("#677: Rematch drops the seed, and `new=1` stands in when nothing else is left", () => {
     expect(rematchHref("/practice?seed=3&p2=garen&level=dificil")).toBe(
       "/practice?p2=garen&level=dificil",

@@ -25,6 +25,8 @@ export interface RoomConnection {
   accountId?: string;
   /** Nome público verificado da conta (fallback de assento quando o cliente omite o nome). */
   displayName?: string;
+  /** Gate beta (#1209): false bloqueia Ranked; ausente em testes/conexões pré-autenticadas. */
+  accountBeta?: boolean;
   send(message: ServerMessage): void;
   close(code?: number, reason?: string): void;
 }

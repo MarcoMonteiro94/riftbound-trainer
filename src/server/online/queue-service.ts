@@ -68,6 +68,7 @@ const services = new WeakMap<RoomRuntime, QueueService>();
 
 const DEFAULT_DECK: DeckChoice = { kind: "starter", id: "annie" };
 const STUB_NOT_ALLOWED = "This action is not available yet";
+export const RANKED_UNAVAILABLE_MESSAGE = "Ranked isn't available yet.";
 const DEFAULT_ACCOUNT_ACTION_LIMIT: RateLimitConfig = { maxActions: 60, windowMs: 10_000 };
 
 /** Existing queue service for a runtime, if any (used by cleanup/shutdown). */
@@ -137,6 +138,10 @@ export class QueueService {
       rt.sendError(connection, "account_required", "Sign in to play Ranked");
       return;
     }
+    if (mode === "ranked" && connection.accountBeta === false) {
+      rt.sendError(connection, "not_allowed", RANKED_UNAVAILABLE_MESSAGE);
+      return;
+    }
     if (accountId !== undefined && !this.accountLimiter.allow(accountId, rt.now())) {
       rt.sendError(connection, "rate_limited", "Too many queue actions; slow down");
       return;
@@ -144,7 +149,7 @@ export class QueueService {
 
     let ownRating: RankedProfileView | undefined;
     let ownRatingValue: number | undefined;
-    if (accountId !== undefined) {
+    if (accountId !== undefined && connection.accountBeta !== false) {
       const season = seasonFor(rt.now());
       try {
         const profile =

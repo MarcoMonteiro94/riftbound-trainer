@@ -150,7 +150,7 @@ describe("online server hardening", () => {
     const lines: string[] = [];
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       readyCheck: async () => {
@@ -188,7 +188,7 @@ describe("online server hardening", () => {
     const lines: string[] = [];
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       allowedOrigins: ["https://trainer.example.com"],
@@ -212,7 +212,7 @@ describe("online server hardening", () => {
   it("enforces global and per-IP connection limits and reopens after a disconnect", async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       maxConnections: 2,
@@ -235,7 +235,7 @@ describe("online server hardening", () => {
   it("enforces the global connection limit across distinct IPs behind a trusted proxy", async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       trustProxy: true,
@@ -251,7 +251,7 @@ describe("online server hardening", () => {
     // Two more connections from the same IP see the per-IP limit once capacity allows.
     const limited = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       trustProxy: true,
@@ -275,7 +275,7 @@ describe("online server hardening", () => {
     const lines: string[] = [];
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       now: () => now,
@@ -320,7 +320,7 @@ describe("online server hardening", () => {
     const lines: string[] = [];
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       maxRoomsPerIp: 1,
@@ -365,7 +365,7 @@ describe("online server hardening", () => {
     const lines: string[] = [];
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       store: new ThrowingStore(),
@@ -393,7 +393,7 @@ describe("online server hardening", () => {
   it("resolves client IPs from Fly-Client-IP behind a simulated Fly proxy (#1001)", async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       allowedOrigins: ["https://riftbound.prizecard.app"],
@@ -436,7 +436,7 @@ describe("online server hardening", () => {
   it("keeps dev defaults working without an allowlist", async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
     });

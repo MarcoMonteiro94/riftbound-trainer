@@ -18,11 +18,13 @@ const VIEWER_A = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 const VIEWER_B = {
   id: "22222222-2222-4222-8222-222222222222",
   email: "other@riftbound.gg",
   displayName: "Other",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 const DB = { marker: "db" };
 
@@ -75,6 +77,22 @@ describe("GET /api/stats/global (#1102)", () => {
     expect(await response.json()).toEqual({
       error: "unauthorized",
       message: "Sign in to continue.",
+    });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(getGlobalStats).not.toHaveBeenCalled();
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 beta_required for new non-beta accounts without touching the database (#1209)", async () => {
+    getSessionUser.mockResolvedValue({
+      ...VIEWER_A,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    const response = await GET(request("/api/stats/global?period=7d"));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: "beta_required",
+      message: "This feature is coming soon.",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(getGlobalStats).not.toHaveBeenCalled();

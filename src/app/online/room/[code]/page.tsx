@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { requirePageUser } from "@/lib/auth/guard";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId, getSessionAccessToken } from "@/lib/auth/server";
@@ -12,7 +13,8 @@ export const metadata: Metadata = { title: "Online room · Riftbound Trainer" };
 export const dynamic = "force-dynamic";
 
 export default async function OnlineRoomPage({ params }: { params: Promise<{ code: string }> }) {
-  await requirePageUser("/online/room");
+  const user = await requirePageUser("/online/room");
+  const betaAccess = canUseBetaFeatures(user);
   const authToken = (await getSessionAccessToken()) ?? undefined;
   const { code } = await params;
   const { decks } = await loadDeckCatalog(await getOwnerId());
@@ -41,6 +43,7 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
       seatCosmetics={seatCosmetics}
       authToken={authToken}
       accountName={accountName}
+      betaAccess={betaAccess}
     />
   );
 }

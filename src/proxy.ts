@@ -8,10 +8,12 @@
  */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isBetaAccount, BETA_REQUIRED_ERROR, BETA_REQUIRED_MESSAGE } from "@/lib/beta-access";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { applyCookiePersistence, isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
 import {
+  isBetaGatedApiPath,
   isPublicApiPath,
   isPublicPagePath,
   loginRedirectPath,
@@ -38,7 +40,7 @@ export async function proxy(request: NextRequest) {
   const persistent = !isSessionOnlyHint(request.cookies.get(SESSION_ONLY_COOKIE)?.value);
   const config = hasSessionCookie ? readSupabasePublicConfig() : null;
 
-  let user: { id: string } | null = null;
+  let user: { id: string; email: string | null; createdAt: string | null } | null = null;
   const pendingCookies: PendingCookie[] = [];
 
   if (config !== null) {
@@ -70,7 +72,14 @@ export async function proxy(request: NextRequest) {
     });
     try {
       const { data } = await supabase.auth.getUser();
-      user = data.user ? { id: data.user.id } : null;
+      const account = data.user;
+      user = account
+        ? {
+            id: account.id,
+            email: account.email ?? null,
+            createdAt: typeof account.created_at === "string" ? account.created_at : null,
+          }
+        : null;
     } catch {
       // Invalid/offline session: treat as guest; server components validate again.
       user = null;
@@ -95,6 +104,18 @@ export async function proxy(request: NextRequest) {
         NextResponse.json(
           { error: "unauthorized", message: UNAUTHORIZED_MESSAGE },
           { status: 401, headers: { "cache-control": "no-store" } },
+        ),
+      );
+    }
+    if (
+      user !== null &&
+      isBetaGatedApiPath(pathname) &&
+      !isBetaAccount({ email: user.email, createdAt: user.createdAt }, process.env)
+    ) {
+      return withCookies(
+        NextResponse.json(
+          { error: BETA_REQUIRED_ERROR, message: BETA_REQUIRED_MESSAGE },
+          { status: 403, headers: { "cache-control": "no-store" } },
         ),
       );
     }

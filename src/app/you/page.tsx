@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { requirePageUser } from "@/lib/auth/guard";
+import { BetaLocked } from "@/components/beta/BetaLocked";
 import { getViewer } from "@/lib/auth/profile";
 import { firstSearchParam } from "@/lib/search-params";
 import { defaultSeason } from "@/lib/stats";
@@ -21,6 +23,13 @@ export default async function YouPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requirePageUser("/you");
+  if (!canUseBetaFeatures(user)) {
+    return (
+      <main className={styles.page} data-testid="you-page">
+        <BetaLocked feature="you" />
+      </main>
+    );
+  }
   const viewer = await getViewer();
   const params = await searchParams;
   const parsed = parseYouFilters({

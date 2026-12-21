@@ -89,7 +89,7 @@ function dateText(iso: string): string {
     : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function MatchHistory() {
+export function MatchHistory({ showFullHistory = true }: { readonly showFullHistory?: boolean }) {
   // Parse from the raw text so the snapshot stays referentially stable.
   const activeText = useStoreText(ACTIVE_MATCH_KEY);
   const resultsText = useStoreText(MATCH_RESULTS_KEY);
@@ -179,9 +179,11 @@ export function MatchHistory() {
       )}
       <div className={styles.foot}>
         <p className={styles.localNote}>Local practice results stay on this device.</p>
-        <Link href="/you" className={styles.outline} data-testid="match-history-full-link">
-          Full match history
-        </Link>
+        {showFullHistory ? (
+          <Link href="/you" className={styles.outline} data-testid="match-history-full-link">
+            Full match history
+          </Link>
+        ) : null}
       </div>
     </section>
   );

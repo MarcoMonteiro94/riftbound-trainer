@@ -7,7 +7,7 @@
  * (sem conta/UUID/e-mail/deckId/lista de cartas) e usa cache curto privado
  * com `Vary: Cookie`, sem misturar respostas de usuários.
  */
-import { requireApiUser } from "@/lib/auth/guard";
+import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { getGlobalStats } from "@/lib/db/global-stats";
 import { readWithDeadline } from "@/lib/db/read";
@@ -22,7 +22,7 @@ function json(body: unknown, status: number, headers: Record<string, string> = n
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
 
   const parsed = parseGlobalStatsQueryParams(new URL(request.url).searchParams);

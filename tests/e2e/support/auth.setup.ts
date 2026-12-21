@@ -2,11 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test as setup } from "@playwright/test";
 import {
+  ALLOWLISTED_AUTH_STATE_PATH,
   AUTH_STATE_PATH,
   AUTH_STATE_PATHS,
+  E2E_ALLOWLISTED_EMAIL,
   E2E_EXTRA_ACCOUNTS,
+  E2E_NON_BETA_EMAIL,
   E2E_PLAYER_EMAIL,
   E2E_PLAYER_PASSWORD,
+  NON_BETA_AUTH_STATE_PATH,
 } from "./auth-state";
 
 setup.use({ storageState: { cookies: [], origins: [] } });
@@ -18,6 +22,12 @@ const ACCOUNTS = [
     password: account.password,
     statePath: AUTH_STATE_PATHS[index + 1]!,
   })),
+  { email: E2E_NON_BETA_EMAIL, password: E2E_PLAYER_PASSWORD, statePath: NON_BETA_AUTH_STATE_PATH },
+  {
+    email: E2E_ALLOWLISTED_EMAIL,
+    password: E2E_PLAYER_PASSWORD,
+    statePath: ALLOWLISTED_AUTH_STATE_PATH,
+  },
 ];
 
 setup("sign in the E2E test accounts through the real login flow", async ({ page }) => {

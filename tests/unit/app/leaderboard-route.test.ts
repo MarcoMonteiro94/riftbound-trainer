@@ -18,6 +18,7 @@ const VIEWER = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 const DB = { marker: "db" };
 const PAYLOAD = {
@@ -60,6 +61,22 @@ describe("GET /api/leaderboard (#1048)", () => {
     expect(await response.json()).toEqual({
       error: "unauthorized",
       message: "Sign in to continue.",
+    });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(getRankedLeaderboard).not.toHaveBeenCalled();
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 beta_required for new non-beta accounts without touching the database (#1209)", async () => {
+    getSessionUser.mockResolvedValue({
+      ...VIEWER,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    const response = await GET(request("/api/leaderboard"));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: "beta_required",
+      message: "This feature is coming soon.",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(getRankedLeaderboard).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@
  * produção não configura o segredo e usa apenas o Supabase.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isBetaAccount, type BetaEnv } from "@/lib/beta-access";
 import { isValidAccountId } from "@/lib/sim/online";
 import { MAX_AUTH_TOKEN_LENGTH } from "@/lib/sim/online";
 import { displayNameFromMetadata } from "@/lib/auth/user-metadata";
@@ -18,6 +19,8 @@ export interface VerifiedAccount {
   readonly email: string | null;
   /** Nome público da conta vindo do perfil de autenticação (metadata), quando houver. */
   readonly displayName?: string;
+  /** Conta beta (#1209): allowlist/corte por `created_at`; não-beta não joga Ranked. */
+  readonly beta: boolean;
 }
 
 export type AccessTokenVerifier = (token: string) => Promise<VerifiedAccount | null>;
@@ -52,6 +55,7 @@ function readSupabasePublicConfig(env: Env): SupabasePublicConfig | null {
 export function createSupabaseTokenVerifier(
   config: SupabasePublicConfig,
   fetchImpl: typeof fetch = fetch,
+  env: BetaEnv = process.env,
 ): AccessTokenVerifier {
   const endpoint = `${config.url.replace(/\/+$/, "")}/auth/v1/user`;
   return async (token: string) => {
@@ -72,10 +76,13 @@ export function createSupabaseTokenVerifier(
       const record = body as Record<string, unknown>;
       if (typeof record.id !== "string" || !isValidAccountId(record.id)) return null;
       const displayName = displayNameFromMetadata(record.user_metadata);
+      const email = typeof record.email === "string" ? record.email : null;
+      const createdAt = typeof record.created_at === "string" ? record.created_at : null;
       return {
         id: record.id,
-        email: typeof record.email === "string" ? record.email : null,
+        email,
         ...(displayName === null ? {} : { displayName }),
+        beta: isBetaAccount({ email, createdAt }, env),
       };
     } catch {
       return null;
@@ -111,7 +118,7 @@ export function createTestTokenVerifier(secret: string): AccessTokenVerifier {
     const left = Buffer.from(signature, "hex");
     const right = Buffer.from(expected, "hex");
     if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
-    return { id: accountId, email: null };
+    return { id: accountId, email: null, beta: true };
   };
 }
 
@@ -127,7 +134,7 @@ export function createOnlineAccessTokenVerifier(
 ): AccessTokenVerifier | undefined {
   const supabase = readSupabasePublicConfig(env);
   const supabaseVerifier =
-    supabase === null ? undefined : createSupabaseTokenVerifier(supabase, fetchImpl);
+    supabase === null ? undefined : createSupabaseTokenVerifier(supabase, fetchImpl, env);
   const testSecret = trimmed(env, "ONLINE_TEST_AUTH_SECRET");
   const testVerifier = testSecret === "" ? undefined : createTestTokenVerifier(testSecret);
   if (supabaseVerifier !== undefined && testVerifier !== undefined) {

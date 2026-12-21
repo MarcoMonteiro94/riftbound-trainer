@@ -21,6 +21,7 @@ const VIEWER = {
   id: VIEWER_ID,
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 const DB = { marker: "db" };
 const PAGE = {

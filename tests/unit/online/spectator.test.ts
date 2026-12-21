@@ -753,7 +753,7 @@ describe("spectator hub and handler (I9b)", () => {
   it("integrates over a real WebSocket: spectate, redacted frames and not_allowed", async () => {
     const server: RunningOnlineServer = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
     });

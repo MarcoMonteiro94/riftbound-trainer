@@ -74,6 +74,8 @@ function subscribeBotLevel(onChange: () => void): () => void {
 export interface PlayHubProps {
   readonly decks: readonly PlayDeckView[];
   readonly savedDecksUnavailable: boolean;
+  /** Conta beta (#1209): links de You/Stats/Leaderboard e Ranked só para beta. */
+  readonly betaAccess?: boolean;
 }
 
 function subscribeEquipped(onChange: () => void): () => void {
@@ -90,7 +92,11 @@ function subscribeTutorial(onChange: () => void): () => void {
   };
 }
 
-export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubProps) {
+export function PlayHub({
+  decks: serverDecks,
+  savedDecksUnavailable,
+  betaAccess = true,
+}: PlayHubProps) {
   // Local drafts live in this browser's storage, so they join after hydration.
   const localRecords = useLocalDecks();
   const online = useIsOnline();
@@ -217,28 +223,30 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
             <span className={styles.statNumber}>{starters.length}</span> starter decks ·{" "}
             <span className={styles.statNumber}>{decks.length}</span> decks ready to play
           </p>
-          <nav
-            className={styles.recordLinks}
-            aria-label="Your record and community stats"
-            data-testid="play-record-links"
-          >
-            <Link href="/you" className={styles.recordLink} data-testid="play-you-link">
-              <User aria-hidden="true" size={15} strokeWidth={1.8} />
-              Your match history
-            </Link>
-            <Link href="/stats" className={styles.recordLink} data-testid="play-stats-link">
-              <ChartColumn aria-hidden="true" size={15} strokeWidth={1.8} />
-              Global stats
-            </Link>
-            <Link
-              href="/leaderboard"
-              className={styles.recordLink}
-              data-testid="play-leaderboard-link"
+          {betaAccess ? (
+            <nav
+              className={styles.recordLinks}
+              aria-label="Your record and community stats"
+              data-testid="play-record-links"
             >
-              <Trophy aria-hidden="true" size={15} strokeWidth={1.8} />
-              Leaderboard
-            </Link>
-          </nav>
+              <Link href="/you" className={styles.recordLink} data-testid="play-you-link">
+                <User aria-hidden="true" size={15} strokeWidth={1.8} />
+                Your match history
+              </Link>
+              <Link href="/stats" className={styles.recordLink} data-testid="play-stats-link">
+                <ChartColumn aria-hidden="true" size={15} strokeWidth={1.8} />
+                Global stats
+              </Link>
+              <Link
+                href="/leaderboard"
+                className={styles.recordLink}
+                data-testid="play-leaderboard-link"
+              >
+                <Trophy aria-hidden="true" size={15} strokeWidth={1.8} />
+                Leaderboard
+              </Link>
+            </nav>
+          ) : null}
         </div>
         {equipped && (
           <section className={styles.equipped} aria-label="Equipped deck">
@@ -267,7 +275,7 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
         )}
       </header>
 
-      <MatchHistory />
+      <MatchHistory showFullHistory={betaAccess} />
 
       <section aria-labelledby="modes-title" className={styles.modesSection}>
         <h2 id="modes-title" className={styles.srOnly}>
@@ -288,17 +296,20 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
                 <span className={styles.chipGold}>Live 1v1</span>
               </div>
               <p className={styles.modeDesc}>
-                Play a live 1v1 over the internet: find a Casual opponent in the Match Finder, open
-                a private room, or spectate a friend&apos;s table. Ranked queues need an account.
+                {betaAccess
+                  ? "Play a live 1v1 over the internet: find a Casual opponent in the Match Finder, open a private room, or spectate a friend's table. Ranked queues need an account."
+                  : "Play a live 1v1 over the internet: find a Casual opponent in the Match Finder, open a private room, or spectate a friend's table."}
               </p>
               <ul className={styles.features}>
-                <li>Casual matchmaking and Ranked queues</li>
+                <li>
+                  {betaAccess ? "Casual matchmaking and Ranked queues" : "Casual matchmaking"}
+                </li>
                 <li>Private rooms with invite codes</li>
                 <li>Spectator view for friends</li>
               </ul>
               <div className={styles.tags}>
                 <span className={styles.chip}>No downloads</span>
-                <span className={styles.chip}>Casual · Ranked</span>
+                <span className={styles.chip}>{betaAccess ? "Casual · Ranked" : "Casual"}</span>
                 <span className={styles.chip}>Private rooms</span>
               </div>
               {!online && (
