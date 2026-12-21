@@ -6,7 +6,9 @@ import {
   readActiveMatch,
   readMatchResults,
   type MatchController,
+  type SavedPracticeDeck,
 } from "@/lib/sim/client";
+import { SCRIPTED_DEFS, scriptedDuelConfig } from "@/lib/sim/client/fixtures/scripted-decks";
 import {
   createPersistedController,
   persistMatch,
@@ -28,6 +30,55 @@ function advance(controller: MatchController, times: number): void {
       options[0]!;
     expect(controller.dispatch(intent).ok).toBe(true);
   }
+}
+
+/** Saved deck dos fixtures scripted: p1 joga uma unidade com gatilho obrigatório próprio. */
+const SCRIPTED_DECK: SavedPracticeDeck = {
+  id: "scripted-auto",
+  name: "Scripted Auto",
+  list: scriptedDuelConfig(11).players.p1,
+  defs: SCRIPTED_DEFS,
+  unscriptedCount: 0,
+};
+const AUTO_SETUP: PracticeSetup = {
+  kind: "seed",
+  seed: 11,
+  vs: "hotseat",
+  first: "p1",
+  setup: "auto",
+  decks: { p1: SCRIPTED_DECK.id, p2: "garen" },
+};
+
+/** Joga até o gatilho obrigatório do p1 entrar na chain; o auto-resolve passa a Priority. */
+function reachTrigger(controller: MatchController): void {
+  const triggerUnit = (seat: "p1" | "p2"): IntentInput | undefined => {
+    const state = controller.getState();
+    return controller
+      .legalIntents(seat)
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          state.cards[intent.cardId as keyof typeof state.cards]?.defId === "s-a-trigger-unit",
+      );
+  };
+  for (let guard = 0; guard < 400; guard += 1) {
+    if (controller.getState().chain.items.at(-1)?.origin === "triggered") return;
+    const seat = SEATS.find((s) =>
+      controller.legalIntents(s).some((intent) => intent.type !== "concede"),
+    )!;
+    const legal = controller.legalIntents(seat).filter((intent) => intent.type !== "concede");
+    const intent: IntentInput | undefined =
+      legal.find((i) => i.type === "mulligan" && i.cardIds.length === 0) ??
+      (seat === "p1" ? triggerUnit(seat) : undefined) ??
+      legal.find((i) => i.type === "activateRune") ??
+      legal.find((i) => i.type === "startGame") ??
+      legal.find((i) => i.type === "passPriority") ??
+      legal.find((i) => i.type === "endTurn") ??
+      legal[0];
+    if (!intent) throw new Error("no legal intent while reaching the trigger");
+    expect(controller.dispatch(intent).ok).toBe(true);
+  }
+  throw new Error("no trigger reached");
 }
 
 beforeEach(() => window.localStorage.clear());
@@ -134,6 +185,36 @@ describe("practice persistence (#600)", () => {
     const controller = createPersistedController(setup);
     persistMatch(controller, { setup });
     expect(readActiveMatch()).toBeNull();
+  });
+
+  it("keeps the automatic trigger pass in its undo step across save and reload (#1139)", () => {
+    const first = createPersistedController(AUTO_SETUP, [SCRIPTED_DECK]);
+    first.setAutoResolveTriggers(true);
+    const stop = persistMatch(first, { setup: AUTO_SETUP, savedDecks: [SCRIPTED_DECK] });
+    reachTrigger(first);
+    expect(first.getLog().at(-1)!.intent).toMatchObject({ type: "passPriority", seat: "p1" });
+    expect(readActiveMatch()?.auto).toEqual([readActiveMatch()!.intents.length - 1]);
+    stop();
+
+    const reloaded = createPersistedController(AUTO_SETUP, [SCRIPTED_DECK]);
+    expect(hashState(reloaded.getState())).toBe(hashState(first.getState()));
+    expect(reloaded.getHistory().total).toBe(first.getHistory().total);
+    expect(reloaded.undo()).toBe(true);
+    expect(first.undo()).toBe(true);
+    expect(reloaded.getState().chain.items).toHaveLength(0);
+    expect(hashState(reloaded.getState())).toBe(hashState(first.getState()));
+  });
+
+  it("still resumes an older save without the auto marker (#1139)", () => {
+    const first = createPersistedController(SETUP);
+    const stop = persistMatch(first, { setup: SETUP });
+    advance(first, 4);
+    stop();
+    const saved = JSON.parse(window.localStorage.getItem(ACTIVE_MATCH_KEY)!);
+    delete saved.auto;
+    window.localStorage.setItem(ACTIVE_MATCH_KEY, JSON.stringify(saved));
+    const reloaded = createPersistedController(SETUP);
+    expect(hashState(reloaded.getState())).toBe(hashState(first.getState()));
   });
 
   it("survives blocked storage", () => {

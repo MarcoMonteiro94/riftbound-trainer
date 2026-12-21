@@ -32,6 +32,8 @@ const activeMatchSchema = z.object({
   turn: z.number().int().nonnegative(),
   intents: z.array(z.record(z.string(), z.unknown())),
   applied: z.number().int().nonnegative(),
+  /** Indices of automatic trigger passes (#641, #1139); absent in older saves. */
+  auto: z.array(z.number().int().nonnegative()).optional(),
   /** `hashState` of the state shown: a log that replays to another hash is discarded. */
   hash: z.string(),
 });
