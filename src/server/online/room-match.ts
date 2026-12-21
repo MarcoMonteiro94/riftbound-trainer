@@ -249,7 +249,7 @@ export async function applyIntentEnvelope(
   if (finished) {
     room.status = "finished";
     room.historyAvailable = false;
-    await rt.setRoomExpiry(room, rt.finishedRoomTtlMs);
+    await rt.syncFinishedRoomExpiry(room);
     await rt.notifyMatchFinished(room, session);
     rt.broadcastRoom(room);
   }

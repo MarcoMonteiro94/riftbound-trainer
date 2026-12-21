@@ -709,6 +709,9 @@ describe("stats ingestion extension (#1046)", () => {
     const matchId = latestSnapshot(room.p1).matchId;
     await concede(f.manager, room.p1, "p1");
     expect(await f.store.listMatchHistory()).toHaveLength(1);
+    await f.manager.handleDisconnect(room.p1);
+    await f.manager.handleDisconnect(room.p2);
+    await f.manager.drain();
 
     f.clock.advance(41_000);
     await f.manager.sweepExpired();

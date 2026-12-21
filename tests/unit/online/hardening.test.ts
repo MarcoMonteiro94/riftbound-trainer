@@ -57,6 +57,8 @@ describe("loadOnlineConfig", () => {
     expect(config.rateLimit).toEqual({ maxMessages: 60, windowMs: 1000 });
     expect(config.actionRateLimit).toEqual({ maxActions: 60, windowMs: 10_000 });
     expect(config.shutdownTimeoutMs).toBe(10_000);
+    expect(config.finishedRoomTtlMs).toBe(30_000);
+    expect(config.sweepIntervalMs).toBe(10_000);
   });
 
   it("parses configured values and normalizes the origin allowlist", () => {
@@ -79,6 +81,8 @@ describe("loadOnlineConfig", () => {
       ONLINE_HTTP_HEADERS_TIMEOUT_MS: "8000",
       ONLINE_HTTP_REQUEST_TIMEOUT_MS: "9000",
       ONLINE_SHUTDOWN_TIMEOUT_MS: "4000",
+      ONLINE_FINISHED_ROOM_TTL_MS: "1500",
+      ONLINE_SWEEP_INTERVAL_MS: "250",
     });
     expect(config).toMatchObject({
       port: 4001,
@@ -97,6 +101,8 @@ describe("loadOnlineConfig", () => {
       httpHeadersTimeoutMs: 8000,
       httpRequestTimeoutMs: 9000,
       shutdownTimeoutMs: 4000,
+      finishedRoomTtlMs: 1500,
+      sweepIntervalMs: 250,
     });
   });
 
@@ -111,6 +117,8 @@ describe("loadOnlineConfig", () => {
       ONLINE_ACTION_RATE_LIMIT_MAX: "0",
       ONLINE_ACTION_RATE_LIMIT_WINDOW_MS: "-5",
       ONLINE_TRUST_PROXY: "nope",
+      ONLINE_FINISHED_ROOM_TTL_MS: "abc",
+      ONLINE_SWEEP_INTERVAL_MS: "-10",
     });
     expect(config.port).toBe(DEFAULT_ONLINE_CONFIG.port);
     expect(config.maxConnections).toBe(DEFAULT_ONLINE_CONFIG.maxConnections);
@@ -119,6 +127,8 @@ describe("loadOnlineConfig", () => {
     expect(config.rateLimit).toEqual(DEFAULT_ONLINE_CONFIG.rateLimit);
     expect(config.actionRateLimit).toEqual(DEFAULT_ONLINE_CONFIG.actionRateLimit);
     expect(config.trustProxy).toBe(false);
+    expect(config.finishedRoomTtlMs).toBe(DEFAULT_ONLINE_CONFIG.finishedRoomTtlMs);
+    expect(config.sweepIntervalMs).toBe(DEFAULT_ONLINE_CONFIG.sweepIntervalMs);
   });
 
   it("throws on an invalid ALLOWED_ORIGINS entry", () => {

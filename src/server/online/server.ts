@@ -98,6 +98,10 @@ export interface OnlineServerOptions {
   readonly verifyAccessToken?: AccessTokenVerifier;
   readonly actionTimeoutMs?: number;
   readonly disconnectGraceMs?: number;
+  /** Short TTL for a finished room with seats disconnected (default 30 s). */
+  readonly finishedRoomTtlMs?: number;
+  /** Periodic expired-room sweep in ms (default 10 s; 0 disables the timer). */
+  readonly sweepIntervalMs?: number;
 }
 
 export interface RunningOnlineServer {
@@ -276,6 +280,12 @@ export async function startOnlineServer(
       ...(options.disconnectGraceMs === undefined
         ? {}
         : { disconnectGraceMs: options.disconnectGraceMs }),
+      ...(options.finishedRoomTtlMs === undefined
+        ? {}
+        : { finishedRoomTtlMs: options.finishedRoomTtlMs }),
+      ...(options.sweepIntervalMs === undefined
+        ? {}
+        : { sweepIntervalMs: options.sweepIntervalMs }),
       logger,
       onError: (error) => logger.error("room_error", { error: errorSummary(error) }),
     });

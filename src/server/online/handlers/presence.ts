@@ -21,6 +21,7 @@ export async function handleDisconnect(rt: RoomRuntime, connection: RoomConnecti
     return;
   }
   delete room.conns[seat];
+  await rt.syncFinishedRoomExpiry(room);
   const cancelled = await cancelRematchVotesOnDeparture(rt, room);
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);

@@ -5,8 +5,12 @@
  * (dev, E2E, túnel) e podem ser endurecidos por ambiente no deploy.
  */
 
-import { MAX_SERVER_MESSAGE_BYTES } from "@/lib/sim/online";
-import { DEFAULT_TIMEOUT_POLICY } from "@/lib/sim/online";
+import {
+  DEFAULT_FINISHED_ROOM_TTL_MS,
+  DEFAULT_SWEEP_INTERVAL_MS,
+  DEFAULT_TIMEOUT_POLICY,
+  MAX_SERVER_MESSAGE_BYTES,
+} from "@/lib/sim/online";
 import type { ClientIpHeader } from "./security";
 
 export interface OnlineServerConfig {
@@ -30,6 +34,8 @@ export interface OnlineServerConfig {
   readonly httpRequestTimeoutMs: number;
   readonly actionTimeoutMs: number;
   readonly disconnectGraceMs: number;
+  readonly finishedRoomTtlMs: number;
+  readonly sweepIntervalMs: number;
   readonly shutdownTimeoutMs: number;
 }
 
@@ -54,6 +60,8 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   httpRequestTimeoutMs: 30_000,
   actionTimeoutMs: DEFAULT_TIMEOUT_POLICY.actionTimeoutMs,
   disconnectGraceMs: DEFAULT_TIMEOUT_POLICY.disconnectGraceMs,
+  finishedRoomTtlMs: DEFAULT_FINISHED_ROOM_TTL_MS,
+  sweepIntervalMs: DEFAULT_SWEEP_INTERVAL_MS,
   shutdownTimeoutMs: 10_000,
 };
 
@@ -222,6 +230,12 @@ export function loadOnlineConfig(
       min: 0,
     }),
     disconnectGraceMs: parseEnvInt(env, "ONLINE_DISCONNECT_GRACE_MS", defaults.disconnectGraceMs, {
+      min: 0,
+    }),
+    finishedRoomTtlMs: parseEnvInt(env, "ONLINE_FINISHED_ROOM_TTL_MS", defaults.finishedRoomTtlMs, {
+      min: 0,
+    }),
+    sweepIntervalMs: parseEnvInt(env, "ONLINE_SWEEP_INTERVAL_MS", defaults.sweepIntervalMs, {
       min: 0,
     }),
     shutdownTimeoutMs: parseEnvInt(env, "ONLINE_SHUTDOWN_TIMEOUT_MS", defaults.shutdownTimeoutMs, {

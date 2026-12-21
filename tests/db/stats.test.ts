@@ -642,6 +642,9 @@ describe("online match ingestion end-to-end over Postgres (#1046)", () => {
       },
     });
 
+    await manager.handleDisconnect(p1);
+    await manager.handleDisconnect(p2);
+    await manager.drain();
     now += 41_000;
     await manager.sweepExpired();
     expect(await store.findRoomByCode(welcome1.roomCode)).toBeNull();

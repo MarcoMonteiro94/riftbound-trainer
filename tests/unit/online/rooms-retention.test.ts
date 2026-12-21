@@ -61,6 +61,7 @@ async function fixture(options: {
   readonly roomTtlMs?: number;
   readonly finishedRoomTtlMs?: number;
   readonly abandonedRoomTtlMs?: number;
+  readonly practice?: boolean;
 }): Promise<Fixture> {
   const store = new MemoryOnlineStore({ now: options.now });
   const manager = new RoomManager({
@@ -78,7 +79,10 @@ async function fixture(options: {
       : { abandonedRoomTtlMs: options.abandonedRoomTtlMs }),
   });
   const p1 = new TestConnection("p1");
-  await manager.handleMessage(p1, hello("create", { name: "Alice", seed: 7 }));
+  await manager.handleMessage(
+    p1,
+    hello("create", { name: "Alice", seed: 7, ...(options.practice ? { practice: true } : {}) }),
+  );
   const welcome1 = p1.messages.find((message) => message.type === "welcome");
   if (welcome1?.type !== "welcome") throw new Error("missing welcome for p1");
   const p2 = new TestConnection("p2");
@@ -121,6 +125,23 @@ async function resume(
   return connection;
 }
 
+async function resumeSeat(
+  manager: RoomManager,
+  f: Pick<Fixture, "code" | "token2">,
+  id = "resume-p2",
+): Promise<TestConnection> {
+  const connection = new TestConnection(id, "test-p2");
+  await manager.handleMessage(connection, hello("resume", { roomCode: f.code, token: f.token2 }));
+  return connection;
+}
+
+function matchStarts(connection: TestConnection) {
+  return connection.messages.filter(
+    (message): message is Extract<ServerMessage, { type: "matchStart" }> =>
+      message.type === "matchStart",
+  );
+}
+
 describe("online room retention and cleanup (#946)", () => {
   it("shortens the finished room TTL and releases it from memory once empty, keeping token resume until the sweep", async () => {
     let now = 1_000;
@@ -132,12 +153,15 @@ describe("online room retention and cleanup (#946)", () => {
     });
     await concede(f);
     expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(true);
-    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(6_000);
+    // Both seats connected after the result: the room keeps its active TTL.
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(101_000);
 
     await f.manager.handleDisconnect(f.p1);
     await f.manager.handleDisconnect(f.p2);
     await f.manager.drain();
     expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(false);
+    // Once the last seat leaves, the finished room gets the short TTL.
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(6_000);
 
     // The persisted room and match still allow token resume inside the short TTL.
     now = 4_000;
@@ -150,19 +174,116 @@ describe("online room retention and cleanup (#946)", () => {
     await f.manager.handleDisconnect(resumed);
     await f.manager.drain();
     expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(false);
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(9_000);
 
-    now = 5_999;
+    now = 8_999;
     await f.manager.sweepExpired();
     expect(await f.store.findRoomByCode(f.code)).not.toBeNull();
 
-    now = 6_001;
+    now = 9_001;
     await f.manager.sweepExpired();
     expect(await f.store.findRoomByCode(f.code)).toBeNull();
     expect(await f.store.getMatch(f.matchId)).toBeNull();
     expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(false);
   });
 
-  it("keeps a rematch possible inside the short TTL and restores an active TTL for the new match", async () => {
+  it("keeps a finished room alive past the finished TTL while both seats stay connected and accepts the rematch (#1171)", async () => {
+    let now = 1_000;
+    const f = await fixture({
+      now: () => now,
+      finishedRoomTtlMs: 5_000,
+      roomTtlMs: 100_000,
+    });
+    await concede(f);
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(101_000);
+
+    // Stay on the result screen well past the short finished TTL: the sweep must not drop the room.
+    now = 20_000;
+    await f.manager.sweepExpired();
+    expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(true);
+    expect(await f.store.findRoomByCode(f.code)).not.toBeNull();
+    expect(await f.store.getMatch(f.matchId)).not.toBeNull();
+    expect(f.p1.messages.some((message) => message.type === "error")).toBe(false);
+
+    await f.manager.handleMessage(f.p1, { type: "rematch", v: V });
+    await f.manager.handleMessage(f.p2, { type: "rematch", v: V });
+    const freshStart = matchStarts(f.p1).at(-1);
+    expect(freshStart).toBeDefined();
+    expect(freshStart!.snapshot.matchId).not.toBe(f.matchId);
+    expect(freshStart!.snapshot.seq).toBe(0);
+    expect(freshStart!.snapshot.view.status.kind).toBe("setup");
+    const freshRoom = f.p1.messages
+      .filter(
+        (message): message is Extract<ServerMessage, { type: "room" }> => message.type === "room",
+      )
+      .at(-1)!.room;
+    expect(freshRoom.seed).toBeDefined();
+    expect(freshRoom.seed).not.toBe(7);
+    expect(f.p1.messages.some((message) => message.type === "error")).toBe(false);
+    expect(matchStarts(f.p2).at(-1)?.snapshot.matchId).toBe(freshStart!.snapshot.matchId);
+    const record = await f.store.findRoomByCode(f.code);
+    expect(record?.currentMatchId).toBe(freshStart!.snapshot.matchId);
+    expect(record?.expiresAt).toBe(120_000);
+    expect(f.manager.runtime.roomsByCode.get(f.code)?.status).toBe("playing");
+  });
+
+  it("keeps a finished practice room alive past the finished TTL while both seats stay connected (#1171)", async () => {
+    let now = 1_000;
+    const f = await fixture({
+      now: () => now,
+      finishedRoomTtlMs: 5_000,
+      roomTtlMs: 100_000,
+      practice: true,
+    });
+    await concede(f);
+    now = 20_000;
+    await f.manager.sweepExpired();
+    expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(true);
+
+    await f.manager.handleMessage(f.p1, { type: "rematch", v: V });
+    await f.manager.handleMessage(f.p2, { type: "rematch", v: V });
+    const freshStart = matchStarts(f.p1).at(-1);
+    expect(freshStart).toBeDefined();
+    expect(freshStart!.snapshot.view.status.kind).toBe("setup");
+    const freshRoom = f.p1.messages
+      .filter(
+        (message): message is Extract<ServerMessage, { type: "room" }> => message.type === "room",
+      )
+      .at(-1)!.room;
+    expect(freshRoom.practice).toBe(true);
+    expect(freshRoom.seed).not.toBe(7);
+    expect(f.p1.messages.some((message) => message.type === "error")).toBe(false);
+  });
+
+  it("shortens a finished room TTL when a seat disconnects and restores it when both seats reconnect", async () => {
+    let now = 1_000;
+    const f = await fixture({
+      now: () => now,
+      finishedRoomTtlMs: 5_000,
+      roomTtlMs: 100_000,
+    });
+    await concede(f);
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(101_000);
+
+    await f.manager.handleDisconnect(f.p2);
+    expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(true);
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(6_000);
+
+    now = 4_000;
+    const resumed = await resumeSeat(f.manager, f);
+    expect(resumed.messages.find((message) => message.type === "welcome")).toMatchObject({
+      type: "welcome",
+      seat: "p2",
+    });
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(104_000);
+
+    now = 20_000;
+    await f.manager.sweepExpired();
+    expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(true);
+    expect(await f.store.findRoomByCode(f.code)).not.toBeNull();
+  });
+
+  it("keeps a rematch possible after the result and restores an active TTL for the new match", async () => {
     const now = 1_000;
     const f = await fixture({
       now: () => now,
@@ -170,7 +291,7 @@ describe("online room retention and cleanup (#946)", () => {
       roomTtlMs: 100_000,
     });
     await concede(f);
-    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(6_000);
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(101_000);
 
     await f.manager.handleMessage(f.p1, { type: "rematch", v: V });
     await f.manager.handleMessage(f.p2, { type: "rematch", v: V });
