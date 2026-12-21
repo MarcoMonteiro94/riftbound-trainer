@@ -436,6 +436,43 @@ describe("service worker (#997)", () => {
     if (offline.handled) expect(await offline.response.text()).toBe("art-bytes");
   });
 
+  it("caches the authenticated offline pack via CACHE_URLS despite private no-store", async () => {
+    const routes = appRoutes({
+      "/api/offline/catalog": () =>
+        new Response("[]", {
+          status: 200,
+          headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+        }),
+      "/api/offline/pack": () =>
+        new Response(JSON.stringify({ deckIds: ["deadbeef"], imageUrls: [] }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "private, no-store",
+          },
+        }),
+    });
+    const worker = await loadWorker(routes);
+    await worker.install();
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
+    const packUrl = `${ORIGIN}/api/offline/pack?p1=deadbeef`;
+    const reply = (await worker.message({
+      type: "CACHE_URLS",
+      requestId: 7,
+      urls: [`${ORIGIN}/api/offline/catalog`, packUrl],
+    })) as { cached: number; failed: string[] };
+    expect(reply).toEqual({ requestId: 7, cached: 2, failed: [] });
+    expect(await worker.caches.has("riftbound-api-v2", packUrl)).toBe(true);
+
+    routes["/api/offline/pack"] = () => new Error("offline");
+    const cached = await worker.fetchEvent({ url: packUrl });
+    expect(cached.handled).toBe(true);
+    if (cached.handled) {
+      expect(cached.response.headers.get("cache-control")).toBe("private, no-store");
+      expect(await cached.response.json()).toEqual({ deckIds: ["deadbeef"], imageUrls: [] });
+    }
+  });
+
   it("answers SKIP_WAITING, CACHE_URLS and CLEAR_OFFLINE_PACK messages", async () => {
     const routes = appRoutes({
       "/api/offline/catalog": () => new Response("[]", { status: 200 }),

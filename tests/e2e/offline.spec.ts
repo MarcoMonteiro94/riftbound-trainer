@@ -101,6 +101,14 @@ test("PWA manifest, install metadata and service worker are wired in production"
   }));
   expect(sw.controller).toContain("/sw.js");
   expect(sw.caches).toEqual(expect.arrayContaining(["riftbound-shell-v2", "riftbound-assets-v2"]));
+
+  // #1118: the user-specific pack is private/no-store while the public catalog stays cacheable.
+  const pack = await page.request.get("/api/offline/pack?p1=annie");
+  expect(pack.status()).toBe(200);
+  expect(pack.headers()["cache-control"]).toBe("private, no-store");
+  const catalog = await page.request.get("/api/offline/catalog");
+  expect(catalog.status()).toBe(200);
+  expect(catalog.headers()["cache-control"]).toBe("public, max-age=300");
 });
 
 test("offline PWA: shell reload, catalog, deck builder, practice play and persistence", async ({
