@@ -7,7 +7,7 @@
 import { idleRematch, PROTOCOL_VERSION, ReplayDriftError } from "@/lib/sim/online";
 import type { ClientMessage, ResolvedDeck, RoomRecord } from "@/lib/sim/online";
 import { startMatch } from "../room-match";
-import { hashToken, messageOf } from "../room-support";
+import { hashToken, messageOf, snapshotFromResolved } from "../room-support";
 import type { ActiveRoom, RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
 
@@ -44,6 +44,7 @@ export async function handleCreate(
         code,
         hostSeat: "p1",
         seats: { p1: p1Seat },
+        ...(deck === undefined ? {} : { seatDecks: { p1: snapshotFromResolved(deck) } }),
         practice: message.practice === true,
         mode: "casual",
       });
@@ -161,6 +162,9 @@ export async function handleJoinOrResume(
       ...room.record.seats,
       p2: p2Seat,
     },
+    ...(deck === undefined
+      ? {}
+      : { seatDecks: { ...room.record.seatDecks, p2: snapshotFromResolved(deck) } }),
   };
   try {
     await rt.store.updateRoom(nextRecord);
@@ -271,6 +275,24 @@ async function resumeSeat(
   rt.broadcastRoom(room);
 }
 
+async function persistSeatDecks(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  room: ActiveRoom,
+  nextSeatDecks: RoomRecord["seatDecks"],
+): Promise<boolean> {
+  const nextRecord: RoomRecord = { ...room.record, seatDecks: nextSeatDecks };
+  try {
+    await rt.store.updateRoom(nextRecord);
+  } catch (error) {
+    rt.onError(error);
+    rt.sendError(connection, "storage_error", "The room could not be updated");
+    return false;
+  }
+  room.record = nextRecord;
+  return true;
+}
+
 export async function handleDeck(
   rt: RoomRuntime,
   connection: RoomConnection,
@@ -289,6 +311,15 @@ export async function handleDeck(
     room.seats[seat]?.accountId ?? connection.accountId,
   );
   if (!resolved.ok) {
+    const nextSeatDecks = { ...room.record.seatDecks };
+    delete nextSeatDecks[seat];
+    const stored = await persistSeatDecks(
+      rt,
+      connection,
+      room,
+      Object.keys(nextSeatDecks).length === 0 ? undefined : nextSeatDecks,
+    );
+    if (!stored) return;
     delete room.resolvedDecks[seat];
     room.invalidDecks[seat] = { message: resolved.message, issues: resolved.issues };
     room.ready[seat] = false;
@@ -296,6 +327,8 @@ export async function handleDeck(
     rt.sendDeckError(connection, resolved.message, resolved.issues);
     return;
   }
+  const nextSeatDecks = { ...room.record.seatDecks, [seat]: snapshotFromResolved(resolved.deck) };
+  if (!(await persistSeatDecks(rt, connection, room, nextSeatDecks))) return;
   delete room.invalidDecks[seat];
   room.resolvedDecks[seat] = resolved.deck;
   room.ready[seat] = false;
@@ -321,6 +354,15 @@ export async function handleReady(
       return;
     }
     if (room.resolvedDecks[seat] === undefined) {
+      if (room.rehydrated === true) {
+        // A rehydrated room must not silently fall back to the wrong starter (#1119).
+        rt.sendError(
+          connection,
+          "invalid_deck",
+          "Your saved deck could not be restored. Choose a deck again.",
+        );
+        return;
+      }
       const resolved = await rt.resolveDeck(
         rt.defaultDeckChoice(seat),
         seat,

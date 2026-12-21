@@ -17,6 +17,7 @@ import {
 import {
   MatchSession,
   ReplayDriftError,
+  deckMetaFromResolved,
   resolveDeckChoice,
   type NewMatchRecord,
   type RoomRecord,
@@ -171,6 +172,15 @@ describe("online persistence schema and repository", () => {
     ).rejects.toThrow(/already exists/);
 
     const nextCodeValue = nextCode();
+    const resolvedDeck = await resolveDeckChoice({ kind: "starter", id: "garen" });
+    const seatDecks = {
+      p1: {
+        list: resolvedDeck.list,
+        meta: deckMetaFromResolved(resolvedDeck),
+        cosmetics: resolvedDeck.cosmetics,
+        cardArts: resolvedDeck.cardArts,
+      },
+    };
     const updated = (await updateRoom(db, {
       ...created,
       code: nextCodeValue,
@@ -178,6 +188,7 @@ describe("online persistence schema and repository", () => {
         ...created.seats,
         p2: { name: "Bob", tokenHash: "hash-2" },
       },
+      seatDecks,
       rematchVotes: ["p1"],
       updatedAt: 2_500,
     }))!;
@@ -188,6 +199,7 @@ describe("online persistence schema and repository", () => {
         p1: { name: "Alice", tokenHash: "hash-1" },
         p2: { name: "Bob", tokenHash: "hash-2" },
       },
+      seatDecks,
       rematchVotes: ["p1"],
       updatedAt: 2_500,
     });

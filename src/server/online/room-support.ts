@@ -9,10 +9,12 @@ import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import {
+  deckMetaFromResolved,
   publicDeckSummary,
   type DeckChoice,
   type DeckMeta,
   type ResolvedDeck,
+  type RoomDeckSnapshot,
 } from "@/lib/sim/online";
 import type { RoomScheduleHandle } from "./room-types";
 
@@ -93,6 +95,30 @@ export function resolvedFromMatch(
         : normalizeSeatCosmetics(decor.cosmetics),
     cardArts: decor.cardArts ?? {},
   };
+}
+
+/** Serializa o deck resolvido do lobby para sobreviver ao reload/reidratação (#1119). */
+export function snapshotFromResolved(deck: ResolvedDeck): RoomDeckSnapshot {
+  return {
+    list: deck.list,
+    meta: deckMetaFromResolved(deck),
+    cosmetics: deck.cosmetics,
+    cardArts: deck.cardArts,
+  };
+}
+
+/** Reconstrói o deck do lobby persistido na sala sem consultar banco/deck salvo. */
+export function resolvedFromSnapshot(
+  seat: Seat,
+  snapshot: RoomDeckSnapshot,
+  catalog: ReturnType<typeof getCardCatalog> = getCardCatalog(),
+): ResolvedDeck {
+  const converted = deckListToConfig(snapshot.list, catalog);
+  return resolvedFromMatch(seat, snapshot.list, converted.config, catalog, {
+    cosmetics: snapshot.cosmetics,
+    cardArts: snapshot.cardArts,
+    deckMeta: snapshot.meta,
+  });
 }
 
 export function sameTokenHash(token: string, storedHash: string): boolean {

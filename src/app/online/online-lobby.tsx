@@ -24,8 +24,10 @@ import styles from "./online.module.css";
 
 export {
   deckChoiceOf,
+  deckKeyForSummary,
   deckOptionKey,
   defaultDeckOptionKey,
+  syncSelectedDeckKey,
   type OnlineDeckOption,
 } from "./online-decks";
 
