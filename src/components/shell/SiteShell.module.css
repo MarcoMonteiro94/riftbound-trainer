@@ -45,6 +45,7 @@
   border-right: 1px solid var(--color-border);
   background-color: var(--color-bg-deep);
   min-width: 0;
+  overflow-y: auto;
 }
 
 .brand {

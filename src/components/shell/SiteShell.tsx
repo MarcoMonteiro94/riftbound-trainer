@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import {
+  ChartColumn,
   ChevronRight,
   Crown,
   House,
@@ -12,6 +13,7 @@ import {
   Play,
   Plus,
   Search,
+  Trophy,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -50,6 +52,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   cards: Layers,
   decks: LibraryBig,
   you: User,
+  stats: ChartColumn,
+  leaderboard: Trophy,
 };
 
 const FOOTER_COLUMNS = [

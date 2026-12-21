@@ -127,10 +127,8 @@ test("the shell links navigate between sections", async ({ page }) => {
   await expect(page).toHaveURL(/\/decks$/);
   if (isMobile(page)) {
     await scope.getByRole("link", { name: "You", exact: true }).click();
-    await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByTestId("account-screen")).toBeVisible();
-    await page.getByTestId("account-back").click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/you$/);
+    await expect(page.getByTestId("you-page")).toBeVisible();
     await expect(
       page.getByTestId("site-header").getByRole("link", { name: /home/i }),
     ).toBeVisible();

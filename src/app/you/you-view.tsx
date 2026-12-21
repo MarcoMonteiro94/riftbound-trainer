@@ -1,6 +1,15 @@
 "use client";
 
-import { BadgeCheck, ChevronRight, Crown, History, Play, Swords, Trophy } from "lucide-react";
+import {
+  BadgeCheck,
+  ChartColumn,
+  ChevronRight,
+  Crown,
+  History,
+  Play,
+  Swords,
+  Trophy,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatPeriodLabel, formatStreak } from "@/lib/stats/format";
@@ -103,7 +112,15 @@ function YouHeader({ profile }: { readonly profile: YouProfile }) {
           )}
         </div>
         <div className={styles.profileLinks}>
-          <Link href="/leaderboard" className={styles.profileLink}>
+          <Link href="/stats" className={styles.profileLink} data-testid="you-stats-link">
+            <ChartColumn aria-hidden="true" size={14} strokeWidth={1.8} />
+            Stats
+          </Link>
+          <Link
+            href="/leaderboard"
+            className={styles.profileLink}
+            data-testid="you-leaderboard-link"
+          >
             <Trophy aria-hidden="true" size={14} strokeWidth={1.8} />
             Leaderboard
           </Link>

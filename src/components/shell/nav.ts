@@ -1,4 +1,4 @@
-export type NavIcon = "home" | "play" | "cards" | "decks" | "you";
+export type NavIcon = "home" | "play" | "cards" | "decks" | "you" | "stats" | "leaderboard";
 
 export interface NavItem {
   readonly href: string;
@@ -10,21 +10,24 @@ export interface MobileTabItem extends NavItem {
   readonly elevated?: boolean;
 }
 
-/** Desktop sidebar navigation (Proposta C: Home / Play / Cards / Decks). */
+/** Desktop sidebar navigation (Proposta C: Home / Play / Cards / Decks plus You / Stats / Leaderboard, S9 #1107). */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/play", label: "Play", icon: "play" },
   { href: "/cards", label: "Cards", icon: "cards" },
   { href: "/decks", label: "Decks", icon: "decks" },
+  { href: "/you", label: "You", icon: "you" },
+  { href: "/stats", label: "Stats", icon: "stats" },
+  { href: "/leaderboard", label: "Leaderboard", icon: "leaderboard" },
 ];
 
-/** Mobile bottom tabs: five slots, with Play elevated in the centre. */
+/** Mobile bottom tabs: five slots, with Play elevated in the centre; You points to /you (S9 #1107). */
 export const MOBILE_TAB_ITEMS: readonly MobileTabItem[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/cards", label: "Cards", icon: "cards" },
   { href: "/play", label: "Play", icon: "play", elevated: true },
   { href: "/decks", label: "Decks", icon: "decks" },
-  { href: "/account", label: "You", icon: "you" },
+  { href: "/you", label: "You", icon: "you" },
 ];
 
 /** True when `pathname` is `href` or one of its sub-routes. */

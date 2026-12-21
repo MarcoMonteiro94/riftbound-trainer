@@ -3,7 +3,7 @@
  * payload público do repositório. Sem estado de servidor aqui, para os testes
  * de componente/jsdom cobrirem empty, lista, tabela e linha "Your rank".
  */
-import { ArrowLeft, Trophy } from "lucide-react";
+import { ArrowLeft, Trophy, User } from "lucide-react";
 import Link from "next/link";
 import { seasonLabel, type LeaderboardEntry, type LeaderboardPayload } from "@/lib/leaderboard";
 import styles from "./leaderboard.module.css";
@@ -57,16 +57,22 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
             Top Ranked players for {label} ({data.season}). Seasons follow the UTC calendar and
             reset on the 1st at 00:00 UTC.
           </p>
-          {current ? null : (
-            <Link
-              href="/leaderboard"
-              className={styles.currentLink}
-              data-testid="current-season-link"
-            >
-              <ArrowLeft aria-hidden="true" size={15} strokeWidth={1.8} />
-              Current season
+          <div className={styles.headLinks}>
+            <Link href="/you" className={styles.currentLink} data-testid="leaderboard-you-link">
+              <User aria-hidden="true" size={15} strokeWidth={1.8} />
+              Your profile
             </Link>
-          )}
+            {current ? null : (
+              <Link
+                href="/leaderboard"
+                className={styles.currentLink}
+                data-testid="current-season-link"
+              >
+                <ArrowLeft aria-hidden="true" size={15} strokeWidth={1.8} />
+                Current season
+              </Link>
+            )}
+          </div>
         </div>
         <form
           method="get"

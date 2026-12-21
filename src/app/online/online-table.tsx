@@ -27,6 +27,7 @@ import { OnlineRoomPanel } from "./online-room-panel";
 import { useOnlineSeatPlates } from "./slots/online-plates";
 import { OnlineResponseProvider } from "./slots/response-modal";
 import { onlineTableSlotsFor, roomPanelSlotsFor } from "./slots/online-room-slots";
+import { matchDetailPath } from "@/app/you/you-data";
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
@@ -70,6 +71,8 @@ function OnlineMatch({
   const sourceLabel = `Room ${room.code}${room.seed !== undefined ? ` · Seed ${room.seed}` : ""}`;
   const slotContext = { room, seat, connection };
   const pendingIntent = onlineConnection.pendingIntentId !== null;
+  const historyHref =
+    room.practice || room.matchId === null ? undefined : matchDetailPath(room.matchId);
   return (
     <PlayerNamesProvider plates={plates}>
       <OnlineResponseProvider
@@ -96,6 +99,7 @@ function OnlineMatch({
             rematch,
             onRematch: () => controller.requestRematch(),
             onLeaveRoom,
+            ...(historyHref === undefined ? {} : { historyHref }),
             lobbyPanel: (
               <OnlineRoomPanel
                 room={room}
