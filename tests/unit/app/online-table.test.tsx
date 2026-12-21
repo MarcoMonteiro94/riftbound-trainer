@@ -398,6 +398,8 @@ describe("MatchLifecycle online", () => {
       ),
     );
     const result = container.querySelector('[data-testid="game-result"]');
+    // #1172: online result opts into the short-landscape two-column layout.
+    expect(result?.getAttribute("data-online")).toBe("true");
     expect(result?.textContent).toContain("Opponent wants a rematch.");
     expect(result?.textContent).not.toContain("New game");
     expect(result?.textContent).not.toContain("Replay same shuffle");

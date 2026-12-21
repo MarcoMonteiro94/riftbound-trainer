@@ -120,6 +120,8 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   expect(container.querySelector('[aria-label="Opening hand"]')).toBeNull();
   const result = container.querySelector('[data-testid="game-result"]')!;
   expect(result.getAttribute("data-outcome")).toBe("loss");
+  // #1172: only the online result opts into the short-landscape two-column layout.
+  expect(result.getAttribute("data-online")).toBeNull();
   expect(result.getAttribute("role")).toBe("dialog");
   expect(result.getAttribute("aria-modal")).toBe("true");
   expect(result.getAttribute("aria-labelledby")).toBe("result-title");
