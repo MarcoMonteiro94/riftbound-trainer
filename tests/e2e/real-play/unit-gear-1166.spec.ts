@@ -22,10 +22,17 @@ const cardLabel = async (page: Page, region: string | RegExp, prefix: string): P
 /** Ends the turn and plays through the bot's turn until Orianna asks to choose a gear. */
 async function endTurnToOrianna(page: Page): Promise<void> {
   const action = chainAction(page);
+  const clickIfEnabled = () =>
+    action
+      .evaluate((el) => {
+        const button = el as HTMLButtonElement;
+        if (!button.disabled) button.click();
+      })
+      .catch(() => {});
   for (let i = 0; i < 40; i++) {
     const text = (await action.textContent().catch(() => "")) ?? "";
     if (text === "End Turn") break;
-    if (await action.isEnabled().catch(() => false)) await action.click().catch(() => {});
+    if (await action.isEnabled().catch(() => false)) await clickIfEnabled();
     await page.waitForTimeout(150);
   }
   await expect(action).toHaveText("End Turn");
@@ -43,7 +50,7 @@ async function endTurnToOrianna(page: Page): Promise<void> {
     }
     const label = (await action.textContent().catch(() => "")) ?? "";
     if (label !== "End Turn" && (await action.isEnabled().catch(() => false))) {
-      await action.click().catch(() => {});
+      await clickIfEnabled();
     }
     await page.waitForTimeout(100);
   }
