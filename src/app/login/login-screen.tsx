@@ -38,6 +38,7 @@ export interface AuthCredentials {
   readonly email: string;
   readonly password: string;
   readonly next?: string | undefined;
+  readonly keepSignedIn: boolean;
 }
 
 export interface LoginScreenProps {
@@ -56,6 +57,7 @@ export interface LoginScreenProps {
   readonly signUpAction: (input: AuthCredentials) => Promise<AuthActionResult>;
   readonly startGoogleAuthAction: (input: {
     readonly next?: string | undefined;
+    readonly keepSignedIn?: boolean | undefined;
   }) => Promise<GoogleAuthStartResult>;
   /** Navegação para a URL do provider (injetável nos testes). */
   readonly navigateTo?: ((url: string) => void) | undefined;
@@ -181,7 +183,12 @@ export function LoginScreen({
     setNotice(null);
     setPending("form");
     try {
-      const credentials: AuthCredentials = { email: email.trim(), password, next: nextPath };
+      const credentials: AuthCredentials = {
+        email: email.trim(),
+        password,
+        next: nextPath,
+        keepSignedIn,
+      };
       const result =
         mode === "signin" ? await signInAction(credentials) : await signUpAction(credentials);
       if (!result.ok) {
@@ -211,7 +218,7 @@ export function LoginScreen({
     setNotice(null);
     setPending("google");
     try {
-      const result = await startGoogleAuthAction({ next: nextPath });
+      const result = await startGoogleAuthAction({ next: nextPath, keepSignedIn });
       if (!result.ok) {
         setAuthError(result.error);
         setPending(null);

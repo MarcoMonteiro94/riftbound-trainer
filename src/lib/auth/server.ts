@@ -8,6 +8,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { readSupabasePublicConfig } from "./config";
+import { applyCookiePersistence, SESSION_ONLY_COOKIE, SESSION_ONLY_COOKIE_VALUE } from "./cookies";
 import { fetchWithTimeout } from "./fetch";
 import { displayNameFromMetadata } from "./user-metadata";
 
@@ -20,11 +21,17 @@ export interface SessionUser {
 const cookieSecure = () =>
   process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_E2E !== "1";
 
-export async function createServerSupabase() {
+export interface ServerSupabaseOptions {
+  /** `false` grava cookies de sessão (sem `maxAge`/`expires`); padrão persistente. */
+  readonly persistent?: boolean | undefined;
+}
+
+export async function createServerSupabase(options: ServerSupabaseOptions = {}) {
   const config = readSupabasePublicConfig();
   if (!config) throw new Error("Supabase Auth is not configured");
   const cookieStore = await cookies();
   const secure = cookieSecure();
+  const persistent = options.persistent ?? true;
   return createServerClient(config.url, config.anonKey, {
     global: { fetch: fetchWithTimeout() },
     cookieOptions: { httpOnly: true, sameSite: "lax", path: "/", secure },
@@ -39,7 +46,7 @@ export async function createServerSupabase() {
         try {
           for (const { name, value, options } of cookiesToSet) {
             cookieStore.set(name, value, {
-              ...options,
+              ...applyCookiePersistence(options, persistent),
               httpOnly: true,
               sameSite: "lax",
               path: "/",
@@ -51,6 +58,24 @@ export async function createServerSupabase() {
         }
       },
     },
+  });
+}
+
+/**
+ * Grava/remove o marcador de sessão usado pelo proxy: `persistent=false` grava
+ * um cookie de sessão sem `maxAge`; `true` apaga o marcador antigo.
+ */
+export async function markSessionPersistence(persistent: boolean): Promise<void> {
+  const cookieStore = await cookies();
+  if (persistent) {
+    cookieStore.delete(SESSION_ONLY_COOKIE);
+    return;
+  }
+  cookieStore.set(SESSION_ONLY_COOKIE, SESSION_ONLY_COOKIE_VALUE, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: cookieSecure(),
   });
 }
 
@@ -95,6 +120,7 @@ export async function clearSupabaseAuthCookies(): Promise<void> {
     for (const { name } of cookieStore.getAll()) {
       if (name.startsWith("sb-") && name.includes("-auth-token")) cookieStore.delete(name);
     }
+    cookieStore.delete(SESSION_ONLY_COOKIE);
   } catch {
     // Outside a request scope (tests): nothing to clear.
   }

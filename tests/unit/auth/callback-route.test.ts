@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   exchangeCodeForSession: vi.fn(),
+  createServerSupabase: vi.fn(),
   revalidatePath: vi.fn(),
   configured: true,
 }));
@@ -14,19 +15,23 @@ vi.mock("@/lib/auth/config", () => ({
     mocks.configured ? { url: "http://auth.local", anonKey: "anon" } : null,
 }));
 vi.mock("@/lib/auth/server", () => ({
-  createServerSupabase: async () => ({
-    auth: { exchangeCodeForSession: mocks.exchangeCodeForSession },
-  }),
+  createServerSupabase: (...args: unknown[]) => mocks.createServerSupabase(...args),
 }));
 
 const { GET } = await import("@/app/auth/callback/route");
 
-function request(path: string) {
-  return new NextRequest(`http://localhost:3100${path}`);
+function request(path: string, cookie?: string) {
+  const headers = new Headers();
+  if (cookie) headers.set("cookie", cookie);
+  return new NextRequest(`http://localhost:3100${path}`, { headers });
 }
 
 beforeEach(() => {
   mocks.exchangeCodeForSession.mockReset();
+  mocks.createServerSupabase.mockReset();
+  mocks.createServerSupabase.mockResolvedValue({
+    auth: { exchangeCodeForSession: mocks.exchangeCodeForSession },
+  });
   mocks.revalidatePath.mockReset();
   mocks.configured = true;
 });
@@ -47,6 +52,22 @@ describe("GET /auth/callback", () => {
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("http://localhost:3100/decks?tab=mine");
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: true });
+  });
+
+  it("keeps the OAuth session cookie non-persistent when the session-only hint is set", async () => {
+    mocks.exchangeCodeForSession.mockResolvedValue({
+      data: { session: { access_token: "t" }, user: { id: "u1" } },
+      error: null,
+    });
+    const response = await GET(
+      request(
+        "/auth/callback?code=auth-code",
+        "rb-session-only=1; sb-localhost-auth-token=session",
+      ),
+    );
+    expect(response.status).toBe(307);
+    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: false });
   });
 
   it("works without sb_flow_id and ignores an external next", async () => {

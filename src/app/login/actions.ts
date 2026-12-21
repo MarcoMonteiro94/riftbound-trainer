@@ -10,7 +10,11 @@ import {
 } from "@/lib/auth/errors";
 import { authRequestOrigin, googleCallbackUrl, googleProviderStatus } from "@/lib/auth/oauth";
 import { safeLoginNext } from "@/lib/auth/routes";
-import { clearSupabaseAuthCookies, createServerSupabase } from "@/lib/auth/server";
+import {
+  clearSupabaseAuthCookies,
+  createServerSupabase,
+  markSessionPersistence,
+} from "@/lib/auth/server";
 import type {
   AuthActionResult,
   AuthFieldErrors,
@@ -23,6 +27,7 @@ interface AuthInput {
   readonly email: string;
   readonly password: string;
   readonly next?: string | undefined;
+  readonly keepSignedIn: boolean;
 }
 
 function parseAuthInput(
@@ -35,6 +40,7 @@ function parseAuthInput(
   const email = typeof record.email === "string" ? record.email.trim() : "";
   const password = typeof record.password === "string" ? record.password : "";
   const next = typeof record.next === "string" ? record.next : undefined;
+  const keepSignedIn = typeof record.keepSignedIn === "boolean" ? record.keepSignedIn : true;
   const fieldErrors = validateLoginFields(email, password);
   if (fieldErrors.email || fieldErrors.password) {
     return { ok: false, error: "Check the highlighted fields.", fieldErrors };
@@ -42,7 +48,7 @@ function parseAuthInput(
   if (email.length > 254 || password.length > 256) {
     return { ok: false, error: "Invalid account request.", fieldErrors: {} };
   }
-  return { ok: true, value: { email, password, next } };
+  return { ok: true, value: { email, password, next, keepSignedIn } };
 }
 
 export async function signInAction(input: unknown): Promise<AuthActionResult> {
@@ -52,12 +58,13 @@ export async function signInAction(input: unknown): Promise<AuthActionResult> {
     return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   }
   try {
-    const supabase = await createServerSupabase();
+    const supabase = await createServerSupabase({ persistent: parsed.value.keepSignedIn });
     const { error } = await supabase.auth.signInWithPassword({
       email: parsed.value.email,
       password: parsed.value.password,
     });
     if (error) return { ok: false, error: authErrorMessage(error) };
+    await markSessionPersistence(parsed.value.keepSignedIn);
     revalidatePath("/", "layout");
     return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
   } catch {
@@ -81,7 +88,7 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
     return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   }
   try {
-    const supabase = await createServerSupabase();
+    const supabase = await createServerSupabase({ persistent: parsed.value.keepSignedIn });
     const { data, error } = await supabase.auth.signUp({
       email: parsed.value.email,
       password: parsed.value.password,
@@ -94,6 +101,7 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
         message: "Check your email to confirm your account, then sign in.",
       };
     }
+    await markSessionPersistence(parsed.value.keepSignedIn);
     revalidatePath("/", "layout");
     return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
   } catch {
@@ -101,10 +109,20 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
   }
 }
 
-function parseNextInput(input: unknown): string {
-  if (typeof input !== "object" || input === null) return "/";
+interface GoogleAuthInput {
+  readonly next: string;
+  readonly keepSignedIn: boolean;
+}
+
+function parseGoogleAuthInput(input: unknown): GoogleAuthInput {
+  if (typeof input !== "object" || input === null) {
+    return { next: "/", keepSignedIn: true };
+  }
   const record = input as Record<string, unknown>;
-  return safeLoginNext(typeof record.next === "string" ? record.next : undefined, "/");
+  return {
+    next: safeLoginNext(typeof record.next === "string" ? record.next : undefined, "/"),
+    keepSignedIn: typeof record.keepSignedIn === "boolean" ? record.keepSignedIn : true,
+  };
 }
 
 async function requestOrigin(): Promise<string> {
@@ -123,7 +141,7 @@ async function requestOrigin(): Promise<string> {
  * verifier nos cookies httpOnly do `@supabase/ssr` (sem client secret).
  */
 export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthStartResult> {
-  const nextPath = parseNextInput(input);
+  const { next: nextPath, keepSignedIn } = parseGoogleAuthInput(input);
   const config = readSupabasePublicConfig();
   if (config === null) return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   const providerStatus = await googleProviderStatus(config);
@@ -135,7 +153,7 @@ export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthS
   }
   try {
     const origin = await requestOrigin();
-    const supabase = await createServerSupabase();
+    const supabase = await createServerSupabase({ persistent: keepSignedIn });
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: googleCallbackUrl(origin, nextPath) },
@@ -143,6 +161,7 @@ export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthS
     if (error || typeof data?.url !== "string" || data.url === "") {
       return { ok: false, error: GOOGLE_OAUTH_MESSAGES.failed };
     }
+    await markSessionPersistence(keepSignedIn);
     return { ok: true, url: data.url };
   } catch {
     return { ok: false, error: GOOGLE_OAUTH_MESSAGES.unavailable };

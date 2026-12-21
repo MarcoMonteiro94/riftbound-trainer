@@ -31,6 +31,12 @@ ficam só no dashboard do Supabase.
   (`login-validation.ts`), chamam `signInWithPassword`/`signUp` e mapeiam erros para mensagens
   claras (`src/lib/auth/errors.ts`: credenciais erradas, e-mail não confirmado, conta existente,
   senha fraca, rate limit, contas indisponíveis).
+- **Keep me signed in** (`#1128`): marcado (padrão) grava os cookies Supabase persistentes
+  (`@supabase/ssr`, ~400 dias); desmarcado grava cookies de sessão (`sem maxAge/expires`) no
+  login/cadastro por e-mail e no OAuth Google. `src/lib/auth/cookies.ts` remove `maxAge`/`expires`
+  das opções de escrita sem tocar nas deleções (`maxAge: 0`); o callback OAuth e o refresh do
+  `src/proxy.ts` leem o cookie de sessão `rb-session-only` (httpOnly, sem `maxAge`) para manter a
+  mesma política, e o logout apaga o marcador junto dos cookies `sb-…-auth-token`.
 - **Google OAuth PKCE** (`#1024`): o botão **Continue with Google** em `/login` fica separado do
   formulário e-mail/senha (o guest continua igual nos dois). A page consulta
   `GET {SUPABASE_URL}/auth/v1/settings` (`googleProviderStatus` em `src/lib/auth/oauth.ts`) e passa
@@ -71,8 +77,8 @@ seguro>` (`googleCallbackUrl`, `safeNextPath`) e o SDK anexa `sb_flow_id` (opç�
   sign in” com CTA de volta para a landing; com sessão (auto-confirm), entra direto. O projeto atual está
   sem mudanças de configuração global; se o Nasus quiser auto-confirm para amigos, isso é uma
   decisão de painel/MCP, não do código.
-- **Logout**: `signOutAction` encerra no Auth, limpa cookies `sb-…-auth-token` (mesmo se a rede
-  falhar) e revalida o layout. O botão fica na sidebar do shell (desktop) e em `/account` (aba
+- **Logout**: `signOutAction` encerra no Auth, limpa cookies `sb-…-auth-token` e o marcador
+  `rb-session-only` (mesmo se a rede falhar) e revalida o layout. O botão fica na sidebar do shell (desktop) e em `/account` (aba
   “You” do celular e rota protegida da tela de conta), com o badge **Premium** quando o profile
   tem o flag; depois do sign out o app vai para `/`. Usuário logado que visita `/login` volta para o
   `next` seguro (ou `/`).
@@ -213,7 +219,8 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
 
 - Unit: `tests/unit/auth/` (redirect seguro, erros, config sem service role, verifier de token,
   profile/premium, actions, `oauth.test.ts` para status do provider/`next` seguro/erros/`full_name`,
-  `callback-route.test.ts` para o GET `/auth/callback`) e `tests/unit/app/login.test.tsx`
+  `callback-route.test.ts` para o GET `/auth/callback`, `cookies.test.ts`/`server.test.ts` para a
+  política de persistência #1128) e `tests/unit/app/login.test.tsx`
   (formulário, loading, erros, modos, Google ativo/desabilitado/erro, acessibilidade).
 - Banco: `tests/db/accounts.test.ts` (`pnpm test:db`): trigger/cascade de profiles (incluindo
   metadata Google `full_name`/`name` como conta free), RLS de profiles/decks/deck_cards por
@@ -223,7 +230,8 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
   guest offline; `tests/e2e/login.spec.ts` (desktop e mobile) com um mock local do GoTrue
   (`tests/e2e/support/mock-supabase.ts`, sem rede/segredos) e login real pelo Next: sign in, sign
   up com/sem sessão, e-mail não confirmado, credenciais erradas, conta duplicada, `next` externo
-  bloqueado, guest, badge Premium (quando há `DATABASE_URL`) e logout.
+  bloqueado, guest, badge Premium (quando há `DATABASE_URL`), logout e `login-keep-signed-in-1128.spec.ts`
+  (cookies de sessão com o checkbox desmarcado, persistentes com ele marcado, inclusive no Google).
 - E2E Google: `tests/e2e/login-google.spec.ts` (desktop e mobile) contra o mock local do GoTrue,
   que expõe `/auth/v1/settings`, `/auth/v1/authorize` e `/auth/v1/token?grant_type=pkce` e valida o
   S256 code verifier: cobre o botão, o callback PKCE sem rede externa, cookies de sessão httpOnly

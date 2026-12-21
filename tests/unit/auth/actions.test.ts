@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   settingsFetch: vi.fn(),
   revalidatePath: vi.fn(),
   clearCookies: vi.fn(),
+  createServerSupabase: vi.fn(),
+  markPersistence: vi.fn(),
   configured: true,
 }));
 
@@ -21,15 +23,9 @@ vi.mock("@/lib/auth/config", () => ({
     mocks.configured ? { url: "http://auth.local", anonKey: "anon" } : null,
 }));
 vi.mock("@/lib/auth/server", () => ({
-  createServerSupabase: async () => ({
-    auth: {
-      signInWithPassword: mocks.signInWithPassword,
-      signUp: mocks.signUp,
-      signOut: mocks.signOut,
-      signInWithOAuth: mocks.signInWithOAuth,
-    },
-  }),
+  createServerSupabase: (...args: unknown[]) => mocks.createServerSupabase(...args),
   clearSupabaseAuthCookies: mocks.clearCookies,
+  markSessionPersistence: (...args: unknown[]) => mocks.markPersistence(...args),
 }));
 
 const { signInAction, signOutAction, signUpAction, startGoogleAuthAction } =
@@ -49,6 +45,17 @@ beforeEach(() => {
   mocks.settingsFetch.mockReset();
   mocks.revalidatePath.mockReset();
   mocks.clearCookies.mockReset();
+  mocks.createServerSupabase.mockReset();
+  mocks.createServerSupabase.mockResolvedValue({
+    auth: {
+      signInWithPassword: mocks.signInWithPassword,
+      signUp: mocks.signUp,
+      signOut: mocks.signOut,
+      signInWithOAuth: mocks.signInWithOAuth,
+    },
+  });
+  mocks.markPersistence.mockReset();
+  mocks.markPersistence.mockResolvedValue(undefined);
   mocks.configured = true;
   settings(true);
   vi.stubGlobal("fetch", mocks.settingsFetch);
@@ -89,6 +96,8 @@ describe("auth server actions", () => {
       email: "marco@riftbound.gg",
       password: "correcthorse",
     });
+    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: true });
+    expect(mocks.markPersistence).toHaveBeenCalledWith(true);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
 
     await expect(
@@ -108,6 +117,7 @@ describe("auth server actions", () => {
       signInAction({ email: "marco@riftbound.gg", password: "wronghorse" }),
     ).resolves.toEqual({ ok: false, error: "Incorrect email or password." });
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.markPersistence).not.toHaveBeenCalled();
   });
 
   it("sign up returns the confirmation state when Supabase has no session", async () => {
@@ -125,7 +135,36 @@ describe("auth server actions", () => {
     await expect(
       signUpAction({ email: "new@riftbound.gg", password: "correcthorse", next: "/decks" }),
     ).resolves.toEqual({ ok: true, status: "signed_in", next: "/decks" });
+    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: true });
+    expect(mocks.markPersistence).toHaveBeenCalledWith(true);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("unchecked Keep me signed in uses session cookies for sign in and sign up", async () => {
+    mocks.signInWithPassword.mockResolvedValue({ error: null });
+    await expect(
+      signInAction({ email: "marco@riftbound.gg", password: "correcthorse", keepSignedIn: false }),
+    ).resolves.toEqual({ ok: true, status: "signed_in", next: "/" });
+    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: false });
+    expect(mocks.markPersistence).toHaveBeenCalledWith(false);
+
+    mocks.signUp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
+    await expect(
+      signUpAction({ email: "new@riftbound.gg", password: "correcthorse", keepSignedIn: false }),
+    ).resolves.toEqual({ ok: true, status: "signed_in", next: "/" });
+    expect(mocks.createServerSupabase).toHaveBeenLastCalledWith({ persistent: false });
+    expect(mocks.markPersistence).toHaveBeenLastCalledWith(false);
+
+    mocks.signInWithPassword.mockResolvedValue({
+      error: { code: "invalid_credentials", message: "Invalid login credentials" },
+    });
+    mocks.markPersistence.mockClear();
+    await signInAction({
+      email: "marco@riftbound.gg",
+      password: "wronghorse",
+      keepSignedIn: false,
+    });
+    expect(mocks.markPersistence).not.toHaveBeenCalled();
   });
 
   it("sign up maps duplicate email and requires 8+ characters", async () => {
@@ -164,12 +203,18 @@ describe("auth server actions", () => {
       "http://auth.local/auth/v1/settings",
       expect.objectContaining({ method: "GET", cache: "no-store" }),
     );
+    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: true });
+    expect(mocks.markPersistence).toHaveBeenCalledWith(true);
 
     await startGoogleAuthAction({ next: "https://evil.example/phish" });
     expect(mocks.signInWithOAuth).toHaveBeenLastCalledWith({
       provider: "google",
       options: { redirectTo: "http://localhost:3100/auth/callback?next=%2F" },
     });
+
+    await startGoogleAuthAction({ next: "/decks", keepSignedIn: false });
+    expect(mocks.createServerSupabase).toHaveBeenLastCalledWith({ persistent: false });
+    expect(mocks.markPersistence).toHaveBeenLastCalledWith(false);
   });
 
   it("fails clearly when Google is disabled, unavailable or accounts are unconfigured", async () => {
