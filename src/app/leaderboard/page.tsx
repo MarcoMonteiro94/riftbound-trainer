@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requirePageUser } from "@/lib/auth/guard";
 import { currentSeason, parseLeaderboardQueryParams } from "@/lib/leaderboard";
+import { firstSearchParam } from "@/lib/search-params";
 import styles from "./leaderboard.module.css";
 import { LeaderboardScreen } from "./leaderboard-screen";
 import { LeaderboardInvalidSeason } from "./leaderboard-view";
@@ -17,14 +18,16 @@ export const dynamic = "force-dynamic";
 export default async function LeaderboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ season?: string | string[] | undefined }>;
+  searchParams: Promise<{
+    season?: string | string[] | undefined;
+    limit?: string | string[] | undefined;
+  }>;
 }) {
   await requirePageUser("/leaderboard");
 
   const params = await searchParams;
-  const rawSeason = typeof params.season === "string" ? params.season : null;
   const parsed = parseLeaderboardQueryParams({
-    get: (name) => (name === "season" ? rawSeason : null),
+    get: (name) => firstSearchParam(params[name as keyof typeof params]),
   });
   const current = currentSeason();
   if (!parsed.ok) {

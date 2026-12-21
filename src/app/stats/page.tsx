@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePageUser } from "@/lib/auth/guard";
+import { firstSearchParam } from "@/lib/search-params";
 import { parseGlobalStatsQueryParams } from "@/lib/stats/global";
 import styles from "./stats.module.css";
 import { StatsScreen } from "./stats-screen";
@@ -26,10 +27,8 @@ export default async function StatsPage({
   await requirePageUser("/stats");
 
   const params = await searchParams;
-  const read = (name: string): string | null => {
-    const value = params[name as keyof typeof params];
-    return typeof value === "string" ? value : null;
-  };
+  const read = (name: string): string | null =>
+    firstSearchParam(params[name as keyof typeof params]);
   const parsed = parseGlobalStatsQueryParams({ get: read });
   if (!parsed.ok) {
     return (

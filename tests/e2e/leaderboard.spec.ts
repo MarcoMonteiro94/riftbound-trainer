@@ -332,6 +332,24 @@ test("signed-in leaderboard shows rank, tie-break, provisional, your rank, seaso
   await expect(page.getByTestId("leaderboard-table")).toHaveCount(0);
   await expect(page.getByTestId("your-rank")).toHaveCount(0);
 
+  // Repeated query params use the first value, matching the API's URLSearchParams.get (#1168).
+  await page.goto(`/leaderboard?season=${PAST_SEASON}&season=${season}`);
+  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(PAST_SEASON));
+  await expect(page.getByTestId("season-select")).toHaveValue(PAST_SEASON);
+  await expect(await visibleRows(page)).toHaveCount(1);
+
+  await page.goto(`/leaderboard?season=${season}&limit=1&limit=50`);
+  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(season));
+  await expect(page.getByTestId("season-select")).toHaveValue(season);
+  await expect(await visibleRows(page)).toHaveCount(1);
+
+  await page.goto("/leaderboard?season=bad&season=2025-11");
+  await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
+  await page.goto("/leaderboard?limit=0&limit=50");
+  await expect(page.getByTestId("invalid-season")).toContainText(
+    "Limit must be a whole number from 1 to 100.",
+  );
+
   // Invalid season shows a clear error state with a way back.
   await page.goto("/leaderboard?season=bad");
   await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");

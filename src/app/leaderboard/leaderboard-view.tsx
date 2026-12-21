@@ -308,7 +308,7 @@ export function LeaderboardInvalidSeason({
         </div>
       </header>
       <section className={styles.errorState} role="alert" data-testid="invalid-season">
-        <h2 className={styles.errorTitle}>That season link isn&apos;t valid</h2>
+        <h2 className={styles.errorTitle}>That leaderboard link isn&apos;t valid</h2>
         <p className={styles.muted}>{message}</p>
         <p className={styles.muted}>
           Pick a season from the {seasonLabel(currentSeason)} leaderboard.
