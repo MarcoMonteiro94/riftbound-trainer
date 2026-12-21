@@ -63,7 +63,7 @@ import {
   type Location,
   type Seat,
 } from "./types";
-import { isUnitGear } from "./types";
+import { isPrintedUnitGear, isUnitLike } from "./types";
 
 export { canonicalPayment } from "./payment";
 
@@ -264,6 +264,7 @@ function priorityCandidates(
       }
       return cost === null || payWith === null ? null : payWith.length > 0 ? { payWith } : {};
     };
+    const unitLike = def.type === "unit" || isPrintedUnitGear(def);
     const locations = (
       timed
         ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders, active())
@@ -271,7 +272,7 @@ function priorityCandidates(
     ).filter(
       (location) =>
         !(
-          def.type === "unit" &&
+          unitLike &&
           location.kind === "battlefield" &&
           hasRestriction(
             state,
@@ -300,8 +301,9 @@ function priorityCandidates(
     }
     const pay = priceForLocation();
     if (pay === null) continue;
-    const baseOnly = def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
-    if (def.type === "unit" || (def.type === "gear" && !baseOnly)) {
+    const baseOnly =
+      !unitLike && def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
+    if (unitLike || (def.type === "gear" && !baseOnly)) {
       // A gear that only goes to its Base keeps the intent without a Location.
       for (const location of locations) {
         candidates.push({ type: "playCard", seat, cardId, location, ...pay });
@@ -517,7 +519,7 @@ function standardMoveCandidates(
       !card.exhausted &&
       // 718.5.c: an Attached card cannot Move on its own.
       card.attachedTo === undefined &&
-      (definitionOf(state, defs, id)?.type === "unit" || isUnitGear(state, id))
+      isUnitLike(state, definitionOf(state, defs, id), id)
     );
   };
   const inBase = state.players[seat].base.filter(ready).sort(compareIds);

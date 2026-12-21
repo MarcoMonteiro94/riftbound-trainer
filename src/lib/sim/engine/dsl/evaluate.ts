@@ -25,7 +25,9 @@ import { tagsOf } from "../tags";
 import { turnCounterValue } from "../turn-counters";
 import type { EngineRules } from "../chain";
 import {
+  isPrintedUnitGear,
   isUnitGear,
+  isUnitLike,
   opponentOf,
   cardInstanceId,
   type ChainItem,
@@ -424,7 +426,7 @@ export function mightOfObject(state: GameState, ctx: EvalContext, id: CardInstan
   const instance = instanceOf(state, id);
   if (!instance) return 0;
   const def = defOf(ctx, instance);
-  if (def.type !== "unit") return 0;
+  if (!isUnitLike(state, def, id)) return 0;
   return mightOf(state, ctx, id, def, locateCard(state, id));
 }
 
@@ -686,7 +688,7 @@ export function matchesFilter(
   if (
     types !== null &&
     !types.includes(def.type) &&
-    !(types.includes("unit") && isUnitGear(state, objectId))
+    !(types.includes("unit") && (isPrintedUnitGear(def) || isUnitGear(state, objectId)))
   ) {
     return false;
   }
@@ -897,7 +899,7 @@ export function matchesFilter(
     const sourceInstance = instanceOf(state, ctx.source);
     if (sourceInstance === undefined) return false;
     const sourceDef = defOf(ctx, sourceInstance);
-    if (sourceDef.type !== "unit") return false;
+    if (!isUnitLike(state, sourceDef, ctx.source)) return false;
     const sourceMight = mightOf(state, ctx, ctx.source, sourceDef, locateCard(state, ctx.source));
     const wanted =
       filter.totalMightBelowSource === "friendly" ? ctx.controller : opponentOf(ctx.controller);
@@ -906,13 +908,13 @@ export function matchesFilter(
       const unit = instanceOf(state, id);
       if (unit === undefined) continue;
       const unitDef = defOf(ctx, unit);
-      if (unitDef.type !== "unit" || unit.controller !== wanted) continue;
+      if (!isUnitLike(state, unitDef, id) || unit.controller !== wanted) continue;
       total += mightOf(state, ctx, id, unitDef, locateCard(state, id));
     }
     if (!(sourceMight > total)) return false;
   }
   if (filter.alone !== undefined) {
-    if (def.type !== "unit") return false;
+    if (!isUnitLike(state, def, objectId)) return false;
     const at = where?.zone === "battlefieldCard" ? null : locationOf(state, objectId);
     if (at === null) return false;
     const controller = controllerOfObject(state, instance, where);
@@ -925,7 +927,8 @@ export function matchesFilter(
       if (id === objectId) return false;
       const other = instanceOf(state, id);
       if (other === undefined) return false;
-      if (defOf(ctx, other).type !== "unit" || other.controller !== controller) return false;
+      if (!isUnitLike(state, defOf(ctx, other), id) || other.controller !== controller)
+        return false;
       return true;
     });
     if (hasOther === filter.alone) return false;
@@ -977,7 +980,7 @@ export function matchesFilter(
     filter.mightBelowSource !== undefined ||
     filter.mighty !== undefined
   ) {
-    if (def.type !== "unit") return false;
+    if (!isUnitLike(state, def, objectId)) return false;
     const might = mightOf(state, ctx, objectId, def, where);
     if (filter.might !== undefined && !compare(might, filter.might)) return false;
     if (filter.mightVsBound !== undefined) {
@@ -1052,7 +1055,7 @@ export function matchesFilter(
     return false;
   }
   if (filter.damaged !== undefined) {
-    if (def.type !== "unit") return false;
+    if (!isUnitLike(state, def, objectId)) return false;
     if (instance.damage > 0 !== filter.damaged) return false;
   }
   if (filter.token !== undefined && (instance.token === true) !== filter.token) return false;
@@ -1100,7 +1103,7 @@ export function matchesFilter(
     if (!has) return false;
   }
   if (filter.equipped !== undefined) {
-    if (def.type !== "unit") return false;
+    if (!isUnitLike(state, def, objectId)) return false;
     const equipped = (instance.attachments ?? []).some((attachmentId) => {
       const attachment = instanceOf(state, attachmentId);
       if (attachment === undefined || attachment.attachedTo !== objectId) return false;
@@ -1385,7 +1388,7 @@ export function evaluateCondition(
         const instance = instanceOf(state, id);
         if (!instance) continue;
         const def = defOf(ctx, instance);
-        if (def.type !== "unit") continue;
+        if (!isUnitLike(state, def, id)) continue;
         total += mightOf(state, ctx, id, def, locateCard(state, id));
       }
       return compare(total, condition.compare);
@@ -1708,7 +1711,7 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
       const instance = instanceOf(state, id);
       if (!instance) continue;
       const def = defOf(ctx, instance);
-      if (def.type !== "unit") continue;
+      if (!isUnitLike(state, def, id)) continue;
       const might = mightOf(state, ctx, id, def, locateCard(state, id));
       if (might > highest) highest = might;
     }

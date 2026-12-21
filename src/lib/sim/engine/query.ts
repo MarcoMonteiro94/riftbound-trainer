@@ -17,7 +17,7 @@ import type {
   Seat,
 } from "./types";
 import { locateCard } from "./zones";
-import { isUnitGear } from "./types";
+import { isUnitLike } from "./types";
 
 /** Index of the battlefield whose card is `id` in `state.battlefields`, or -1. */
 export function battlefieldIndex(state: GameState, id: CardInstanceId): number {
@@ -54,11 +54,7 @@ export function unitsAt(
   if (loc.kind === "battlefield") return [...getBattlefield(state, loc.id).units];
   return state.players[loc.seat].base.filter((id) => {
     const defId = state.cards[id]?.defId;
-    return (
-      defId !== undefined &&
-      Object.hasOwn(defs, defId) &&
-      (defs[defId]!.type === "unit" || isUnitGear(state, id))
-    );
+    return defId !== undefined && Object.hasOwn(defs, defId) && isUnitLike(state, defs[defId], id);
   });
 }
 

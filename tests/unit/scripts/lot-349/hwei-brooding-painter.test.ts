@@ -19,8 +19,9 @@ const poro = free("Daring Poro");
 const spell = gearDef("hwei-spell", { type: "spell", tags: [] });
 const gear = gearDef("hwei-gear");
 const unit = unitDef("hwei-unit", 3);
+const porobot = free("Patched Porobot");
 const rune = def("Fury Rune");
-const defs = defsOf(hwei, poro, spell, gear, unit, rune);
+const defs = defsOf(hwei, poro, spell, gear, unit, porobot, rune);
 
 function stage(type: "spell" | "gear" | "unit") {
   const card = type === "spell" ? spell : type === "gear" ? gear : unit;
@@ -81,7 +82,7 @@ describe("Hwei - Brooding Painter: When I move, draw 1, then discard 1. Then, by
     for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(true);
   });
 
-  it("discarding a Gear readies up to 2 runes, asking only after the discard and never targeting them", () => {
+  it("discarding a Gear readies up to 2 runes, asking only after the discard and targeting the runes at trigger finalization", () => {
     const { game, target } = stage("gear");
     const runeIds = namedIn(game, "p1", "base", rune.id);
     const [hweiId] = namedIn(game, "p1", "base", hwei.id);
@@ -105,6 +106,7 @@ describe("Hwei - Brooding Painter: When I move, draw 1, then discard 1. Then, by
     expect(game.state.pendingDecision).toMatchObject({ params: { min: 0, max: 2 } });
     expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
     game.decide(runeIds);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(2);
     driveWith(game, (next) => {
       if (next.kind === "chooseObjects") throw new Error("Unexpected choice after the runes");
       if (next.kind === "yesNo") return true;
@@ -112,7 +114,7 @@ describe("Hwei - Brooding Painter: When I move, draw 1, then discard 1. Then, by
     });
     resolveAll(game);
     expect(namedIn(game, "p1", "trash", gear.id)).toHaveLength(1);
-    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(2);
     for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(false);
   });
 
@@ -143,6 +145,69 @@ describe("Hwei - Brooding Painter: When I move, draw 1, then discard 1. Then, by
     expect(mightOf(game, movedHwei)).toBe(8);
     expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
     for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(true);
+  });
+
+  it("discarding a Unit Gear triggers both Unit (+3 Might) and Gear (ready 2 runes) triggers, ordered by the controller, without playing the discarded card", () => {
+    const game = makeGame(
+      {
+        p1: {
+          base: [hwei.id],
+          hand: [porobot.id],
+          mainDeck: Array<string>(6).fill(poro.id),
+          exhaustedRunes: [rune.id, rune.id],
+          runeDeck: [rune.id, rune.id],
+        },
+      },
+      defs,
+    );
+    game.edit((draft) => {
+      for (const bf of draft.battlefields) bf.controller = "p1";
+    });
+    const [hweiId] = namedIn(game, "p1", "base", hwei.id);
+    const [target] = namedIn(game, "p1", "hand", porobot.id);
+    const runeIds = namedIn(game, "p1", "base", rune.id);
+    game.apply({
+      type: "standardMove",
+      seat: "p1",
+      unitIds: [hweiId!],
+      destination: { kind: "battlefield", id: game.state.battlefields[0]!.card },
+    });
+    settle(game);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    expect(game.state.pendingDecision!.options as readonly string[]).toContain(target);
+    game.decide([target]);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "orderItems" });
+    const order = [...(game.state.pendingDecision!.options as readonly string[])];
+    expect(order).toHaveLength(2);
+    game.decide([...order].reverse());
+    const seen: string[] = [];
+    for (let guard = 0; guard < 30; guard += 1) {
+      const decision = game.state.pendingDecision;
+      if (decision !== null) {
+        seen.push(decision.kind);
+        if (decision.kind === "chooseObjects") {
+          expect([...(decision.options as readonly string[])].sort()).toEqual([...runeIds].sort());
+          game.decide(runeIds);
+          continue;
+        }
+        if (decision.kind === "yesNo") {
+          game.decide(true);
+          continue;
+        }
+        throw new Error(`Unexpected decision ${decision.kind}`);
+      }
+      if (game.state.chain.items.length > 0) {
+        game.passBoth();
+        continue;
+      }
+      break;
+    }
+    expect(seen).toEqual(["chooseObjects"]);
+    expect(namedIn(game, "p1", "trash", porobot.id)).toHaveLength(1);
+    expect(namedIn(game, "p1", "hand", poro.id)).toHaveLength(1);
+    expect(game.state.turnCounters.drawn.p1).toBe(1);
+    expect(mightOf(game, namedIn(game, "p1", "base", hwei.id)[0] ?? hweiId!)).toBe(8);
+    for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(false);
   });
 
   it("only discards a card from the hand (invalid choice rejected)", () => {

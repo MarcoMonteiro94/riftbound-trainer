@@ -23,6 +23,7 @@ import { hasKeyword } from "./keywords";
 import { isOpen, locationOf } from "./query";
 import { hasRestriction } from "./restrictions";
 import {
+  isPrintedUnitGear,
   opponentOf,
   type CardDefinition,
   type CardDefinitionMap,
@@ -363,6 +364,7 @@ export function validPlayLocations(
 ): Location[] {
   const def = definitionOf(state, defs, cardId);
   if (def === undefined || (def.type !== "unit" && def.type !== "gear")) return [];
+  const unitLike = def.type === "unit" || isPrintedUnitGear(def);
   // `effects`: os `activeEffects` já calculados (quem consulta várias cartas os reusa).
   effects ??= activeEffects(state, defs, providers);
   const permissions = permissionEffects(seat, cardId, def, effects);
@@ -370,7 +372,7 @@ export function validPlayLocations(
   const found: Location[] = [];
   if (exclusive.length > 0) {
     found.push(...locationsOfPermissions(state, seat, cardId, exclusive, defs, providers));
-  } else if (def.type === "unit") {
+  } else if (unitLike) {
     found.push({ kind: "base", seat });
     found.push(...battlefields(state, (index) => state.battlefields[index]!.controller === seat));
     found.push(...ambushLocations(state, seat, cardId, defs, providers, effects));
@@ -398,24 +400,23 @@ export function validPlayLocations(
   // "Units can't be played here" (and "only to their base"): a restriction on
   // the battlefield or on the seat removes those battlefields from a unit's
   // legal Locations (355.2).
-  const allowed =
-    def.type === "unit"
-      ? found.filter(
-          (loc) =>
-            loc.kind !== "battlefield" ||
-            !hasRestriction(
-              state,
-              defs,
-              seat,
-              "playUnitToBattlefield",
-              providers,
-              {
-                battlefield: loc.id,
-              },
-              effects,
-            ),
-        )
-      : found;
+  const allowed = unitLike
+    ? found.filter(
+        (loc) =>
+          loc.kind !== "battlefield" ||
+          !hasRestriction(
+            state,
+            defs,
+            seat,
+            "playUnitToBattlefield",
+            providers,
+            {
+              battlefield: loc.id,
+            },
+            effects,
+          ),
+      )
+    : found;
   // Sem repetição (822.2), Base primeiro, battlefields na ordem do tabuleiro.
   const order = (loc: Location) =>
     loc.kind === "base" ? -1 : state.battlefields.findIndex((bf) => bf.card === loc.id);

@@ -79,6 +79,12 @@ export const catalogCardSchema = z.strictObject({
   /** Canonical name (132), without the printing suffix ("(Alternate Art)"). */
   name: z.string().min(1),
   type: z.enum(CARD_TYPES),
+  /**
+   * A printed Unit-Gear (#1176): both a Gear and a Unit (Patched Porobot).
+   * Its `type` is gear and its printed `might` is the Unit's Might; on the
+   * board the engine gives it the same `unitGear` effect as Orianna/Upgrade!!!.
+   */
+  unitGear: z.literal(true).optional(),
   supertype: z.enum(SUPERTYPES).nullable(),
   /** Domains (134). Colorless cards have none. */
   domains: z.array(z.enum(DOMAINS)),
@@ -133,11 +139,16 @@ export const catalogSchema = z.array(catalogCardSchema);
  * - `mightBonus`: the printed "+N Might" of an Equipment (137, 479.4.d), which
  *   the source data does not carry; read from the card image. A card script's
  *   own `mightBonus` wins over it.
+ * - `unitGear`: cards printed as Unit-Gear (RiftHunt lists them as Unit):
+ *   the catalog stores them as a Gear with their printed Might and the
+ *   `unitGear` flag, the same type as a Gear turned into a unit gear by
+ *   Orianna or Upgrade!!!.
  */
 export const cardOverridesSchema = z.strictObject({
   powerCost: z.record(z.string(), z.array(z.enum(POWER_SYMBOLS)).min(1)),
   textSource: z.record(z.string(), z.string().min(1)),
   rulesText: z.record(z.string(), z.array(z.string().min(1)).min(1)).optional(),
   mightBonus: z.record(z.string(), z.number().int().positive()).optional(),
+  unitGear: z.record(z.string(), z.literal(true)).optional(),
 });
 export type CardOverrides = z.infer<typeof cardOverridesSchema>;

@@ -61,6 +61,14 @@ describe("toCardDefinition", () => {
     });
   });
 
+  it("keeps the printed Unit-Gear flag and printed Might on a Gear", () => {
+    expect(toCardDefinition(catalogCard("Patched Porobot"), NO_OVERRIDES)).toMatchObject({
+      type: "gear",
+      unitGear: true,
+      might: 2,
+    });
+  });
+
   it("reads each Power symbol of a multi-domain card with no override as [C] (135.2.e.6.c)", () => {
     expect(toCardDefinition(multiDomain, NO_OVERRIDES).powerCost).toEqual(["C", "C"]);
     const daisy = catalogCard("Daisy!");

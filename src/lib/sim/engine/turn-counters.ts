@@ -10,6 +10,7 @@ import type { Draft } from "immer";
 import type { TriggerCondition } from "./dsl/trigger";
 import type { TurnCounterEvent } from "./dsl/condition";
 import {
+  isPrintedUnitGear,
   opponentOf,
   type CardDefinitionMap,
   type GameEvent,
@@ -196,15 +197,18 @@ export function applyTurnEvent(
       }
       played.total += 1;
       if (token) played.token += 1;
-      if (type === "unit") {
+      const unitGear = isPrintedUnitGear(definition);
+      if (type === "unit" || unitGear) {
         played.unit += 1;
         if (token) played.tokenUnit += 1;
         else played.nonTokenUnit += 1;
-      } else if (type === "gear") {
+      }
+      if (type === "gear") {
         played.gear += 1;
         if (token) played.tokenGear += 1;
         else played.nonTokenGear += 1;
-      } else if (type === "spell") {
+      }
+      if (type === "spell") {
         played.spell += 1;
       }
       return;

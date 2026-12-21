@@ -1,13 +1,16 @@
 /**
- * Reflexive Triggers (387–389): "Do this: …", "Do this N times: …", "Do one
- * of the following: …" inside an effect.
+ * Reflexive Triggers (387–389): "Do this: …", "Do this N times: …", "Do the
+ * following based on …" (`doThisWhen`) and "Do one of the following: …"
+ * inside an effect.
  *
  * - **Creating** (389.1–389.2): the `doThis` step puts its `step` on the
  *   chain as a new Pending item, `times` of them in order, and goes no further
  *   than that first step of playing it (389.2). `doModes` (388.1.b) first asks
  *   the controller which modes (`chooseMode`, distinct unless the script says
  *   `repeat`), then creates one item per chosen mode, in the order they are
- *   written. Each item is an ability item of type `REFLEXIVE_ITEM` with
+ *   written. `doThisWhen` creates one item for every branch whose condition
+ *   holds; two or more queue in `pendingTriggers` so their controller orders
+ *   them (`orderItems`, 389.2). Each item is an ability item of type `REFLEXIVE_ITEM` with
  *   `origin: "triggered"` (a Reflexive Trigger is a Triggered Ability, 388;
  *   346.1), controlled by the effect's controller, and carries its own steps
  *   (it has no printed ability to read them from). Its frame starts with what
@@ -26,10 +29,10 @@ import { pushPending, removeFromChain, type ChainContext } from "../chain";
 import { askDecision, type DecisionContinuation } from "../decision-kinds";
 import { InternalEngineError } from "../errors";
 import type { CardInstanceId, ChainItem, GameState, Seat } from "../types";
-import type { BoundValue } from "./evaluate";
+import { evaluateCondition, type BoundValue } from "./evaluate";
 import type { ExecutorFrame, StepEnv, StepHandler } from "./interpreter";
 import { finalizeModes, modeStepOf } from "./modes";
-import type { DoModesStep, DoThisStep, Step } from "./step";
+import type { DoModesStep, DoThisStep, DoThisWhenStep, Step } from "./step";
 import {
   finalizeTriggerTargets,
   REFLEXIVE_ITEM,
@@ -139,12 +142,69 @@ function createReflexive(draft: Draft<GameState>, env: StepEnv, step: Step, may:
   });
 }
 
+/**
+ * 389.2: queue one Reflexive Trigger in `pendingTriggers` so several created
+ * together are ordered by their controller (`orderItems`). Falls back to the
+ * chain directly when the effect has no source card to name it.
+ */
+function queueReflexive(draft: Draft<GameState>, env: StepEnv, step: Step, label?: string): void {
+  const source = env.frame.source;
+  if (source === null) {
+    createReflexive(draft, env, step, false);
+    return;
+  }
+  const id = `tr${draft.nextInstance}`;
+  draft.nextInstance += 1;
+  draft.pendingTriggers.push(
+    JSON.parse(
+      JSON.stringify({
+        id,
+        controller: env.frame.controller,
+        sourceId: source,
+        defId: draft.cards[source]?.defId ?? "",
+        abilityId: "reflexive",
+        reflexive: {
+          step,
+          bindings: env.evalCtx.bindings,
+          ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
+          ...(env.frame.eventBattlefield === undefined
+            ? {}
+            : { eventBattlefield: env.frame.eventBattlefield }),
+          ...(label === undefined ? {} : { label }),
+        },
+      }),
+    ) as Draft<GameState["pendingTriggers"][number]>,
+  );
+}
+
 /** "Do this (N times): …" (388.1, 388.1.a): N items, in order (389.2). */
 const doThisHandler: StepHandler<DoThisStep> = {
   run: (draft, step, env) => {
     const times = step.times ?? 1;
     for (let i = 0; i < times; i += 1) createReflexive(draft, env, step.step, step.may === true);
     return { did: times > 0 };
+  },
+};
+
+/**
+ * "Do the following based on …": each matching branch creates its own
+ * Reflexive Trigger (389.1); several at once wait for the controller's order
+ * (389.2, `orderItems`).
+ */
+const doThisWhenHandler: StepHandler<DoThisWhenStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const matching = step.branches.filter(
+      (branch) =>
+        branch.condition === undefined || evaluateCondition(state, branch.condition, env.evalCtx),
+    );
+    if (matching.length === 0) return { did: false };
+    if (matching.length === 1) {
+      createReflexive(draft, env, matching[0]!.step, false);
+      return { did: true };
+    }
+    for (const branch of matching) queueReflexive(draft, env, branch.step, branch.label);
+    return { did: true };
   },
 };
 
@@ -182,6 +242,7 @@ const doModesHandler: StepHandler<DoModesStep> = {
 /** The step handlers of Reflexive Triggers. */
 export const REFLEXIVE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   doThis: doThisHandler as StepHandler,
+  doThisWhen: doThisWhenHandler as StepHandler,
   doModes: doModesHandler as StepHandler,
 });
 

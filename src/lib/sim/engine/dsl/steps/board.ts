@@ -47,7 +47,7 @@ import { queueConquerEffects } from "../triggers";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import {
-  isUnitGear,
+  isUnitLike,
   type CardInstanceId,
   type GameState,
   type Location,
@@ -214,7 +214,7 @@ const done = (changed: readonly CardInstanceId[]): StepOutcome => ({
 });
 
 function isUnit(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
-  return env.ctx.defs[state.cards[id]!.defId]?.type === "unit" || isUnitGear(state, id);
+  return isUnitLike(state, env.ctx.defs[state.cards[id]!.defId], id);
 }
 
 /** A whole, finite, non-negative amount; anything else in an action is an engine bug. */

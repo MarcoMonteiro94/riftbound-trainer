@@ -84,6 +84,7 @@ import { canonicalPayment } from "./payment";
 import { payCost, spendContext } from "./runes";
 import {
   chainItemId,
+  isPrintedUnitGear,
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -550,7 +551,8 @@ function playCardPayload(
   facedown: boolean,
   source: PlaySource | null,
 ): ChainItemPayload {
-  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
+  const unitLike = def.type === "unit" || isPrintedUnitGear(def);
+  const type = unitLike ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
   if (facedown) return { type, ignoreBase: true, playedFrom: origin };
   if (source !== null) return { type, from: source.zone, playedFrom: origin };
   return { type, playedFrom: origin };
@@ -596,7 +598,7 @@ function playRestriction(
     }`;
   }
   if (
-    def.type === "unit" &&
+    (def.type === "unit" || isPrintedUnitGear(def)) &&
     location?.kind === "battlefield" &&
     hasRestriction(state, defs, seat, "playUnitToBattlefield", providers, {
       battlefield: location.id,
@@ -684,7 +686,7 @@ function chooseLocation(
     }
     // The rest of the payload (811.1.b: `ignoreBase`) stays.
     item.payload =
-      def.type === "unit"
+      def.type === "unit" || isPrintedUnitGear(def)
         ? { ...item.payload, type: PLAY_UNIT, location: chosen }
         : { ...item.payload, type: PLAY_GEAR, location: chosen };
   };
@@ -733,7 +735,7 @@ function assertPlayLocation(
   reject: Reject,
 ): void {
   if (
-    def.type === "unit" &&
+    (def.type === "unit" || isPrintedUnitGear(def)) &&
     location.kind === "battlefield" &&
     hasRestriction(state, defs, seat, "playUnitToBattlefield", rules.effectProviders, {
       battlefield: location.id,

@@ -491,14 +491,15 @@ export function moveCard(
       linked[`${movedId}:${key.slice(prefix.length)}`] = linked[key]!;
       delete linked[key];
     }
+    // A queued trigger follows its source and the cards it bound to the new object (124).
+    for (const trigger of draft.pendingTriggers) {
+      if (trigger.sourceId === id) trigger.sourceId = movedId;
+      if (playedAs !== undefined && trigger.afterItem === playedAs) trigger.sourceId = movedId;
+      remapBoundCard(trigger.bindings, id, movedId);
+      remapBoundCard(trigger.delayed?.bindings, id, movedId);
+      if (trigger.reflexive !== undefined) remapBoundCard(trigger.reflexive.bindings, id, movedId);
+    }
     if (playedAs !== undefined && (to.zone === "base" || to.zone === "battlefield")) {
-      for (const trigger of draft.pendingTriggers) {
-        if (trigger.afterItem === playedAs) trigger.sourceId = movedId;
-        // 383.4.a: a trigger on `cardPlayed` bound the card as it was on the
-        // Chain; the permanent that entered the board is the new object (124).
-        remapBoundCard(trigger.bindings, id, movedId);
-        remapBoundCard(trigger.delayed?.bindings, id, movedId);
-      }
       // A Reflexive Trigger or other item already on the Chain that bound the
       // card as it was on the Chain (e.g. "when they do, stun it") follows it
       // to the permanent that entered the board (124).
