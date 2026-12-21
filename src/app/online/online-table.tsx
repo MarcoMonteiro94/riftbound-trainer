@@ -37,6 +37,8 @@ export interface OnlineTableProps {
   readonly room: RoomView;
   readonly connection: ConnectionStatus;
   readonly error?: string | null;
+  /** Contas beta (#1209): sem acesso, esconde o histórico e o resultado Ranked. */
+  readonly betaAccess?: boolean;
   readonly onLeaveRoom: () => void;
 }
 
@@ -46,6 +48,7 @@ export function OnlineTable({
   room,
   connection,
   error = null,
+  betaAccess = true,
   onLeaveRoom,
 }: OnlineTableProps) {
   return (
@@ -55,6 +58,7 @@ export function OnlineTable({
         room={room}
         connection={connection}
         error={error}
+        betaAccess={betaAccess}
         onLeaveRoom={onLeaveRoom}
       />
     </MatchProvider>
@@ -66,6 +70,7 @@ function OnlineMatch({
   room,
   connection,
   error,
+  betaAccess = true,
   onLeaveRoom,
 }: Omit<OnlineTableProps, "controller">) {
   const controller = useMatchController() as RemoteMatchController;
@@ -84,10 +89,10 @@ function OnlineMatch({
       ? `/online/room/${room.code}`
       : `${window.location.origin}/online/room/${room.code}`;
   const sourceLabel = `Room ${room.code}${room.seed !== undefined ? ` · Seed ${room.seed}` : ""}`;
-  const slotContext = { room, seat, connection };
+  const slotContext = { room, seat, connection, showRankedResult: betaAccess };
   const pendingIntent = onlineConnection.pendingIntentId !== null;
   const historyHref =
-    room.practice || room.matchId === null || room.historyAvailable === false
+    !betaAccess || room.practice || room.matchId === null || room.historyAvailable === false
       ? undefined
       : matchDetailPath(room.matchId);
   return (

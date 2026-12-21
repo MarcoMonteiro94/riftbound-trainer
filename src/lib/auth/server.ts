@@ -16,6 +16,8 @@ export interface SessionUser {
   readonly id: string;
   readonly email: string | null;
   readonly displayName: string | null;
+  /** `auth.users.created_at` validado pelo GoTrue; usado pelo gate beta (#1209). */
+  readonly createdAt: string | null;
 }
 
 const cookieSecure = () =>
@@ -88,7 +90,8 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     if (error || !data.user) return null;
     const user = data.user;
     const displayName = displayNameFromMetadata(user.user_metadata ?? {});
-    return { id: user.id, email: user.email ?? null, displayName };
+    const createdAt = typeof user.created_at === "string" ? user.created_at : null;
+    return { id: user.id, email: user.email ?? null, displayName, createdAt };
   } catch {
     return null;
   }

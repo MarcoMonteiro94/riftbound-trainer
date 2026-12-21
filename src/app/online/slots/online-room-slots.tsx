@@ -25,6 +25,8 @@ export interface OnlineSlotContext {
   readonly room: RoomView;
   readonly seat: Seat;
   readonly connection: ConnectionStatus;
+  /** Contas beta (#1209): sem acesso, o resultado Ranked não é renderizado. */
+  readonly showRankedResult?: boolean;
 }
 
 export function lobbySlotsFor({ room, seat, connection }: OnlineSlotContext): OnlineLobbySlots {
@@ -49,6 +51,7 @@ export function onlineTableSlotsFor({
   room,
   seat,
   connection,
+  showRankedResult = true,
 }: OnlineSlotContext): OnlineTableSlots {
   return {
     banners: <PresenceNotice room={room} seat={seat} connection={connection} />,
@@ -56,7 +59,9 @@ export function onlineTableSlotsFor({
     lifecycle: {
       result: <LifecycleResultNotice />,
       waiting: <LifecycleWaitingNotice />,
-      ...(room.mode === "ranked" ? { rankedResult: <OnlineRankedResult /> } : {}),
+      ...(room.mode === "ranked" && showRankedResult
+        ? { rankedResult: <OnlineRankedResult /> }
+        : {}),
     },
     panel: <PriorityNotice room={room} seat={seat} />,
     decision: <OnlineDecisionDialog seat={seat} connection={connection} />,

@@ -13,7 +13,7 @@ import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 const V = PROTOCOL_VERSION;
 const TOKENS: Record<string, string> = { "tok-a": "acct-a", "tok-b": "acct-b" };
 const verify = async (token: string) =>
-  TOKENS[token] === undefined ? null : { id: TOKENS[token]!, email: null };
+  TOKENS[token] === undefined ? null : { id: TOKENS[token]!, email: null, beta: true };
 
 class TestConnection implements RoomConnection {
   readonly id: string;

@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import {
   AUTH_STATE_PATH,
+  E2E_BETA_ALLOWLIST,
+  E2E_BETA_CUTOFF,
   MOCK_SUPABASE_ANON_KEY,
   MOCK_SUPABASE_PORT,
   MOCK_SUPABASE_URL,
@@ -128,6 +130,8 @@ export default defineConfig({
             NEXT_PUBLIC_E2E: "1",
             NEXT_PUBLIC_SUPABASE_URL: mockSupabaseUrl,
             NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
+            BETA_ACCESS_CUTOFF: E2E_BETA_CUTOFF,
+            BETA_ALLOWLIST_EMAILS: E2E_BETA_ALLOWLIST,
           },
         },
         {
@@ -141,6 +145,8 @@ export default defineConfig({
             DATABASE_URL: "",
             NEXT_PUBLIC_SUPABASE_URL: mockSupabaseUrl,
             NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
+            BETA_ACCESS_CUTOFF: E2E_BETA_CUTOFF,
+            BETA_ALLOWLIST_EMAILS: E2E_BETA_ALLOWLIST,
           },
         },
       ],

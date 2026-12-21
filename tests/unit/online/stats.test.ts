@@ -24,7 +24,7 @@ const TOKENS: Readonly<Record<string, string>> = {
   "tok-b": ACCOUNTS.b,
 };
 const verify = async (token: string) =>
-  TOKENS[token] === undefined ? null : { id: TOKENS[token]!, email: null };
+  TOKENS[token] === undefined ? null : { id: TOKENS[token]!, email: null, beta: true };
 
 class TestConnection implements RoomConnection {
   readonly id: string;

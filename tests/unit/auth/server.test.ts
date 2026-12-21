@@ -18,7 +18,7 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: (...args: unknown[]) => mocks.createServerClient(...args),
 }));
 
-const { clearSupabaseAuthCookies, createServerSupabase, markSessionPersistence } =
+const { clearSupabaseAuthCookies, createServerSupabase, getSessionUser, markSessionPersistence } =
   await import("@/lib/auth/server");
 
 function clientOptions() {
@@ -118,5 +118,46 @@ describe("server Supabase cookies (#1128)", () => {
     await clearSupabaseAuthCookies();
     expect(mocks.cookieStore.delete).toHaveBeenCalledWith("sb-auth-token.0");
     expect(mocks.cookieStore.delete).toHaveBeenCalledWith("rb-session-only");
+  });
+});
+
+describe("getSessionUser (#1209)", () => {
+  it("reads the validated email and created_at for the beta gate", async () => {
+    mocks.createServerClient.mockReturnValue({
+      auth: {
+        getUser: async () => ({
+          data: {
+            user: {
+              id: "u1",
+              email: "player@riftbound.gg",
+              created_at: "2026-06-01T00:00:00.000Z",
+              user_metadata: { display_name: "Player One" },
+            },
+          },
+          error: null,
+        }),
+      },
+    });
+    await expect(getSessionUser()).resolves.toEqual({
+      id: "u1",
+      email: "player@riftbound.gg",
+      displayName: "Player One",
+      createdAt: "2026-06-01T00:00:00.000Z",
+    });
+  });
+
+  it("returns null when GoTrue has no session or fails", async () => {
+    mocks.createServerClient.mockReturnValue({
+      auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+    });
+    await expect(getSessionUser()).resolves.toBeNull();
+    mocks.createServerClient.mockReturnValue({
+      auth: {
+        getUser: async () => {
+          throw new Error("offline");
+        },
+      },
+    });
+    await expect(getSessionUser()).resolves.toBeNull();
   });
 });

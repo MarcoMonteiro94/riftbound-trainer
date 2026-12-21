@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { requirePageUser } from "@/lib/auth/guard";
+import { BetaLocked } from "@/components/beta/BetaLocked";
 import { currentSeason, parseLeaderboardQueryParams } from "@/lib/leaderboard";
 import { firstSearchParam } from "@/lib/search-params";
 import styles from "./leaderboard.module.css";
@@ -23,7 +25,14 @@ export default async function LeaderboardPage({
     limit?: string | string[] | undefined;
   }>;
 }) {
-  await requirePageUser("/leaderboard");
+  const user = await requirePageUser("/leaderboard");
+  if (!canUseBetaFeatures(user)) {
+    return (
+      <main className={styles.page} data-testid="leaderboard-page">
+        <BetaLocked feature="leaderboard" />
+      </main>
+    );
+  }
 
   const params = await searchParams;
   const parsed = parseLeaderboardQueryParams({

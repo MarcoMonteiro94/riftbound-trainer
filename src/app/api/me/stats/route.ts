@@ -4,7 +4,7 @@
  * por snapshot). Protegido pela sessão (#1042): a conta vem só de
  * `getSessionUser()`, nunca de query/body. `Cache-Control: no-store`.
  */
-import { requireApiUser } from "@/lib/auth/guard";
+import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { readWithDeadline } from "@/lib/db/read";
 import { getUserStats } from "@/lib/db/user-stats";
@@ -19,7 +19,7 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function GET(): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
   const user = auth.user;
 

@@ -27,6 +27,14 @@ locais rodam normalmente, `/decks` avisa que os decks salvos estão indisponíve
 para configurar o banco), e o deck builder e o import permitem salvar um rascunho local no navegador
 (`localStorage`) que reabre em `/decks/local/<id>` e pode ser jogado na prática quando é legal.
 
+## Acesso beta (divulgação)
+
+Leaderboard, Stats/You-stats e Ranked ficam restritos às contas já cadastradas (beta) durante
+a divulgação do site; contas novas continuam com Home, Practice, Casual online/sala privada,
+Cards e Decks. O gate é decidido no servidor por `BETA_ALLOWLIST_EMAILS` (lista de e-mails
+separada por vírgula) e/ou `BETA_ACCESS_CUTOFF` (ISO-8601; contas com `created_at` anterior
+ao corte ficam beta). Veja `.env.example` e `src/lib/beta-access.ts`.
+
 ## Scripts
 
 | Script             | O que faz                                                       |

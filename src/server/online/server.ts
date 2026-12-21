@@ -34,6 +34,7 @@ import {
   type TransportErrorCode,
 } from "@/lib/sim/online";
 import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
+import { BETA_REQUIRED_ERROR, BETA_REQUIRED_MESSAGE } from "@/lib/beta-access";
 import { DEFAULT_ONLINE_CONFIG, isOriginAllowed } from "./config";
 import type { AccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
@@ -226,6 +227,10 @@ async function handleRankedMe(
   }
   if (account === null) {
     respond(401, { error: "unauthorized", message: "Invalid account token" });
+    return;
+  }
+  if (!account.beta) {
+    respond(403, { error: BETA_REQUIRED_ERROR, message: BETA_REQUIRED_MESSAGE });
     return;
   }
   const season = seasonParam ?? seasonFor(options.now());

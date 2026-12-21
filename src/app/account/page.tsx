@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { requirePageUser } from "@/lib/auth/guard";
 import { getViewer } from "@/lib/auth/profile";
 import { AccountScreen } from "@/app/login/account-screen";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** `/account` (aba You): conta logada, badge Premium e Sign out. */
 export default async function AccountPage() {
-  await requirePageUser("/account");
+  const user = await requirePageUser("/account");
   const viewer = await getViewer();
   const displayName =
     viewer?.profile?.displayName ??
@@ -20,6 +21,7 @@ export default async function AccountPage() {
       email={viewer?.user.email ?? null}
       displayName={displayName}
       premium={viewer?.premium === true}
+      showStatsLink={canUseBetaFeatures(user)}
     />
   );
 }

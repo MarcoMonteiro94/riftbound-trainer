@@ -19,6 +19,7 @@ const USER = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "viewer@riftbound.gg",
   displayName: "Viewer",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 
 const renderPage = async (searchParams: Record<string, string | string[] | undefined> = {}) =>
@@ -43,6 +44,22 @@ describe("/leaderboard page (#1133)", () => {
       "NEXT_REDIRECT:/login?next=%2Fleaderboard",
     );
     expect(requirePageUser).toHaveBeenCalledWith("/leaderboard");
+  });
+
+  it("shows the friendly Coming soon screen for non-beta accounts without fetching (#1209)", async () => {
+    requirePageUser.mockResolvedValue({
+      ...USER,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const html = await renderPage({ season: "2026-13" });
+    expect(html).toContain('data-testid="leaderboard-page"');
+    expect(html).toContain('data-testid="beta-locked"');
+    expect(html).toContain("Leaderboard is coming soon");
+    expect(html).not.toContain('data-testid="leaderboard-loading"');
+    expect(html).not.toContain('data-testid="invalid-season"');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("keeps metadata and renders the client loading shell without reading data on the server", async () => {

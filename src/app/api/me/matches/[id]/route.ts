@@ -5,7 +5,7 @@
  * metadados/resumo dos decks (e ratings before/after quando Ranked), nunca
  * deck list, mãos, log, intents, e-mail ou account UUID.
  */
-import { requireApiUser } from "@/lib/auth/guard";
+import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { readWithDeadline } from "@/lib/db/read";
 import { getUserMatchDetail } from "@/lib/db/user-stats";
@@ -23,7 +23,7 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
   const user = auth.user;
 

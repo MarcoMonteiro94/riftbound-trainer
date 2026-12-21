@@ -87,6 +87,7 @@ export class RoomManager {
         const displayName = account.displayName?.trim().slice(0, MAX_NAME_LENGTH);
         if (displayName !== undefined && displayName !== "") connection.displayName = displayName;
         else delete connection.displayName;
+        connection.accountBeta = account.beta;
         return true;
       }
       if (connection.accountId !== undefined) return true;

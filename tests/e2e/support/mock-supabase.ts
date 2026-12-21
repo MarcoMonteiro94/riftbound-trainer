@@ -15,7 +15,12 @@ interface MockUser {
   readonly confirmed: boolean;
   readonly metadata: Record<string, unknown>;
   readonly provider?: "email" | "google";
+  /** `auth.users.created_at` (#1209): contas antigas são beta; novas ficam de fora. */
+  readonly createdAt?: string;
 }
+
+const BETA_CREATED_AT = "2026-06-01T00:00:00.000Z";
+const NEW_CREATED_AT = "2026-12-15T00:00:00.000Z";
 
 interface PendingOAuthCode {
   readonly challenge: string;
@@ -29,6 +34,7 @@ const GOOGLE_USER: MockUser = {
   password: "",
   confirmed: true,
   provider: "google",
+  createdAt: BETA_CREATED_AT,
   metadata: {
     email: "google@riftbound.gg",
     email_verified: true,
@@ -46,6 +52,7 @@ const extraPlayers: MockUser[] = Array.from({ length: 12 }, (_, index) => ({
   password: "correcthorse",
   confirmed: true,
   metadata: { display_name: `E2E Player ${index + 1}` },
+  createdAt: BETA_CREATED_AT,
 }));
 
 const seeded: MockUser[] = [
@@ -55,6 +62,7 @@ const seeded: MockUser[] = [
     password: "correcthorse",
     confirmed: true,
     metadata: { display_name: "Player One" },
+    createdAt: BETA_CREATED_AT,
   },
   {
     id: "22222222-2222-4222-8222-222222222222",
@@ -62,6 +70,7 @@ const seeded: MockUser[] = [
     password: "correcthorse",
     confirmed: true,
     metadata: { display_name: "Premium Patron" },
+    createdAt: BETA_CREATED_AT,
   },
   {
     id: "33333333-3333-4333-8333-333333333333",
@@ -69,6 +78,23 @@ const seeded: MockUser[] = [
     password: "correcthorse",
     confirmed: false,
     metadata: { display_name: "Pending Player" },
+    createdAt: BETA_CREATED_AT,
+  },
+  {
+    id: "55555555-5555-4555-8555-555555555555",
+    email: "new@riftbound.gg",
+    password: "correcthorse",
+    confirmed: true,
+    metadata: { display_name: "New Player" },
+    createdAt: NEW_CREATED_AT,
+  },
+  {
+    id: "66666666-6666-4666-8666-666666666666",
+    email: "allowlisted@riftbound.gg",
+    password: "correcthorse",
+    confirmed: true,
+    metadata: { display_name: "Allowlisted Player" },
+    createdAt: NEW_CREATED_AT,
   },
   ...extraPlayers,
 ];
@@ -106,12 +132,12 @@ function publicUser(user: MockUser) {
         identity_data: identityData,
         provider,
         last_sign_in_at: now,
-        created_at: now,
+        created_at: user.createdAt ?? now,
         updated_at: now,
         email: user.email,
       },
     ],
-    created_at: now,
+    created_at: user.createdAt ?? now,
     updated_at: now,
     last_sign_in_at: now,
     is_anonymous: false,

@@ -447,7 +447,7 @@ describe("Quick match over the WebSocket server", () => {
   it("accepts queue before hello and emits redacted seq 0 snapshots to both seats", async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token.startsWith("test-token") ? { id: `acct-${token}`, email: null } : null,
+        token.startsWith("test-token") ? { id: `acct-${token}`, email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
       handshakeTimeoutMs: 250,
@@ -573,7 +573,7 @@ describe("Quick match over the WebSocket server", () => {
   it("cancels all pending tickets on server shutdown", async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token.startsWith("test-token") ? { id: `acct-${token}`, email: null } : null,
+        token.startsWith("test-token") ? { id: `acct-${token}`, email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
     });

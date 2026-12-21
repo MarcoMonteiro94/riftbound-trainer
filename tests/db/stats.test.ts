@@ -572,9 +572,9 @@ describe("online match ingestion end-to-end over Postgres (#1046)", () => {
       disconnectGraceMs: 600_000,
       verifyAccessToken: async (token) =>
         token === "tok-a"
-          ? { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", email: null }
+          ? { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", email: null, beta: true }
           : token === "tok-b"
-            ? { id: "ffffffff-ffff-4fff-8fff-ffffffffffff", email: null }
+            ? { id: "ffffffff-ffff-4fff-8fff-ffffffffffff", email: null, beta: true }
             : null,
     });
     const v = PROTOCOL_VERSION;

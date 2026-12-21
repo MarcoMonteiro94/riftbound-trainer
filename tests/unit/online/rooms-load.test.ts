@@ -369,7 +369,7 @@ describe("online load fairness (#945)", () => {
     const store = new MemoryOnlineStore();
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: `acct-${Math.random()}`, email: null } : null,
+        token === "test-token" ? { id: `acct-${Math.random()}`, email: null, beta: true } : null,
       port: 0,
       store,
       handshakeTimeoutMs: 5_000,

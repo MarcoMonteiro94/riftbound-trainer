@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  isBetaGatedApiPath,
+  isBetaGatedPagePath,
   isProtectedApiPath,
   isProtectedPagePath,
   isPublicApiPath,
@@ -63,6 +65,27 @@ describe("auth route policy (#1042)", () => {
     ]) {
       expect(isProtectedApiPath(path), path).toBe(true);
       expect(isPublicApiPath(path), path).toBe(false);
+    }
+  });
+
+  it("classifies the beta-gated pages and APIs (#1209)", () => {
+    for (const path of ["/stats", "/leaderboard", "/you", "/you/matches/abc"]) {
+      expect(isBetaGatedPagePath(path), path).toBe(true);
+    }
+    for (const path of ["/", "/play", "/online", "/cards", "/decks", "/stats-extra", "/your"]) {
+      expect(isBetaGatedPagePath(path), path).toBe(false);
+    }
+    for (const path of [
+      "/api/leaderboard",
+      "/api/stats/global",
+      "/api/me/stats",
+      "/api/me/matches",
+      "/api/me/matches/abc",
+    ]) {
+      expect(isBetaGatedApiPath(path), path).toBe(true);
+    }
+    for (const path of ["/api/cards", "/api/decks/catalog", "/api/me-other", "/api/statsx"]) {
+      expect(isBetaGatedApiPath(path), path).toBe(false);
     }
   });
 

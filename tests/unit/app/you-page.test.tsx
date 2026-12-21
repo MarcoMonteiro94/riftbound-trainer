@@ -25,6 +25,7 @@ const USER = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "player@riftbound.gg",
   displayName: "Player One",
+  createdAt: "2026-01-01T00:00:00.000Z",
 };
 
 beforeEach(() => {
@@ -44,6 +45,19 @@ describe("/you page (#1101)", () => {
     });
     await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fyou");
     expect(requirePageUser).toHaveBeenCalledWith("/you");
+    expect(getViewer).not.toHaveBeenCalled();
+  });
+
+  it("shows the friendly Coming soon screen for non-beta accounts without loading the viewer (#1209)", async () => {
+    requirePageUser.mockResolvedValue({
+      ...USER,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    const html = await renderPage({ mode: "ranked" });
+    expect(html).toContain('data-testid="you-page"');
+    expect(html).toContain('data-testid="beta-locked"');
+    expect(html).toContain("Your stats are coming soon");
+    expect(html).not.toContain('data-testid="you-loading"');
     expect(getViewer).not.toHaveBeenCalled();
   });
 
@@ -114,6 +128,19 @@ describe("/you/matches/[id] page (#1101)", () => {
       "NEXT_REDIRECT:/login?next=%2Fyou%2Fmatches%2Fmatch-123",
     );
     expect(requirePageUser).toHaveBeenCalledWith("/you/matches/match-123");
+  });
+
+  it("shows the friendly Coming soon screen on match detail for non-beta accounts (#1209)", async () => {
+    requirePageUser.mockResolvedValue({
+      ...USER,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    const html = renderToStaticMarkup(
+      await YouMatchPage({ params: Promise.resolve({ id: "match-123" }) }),
+    );
+    expect(html).toContain('data-testid="you-match-page"');
+    expect(html).toContain('data-testid="beta-locked"');
+    expect(html).not.toContain('data-testid="you-match-detail"');
   });
 
   it("renders the match detail shell with loading state for a signed-in user", async () => {

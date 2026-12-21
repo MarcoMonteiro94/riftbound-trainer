@@ -267,7 +267,7 @@ describe("online WebSocket server", () => {
   beforeEach(async () => {
     server = await startOnlineServer({
       verifyAccessToken: async (token) =>
-        token === "test-token" ? { id: "acct-test", email: null } : null,
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
       port: 0,
       heartbeatIntervalMs: 0,
     });

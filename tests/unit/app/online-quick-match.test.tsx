@@ -8,6 +8,8 @@ import { PROTOCOL_VERSION } from "@/lib/sim/online";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+vi.mock("server-only", () => ({}));
+
 const loadDeckCatalogMock = vi.fn();
 const connectQuickMatchMock = vi.fn();
 const connectOnlineMock = vi.fn();
@@ -18,7 +20,12 @@ vi.mock("@/lib/auth/server", () => ({
   getSessionAccessToken: async () => "test-token",
 }));
 vi.mock("@/lib/auth/guard", () => ({
-  requirePageUser: async () => ({ id: "test", email: null, displayName: null }),
+  requirePageUser: async () => ({
+    id: "test",
+    email: null,
+    displayName: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  }),
 }));
 const getViewerMock = vi.fn(async (): Promise<unknown> => null);
 vi.mock("@/lib/auth/profile", () => ({ getViewer: () => getViewerMock() }));
@@ -187,6 +194,7 @@ function renderHub(
     account?: { kind: "signed-in"; name: string };
     authToken?: string;
     modeParam?: string;
+    betaAccess?: boolean;
   } = {},
 ) {
   const container = document.createElement("div");
@@ -235,6 +243,7 @@ describe("onlineDeckOptions", () => {
         modeParam?: string;
         authToken?: string;
         account?: { kind: string; name?: string };
+        betaAccess?: boolean;
       };
     };
     expect(element.props.decks).toEqual([...OPTIONS, INVALID_OPTION]);
@@ -242,6 +251,15 @@ describe("onlineDeckOptions", () => {
     expect(element.props.modeParam).toBe("ranked");
     expect(element.props.authToken).toBe("test-token");
     expect(element.props.account).toEqual({ kind: "signed-in", name: "Marco" });
+    expect(element.props.betaAccess).toBe(true);
+  });
+
+  it("the /online page marks non-beta accounts so the hub hides Ranked (#1209)", async () => {
+    loadDeckCatalogMock.mockResolvedValue({ decks: DECKS, unavailable: false });
+    const element = (await OnlinePage({
+      searchParams: Promise.resolve({ mode: "ranked" }),
+    })) as { props: { betaAccess?: boolean } };
+    expect(element.props.betaAccess).toBe(true);
   });
 });
 
@@ -255,9 +273,10 @@ describe("online account name propagation", () => {
     });
     const element = (await OnlineRoomPage({
       params: Promise.resolve({ code: "room2345" }),
-    })) as { props: { code?: string; accountName?: string } };
+    })) as { props: { code?: string; accountName?: string; betaAccess?: boolean } };
     expect(element.props.code).toBe("ROOM2345");
     expect(element.props.accountName).toBe("Marco");
+    expect(element.props.betaAccess).toBe(true);
   });
 });
 
@@ -626,5 +645,20 @@ describe("OnlineHub Match Finder (Option A)", () => {
       mounted!.byTestId("watch-room")!.click();
     });
     expect(pushMock).toHaveBeenCalledWith("/online/watch/ROOM2345");
+  });
+});
+
+describe("OnlineHub non-beta access (#1209)", () => {
+  it("hides Ranked and the leaderboard link and keeps Casual available", () => {
+    const mounted = renderHub(OPTIONS, { betaAccess: false, modeParam: "ranked" });
+    try {
+      expect(mounted.byTestId("mode-casual")?.getAttribute("aria-checked")).toBe("true");
+      expect(mounted.byTestId("mode-ranked")).toBeNull();
+      expect(mounted.byTestId("leaderboard-link")).toBeNull();
+      expect(mounted.byTestId("quick-match")?.textContent).toContain("Find Casual match");
+      expect(mounted.container.textContent).not.toContain("Ranked");
+    } finally {
+      mounted.unmount();
+    }
   });
 });

@@ -56,6 +56,23 @@ export function isProtectedApiPath(pathname: string): boolean {
   return isApiPathname(pathname) && !isPublicApiPath(pathname);
 }
 
+/** Rotas de página restritas a contas beta (#1209): Stats, Leaderboard e You. */
+const BETA_PAGE_ROUTES = ["/stats", "/leaderboard", "/you"] as const;
+/** APIs restritas a contas beta (#1209). */
+const BETA_API_ROUTES = ["/api/leaderboard", "/api/stats", "/api/me"] as const;
+
+function matchesRoute(pathname: string, route: string): boolean {
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+export function isBetaGatedPagePath(pathname: string): boolean {
+  return BETA_PAGE_ROUTES.some((route) => matchesRoute(pathname, route));
+}
+
+export function isBetaGatedApiPath(pathname: string): boolean {
+  return BETA_API_ROUTES.some((route) => matchesRoute(pathname, route));
+}
+
 export const UNAUTHORIZED_MESSAGE = "Sign in to continue.";
 
 const CONTROL_OR_BACKSLASH = /[\\\u0000-\u001f\u007f]/;

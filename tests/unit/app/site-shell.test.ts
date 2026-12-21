@@ -6,6 +6,7 @@ import {
   MOBILE_TAB_ITEMS,
   NAV_ITEMS,
   sectionLabel,
+  visibleNavItems,
 } from "@/components/shell/nav";
 import { normalizeTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/components/shell/theme";
 
@@ -47,6 +48,30 @@ describe("shell navigation", () => {
       "/you",
     ]);
     expect(MOBILE_TAB_ITEMS.find((item) => item.elevated)?.label).toBe("Play");
+  });
+
+  it("hides beta-only nav entries for non-beta accounts (#1209)", () => {
+    expect(visibleNavItems(NAV_ITEMS, true).map((item) => item.label)).toEqual([
+      "Home",
+      "Play",
+      "Cards",
+      "Decks",
+      "You",
+      "Stats",
+      "Leaderboard",
+    ]);
+    expect(visibleNavItems(NAV_ITEMS, false).map((item) => item.label)).toEqual([
+      "Home",
+      "Play",
+      "Cards",
+      "Decks",
+    ]);
+    expect(visibleNavItems(MOBILE_TAB_ITEMS, false).map((item) => item.label)).toEqual([
+      "Home",
+      "Cards",
+      "Play",
+      "Decks",
+    ]);
   });
 
   it("marks a route and its sub-routes as active", () => {

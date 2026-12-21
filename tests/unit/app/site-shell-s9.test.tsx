@@ -39,6 +39,7 @@ function linkByText(scope: ParentNode, text: string): HTMLAnchorElement {
 }
 
 const SIGNED_IN = { email: "player@riftbound.gg", displayName: "Player One", premium: false };
+const NON_BETA = { ...SIGNED_IN, email: "new@riftbound.gg", beta: false };
 
 describe("SiteShell global navigation (S9, #1107)", () => {
   it("links You, Stats and Leaderboard in the desktop sidebar and marks the active route", () => {
@@ -128,6 +129,35 @@ describe("SiteShell global navigation (S9, #1107)", () => {
         expect(cosmetics.hasAttribute("aria-current")).toBe(false);
         expect(cosmetics.className).not.toContain("sideLinkActive");
       }
+    }
+  });
+
+  it("hides You, Stats and Leaderboard from the nav for non-beta accounts (#1209)", () => {
+    pathname = "/play";
+    act(() => root.render(<SiteShell viewer={NON_BETA}>content</SiteShell>));
+    const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+    for (const label of ["You", "Stats", "Leaderboard"]) {
+      expect(
+        links(sidebar).find((link) => link.textContent?.trim() === label),
+        label,
+      ).toBeUndefined();
+    }
+    expect(linkByText(sidebar, "Home").getAttribute("href")).toBe("/");
+    expect(linkByText(sidebar, "Play").getAttribute("href")).toBe("/play");
+    const tabs = container.querySelector<HTMLElement>('[data-testid="mobile-tab-bar"]')!;
+    expect(links(tabs).map((link) => link.textContent?.trim())).toEqual([
+      "Home",
+      "Cards",
+      "Play",
+      "Decks",
+    ]);
+    expect(links(tabs).find((link) => link.textContent?.trim() === "You")).toBeUndefined();
+    expect(tabs.style.getPropertyValue("--tab-count")).toBe("4");
+    for (const link of links(container)) {
+      const href = link.getAttribute("href") ?? "";
+      expect(href === "/you" || href.startsWith("/you/")).toBe(false);
+      expect(href === "/stats").toBe(false);
+      expect(href === "/leaderboard").toBe(false);
     }
   });
 

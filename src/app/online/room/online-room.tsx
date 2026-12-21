@@ -66,6 +66,8 @@ export interface OnlineRoomProps {
   readonly authToken?: string;
   /** Nome real da conta logada (server-rendered), usado quando não há nome escolhido. */
   readonly accountName?: string;
+  /** Contas beta (#1209): sem acesso, esconde resultado Ranked e histórico. */
+  readonly betaAccess?: boolean;
 }
 
 export function OnlineRoom({
@@ -74,6 +76,7 @@ export function OnlineRoom({
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
   authToken: serverAuthToken,
   accountName,
+  betaAccess = true,
 }: OnlineRoomProps) {
   const router = useRouter();
   const online = useIsOnline();
@@ -396,6 +399,7 @@ export function OnlineRoom({
           room={room}
           connection={shownStatus}
           error={error}
+          betaAccess={betaAccess}
           onLeaveRoom={leaveRoom}
         />
         {matchFoundOpen ? (

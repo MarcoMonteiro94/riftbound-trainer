@@ -12,7 +12,13 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import { AUTH_STATE_PATHS, MOCK_SUPABASE_ANON_KEY, MOCK_SUPABASE_URL } from "../support/auth-state";
+import {
+  AUTH_STATE_PATHS,
+  E2E_BETA_ALLOWLIST,
+  E2E_BETA_CUTOFF,
+  MOCK_SUPABASE_ANON_KEY,
+  MOCK_SUPABASE_URL,
+} from "../support/auth-state";
 import { createHmac } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
@@ -122,6 +128,8 @@ export async function startOnlineFixture(
       // O servidor WS valida o access token da sessão Supabase no GoTrue local.
       NEXT_PUBLIC_SUPABASE_URL: MOCK_SUPABASE_URL,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
+      BETA_ACCESS_CUTOFF: process.env.BETA_ACCESS_CUTOFF ?? E2E_BETA_CUTOFF,
+      BETA_ALLOWLIST_EMAILS: process.env.BETA_ALLOWLIST_EMAILS ?? E2E_BETA_ALLOWLIST,
       // Postgres when DATABASE_URL is present (CI e2e-online job), memory otherwise.
       ONLINE_STORE: process.env.ONLINE_STORE ?? (process.env.DATABASE_URL ? "postgres" : "memory"),
       ...options.env,

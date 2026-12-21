@@ -7,10 +7,17 @@ export interface AccountScreenProps {
   readonly email: string | null;
   readonly displayName: string | null;
   readonly premium: boolean;
+  /** Mostra o link de Stats & match history (contas beta, #1209). */
+  readonly showStatsLink?: boolean;
 }
 
 /** `/login` para quem já está logado: conta, badge Premium e Sign out. */
-export function AccountScreen({ email, displayName, premium }: AccountScreenProps) {
+export function AccountScreen({
+  email,
+  displayName,
+  premium,
+  showStatsLink = true,
+}: AccountScreenProps) {
   const name = displayName?.trim() || email?.split("@")[0] || "Player";
   return (
     <main className={styles.page} data-testid="account-screen">
@@ -59,10 +66,12 @@ export function AccountScreen({ email, displayName, premium }: AccountScreenProp
               <User aria-hidden="true" size={14} strokeWidth={1.8} />
               Continue playing
             </Link>
-            <Link href="/you" className={styles.switchAction} data-testid="account-you">
-              <History aria-hidden="true" size={14} strokeWidth={1.8} />
-              Stats &amp; match history
-            </Link>
+            {showStatsLink ? (
+              <Link href="/you" className={styles.switchAction} data-testid="account-you">
+                <History aria-hidden="true" size={14} strokeWidth={1.8} />
+                Stats &amp; match history
+              </Link>
+            ) : null}
             <Link href="/cosmetics" className={styles.switchAction} data-testid="account-cosmetics">
               <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
               Cosmetics

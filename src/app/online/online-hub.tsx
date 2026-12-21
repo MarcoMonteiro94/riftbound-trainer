@@ -69,6 +69,8 @@ export interface OnlineHubProps {
   readonly modeParam?: string;
   /** Cosméticos do assento (perfil premium); default Archive Gold. */
   readonly seatCosmetics?: SeatCosmetics;
+  /** Contas beta (#1209): usuários novos não veem Ranked nem o leaderboard. */
+  readonly betaAccess?: boolean;
 }
 
 type View = "home" | "private";
@@ -121,6 +123,7 @@ export function OnlineHub({
   authToken: serverAuthToken,
   modeParam,
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
+  betaAccess = true,
 }: OnlineHubProps) {
   const router = useRouter();
   const online = useIsOnline();
@@ -130,7 +133,9 @@ export function OnlineHub({
   const startedAtRef = useRef<number | null>(null);
 
   const [view, setView] = useState<View>("home");
-  const [mode, setMode] = useState<MatchMode>(modeParam === "ranked" ? "ranked" : "casual");
+  const [mode, setMode] = useState<MatchMode>(
+    betaAccess && modeParam === "ranked" ? "ranked" : "casual",
+  );
   const authTokenSnapshot = useCallback(
     () => readOnlineAuthToken(serverAuthToken),
     [serverAuthToken],
@@ -234,7 +239,7 @@ export function OnlineHub({
       }
       const option = decks.find((candidate) => deckOptionKey(candidate) === key);
       if (option?.isLegal === false) return;
-      if (kind === "ranked" && !RANKED_AVAILABLE) return;
+      if (kind === "ranked" && (!RANKED_AVAILABLE || !betaAccess)) return;
       disposeClient();
       setQueueError(null);
       setNotice(null);
@@ -337,7 +342,7 @@ export function OnlineHub({
         setPendingFocus("retry-match");
       }
     },
-    [decks, defaultSeatName, disposeClient, online, router, seatCosmetics, authToken],
+    [betaAccess, decks, defaultSeatName, disposeClient, online, router, seatCosmetics, authToken],
   );
 
   useEffect(() => {
@@ -351,13 +356,15 @@ export function OnlineHub({
         request.deckKey !== undefined &&
         decks.some((option) => deckOptionKey(option) === request.deckKey);
       const nextDeck = hasDeck ? request.deckKey : defaultHubDeckKey(decks);
-      setMode(request.mode);
+      const nextMode: MatchMode =
+        request.mode === "ranked" && !betaAccess ? "casual" : request.mode;
+      setMode(nextMode);
       if (nextDeck !== undefined) setDeckKey(nextDeck);
-      startSearch(request.mode, nextDeck ?? "", true);
+      startSearch(nextMode, nextDeck ?? "", true);
       setQueueNotice(OPPONENT_LEFT_REQUEUE_NOTICE);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [decks, noticeParam, online, startSearch]);
+  }, [betaAccess, decks, noticeParam, online, startSearch]);
 
   const cancelSearch = () => {
     const client = clientRef.current;
@@ -395,7 +402,7 @@ export function OnlineHub({
   };
 
   const chooseMode = (next: MatchMode) => {
-    setMode(next);
+    setMode(next === "ranked" && !betaAccess ? "casual" : next);
     setQueueError(null);
     setNotice(null);
     setQueueNotice(null);
@@ -418,7 +425,9 @@ export function OnlineHub({
     setPickerOpen(false);
     setPickerDraft(undefined);
     clearFeedback();
-    setPendingFocus(rankedLocked || rankedUnavailable ? "mode-ranked" : "quick-match");
+    setPendingFocus(
+      betaAccess && (rankedLocked || rankedUnavailable) ? "mode-ranked" : "quick-match",
+    );
   };
 
   const goHome = () => {
@@ -642,7 +651,7 @@ export function OnlineHub({
     );
 
   const leaderboardLink =
-    mode === "ranked" ? (
+    betaAccess && mode === "ranked" ? (
       <p className={styles.leaderboardRow}>
         <Link href="/leaderboard" className={styles.leaderboardLink} data-testid="leaderboard-link">
           <Trophy aria-hidden="true" size={14} strokeWidth={1.8} />
@@ -681,7 +690,12 @@ export function OnlineHub({
             <div className={styles.findDeckCol}>{deckSummary}</div>
           )}
           <div className={styles.findControls}>
-            <MatchModeChoice mode={mode} account={effectiveAccount} onChange={chooseMode} />
+            <MatchModeChoice
+              mode={mode}
+              account={effectiveAccount}
+              showRanked={betaAccess}
+              onChange={chooseMode}
+            />
             {leaderboardLink}
             {errorBody}
             <div className={styles.ctaRow}>
@@ -711,6 +725,7 @@ export function OnlineHub({
             mode={mode}
             account={effectiveAccount}
             rankedLocked={rankedLocked}
+            showRanked={betaAccess}
             onChange={chooseMode}
           />
           {leaderboardLink}
@@ -1060,7 +1075,9 @@ export function OnlineHub({
             <p className={styles.kicker}>Online</p>
             <h1 className={styles.pageTitle}>Play online</h1>
             <p className={styles.lede}>
-              Pick a deck, then play a stranger in Casual or Ranked, or invite a friend.
+              {betaAccess
+                ? "Pick a deck, then play a stranger in Casual or Ranked, or invite a friend."
+                : "Pick a deck, then play a stranger in Casual, or invite a friend."}
             </p>
           </div>
           {accountChip}

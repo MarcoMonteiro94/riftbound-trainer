@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { requirePageUser } from "@/lib/auth/guard";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId, getSessionAccessToken } from "@/lib/auth/server";
@@ -20,7 +21,8 @@ export default async function OnlinePage({
     mode?: string | string[];
   }>;
 }) {
-  await requirePageUser("/online");
+  const user = await requirePageUser("/online");
+  const betaAccess = canUseBetaFeatures(user);
   const viewer = await getViewer();
   const authToken = (await getSessionAccessToken()) ?? undefined;
   const params = await searchParams;
@@ -54,6 +56,7 @@ export default async function OnlinePage({
       seatCosmetics={seatCosmetics}
       account={{ kind: "signed-in", name: displayName }}
       authToken={authToken}
+      betaAccess={betaAccess}
     />
   );
 }

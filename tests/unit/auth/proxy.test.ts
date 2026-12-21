@@ -89,6 +89,56 @@ describe("proxy auth gating (#1042)", () => {
     expect(api.status).toBe(200);
   });
 
+  it("returns 403 beta_required from beta APIs for new accounts and lets beta accounts through (#1209)", async () => {
+    const previousCutoff = process.env.BETA_ACCESS_CUTOFF;
+    const previousAllowlist = process.env.BETA_ALLOWLIST_EMAILS;
+    process.env.BETA_ACCESS_CUTOFF = "2026-12-01T00:00:00.000Z";
+    process.env.BETA_ALLOWLIST_EMAILS = "beta@riftbound.gg";
+    try {
+      for (const path of [
+        "/api/leaderboard",
+        "/api/stats/global",
+        "/api/me/stats",
+        "/api/me/matches",
+      ]) {
+        mocks.getUser.mockResolvedValue({
+          data: {
+            user: { id: "u-new", email: "new@riftbound.gg", created_at: "2026-12-15T00:00:00Z" },
+          },
+          error: null,
+        });
+        const blocked = await proxy(request(path));
+        expect(blocked.status, path).toBe(403);
+        expect(blocked.headers.get("cache-control")).toBe("no-store");
+        expect(await blocked.json()).toEqual({
+          error: "beta_required",
+          message: "This feature is coming soon.",
+        });
+      }
+      mocks.getUser.mockResolvedValue({
+        data: {
+          user: { id: "u-old", email: "old@riftbound.gg", created_at: "2026-06-01T00:00:00Z" },
+        },
+        error: null,
+      });
+      const oldAccount = await proxy(request("/api/leaderboard"));
+      expect(oldAccount.status).toBe(200);
+      mocks.getUser.mockResolvedValue({
+        data: {
+          user: { id: "u-allow", email: "Beta@riftbound.gg", created_at: "2026-12-15T00:00:00Z" },
+        },
+        error: null,
+      });
+      const allowlisted = await proxy(request("/api/me/stats"));
+      expect(allowlisted.status).toBe(200);
+    } finally {
+      if (previousCutoff === undefined) delete process.env.BETA_ACCESS_CUTOFF;
+      else process.env.BETA_ACCESS_CUTOFF = previousCutoff;
+      if (previousAllowlist === undefined) delete process.env.BETA_ALLOWLIST_EMAILS;
+      else process.env.BETA_ALLOWLIST_EMAILS = previousAllowlist;
+    }
+  });
+
   it("sends a signed-in visitor from /login to the safe next path or home", async () => {
     mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     const withNext = await proxy(request("/login?next=%2Fdecks%3Ftab%3Dmine"));
