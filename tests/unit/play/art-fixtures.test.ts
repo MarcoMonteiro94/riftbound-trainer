@@ -9,6 +9,7 @@ import {
   GUST_BOT_DECK,
   loadMetaTemplate,
   META_DECKS_DIR,
+  ORIANNA_REPRO_DECK,
   RECALL_ATTACHMENT_DECK,
   STUNNED_COMBAT_DECK,
   VIKTOR_DECK,
@@ -54,6 +55,7 @@ function realPlayDecks(): DeckFile[] {
     GUST_BOT_DECK,
     STUNNED_COMBAT_DECK,
     RECALL_ATTACHMENT_DECK,
+    ORIANNA_REPRO_DECK,
   ];
 }
 

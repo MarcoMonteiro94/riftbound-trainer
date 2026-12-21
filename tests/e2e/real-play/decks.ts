@@ -227,3 +227,31 @@ export const RECALL_ATTACHMENT_DECK: DeckFile = {
   ],
   battlefields: ["Targon's Peak", "Sunken Temple", "Abandoned Hall"],
 };
+
+// #1165/#1166: Orianna - Lady of Clockwork turns Experimental Hexplate (Attached to Steel Paws)
+// into a unit gear. Seed 5 hand: Experimental Hexplate, Applied Researchers, Allay Eager Admirer,
+// Ahri - Alluring, Steel Paws.
+export const ORIANNA_REPRO_DECK: DeckFile = {
+  legend: "Orianna - Lady of Clockwork",
+  champion: "Orianna - Mechanical Marvel",
+  mainDeck: [
+    { name: "Experimental Hexplate", count: 3 },
+    { name: "Steel Paws", count: 3 },
+    { name: "Adaptatron", count: 3 },
+    { name: "Affectionate Poro", count: 3 },
+    { name: "Ahri - Alluring", count: 3 },
+    { name: "Ahri - Confident", count: 3 },
+    { name: "Ahri - Inquisitive", count: 3 },
+    { name: "Akali - Silent", count: 3 },
+    { name: "Allay, Eager Admirer", count: 3 },
+    { name: "Alpha Wildclaw", count: 3 },
+    { name: "Aphelios - Exalted", count: 3 },
+    { name: "Applied Researchers", count: 3 },
+    { name: "Apprentice Mage", count: 3 },
+  ],
+  runes: [
+    { name: "Calm Rune", count: 6 },
+    { name: "Mind Rune", count: 6 },
+  ],
+  battlefields: ["Abandoned Hall", "Altar of Blood", "Altar to Unity"],
+};
