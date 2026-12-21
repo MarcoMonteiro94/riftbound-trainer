@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { endTurn, handCard, startMatch, turnNumber } from "../../scripts/play/driver";
 import { clickHeaderButton, openSetup, passSetup } from "./helpers";
 import {
+  BOARD_CHROME_SELECTORS,
   OVERLAY_THEMES,
   OVERLAY_VIEWPORTS,
   assertOverlay,
@@ -479,6 +480,81 @@ test("board: Menu, Log e Help ficam no topo, contidos no viewport e devolvem o f
       await expect(page.getByTestId("help-overlay")).toHaveCount(0);
       await expect.poll(() => activeIsVisibleControl(page)).toBe(true);
       await expect(opener).toBeFocused();
+    }
+  }
+});
+
+test("board: Concede confirm cabe no viewport em todos os viewports/temas e devolve o foco (#1187)", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+
+  for (const viewport of viewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      await resizeAndTheme(page, viewport, theme);
+      await clickHeaderButton(page, "Concede");
+      const confirm = page.getByRole("group", { name: "Confirm concede" });
+      await expect(confirm, `${viewport.name} ${theme}: confirm visible`).toBeVisible();
+      const audit = await assertOverlay(page, {
+        name: `Concede confirm ${viewport.name} ${theme}`,
+        root: '[aria-label="Confirm concede"]',
+        panel: '[aria-label="Confirm concede"]',
+        actions: ["Keep playing", "Concede game"],
+        modal: false,
+        // The confirmation lives inside the header (inline card / phone menu).
+        chromeSelectors: BOARD_CHROME_SELECTORS.filter(
+          (selector) => selector !== '[data-testid="match-header"]',
+        ),
+      });
+      expect(audit.box, `${viewport.name} ${theme}: confirm box`).not.toBeNull();
+      // The whole card, padding included, stays inside any scroll container
+      // (the header menu on phones) instead of being cut at its edge.
+      const clippedBy = await confirm.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const clipped: string[] = [];
+        let ancestor = element.parentElement;
+        while (ancestor !== null) {
+          const style = getComputedStyle(ancestor);
+          if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+            const box = ancestor.getBoundingClientRect();
+            if (
+              rect.top < box.top - 1 ||
+              rect.bottom > box.bottom + 1 ||
+              rect.left < box.left - 1 ||
+              rect.right > box.right + 1
+            ) {
+              clipped.push(ancestor.id || ancestor.className || ancestor.tagName);
+            }
+          }
+          ancestor = ancestor.parentElement;
+        }
+        return clipped;
+      });
+      expect(clippedBy, `${viewport.name} ${theme}: card cut by scroll container`).toEqual([]);
+      // Phones keep the card clear of the fixed header and icon rail.
+      if (viewport.width < 900) {
+        const overlapping = await confirm.evaluate((element) => {
+          const card = element.getBoundingClientRect();
+          return ["match-header", "board-rail", "board-icons"].flatMap((testId) => {
+            const other = document.querySelector(`[data-testid="${testId}"]`);
+            if (other === null) return [];
+            const box = other.getBoundingClientRect();
+            const overlap =
+              Math.min(card.right, box.right) - Math.max(card.left, box.left) > 0.5 &&
+              Math.min(card.bottom, box.bottom) - Math.max(card.top, box.top) > 0.5;
+            return overlap ? [testId] : [];
+          });
+        });
+        expect(overlapping, `${viewport.name} ${theme}: card over header/rail`).toEqual([]);
+      }
+      await confirm.getByRole("button", { name: "Keep playing" }).click();
+      await expect(confirm, `${viewport.name} ${theme}: Keep playing closes`).toHaveCount(0);
+      await expect(
+        page.getByTestId("match-header").getByRole("button", { name: "Concede", exact: true }),
+        `${viewport.name} ${theme}: focus back on Concede`,
+      ).toBeFocused();
     }
   }
 });

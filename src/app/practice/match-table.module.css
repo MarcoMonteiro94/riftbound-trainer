@@ -2796,6 +2796,11 @@ a.boardRailButton {
   .header:has(> .menuToggle) {
     right: 0;
   }
+  /* #1187: the wider landscape menu keeps the Concede confirmation buttons on
+     one row, so the whole card fits above the bottom edge without clipping. */
+  .headerMenu[data-open="true"] {
+    width: min(300px, calc(100vw - 59px));
+  }
   .icons {
     right: 0;
   }
