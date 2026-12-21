@@ -66,7 +66,7 @@ import {
 } from "./evaluate";
 import type { ObjectFilter } from "./filter";
 import type { ExecutorFrame, StepEnv, StepHandler, StepOutcome } from "./interpreter";
-import type { Step } from "./step";
+import type { IfStep, Step } from "./step";
 
 /* ---------------------------------------------------------------- */
 /*  AST                                                             */
@@ -171,16 +171,36 @@ export function targetChoiceKey(bind: string): string {
 /* ---------------------------------------------------------------- */
 
 /**
+ * Whether an `if`'s condition can be decided now (as the play or trigger is
+ * finalized) and its value: `undefined` when it reads a binding that only a
+ * resolution step creates (a discard, a sacrifice), so neither branch is a
+ * target chosen now (#1176: the branch's choices happen while resolving).
+ */
+function ifAtPlay(state: GameState, step: IfStep, ctx: EvalContext): boolean | undefined {
+  if (![...boundNames(step.condition)].every((name) => Object.hasOwn(ctx.bindings, name))) {
+    return undefined;
+  }
+  try {
+    return evaluateCondition(state, step.condition, ctx);
+  } catch (error) {
+    if (error instanceof InternalEngineError) return undefined;
+    throw error;
+  }
+}
+
+/**
  * The target specs of `program`, in order. Not those of a Reflexive or
  * Delayed Trigger it creates (355.5.b: they choose when they are put on the
  * chain); of a `chooseMode`, only the chosen `modes` (chosen before the
- * targets, `modes.ts`). Both branches of an `if` count: the condition is
- * only known when it resolves.
+ * targets, `modes.ts`). An `if` whose condition `ifBranch` can decide is
+ * walked only on its taken branch; one whose condition reads a resolution
+ * binding (or with no `ifBranch`) leaves its choices for resolution (#1176).
  */
 export function targetSpecsOf(
   program: Step | undefined,
   modes: readonly number[] = [],
   accept?: (spec: TargetSpec) => boolean,
+  ifBranch?: (step: IfStep) => boolean | undefined,
 ): TargetSpec[] {
   const out: TargetSpec[] = [];
   const walk = (step: Step): void => {
@@ -195,10 +215,17 @@ export function targetSpecsOf(
       case "sequence":
         step.steps.forEach(walk);
         return;
-      case "if":
-        walk(step.then);
-        if (step.else) walk(step.else);
+      case "if": {
+        if (ifBranch === undefined) {
+          walk(step.then);
+          if (step.else) walk(step.else);
+          return;
+        }
+        const branch = ifBranch(step);
+        if (branch === true) walk(step.then);
+        else if (branch === false && step.else) walk(step.else);
         return;
+      }
       case "ifYouDid":
         walk(step.then);
         if (step.else) walk(step.else);
@@ -542,14 +569,19 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
   if (item.origin === "triggered") return;
   const state = draft as GameState;
   const program = effectOfItem(state, item as ChainItem, env.defs);
-  const rawSpecs = targetSpecsOf(program, item.frame?.modes ?? []);
+  const frame = frameOfItem(item as ChainItem);
+  const conditionCtx = env.rules ? evalCtxOf(frame, env.defs, env.rules) : undefined;
+  const rawSpecs = targetSpecsOf(
+    program,
+    item.frame?.modes ?? [],
+    undefined,
+    conditionCtx === undefined ? undefined : (step) => ifAtPlay(state, step, conditionCtx),
+  );
   if (rawSpecs.length === 0) return;
   if (!env.rules || !env.choose) {
     throw new InternalEngineError("chooseTargets needs the rules and a chooser");
   }
-  const frame = frameOfItem(item as ChainItem);
-  const conditionCtx = evalCtxOf(frame, env.defs, env.rules);
-  const specs = rawSpecs.filter((spec) => specApplies(state, spec, conditionCtx));
+  const specs = rawSpecs.filter((spec) => specApplies(state, spec, conditionCtx!));
   if (specs.length === 0) return;
   const self = item.kind === "card" ? item.sourceId : undefined;
   const optionsOf = (spec: TargetSpec, known: Readonly<Record<string, CardInstanceId[]>>) =>
@@ -642,8 +674,11 @@ export function modeViable(
   const frame = frameOfItem(item);
   const ctxOf = (known: Readonly<Record<string, readonly CardInstanceId[]>>) =>
     evalCtxOf(frame, defs, rules, known);
-  const specs = targetSpecsOf(program, [mode], (spec) =>
-    specApplies(state, spec, ctxOf(frame.targets)),
+  const specs = targetSpecsOf(
+    program,
+    [mode],
+    (spec) => specApplies(state, spec, ctxOf(frame.targets)),
+    (step) => ifAtPlay(state, step, ctxOf(frame.targets)),
   );
   const self = item.kind === "card" ? item.sourceId : undefined;
   const possible = (from: number, known: Record<string, CardInstanceId[]>): boolean => {
@@ -720,8 +755,11 @@ export function finalizeTriggerTargets(
   const program = effectOfItem(state, item as ChainItem, ctx.defs);
   const itemFrame = frameOfItem(item as ChainItem);
   const conditionCtx = evalCtxOf(itemFrame, ctx.defs, ctx.rules);
-  for (const spec of targetSpecsOf(program, item.frame?.modes ?? [], (candidate) =>
-    specApplies(state, candidate, conditionCtx),
+  for (const spec of targetSpecsOf(
+    program,
+    item.frame?.modes ?? [],
+    (candidate) => specApplies(state, candidate, conditionCtx),
+    (step) => ifAtPlay(state, step, evalCtxOf(frameOfItem(item as ChainItem), ctx.defs, ctx.rules)),
   )) {
     if (item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind)) continue;
     const frame = frameOfItem(item as ChainItem);
@@ -821,8 +859,11 @@ export function remadeSpecs(
 ): TargetSpec[] {
   const frame = frameOfItem(item);
   const conditionCtx = evalCtxOf(frame, defs, rules);
-  return targetSpecsOf(effectOfItem(state, item, defs), item.frame?.modes ?? [], (spec) =>
-    specApplies(state, spec, conditionCtx),
+  return targetSpecsOf(
+    effectOfItem(state, item, defs),
+    item.frame?.modes ?? [],
+    (spec) => specApplies(state, spec, conditionCtx),
+    (step) => ifAtPlay(state, step, conditionCtx),
   );
 }
 
@@ -905,7 +946,9 @@ export function revalidateTargets(
   ctx: Pick<ChainContext, "defs" | "rules">,
 ): ExecutorFrame {
   const baseCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
-  const specs = targetSpecsOf(program, frame.modes, (spec) => specApplies(state, spec, baseCtx));
+  const specs = targetSpecsOf(program, frame.modes, (spec) =>
+    specApplies(state, spec, baseCtx),
+  ).filter((spec) => Object.hasOwn(frame.targets, spec.bind));
   if (specs.length === 0) return frame;
   const targets: Record<string, CardInstanceId[]> = { ...frame.targets } as Record<
     string,
@@ -996,7 +1039,17 @@ function resolutionChoice(
 /** At resolution, `choose` binds its legal targets; a resolution choice asks now. */
 const chooseHandler: StepHandler<ChooseStep> = {
   run: (draft, step, env): StepOutcome => {
-    if (step.when === "resolution") {
+    // A choice inside a conditional branch that was not collected as a target
+    // (#1176: the branch condition was not known while playing) is made now.
+    const pending = !Object.hasOwn(env.frame.targets, step.bind);
+    if (step.when !== "resolution" && pending && step.condition !== undefined) {
+      // A target skipped when played because its own condition was false does
+      // nothing while resolving if the condition still does not hold.
+      if (!evaluateCondition(draft as GameState, step.condition, env.evalCtx)) {
+        return { did: false, value: [] };
+      }
+    }
+    if (step.when === "resolution" || pending) {
       const seats = chooserSeats(
         draft as GameState,
         env.evalCtx,
@@ -1010,9 +1063,6 @@ const chooseHandler: StepHandler<ChooseStep> = {
     return { did: targets.length > 0, value: targets };
   },
   resume: (draft, step, answer, env, memo): StepOutcome => {
-    if (step.when !== "resolution") {
-      throw new InternalEngineError("A target choice does not ask while resolving");
-    }
     const saved = memo as unknown as ResolutionChoiceMemo;
     if (typeof saved !== "object" || saved === null || !Array.isArray(saved.seats)) {
       throw new InternalEngineError("Malformed resolution choice memo");

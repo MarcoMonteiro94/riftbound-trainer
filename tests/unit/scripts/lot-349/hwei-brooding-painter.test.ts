@@ -12,7 +12,6 @@ import {
   resolveAll,
   settle,
   unitDef,
-  type Game,
 } from "./helpers";
 
 const hwei = free("Hwei - Brooding Painter");
@@ -31,8 +30,8 @@ function stage(type: "spell" | "gear" | "unit") {
         base: [hwei.id],
         hand: [spell.id, gear.id, unit.id],
         mainDeck: Array<string>(6).fill(poro.id),
-        exhaustedRunes: type === "gear" ? [rune.id, rune.id] : [],
-        runeDeck: type === "gear" ? [rune.id, rune.id] : [],
+        exhaustedRunes: [rune.id, rune.id],
+        runeDeck: [rune.id, rune.id],
       },
     },
     defs,
@@ -45,25 +44,6 @@ function stage(type: "spell" | "gear" | "unit") {
   return { game, hweiId: hweiId!, target: target! };
 }
 
-function moveAndChooseDiscard(game: Game, target: string) {
-  const [hweiId] = namedIn(game, "p1", "base", hwei.id);
-  game.apply({
-    type: "standardMove",
-    seat: "p1",
-    unitIds: [hweiId!],
-    destination: { kind: "battlefield", id: game.state.battlefields[0]!.card },
-  });
-  driveWith(game, (decision) => {
-    if (decision.kind === "chooseObjects") {
-      const options = decision.options as readonly string[];
-      if (options.includes(target)) return [target];
-      return [...options].slice(0, 2);
-    }
-    if (decision.kind === "yesNo") return true;
-    throw new Error(`Unexpected decision ${decision.kind}`);
-  });
-}
-
 describe("Hwei - Brooding Painter: When I move, draw 1, then discard 1. Then, by discarded card type: Spell — Draw 1. Gear — Ready up to 2 runes. Unit — Give me +3 Might this turn.", () => {
   it("is registered with the move trigger and the three type branches", () => {
     expect(CARD_SCRIPTS["Hwei - Brooding Painter"]!.abilities[0]).toMatchObject({
@@ -72,31 +52,97 @@ describe("Hwei - Brooding Painter: When I move, draw 1, then discard 1. Then, by
     });
   });
 
-  it("discarding a Spell draws 1 more", () => {
+  it("discarding a Spell draws 1 more, never asks for runes and leaves them exhausted", () => {
     const { game, target } = stage("spell");
-    moveAndChooseDiscard(game, target);
+    const runeIds = namedIn(game, "p1", "base", rune.id);
+    const [hweiId] = namedIn(game, "p1", "base", hwei.id);
+    game.apply({
+      type: "standardMove",
+      seat: "p1",
+      unitIds: [hweiId!],
+      destination: { kind: "battlefield", id: game.state.battlefields[0]!.card },
+    });
+    settle(game);
+    const decision = game.state.pendingDecision!;
+    expect(decision).toMatchObject({ kind: "chooseObjects" });
+    expect(decision.options as readonly string[]).toContain(target);
+    for (const id of runeIds) expect(decision.options as readonly string[]).not.toContain(id);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    game.decide([target]);
+    driveWith(game, (next) => {
+      if (next.kind === "chooseObjects") throw new Error("Unexpected choice after the discard");
+      if (next.kind === "yesNo") return true;
+      throw new Error(`Unexpected decision ${next.kind}`);
+    });
     resolveAll(game);
     expect(namedIn(game, "p1", "trash", spell.id)).toHaveLength(1);
     expect(namedIn(game, "p1", "hand", poro.id)).toHaveLength(2);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(true);
   });
 
-  it("discarding a Gear readies up to 2 runes", () => {
+  it("discarding a Gear readies up to 2 runes, asking only after the discard and never targeting them", () => {
     const { game, target } = stage("gear");
-    moveAndChooseDiscard(game, target);
+    const runeIds = namedIn(game, "p1", "base", rune.id);
+    const [hweiId] = namedIn(game, "p1", "base", hwei.id);
+    game.apply({
+      type: "standardMove",
+      seat: "p1",
+      unitIds: [hweiId!],
+      destination: { kind: "battlefield", id: game.state.battlefields[0]!.card },
+    });
+    settle(game);
+    const discard = game.state.pendingDecision!;
+    expect(discard).toMatchObject({ kind: "chooseObjects" });
+    expect(discard.options as readonly string[]).toContain(target);
+    for (const id of runeIds) expect(discard.options as readonly string[]).not.toContain(id);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    game.decide([target]);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    expect([...(game.state.pendingDecision!.options as readonly string[])].sort()).toEqual(
+      [...runeIds].sort(),
+    );
+    expect(game.state.pendingDecision).toMatchObject({ params: { min: 0, max: 2 } });
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    game.decide(runeIds);
+    driveWith(game, (next) => {
+      if (next.kind === "chooseObjects") throw new Error("Unexpected choice after the runes");
+      if (next.kind === "yesNo") return true;
+      throw new Error(`Unexpected decision ${next.kind}`);
+    });
     resolveAll(game);
     expect(namedIn(game, "p1", "trash", gear.id)).toHaveLength(1);
-    for (const id of namedIn(game, "p1", "base", rune.id)) {
-      expect(game.state.cards[id]!.exhausted).toBe(false);
-    }
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(false);
   });
 
-  it("discarding a Unit gives Hwei +3 Might this turn", () => {
+  it("discarding a Unit gives Hwei +3 Might this turn, never asks for runes and leaves them exhausted", () => {
     const { game, hweiId, target } = stage("unit");
+    const runeIds = namedIn(game, "p1", "base", rune.id);
     const movedHwei = namedIn(game, "p1", "base", hwei.id)[0] ?? hweiId;
-    moveAndChooseDiscard(game, target);
+    game.apply({
+      type: "standardMove",
+      seat: "p1",
+      unitIds: [movedHwei],
+      destination: { kind: "battlefield", id: game.state.battlefields[0]!.card },
+    });
+    settle(game);
+    const decision = game.state.pendingDecision!;
+    expect(decision).toMatchObject({ kind: "chooseObjects" });
+    expect(decision.options as readonly string[]).toContain(target);
+    for (const id of runeIds) expect(decision.options as readonly string[]).not.toContain(id);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    game.decide([target]);
+    driveWith(game, (next) => {
+      if (next.kind === "chooseObjects") throw new Error("Unexpected choice after the discard");
+      if (next.kind === "yesNo") return true;
+      throw new Error(`Unexpected decision ${next.kind}`);
+    });
     resolveAll(game);
     expect(namedIn(game, "p1", "trash", unit.id)).toHaveLength(1);
     expect(mightOf(game, movedHwei)).toBe(8);
+    expect(game.state.turnCounters.targeted.p1).toHaveLength(0);
+    for (const id of runeIds) expect(game.state.cards[id]!.exhausted).toBe(true);
   });
 
   it("only discards a card from the hand (invalid choice rejected)", () => {
