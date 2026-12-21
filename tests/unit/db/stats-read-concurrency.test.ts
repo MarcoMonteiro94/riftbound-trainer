@@ -9,10 +9,9 @@ import type { UserStatsDb } from "@/lib/db/user-stats";
 
 /**
  * Fake Drizzle-like client whose reads resolve on a timers queue and record the
- * maximum number of overlapping reads. The app serverless pool uses `max: 1`
- * (#1066), so starting several reads at once queues them behind the single
- * connection while postgres.js `query_timeout` timers tick (#1109). Stats and
- * leaderboard SSR reads therefore stay in one round trip (#1111).
+ * maximum number of overlapping reads. The app pool is now `pg` max 10 (#1135),
+ * so stats/leaderboard still run in one round trip (#1111) and the user
+ * history + ranked standing reads run in parallel instead of queueing.
  */
 function serialDbProbe(delayMs = 1) {
   let active = 0;
@@ -58,7 +57,7 @@ function serialDbProbe(delayMs = 1) {
     db: {
       select: () => builder(),
       selectDistinct: () => builder(),
-      execute: () => run(),
+      execute: () => run().then((rows) => ({ rows })),
     },
     stats: () => ({ active, maxActive, executed }),
   };
@@ -83,8 +82,8 @@ const LEADERBOARD_INPUT = {
   viewerAccountId: "11111111-1111-4111-8111-111111111111",
 } as const;
 
-describe("stats repositories stay in budget on a single-connection client (#1109/#1111)", () => {
-  it("keeps getGlobalStats in one round trip on a single-connection client", async () => {
+describe("stats repositories stay in budget on the pg pool (#1111/#1135)", () => {
+  it("keeps getGlobalStats in one round trip", async () => {
     const probe = serialDbProbe();
     const payload = await getGlobalStats(probe.db as unknown as GlobalStatsDb, GLOBAL_QUERY);
     expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 1 });
@@ -102,7 +101,7 @@ describe("stats repositories stay in budget on a single-connection client (#1109
     expect(payload.rankedDistribution).toBeNull();
   });
 
-  it("keeps getRankedLeaderboard in one round trip on a single-connection client", async () => {
+  it("keeps getRankedLeaderboard in one round trip", async () => {
     const probe = serialDbProbe();
     const payload = await getRankedLeaderboard(
       probe.db as unknown as LeaderboardDb,
@@ -137,13 +136,13 @@ describe("stats repositories stay in budget on a single-connection client (#1109
     expect(leaderboardProbe.stats().executed).toBe(1);
   });
 
-  it("serializes the user history and ranked standing reads", async () => {
+  it("runs the user history and ranked standing reads in parallel", async () => {
     const probe = serialDbProbe();
     const payload = await getUserStats(probe.db as unknown as UserStatsDb, {
       accountId: "11111111-1111-4111-8111-111111111111",
       season: NOW_SEASON,
     });
-    expect(probe.stats()).toEqual({ active: 0, maxActive: 1, executed: 2 });
+    expect(probe.stats()).toEqual({ active: 0, maxActive: 2, executed: 2 });
     expect(payload.games).toBe(0);
     expect(payload.ranked).toBeNull();
   });

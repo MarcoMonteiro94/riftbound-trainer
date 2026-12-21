@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   databaseUrlFor,
-  DB_CANCEL_TIMEOUT_SECONDS,
-  DB_CONNECT_TIMEOUT_SECONDS,
+  DB_CONNECT_TIMEOUT_MS,
+  DB_IDLE_TIMEOUT_MS,
   DB_MAX_LIFETIME_SECONDS,
-  DB_QUERY_TIMEOUT_SECONDS,
-  DB_QUEUE_TIMEOUT_SECONDS,
-  DB_STATEMENT_TIMEOUT_MS,
+  DB_ONLINE_POOLER_MAX,
+  DB_POOL_MAX,
+  DB_QUERY_TIMEOUT_MS,
   inspectDatabaseUrl,
-  postgresClientOptions,
+  normalizeRuntimeDatabaseUrl,
+  pgPoolOptions,
 } from "@/lib/db/connection";
 
 const POOLER_URL =
@@ -73,71 +74,90 @@ describe("inspectDatabaseUrl", () => {
   });
 });
 
-describe("postgresClientOptions", () => {
-  it("disables prepared statements and limits the pool on the transaction pooler", () => {
-    const options = postgresClientOptions(POOLER_URL, { purpose: "app", env: {} });
-    expect(options).toMatchObject({
-      prepare: false,
-      max: 1,
-      connect_timeout: DB_CONNECT_TIMEOUT_SECONDS,
-      idle_timeout: 20,
-      query_timeout: DB_QUERY_TIMEOUT_SECONDS,
-      queue_timeout: DB_QUEUE_TIMEOUT_SECONDS,
-      cancel_timeout: DB_CANCEL_TIMEOUT_SECONDS,
-      max_lifetime: DB_MAX_LIFETIME_SECONDS,
-      connection: { statement_timeout: DB_STATEMENT_TIMEOUT_MS },
-    });
-    // sslmode=require is already in the URL: postgres.js parses it and we must not override it.
-    expect(options).not.toHaveProperty("ssl");
+describe("normalizeRuntimeDatabaseUrl", () => {
+  it("forces the transaction pooler port 6543 on Supabase pooler hosts", () => {
+    const normalized = new URL(
+      normalizeRuntimeDatabaseUrl(
+        "postgresql://postgres.abcdefghijklmnop:secret@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require",
+      ),
+    );
+    expect(normalized.port).toBe("6543");
+    // TLS is pinned by the pool options instead of sslmode's verify-full default.
+    expect(normalized.searchParams.get("sslmode")).toBeNull();
   });
 
-  it("keeps the pool at one connection in the Vercel serverless runtime", () => {
-    const options = postgresClientOptions(DIRECT_URL, {
+  it("keeps local development and tunnels untouched", () => {
+    expect(normalizeRuntimeDatabaseUrl(LOCAL_URL)).toBe(LOCAL_URL);
+    const tunnel = "postgresql://tunnel:secret@127.0.0.1:6543/postgres";
+    expect(normalizeRuntimeDatabaseUrl(tunnel)).toBe(tunnel);
+  });
+
+  it("does not rewrite a direct Supabase host onto a nonexistent pooler port", () => {
+    const normalized = new URL(normalizeRuntimeDatabaseUrl(DIRECT_URL));
+    expect(normalized.hostname).toBe("db.abcdefghijklmnop.supabase.co");
+    expect(normalized.port).toBe("5432");
+  });
+});
+
+describe("pgPoolOptions", () => {
+  it("uses the PrizeCard pg Pool bounds on the transaction pooler", () => {
+    const options = pgPoolOptions(POOLER_URL, { purpose: "app", env: {} });
+    expect(options).toMatchObject({
+      max: DB_POOL_MAX,
+      connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+      query_timeout: DB_QUERY_TIMEOUT_MS,
+      idleTimeoutMillis: DB_IDLE_TIMEOUT_MS,
+      maxLifetimeSeconds: DB_MAX_LIFETIME_SECONDS,
+      keepAlive: true,
+      ssl: { rejectUnauthorized: false },
+    });
+    const connection = new URL(options.connectionString);
+    expect(connection.port).toBe("6543");
+    expect(connection.searchParams.get("sslmode")).toBeNull();
+    expect(options).not.toHaveProperty("prepare");
+  });
+
+  it("keeps max 10 in the Vercel serverless runtime (#1135)", () => {
+    const options = pgPoolOptions(POOLER_URL, {
       purpose: "app",
       env: { VERCEL: "1" },
     });
-    expect(options.max).toBe(1);
-    expect(options.prepare).toBe(false);
-    expect(options).not.toHaveProperty("ssl");
+    expect(options.max).toBe(DB_POOL_MAX);
+    expect(options.max).toBe(10);
+    expect(pgPoolOptions(DIRECT_URL, { purpose: "app", env: { VERCEL: "1" } }).max).toBe(10);
   });
 
-  it("keeps max 1 and all hard timeouts on the serverless transaction pooler (#1109)", () => {
-    const options = postgresClientOptions(POOLER_URL, {
-      purpose: "app",
-      env: { VERCEL: "1" },
-    });
-    expect(options).toMatchObject({
-      prepare: false,
-      max: 1,
-      connect_timeout: DB_CONNECT_TIMEOUT_SECONDS,
-      query_timeout: DB_QUERY_TIMEOUT_SECONDS,
-      queue_timeout: DB_QUEUE_TIMEOUT_SECONDS,
-      cancel_timeout: DB_CANCEL_TIMEOUT_SECONDS,
-      max_lifetime: DB_MAX_LIFETIME_SECONDS,
-      connection: { statement_timeout: DB_STATEMENT_TIMEOUT_MS },
-    });
-    expect(options).not.toHaveProperty("ssl");
-  });
-
-  it("adds require TLS automatically for Supabase hosts without sslmode", () => {
-    const options = postgresClientOptions(
+  it("forces TLS without certificate verification for remote hosts without sslmode", () => {
+    const options = pgPoolOptions(
       "postgresql://postgres:secret@db.abcdefghijklmnop.supabase.co:5432/postgres",
       { purpose: "app", env: {} },
     );
-    expect(options.ssl).toBe("require");
-    expect(options.prepare).toBe(false);
+    expect(options.ssl).toEqual({ rejectUnauthorized: false });
   });
 
   it("does not force TLS on local development or tunnels", () => {
-    const options = postgresClientOptions(LOCAL_URL, { purpose: "app", env: {} });
+    const options = pgPoolOptions(LOCAL_URL, { purpose: "app", env: {} });
     expect(options.ssl).toBeUndefined();
-    expect(options.prepare).toBe(false);
+    expect(options.connectionString).toBe(LOCAL_URL);
     expect(options.max).toBe(10);
+    const tunnel = pgPoolOptions("postgresql://tunnel:secret@127.0.0.1:55432/postgres", {
+      purpose: "app",
+      env: {},
+    });
+    expect(tunnel.ssl).toBeUndefined();
+    expect(new URL(tunnel.connectionString).port).toBe("55432");
   });
 
   it("uses a modest pool for the persistent online server", () => {
-    expect(postgresClientOptions(POOLER_URL, { purpose: "online", env: {} }).max).toBe(5);
-    expect(postgresClientOptions(LOCAL_URL, { purpose: "online", env: {} }).max).toBe(10);
+    expect(pgPoolOptions(POOLER_URL, { purpose: "online", env: {} }).max).toBe(
+      DB_ONLINE_POOLER_MAX,
+    );
+    expect(pgPoolOptions(POOLER_URL, { purpose: "online", env: {} }).max).toBe(5);
+    expect(pgPoolOptions(LOCAL_URL, { purpose: "online", env: {} }).max).toBe(10);
+  });
+
+  it("rejects a malformed connection string", () => {
+    expect(() => pgPoolOptions("not a database url")).toThrow(/valid Postgres URL/);
   });
 });
 

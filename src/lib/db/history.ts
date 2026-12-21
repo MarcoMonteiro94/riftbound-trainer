@@ -6,7 +6,7 @@
  * explícitas e nunca tocam salas/partidas efêmeras.
  */
 import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   validateMatchHistoryInput,
   type MatchHistoryAccountSummary,
@@ -18,7 +18,7 @@ import {
 } from "@/lib/sim/online";
 import { matchHistory } from "./schema";
 
-export type HistoryDb = PostgresJsDatabase<Record<string, unknown>>;
+export type HistoryDb = NodePgDatabase<Record<string, unknown>>;
 
 type HistoryRow = typeof matchHistory.$inferSelect;
 

@@ -5,10 +5,10 @@
  */
 import { eq, sql } from "drizzle-orm";
 import type { CardbackId, PlaymatId } from "@/lib/cosmetics";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { profiles } from "./schema";
 
-export type ProfilesDb = PostgresJsDatabase<Record<string, unknown>>;
+export type ProfilesDb = NodePgDatabase<Record<string, unknown>>;
 
 export interface Profile {
   readonly id: string;

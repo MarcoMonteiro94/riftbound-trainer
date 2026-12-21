@@ -11,13 +11,13 @@
  * ordenadas por nome. Nomes repetidos na entrada somam as cópias.
  */
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { DeckList, DeckListEntry } from "@/lib/sim/cards/deck-list";
 import type { CardArtMap } from "@/lib/sim/cards/printing-art";
 import { deckCardArts, deckCards, decks, type DeckSlot } from "./schema";
 
-/** `PostgresJsDatabase` com ou sem o schema tipado (o teste usa sem). */
-export type DecksDb = PostgresJsDatabase<Record<string, unknown>>;
+/** `NodePgDatabase` com ou sem o schema tipado (o teste usa sem). */
+export type DecksDb = NodePgDatabase<Record<string, unknown>>;
 
 export interface DeckInput {
   readonly name: string;

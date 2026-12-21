@@ -8,7 +8,7 @@
  * mexer em rating nem criar linha de temporada nova.
  */
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   BASE_RATING,
   applyRankedOutcome,
@@ -22,7 +22,7 @@ import {
 } from "@/lib/sim/online";
 import { rankedMatches, rankedProfiles } from "./schema";
 
-export type RankedDb = PostgresJsDatabase<Record<string, unknown>>;
+export type RankedDb = NodePgDatabase<Record<string, unknown>>;
 
 type ProfileRow = typeof rankedProfiles.$inferSelect;
 type MatchRow = typeof rankedMatches.$inferSelect;

@@ -7,12 +7,12 @@
  * localizar a linha "Your rank" do usuário da sessão. Temporada = mês UTC.
  *
  * Top rows, temporadas disponíveis e a posição do viewer saem de uma única
- * query/round-trip (#1111): o cliente serverless `max: 1` (#1066) serializa
- * leituras, e quatro round-trips sequenciais estouravam o deadline SSR de 4 s
- * do `readWithDeadline` (#1062).
+ * query/round-trip (#1111): quatro round-trips sequenciais estouravam o
+ * deadline SSR de 4 s do `readWithDeadline` (#1062); a query única segue
+ * barata com o pool `pg` max 10 (#1135).
  */
 import { sql } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   toLeaderboardEntry,
   type LeaderboardEntry,
@@ -21,7 +21,7 @@ import {
 } from "@/lib/leaderboard";
 import { SEASON_PATTERN } from "@/lib/sim/online/ranked";
 
-export type LeaderboardDb = PostgresJsDatabase<Record<string, unknown>>;
+export type LeaderboardDb = NodePgDatabase<Record<string, unknown>>;
 
 export interface LeaderboardQueryInput {
   readonly season: string;
@@ -74,7 +74,7 @@ export async function getRankedLeaderboard(
   input: LeaderboardQueryInput,
 ): Promise<LeaderboardPayload> {
   const viewerAccountId = input.viewerAccountId ?? null;
-  const rows = await db.execute(sql`
+  const result = await db.execute(sql`
 with selected as materialized (
   select account_id, rating, peak_rating, games, wins, losses
   from ranked_profiles
@@ -142,6 +142,7 @@ select json_build_object(
   )
 ) as data`);
 
+  const rows = result.rows;
   const data = ((rows[0] as { data?: unknown } | undefined)?.data ?? {}) as LeaderboardDataRow;
   const rawEntries = Array.isArray(data.entries) ? (data.entries as RawLeaderboardRow[]) : [];
   const entries: LeaderboardEntry[] = rawEntries.map((row, index) =>

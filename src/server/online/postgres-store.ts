@@ -7,9 +7,8 @@
 
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-import { postgresClientOptions } from "@/lib/db/connection";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { createPgPool } from "@/lib/db/pool";
 import { getDeck } from "@/lib/db/decks";
 import {
   getMatchHistory as getMatchHistoryRow,
@@ -245,8 +244,8 @@ export interface SavedDeckLookup {
  * a Postgres uuid error. The caller closes the pool on shutdown.
  */
 export function createPostgresSavedDeckLookup(url: string): SavedDeckLookup {
-  const sql = postgres(url, postgresClientOptions(url, { purpose: "online" }));
-  const db: PostgresJsDatabase<Record<string, unknown>> = drizzle(sql);
+  const pool = createPgPool(url, { purpose: "online" });
+  const db: NodePgDatabase<Record<string, unknown>> = drizzle(pool);
   return {
     async getSavedDeck(id, ownerId) {
       if (!UUID_PATTERN.test(id)) return null;
@@ -256,7 +255,7 @@ export function createPostgresSavedDeckLookup(url: string): SavedDeckLookup {
         : { name: deck.name, list: deck.list, cardArts: deck.cardArts ?? {} };
     },
     async close() {
-      await sql.end();
+      await pool.end();
     },
   };
 }
@@ -266,13 +265,13 @@ export function createPostgresOnlineStore(
   url: string,
   options: Omit<PostgresOnlineStoreOptions, "db" | "close"> = {},
 ): PostgresOnlineStore {
-  const sql = postgres(url, postgresClientOptions(url, { purpose: "online" }));
-  const db: PostgresJsDatabase<Record<string, unknown>> = drizzle(sql);
+  const pool = createPgPool(url, { purpose: "online" });
+  const db: NodePgDatabase<Record<string, unknown>> = drizzle(pool);
   return new PostgresOnlineStore({
     ...options,
     db,
     close: async () => {
-      await sql.end();
+      await pool.end();
     },
   });
 }

@@ -1,57 +1,83 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { sql as rawSql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { databaseUrlFor, postgresClientOptions } from "@/lib/db/connection";
-import { readSequential } from "@/lib/db/read";
+import { pgPoolOptions } from "@/lib/db/connection";
+import { createPgPool } from "@/lib/db/pool";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
   throw new Error("DATABASE_URL is not set: `pnpm test:db` needs a Postgres (see .env.example)");
 }
 
-const connection = databaseUrlFor(process.env, "app") ?? url;
-const sql = postgres(
-  connection,
-  postgresClientOptions(connection, { purpose: "app", env: { VERCEL: "1" } }),
-);
-const db = drizzle(sql);
+const connection = url;
+const pool = createPgPool(connection, { purpose: "app" });
+const db = drizzle(pool);
 
 afterAll(async () => {
-  await sql.end();
+  await pool.end();
 });
 
-describe("database connection helper against a real Postgres", () => {
-  it("aborts a hung query with QUERY_TIMEOUT and recovers on the next query", async () => {
+function failureChain(error: unknown): string[] {
+  const messages: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
+    const record = current as { message?: unknown; cause?: unknown };
+    if (typeof record.message === "string") messages.push(record.message);
+    current = record.cause;
+  }
+  return messages;
+}
+
+describe("database connection helper against a real Postgres (#1135)", () => {
+  it("aborts a hung query with pg query_timeout and recovers on the next query", async () => {
+    const fastPool = createPgPool(connection, {
+      purpose: "app",
+      overrides: { query_timeout: 300 },
+    });
+    const fastDb = drizzle(fastPool);
     const started = Date.now();
     let failure: unknown;
     try {
-      await db.execute(rawSql`select pg_sleep(10)`);
+      await fastDb.execute(rawSql`select pg_sleep(5)`);
     } catch (error) {
       failure = error;
     }
     expect(failure).toBeDefined();
-    const cause = (failure as { cause?: { code?: string } }).cause;
-    expect(cause?.code).toBe("QUERY_TIMEOUT");
-    expect(Date.now() - started).toBeLessThan(5000);
-    const rows = await db.execute(rawSql`select 1 as ok`);
-    expect(Number(rows[0]!.ok)).toBe(1);
+    expect(failureChain(failure).join(" | ")).toMatch(/Query read timeout/i);
+    expect(Date.now() - started).toBeLessThan(3000);
+    const rows = await fastDb.execute(rawSql`select 1 as ok`);
+    expect(Number(rows.rows[0]!.ok)).toBe(1);
+    await fastPool.end();
   });
 
-  it("works with the serverless-style options (prepare:false, max:1) and SSL detection", async () => {
-    const info = postgresClientOptions(connection, { purpose: "app", env: { VERCEL: "1" } });
-    expect(info.prepare).toBe(false);
-    expect(info.max).toBe(1);
-    const rows = await db.execute(rawSql`select 1 as ok`);
-    expect(Number(rows[0]!.ok)).toBe(1);
+  it("uses the PrizeCard pg Pool options (max 10, 20s query timeout, 10s connect/idle)", () => {
+    const options = pgPoolOptions(connection, { purpose: "app", env: { VERCEL: "1" } });
+    expect(options).toMatchObject({
+      max: 10,
+      connectionTimeoutMillis: 10_000,
+      query_timeout: 20_000,
+      idleTimeoutMillis: 10_000,
+      maxLifetimeSeconds: 1800,
+      keepAlive: true,
+    });
+    expect(options).not.toHaveProperty("prepare");
   });
 
-  it("serializes reads on the serverless max:1 client without queue timeouts (#1109)", async () => {
-    const reads = Array.from(
-      { length: 6 },
-      (_, index) => () => db.execute(rawSql`select pg_sleep(0.45), ${index}::int as n`),
+  it("runs a burst of 20 concurrent parameterized queries without hanging (#1135)", async () => {
+    const started = Date.now();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        db.execute(rawSql`select pg_sleep(0.05), ${index}::int as n`),
+      ),
     );
-    const results = await readSequential(reads);
-    expect(results.map((rows) => Number(rows[0]!.n))).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(results.map((result) => Number(result.rows[0]!.n))).toEqual(
+      Array.from({ length: 20 }, (_, index) => index),
+    );
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it("keeps answering queries after timeout and burst tests", async () => {
+    const rows = await db.execute(rawSql`select 1 as ok`);
+    expect(Number(rows.rows[0]!.ok)).toBe(1);
   });
 });
