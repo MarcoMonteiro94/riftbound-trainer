@@ -61,9 +61,13 @@ nas ferramentas de arena (`tools/ai-arena.ts`); os níveis atuais
   Os 2 melhores planos + a linha gulosa do heurístico têm o turno do oponente
   simulado com o heurístico sobre a mão sorteada; a linha gulosa funciona como
   piso e a troca da primeira jogada exige `switchMargin` 1.
-- **Fora do turno próprio, chain aberta, mulligan e escolhas:** opções
-  comparadas com a mesma nota enquanto o estado resolve; empate/falha fica com
-  o heurístico.
+- **Fora do turno próprio (com intents legais), chain aberta e showdown:**
+  opções comparadas com a mesma nota enquanto o estado resolve; a opção que
+  falha na simulação é pulada e vale a melhor das outras; empate, nenhuma opção
+  simulável ou falta de orçamento caem no heurístico. Mulligan/setup e toda
+  decisão pendente (`pendingDecision`) ficam sempre com o heurístico, porque a
+  projeção não traz o `resume`; comparar escolhas pendentes com a mesma nota é
+  limite conhecido para a #1318.
 - **Orçamento por jogadas simuladas, não relógio:** `budget` é o limite; cada
   `applyIntent` é um yield do gerador `search`, então o host online pode
   pausar entre jogadas. O plano é reaproveitado quando a projeção do estado
@@ -106,7 +110,9 @@ máquina compartilhada (tempos inflados pelo compartilhamento):
 Escolha para o servidor: **120 jogadas simuladas (`small`)** — menor tempo e
 jogadas por decisão, com força equivalente nas amostras (240/480 não ganharam
 força consistente pelo custo); `p50` de tempo fica ~2 ms porque a maior parte
-das decisões reaproveita o plano ou cai no heurístico sem busca.
+das decisões reaproveita o plano ou cai no heurístico sem busca, incluindo
+mulligan/setup e decisões pendentes (`pendingDecision`, limite conhecido para a
+#1318).
 
 ### Três turnos de exemplo (confirmação contra Hard, planner venceu)
 

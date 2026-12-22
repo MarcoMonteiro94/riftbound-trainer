@@ -23,12 +23,16 @@
  * usada no fim do turno). Para os melhores planos, o turno do oponente é
  * simulado com o heurístico sobre a mão sorteada e a nota é confirmada.
  *
- * ## Fora do turno próprio, chain aberta, mulligan e escolhas
+ * ## Fora do turno próprio, chain aberta e showdown
  *
- * Mulligan/setup ficam com o heurístico atual. Demais decisões comparam as
- * opções (as melhores K do heurístico) com a mesma nota, resolvendo a
- * pendência com o heurístico até um estado estável; em caso de empate, falha
- * de simulação ou falta de orçamento, vale a escolha do heurístico.
+ * Mulligan/setup e toda decisão pendente (`pendingDecision`) ficam com o
+ * heurístico atual: a projeção não traz o `resume`, então não dá para
+ * determinizar e stepar o `decide` (limite conhecido para a #1318). Fora do
+ * turno próprio (quando há intents legais), com chain aberta ou em showdown,
+ * as opções (as melhores K do heurístico) são comparadas com a mesma nota,
+ * resolvendo com o heurístico até um estado estável; a opção que falha na
+ * simulação é pulada e vale a melhor das outras; empate, nenhuma opção
+ * simulável ou falta de orçamento caem no heurístico.
  *
  * ## Orçamento e pausa
  *
