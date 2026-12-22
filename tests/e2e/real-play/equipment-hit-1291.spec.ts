@@ -6,6 +6,7 @@ import {
   regionCards,
   startMatch,
 } from "../../../scripts/play/driver";
+import { checkInvariants } from "../../../scripts/play/invariants";
 import { PASSIVE_BOT_DECK } from "./decks";
 import { realPlayUse, test, type Proof } from "./support";
 
@@ -118,49 +119,149 @@ async function tagMetrics(page: Page, unitName: string): Promise<readonly TagMet
   }, unitName);
 }
 
+/** A real touch on the phone, a mouse click on the desktop. */
+async function tapAt(page: Page, x: number, y: number, touch: boolean): Promise<void> {
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+async function longPressAt(page: Page, x: number, y: number): Promise<void> {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await page.waitForTimeout(700);
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await client.detach();
+}
+
+interface CardShare {
+  /**
+   * % of the unit card's pixels whose tap lands on the unit's own control. Pixels under
+   * a neighbouring card (a crowded battlefield) belong to that card and do not count.
+   */
+  readonly area: number;
+  /** The unit has a control of its own right now (Move, Choose, Abilities). */
+  readonly action: boolean;
+  /** Without an action: % of the card that reaches the unit's View button, and one such point. */
+  readonly view: number;
+  readonly viewPoint: { readonly x: number; readonly y: number } | null;
+  /** Centre, 25% and 75% down, 25% and 75% across. */
+  readonly points: readonly { readonly x: number; readonly y: number; readonly at: string }[];
+}
+
+async function cardShare(page: Page, unitName: string): Promise<CardShare> {
+  return page.evaluate((name) => {
+    const el = [...document.querySelectorAll<HTMLElement>("[data-card-id]")].find(
+      (card) =>
+        (card.getAttribute("aria-label") ?? "").startsWith(`${name}, unit`) &&
+        card.closest('section[aria-label="Your Base"], section[aria-label^="Battlefield "]') !==
+          null,
+    )!;
+    const isUnit = (node: Element | null) => {
+      const label = node?.closest("button")?.getAttribute("aria-label") ?? "";
+      return ["Move", "Choose", "Abilities of"].some((verb) =>
+        label.startsWith(`${verb} ${name},`),
+      );
+    };
+    const rect = el.getBoundingClientRect();
+    let all = 0;
+    let unit = 0;
+    const viewHits: { x: number; y: number }[] = [];
+    const slot = el.closest("li");
+    for (let x = Math.ceil(rect.left); x < rect.right; x += 1) {
+      for (let y = Math.ceil(rect.top); y < rect.bottom; y += 1) {
+        const hit = document.elementFromPoint(x, y);
+        const owner = hit?.closest("li");
+        if (owner && owner !== slot) continue;
+        all += 1;
+        if (isUnit(hit)) unit += 1;
+        const label = hit?.closest("button")?.getAttribute("aria-label") ?? "";
+        if (label.startsWith(`View ${name},`)) viewHits.push({ x, y });
+      }
+    }
+    const at = (fx: number, fy: number) => ({
+      x: rect.left + rect.width * fx,
+      y: rect.top + rect.height * fy,
+      at: `${fx * 100}%/${fy * 100}%`,
+    });
+    return {
+      area: (100 * unit) / all,
+      action: isUnit(el),
+      view: (100 * viewHits.length) / all,
+      viewPoint: viewHits[Math.floor(viewHits.length / 2)] ?? null,
+      points: [at(0.5, 0.5), at(0.5, 0.25), at(0.5, 0.75), at(0.25, 0.5), at(0.75, 0.5)],
+    };
+  }, unitName);
+}
+
 async function expectCenterAction(
   page: Page,
   shapes: readonly Shape[],
   unitName: string,
   expected: RegExp,
   proof: Proof,
-): Promise<UnitMetrics> {
-  let last: UnitMetrics | null = null;
-  for (const shape of shapes) {
-    await setShape(page, shape);
-    const metrics = await unitMetrics(page, unitName);
-    expect(metrics, `${shape.name}: ${unitName} is on the board`).not.toBeNull();
-    expect(metrics!.insideButton, `${shape.name}: centre hit ${metrics!.hit}`).toBe(true);
-    expect(metrics!.button ?? "", `${shape.name}: centre button`).toMatch(expected);
-    proof.note(`${shape.name}: centre of ${unitName} hits "${metrics!.button}"`);
-    last = metrics;
-  }
-  return last!;
-}
-
-async function expectReadyUnitCentreSelects(
-  page: Page,
-  shapes: readonly Shape[],
-  unitName: string,
-  proof: Proof,
+  touch: boolean,
 ): Promise<void> {
   for (const shape of shapes) {
     await setShape(page, shape);
     const metrics = await unitMetrics(page, unitName);
     expect(metrics, `${shape.name}: ${unitName} is on the board`).not.toBeNull();
     expect(metrics!.insideButton, `${shape.name}: centre hit ${metrics!.hit}`).toBe(true);
-    expect(metrics!.button ?? "", `${shape.name}: centre button`).toMatch(
-      new RegExp(`^Move ${unitName},`),
+    expect(metrics!.button ?? "", `${shape.name}: centre button`).toMatch(expected);
+    const share = await cardShare(page, unitName);
+    if (touch) expect(share.area, `${shape.name}: % of ${unitName}`).toBeGreaterThanOrEqual(90);
+    proof.note(
+      `${shape.name}: centre of ${unitName} hits "${metrics!.button}", ${Math.round(share.area)}% of the card`,
     );
-    await page.mouse.click(metrics!.cx, metrics!.cy);
-    await expect(page.getByTestId("play-action")).toContainText("1 unit selected");
-    await expect(page.getByRole("button", { name: /^Move here:/ }).first()).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("play-action")).toHaveCount(0);
-    proof.note(`${shape.name}: centre click on ${unitName} selected it for Move`);
   }
 }
 
+const inside = (tag: TagMetrics, x: number, y: number) =>
+  x >= tag.x && x <= tag.x + tag.width && y >= tag.y && y <= tag.y + tag.height;
+
+/**
+ * Points of the card select the ready unit for Move: on touch, Equipment tags
+ * included; with a mouse, the centre and the points outside the tags.
+ */
+async function expectReadyUnitSelects(
+  page: Page,
+  shapes: readonly Shape[],
+  unitName: string,
+  proof: Proof,
+  touch: boolean,
+): Promise<void> {
+  await expectCenterAction(page, shapes, unitName, new RegExp(`^Move ${unitName},`), proof, touch);
+  for (const shape of shapes) {
+    await setShape(page, shape);
+    const tags = await tagMetrics(page, unitName);
+    const { points } = await cardShare(page, unitName);
+    const onTags = tags.map((tag) => ({
+      x: tag.x + tag.width / 2,
+      y: tag.y + tag.height / 2,
+      at: `on ${tag.label.split(",")[0]}`,
+    }));
+    const targets = touch
+      ? [...points, ...onTags]
+      : points.filter((p, i) => i === 0 || !tags.some((tag) => inside(tag, p.x, p.y)));
+    for (const point of targets) {
+      await tapAt(page, point.x, point.y, touch);
+      await expect(
+        page.getByTestId("play-action"),
+        `${shape.name}: ${point.at} selects ${unitName}`,
+      ).toContainText("1 unit selected");
+      await expect(page.getByRole("button", { name: /^Move here:/ }).first()).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("play-action")).toHaveCount(0);
+    }
+    proof.note(`${shape.name}: ${targets.length} points of ${unitName} selected it for Move`);
+  }
+}
+
+/**
+ * Each Equipment opens its own preview: from a tap or click on its tag or, on touch
+ * with a unit action, from a long press that leaves the unit alone. Its View button
+ * stays reachable from the keyboard in both cases.
+ */
 async function expectTagsOpen(
   page: Page,
   shapes: readonly Shape[],
@@ -175,28 +276,60 @@ async function expectTagsOpen(
     expect(tags.map((tag) => tag.label.split(",")[0]).sort(), shape.name).toEqual(
       [...gearNames].sort(),
     );
-    if (touch) {
-      for (const tag of tags) {
-        expect(
-          tag.hitAreaHeight,
-          `${shape.name}: ${tag.label} touch target`,
-        ).toBeGreaterThanOrEqual(44);
-      }
-    }
+    const { action, view, viewPoint } = await cardShare(page, unitName);
+    const before = (await unitMetrics(page, unitName))!;
+    const dialog = page.getByRole("dialog");
+    const expectOpen = async (gearName: string, how: string) => {
+      await expect(dialog, `${shape.name}: ${gearName} opens from ${how}`).toHaveAttribute(
+        "aria-label",
+        `${gearName}, large preview`,
+      );
+      // The dialog ignores a close right after a long press.
+      await page.waitForTimeout(400);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    };
     for (const tag of tags) {
       const gearName = tag.label.split(",")[0]!;
       const x = tag.x + Math.max(4, tag.width * GEAR_POINT);
       const y = tag.y + tag.height / 2;
-      await page.mouse.click(x, y);
-      const dialog = page.getByRole("dialog");
-      await expect(dialog, `${shape.name}: ${gearName} opens from its label`).toHaveAttribute(
-        "aria-label",
-        `${gearName}, large preview`,
-      );
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
+      if (touch && action) {
+        await longPressAt(page, x, y);
+        await expectOpen(gearName, "a long press on its tag");
+      } else {
+        // A 44px target per tag only fits the card with fewer than three.
+        if (touch && tags.length < 3) {
+          expect(
+            tag.hitAreaHeight,
+            `${shape.name}: ${tag.label} touch target`,
+          ).toBeGreaterThanOrEqual(44);
+        }
+        await tapAt(page, x, y, touch);
+        await expectOpen(gearName, "a tap on its tag");
+      }
+      await page.getByRole("button", { name: `View ${tag.label}`, exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expectOpen(gearName, "the keyboard");
     }
-    proof.note(`${shape.name}: ${gearNames.length} Equipment label(s) open from their own labels`);
+    if (touch && !action) {
+      // Nothing to do on the unit: it still opens from a clear part of its own card.
+      expect(await checkInvariants(page), `${shape.name}: table invariants`).toEqual([]);
+      expect(viewPoint, `${shape.name}: a clear part of ${unitName}`).not.toBeNull();
+      await tapAt(page, viewPoint!.x, viewPoint!.y, touch);
+      await expect(page.locator('[data-testid="card-preview"][data-mode="peek"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await longPressAt(page, viewPoint!.x, viewPoint!.y);
+      await expectOpen(unitName, "a long press on a clear part");
+      proof.note(
+        `${shape.name}: ${unitName} without an action, ${tags.length} Equipment, ${Math.round(view)}% of the card`,
+      );
+      console.log("VIEWAREA", shape.name, tags.length, Math.round(view));
+    }
+    await expect(page.getByTestId("play-action")).toHaveCount(0);
+    expect((await unitMetrics(page, unitName))!.area, `${shape.name}: ${unitName} stayed`).toBe(
+      before.area,
+    );
+    proof.note(`${shape.name}: ${gearNames.length} Equipment open on their own`);
   }
 }
 
@@ -264,8 +397,8 @@ async function moveToBase(page: Page, unitName: string): Promise<void> {
 // #1291: attached Equipment labels over the unit's centre must not steal the
 // Move / Choose / Abilities click. 1, 2 and 3 Equipment on the same unit, ready
 // and exhausted, in the Base and at a battlefield, at 390x844, 844x390 and 1440x900;
-// every attached Equipment still opens its large preview from its own label and
-// keeps a 44px touch target.
+// on touch the whole card acts while the unit has an action, and every attached
+// Equipment still opens its large preview (long press then, a 44px tap otherwise).
 test("Equipment labels leave the unit centre clickable in every board state (#1291)", async ({
   page,
   proof,
@@ -303,7 +436,7 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   await expect
     .poll(async () => (await regionCards(page, "Your Base")).join(" | "))
     .toContain("ready");
-  await expectReadyUnitCentreSelects(page, shapes, UNIT, proof);
+  await expectReadyUnitSelects(page, shapes, UNIT, proof, touch);
   await defaultShape(page, testInfo.project.name);
   await expectTagsOpen(page, shapes, UNIT, ["Doran's Shield"], proof, touch);
   await defaultShape(page, testInfo.project.name);
@@ -318,14 +451,14 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   await expect(
     page.getByRole("button", { name: new RegExp(`^Move ${UNIT},`) }).first(),
   ).toBeVisible();
-  await expectReadyUnitCentreSelects(page, shapes, UNIT, proof);
+  await expectReadyUnitSelects(page, shapes, UNIT, proof, touch);
   await defaultShape(page, testInfo.project.name);
   await playFromHand(page, "Soul Sword");
   await equipToUnit(page, UNIT, "Soul Sword");
   await expect
     .poll(async () => (await page.evaluate(() => document.body.innerText)).includes("Soul Sword"))
     .toBe(true);
-  await expectCenterAction(page, shapes, UNIT, new RegExp(`^Move ${UNIT},`), proof);
+  await expectCenterAction(page, shapes, UNIT, new RegExp(`^Move ${UNIT},`), proof, touch);
   await expectTagsOpen(page, shapes, UNIT, ["Doran's Shield", "Soul Sword"], proof, touch);
   await defaultShape(page, testInfo.project.name);
   await moveToBase(page, UNIT);
@@ -340,7 +473,7 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   await expect(
     page.getByRole("button", { name: new RegExp(`^Move ${UNIT},`) }).first(),
   ).toBeVisible();
-  await expectReadyUnitCentreSelects(page, shapes, UNIT, proof);
+  await expectReadyUnitSelects(page, shapes, UNIT, proof, touch);
   await defaultShape(page, testInfo.project.name);
   await moveToFirstBattlefield(page, UNIT);
   await settleShowdown(page);
@@ -353,7 +486,7 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   await expect(
     page.getByRole("button", { name: new RegExp(`^Move ${UNIT},`) }).first(),
   ).toBeVisible();
-  await expectReadyUnitCentreSelects(page, shapes, UNIT, proof);
+  await expectReadyUnitSelects(page, shapes, UNIT, proof, touch);
   await defaultShape(page, testInfo.project.name);
   await playFromHand(page, "Eye of the Herald");
   await equipToUnit(page, UNIT, "Eye of the Herald");
@@ -362,7 +495,7 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
       (await page.evaluate(() => document.body.innerText)).includes("Eye of the Herald"),
     )
     .toBe(true);
-  await expectCenterAction(page, shapes, UNIT, new RegExp(`^Move ${UNIT},`), proof);
+  await expectCenterAction(page, shapes, UNIT, new RegExp(`^Move ${UNIT},`), proof, touch);
   await expectTagsOpen(
     page,
     shapes,
@@ -385,10 +518,26 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   // Apprentice Smith gives Block a second legal unit to choose from; choosing at the
   // centre of exhausted Steel Paws (Base, 3 Equipment) must reach its Choose button.
   await playFromHand(page, "Apprentice Smith");
+  // An Equipment with an action of its own (Equip again) keeps the short tap.
+  await defaultShape(page, testInfo.project.name);
+  const reequip = page.getByRole("button", { name: /^Select Doran's Shield, .*playable$/ });
+  await expect(reequip).toBeVisible();
+  const own = (await reequip.boundingBox())!;
+  await tapAt(page, own.x + own.width * GEAR_POINT, own.y + own.height / 2, touch);
+  await expect(reequip).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  proof.note("Doran's Shield, able to Equip again, took the short tap on its own tag");
   await playFromHand(page, "Block");
-  await expectCenterAction(page, shapes, UNIT, /^Choose Steel Paws, unit/, proof);
-  const chosen = await unitMetrics(page, UNIT);
-  await page.mouse.click(chosen!.cx, chosen!.cy);
+  await expectCenterAction(page, shapes, UNIT, /^Choose Steel Paws, unit/, proof, touch);
+  // On touch the choice is made on top of an Equipment tag.
+  const chosen = (await unitMetrics(page, UNIT))!;
+  const tag = (await tagMetrics(page, UNIT))[0]!;
+  await tapAt(
+    page,
+    touch ? tag.x + tag.width / 2 : chosen.cx,
+    touch ? tag.y + tag.height / 2 : chosen.cy,
+    touch,
+  );
   const confirm = page.getByRole("button", { name: /^Confirm( target)?$/ });
   await expect(confirm).toBeVisible();
   await confirm.click();
@@ -396,7 +545,23 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
     timeout: 5_000,
   });
   await passChain(page);
-  proof.note("Block chose Steel Paws at the centre of an exhausted Base unit with 3 Equipment");
+  proof.note("Block chose Steel Paws, an exhausted Base unit with 3 Equipment");
+  await defaultShape(page, testInfo.project.name);
+  // The runes are spent: no Empower left, so the unit with 3 Equipment only has View.
+  for (const shape of shapes) {
+    await setShape(page, shape);
+    expect((await cardShare(page, UNIT)).action, `${shape.name}: ${UNIT} has no action`).toBe(
+      false,
+    );
+  }
+  await expectTagsOpen(
+    page,
+    shapes,
+    UNIT,
+    ["Doran's Shield", "Soul Sword", "Eye of the Herald"],
+    proof,
+    touch,
+  );
   await defaultShape(page, testInfo.project.name);
   await endTurn(page);
 
@@ -404,7 +569,7 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   await expect(
     page.getByRole("button", { name: new RegExp(`^Move ${UNIT},`) }).first(),
   ).toBeVisible();
-  await expectReadyUnitCentreSelects(page, shapes, UNIT, proof);
+  await expectReadyUnitSelects(page, shapes, UNIT, proof, touch);
   await defaultShape(page, testInfo.project.name);
   await moveToFirstBattlefield(page, UNIT);
   await settleShowdown(page);
@@ -466,7 +631,7 @@ test("Abilities of an exhausted battlefield unit receives the centre click (#129
     .poll(async () => (await regionCards(page, "Your Base")).join(" | "))
     .toContain("with Doran's Shield, Soul Sword, Eye of the Herald attached");
 
-  await expectCenterAction(page, shapes, UNIT, /^Abilities of Azir - Ascendant,/, proof);
+  await expectCenterAction(page, shapes, UNIT, /^Abilities of Azir - Ascendant,/, proof, touch);
   await expectTagsOpen(
     page,
     shapes,
@@ -476,7 +641,7 @@ test("Abilities of an exhausted battlefield unit receives the centre click (#129
     touch,
   );
   const baseCentre = await unitMetrics(page, UNIT);
-  await page.mouse.click(baseCentre!.cx, baseCentre!.cy);
+  await tapAt(page, baseCentre!.cx, baseCentre!.cy, touch);
   await expect(page.getByRole("button", { name: /^Activate: Action / }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /^Activate: Action / })).toHaveCount(0);
@@ -487,19 +652,21 @@ test("Abilities of an exhausted battlefield unit receives the centre click (#129
 
   // Turn 6: ready in the Base, then Move to a battlefield -> exhausted, with the
   // Abilities toggle as its only unit control.
-  await expectCenterAction(page, shapes, UNIT, new RegExp(`^Move ${UNIT},`), proof);
+  await expectCenterAction(page, shapes, UNIT, new RegExp(`^Move ${UNIT},`), proof, touch);
   await defaultShape(page, testInfo.project.name);
   const battlefield = await moveToFirstBattlefield(page, UNIT);
   await expect
     .poll(async () => (await regionCards(page, `Battlefield ${battlefield}`)).join(" | "))
     .toContain("exhausted");
-  await expectCenterAction(page, shapes, UNIT, /^Abilities of Azir - Ascendant,/, proof);
+  await expectCenterAction(page, shapes, UNIT, /^Abilities of Azir - Ascendant,/, proof, touch);
   const fieldCentre = await unitMetrics(page, UNIT);
-  await page.mouse.click(fieldCentre!.cx, fieldCentre!.cy);
+  await tapAt(page, fieldCentre!.cx, fieldCentre!.cy, touch);
   await expect(page.getByRole("button", { name: /^Activate: Action / }).first()).toBeVisible();
   proof.note(
     `centre click opened Azir - Ascendant's ability popover at ${battlefield} (exhausted)`,
   );
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: /^Activate: Action / })).toHaveCount(0);
   await expectTagsOpen(
     page,
     shapes,

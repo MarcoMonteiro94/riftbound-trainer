@@ -983,6 +983,27 @@
   outline-offset: 2px;
 }
 
+/* #1291: on touch the tag of a unit with an action is only a picture: the tap
+   belongs to the unit, and the slot reads a long press on it (equipment-touch). */
+.attachedYield .attachedTag {
+  pointer-events: none;
+}
+
+.attachedSrButton {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.attachedSrButton:focus-visible + .attachedYield {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .attachedHitArea {
   display: none;
   position: absolute;
@@ -997,6 +1018,11 @@
 @media (hover: none), (pointer: coarse) {
   .attachedHit[data-passive="true"] .attachedHitArea {
     display: block;
+  }
+  /* #1291: three or more 44px extensions blanket the card and the unit under them
+     could no longer be opened; a click below a tag already went to the unit. */
+  .attached[data-crowded] .attachedHit[data-passive="true"] .attachedHitArea {
+    display: none;
   }
 }
 

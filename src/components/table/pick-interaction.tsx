@@ -59,7 +59,7 @@ export interface PickInteraction {
   clear(): void;
 }
 
-const PickContext = createContext<PickInteraction | null>(null);
+export const PickContext = createContext<PickInteraction | null>(null);
 const noMark = () => {};
 const MarkTargetingContext = createContext<(decisionId: string | null) => void>(noMark);
 

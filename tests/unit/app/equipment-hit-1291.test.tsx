@@ -9,12 +9,16 @@ import {
   AbilityContext,
   type AbilityInteraction,
 } from "@/components/table/ability-interaction";
+import { CardList } from "@/components/table/Card";
+import { tagAt } from "@/components/table/equipment-touch";
+import { MoveContext, type MoveInteraction } from "@/components/table/move-interaction";
+import { PickContext, type PickInteraction } from "@/components/table/pick-interaction";
 import type { CardView } from "@/lib/sim/client";
 
-// #1291/#1297: the attached Equipment band may keep its visual place over the
-// unit, but the centre must still reach the unit's own control (Move/Choose/
-// Abilities). The stacking context on an equipped AbilityHost must not trap it,
-// and a battlefield AbilityHost button must not inherit pointer-events: none.
+// #1291: on touch, a tap anywhere on a unit with an action is that action; a long
+// press on a tag opens the Equipment. With a mouse the tag opens it and the centre
+// strip keeps the unit reachable. #1297: the battlefield AbilityHost button must
+// not inherit pointer-events: none.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -93,6 +97,150 @@ describe("Equipment hit target (#1291)", () => {
     );
     const abilityCss = stripCss("src/components/table/ability.module.css");
     expect(abilityCss).toMatch(/\.abilityHost\[data-equipped="true"\] \{ z-index: auto; \}/);
+  });
+});
+
+const gear = card({
+  id: "g1",
+  name: "Doran's Shield",
+  type: "gear",
+  might: null,
+  exhausted: false,
+  attachedTo: "c1",
+  label: "Doran's Shield, gear, attached",
+});
+const equippedUnit = card({
+  exhausted: false,
+  equipped: [gear],
+  attachments: [gear.name],
+  label: "Azir - Ascendant, unit, ready",
+});
+
+const coarsePointer = (coarse: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: coarse && query === "(pointer: coarse)",
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
+function board({ move = true, pickGear = false } = {}) {
+  const toggle = vi.fn();
+  const tap = vi.fn();
+  const moveCtx: MoveInteraction = {
+    selected: [],
+    canMove: (id) => move && id === equippedUnit.id,
+    toggle,
+    canMoveTo: () => false,
+    moveTo: () => {},
+  };
+  const pickCtx: PickInteraction | null = pickGear
+    ? {
+        decisionId: "d1",
+        eligible: new Set([gear.id]),
+        selected: [],
+        max: 1,
+        onTable: true,
+        targeting: false,
+        confirmsOnTap: false,
+        canConfirm: false,
+        toggle: () => {},
+        tap,
+        confirm: () => false,
+        clear: () => {},
+      }
+    : null;
+  act(() =>
+    root.render(
+      <PickContext.Provider value={pickCtx}>
+        <MoveContext.Provider value={moveCtx}>
+          <CardList cards={[equippedUnit]} size="board" />
+        </MoveContext.Provider>
+      </PickContext.Provider>,
+    ),
+  );
+  const tag = container.querySelector<HTMLElement>("[data-attached-to]")!;
+  tag.getBoundingClientRect = () => new DOMRect(0, 40, 50, 13);
+  const unit = container.querySelector<HTMLElement>('button[aria-label^="Move "]');
+  return { toggle, tap, tag, unit };
+}
+
+/** A touch press on `target` at a point, as the browser sends it. */
+function pointer(type: string, target: HTMLElement, y: number) {
+  const event = new MouseEvent(type, { bubbles: true, clientX: 10, clientY: y });
+  Object.defineProperty(event, "pointerType", { value: "touch" });
+  act(() => void target.dispatchEvent(event));
+}
+const click = (target: HTMLElement) =>
+  act(() => void target.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+const preview = () => document.querySelector('[role="dialog"][aria-label$="large preview"]');
+
+describe("touch on an equipped unit (#1291)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    coarsePointer(true);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("finds the tag under a point", () => {
+    const boxes = [new DOMRect(0, 0, 50, 13), new DOMRect(0, 14, 50, 13)];
+    expect(tagAt(boxes, { x: 25, y: 20 })).toBe(1);
+    expect(tagAt(boxes, { x: 25, y: 40 })).toBe(-1);
+  });
+
+  it("gives a short tap on a tag to the unit and keeps a View button for the keyboard", () => {
+    const { toggle, unit } = board();
+    const view = container.querySelector<HTMLElement>(`button[aria-label="View ${gear.label}"]`)!;
+    expect(view.textContent).toBe("");
+    expect(container.querySelector("[data-attached-hit]")).toBeNull();
+    pointer("pointerdown", unit!, 45);
+    pointer("pointerup", unit!, 45);
+    click(unit!);
+    expect(toggle).toHaveBeenCalledWith(equippedUnit.id);
+    expect(preview()).toBeNull();
+    act(() => view.click());
+    expect(preview()?.getAttribute("aria-label")).toBe("Doran's Shield, large preview");
+  });
+
+  it("opens the Equipment on a long press on its tag without acting on the unit", () => {
+    const { toggle, unit } = board();
+    pointer("pointerdown", unit!, 45);
+    act(() => void vi.advanceTimersByTime(600));
+    expect(preview()?.getAttribute("aria-label")).toBe("Doran's Shield, large preview");
+    pointer("pointerup", unit!, 45);
+    click(unit!);
+    expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it("leaves a long press outside the tags to the unit card", () => {
+    const { unit } = board();
+    pointer("pointerdown", unit!.querySelector<HTMLElement>("[data-card-id]")!, 5);
+    act(() => void vi.advanceTimersByTime(600));
+    expect(preview()?.getAttribute("aria-label")).toBe("Azir - Ascendant, large preview");
+  });
+
+  it("keeps the tag's own short tap when the Equipment is the one to choose", () => {
+    const { toggle, tap } = board({ pickGear: true });
+    const choose = container.querySelector<HTMLElement>('button[aria-label^="Choose "]')!;
+    click(choose.querySelector<HTMLElement>("[data-attached-to]")!);
+    expect(tap).toHaveBeenCalledWith(gear.id);
+    expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it("keeps the tag as its own View target when the unit has no action", () => {
+    board({ move: false });
+    const view = container.querySelector<HTMLElement>(`button[aria-label="View ${gear.label}"]`)!;
+    expect(view.querySelector("[data-attached-to]")).not.toBeNull();
+    expect(view.querySelector("[data-attached-hit]")).not.toBeNull();
+  });
+
+  it("keeps the tag as its own View target with a mouse", () => {
+    coarsePointer(false);
+    board();
+    const view = container.querySelector<HTMLElement>(`button[aria-label="View ${gear.label}"]`)!;
+    expect(view.querySelector("[data-attached-to]")).not.toBeNull();
   });
 });
 
