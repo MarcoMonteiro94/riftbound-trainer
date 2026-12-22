@@ -136,6 +136,15 @@ const visible = (locator: Locator) => locator.isVisible().catch(() => false);
 const enabled = async (locator: Locator) =>
   (await visible(locator)) && (await locator.isEnabled().catch(() => false));
 
+const matchSeq = async (page: Page): Promise<number> =>
+  Number(await page.getByTestId("match-table").getAttribute("data-seq"));
+
+const clickAndWaitState = async (page: Page, target: Locator): Promise<void> => {
+  const before = await matchSeq(page);
+  await target.click();
+  await expect.poll(() => matchSeq(page)).toBeGreaterThan(before);
+};
+
 async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
   await page.evaluate((next) => document.documentElement.setAttribute("data-theme", next), theme);
   await page.waitForTimeout(40);
@@ -184,18 +193,30 @@ async function passSetup(pageA: Page, pageB: Page): Promise<void> {
       [pageB, false],
     ] as const) {
       const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) await pick.locator("[data-battlefield-index]").first().click();
+      if (await visible(pick)) {
+        await pick.locator("[data-battlefield-index]").first().click();
+        await expect(pick).toBeHidden();
+        continue;
+      }
       const toss = page.getByTestId("turn-order-pick");
       if (await visible(toss)) {
         await toss.getByRole("button", { name: isA ? "Go first" : "Go second" }).click();
+        await expect(toss).toBeHidden();
+        continue;
       }
       const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan))
+      if (await visible(mulligan)) {
         await mulligan.getByRole("button", { name: "Keep hand" }).click();
+        await expect(mulligan).toBeHidden();
+        continue;
+      }
       const ready = page.getByTestId("ready-to-start");
       if (await visible(ready)) {
         const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click();
+        if (await visible(start)) {
+          await start.click();
+          await expect(ready).toBeHidden();
+        }
       }
     }
     await pageA.waitForTimeout(100);
@@ -239,12 +260,11 @@ async function playCardFromHand(page: Page, name: string): Promise<void> {
   await expect(card).toBeVisible();
   await expect(card).toBeEnabled();
   await card.click();
-  await page.waitForTimeout(200);
   const confirm = page.getByRole("button", { name: "Confirm play" });
-  if (await enabled(confirm)) await confirm.click();
   const autoPay = page.getByRole("button", { name: `Auto pay for ${name}` });
-  if (await enabled(autoPay)) await autoPay.click();
-  await page.waitForTimeout(200);
+  await expect.poll(async () => (await enabled(confirm)) || (await enabled(autoPay))).toBe(true);
+  const target = (await enabled(confirm)) ? confirm : autoPay;
+  await clickAndWaitState(page, target);
 }
 
 /** Resolves small prompts/Chain passes on both seats until the table settles. */
@@ -253,8 +273,17 @@ async function settle(
   pageB: Page,
   options: { readonly holdOrderAtLeast?: number } = {},
 ): Promise<number> {
+  const sync = async (): Promise<void> => {
+    await expect
+      .poll(async () => {
+        const [a, b] = await Promise.all([matchSeq(pageA), matchSeq(pageB)]);
+        return a === b;
+      })
+      .toBe(true);
+  };
   let quiet = 0;
   for (let step = 0; step < 80; step += 1) {
+    await sync();
     if (options.holdOrderAtLeast !== undefined) {
       const items = pageA
         .getByTestId("decision")
@@ -281,52 +310,47 @@ async function settle(
           if (options.holdOrderAtLeast !== undefined) continue;
           const confirmOrder = decision.getByRole("button", { name: "Confirm order" });
           if (await enabled(confirmOrder)) {
-            await confirmOrder.click();
-            await page.waitForTimeout(50);
+            await clickAndWaitState(page, confirmOrder);
             did = true;
-            continue;
+            break;
           }
         }
         for (const name of ["Yes", "No"] as const) {
           const answer = decision.getByRole("button", { name, exact: true });
           if (await enabled(answer)) {
-            await answer.click();
-            await page.waitForTimeout(50);
+            await clickAndWaitState(page, answer);
             did = true;
             break;
           }
         }
-        if (did) continue;
+        if (did) break;
         const confirm = decision.getByRole("button", { name: "Confirm", exact: true });
         if (await enabled(confirm)) {
-          await confirm.click();
-          await page.waitForTimeout(50);
+          await clickAndWaitState(page, confirm);
           did = true;
-          continue;
+          break;
         }
       }
       if (await visible(page.getByTestId("response-dialog"))) {
         const pass = page.getByTestId("response-pass");
         if (await enabled(pass)) {
-          await pass.click();
-          await page.waitForTimeout(50);
+          await clickAndWaitState(page, pass);
           did = true;
-          continue;
+          break;
         }
       }
       const action = page.getByTestId("chain-action");
       if (await enabled(action)) {
         const label = (await action.textContent())?.trim();
         if (label === "Resolve" || label === "Pass" || label === "Pass Focus") {
-          await action.click();
-          await page.waitForTimeout(50);
+          await clickAndWaitState(page, action);
           did = true;
+          break;
         }
       }
     }
     if (did) {
       quiet = 0;
-      await pageA.waitForTimeout(20);
     } else {
       quiet += 1;
       if (quiet >= 4) return 0;
@@ -339,7 +363,7 @@ async function settle(
 async function endTurn(page: Page, other: Page): Promise<void> {
   const end = page.getByRole("button", { name: /^End Turn/ });
   await expect(end).toBeEnabled();
-  await end.click();
+  await clickAndWaitState(page, end);
   await settle(page, other);
 }
 
