@@ -175,3 +175,17 @@ export async function waitForBoard(page: Page): Promise<void> {
     )
     .toBe(true);
 }
+
+/**
+ * #1294: run an existing position/layout spec against the Classic main button
+ * (the desktop default is now Center). Must be called before the first goto.
+ */
+export async function useClassicMainButton(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem("riftbound.mainButtonPosition", "classic");
+    } catch {
+      // storage blocked: the spec still starts on the default
+    }
+  });
+}

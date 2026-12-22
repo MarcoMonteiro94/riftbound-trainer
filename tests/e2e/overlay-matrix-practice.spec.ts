@@ -76,17 +76,20 @@ test("board: Setup é sheet modal acima do chrome (T2/Menu), inerte, com foco e 
       await resizeAndTheme(page, viewport, theme);
       await openSetup(page);
       await expect(page.getByRole("dialog", { name: "Setup" })).toBeVisible();
+      // #1294: desktop Setup is a side-panel drawer so the board stays visible;
+      // phones keep the modal sheet above the chrome.
+      const desktopSetup = viewport.width >= 900;
       const audit = await assertOverlay(page, {
         name: `Setup ${viewport.name} ${theme}`,
         root: "#practice-setup",
         panel: "#practice-setup",
         dialog: "#practice-setup",
         actions: ["Close setup"],
-        modal: true,
-        requireInert: true,
+        modal: !desktopSetup,
+        requireInert: !desktopSetup,
       });
       expect(audit.dialogRole, "Setup dialog role").toBe("dialog");
-      expect(audit.ariaModal, "Setup aria-modal").toBe("true");
+      expect(audit.ariaModal, "Setup aria-modal").toBe(desktopSetup ? null : "true");
       await testInfo.attach(`setup-${viewport.name}-${theme}.png`, {
         body: await page.screenshot(),
         contentType: "image/png",

@@ -49,7 +49,11 @@ async function active(page: Page): Promise<FocusInfo> {
 async function tabFromTop(page: Page, match: (info: FocusInfo) => boolean): Promise<FocusInfo> {
   await page.evaluate(() => {
     window.scrollTo(0, 0);
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // Reset sequential focus to the table root (tabindex -1) so Tab starts from the top;
+    // blurring alone keeps the previous click as the navigation starting point.
+    document
+      .querySelector<HTMLElement>('[data-testid="match-table"]')
+      ?.focus({ preventScroll: true });
   });
   for (let i = 0; i < 400; i++) {
     await page.keyboard.press("Tab");

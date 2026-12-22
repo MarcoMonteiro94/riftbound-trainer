@@ -52,6 +52,12 @@ import type { BugReportContext, FeedbackDeckSummary } from "@/lib/feedback";
 import { buildBugReportContext } from "@/lib/sim/client/bug-report";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
+import { MainButtonPositionControl } from "@/components/table/MainButtonPositionControl";
+import { useMainButtonPosition } from "@/components/table/use-main-button-position";
+import {
+  isMainButtonDesktop,
+  MAIN_BUTTON_DESKTOP_MEDIA,
+} from "@/components/table/main-button-position";
 import { useResponseWindow } from "@/components/table/response-window-context";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import { PracticeDecisionSection } from "./practice-decision";
@@ -316,6 +322,8 @@ export function MatchTable({
   const prefs = controlledPrefs ?? localPrefs;
   const setPrefs = onPrefsChange ?? setLocalPrefs;
   const { viewer, defs } = useMatchController();
+  const mainButtonPosition = useMainButtonPosition();
+  const desktopSetup = useDesktopSetup();
   const onlineMode = online !== undefined;
   const bot = !onlineMode && vs === "bot";
   const opponentLabel: OpponentName = onlineMode ? online.opponentName : bot ? "Bot" : "Opponent";
@@ -499,6 +507,12 @@ export function MatchTable({
       readonly element: HTMLElement;
       readonly ariaHidden: string | null;
     }> = [];
+    // Desktop: the Setup sheet sits over the side panel like a drawer; the board
+    // stays visible and live while the choice is applied (#1294).
+    if (desktopSetup) {
+      setupCloseRef.current?.focus({ preventScroll: true });
+      return;
+    }
     if (main !== null && overlay !== null) {
       for (const child of Array.from(main.children)) {
         if (!(child instanceof HTMLElement) || child === overlay) continue;
@@ -527,7 +541,7 @@ export function MatchTable({
         }
       }
     };
-  }, [setupOpen]);
+  }, [setupOpen, desktopSetup]);
   useEffect(() => {
     if (setupOpen) {
       setupWasOpen.current = true;
@@ -569,7 +583,7 @@ export function MatchTable({
         setSetupOpen(false);
         return;
       }
-      if (event.key !== "Tab") return;
+      if (desktopSetup || event.key !== "Tab") return;
       const dialog = setupDialogRef.current;
       if (dialog === null) return;
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
@@ -593,7 +607,7 @@ export function MatchTable({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [setupOpen, leave]);
+  }, [setupOpen, leave, desktopSetup]);
 
   const seenTips = useSeenTips();
   const tips = tipContext(view);
@@ -772,6 +786,7 @@ export function MatchTable({
                 data-decision={pending ? "pending" : undefined}
                 data-status={view.status.kind}
                 data-online={onlineMode ? "true" : undefined}
+                data-main-button={mainButtonPosition}
                 data-last-cue={cues.lastCueId ?? ""}
                 data-focus-status={spotlight?.status}
                 data-focus-you={spotlight === null ? undefined : spotlight.yours ? "true" : "false"}
@@ -1131,6 +1146,7 @@ export function MatchTable({
                     ref={setupOverlayRef}
                     className={styles.drawerBackdrop}
                     data-testid="setup-backdrop"
+                    data-desktop={desktopSetup ? "true" : undefined}
                     onPointerDown={(event) => {
                       if (event.target === event.currentTarget && leave === null) {
                         setSetupOpen(false);
@@ -1142,7 +1158,7 @@ export function MatchTable({
                       className={styles.drawer}
                       id="practice-setup"
                       role="dialog"
-                      aria-modal="true"
+                      aria-modal={desktopSetup ? undefined : "true"}
                       aria-labelledby="practice-setup-title"
                     >
                       <div className={styles.drawerHead}>
@@ -1159,6 +1175,7 @@ export function MatchTable({
                         </button>
                       </div>
                       <div className={styles.drawerScroll}>
+                        <MainButtonPositionControl />
                         <BoardTextSizeControl />
                         <div
                           className={styles.setupBody}
@@ -1564,6 +1581,24 @@ function MatchHeader({
       </div>
     </header>
   );
+}
+
+/** Desktop: the Setup sheet covers only the side panel, keeping the table visible. */
+function useDesktopSetup(): boolean {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(MAIN_BUTTON_DESKTOP_MEDIA);
+    const update = () => setDesktop(isMainButtonDesktop());
+    update();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update);
+      return () => query.removeEventListener("change", update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+  return desktop;
 }
 
 /** Below 900px a pending decision is a modal bottom sheet over the board. */

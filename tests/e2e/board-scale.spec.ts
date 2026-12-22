@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 // #597, #642: the desktop board is the RiftAtlas 1440x900 board (spec §3.2) drawn at
 // one logical size and scaled whole to the space beside the native 248px side panel:

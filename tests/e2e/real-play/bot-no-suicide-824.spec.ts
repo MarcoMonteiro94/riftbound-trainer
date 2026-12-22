@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { startMatch, turnNumber } from "../../../scripts/play/driver";
+import { answerChainWindow, startMatch, turnNumber } from "../../../scripts/play/driver";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
@@ -92,17 +92,9 @@ async function settleOwnTurn(page: Page): Promise<void> {
     if (await answerDecision(page)) continue;
     const text = (await action.textContent().catch(() => "")) ?? "";
     if (text === "End Turn") return;
-    if (text !== "" && (await action.isEnabled().catch(() => false))) {
-      await action.evaluate((el) => (el as HTMLButtonElement).click());
-      await page.waitForTimeout(80);
-      continue;
-    }
-    const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
-    if (await passFocus.isVisible().catch(() => false)) {
-      await passFocus.click();
-      continue;
-    }
-    await page.waitForTimeout(60);
+    // Label and click in the same instant (#1294): a label read earlier may be stale by
+    // the time of the click, and the same button is End Turn once the turn comes back.
+    await page.waitForTimeout((await answerChainWindow(page)) ? 80 : 60);
   }
   throw new Error("The player's turn never settled to End Turn.");
 }
@@ -126,18 +118,7 @@ async function endTurnWithBot(page: Page): Promise<void> {
       return;
     }
     if (await answerDecision(page)) continue;
-    const text = (await action.textContent().catch(() => "")) ?? "";
-    if (text !== "End Turn" && (await action.isEnabled().catch(() => false))) {
-      await action.evaluate((el) => (el as HTMLButtonElement).click());
-      await page.waitForTimeout(80);
-      continue;
-    }
-    const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
-    if (await passFocus.isVisible().catch(() => false)) {
-      await passFocus.click();
-      continue;
-    }
-    await page.waitForTimeout(60);
+    await page.waitForTimeout((await answerChainWindow(page)) ? 80 : 60);
   }
   throw new Error("The bot never handed the turn back.");
 }

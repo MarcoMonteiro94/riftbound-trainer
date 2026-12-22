@@ -1,5 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
+import { useClassicMainButton } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 // #537: each decision sits on what it decides. The chain's Pass/Resolve is on
 // the chain panel (desktop) or the chain card (phones); Pass Focus is on the

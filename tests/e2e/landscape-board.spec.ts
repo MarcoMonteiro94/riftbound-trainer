@@ -1,4 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 // #580: the landscape phone board has no header band, the battlefields take the height the
 // player bands leave, and End Turn is the dark glass button of the action column right of the

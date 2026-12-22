@@ -1,5 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
+import { useClassicMainButton } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 // #474 (spec §7, §9): the chain card, the decisions next to the battlefields,
 // the top sheet for cards off the board and the setup overlays, in the five
