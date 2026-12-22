@@ -74,7 +74,7 @@ describe("OnlineDecisionDialog (#1031)", () => {
       const element = dialog();
       expect(element).not.toBeNull();
       expect(element!.getAttribute("role")).toBe("dialog");
-      expect(element!.getAttribute("aria-modal")).toBe("true");
+      expect(element!.getAttribute("aria-modal")).toBeNull();
       expect(element!.getAttribute("aria-labelledby")).toBeTruthy();
       expect(element!.dataset.modal).toBe("true");
       expect(element!.dataset.onlineDecision).toBe("true");
@@ -124,38 +124,49 @@ describe("OnlineDecisionDialog (#1031)", () => {
     });
   }
 
-  it("hides the rest of the table with inert/aria-hidden for a non-board decision", () => {
+  it("keeps the side panel live and makes only the board inert for a non-board decision", () => {
     renderDialog(createScenarioController("decision-yes-no"));
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
-    expect(main.hasAttribute("inert")).toBe(true);
-    expect(main.getAttribute("aria-hidden")).toBe("true");
+    const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
+    const panel = main.querySelector<HTMLElement>('[data-area="panel"]')!;
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(main.getAttribute("aria-hidden")).toBeNull();
+    expect(field.hasAttribute("inert")).toBe(true);
+    expect(field.getAttribute("aria-hidden")).toBe("true");
+    expect(panel.hasAttribute("inert")).toBe(false);
+    expect(panel.getAttribute("aria-hidden")).toBeNull();
     expect(dialog()!.textContent).toContain("Use this optional effect?");
     act(() => button("Yes")!.click());
     expect(dialog()).toBeNull();
-    expect(main.hasAttribute("inert")).toBe(false);
-    expect(main.getAttribute("aria-hidden")).toBeNull();
+    expect(field.hasAttribute("inert")).toBe(false);
+    expect(field.getAttribute("aria-hidden")).toBeNull();
     expect(main.contains(document.activeElement)).toBe(true);
   });
 
-  it("keeps the board field live for chooseObjects on the table, so targets stay clickable", () => {
+  it("keeps the board field and the side panel live for chooseObjects on the table", () => {
     renderDialog(createScenarioController("decision-choose-objects"));
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
     const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
     const panel = main.querySelector<HTMLElement>('[data-area="panel"]')!;
     expect(main.hasAttribute("inert")).toBe(false);
     expect(field.hasAttribute("inert")).toBe(false);
-    expect(panel.hasAttribute("inert")).toBe(true);
-    expect(panel.getAttribute("aria-hidden")).toBe("true");
+    expect(panel.hasAttribute("inert")).toBe(false);
+    expect(panel.getAttribute("aria-hidden")).toBeNull();
     const layer = document.querySelector<HTMLElement>('[data-testid="decision-layer"]')!;
     expect(layer.dataset.passthrough).toBe("true");
+    expect(layer.dataset.panelLive).toBe("true");
     expect(dialog()!.dataset.passthrough).toBe("true");
     expect(dialog()!.dataset.placement).toBe("center");
   });
 
-  it("blocks the table for looked-at cards (off-board chooseObjects) and keeps the cards in a sized body", () => {
+  it("blocks the board for looked-at cards (off-board chooseObjects) and keeps the cards in a sized body", () => {
     renderDialog(createScenarioController("decision-look-top"));
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
-    expect(main.hasAttribute("inert")).toBe(true);
+    const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
+    const panel = main.querySelector<HTMLElement>('[data-area="panel"]')!;
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(field.hasAttribute("inert")).toBe(true);
+    expect(panel.hasAttribute("inert")).toBe(false);
     expect(dialog()!.dataset.offBoard).toBe("true");
     const layer = document.querySelector<HTMLElement>('[data-testid="decision-layer"]')!;
     expect(layer.dataset.passthrough).toBeUndefined();
@@ -215,18 +226,20 @@ describe("OnlineDecisionDialog (#1031)", () => {
     expect(element).not.toBeNull();
     expect(element!.dataset.placement).toBe("center");
     expect(element!.dataset.passthrough).toBe("true");
-    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(panel.hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(element!.querySelector("h2"));
   });
 
   it("minimizes a blocking decision and restores the table", () => {
     renderDialog(createScenarioController("decision-yes-no"));
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
-    expect(main.hasAttribute("inert")).toBe(true);
+    const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
+    expect(field.hasAttribute("inert")).toBe(true);
     act(() => button("Minimize")!.click());
     expect(dialog()).toBeNull();
     expect(main.hasAttribute("inert")).toBe(false);
     expect(main.getAttribute("aria-hidden")).toBeNull();
+    expect(field.hasAttribute("inert")).toBe(false);
     const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
     expect(reopen).not.toBeNull();
     expect(reopen!.getAttribute("aria-expanded")).toBe("false");
@@ -234,45 +247,13 @@ describe("OnlineDecisionDialog (#1031)", () => {
     act(() => reopen!.click());
     expect(dialog()).not.toBeNull();
     expect(dialog()!.dataset.placement).toBe("center");
-    expect(main.hasAttribute("inert")).toBe(true);
+    expect(field.hasAttribute("inert")).toBe(true);
   });
 
-  it("traps Tab inside the dialog", () => {
-    const original = HTMLElement.prototype.getClientRects;
-    Object.defineProperty(HTMLElement.prototype, "getClientRects", {
-      configurable: true,
-      value() {
-        return [{ width: 44, height: 44 }];
-      },
-    });
-    try {
-      renderDialog(createScenarioController("decision-yes-no"));
-      const modal = dialog()!;
-      const yes = [...modal.querySelectorAll<HTMLButtonElement>("button")][0]!;
-      const no = [...modal.querySelectorAll<HTMLButtonElement>("button")].at(-1)!;
-      act(() => no.focus());
-      act(() => {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-      });
-      expect(document.activeElement).toBe(yes);
-      act(() => {
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
-        );
-      });
-      expect(document.activeElement).toBe(no);
-      act(() => modal.querySelector("h2")!.focus());
-      act(() => {
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
-        );
-      });
-      expect(document.activeElement).toBe(no);
-    } finally {
-      Object.defineProperty(HTMLElement.prototype, "getClientRects", {
-        configurable: true,
-        value: original,
-      });
-    }
+  it("does not trap Tab inside the dialog while the side panel is live", () => {
+    renderDialog(createScenarioController("decision-yes-no"));
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 });

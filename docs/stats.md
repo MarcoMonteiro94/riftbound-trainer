@@ -258,6 +258,87 @@ winRate, lowSample, notice }` com `winRate` só em n >= 20,
   (`leaderboard-screen.tsx`/`leaderboard-data.ts`, #1133) em
   `tests/unit/app/leaderboard-*.test.*` e `tests/e2e/leaderboard.spec.ts`.
 
+## APIs do meta (#1289)
+
+Duas rotas novas alimentam a tela de Estatísticas do meta (`/stats`), com o
+contrato público em `src/lib/stats/meta-contract.ts` (Zod; o mesmo arquivo é
+consumido pela tela):
+
+- `GET /api/stats/meta?period=&season=&mode=` → `metaOverviewSchema`
+  (`{ period, season, mode, periodLabel, updatedAt, matches, players, legends,
+cells, mirrors }`).
+- `GET /api/stats/meta/legend?legend=&period=&season=&mode=` →
+  `metaLegendDetailSchema` (`{ ...filtros, legend, lists, cards, battlefields,
+hands, popularDecks }`).
+
+Ambas usam a mesma sessão + gate beta (`requireApiBetaUser`, 401
+`unauthorized` / 403 `beta_required`), a mesma validação de
+`period`/`season`/`mode` de `/api/stats/global` (`parseGlobalStatsQueryParams`;
+400 `invalid_request` com mensagem em inglês), o mesmo cache privado curto
+(`Cache-Control: private, max-age=30, must-revalidate` + `Vary: Cookie`) e o
+mesmo deadline de leitura (`readWithDeadline`, 4 s). `updatedAt` é o instante
+UTC da resposta em ISO 8601. `legend` fora do catálogo de cartas (ou ausente na
+rota de detalhe) devolve 404 `{ error: "unknown_legend", message: "Unknown
+legend." }` sem tocar o banco. Erros internos devolvem 500 `internal_error`
+genérico, sem detalhes. A rota global continua inalterada.
+
+Agregação em `src/lib/db/meta-stats.ts` (`getMetaOverview`,
+`getMetaLegendDetail`), uma única query por rota com CTEs materializadas,
+parâmetro `db` e agregação no Postgres, no mesmo estilo de `global-stats.ts`:
+
+- **Elegibilidade:** só partidas online entre duas contas distintas (as duas
+  `*_account_id` preenchidas e diferentes). Prática, guest, treino e partidas
+  com uma conta nula ficam fora de todos os números. `mode=ranked|casual|all`;
+  em qualquer período, `matches` de `all` é a soma de `ranked` + `casual`.
+- **Overview:** `matches` conta partidas elegíveis (inclusive espelhos);
+  `players` conta contas distintas nelas. `legends` traz por Legend `games`/
+  `wins` (sem espelho), `mirrors`, `players` (contas distintas, com espelho),
+  `first`/`second` (só jogos não-espelho com `first_player` gravado, na
+  perspectiva da Legend) e `medianTurns` (`percentile_cont(0.5)` sobre `turns`
+  não nulo; `null`, nunca zero, quando não há turnos). `cells` tem uma linha por
+  par ordenado de Legends diferentes na perspectiva de `legend`; `first.games`
+  - `second.games <= games` e cada célula tem a inversa (`games` igual, `wins`
+    complementar, `first`/`second` espelhados com vitórias complementares).
+    `mirrors` tem `matches` (partidas com as duas Legends iguais), `first`
+    (vitórias de quem jogou primeiro entre as partidas com ordem gravada) e
+    `medianTurns` do espelho.
+- **Detalhe da Legend:** `lists` = lados de partida daquela Legend com lista
+  gravada em `match_history_deck_cards` (0 = "Not tracked yet"). `cards` agrega
+  só a seção `main`: `lists` (lados que usam a carta), `copies` =
+  `[listas com 1 cópia, com 2, com 3+]` (3 ou mais na última) e
+  `totalCopies`. `battlefields` traz `{ card, lists }` à parte. `hands` conta
+  mãos por assento: `tracked` = lados com alguma mão gravada, `keptAll` = mãos
+  cujo `mulligan_returned` é array vazio, e `cards` = aparições na oferecida
+  (`opening`), devolvida (`returned`) e mantida (`kept`), uma vez por mão
+  mesmo com cópias repetidas. `popularDecks` lista até 3 listas idênticas
+  (Champion + `main` + `rune` + `battlefield`, com cópias) usadas por 3 ou mais
+  contas distintas, com `players` (contas distintas), `games`/`wins` (lados),
+  sem nome de deck ou de jogador.
+- **Partidas antigas/parciais:** sem ordem, turnos, lista ou mão, a partida
+  conta no que tem (partida, Legend, célula) e fica fora dos agregados que
+  dependem do dado ausente; `medianTurns` fica `null`, `lists`/`hands.tracked`
+  ficam 0 e as listas vazias não inventam cartas.
+- **Ordenação determinística:** Legends por `games desc, wins desc, legend`;
+  células por `games desc, legend, opponent`; espelhos por `matches desc,
+legend`; cartas por `lists desc, totalCopies desc, card`; battlefields por
+  `lists desc, card`; mãos por `opening desc, kept desc, returned desc, card`;
+  decks populares por `games desc, wins desc` (assinatura textual como
+  desempate); listas de cartas de um deck popular por nome da carta. Todos os
+  desempates usam `COLLATE "C"`.
+- **Privacidade:** a resposta é montada só com agregados e validada pelo
+  schema Zod do contrato; nenhuma conta, UUID, e-mail, nome de jogador, id ou
+  nome de deck sai (a query nem seleciona `deck_name`/`p1_deck_id`).
+
+Sem migration nesta issue: os índices existentes de `match_history`
+(`finished_at`, `mode+finished_at`, `season+mode` e a PK de
+`match_history_deck_cards`) bastam. Com 20 mil partidas locais, as duas rotas
+ficam bem abaixo de 1 s (medição no PR; `EXPLAIN ANALYZE` usa `Bitmap Index Scan`
+em `match_history_finished_idx` e `Index Scan` na PK de
+`match_history_deck_cards`). Testes: `tests/unit/stats/meta-contract.test.ts`,
+`tests/unit/app/meta-stats-route.test.ts`, `tests/db/meta-stats.test.ts`
+(números montados à mão + invariantes e performance com 20 mil partidas via
+`tests/support/meta-stats-seed.ts`).
+
 ## Testes
 
 `tests/unit/stats/`: `totals.test.ts`, `period.test.ts`, `cursor.test.ts`,

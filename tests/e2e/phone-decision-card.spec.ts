@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectDecisionCentred } from "./support/decision-center";
 
 // #534: on a phone a decision on the table never hides what it is about.
 // Choosing objects is the #533 bar (question, count, List, Confirm) that
@@ -136,15 +137,7 @@ for (const viewport of VIEWPORTS) {
       await open(page, `/practice?scenario=decision-choose-objects${mode}`);
       const card = decision(page);
       await expect(card, label).toHaveAttribute("role", "dialog");
-      const box = (await card.boundingBox())!;
-      expect(
-        Math.abs(box.x + box.width / 2 - viewport.width / 2),
-        `${label}: centred x`,
-      ).toBeLessThanOrEqual(1.5);
-      expect(
-        Math.abs(box.y + box.height / 2 - viewport.height / 2),
-        `${label}: centred y`,
-      ).toBeLessThanOrEqual(1.5);
+      await expectDecisionCentred(page, label);
       const toggle = card.locator("form button[aria-controls]");
       const confirm = `${DECISION} button[type="submit"]`;
       if (!phone) {
@@ -202,15 +195,7 @@ for (const viewport of VIEWPORTS) {
       const sheet = decision(page);
       await expect(sheet, label).toHaveAttribute("role", "dialog");
       if (phone) await expect(sheet, label).toHaveAttribute("data-table-prompt", "true");
-      const box = (await sheet.boundingBox())!;
-      expect(
-        Math.abs(box.x + box.width / 2 - viewport.width / 2),
-        `${label}: centred x`,
-      ).toBeLessThanOrEqual(1.5);
-      expect(
-        Math.abs(box.y + box.height / 2 - viewport.height / 2),
-        `${label}: centred y`,
-      ).toBeLessThanOrEqual(1.5);
+      await expectDecisionCentred(page, label);
       const confirm = `${DECISION} button[type="submit"]`;
       await expect(page.locator(confirm), label).toHaveText("Confirm damage");
       const ok = await reachable(page, confirm);

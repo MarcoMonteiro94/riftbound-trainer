@@ -13,6 +13,12 @@ import {
   reachLongOrderItems,
   reachTrashWithFiveCards,
 } from "./support/overlay-fixtures";
+import {
+  LIVE_DECISION_BACKGROUND,
+  expectDecisionChromeLive,
+  expectDecisionFieldState,
+  expectPanelControlsHit,
+} from "./support/decision-center";
 
 const PHONE_VIEWPORTS = OVERLAY_VIEWPORTS.filter((entry) => entry.width < 900);
 const DESKTOP_VIEWPORTS = OVERLAY_VIEWPORTS.filter((entry) => entry.width >= 900);
@@ -705,16 +711,21 @@ test("board: assign damage 12 (combate real) fica contido, inerte, e Confirm apl
     for (const theme of OVERLAY_THEMES) {
       await resizeAndTheme(page, viewport, theme);
       await expect(page.getByTestId("decision")).toHaveAttribute("data-modal", "true");
+      await expect(page.getByTestId("decision")).not.toHaveAttribute("aria-modal", "true");
+      const label = `Assign damage ${viewport.name} ${theme}`;
       await assertOverlay(page, {
-        name: `Assign damage ${viewport.name} ${theme}`,
+        name: label,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Auto-assign", "Confirm damage"],
-        modal: true,
-        requireDialogRole: true,
-        requireInert: true,
+        modal: false,
+        requireDialogRole: false,
+        allowBackground: [...LIVE_DECISION_BACKGROUND],
       });
+      await expectDecisionFieldState(page, { live: false, label });
+      await expectDecisionChromeLive(page, label);
+      await expectPanelControlsHit(page, label);
     }
   }
 
@@ -745,15 +756,16 @@ test("board: orderItems com 5 itens reais mantém topo/rodapé visíveis, rola i
     for (const theme of OVERLAY_THEMES) {
       await resizeAndTheme(page, viewport, theme);
       await expect(page.getByTestId("decision")).toHaveAttribute("data-modal", "true");
+      await expect(page.getByTestId("decision")).not.toHaveAttribute("aria-modal", "true");
       const audit = await assertOverlay(page, {
         name: `Order items ${viewport.name} ${theme}`,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Confirm order"],
-        modal: true,
-        requireDialogRole: true,
-        requireInert: true,
+        modal: false,
+        requireDialogRole: false,
+        allowBackground: [...LIVE_DECISION_BACKGROUND],
         skipTargets: true,
       });
       // Botões rotativos (↑/↓) e controle do topo continuam dentro do sheet/viewport.
@@ -856,19 +868,28 @@ test("board: painéis de decisão distribute e chooseObjects cabem no modal (sce
         const decision = page.getByTestId("decision");
         await expect(decision).toBeVisible();
         await expect(decision).toHaveAttribute("data-modal", "true");
-        const allowBackground =
-          scenario === "decision-choose-objects" ? ['[data-area="field"]'] : undefined;
+        await expect(decision).not.toHaveAttribute("aria-modal", "true");
+        const allowBackground = [
+          ...LIVE_DECISION_BACKGROUND,
+          ...(scenario === "decision-choose-objects" ? ['[data-area="field"]'] : []),
+        ];
+        const label = `${scenario} ${viewport.name} ${theme}`;
         await assertOverlay(page, {
-          name: `${scenario} ${viewport.name} ${theme}`,
+          name: label,
           root: '[data-testid="decision"]',
           panel: '[data-testid="decision"]',
           dialog: '[data-testid="decision"]',
           actions: ["Confirm"],
-          modal: true,
-          requireDialogRole: true,
-          requireInert: true,
+          modal: false,
+          requireDialogRole: false,
           allowBackground,
         });
+        await expectDecisionFieldState(page, {
+          live: scenario === "decision-choose-objects",
+          label,
+        });
+        await expectDecisionChromeLive(page, label);
+        await expectPanelControlsHit(page, label);
       }
     }
   }

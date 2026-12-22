@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickHeaderButton, waitForBoard } from "./helpers";
+import { expectDecisionCentred } from "./support/decision-center";
 
 // #386: the match board never scrolls, adapts to every viewport and keeps
 // runes, battlefields and the hand readable. Desktop and mobile projects.
@@ -107,6 +108,39 @@ async function boardMetrics(page: Page) {
         node = node.parentElement;
       }
       if (hidden) continue;
+      // A descendant clipped by the panel's internal scroll boxes (e.g. the
+      // visible turn log) is not painted outside that box; the root's own clip
+      // does not hide elements pushed off screen.
+      const clipped = (() => {
+        const panel = el.closest<HTMLElement>('[data-area="panel"]');
+        if (panel === null || el === root) return false;
+        const rect = el.getBoundingClientRect();
+        let parent = el.parentElement;
+        while (parent !== null && parent !== root) {
+          if (!panel.contains(parent)) break;
+          const style = getComputedStyle(parent);
+          if (
+            (style.overflowX === "auto" ||
+              style.overflowX === "scroll" ||
+              style.overflowY === "auto" ||
+              style.overflowY === "scroll") &&
+            parent.scrollHeight > parent.clientHeight + 2
+          ) {
+            const box = parent.getBoundingClientRect();
+            if (
+              rect.left < box.left - 1 ||
+              rect.top < box.top - 1 ||
+              rect.right > box.right + 1 ||
+              rect.bottom > box.bottom + 1
+            ) {
+              return true;
+            }
+          }
+          parent = parent.parentElement;
+        }
+        return false;
+      })();
+      if (clipped) continue;
       // #473/#699: the desktop hand fan used to bleed past the bottom edge; it is
       // now whole on screen, except with a "Playable from" strip in your band.
       if (
@@ -167,6 +201,23 @@ async function boardMetrics(page: Page) {
     };
   }, TABLE);
 }
+
+test("boardMetrics still flags an element pushed off screen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "measurement check runs once");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  await page.evaluate(() => {
+    const header = document.querySelector<HTMLElement>('[data-testid="match-header"]');
+    if (header !== null) {
+      header.style.position = "fixed";
+      header.style.left = "2000px";
+      header.style.top = "20px";
+    }
+  });
+  const metrics = await boardMetrics(page);
+  expect(metrics.outOfBounds.length, "pushed element is reported out of bounds").toBeGreaterThan(0);
+});
 
 test("zero scroll and no scrollable board zone in every viewport and match state", async ({
   page,
@@ -266,14 +317,7 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
         const sheet = page.getByTestId("decision");
         await expect(sheet).toBeVisible();
         const sheetBox = (await sheet.boundingBox())!;
-        expect(
-          Math.abs(sheetBox.x + sheetBox.width / 2 - viewport.width / 2),
-          `${label}: centred x`,
-        ).toBeLessThanOrEqual(1.5);
-        expect(
-          Math.abs(sheetBox.y + sheetBox.height / 2 - viewport.height / 2),
-          `${label}: centred y`,
-        ).toBeLessThanOrEqual(1.5);
+        await expectDecisionCentred(page, label);
         expect(sheetBox.height, `${label}: fits the viewport`).toBeLessThanOrEqual(
           viewport.height - 8,
         );

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickHeaderButton, openMenu } from "./helpers";
+import { expectDecisionCentred } from "./support/decision-center";
 
 // #257: the practice board polish, the strong moments and the result screen,
 // on both the desktop and the mobile project.
@@ -132,18 +133,11 @@ test("the combat damage decision and the turn log stay usable on screen", async 
   const panel = page.getByRole("form", { name: "Assign combat damage" });
   await expect(panel).toBeVisible();
   await expect(page.getByTestId("battlefield-status").first()).toBeVisible();
-  // #1163: the combat decision is a centred dialog on the table in every viewport.
+  // #1284: the combat decision centres on the board area (beside the panel on desktop).
   const decision = (await page.getByTestId("decision").boundingBox())!;
   const viewport = page.viewportSize()!;
   await expect(page.getByTestId("decision")).toHaveAttribute("role", "dialog");
-  expect(
-    Math.abs(decision.x + decision.width / 2 - viewport.width / 2),
-    "centred x",
-  ).toBeLessThanOrEqual(1.5);
-  expect(
-    Math.abs(decision.y + decision.height / 2 - viewport.height / 2),
-    "centred y",
-  ).toBeLessThanOrEqual(1.5);
+  await expectDecisionCentred(page, "combat decision");
   expect(decision.y).toBeGreaterThanOrEqual(0);
   expect(decision.y + decision.height).toBeLessThanOrEqual(viewport.height);
   if (isMobile) expect(decision.width).toBeLessThanOrEqual(390);

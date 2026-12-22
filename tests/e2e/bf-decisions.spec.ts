@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
 
 // #537: each decision sits on what it decides. The chain's Pass/Resolve is on
 // the chain panel (desktop) or the chain card (phones); Pass Focus is on the
@@ -130,20 +131,11 @@ test.describe("decisions beside the battlefield or the chain (#537)", () => {
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=assign-damage");
       const sheet = page.getByTestId("decision");
-      await expect(sheet).toHaveAttribute("role", "dialog");
-      await expect(sheet).toHaveAttribute("aria-modal", "true");
+      await expectDecisionNotModal(page, label);
       await expect(sheet).toHaveAttribute("data-layout", "prompt");
       await expectInViewport(page, sheet.getByRole("button", { name: /Confirm/ }), label);
       await expectNoPageScroll(page, label);
-      const box = (await sheet.boundingBox())!;
-      expect(
-        Math.abs(box.x + box.width / 2 - viewport.width / 2),
-        `${label}: centred x`,
-      ).toBeLessThanOrEqual(1.5);
-      expect(
-        Math.abs(box.y + box.height / 2 - viewport.height / 2),
-        `${label}: centred y`,
-      ).toBeLessThanOrEqual(1.5);
+      await expectDecisionCentred(page, label);
       // Minimize gives the board back when the panel sits over the units.
       await sheet.getByRole("button", { name: "Minimize" }).click();
       await expect(page.getByTestId("decision")).toHaveAttribute("data-collapsed", "true");

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDecisionCentred } from "./support/decision-center";
 
 // #642: at 1440x900 the first-match tip stays off the side panel, exhausted units
 // read their name and Might, the Recruit token shows its art, hovering a
@@ -111,9 +112,7 @@ test("#1163: at 1280x720 the centred decision keeps its Confirm on screen", asyn
     await expect(decision).toBeVisible();
     await expect(decision).toHaveAttribute("role", "dialog");
     await page.waitForTimeout(300);
-    const box = (await decision.boundingBox())!;
-    expect(box.x + box.width / 2, `${scenario}: centred x`).toBeCloseTo(640, 0);
-    expect(box.y + box.height / 2, `${scenario}: centred y`).toBeCloseTo(360, 0);
+    await expectDecisionCentred(page, `${scenario}: 1280x720`);
     const confirm = (await decision.getByRole("button", { name: "Confirm" }).boundingBox())!;
     expect(confirm.y + confirm.height, `${scenario}: Confirm below the fold`).toBeLessThanOrEqual(
       720,
