@@ -276,8 +276,9 @@ export function mightForReference(
   defs: CardDefinitionMap,
   id: CardInstanceId,
   providers: readonly EffectProvider[] = [],
+  all?: readonly ContinuousEffect[],
 ): number {
-  return Math.max(0, getMight(state, defs, id, providers));
+  return Math.max(0, getMight(state, defs, id, providers, all));
 }
 
 /** A continuous effect to add: `addEffect` gives it its id, timestamp, layer and snapshot. */

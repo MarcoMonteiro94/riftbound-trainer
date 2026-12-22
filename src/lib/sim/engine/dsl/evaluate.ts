@@ -390,17 +390,31 @@ function controllerOfObject(
   return instance.controller;
 }
 
+/** The Location a card is at from its CardLocation, without locating it again. */
+function locationAt(state: GameState, where: CardLocation | null): Location | null {
+  if (where?.zone === "base") return { kind: "base", seat: where.seat };
+  if (where?.zone === "battlefield") {
+    return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
+  }
+  return null;
+}
+
 /**
  * Where "here" is (359.3.f.1): the source's Location, or the battlefield when
- * the source is one. Null when the source is nowhere on the board.
+ * the source is one. Null when the source is nowhere on the board. `lookup`
+ * reuses the caller's location index when it has one.
  */
-function hereOf(state: GameState, ctx: EvalContext): Location | null {
+function hereOf(
+  state: GameState,
+  ctx: EvalContext,
+  lookup?: (id: CardInstanceId) => CardLocation | null,
+): Location | null {
   if (ctx.source !== null && instanceOf(state, ctx.source)) {
-    const where = locateCard(state, ctx.source);
+    const where = lookup === undefined ? locateCard(state, ctx.source) : lookup(ctx.source);
     if (where?.zone === "battlefieldCard") {
       return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
     }
-    const here = locationOf(state, ctx.source);
+    const here = locationAt(state, where);
     if (here !== null) return here;
   }
   return ctx.sourceLocation ?? null;
@@ -416,8 +430,11 @@ function mightOf(
   id: CardInstanceId,
   def: CardDefinition,
   where: CardLocation | null,
+  effects?: readonly ContinuousEffect[],
 ): number {
-  if (onBoard(where)) return mightForReference(state, ctx.defs, id, ctx.rules.effectProviders);
+  if (onBoard(where)) {
+    return mightForReference(state, ctx.defs, id, ctx.rules.effectProviders, effects);
+  }
   return def.might ?? 0;
 }
 
@@ -678,6 +695,7 @@ export function matchesFilter(
   if (instance.defId === HIDDEN_DEF_ID) return false;
   const def = defOf(ctx, instance);
   const where = locate(state, objectId, options);
+  const lookup = options.locate ?? ((id: CardInstanceId) => locateCard(state, id));
 
   const types =
     filter.type === undefined
@@ -731,13 +749,13 @@ export function matchesFilter(
         ? null
         : where?.zone === "facedown"
           ? ({ kind: "battlefield", id: state.battlefields[where.battlefield]!.card } as Location)
-          : (locationOf(state, objectId) as Location | null);
+          : (locationAt(state, where) as Location | null);
     if (at === null) return false;
     if (filter.location === "here") {
-      const here = hereOf(state, ctx);
+      const here = hereOf(state, ctx, lookup);
       if (here === null || !sameLocation(at, here)) return false;
     } else if (filter.location === "hereBattlefield") {
-      const here = hereOf(state, ctx);
+      const here = hereOf(state, ctx, lookup);
       if (here?.kind !== "battlefield" || at.kind !== "battlefield" || at.id !== here.id) {
         return false;
       }
@@ -752,14 +770,13 @@ export function matchesFilter(
       // A battlefield card is "at" the event's battlefield when it is that battlefield.
       if (objectId !== ctx.eventBattlefield) return false;
     } else {
-      const at = locationOf(state, objectId) as Location | null;
+      const at = locationAt(state, where) as Location | null;
       if (at?.kind !== "battlefield" || at.id !== ctx.eventBattlefield) return false;
     }
   }
 
   if (filter.atEventLocation !== undefined) {
-    const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    const at = where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
     if (at === null) return false;
     const from = ctx.eventFrom;
     const to = ctx.eventTo;
@@ -779,7 +796,7 @@ export function matchesFilter(
         const card = state.battlefields[where.battlefield]?.card;
         return loc.kind === "battlefield" && loc.id === card;
       }
-      const at = locationOf(state, objectId);
+      const at = locationAt(state, where);
       return at !== null && sameLocation(at, loc);
     };
     const { eventFrom: from, eventTo: to } = ctx;
@@ -793,8 +810,7 @@ export function matchesFilter(
   }
 
   if (filter.at !== undefined) {
-    const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    const at = where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
     if (at?.kind !== "battlefield") return false;
     if (!boundObjects(ctx, filter.at).some((field) => String(field) === String(at.id))) {
       return false;
@@ -802,12 +818,11 @@ export function matchesFilter(
   }
 
   if (filter.atLocationOf !== undefined) {
-    const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    const at = where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
     if (at === null) return false;
     const matches = boundObjects(ctx, filter.atLocationOf).some((ref) => {
       if (!Object.hasOwn(state.cards, ref)) return false;
-      const other = locationOf(state, ref);
+      const other = locationAt(state, lookup(ref));
       return other !== null && sameLocation(at, other);
     });
     if (!matches) return false;
@@ -868,7 +883,7 @@ export function matchesFilter(
   }
   if (filter.atSourceBattlefield === true) {
     if (where?.zone !== "battlefieldCard") return false;
-    const here = hereOf(state, ctx);
+    const here = hereOf(state, ctx, lookup);
     if (here?.kind !== "battlefield") return false;
     if (here.id !== state.battlefields[where.battlefield]!.card) return false;
   }
@@ -876,7 +891,7 @@ export function matchesFilter(
     const at =
       where?.zone === "battlefieldCard"
         ? { kind: "battlefield" as const, id: state.battlefields[where.battlefield]!.card }
-        : locationOf(state, objectId);
+        : locationAt(state, where);
     const inShowdown =
       state.showdown !== null && at?.kind === "battlefield" && at.id === state.showdown.battlefield;
     if (inShowdown !== filter.inShowdown) return false;
@@ -900,7 +915,8 @@ export function matchesFilter(
     if (sourceInstance === undefined) return false;
     const sourceDef = defOf(ctx, sourceInstance);
     if (!isUnitLike(state, sourceDef, ctx.source)) return false;
-    const sourceMight = mightOf(state, ctx, ctx.source, sourceDef, locateCard(state, ctx.source));
+    const effects = options.effects?.();
+    const sourceMight = mightOf(state, ctx, ctx.source, sourceDef, lookup(ctx.source), effects);
     const wanted =
       filter.totalMightBelowSource === "friendly" ? ctx.controller : opponentOf(ctx.controller);
     let total = 0;
@@ -909,13 +925,13 @@ export function matchesFilter(
       if (unit === undefined) continue;
       const unitDef = defOf(ctx, unit);
       if (!isUnitLike(state, unitDef, id) || unit.controller !== wanted) continue;
-      total += mightOf(state, ctx, id, unitDef, locateCard(state, id));
+      total += mightOf(state, ctx, id, unitDef, lookup(id), effects);
     }
     if (!(sourceMight > total)) return false;
   }
   if (filter.alone !== undefined) {
     if (!isUnitLike(state, def, objectId)) return false;
-    const at = where?.zone === "battlefieldCard" ? null : locationOf(state, objectId);
+    const at = where?.zone === "battlefieldCard" ? null : locationAt(state, where);
     if (at === null) return false;
     const controller = controllerOfObject(state, instance, where);
     if (controller === null) return false;
@@ -981,7 +997,7 @@ export function matchesFilter(
     filter.mighty !== undefined
   ) {
     if (!isUnitLike(state, def, objectId)) return false;
-    const might = mightOf(state, ctx, objectId, def, where);
+    const might = mightOf(state, ctx, objectId, def, where, options.effects?.());
     if (filter.might !== undefined && !compare(might, filter.might)) return false;
     if (filter.mightVsBound !== undefined) {
       const boundMight = evaluateAmount(state, { mightOf: filter.mightVsBound.bound }, ctx);
@@ -1160,10 +1176,12 @@ export function isUntargetable(
   objectId: CardInstanceId,
   ctx: EvalContext,
   effects?: readonly ContinuousEffect[],
+  where?: CardLocation | null,
 ): boolean {
   const instance = instanceOf(state, objectId);
   if (!instance) return false;
-  const controller = controllerOfObject(state, instance, locateCard(state, objectId));
+  const at = where === undefined ? locateCard(state, objectId) : where;
+  const controller = controllerOfObject(state, instance, at);
   return (effects ?? allEffects(state, ctx.defs, ctx.rules.effectProviders)).some(
     (effect) =>
       effect.target === objectId &&
@@ -1195,7 +1213,8 @@ export function objectsMatching(
   let derived: readonly ContinuousEffect[] | undefined;
   const effects = () => (derived ??= allEffects(state, ctx.defs, ctx.rules.effectProviders));
   const scan: MatchOptions = { locate: locatorOf(state), effects };
-  const untargetable = (id: CardInstanceId) => isUntargetable(state, id, ctx, effects());
+  const untargetable = (id: CardInstanceId) =>
+    isUntargetable(state, id, ctx, effects(), scan.locate!(id));
   return [
     ...Object.keys(state.cards).map(cardInstanceId),
     ...state.chain.items
