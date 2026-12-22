@@ -589,3 +589,77 @@ test("login screenshots at the five viewports in dark and light with only one ce
     }
   }
 });
+
+test("login at 844x390 aligns both fields with and without errors and uses the new copy (#1320)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "defines its own viewport");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/login");
+  await expect(page.getByTestId("login-screen")).toBeVisible();
+  await expect(page.getByTestId("login-screen")).not.toContainText("Local first");
+  await expect(page.getByTestId("login-password")).toHaveAttribute("placeholder", "Your password");
+  await expect(page.getByTestId("login-password")).not.toHaveAttribute(
+    "placeholder",
+    "At least 8 characters",
+  );
+
+  async function fieldTops() {
+    const email = await page.getByTestId("login-email").boundingBox();
+    const password = await page.getByTestId("login-password").boundingBox();
+    expect(email).not.toBeNull();
+    expect(password).not.toBeNull();
+    const inputTops = { email: Math.round(email!.y), password: Math.round(password!.y) };
+    const emailWrap = await page
+      .getByTestId("login-email")
+      .evaluate((el) => Math.round(el.parentElement!.parentElement!.getBoundingClientRect().top));
+    const passwordWrap = await page
+      .getByTestId("login-password")
+      .evaluate((el) => Math.round(el.parentElement!.parentElement!.getBoundingClientRect().top));
+    return { inputTops, fieldTops: { email: emailWrap, password: passwordWrap } };
+  }
+
+  const clean = await fieldTops();
+  expect(clean.fieldTops.email).toBe(clean.fieldTops.password);
+  expect(clean.inputTops.email).toBe(clean.inputTops.password);
+  expect(
+    await page.evaluate(
+      () => document.scrollingElement!.scrollHeight - document.scrollingElement!.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/login");
+    const lines = await page.getByTestId("login-lead").evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.width));
+    });
+    expect(lines.length, `${viewport.width} lead lines`).toBeGreaterThanOrEqual(1);
+    if (lines.length > 1) {
+      expect(lines.at(-1)!, `${viewport.width} balanced last line`).toBeGreaterThanOrEqual(
+        Math.max(...lines) * 0.5,
+      );
+    }
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/login");
+
+  await page.getByTestId("login-email").fill("not-an-email");
+  await page.getByTestId("login-password").fill("short");
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("login-email-error")).toBeVisible();
+  await expect(page.getByTestId("login-password-error")).toBeVisible();
+  const errored = await fieldTops();
+  expect(errored.fieldTops.email).toBe(errored.fieldTops.password);
+  expect(errored.inputTops.email).toBe(errored.inputTops.password);
+  expect(
+    await page.evaluate(
+      () => document.scrollingElement!.scrollHeight - document.scrollingElement!.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(0);
+});

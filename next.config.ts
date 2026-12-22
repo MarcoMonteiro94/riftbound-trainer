@@ -25,6 +25,18 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // #1320: the invite token lives in the URL; never cache or leak it via Referer.
+        source: "/invite/:token",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "private, no-store, max-age=0, must-revalidate",
+          },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   images: {

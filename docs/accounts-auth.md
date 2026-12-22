@@ -2,8 +2,12 @@
 
 O site é **somente para convidados** (#1307): não existe cadastro pelo app, e o Supabase
 (`enable_signup = false` em `[auth]`/`[auth.email]` do `supabase/config.toml` e "Allow new users
-to sign up" desligado no painel) recusa novos usuários. O dono cria o usuário convidado com o
-e-mail do Google dele; no primeiro login o GoTrue liga a identidade Google a esse usuário.
+to sign up" desligado no painel) recusa novos usuários. Desde a **#1320** o admin gera um link
+de convite em `/account` (seção **Invite a friend**), com uso para uma pessoa, validade de 7
+dias e situação Waiting/Joined/Expired/Canceled; o amigo abre `/invite/<token>`, informa o
+e-mail do Google e o servidor cria (ou corrige) o usuário no Auth com `email_confirm: true` só
+com convite válido, seguindo para o OAuth Google com `login_hint`. O passo manual pelo painel
+do Supabase continua existindo como alternativa (seção de convites mais abaixo).
 Quem já tem conta continua entrando; quem não foi convidado volta ao login com a mensagem fixa
 "This site is invite-only. Ask the owner for an invite, then sign in with the invited Google
 account." (`signup_disabled` / "Signups not allowed" vira o código `invite_only`).
@@ -21,13 +25,14 @@ fora.
 
 ## Variáveis de ambiente
 
-| Nome                                                                      | Onde                   | Uso                                                                                                            |
-| ------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`                                                | servidor (runtime)     | URL do projeto (`https://<ref>.supabase.co` ou local).                                                         |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | servidor (runtime)     | Chave **pública** (publishable/anon). É a única usada pelo app.                                                |
-| `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`                          | servidor (alternativa) | Aceitas como fallback, também públicas.                                                                        |
-| `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`                       | nunca no app           | Só para SQL/MCP administrativo. Nunca importadas pelo bundle nem usadas em `src/lib/auth/`.                    |
-| `SITE_URL` (ou `NEXT_PUBLIC_SITE_URL`)                                    | servidor               | Origem pública dos redirects de Auth (ex.: `https://riftbound.prizecard.app`); sem ela vale o host da request. |
+| Nome                                                                      | Onde                   | Uso                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                                | servidor (runtime)     | URL do projeto (`https://<ref>.supabase.co` ou local).                                                                                                                                                                                                                                                                                                      |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | servidor (runtime)     | Chave **pública** (publishable/anon). É a única usada pelo app.                                                                                                                                                                                                                                                                                             |
+| `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`                          | servidor (alternativa) | Aceitas como fallback, também públicas.                                                                                                                                                                                                                                                                                                                     |
+| `SUPABASE_SECRET_KEY`                                                     | servidor (só convites) | Chave secreta nova (`sb_secret_…`) usada apenas por `src/lib/auth/invite-admin.ts` (`server-only`) para `auth.admin.createUser`/`updateUserById`/`deleteUser` dos convites (#1320). Nunca no bundle do cliente, em log ou em teste (E2E usa valor falso no mock GoTrue). Sem ela a seção mostra "Invites aren't set up yet." e o resto do site segue igual. |
+| `SUPABASE_SERVICE_ROLE_KEY`                                               | nunca no app           | Só para SQL/MCP administrativo manual. Nunca importada pelo bundle; os convites não a usam.                                                                                                                                                                                                                                                                 |
+| `SITE_URL` (ou `NEXT_PUBLIC_SITE_URL`)                                    | servidor               | Origem pública dos redirects de Auth (ex.: `https://riftbound.prizecard.app`); sem ela vale o host da request.                                                                                                                                                                                                                                              |
 
 `src/lib/auth/config.ts` lê o env em runtime (para o build não congelar valores e o E2E apontar
 para o mock local sem rede) e ignora qualquer chave de service role. Sem URL/chave pública o app
@@ -88,18 +93,52 @@ seguro>` (`googleCallbackUrl`, `safeNextPath`) e o SDK anexa `sb_flow_id` (opç�
 - **Redirecionamento seguro**: `next` (query de `/login` e do callback) passa por `safeNextPath`
   (`src/lib/auth/redirect.ts`), que só aceita caminho interno (`/…`, sem `//`, esquema, `\` ou
   controle) e cai em `/` no resto. A action e o callback revalidam o destino.
-- **Convites (invite-only, #1307)**: o cadastro fica desligado no Supabase; o dono adiciona o
-  convidado pelo painel:
+- **Convites por link (#1320)**: em `/account` só o admin (`ADMIN_EMAILS`/`isAdminEmail`) vê a
+  seção **Invite a friend**: campo opcional "For whom?" (apelido, até 80 caracteres), botão
+  **Create invite link**, link pronto com **Copy link** (mostrado só logo após criar; o token não
+  fica guardado) e lista com apelido, situação (**Waiting**, **Joined**, **Expired**,
+  **Canceled**), validade e **Cancel** apenas nos Waiting. O token é aleatório de 32 bytes
+  (base64url, 43 caracteres); o banco `account_invites` guarda só o hash SHA-256, nunca o token
+  ou o e-mail em log. As rotas `POST/GET /api/invites` e `DELETE /api/invites/[id]` conferem
+  sessão + `isAdminEmail` no servidor (não-admin recebe 403 e não vê a seção) e respondem 503
+  sem a chave. Abrir `/invite/<token>` (GET) só lê o convite: não muda nada, então WhatsApp e
+  abridores de prévia não consomem. O `src/proxy.ts` confere o convite no GET/HEAD antes de
+  renderizar para devolver o mesmo 307 para `/login` (com `no-store`, `Referrer-Policy:
+no-referrer` e `X-Robots-Tag: noindex`) a inexistente/vencido/usado/cancelado; o POST da
+  server action passa pelo próprio `acceptInviteAction`, que também responde redirect igual. O envio do formulário (`acceptInviteAction`) valida o
+  convite, cria o usuário (`auth.admin.createUser` com `email_confirm: true`) ou corrige o
+  e-mail do usuário já criado (`updateUserById`) enquanto ninguém entrou, e segue para o OAuth
+  Google existente com `login_hint`. O e-mail com conta existente não cria outro usuário nem
+  gasta o convite: vai ao login normal. Uso simultâneo do mesmo link é serializado por
+  `SELECT … FOR UPDATE` no Postgres (no máximo um usuário criado). Antes de `updateUserEmail`
+  (correção) e de `deleteUser` (cancelamento), a mesma transação lê o usuário no Auth admin
+  (`getUserById`): se `last_sign_in_at` existir, marca o convite **Joined** e devolve `invalid`
+  no aceite / `not_waiting` no cancelamento sem tocar no usuário; se o usuário não existe mais
+  no Auth (apagado pelo painel), o aceite recria e grava o novo `user_id` e o cancelamento
+  marca **Canceled** sem chamar `deleteUser`; qualquer outro erro de leitura devolve
+  `unavailable` sem alterar nada. O client admin usa `fetchWithTimeout` (Auth lento não segura
+  transação/linha travada/pool). Limite de tentativas por convite e por IP
+  (`src/lib/auth/invite-rate-limit.ts`). No primeiro login pelo callback o convite vira
+  **Joined**; o nome do profile só é preenchido quando esse `markInviteJoinedOnLogin` devolve o
+  convite (conta antiga que loga não tem o nome público alterado). Cancelar um Waiting com
+  usuário criado e nunca entrado remove esse usuário (`deleteUser`), e nunca remove quem já
+  entrou. Link inexistente, vencido, usado ou
+  cancelado tem a mesma resposta: redirect para `/login`, sem motivo. A página tem `no-store`,
+  `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`/metadata noindex e nenhum menu, arte ou
+  dado do site.
+- **Convites manuais (alternativa pelo painel, #1307)**: o cadastro fica desligado no Supabase;
+  o dono pode adicionar o convidado diretamente pelo painel:
   1. Supabase Dashboard do projeto → **Authentication** → **Users** → **Add user** →
      **Create new user**;
   2. preencha o **e-mail do Google** da pessoa convidada (e uma senha inicial, se pedido);
   3. marque **Auto Confirm User** e salve.
      No primeiro login com Google, o GoTrue encontra o usuário pelo e-mail e liga a identidade Google
-     a ele; o profile nasce pelo trigger de signup com o `full_name`/`name` do Google. Quem não está
-     na lista recebe `signup_disabled` e volta ao login com a mensagem de convite. Não há página
-     própria de convites nem criação pelo app; o `supabase/config.toml` mantém
-     `enable_signup = false` em `[auth]` e `[auth.email]`. No painel de produção, "Allow new users
-     to sign up" também está desligado.
+     a ele; o callback preenche `profiles.display_name` com o `full_name`/`name` do Google quando
+     ainda não há nome escolhido (vazio ou só o prefixo do e-mail do trigger), inclusive para
+     usuário criado à mão no painel, sem nunca sobrescrever um nome escolhido. Quem não está
+     na lista recebe `signup_disabled` e volta ao login com a mensagem de convite. O
+     `supabase/config.toml` mantém `enable_signup = false` em `[auth]` e `[auth.email]`. No painel
+     de produção, "Allow new users to sign up" também está desligado.
 - **Logout**: `signOutAction` encerra no Auth, limpa cookies `sb-…-auth-token` e o marcador
   `rb-session-only` (mesmo se a rede falhar) e não re-renderiza a rota protegida atual (sem `revalidatePath`, que redirecionaria para `/login?next=<atual>`). O botão fica na sidebar do shell (desktop) e em `/account` (aba
   “You” do celular e rota protegida da tela de conta), com o badge **Premium** quando o profile
@@ -114,9 +153,10 @@ seguro>` (`googleCallbackUrl`, `safeNextPath`) e o SDK anexa `sb_flow_id` (opç�
 ## Matriz de rotas e guards (#1042/#1307)
 
 - **Público (sem sessão), lista fechada:** `/login`, `/auth/callback`, `/readyz`, `/sw.js`,
-  `/manifest.webmanifest`, `/robots.txt`, `/favicon.ico`, `/icon.svg`, `/apple-icon` e `/icons/*`.
-  `/login?mode=create` abre o mesmo login (sem cadastro). O `/` do visitante redireciona para
-  `/login`; com sessão, mostra a home.
+  `/manifest.webmanifest`, `/robots.txt`, `/favicon.ico`, `/icon.svg`, `/apple-icon`, `/icons/*` e
+  `/invite/<token>` com o formato exato do token (base64url de 32 bytes, 43 caracteres, sem barra
+  final). `/invite` e qualquer subcaminho continuam fechados. `/login?mode=create` abre o mesmo
+  login (sem cadastro). O `/` do visitante redireciona para `/login`; com sessão, mostra a home.
 - **Protegido (sessão Supabase validada com `getUser`):** todo o resto — `/`, `/play`,
   `/practice`, `/online` e filhas (`room`, `watch`), `/decks` (lista/novo/import/edição/local),
   `/cards` e detalhe, `/cosmetics` e `/cosmetics/*`, `/audio/*`, `/tutorial`, `/offline`,
@@ -181,7 +221,7 @@ Passos manuais no painel (não versionar Client Secret):
    `external.google: true`; a partir daí o botão em `/login` fica ativo. O app não guarda o
    client secret nem precisa de env nova.
 
-## Schema e RLS (`supabase/migrations/0005_accounts_auth.sql`, `0006_cosmetics_1019.sql` e `0008_oauth_profile_name.sql`)
+## Schema e RLS (`supabase/migrations/0005_accounts_auth.sql`, `0006_cosmetics_1019.sql`, `0008_oauth_profile_name.sql` e `0015_account_invites.sql`)
 
 - **`profiles`**: `id uuid pk` (FK `auth.users(id) on delete cascade`), `display_name text`,
   `premium boolean not null default false`, `playmat_id`/`cardback_id` (enums do pack de
@@ -206,6 +246,15 @@ Passos manuais no painel (não versionar Client Secret):
 - Em Postgres sem Supabase (CI/`pnpm test:db`) a migration cria um stub mínimo de `auth.users` e
   `auth.uid()` para aplicar do zero e testar as policies; no Supabase os objetos existentes são
   preservados (`IF NOT EXISTS`/`DO` guards).
+- **`account_invites` (#1320)**: `id`, `token_hash` único (SHA-256 hex), `label` opcional (1–80),
+  `email`, `user_id`, `created_by`, `expires_at` (7 dias), `joined_at`, `canceled_at`,
+  `created_at`/`updated_at`, com checks de formato/estado. RLS **ligada sem policies** e **sem
+  grants para `anon`/`authenticated`** (só o servidor/service_role acessa); `account_invites`
+  nunca aparece em API pública. `src/lib/db/invites.ts` é o repositório (transações usam
+  `FOR UPDATE`); `src/lib/auth/invite-service.ts` coordena criar/listar/aceitar/cancelar;
+  `src/lib/auth/invite-admin.ts` (`server-only`) é o único que lê `SUPABASE_SECRET_KEY` e cria o
+  client admin do Supabase Auth; `src/lib/auth/invite-crypto.ts` gera o token/hash e
+  `src/lib/auth/invite-rate-limit.ts` limita tentativas.
 - **Server actions/rotas de deck**: `getOwnerId()` resolve o `id` do usuário validado no servidor
   (ou `null` para guest). `createDeckAction`/`updateDeckAction`/`deleteDeckAction`/`getDeckAction`/
   `listDecksAction` e as páginas de decks/cartas/prática/online passam esse dono ao repositório
@@ -274,6 +323,25 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
   `/login?mode=create` sem cadastro, `/robots.txt` e o `meta robots` `noindex, nofollow`, e tira
   as screenshots do login nos cinco viewports em claro/escuro. `tests/unit/auth/login-wall-policy.test.ts`
   varre `src/app` e `public/` no disco para que rota nova nasça fechada.
+- Convites (#1320): unitários `tests/unit/auth/invites-1320.test.ts` (token/hash, validade,
+  status, apelido/e-mail, rate limit e ausência da chave),
+  `tests/unit/auth/invite-service-1320.test.ts` (uso único, dois envios simultâneos,
+  correção/cancelamento/e-mail existente, usuário que já entrou e falha de leitura com
+  repositório em memória), `tests/unit/auth/invite-admin-client-1320.test.ts` (timeout de fetch,
+  `getUserById`/`last_sign_in_at` e erro do Auth), `tests/unit/auth/invites-secret-1320.test.ts` (só o módulo `server-only` lê
+  `SUPABASE_SECRET_KEY`; nenhum client importa o módulo admin, e chunks do build não contêm a
+  variável), `tests/unit/auth/callback-effects-1320.test.ts` (nome do profile só no primeiro login do
+  convidado e Joined; conta antiga não muda o nome), `tests/unit/auth/callback-route.test.ts`, `tests/unit/app/invites-route-1320.test.ts`
+  (401/403/503, criação/lista/cancelamento) e `tests/unit/app/account-invites-1320.test.tsx`
+  (seção só do admin, mensagem sem chave, estados e Cancel só em Waiting). Banco:
+  `tests/db/invites-1320.test.ts` (RLS sem policies/grants, hash, expiração, uso único,
+  concorrência criando no máximo um usuário, correção de e-mail, e-mail existente sem consumir,
+  cancelamento removendo só quem não entrou, limites). E2E `tests/e2e/invites-1320.spec.ts` (mock
+  GoTrue com admin create/update/delete exigindo a chave falsa `MOCK_SUPABASE_SECRET_KEY`, admin
+  cria e copia, amigo entra e cai na home, Joined, link usado/inexistente/vencido/cancelado com
+  a mesma resposta, GET não consome, e-mail existente não gasta convite, cancelar remove usuário
+  não entrado, não-admin 403 e screenshots de `/account` e `/invite/<token>` em 1440x900 e
+  390x844 claro/escuro). O `/login` também ganhou E2E de alinhamento dos campos em 844x390.
 - E2E Google: `tests/e2e/login-google.spec.ts` (desktop e mobile) contra o mock local do GoTrue,
   que expõe `/auth/v1/settings`, `/auth/v1/authorize` e `/auth/v1/token?grant_type=pkce` e valida o
   S256 code verifier: cobre o botão, o callback PKCE sem rede externa, cookies de sessão httpOnly

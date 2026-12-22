@@ -45,3 +45,5 @@ export const ONLINE_E2E_WORKERS = Number(process.env.E2E_ONLINE_WORKERS ?? 2) ||
 export const MOCK_SUPABASE_PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54399) || 54399;
 export const MOCK_SUPABASE_URL = `http://127.0.0.1:${MOCK_SUPABASE_PORT}`;
 export const MOCK_SUPABASE_ANON_KEY = "test-anon-key";
+/** Chave falsa `sb_secret_*` para o mock admin do GoTrue nos E2E (#1320). */
+export const MOCK_SUPABASE_SECRET_KEY = "sb_secret_e2e_test_key";
