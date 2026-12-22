@@ -69,8 +69,7 @@ describe("CI pipeline (#882/#1074)", () => {
       expect(checks).toContain(step);
     // O build fica no checks, condicionado ao PR precisar de E2E, e vai como artefato.
     expect(checks).toContain("if: steps.changes.outputs.e2e == 'true'");
-    expect(checks).toContain("run: pnpm build");
-    expect(checks).toContain('NEXT_PUBLIC_E2E: "1"');
+    expect(checks).toContain("NEXT_PUBLIC_E2E=1 pnpm build");
     expect(checks).toContain("name: next-build");
     expect(checks).not.toContain("pnpm exec playwright");
     expect(checks).not.toContain("pnpm test:e2e:online");
@@ -99,7 +98,7 @@ describe("CI pipeline (#882/#1074)", () => {
 
   it("shards the serial online E2E in two balanced jobs (#1074/#1226)", () => {
     const online = jobBlock(workflow, "online");
-    expect(online).toContain("timeout-minutes: 15");
+    expect(online).toContain("timeout-minutes: 12");
     expect(online.match(/weights: "43:57"/g)).toHaveLength(2);
     expect(online).toContain(
       "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2",
@@ -133,7 +132,7 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(e2e).toContain("--project=desktop --shard=2/3");
     expect(e2e).toContain("--project=desktop --shard=3/3");
     // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
-    expect(e2e.match(/weights: "138:195:195"/g)).toHaveLength(3);
+    expect(e2e.match(/weights: "145:220:163"/g)).toHaveLength(3);
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("args: --project=mobile --project=no-db");
     expect(e2e).not.toContain("--project=mobile --project=no-db --shard=1/2");
@@ -149,8 +148,8 @@ describe("CI pipeline (#882/#1074)", () => {
       expect(real).toContain(`slug: desktop-${shard}`);
       expect(real).toContain(`args: --shard=${shard}/2`);
     }
-    // 66:66 divide o arquivo meta-top-cards entre os dois shards do desktop.
-    expect(real.match(/weights: "66:66"/g)).toHaveLength(2);
+    // 80:64 divide o arquivo meta-top-cards (18/42) entre os dois shards do desktop.
+    expect(real.match(/weights: "80:64"/g)).toHaveLength(2);
     expect(real).toContain("project: mobile");
     expect(real).toContain("slug: mobile-1");
     expect(real).toContain('args: ""');
@@ -198,9 +197,9 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(config.fullyParallel).toBe(true);
   });
 
-  it("runs the online suite with two isolated workers (#1226)", async () => {
+  it("runs the online suite with three isolated workers (#1226)", async () => {
     const config = await loadConfig({ CI: "1", E2E_ONLINE: "1" });
-    expect(config.workers).toBe(2);
+    expect(config.workers).toBe(3);
   });
 
   it("gives each online worker its own server port and disjoint account slice (#1226)", async () => {
@@ -216,8 +215,14 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(w1.fixtureWsUrl()).toBe("ws://127.0.0.1:3002/ws");
     const account1 = w1.nextTestAuthState();
 
-    expect(account1).not.toBe(account0);
-    expect(account1).toMatch(/account-\d+\.json$/);
+    vi.resetModules();
+    vi.stubEnv("TEST_WORKER_INDEX", "2");
+    const w2 = await import("../../../tests/e2e/online/fixture");
+    expect(w2.fixtureWsUrl()).toBe("ws://127.0.0.1:3003/ws");
+    const account2 = w2.nextTestAuthState();
+
+    expect(new Set([account0, account1, account2]).size).toBe(3);
+    expect(account2).toMatch(/account-\d+\.json$/);
   });
 
   it("runs viewport-neutral real-play rule proofs only on desktop (#1226)", async () => {

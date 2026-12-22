@@ -56,21 +56,42 @@ jobs:
           else
             echo "e2e=true" >> "$GITHUB_OUTPUT"
           fi
-      - run: pnpm format:check
-      - run: pnpm lint
-      # Real-play E2Es (#778) must play through the driver, never with injected state.
-      - run: pnpm check:real-play
-      - run: pnpm typecheck
-      # O teste cria um banco novo, aplica as migrations do zero e o descarta.
-      - run: pnpm test:db
+      # Portão rápido: checks rodam em paralelo com o build único do E2E (#1226); o
+      # typecheck roda depois do build para ler .next/types completo.
+      - name: Fast checks and E2E build
+        run: |
+          set -uo pipefail
+          fail=0
+          if [ "${{ steps.changes.outputs.e2e }}" = "true" ]; then
+            NEXT_PUBLIC_E2E=1 pnpm build > /tmp/build.log 2>&1 &
+            BUILD_PID=$!
+          fi
+          pnpm format:check > /tmp/format.log 2>&1 &
+          FORMAT_PID=$!
+          pnpm lint > /tmp/lint.log 2>&1 &
+          LINT_PID=$!
+          pnpm check:real-play > /tmp/real-play.log 2>&1 &
+          REAL_PLAY_PID=$!
+          pnpm test:db > /tmp/test-db.log 2>&1 &
+          TEST_DB_PID=$!
+          wait "$FORMAT_PID" || fail=1
+          wait "$LINT_PID" || fail=1
+          wait "$REAL_PLAY_PID" || fail=1
+          wait "$TEST_DB_PID" || fail=1
+          if [ -n "${BUILD_PID:-}" ]; then
+            wait "$BUILD_PID" || fail=1
+          fi
+          pnpm typecheck > /tmp/typecheck.log 2>&1 || fail=1
+          for log in format lint real-play test-db build typecheck; do
+            if [ -f "/tmp/$log.log" ]; then
+              echo "::group::$log"
+              cat "/tmp/$log.log"
+              echo "::endgroup::"
+            fi
+          done
+          exit "$fail"
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-      # Build uma vez para todos os jobs de E2E (sem browser aqui); mídia/build só nos
-      # PRs que precisam de E2E (#1226).
-      - if: steps.changes.outputs.e2e == 'true'
-        run: pnpm build
-        env:
-          NEXT_PUBLIC_E2E: "1"
       - if: steps.changes.outputs.e2e == 'true'
         run: tar -czf next-build.tgz --exclude=.next/cache .next
       - if: steps.changes.outputs.e2e == 'true'
@@ -103,6 +124,11 @@ jobs:
         with:
           name: next-build
       - run: tar -xzf next-build.tgz
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-
       - run: pnpm exec playwright install --with-deps chromium
       # O build dos E2Es usa NEXT_PUBLIC_E2E=1 e vem do job checks (#1226).
       - run: pnpm test:e2e:property
@@ -130,9 +156,9 @@ jobs:
     needs: checks
     if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # 2 workers com servidor/contas próprios e build do artefato; 15 min dá folga
+    # 3 workers com servidor/contas próprios e build do artefato; 12 min dá folga
     # para os specs novos (#1210) sem mascarar travamento real (#1226).
-    timeout-minutes: 15
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -172,6 +198,11 @@ jobs:
         with:
           name: next-build
       - run: tar -xzf next-build.tgz
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
       # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
@@ -224,17 +255,17 @@ jobs:
           - name: desktop 1/3
             slug: desktop-1
             args: --project=desktop --shard=1/3
-            # Os specs mais pesados ficam no começo da ordem; o peso maior em 2/3 e 3/3
-            # equilíbra a duração (medido no run do PR #918: 5.6/4.0/3.5 min).
-            weights: "138:195:195"
+            # Reequilibrado no run 50956307269 (260/299/426s de teste): o 3/3 tinha
+            # overlay-matrix-r2/routes/side-panel e recebe menos testes (#1226).
+            weights: "145:220:163"
           - name: desktop 2/3
             slug: desktop-2
             args: --project=desktop --shard=2/3
-            weights: "138:195:195"
+            weights: "145:220:163"
           - name: desktop 3/3
             slug: desktop-3
             args: --project=desktop --shard=3/3
-            weights: "138:195:195"
+            weights: "145:220:163"
           - name: mobile 1/1
             slug: mobile-1
             args: --project=mobile --project=no-db
@@ -268,6 +299,11 @@ jobs:
         with:
           name: next-build
       - run: tar -xzf next-build.tgz
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
       # Playwright serves the build artifact from checks on port 3100 (playwright.config.ts).
@@ -296,12 +332,13 @@ jobs:
             project: desktop
             slug: desktop-1
             args: --shard=1/2
-            weights: "66:66"
+            # Com o meta-top-cards original, 80:64 divide os 60 casos em 18/42 (#1226).
+            weights: "80:64"
           - name: desktop 2/2
             project: desktop
             slug: desktop-2
             args: --shard=2/2
-            weights: "66:66"
+            weights: "80:64"
           - name: mobile 1/1
             project: mobile
             slug: mobile-1
@@ -323,6 +360,11 @@ jobs:
         with:
           name: next-build
       - run: tar -xzf next-build.tgz
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-
       - run: pnpm exec playwright install --with-deps chromium
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
       # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by

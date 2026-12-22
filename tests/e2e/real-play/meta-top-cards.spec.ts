@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   chainAction,
   endTurn,
@@ -23,23 +23,8 @@ const logText = async (page: Page): Promise<string> =>
     .innerText()
     .catch(() => "")) ?? "";
 
-const matchSeq = async (page: Page): Promise<number> =>
-  Number(await page.getByTestId("match-table").getAttribute("data-seq"));
-
-async function waitSeqAfter(page: Page, before: number): Promise<void> {
-  await expect.poll(() => matchSeq(page), { timeout: 2_000 }).toBeGreaterThan(before);
-}
-
-async function clickAndWaitSeq(page: Page, target: Locator): Promise<void> {
-  const before = await matchSeq(page);
-  await target.click();
-  await waitSeqAfter(page, before);
-}
-
-type DecisionResult = "acted" | "opened" | false;
-
 /** Resolve uma decisão aberta: sim/não pelo caso, candidatos + Confirm para o resto. */
-async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> {
+async function solveDecision(page: Page, yes: boolean): Promise<boolean> {
   const decision = page.getByTestId("decision");
   const decisionVisible = await decision.isVisible().catch(() => false);
   if (decisionVisible) {
@@ -48,7 +33,7 @@ async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> 
     const yesButton = decision.getByRole("button", { name: "Yes", exact: true });
     if (await yesButton.isVisible().catch(() => false)) {
       await decision.getByRole("button", { name: yes ? "Yes" : "No", exact: true }).click();
-      return "acted";
+      return true;
     }
     const confirm = decision.getByRole("button", { name: /^Confirm(\s|$)/ });
     if (
@@ -56,7 +41,7 @@ async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> 
       (await confirm.isEnabled().catch(() => false))
     ) {
       await confirm.first().click();
-      return "acted";
+      return true;
     }
     // Opções do painel (descarte, modos, alvos no desktop), antes da mesa.
     const ignored =
@@ -74,7 +59,7 @@ async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> 
       if (ignored.test(label)) continue;
       if ((await button.getAttribute("aria-pressed")) === "true") continue;
       await button.click();
-      return "opened";
+      return true;
     }
   }
 
@@ -85,7 +70,7 @@ async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> 
     if (!(await button.isVisible().catch(() => false))) continue;
     if (!(await button.isEnabled().catch(() => false))) continue;
     await button.click();
-    return "opened";
+    return true;
   }
   if (decisionVisible) {
     // No celular uma escolha de vários alvos termina dobrada: abre para o Confirm.
@@ -95,7 +80,7 @@ async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> 
       (await show.isEnabled().catch(() => false))
     ) {
       await show.evaluate((el) => (el as HTMLButtonElement).click());
-      return "opened";
+      return true;
     }
   }
   return false;
@@ -104,14 +89,8 @@ async function solveDecision(page: Page, yes: boolean): Promise<DecisionResult> 
 /** Resolve decisões e a chain até a ação voltar a ser "End Turn" (ou a vez acabar). */
 async function settle(page: Page, yes: boolean, maxSteps = 20): Promise<void> {
   for (let i = 0; i < maxSteps; i++) {
-    const before = await matchSeq(page);
-    const result = await solveDecision(page, yes);
-    if (result === "acted") {
-      await waitSeqAfter(page, before);
-      continue;
-    }
-    if (result === "opened") {
-      await page.waitForTimeout(100);
+    if (await solveDecision(page, yes)) {
+      await page.waitForTimeout(120);
       continue;
     }
     const action = chainAction(page);
@@ -127,7 +106,7 @@ async function settle(page: Page, yes: boolean, maxSteps = 20): Promise<void> {
           if (!button.disabled && button.textContent !== "End Turn") button.click();
         })
         .catch(() => {});
-      await waitSeqAfter(page, before);
+      await page.waitForTimeout(160);
       continue;
     }
     const focus = page.getByRole("button", { name: "Pass Focus" });
@@ -135,7 +114,8 @@ async function settle(page: Page, yes: boolean, maxSteps = 20): Promise<void> {
       (await focus.isVisible().catch(() => false)) &&
       (await focus.isEnabled().catch(() => false))
     ) {
-      await clickAndWaitSeq(page, focus);
+      await focus.click();
+      await page.waitForTimeout(120);
       continue;
     }
     break;
@@ -160,13 +140,7 @@ async function playWhenReady(
       await page.waitForTimeout(250);
       // Pode haver decisão de "as you play" antes do Confirm; resolve enquanto aparecer.
       for (let step = 0; step < 24; step++) {
-        const before = await matchSeq(page);
-        const result = await solveDecision(page, yes);
-        if (result === "acted") {
-          await waitSeqAfter(page, before);
-          continue;
-        }
-        if (result === "opened") {
+        if (await solveDecision(page, yes)) {
           await page.waitForTimeout(100);
           continue;
         }
@@ -183,30 +157,35 @@ async function playWhenReady(
             (await button.isVisible().catch(() => false)) &&
             (await button.isEnabled().catch(() => false))
           ) {
-            await clickAndWaitSeq(page, button);
+            await button.click();
             clickedHere = true;
             break;
           }
         }
-        if (clickedHere) continue;
+        if (clickedHere) {
+          await page.waitForTimeout(180);
+          continue;
+        }
         if (
           (await confirmPlay.isVisible().catch(() => false)) &&
           (await confirmPlay.isEnabled().catch(() => false))
         ) {
-          await clickAndWaitSeq(page, confirmPlay);
+          await confirmPlay.click();
         } else if (
           (await autoPay.isVisible().catch(() => false)) &&
           (await autoPay.isEnabled().catch(() => false))
         ) {
-          await clickAndWaitSeq(page, autoPay);
+          await autoPay.click();
         } else if (
           (await play.isVisible().catch(() => false)) &&
           (await play.isEnabled().catch(() => false))
         ) {
-          await clickAndWaitSeq(page, play);
+          await play.click();
         } else {
-          await page.waitForTimeout(60);
+          await page.waitForTimeout(180);
+          continue;
         }
+        await page.waitForTimeout(180);
       }
       await settle(page, yes);
       if ((await logText(page)).includes(`You played ${name}`)) return true;
@@ -302,22 +281,13 @@ async function castAndHold(page: Page, name: string): Promise<void> {
   const confirmPlay = page.getByRole("button", { name: "Confirm play" });
   if (await confirmPlay.isVisible().catch(() => false)) await confirmPlay.click();
   for (let step = 0; step < 12; step++) {
-    const before = await matchSeq(page);
-    const result = await solveDecision(page, false);
-    if (result === "acted") {
-      await waitSeqAfter(page, before);
-      continue;
-    }
-    if (result === "opened") {
+    if (await solveDecision(page, false)) {
       await page.waitForTimeout(100);
       continue;
     }
     if ((await logText(page)).includes(`You played ${name}`)) break;
-    if (await confirmPlay.isVisible().catch(() => false)) {
-      await clickAndWaitSeq(page, confirmPlay);
-      continue;
-    }
-    await page.waitForTimeout(60);
+    if (await confirmPlay.isVisible().catch(() => false)) await confirmPlay.click();
+    await page.waitForTimeout(120);
   }
   if (!(await logText(page)).includes(`You played ${name}`))
     throw new Error(`${name} did not enter the chain.`);

@@ -38,7 +38,7 @@ export const NON_BETA_AUTH_STATE_PATH = path.join(AUTH_DIR, "non-beta.json");
 export const ALLOWLISTED_AUTH_STATE_PATH = path.join(AUTH_DIR, "allowlisted.json");
 
 /** Workers paralelos do projeto `online`; cada um sobe o servidor numa porta e usa contas próprias (#1226). */
-export const ONLINE_E2E_WORKERS = Number(process.env.E2E_ONLINE_WORKERS ?? 2) || 2;
+export const ONLINE_E2E_WORKERS = Number(process.env.E2E_ONLINE_WORKERS ?? 3) || 3;
 
 export const MOCK_SUPABASE_PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54399) || 54399;
 export const MOCK_SUPABASE_URL = `http://127.0.0.1:${MOCK_SUPABASE_PORT}`;
