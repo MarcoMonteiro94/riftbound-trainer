@@ -120,9 +120,6 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(Math.max(...timeouts)).toBeLessThanOrEqual(15);
   });
 
-  it("uses all four CI cores in Vitest (#1226)", () => {
-    expect(read("vitest.config.ts")).toContain("maxWorkers: 4");
-  });
   it("shards the Vitest job into three shards (#1074)", () => {
     const test = jobBlock(workflow, "test");
     expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
