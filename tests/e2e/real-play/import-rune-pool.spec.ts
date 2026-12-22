@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect } from "@playwright/test";
+import { formatDeckText, TOURNAMENT_DECKS } from "../../../src/lib/sim/cards";
 import { realPlayUse, test } from "./support";
 // O guarda exige o driver compartilhado em todo spec; aqui ele só garante a mesma base de jogo.
 import { escapeRe } from "../../../scripts/play/driver";
@@ -32,19 +33,13 @@ test("Importing a list with a Rune Pool header fills Legend, Champion and Runes"
   });
 });
 
-// #781: os seis decks do meta (Las Vegas Regional, 11-13 dez 2026) importam completos das listas
-// reais no formato com Rune Pool, sem linhas ignoradas e legais para jogar.
-test("All six meta decks import complete and legal", async ({ page, proof }) => {
-  const dir = path.join(process.cwd(), "tests/unit/cards/fixtures/meta-decks");
-  const files = fs
-    .readdirSync(dir)
-    .filter((file) => file.endsWith(".txt"))
-    .sort();
-  expect(files).toHaveLength(6);
+// #781/#1231: os oito decks de torneio do catálogo importam completos, sem linhas
+// ignoradas e legais para jogar.
+test("All eight tournament decks import complete and legal", async ({ page, proof }) => {
+  expect(TOURNAMENT_DECKS).toHaveLength(8);
   await page.goto("/decks/import");
-  for (const file of files) {
-    const list = fs.readFileSync(path.join(dir, file), "utf8");
-    await page.getByTestId("import-text").fill(list);
+  for (const deck of TOURNAMENT_DECKS) {
+    await page.getByTestId("import-text").fill(formatDeckText(deck));
     await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
     await expect(page.getByTestId("import-counter-main")).toHaveText("40/40");
     await expect(page.getByTestId("import-counter-runes")).toHaveText("12/12");
@@ -54,7 +49,7 @@ test("All six meta decks import complete and legal", async ({ page, proof }) => 
     await expect(page.getByTestId("import-notes")).toHaveCount(0);
     await expect(page.getByTestId("import-legend")).not.toHaveText("Not found");
     await expect(page.getByTestId("import-champion")).not.toHaveText("Not found");
-    proof.note(`${file}: Legal deck, Main Deck 40/40, Runes 12/12, Battlefields 3/3`);
+    proof.note(`${deck.id}: Legal deck, Main Deck 40/40, Runes 12/12, Battlefields 3/3`);
   }
-  await proof.shot("meta-decks-import");
+  await proof.shot("tournament-decks-import");
 });

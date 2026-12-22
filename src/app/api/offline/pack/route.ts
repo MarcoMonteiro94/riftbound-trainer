@@ -2,7 +2,13 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import { readWithDeadline } from "@/lib/db/read";
-import { findCatalogCard, getCardCatalog, STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+import {
+  findCatalogCard,
+  findTournamentDeck,
+  getCardCatalog,
+  STARTER_DECKS,
+  type DeckList,
+} from "@/lib/sim/cards";
 
 const addList = (names: Set<string>, list: DeckList) => {
   names.add(list.legend);
@@ -15,8 +21,8 @@ const addList = (names: Set<string>, list: DeckList) => {
 
 /**
  * Art URLs needed to play two decks offline (#997): the cards of both decks
- * (starters, saved decks or `cards=<name>` for local drafts) plus every token
- * card art, so created tokens keep their art without a connection.
+ * (starters, tournament decks, saved decks or `cards=<name>` for local drafts)
+ * plus every token card art, so created tokens keep their art without a connection.
  */
 export async function GET(request: Request): Promise<Response> {
   const auth = await requireApiUser();
@@ -33,10 +39,15 @@ export async function GET(request: Request): Promise<Response> {
     const starter = STARTER_DECKS.find((deck) => deck.id === id);
     if (starter) {
       addList(names, starter);
+      continue;
     }
+    const tournament = findTournamentDeck(id);
+    if (tournament) addList(names, tournament);
   }
 
-  const savedIds = requested.filter((id) => !STARTER_DECKS.some((deck) => deck.id === id));
+  const savedIds = requested.filter(
+    (id) => !STARTER_DECKS.some((deck) => deck.id === id) && findTournamentDeck(id) === undefined,
+  );
   if (savedIds.length > 0 && auth.user !== null) {
     try {
       const saved = await readWithDeadline(() => listSavedDecks(getDb(), auth.user!.id), {

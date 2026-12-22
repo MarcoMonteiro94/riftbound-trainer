@@ -6,6 +6,7 @@
 
 import {
   DeckLegalityError,
+  TOURNAMENT_DECKS,
   deckListToConfig,
   findCatalogCard,
   getCardCatalog,
@@ -16,13 +17,24 @@ import {
 import type { SavedDeck } from "@/lib/db/decks";
 import type { Domain } from "@/lib/sim/engine";
 
-export type PlayDeckKind = "starter" | "saved" | "local";
+export type PlayDeckKind = "starter" | "tournament" | "saved" | "local";
+
+export interface PlayDeckTournament {
+  readonly event: string;
+  readonly date: string;
+  readonly endDate?: string;
+  readonly placement: number;
+  readonly players: number;
+  readonly sourceUrl: string;
+}
 
 export interface PlayDeckView {
   readonly id: string;
   readonly name: string;
   readonly kind: PlayDeckKind;
   readonly legendName: string;
+  /** Tournament decks only: event, date, placement, players and source. */
+  readonly tournament?: PlayDeckTournament;
   readonly domains: readonly Domain[];
   /** Legend and Chosen Champion art, stacked as the deck cover. */
   readonly artUrls: readonly (string | null)[];
@@ -83,6 +95,34 @@ export function playStarterDecks(): readonly PlayDeckView[] {
     isLegal: true,
     issues: [],
     unsupportedCount: 0,
+  }));
+}
+
+/** The eight tournament decks of the versioned catalog (#1231). */
+export function playTournamentDecks(): readonly PlayDeckView[] {
+  return TOURNAMENT_DECKS.map((deck) => ({
+    id: deck.id,
+    name: deck.name,
+    kind: "tournament" as const,
+    legendName: deck.legend,
+    domains: domainsOf(deck.legend),
+    artUrls: [artOf(deck.legend), artOf(deck.champion)],
+    // The list keeps the Chosen Champion out of mainDeck; the match has 40 with it.
+    mainCount: sumCounts(deck.mainDeck) + 1,
+    runeCount: sumCounts(deck.runes),
+    battlefieldCount: deck.battlefields.length,
+    unscriptedCount: 0,
+    isLegal: true,
+    issues: [],
+    unsupportedCount: 0,
+    tournament: {
+      event: deck.event,
+      date: deck.date,
+      ...(deck.endDate === undefined ? {} : { endDate: deck.endDate }),
+      placement: deck.placement,
+      players: deck.players,
+      sourceUrl: deck.sourceUrl,
+    },
   }));
 }
 

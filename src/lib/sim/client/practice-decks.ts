@@ -9,9 +9,13 @@ import type { CardDefinitionMap, EngineRules, GameConfigInput, Seat } from "@/li
 import type { CardArtMap } from "@/lib/sim/cards/printing-art";
 import {
   STARTER_DECKS,
+  TOURNAMENT_DECKS,
+  findTournamentDeck,
   starterDeckConfig,
   starterDefinitions,
   starterMatchSetup,
+  tournamentDeckConfig,
+  tournamentDeckDefinitions,
 } from "@/lib/sim/cards";
 
 type DeckList = GameConfigInput["players"]["p1"];
@@ -40,6 +44,19 @@ function starterDeck(id: (typeof STARTER_DECK_IDS)[number]) {
 
 export const PRACTICE_DECKS = STARTER_DECK_IDS.map(starterDeck) as readonly PracticeDeck[];
 
+/** Os decks de torneio do catálogo (#1231), jogáveis na prática e como adversário. */
+export const TOURNAMENT_PRACTICE_DECKS: readonly PracticeDeck[] = TOURNAMENT_DECKS.map((deck) => ({
+  id: deck.id,
+  name: deck.name,
+  list: tournamentDeckConfig(deck),
+}));
+
+/** Todos os decks embutidos (starters + torneio), na ordem dos seletores. */
+export const BUILT_IN_PRACTICE_DECKS: readonly PracticeDeck[] = [
+  ...PRACTICE_DECKS,
+  ...TOURNAMENT_PRACTICE_DECKS,
+];
+
 export type PracticeDeckId = (typeof STARTER_DECK_IDS)[number];
 
 export interface PracticeDecks {
@@ -50,8 +67,8 @@ export interface PracticeDecks {
 /** Annie para p1 e Garen para p2: os starters da prática. */
 export const DEFAULT_PRACTICE_DECKS: PracticeDecks = { p1: "annie", p2: "garen" };
 
-export function isPracticeDeckId(id: string): id is PracticeDeckId {
-  return PRACTICE_DECKS.some((deck) => deck.id === id);
+export function isPracticeDeckId(id: string): boolean {
+  return BUILT_IN_PRACTICE_DECKS.some((deck) => deck.id === id);
 }
 
 export function practiceDeck(
@@ -59,7 +76,8 @@ export function practiceDeck(
   savedDecks: readonly SavedPracticeDeck[] = [],
 ): PracticeDeck {
   const deck =
-    PRACTICE_DECKS.find((deck) => deck.id === id) ?? savedDecks.find((deck) => deck.id === id);
+    BUILT_IN_PRACTICE_DECKS.find((deck) => deck.id === id) ??
+    savedDecks.find((deck) => deck.id === id);
   if (!deck) throw new Error(`Unknown deck "${id}".`);
   return deck;
 }
@@ -109,6 +127,8 @@ export function practiceMatchSetup(
   }
   const defs: Record<string, CardDefinitionMap[string]> = { ...starterDefinitions() };
   for (const seat of ["p1", "p2"] as const) {
+    const tournament = findTournamentDeck(decks[seat]);
+    if (tournament) Object.assign(defs, tournamentDeckDefinitions(tournament));
     const saved = savedDecks.find(({ id }) => id === decks[seat]);
     if (saved) Object.assign(defs, saved.defs);
   }

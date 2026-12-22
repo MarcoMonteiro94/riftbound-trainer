@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties 
 import { DeckCover, DomainGlyphs, domainList } from "@/app/decks/deck-art";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
+import { placementLabel, tournamentDateLabel } from "@/lib/sim/cards";
 import type { Seat } from "@/lib/sim/engine";
 import { useLocalDecks } from "@/app/decks/local-deck";
 import {
@@ -142,6 +143,12 @@ export function PlayHub({
 
   const equipped = decks.find((deck) => deck.id === equippedId) ?? decks[0];
   const starters = decks.filter((deck) => deck.kind === "starter");
+  const tournamentDecks = decks.filter((deck) => deck.kind === "tournament");
+  const yourDecks = decks.filter((deck) => deck.kind === "saved" || deck.kind === "local");
+  const opponentOptionLabel = (deck: PlayDeckView) =>
+    deck.kind === "tournament" && deck.tournament !== undefined
+      ? `${deck.name} · ${placementLabel(deck.tournament.placement)} · ${deck.tournament.event}`
+      : deck.name;
 
   // Pre-match setup for the bot match: opponent deck, difficulty, First Player.
   const [opponentChoice, setOpponentChoice] = useState<string>(OPPONENT_DEFAULT);
@@ -509,14 +516,47 @@ export function PlayHub({
                 Default ({decks.find((deck) => deck.id === defaultOpponentId)?.name ?? "starter"})
               </option>
               <option value={OPPONENT_SURPRISE}>Surprise me</option>
-              {decks.map((deck) => (
-                <option key={deck.id} value={deck.id}>
-                  {deck.name}
-                </option>
-              ))}
+              <optgroup label="Starters">
+                {starters.map((deck) => (
+                  <option key={deck.id} value={deck.id}>
+                    {opponentOptionLabel(deck)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Tournament decks">
+                {tournamentDecks.map((deck) => (
+                  <option key={deck.id} value={deck.id}>
+                    {opponentOptionLabel(deck)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Your decks">
+                {yourDecks.length === 0 ? (
+                  <option value="" disabled>
+                    No saved decks yet
+                  </option>
+                ) : (
+                  yourDecks.map((deck) => (
+                    <option key={deck.id} value={deck.id}>
+                      {opponentOptionLabel(deck)}
+                    </option>
+                  ))
+                )}
+              </optgroup>
             </select>
             {opponentChoice === OPPONENT_SURPRISE && opponent && (
               <p className={styles.setupHint}>Today&apos;s pick: {opponent.name}</p>
+            )}
+            {opponent?.kind === "tournament" && opponent.tournament !== undefined && (
+              <p className={styles.setupHint} data-testid="setup-opponent-tournament">
+                {opponent.legendName} · {placementLabel(opponent.tournament.placement)} ·{" "}
+                {opponent.tournament.event} ·{" "}
+                {tournamentDateLabel({
+                  date: opponent.tournament.date,
+                  endDate: opponent.tournament.endDate,
+                })}{" "}
+                · {opponent.tournament.players} players
+              </p>
             )}
             {opponent && opponent.unscriptedCount > 0 && (
               <p className={styles.deckWarning} data-testid="setup-warning-opponent">
@@ -598,11 +638,22 @@ export function PlayHub({
                     <p className={styles.deckMeta}>
                       {deck.kind === "starter"
                         ? "Starter"
-                        : deck.kind === "local"
-                          ? "Local draft"
-                          : "Saved deck"}{" "}
+                        : deck.kind === "tournament"
+                          ? "Tournament deck"
+                          : deck.kind === "local"
+                            ? "Local draft"
+                            : "Saved deck"}{" "}
                       · {domainList(deck.domains)} · {deckCounts(deck)}
                     </p>
+                    {deck.kind === "tournament" && deck.tournament !== undefined && (
+                      <p className={styles.deckMeta} data-testid={`deck-tournament-${deck.id}`}>
+                        {placementLabel(deck.tournament.placement)} · {deck.tournament.event} ·{" "}
+                        {tournamentDateLabel({
+                          date: deck.tournament.date,
+                          endDate: deck.tournament.endDate,
+                        })}
+                      </p>
+                    )}
                     {deck.unscriptedCount > 0 && (
                       <p className={styles.deckWarning} data-testid="deck-support-warning">
                         {unscriptedWarning(deck.unscriptedCount)}

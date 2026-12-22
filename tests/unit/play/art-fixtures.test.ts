@@ -8,10 +8,10 @@ import {
   BEWITCHING_SPIRIT_DECK,
   GUST_BOT_DECK,
   loadMetaTemplate,
-  META_DECKS_DIR,
   ORIANNA_REPRO_DECK,
   RECALL_ATTACHMENT_DECK,
   STUNNED_COMBAT_DECK,
+  TOURNAMENT_DECK_FILES,
   VIKTOR_DECK,
 } from "../../e2e/real-play/decks";
 import { META_TOP_CASES } from "../../e2e/real-play/meta-cases";
@@ -38,7 +38,6 @@ function jsonDeckFiles(dir: string): DeckFile[] {
 }
 
 function realPlayDecks(): DeckFile[] {
-  const metaTemplates = jsonDeckFiles(META_DECKS_DIR);
   const metaCases = META_TOP_CASES.map((testCase) => {
     const template = loadMetaTemplate(testCase.template);
     return withMetaCards(template, testCase.name, testCase.helper, {
@@ -48,7 +47,7 @@ function realPlayDecks(): DeckFile[] {
   });
   return [
     ...jsonDeckFiles(DECKS_DIR),
-    ...metaTemplates,
+    ...TOURNAMENT_DECK_FILES,
     ...metaCases,
     VIKTOR_DECK,
     BEWITCHING_SPIRIT_DECK,

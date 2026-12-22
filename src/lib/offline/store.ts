@@ -34,11 +34,21 @@ const preferenceKeySchema = z.enum(PREFERENCE_KEYS);
 
 const domainSchema = z.enum(DOMAINS);
 
+const tournamentMetaSchema = z.object({
+  event: z.string().min(1),
+  date: z.string().min(1),
+  endDate: z.string().min(1).optional(),
+  placement: z.number().int().positive(),
+  players: z.number().int().positive(),
+  sourceUrl: z.string().min(1),
+});
+
 const playDeckViewSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
-  kind: z.enum(["starter", "saved", "local"]),
+  kind: z.enum(["starter", "tournament", "saved", "local"]),
   legendName: z.string(),
+  tournament: tournamentMetaSchema.optional(),
   domains: z.array(domainSchema),
   artUrls: z.array(z.string().nullable()),
   mainCount: z.number().int().nonnegative(),
@@ -46,6 +56,7 @@ const playDeckViewSchema = z.object({
   battlefieldCount: z.number().int().nonnegative(),
   unscriptedCount: z.number().int().nonnegative(),
   isLegal: z.boolean(),
+  issues: z.array(z.string()).optional(),
   unsupportedCount: z.number().int().nonnegative(),
   updatedAt: z.number().optional(),
   editHref: z.string().optional(),

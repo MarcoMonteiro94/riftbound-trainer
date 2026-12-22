@@ -12,10 +12,10 @@
 import {
   createMatchController,
   createScenarioController,
+  BUILT_IN_PRACTICE_DECKS,
   DEFAULT_PRACTICE_DECKS,
   isPracticeDeckId,
   isScenarioId,
-  PRACTICE_DECKS,
   practiceMatchSetup,
   SCENARIO_IDS,
   type MatchController,
@@ -326,7 +326,7 @@ export function practiceDeckName(
 ): string {
   return (
     savedDecks.find((deck) => deck.id === id)?.name ??
-    PRACTICE_DECKS.find((deck) => deck.id === id)?.name ??
+    BUILT_IN_PRACTICE_DECKS.find((deck) => deck.id === id)?.name ??
     id
   );
 }

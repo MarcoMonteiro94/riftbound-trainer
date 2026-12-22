@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedDeck } from "@/lib/db/decks";
-import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+import { STARTER_DECKS, TOURNAMENT_DECKS, type DeckList } from "@/lib/sim/cards";
 import { DB_READ_TIMEOUT_MS } from "@/lib/db/read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -63,6 +63,7 @@ describe("loadDeckCatalog", () => {
     expect(unavailable).toBe(false);
     expect(decks.map((deck) => deck.name)).toEqual([
       ...STARTER_DECKS.map((deck) => deck.name),
+      ...TOURNAMENT_DECKS.map((deck) => deck.name),
       "A6 Annie",
       "Half built",
     ]);
@@ -81,7 +82,10 @@ describe("loadDeckCatalog", () => {
     });
     const { decks, unavailable } = await loadDeckCatalog();
     expect(unavailable).toBe(true);
-    expect(decks.map((deck) => deck.kind)).toEqual(STARTER_DECKS.map(() => "starter"));
+    expect(decks.map((deck) => deck.kind)).toEqual([
+      ...STARTER_DECKS.map(() => "starter"),
+      ...TOURNAMENT_DECKS.map(() => "tournament"),
+    ]);
   });
 
   it("falls back to the starters when the database read hangs past the deadline", async () => {
@@ -92,7 +96,10 @@ describe("loadDeckCatalog", () => {
       await vi.advanceTimersByTimeAsync(DB_READ_TIMEOUT_MS);
       const { decks, unavailable } = await pending;
       expect(unavailable).toBe(true);
-      expect(decks.map((deck) => deck.kind)).toEqual(STARTER_DECKS.map(() => "starter"));
+      expect(decks.map((deck) => deck.kind)).toEqual([
+        ...STARTER_DECKS.map(() => "starter"),
+        ...TOURNAMENT_DECKS.map(() => "tournament"),
+      ]);
     } finally {
       vi.useRealTimers();
     }
@@ -102,7 +109,9 @@ describe("loadDeckCatalog", () => {
 describe("/decks", () => {
   it("renders the same decks /play lists", async () => {
     listSavedDecks.mockResolvedValue([saved(ID_LEGAL, "A6 Annie", annieList, true)]);
-    const html = renderToStaticMarkup(await DecksPage());
+    const html = renderToStaticMarkup(await DecksPage())
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&amp;", "&");
     const { decks } = await loadDeckCatalog();
     for (const deck of decks) expect(html).toContain(deck.name);
     expect(html).toContain('data-testid="deck-row"');
