@@ -156,17 +156,22 @@ export type UserModeTotals = z.infer<typeof totalsSchema>;
 export type UserRankedSummary = NonNullable<UserStats["ranked"]>;
 
 const deckSummarySchema = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1).optional(),
   legend: z.string().min(1),
   champion: z.string().min(1),
   source: z.enum(["starter", "saved", "custom"]).optional(),
+});
+
+const opponentSchema = z.object({
+  displayName: z.string(),
+  legend: z.string().min(1).optional(),
 });
 
 const matchItemSchema = z.object({
   matchId: z.string().min(1),
   mode: z.enum(["casual", "ranked"]),
   result: z.enum(["win", "loss"]),
-  opponent: z.object({ displayName: z.string() }),
+  opponent: opponentSchema.nullable(),
   yourDeck: deckSummarySchema,
   opponentDeck: deckSummarySchema,
   durationMs: z.number().finite().min(0),

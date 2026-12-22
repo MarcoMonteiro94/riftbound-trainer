@@ -46,6 +46,7 @@ import {
 } from "@/lib/sim/online";
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
+import { DEFAULT_PERSONA_SETTINGS, type PersonaSettings } from "./personas";
 import type { MatchFinishedInfo, RoomExtension, StateCommittedInfo } from "./extensions/types";
 import type { OnlineLogger } from "./log";
 import {
@@ -61,6 +62,7 @@ import {
 import type {
   ActiveRoom,
   ClientBinding,
+  PersonaActionSample,
   RoomConnection,
   RoomManagerOptions,
   RoomScheduleHandle,
@@ -82,6 +84,8 @@ export class RoomRuntime {
   readonly abandonedRoomTtlMs: number;
   readonly getSavedDeck: GetSavedDeck | undefined;
   readonly verifyAccessToken: AccessTokenVerifier | undefined;
+  readonly personaSettings: PersonaSettings;
+  readonly onPersonaAction: ((sample: PersonaActionSample) => void) | undefined;
   readonly roomsByCode = new Map<string, ActiveRoom>();
   readonly clients = new Map<RoomConnection, ClientBinding>();
   readonly extensions: readonly RoomExtension[];
@@ -107,6 +111,8 @@ export class RoomRuntime {
     this.abandonedRoomTtlMs = options.abandonedRoomTtlMs ?? DEFAULT_ABANDONED_ROOM_TTL_MS;
     this.getSavedDeck = options.getSavedDeck;
     this.verifyAccessToken = options.verifyAccessToken;
+    this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };
+    this.onPersonaAction = options.onPersonaAction;
     this.scheduleTimer = options.schedule ?? defaultSchedule;
     this.extensions = createRoomExtensions(this);
   }
@@ -384,6 +390,23 @@ export class RoomRuntime {
       message,
       seq,
     });
+  }
+
+  /** Seats marked as personas in this room (internal; never sent to clients). */
+  personaSeats(room: ActiveRoom): Seat[] {
+    return SEATS.filter((seat) => room.seats[seat]?.personaId !== undefined);
+  }
+
+  notifyRoomLoaded(room: ActiveRoom): void {
+    for (const extension of this.extensions) {
+      try {
+        const result = extension.onRoomLoaded?.(room);
+        if (result !== undefined)
+          void Promise.resolve(result).catch((error) => this.onError(error));
+      } catch (error) {
+        this.onError(error);
+      }
+    }
   }
 
   bindingOf(connection: RoomConnection): ClientBinding | undefined {
@@ -816,6 +839,7 @@ export class RoomRuntime {
       ...(rankedResultError === undefined ? {} : { rankedResultError }),
     };
     this.roomsByCode.set(record.code, room);
+    this.notifyRoomLoaded(room);
     return room;
   }
 }

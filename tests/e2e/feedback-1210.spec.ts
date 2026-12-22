@@ -20,6 +20,7 @@ import {
   E2E_PLAYER_ID,
 } from "./support/auth-state";
 import { MOCK_SUPABASE_PORT } from "./support/auth-state";
+import { expectFeedbackItemInList } from "./support/feedback-list";
 import { openMenu, waitForBoard } from "./helpers";
 
 const PIXEL = Buffer.from(
@@ -172,7 +173,10 @@ test.describe("regular player", () => {
     await page.getByTestId("feedback-sent-close").click();
     await expect(dialog).toHaveCount(0);
 
-    const item = page.getByTestId("feedback-item").filter({ hasText: ownTitle });
+    const item = await expectFeedbackItemInList(page, await db(), {
+      title: ownTitle,
+      scope: { kind: "user", userId: USER.id },
+    });
     await expect(item).toBeVisible();
     await expect(item).toContainText("Open");
     await expect(item).toContainText("Bug report");
@@ -240,7 +244,10 @@ test.describe("regular player", () => {
       ),
     );
 
-    const item = page.getByTestId("feedback-item").filter({ hasText: title });
+    const item = await expectFeedbackItemInList(page, await db(), {
+      title,
+      scope: { kind: "user", userId: USER.id },
+    });
     await expect(item).toBeVisible();
     await item.click();
     const screenshot = page.getByTestId("feedback-screenshot");
@@ -298,7 +305,10 @@ test.describe("admin", () => {
     await expect(page.getByTestId("feedback-loading")).toHaveCount(0);
     await expect(page.getByTestId("feedback-filters")).toBeVisible();
     await expect(page.getByTestId("feedback-author").first()).toBeVisible();
-    const item = page.getByTestId("feedback-item").filter({ hasText: title });
+    const item = await expectFeedbackItemInList(page, await db(), {
+      title,
+      scope: { kind: "all" },
+    });
     await expect(item).toBeVisible();
     await expect(item).toContainText("E2E Player 1");
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
@@ -308,9 +318,14 @@ test.describe("admin", () => {
     await expect(page).toHaveURL(/\/feedback\?status=open$/);
     await expect(page.getByTestId("feedback-filter-open")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("feedback-count-open")).not.toHaveText("0");
-    await expect(page.getByTestId("feedback-item").filter({ hasText: title })).toBeVisible();
+    const openItem = await expectFeedbackItemInList(page, await db(), {
+      title,
+      scope: { kind: "all" },
+      status: "open",
+    });
+    await expect(openItem).toBeVisible();
 
-    await page.getByTestId("feedback-item").filter({ hasText: title }).click();
+    await openItem.click();
     await expect(page.getByTestId("feedback-detail-title")).toHaveText(title);
     await expect(page.getByTestId("feedback-screenshot")).toBeVisible();
     await expect(page.getByTestId("feedback-context")).toContainText("Turn");
@@ -473,8 +488,10 @@ test.describe("bug report on the Practice board", () => {
       score: { you: 0, opponent: 0, victoryScore: 8 },
     });
 
-    await page.goto("/feedback");
-    const item = page.getByTestId("feedback-item").filter({ hasText: title });
+    const item = await expectFeedbackItemInList(page, await db(), {
+      title,
+      scope: { kind: "all" },
+    });
     await expect(item).toBeVisible();
     await expect(item).toContainText("Match snapshot");
     await item.click();

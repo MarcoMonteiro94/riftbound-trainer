@@ -5,7 +5,7 @@
  * confere /leaderboard e a API pública sem PII, prova a limpeza ao final e
  * remove tudo de novo no afterAll. Sem estado injetado no jogo.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { optionalLocalStatsDatabase } from "../support/stats-database";
 import { randomPastStatsSeason } from "../support/stats-fixtures";
 import { seedStatsData, type StatsSeed } from "../support/stats-seed";
@@ -41,13 +41,6 @@ function monthLabel(value: string): string {
   }).format(new Date(Date.UTC(year!, month! - 1, 1)));
 }
 
-async function visibleRows(page: Page) {
-  const tableVisible = await page.getByTestId("leaderboard-table").isVisible();
-  return tableVisible
-    ? page.locator('[data-testid="leaderboard-row"]:visible')
-    : page.locator('[data-testid="leaderboard-card"]:visible');
-}
-
 test("stats seed feeds leaderboard and API without PII, then cleans everything up", async ({
   page,
 }, testInfo) => {
@@ -59,29 +52,28 @@ test("stats seed feeds leaderboard and API without PII, then cleans everything u
   await page.goto(`/leaderboard?season=${current.season}`);
   await expect(page.getByTestId("leaderboard")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeVisible();
-  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(current.season));
-  await expect(page.getByTestId("leaderboard")).toContainText("UTC");
+  await expect(page.getByTestId("leaderboard")).toContainText(
+    `${monthLabel(current.season)} · 3 players · final result`,
+  );
 
-  const rows = await visibleRows(page);
-  await expect(rows).toHaveCount(3);
-  expect(
-    await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-rank"))),
-  ).toEqual(["1", "2", "3"]);
-  await expect(rows.nth(0)).toContainText("Stats Rival");
-  await expect(rows.nth(0)).toContainText("1510");
-  await expect(rows.nth(0)).toContainText("10–5");
-  await expect(rows.nth(1)).toContainText("Stats Player");
-  await expect(rows.nth(1)).toContainText("1420");
-  await expect(rows.nth(1)).toContainText("7–5");
-  await expect(rows.nth(2)).toContainText("Player");
-  await expect(rows.nth(2)).toContainText("1180");
-  await expect(rows.nth(2)).toContainText("Rookie");
-  await expect(rows.nth(0)).toContainText("Silver");
-  await expect(rows.nth(1)).toContainText("Bronze");
+  // Três jogadores: todos no pódio (2º, 1º, 3º), sem lista.
+  const slots = page.getByTestId("podium-slot");
+  await expect(slots).toHaveCount(3);
+  await expect(slots.nth(1)).toContainText("Stats Rival");
+  await expect(slots.nth(1)).toContainText("1,510");
+  await expect(slots.nth(1)).toContainText("10–5");
+  await expect(slots.nth(1)).toContainText("Silver");
+  await expect(slots.nth(0)).toContainText("Stats Player");
+  await expect(slots.nth(0)).toContainText("1,420");
+  await expect(slots.nth(0)).toContainText("7–5");
+  await expect(slots.nth(0)).toContainText("Bronze");
+  await expect(slots.nth(2)).toContainText("Player");
+  await expect(slots.nth(2)).toContainText("1,180");
+  await expect(slots.nth(2)).toContainText("Rookie");
+  await expect(page.getByTestId("leaderboard-row")).toHaveCount(0);
   // The signed-in E2E account has no ranked games in the isolated season.
-  await expect(page.getByTestId("your-rank-line")).toHaveCount(0);
-  await expect(page.getByTestId("your-rank")).toContainText(
-    `You haven't played Ranked in ${monthLabel(current.season)}`,
+  await expect(page.getByTestId("leaderboard-me")).toContainText(
+    "You didn’t play Ranked that season",
   );
 
   const boardText = await page.getByTestId("leaderboard").innerText();
@@ -132,8 +124,8 @@ test("stats seed feeds leaderboard and API without PII, then cleans everything u
   // Cleanup proof: after removing the seeded rows the isolated season is empty.
   await current.cleanup();
   await page.goto(`/leaderboard?season=${current.season}`);
-  await expect(page.getByTestId("leaderboard-empty")).toBeVisible();
-  await expect(page.getByTestId("leaderboard-table")).toHaveCount(0);
+  await expect(page.getByTestId("invalid-season")).toContainText("That season doesn’t exist");
+  await expect(page.getByTestId("podium-slot")).toHaveCount(0);
   const emptyApi = await page.request.get(`/api/leaderboard?season=${current.season}`);
   expect(emptyApi.status()).toBe(200);
   expect(((await emptyApi.json()) as { entries: unknown[] }).entries).toEqual([]);

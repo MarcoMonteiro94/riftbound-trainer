@@ -2,10 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const url = { search: "" };
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
+  useSearchParams: () => new URLSearchParams(url.search),
 }));
 const requirePageUser = vi.fn();
 vi.mock("@/lib/auth/guard", () => ({
@@ -22,8 +24,10 @@ const USER = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
-const renderPage = async (searchParams: Record<string, string | string[] | undefined> = {}) =>
-  renderToStaticMarkup(await LeaderboardPage({ searchParams: Promise.resolve(searchParams) }));
+const renderPage = async (search = "") => {
+  url.search = search;
+  return renderToStaticMarkup(await LeaderboardPage());
+};
 
 beforeEach(() => {
   requirePageUser.mockReset();
@@ -40,7 +44,7 @@ describe("/leaderboard page (#1133)", () => {
     requirePageUser.mockImplementation(async (nextPath: string) => {
       throw new Error(`NEXT_REDIRECT:/login?next=${encodeURIComponent(nextPath)}`);
     });
-    await expect(renderPage({ season: "2026-13" })).rejects.toThrow(
+    await expect(renderPage("?season=2026-13")).rejects.toThrow(
       "NEXT_REDIRECT:/login?next=%2Fleaderboard",
     );
     expect(requirePageUser).toHaveBeenCalledWith("/leaderboard");
@@ -53,7 +57,7 @@ describe("/leaderboard page (#1133)", () => {
     });
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    const html = await renderPage({ season: "2026-13" });
+    const html = await renderPage("?season=2026-13");
     expect(html).toContain('data-testid="leaderboard-page"');
     expect(html).toContain('data-testid="beta-locked"');
     expect(html).toContain("Leaderboard is coming soon");
@@ -80,10 +84,7 @@ describe("/leaderboard page (#1133)", () => {
 
   it("accepts an explicit past season from the URL and ignores unknown params", async () => {
     requirePageUser.mockResolvedValue(USER);
-    const html = await renderPage({
-      season: "2025-11",
-      accountId: "22222222-2222-4222-8222-222222222222",
-    });
+    const html = await renderPage("?season=2025-11&accountId=22222222-2222-4222-8222-222222222222");
     expect(html).toContain('data-testid="leaderboard-loading"');
     expect(html).not.toContain('data-testid="invalid-season"');
     expect(html).not.toContain("22222222-2222-4222-8222-222222222222");
@@ -91,23 +92,19 @@ describe("/leaderboard page (#1133)", () => {
 
   it("accepts a season in years 0001-0099 from the URL (#1115)", async () => {
     requirePageUser.mockResolvedValue(USER);
-    const html = await renderPage({ season: "0099-12" });
+    const html = await renderPage("?season=0099-12");
     expect(html).toContain('data-testid="leaderboard-loading"');
     expect(html).not.toContain('data-testid="invalid-season"');
   });
 
-  it("shows the invalid-season state without rendering the loader", async () => {
+  it("shows the broken-season state without rendering the loader", async () => {
     requirePageUser.mockResolvedValue(USER);
-    const html = await renderPage({ season: "2026-13" });
-    expect(html).toContain('role="alert"');
-    expect(html).toContain("YYYY-MM");
-    expect(html).toContain('data-testid="invalid-season-current"');
-    expect(html).not.toContain('data-testid="leaderboard-loading"');
-
-    const zeroYear = await renderPage({ season: "0000-01" });
-    expect(zeroYear).toContain('role="alert"');
-    expect(zeroYear).toContain("YYYY-MM");
-    expect(zeroYear).toContain('data-testid="invalid-season-current"');
-    expect(zeroYear).not.toContain('data-testid="leaderboard-loading"');
+    for (const search of ["?season=2026-13", "?season=0000-01", "?season=bad"]) {
+      const html = await renderPage(search);
+      expect(html).toContain('data-testid="invalid-season"');
+      expect(html).toContain("That season doesn’t exist");
+      expect(html).toContain("See this season");
+      expect(html).not.toContain('data-testid="leaderboard-loading"');
+    }
   });
 });

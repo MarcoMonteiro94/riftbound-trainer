@@ -136,14 +136,17 @@ describe("stats repositories stay in budget on the pg pool (#1111/#1135)", () =>
     expect(leaderboardProbe.stats().executed).toBe(1);
   });
 
-  it("runs the user history and ranked standing reads in parallel", async () => {
+  it("keeps the user stats reads in at most 3 queries with the ladder/points pair in parallel", async () => {
     const probe = serialDbProbe();
     const payload = await getUserStats(probe.db as unknown as UserStatsDb, {
       accountId: "11111111-1111-4111-8111-111111111111",
+      mode: "all",
       season: NOW_SEASON,
+      currentSeason: NOW_SEASON,
     });
-    expect(probe.stats()).toEqual({ active: 0, maxActive: 2, executed: 2 });
+    expect(probe.stats()).toEqual({ active: 0, maxActive: 2, executed: 3 });
     expect(payload.games).toBe(0);
     expect(payload.ranked).toBeNull();
+    expect(payload.season).toBe(NOW_SEASON);
   });
 });
