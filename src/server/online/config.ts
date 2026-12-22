@@ -13,6 +13,7 @@ import {
   MAX_SERVER_MESSAGE_BYTES,
 } from "@/lib/sim/online";
 import type { ClientIpHeader } from "./security";
+import { DEFAULT_PERSONA_SETTINGS } from "./personas";
 
 export interface OnlineServerConfig {
   readonly port: number;
@@ -40,6 +41,14 @@ export interface OnlineServerConfig {
   readonly abandonedRoomTtlMs: number;
   readonly sweepIntervalMs: number;
   readonly shutdownTimeoutMs: number;
+  /** Persona simulation (#1315): off by default; nothing changes in production until enabled. */
+  readonly personasEnabled: boolean;
+  readonly personaMaxMatches: number;
+  readonly personaWaitMinMs: number;
+  readonly personaWaitMaxMs: number;
+  readonly personaTurnTimeScale: number;
+  /** null: use each persona's own rematch refusal rate. */
+  readonly personaRematchRefuseRate: number | null;
 }
 
 export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
@@ -67,6 +76,12 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   abandonedRoomTtlMs: DEFAULT_ABANDONED_ROOM_TTL_MS,
   sweepIntervalMs: DEFAULT_SWEEP_INTERVAL_MS,
   shutdownTimeoutMs: 10_000,
+  personasEnabled: DEFAULT_PERSONA_SETTINGS.enabled,
+  personaMaxMatches: DEFAULT_PERSONA_SETTINGS.maxConcurrentMatches,
+  personaWaitMinMs: DEFAULT_PERSONA_SETTINGS.waitMinMs,
+  personaWaitMaxMs: DEFAULT_PERSONA_SETTINGS.waitMaxMs,
+  personaTurnTimeScale: DEFAULT_PERSONA_SETTINGS.turnTimeScale,
+  personaRematchRefuseRate: DEFAULT_PERSONA_SETTINGS.rematchRefuseRate,
 };
 
 /** Returns `scheme://host[:port]` normalized, or null when the input is not a bare origin. */
@@ -139,6 +154,34 @@ function parseEnvInt(
   if (!Number.isSafeInteger(value)) return fallback;
   if (value < options.min) return fallback;
   if (options.max !== undefined && value > options.max) return fallback;
+  return value;
+}
+
+function parseEnvFloat(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+  fallback: number,
+  options: { readonly min: number; readonly max?: number },
+): number {
+  const raw = env[name];
+  if (raw === undefined) return fallback;
+  const trimmed = raw.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return fallback;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value)) return fallback;
+  if (value < options.min) return fallback;
+  if (options.max !== undefined && value > options.max) return fallback;
+  return value;
+}
+
+function parseOptionalRate(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+): number | null {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === "") return null;
+  const value = Number(raw.trim());
+  if (!Number.isFinite(value) || value < 0 || value > 1) return null;
   return value;
 }
 
@@ -251,5 +294,36 @@ export function loadOnlineConfig(
     shutdownTimeoutMs: parseEnvInt(env, "ONLINE_SHUTDOWN_TIMEOUT_MS", defaults.shutdownTimeoutMs, {
       min: 1,
     }),
+    personasEnabled: parseEnvBool(env.ONLINE_PERSONAS),
+    personaMaxMatches: parseEnvInt(env, "ONLINE_PERSONA_MAX_MATCHES", defaults.personaMaxMatches, {
+      min: 0,
+    }),
+    ...personaWaitRange(env, defaults),
+    personaTurnTimeScale: parseEnvFloat(
+      env,
+      "ONLINE_PERSONA_TURN_TIME_SCALE",
+      defaults.personaTurnTimeScale,
+      { min: 0 },
+    ),
+    personaRematchRefuseRate: parseOptionalRate(env, "ONLINE_PERSONA_REMATCH_REFUSE_RATE"),
   };
+}
+
+function personaWaitRange(
+  env: Readonly<Record<string, string | undefined>>,
+  defaults: OnlineServerConfig,
+): { readonly personaWaitMinMs: number; readonly personaWaitMaxMs: number } {
+  const minRaw = parseEnvInt(env, "ONLINE_PERSONA_WAIT_MIN_MS", defaults.personaWaitMinMs, {
+    min: 0,
+  });
+  const maxRaw = parseEnvInt(env, "ONLINE_PERSONA_WAIT_MAX_MS", defaults.personaWaitMaxMs, {
+    min: 0,
+  });
+  if (minRaw > maxRaw) {
+    return {
+      personaWaitMinMs: defaults.personaWaitMinMs,
+      personaWaitMaxMs: defaults.personaWaitMaxMs,
+    };
+  }
+  return { personaWaitMinMs: minRaw, personaWaitMaxMs: maxRaw };
 }

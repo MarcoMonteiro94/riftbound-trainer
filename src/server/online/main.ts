@@ -55,6 +55,14 @@ async function main(): Promise<void> {
     finishedRoomTtlMs: config.finishedRoomTtlMs,
     abandonedRoomTtlMs: config.abandonedRoomTtlMs,
     sweepIntervalMs: config.sweepIntervalMs,
+    persona: {
+      enabled: config.personasEnabled,
+      maxConcurrentMatches: config.personaMaxMatches,
+      waitMinMs: config.personaWaitMinMs,
+      waitMaxMs: config.personaWaitMaxMs,
+      turnTimeScale: config.personaTurnTimeScale,
+      rematchRefuseRate: config.personaRematchRefuseRate,
+    },
   });
 
   logger.info("online_server_started", {
