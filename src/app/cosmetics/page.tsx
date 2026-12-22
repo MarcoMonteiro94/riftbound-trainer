@@ -3,7 +3,12 @@ import { redirect } from "next/navigation";
 import { requirePageUser } from "@/lib/auth/guard";
 import { loginRedirectPath } from "@/lib/auth/routes";
 import { getViewer } from "@/lib/auth/profile";
-import { DEFAULT_CARDBACK_ID, DEFAULT_PLAYMAT_ID, normalizeSeatCosmetics } from "@/lib/cosmetics";
+import {
+  COSMETICS_ENABLED,
+  DEFAULT_CARDBACK_ID,
+  DEFAULT_PLAYMAT_ID,
+  normalizeSeatCosmetics,
+} from "@/lib/cosmetics";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import { readWithDeadline } from "@/lib/db/read";
@@ -15,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 /** `/cosmetics` (You › Cosmetics): Wardrobe da conta (Opção A do craft #1015). */
 export default async function CosmeticsPage() {
+  if (!COSMETICS_ENABLED) redirect("/");
   await requirePageUser("/cosmetics");
   let viewer = null;
   try {

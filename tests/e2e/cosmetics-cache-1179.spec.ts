@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const PREMIUM_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -33,6 +34,16 @@ test.describe("/cosmetics cache (#1179)", () => {
   test("serves the authenticated page and RSC payloads private and no-store, assets immutable", async ({
     page,
   }) => {
+    for (const path of [
+      "/cosmetics/playmats/playmat-archive-gold.svg",
+      "/cosmetics/cardbacks/cardback-archive-gold.svg",
+    ]) {
+      const response = await page.context().request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["cache-control"], path).toBe("public, max-age=31536000, immutable");
+    }
+    if (!COSMETICS_ENABLED) return;
+
     await signIn(page, "player@riftbound.gg");
 
     for (const [path, headers] of [
@@ -50,20 +61,12 @@ test.describe("/cosmetics cache (#1179)", () => {
       expect(cacheControl, path).toMatch(/no-store/i);
       expect(cacheControl, path).not.toMatch(/public|immutable|max-age=31536000/i);
     }
-
-    for (const path of [
-      "/cosmetics/playmats/playmat-archive-gold.svg",
-      "/cosmetics/cardbacks/cardback-archive-gold.svg",
-    ]) {
-      const response = await page.context().request.get(path);
-      expect(response.status(), path).toBe(200);
-      expect(response.headers()["cache-control"], path).toBe("public, max-age=31536000, immutable");
-    }
   });
 
   test("after logout or an account switch /cosmetics never shows the previous account", async ({
     page,
   }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
     const sql = await db();
     test.skip(sql === null, "needs DATABASE_URL for the premium profile");
     await seedPremiumProfile(sql!);

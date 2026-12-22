@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { NON_BETA_AUTH_STATE_PATH } from "./support/auth-state";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const MOBILE_VIEWPORTS = [
   { width: 390, height: 844 },
@@ -27,7 +28,7 @@ async function expectTarget(locator: ReturnType<Page["getByTestId"]>, label: str
 test.describe("non-beta mobile account path (#1234)", () => {
   test.use({ storageState: NON_BETA_AUTH_STATE_PATH });
 
-  test("topbar Account reaches /account, cosmetics and sign out at 390x844, 360x740 and 844x390", async ({
+  test("topbar Account reaches /account and sign out at 390x844, 360x740 and 844x390", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "mobile account flow");
@@ -54,21 +55,30 @@ test.describe("non-beta mobile account path (#1234)", () => {
       const screen = page.getByTestId("account-screen");
       await expect(screen).toBeVisible();
       await expect(screen).toContainText("new@riftbound.gg");
-      const cosmetics = page.getByTestId("account-cosmetics");
-      await expect(cosmetics).toHaveAttribute("href", "/cosmetics");
-      await expectTarget(cosmetics, `Cosmetics link ${viewport.width}x${viewport.height}`);
       await expectTarget(
         page.getByTestId("account-sign-out"),
         `Sign out button ${viewport.width}x${viewport.height}`,
       );
-      expect(await overflowOf(page), `/account ${viewport.width} overflow`).toBeLessThanOrEqual(0);
-
-      await cosmetics.click();
-      await expect(page).toHaveURL(/\/cosmetics$/);
-      await expect(page.getByTestId("shell-account-mobile")).toBeVisible();
-      expect(await overflowOf(page), `/cosmetics ${viewport.width} overflow`).toBeLessThanOrEqual(
-        0,
-      );
+      if (COSMETICS_ENABLED) {
+        const cosmetics = page.getByTestId("account-cosmetics");
+        await expect(cosmetics).toHaveAttribute("href", "/cosmetics");
+        await expectTarget(cosmetics, `Cosmetics link ${viewport.width}x${viewport.height}`);
+        expect(await overflowOf(page), `/account ${viewport.width} overflow`).toBeLessThanOrEqual(
+          0,
+        );
+        await cosmetics.click();
+        await expect(page).toHaveURL(/\/cosmetics$/);
+        await expect(page.getByTestId("shell-account-mobile")).toBeVisible();
+        expect(await overflowOf(page), `/cosmetics ${viewport.width} overflow`).toBeLessThanOrEqual(
+          0,
+        );
+      } else {
+        await expect(page.getByTestId("account-cosmetics")).toHaveCount(0);
+        await expect(screen).not.toContainText(/cosmetic/i);
+        expect(await overflowOf(page), `/account ${viewport.width} overflow`).toBeLessThanOrEqual(
+          0,
+        );
+      }
     }
 
     await page.setViewportSize({ width: 390, height: 844 });

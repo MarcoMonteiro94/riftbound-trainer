@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -87,6 +88,7 @@ test("offline /cosmetics picker links open in place without a reload (#1182)", a
   page,
   context,
 }, testInfo) => {
+  test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

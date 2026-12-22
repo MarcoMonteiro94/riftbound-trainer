@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { E2E_PLAYER_ID } from "./support/auth-state";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import {
   STARTER_DECKS,
   cardArtChoices,
@@ -140,6 +141,8 @@ function artAltDeckList(): DeckList {
 
 test.describe("cosmetics account gate and free", () => {
   test("guest is redirected from /cosmetics to login preserving next", async ({ page }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
+
     await page.context().clearCookies();
     await page.goto("/cosmetics");
     await expect(page).toHaveURL(/\/login\?next=%2Fcosmetics$/);
@@ -148,6 +151,8 @@ test.describe("cosmetics account gate and free", () => {
   });
 
   test("free account explains Premium and Get Premium stays honest", async ({ page }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
+
     await page.context().clearCookies();
     await page.goto("/login");
     await page.getByTestId("login-email").fill("player@riftbound.gg");
@@ -170,6 +175,8 @@ test.describe.serial("cosmetics premium and alt art", () => {
   test("premium picker saves, persists on reload and resets with the confirm dialog", async ({
     page,
   }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
+
     const sql = await db();
     test.skip(sql === null, "needs DATABASE_URL for premium profiles and saved cosmetics");
     await seedPremiumProfile(sql!, "playmat-archive-gold", "cardback-archive-gold");
@@ -238,6 +245,8 @@ test.describe.serial("cosmetics premium and alt art", () => {
   test("deck editor picks official alt art, saves it with the deck and resets it", async ({
     page,
   }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
+
     const sql = await db();
     test.skip(sql === null, "needs DATABASE_URL for the saved deck");
     const list = artAltDeckList();

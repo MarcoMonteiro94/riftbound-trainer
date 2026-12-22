@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { AUTH_STATE_PATH } from "./support/auth-state";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 // Este arquivo testa o allowlist público e os guards de visitante (#1042).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -42,7 +43,7 @@ test("protected pages redirect guests to /login?next=<path+query> and keep the q
     "/decks/import",
     "/cards",
     "/cards/incinerate",
-    "/cosmetics",
+    ...(COSMETICS_ENABLED ? ["/cosmetics"] : []),
     "/tutorial",
     "/offline",
     "/account",

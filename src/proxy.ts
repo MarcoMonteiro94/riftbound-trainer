@@ -9,6 +9,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBetaAccount, BETA_REQUIRED_ERROR, BETA_REQUIRED_MESSAGE } from "@/lib/beta-access";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { applyCookiePersistence, isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
@@ -34,6 +35,13 @@ function cookieSecure(): boolean {
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // #1280: com a área de cosméticos desligada, a rota leva para a home
+  // (página existente) antes de qualquer gate de sessão — sem loop de login.
+  if (!COSMETICS_ENABLED && (pathname === "/cosmetics" || pathname === "/cosmetics/")) {
+    const response = NextResponse.redirect(new URL("/", request.url));
+    response.headers.set("cache-control", "no-store");
+    return response;
+  }
   const hasSessionCookie = request.cookies
     .getAll()
     .some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"));

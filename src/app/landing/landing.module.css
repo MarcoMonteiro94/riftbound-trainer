@@ -680,6 +680,12 @@
   gap: var(--space-4);
 }
 
+/* #1280: com a área de cosméticos escondida sobram 5 cards; distribui sem
+   célula vazia nem card órfão em nenhum viewport. */
+.featureGrid[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .feature {
   display: flex;
   flex-direction: column;
@@ -1165,6 +1171,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .featureGrid[data-count="5"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .featureGrid[data-count="5"] > :last-child {
+    grid-column: 1 / -1;
+  }
+
   .footerInner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1221,8 +1235,13 @@
 }
 
 @media (max-width: 560px) {
-  .featureGrid {
+  .featureGrid,
+  .featureGrid[data-count="5"] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .featureGrid[data-count="5"] > :last-child {
+    grid-column: auto;
   }
 
   .onlinePoints {

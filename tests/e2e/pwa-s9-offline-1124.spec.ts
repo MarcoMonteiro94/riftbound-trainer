@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -6,7 +7,12 @@ const PIXEL = Buffer.from(
 );
 
 const SHELL_CACHE = "riftbound-shell-v3";
-const ROUTES = ["/you", "/stats", "/leaderboard", "/cosmetics"] as const;
+const ROUTES = [
+  "/you",
+  "/stats",
+  "/leaderboard",
+  ...(COSMETICS_ENABLED ? ["/cosmetics"] : []),
+] as const;
 const PLAYER_EMAIL = "player@riftbound.gg";
 
 test.beforeEach(async ({ page }) => {
@@ -85,7 +91,7 @@ async function expectRouteShell(page: Page, route: (typeof ROUTES)[number], mobi
   } else if (route === "/leaderboard") {
     await expect(page.getByTestId("leaderboard-page")).toBeVisible();
     await expect(page.getByTestId("leaderboard-error")).toBeVisible({ timeout: 15_000 });
-  } else {
+  } else if (COSMETICS_ENABLED) {
     await expect(page.getByTestId("cosmetics-screen")).toBeVisible();
   }
 }
@@ -115,7 +121,11 @@ test("offline shell keeps sidebar and mobile tabs on S9 routes and /cosmetics", 
     await expect(
       page.getByTestId("mobile-tab-bar").getByRole("link", { name: "You", exact: true }),
     ).toHaveAttribute("aria-current", "page");
-    for (const route of ["/stats", "/leaderboard", "/cosmetics"] as const) {
+    for (const route of [
+      "/stats",
+      "/leaderboard",
+      ...(COSMETICS_ENABLED ? (["/cosmetics"] as const) : []),
+    ] as const) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       await expectRouteShell(page, route, true);
     }
@@ -129,8 +139,12 @@ test("offline shell keeps sidebar and mobile tabs on S9 routes and /cosmetics", 
       await sidebar.getByRole("link", { name: linkName, exact: true }).click();
       await expectRouteShell(page, route, false);
     }
-    await sidebar.getByTestId("shell-cosmetics").click();
-    await expectRouteShell(page, "/cosmetics", false);
+    if (COSMETICS_ENABLED) {
+      await sidebar.getByTestId("shell-cosmetics").click();
+      await expectRouteShell(page, "/cosmetics", false);
+    } else {
+      await expect(sidebar.getByTestId("shell-cosmetics")).toHaveCount(0);
+    }
   }
 });
 

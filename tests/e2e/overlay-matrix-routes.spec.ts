@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 import {
   OVERLAY_THEMES,
   OVERLAY_VIEWPORTS,
@@ -33,7 +34,9 @@ const ROUTES: readonly RouteCase[] = [
   { path: "/decks", ready: "main", h1: /Decks/ },
   { path: "/decks/new", ready: '[data-testid="deck-editor"]', h1: /New deck/ },
   { path: "/decks/import", ready: '[data-testid="import-preview"]', h1: /Import list/ },
-  { path: "/cosmetics", ready: '[data-testid="cosmetics-screen"]', h1: /Cosmetics/ },
+  ...(COSMETICS_ENABLED
+    ? [{ path: "/cosmetics", ready: '[data-testid="cosmetics-screen"]', h1: /Cosmetics/ }]
+    : []),
   { path: "/online", ready: '[data-testid="online-hub"]', h1: /Play online/ },
   {
     path: "/practice?seed=1&vs=bot&setup=auto&first=p1",

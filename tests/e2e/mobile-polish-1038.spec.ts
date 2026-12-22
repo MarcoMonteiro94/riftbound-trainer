@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS, type DeckList } from "../../src/lib/sim/cards";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const annie = STARTER_DECKS[0]!;
 const VIEWPORTS: Record<
@@ -133,6 +134,7 @@ async function expectCompactPlay(page: Page, wrap: Locator, row: Locator, play: 
 
 test.describe("cosmetics notice actions on mobile and desktop (#1038)", () => {
   test("guest /cosmetics redirects to login instead of showing the notice", async ({ page }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
     await page.context().clearCookies();
     await page.goto("/cosmetics");
     await expect(page).toHaveURL(/\/login\?next=%2Fcosmetics$/);
@@ -143,6 +145,7 @@ test.describe("cosmetics notice actions on mobile and desktop (#1038)", () => {
   test("free Get Premium + Back to profile match the full-width Try again row", async ({
     page,
   }) => {
+    test.skip(!COSMETICS_ENABLED, "cosmetics hidden by #1280");
     for (const viewport of viewportsForProject()) {
       await page.setViewportSize(viewport);
       await page.goto("/cosmetics");

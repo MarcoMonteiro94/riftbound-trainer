@@ -1,3 +1,5 @@
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
+
 export type NavIcon =
   "home" | "play" | "cards" | "decks" | "you" | "stats" | "leaderboard" | "feedback";
 
@@ -83,6 +85,6 @@ export function sectionLabel(pathname: string): string {
     if (isActivePath(pathname, item.href)) return item.label;
   }
   if (isActivePath(pathname, "/online")) return "Online";
-  if (isActivePath(pathname, "/cosmetics")) return "Cosmetics";
+  if (COSMETICS_ENABLED && isActivePath(pathname, "/cosmetics")) return "Cosmetics";
   return "Workspace";
 }

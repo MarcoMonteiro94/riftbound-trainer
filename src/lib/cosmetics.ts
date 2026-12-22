@@ -8,6 +8,9 @@
 
 import { z } from "zod";
 
+/** #1280: área de cosméticos escondida até voltarmos a trabalhar nela; religar é mudar só esta flag. */
+export const COSMETICS_ENABLED = false;
+
 export interface CosmeticOption<T extends string> {
   readonly id: T;
   readonly name: string;
