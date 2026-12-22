@@ -212,6 +212,35 @@ inválido => 400). Temporada inválida => 400. Tudo sai de uma única query
 registrado no PR da #1299. A projeção é explícita: nunca saem UUID, e-mail nem
 nome de deck.
 
+### Tela `/leaderboard` (#1300)
+
+Pódio dos três primeiros com a arte da Legend, o seu cartão (posição, pontos,
+quanto falta para o próximo rank e quem é o próximo a passar) e a lista do 4º ao
+100º com detalhes ao toque. Regras que a tela aplica sobre o payload:
+
+- % de vitórias só a partir de 10 partidas (antes disso, "–");
+- com filtro de Legend as posições são dentro dela; na busca o pódio some e a
+  posição é a real;
+- temporada e Legend ficam na URL (`?season=`, `?legend=`); a busca não;
+- você fora dos 100 primeiros aparece no fim da lista;
+- temporada passada sem nenhum jogador, ou link com temporada inválida, mostra
+  "That season doesn’t exist".
+
+A tela pede `limit=500`. Com mais de 500 jogadores na temporada, a busca e o
+filtro cobrem só os 500 primeiros e o rodapé diz isso.
+
+Onde a tela difere do protótipo aprovado (opção B):
+
+- a medalha do pódio usa a posição real (empate repete o número);
+- temporada passada sem partida sua mostra "You didn’t play Ranked that season";
+- a sessão expirada mantém o redirecionamento automático (#1169);
+- Legends com o mesmo nome curto ganham o epíteto, e há singular ("1 player");
+- `?limit=` da página é ignorado e o link "Your profile" saiu;
+- esqueleto e cabeçalho foram ajustados para a tela não pular (quem ainda não
+  jogou tem um cartão mais baixo, e a lista sobe quando os dados chegam);
+- o título desse cartão quebra equilibrado, e o hover na sua linha clareia o
+  texto apagado para manter o contraste AA.
+
 ## Testes
 
 - `tests/unit/online/ranked.test.ts`: Elo (esperado, K, piso, arredondamento,

@@ -2,10 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const url = { search: "" };
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
+  useSearchParams: () => new URLSearchParams(url.search),
 }));
 
 const requirePageUser = vi.fn();
@@ -43,16 +45,6 @@ vi.mock("@/app/stats/stats-screen", () => ({
   ),
 }));
 
-vi.mock("@/app/leaderboard/leaderboard-screen", () => ({
-  LeaderboardScreen: ({ filters }: { filters: { season: string; limit: number } }) => (
-    <div
-      data-testid="leaderboard-screen-probe"
-      data-season={filters.season}
-      data-limit={String(filters.limit)}
-    />
-  ),
-}));
-
 const { firstSearchParam } = await import("@/lib/search-params");
 const { default: YouPage } = await import("@/app/you/page");
 const { default: StatsPage } = await import("@/app/stats/page");
@@ -74,8 +66,11 @@ const renderYou = async (params: SearchParams = {}) =>
 const renderStats = async (params: SearchParams = {}) =>
   renderToStaticMarkup(await StatsPage({ searchParams: Promise.resolve(params) }));
 
-const renderLeaderboard = async (params: SearchParams = {}) =>
-  renderToStaticMarkup(await LeaderboardPage({ searchParams: Promise.resolve(params) }));
+// /leaderboard lê a temporada da URL no cliente (#1300).
+const renderLeaderboard = async (search: string) => {
+  url.search = search;
+  return renderToStaticMarkup(await LeaderboardPage());
+};
 
 beforeEach(() => {
   requirePageUser.mockReset();
@@ -142,26 +137,16 @@ describe("page searchParams normalization (#1168)", () => {
     expect(html).not.toContain('data-testid="stats-screen-probe"');
   });
 
-  it("/leaderboard uses the first repeated season and limit", async () => {
-    const html = await renderLeaderboard({
-      season: ["2025-11", "2026-12"],
-      limit: ["10", "50"],
-    });
-    expect(html).toContain('data-testid="leaderboard-screen-probe"');
-    expect(html).toContain('data-season="2025-11"');
-    expect(html).toContain('data-limit="10"');
+  it("/leaderboard uses the first repeated season", async () => {
+    const html = await renderLeaderboard("?season=2025-11&season=2026-13");
+    expect(html).toContain("Ranked, November 2025");
+    expect(html).toContain('data-testid="leaderboard-loading"');
     expect(html).not.toContain('data-testid="invalid-season"');
   });
 
-  it("/leaderboard rejects an invalid first repeated season or limit", async () => {
-    const badSeason = await renderLeaderboard({ season: ["2026-13", "2025-11"] });
-    expect(badSeason).toContain('data-testid="invalid-season"');
-    expect(badSeason).toContain("YYYY-MM");
-    expect(badSeason).not.toContain('data-testid="leaderboard-screen-probe"');
-
-    const badLimit = await renderLeaderboard({ limit: ["0", "50"] });
-    expect(badLimit).toContain('data-testid="invalid-season"');
-    expect(badLimit).toContain("Limit must be a whole number from 1 to 500.");
-    expect(badLimit).not.toContain('data-testid="leaderboard-screen-probe"');
+  it("/leaderboard rejects an invalid first repeated season instead of using a later one", async () => {
+    const html = await renderLeaderboard("?season=2026-13&season=2025-11");
+    expect(html).toContain('data-testid="invalid-season"');
+    expect(html).not.toContain('data-testid="leaderboard-loading"');
   });
 });

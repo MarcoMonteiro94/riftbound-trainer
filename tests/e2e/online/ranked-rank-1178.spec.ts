@@ -168,7 +168,7 @@ async function openLeaderboard(page: Page): Promise<void> {
   await apiResponse;
   await expect(page.getByTestId("leaderboard")).toBeVisible();
   await expect(page.getByTestId("leaderboard-loading")).toHaveCount(0);
-  await expect(page.getByTestId("your-rank")).toBeVisible();
+  await expect(page.getByTestId("leaderboard-me")).toBeVisible();
 }
 
 test("ranked win changes both players' points, promotes to Gold and the leaderboard shows Gold", async ({
@@ -252,42 +252,34 @@ test("ranked win changes both players' points, promotes to Gold and the leaderbo
       }
     }
 
-    // O leaderboard real mostra o rank novo (emblema + nome) na linha "Your rank".
+    // O leaderboard real mostra o rank novo (emblema + nome) no seu cartão e na sua linha.
     const boardA = await contextA.newPage();
     await boardA.setViewportSize({ width: 1440, height: 900 });
     await setOverlayTheme(boardA, "dark");
     await openLeaderboard(boardA);
-    const yourRank = boardA.getByTestId("your-rank");
-    await expect(boardA.getByTestId("your-rank-line")).toContainText("Your rank: #");
-    await expect(boardA.getByTestId("your-rank-tier")).toHaveAttribute("data-tier", "gold");
-    await expect(boardA.getByTestId("your-rank-name")).toHaveText("Gold");
-    await expect(yourRank).toContainText(String(shownA.after));
-    await expect(yourRank.locator('svg[data-tier="gold"]')).toHaveCount(1);
-    await expect(boardA.getByTestId("your-rank-progress")).toContainText("to Platinum");
-    const meRow = boardA.locator('[data-testid="leaderboard-row"][data-me="true"]');
-    const meCard = boardA.locator('[data-testid="leaderboard-card"][data-me="true"]');
-    const me = (await meRow.count()) > 0 ? meRow : meCard;
+    const yourCard = boardA.getByTestId("leaderboard-me");
+    const rating = shownA.after.toLocaleString("en-US");
+    await expect(yourCard).toContainText("Your position");
+    await expect(yourCard).toContainText("Gold");
+    await expect(yourCard).toContainText(rating);
+    await expect(yourCard.locator('svg[data-tier="gold"]')).toHaveCount(1);
+    await expect(yourCard).toContainText("to Platinum");
+    // Pódio ou lista: a sua linha leva o emblema Gold e os pontos novos.
+    const me = boardA.locator('[data-testid="leaderboard"] [data-me="true"]');
     await expect(me).toHaveCount(1);
-    await expect(me).toContainText("Gold");
-    await expect(me).toContainText(String(shownA.after));
-    await expect(me.locator('[data-testid="leaderboard-rank"]')).toHaveAttribute(
-      "data-tier",
-      "gold",
-    );
+    await expect(me).toContainText(rating);
+    await expect(me.locator('svg[data-tier="gold"]')).toHaveCount(1);
     await expect(boardA.getByTestId("leaderboard")).not.toContainText("Provisional");
     await attachShot(testInfo, "leaderboard-rank-new-1440-dark", boardA);
 
-    // A mesma leitura no celular (lista de cards), em light.
+    // A mesma leitura no celular, em light.
     await boardA.setViewportSize({ width: 390, height: 844 });
     await setOverlayTheme(boardA, "light");
     await openLeaderboard(boardA);
-    await expect(boardA.getByTestId("your-rank-tier")).toHaveAttribute("data-tier", "gold");
-    await expect(boardA.getByTestId("your-rank-name")).toHaveText("Gold");
+    await expect(boardA.getByTestId("leaderboard-me")).toContainText("Gold");
     await expect(
-      boardA.locator(
-        '[data-testid="leaderboard-card"][data-me="true"] [data-testid="leaderboard-rank"]',
-      ),
-    ).toHaveAttribute("data-tier", "gold");
+      boardA.locator('[data-testid="leaderboard"] [data-me="true"] svg[data-tier="gold"]'),
+    ).toHaveCount(1);
     await attachShot(testInfo, "leaderboard-rank-new-390-light", boardA);
   } finally {
     await contextA.close();
