@@ -37,10 +37,21 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   }
   const seat = table.dataset.seat ?? "p1";
 
+  // SVG dentro de um controle (ícone de botão) recebe o nome do controle mais próximo;
+  // o contrário expunha `svg[?]` no lugar do botão que realmente cobria o alvo (#1308/#1292).
+  const controlOf = (el: Element): Element => {
+    if (el.namespaceURI !== "http://www.w3.org/2000/svg") return el;
+    return (
+      el.closest(
+        "button, a[href], summary, [role='button'], [role='checkbox'], [role='menuitem']",
+      ) ?? el
+    );
+  };
   const nameOf = (el: Element): string => {
-    const label = el.getAttribute("aria-label")?.trim();
-    const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-    return `${el.tagName.toLowerCase()}[${label || text || "?"}]`;
+    const target = controlOf(el);
+    const label = target.getAttribute("aria-label")?.trim();
+    const text = (target.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+    return `${target.tagName.toLowerCase()}[${label || text || "?"}]`;
   };
   const shown = (el: Element): boolean =>
     (el as HTMLElement).checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
@@ -87,7 +98,9 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   const targetMode = [...document.querySelectorAll<HTMLElement>("button")].some(
     (b) =>
       shown(b) &&
-      /^(Play here|Move here)(?::|\s|$)/.test((b.getAttribute("aria-label") ?? "").trim()),
+      /^(Play here|Move here|Hide here)(?::|\s|$)/.test(
+        (b.getAttribute("aria-label") ?? "").trim(),
+      ),
   );
   const interactive = document.querySelectorAll(
     'button, a[href], input, select, textarea, [role="button"], [role="checkbox"], [role="menuitem"]',
@@ -149,7 +162,7 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       coverer === null ? "" : (coverer.closest("button")?.getAttribute("aria-label") ?? "").trim();
     const targetOverlay =
       coverer !== null &&
-      (/^(Play here|Move here|Choose )/.test(covererLabel) ||
+      (/^(Play here|Move here|Hide here|Choose )/.test(covererLabel) ||
         (coverer.closest('[data-testid="play-action"]') !== null && targetMode));
     // Título "Turn N · Você" fixo do log cobre entradas roladas por baixo dele; checkbox cru fica
     // sob o próprio rótulo (ele é quem recebe o clique).
@@ -187,6 +200,20 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       )
     )
       continue;
+    // #1291: no celular deitado uma unidade com 2+ Equipment mantém só uma faixa do
+    // "View <unidade>" à mostra e o resto cai nas etiquetas da própria unidade
+    // ([data-attachments] dela), que continuam com a própria prévia. Exige ao menos um ponto
+    // no View e todos os demais dentro dessas etiquetas; 0 pontos ou outro rótulo (Move,
+    // Choose, Equip, Abilities) continua violação.
+    if (/^View /.test(label) && hits > 0 && !missingHit) {
+      const unitId = el.querySelector("[data-card-id]")?.getAttribute("data-card-id");
+      const slot = el.closest("li, [data-equipped]") ?? el.parentElement;
+      const attachments =
+        unitId && slot ? slot.querySelector(`[data-attachments="${CSS.escape(unitId)}"]`) : null;
+      if (attachments !== null && outsideHits.every((hit) => attachments.contains(hit))) {
+        continue;
+      }
+    }
     // #541: a prévia da battlefield fica atrás das unidades (dos dois lados) e do Facedown,
     // que são clicáveis; o botão de prévia continua válido na faixa que sobra.
     if (

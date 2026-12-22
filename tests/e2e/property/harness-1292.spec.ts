@@ -16,6 +16,30 @@ test.describe("property harness timeouts (#1292)", () => {
     expect(Date.now() - started).toBeLessThan(6_000);
   });
 
+  test("click uses a reachable point when the centre is covered", async ({ page }) => {
+    await page.setContent(`
+      <button id="target" style="position:absolute;left:100px;top:100px;width:200px;height:100px;z-index:1"
+        onclick="this.dataset.clicked = 'yes'">Target</button>
+      <button style="position:absolute;left:130px;top:100px;width:170px;height:100px;z-index:2">Cover</button>
+    `);
+    const started = Date.now();
+    const result = await click(page, "Target");
+    expect(result).toBeNull();
+    expect(Date.now() - started).toBeLessThan(3_000);
+    await expect(page.locator("#target")).toHaveAttribute("data-clicked", "yes");
+  });
+
+  test("click stays click-blocked when no grid point reaches the button", async ({ page }) => {
+    await page.setContent(`
+      <button style="position:absolute;left:100px;top:100px;width:200px;height:100px;z-index:1">Target</button>
+      <button style="position:absolute;left:100px;top:100px;width:200px;height:100px;z-index:2">Cover</button>
+    `);
+    const started = Date.now();
+    const result = await click(page, "Target");
+    expect(result).not.toBeNull();
+    expect(Date.now() - started).toBeLessThan(6_000);
+  });
+
   test("locator waits fall back to the context default timeout", async ({ browser }) => {
     const context = await newPlayContext(browser, VIEWPORTS[0]!);
     try {

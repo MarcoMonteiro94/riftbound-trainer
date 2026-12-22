@@ -3,7 +3,7 @@
  * injetado), confere as invariantes da mesa a cada passo e devolve a primeira violação junto
  * com as ações jogadas. `replay` repete uma sequência de ações (para encolher e para reproduzir).
  */
-import type { Browser, BrowserContext, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 import type { Buffer } from "node:buffer";
 import { authStatePath } from "./auth-state";
 import { startMatch } from "./driver";
@@ -165,13 +165,57 @@ async function waitForActions(
   }
 }
 
+/**
+ * Primeiro ponto de uma grade 7x7 (como a invariante) que realmente recebe o clique no
+ * elemento. O centro pode estar coberto por outra carta/etiqueta e ainda sobrar uma faixa
+ * clicável (#844x390 Recruit em leque); devolve null quando nenhum ponto alcança o alvo.
+ */
+async function reachablePoint(button: Locator): Promise<{ x: number; y: number } | null> {
+  return button
+    .evaluate(
+      (el) => {
+        const N = 7;
+        const r = el.getBoundingClientRect();
+        const left = Math.max(r.left, 0);
+        const top = Math.max(r.top, 0);
+        const right = Math.min(r.right, window.innerWidth);
+        const bottom = Math.min(r.bottom, window.innerHeight);
+        if (right - left < 2 || bottom - top < 2) return null;
+        const points: { x: number; y: number; d: number }[] = [];
+        for (let i = 0; i < N; i++) {
+          for (let j = 0; j < N; j++) {
+            const x = left + ((i + 0.5) / N) * (right - left);
+            const y = top + ((j + 0.5) / N) * (bottom - top);
+            const hit = document.elementFromPoint(x, y);
+            if (hit === null) continue;
+            if (!(el.contains(hit) || hit.closest("label")?.contains(el))) continue;
+            const dx = x - (r.left + r.width / 2);
+            const dy = y - (r.top + r.height / 2);
+            points.push({ x, y, d: dx * dx + dy * dy });
+          }
+        }
+        if (points.length === 0) return null;
+        points.sort((a, b) => a.d - b.d);
+        const best = points[0]!;
+        const borderLeft = "clientLeft" in el ? el.clientLeft : 0;
+        const borderTop = "clientTop" in el ? el.clientTop : 0;
+        return { x: best.x - r.left - borderLeft, y: best.y - r.top - borderTop };
+      },
+      undefined,
+      { timeout: 500 },
+    )
+    .catch(() => null);
+}
+
 export async function click(page: Page, name: string): Promise<string | null> {
   const button = page.getByRole("button", { name, exact: true }).first();
   // A prévia grande é só um visualizador (fecha com Esc): não deixa ela bloquear a próxima ação.
   const preview = page.locator('[aria-label*="large preview" i]').first();
   if (await preview.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   try {
-    await button.click({ timeout: 2_500 });
+    const point = await reachablePoint(button);
+    if (point === null) await button.click({ timeout: 2_500 });
+    else await button.click({ timeout: 2_500, position: point });
     return null;
   } catch (error) {
     let failure = error;

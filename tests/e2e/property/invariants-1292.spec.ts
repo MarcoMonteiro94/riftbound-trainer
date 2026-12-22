@@ -161,6 +161,147 @@ test.describe("property invariants classification (#1292)", () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test("a hide-target destination may cover a battlefield Preview button", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:300px;top:400px" aria-label="Preview Aspirant's Climb">Preview</button>
+          <button style="left:280px;top:330px;width:160px;height:120px;z-index:5"
+            aria-label="Hide here: Aspirant's Climb">Hide here</button>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a generic button covering a battlefield Preview is still a violation", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:300px;top:400px" aria-label="Preview Aspirant's Climb">Preview</button>
+          <button style="left:280px;top:330px;width:160px;height:120px;z-index:5"
+            aria-label="Other action">Other</button>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toContain("button[Preview Aspirant's Climb]");
+  });
+
+  test("an svg icon inside a play-action button reports that button as the coverer (#1308)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <input style="position:absolute;left:88px;top:808px;width:16px;height:16px">
+          <div data-testid="play-action" style="position:absolute;left:26px;top:788px;width:164px;height:44px">
+            <button style="left:0;top:0;width:164px;height:44px" aria-label="Choose runes">
+              <svg style="position:absolute;left:62px;top:20px;width:40px;height:20px">
+                <rect width="40" height="20" fill="#222"></rect>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toContain(
+      "input[?] is covered by button[Choose runes] (0/49 points reach it, at 88,808)",
+    );
+    expect(matchKnown(found[0]!, KNOWN)?.issue).toBe(1308);
+  });
+
+  test("a bare svg is not masked as the #1308 play-action button", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <input style="position:absolute;left:88px;top:808px;width:16px;height:16px">
+          <svg style="position:absolute;left:80px;top:800px;width:40px;height:32px;z-index:5">
+            <rect width="40" height="32" fill="#222"></rect>
+          </svg>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toMatch(/^input\[\?\] is covered by (?:svg|rect)\[\?\]/);
+    expect(matchKnown(found[0]!, KNOWN)).toBeUndefined();
+  });
+
+  test("a View button of a unit with own Equipment labels and a strip showing is accepted", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <ul style="position:absolute;left:100px;top:100px;width:100px;height:70px;margin:0;padding:0;list-style:none">
+            <li data-equipped="true" style="position:absolute;inset:0">
+              <button style="position:absolute;left:0;top:0;width:100px;height:70px;padding:0;border:0"
+                aria-label="View Daring Poro, unit, cost 2, 4 Might, exhausted, Assault 1, Deathknell, with Sacred Shears, Soul Sword attached">
+                <div data-card-id="unit-1" style="width:100px;height:70px"></div>
+              </button>
+              <span data-attachments="unit-1" style="position:absolute;left:0;top:10px;width:100px;height:60px;z-index:2">
+                <span>Sacred Shears</span>
+                <span>Soul Sword</span>
+              </span>
+            </li>
+          </ul>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  async function coveredViewViolations(
+    page: import("@playwright/test").Page,
+    label: string,
+    attachmentsTop: number,
+    attachmentsFor = "unit-1",
+  ) {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <ul style="position:absolute;left:100px;top:100px;width:100px;height:70px;margin:0;padding:0;list-style:none">
+            <li data-equipped="true" style="position:absolute;inset:0">
+              <button style="position:absolute;left:0;top:0;width:100px;height:70px;padding:0;border:0"
+                aria-label="${label}">
+                <div data-card-id="unit-1" style="width:100px;height:70px"></div>
+              </button>
+              <span data-attachments="${attachmentsFor}" style="position:absolute;left:0;top:${attachmentsTop}px;width:100px;height:${70 - attachmentsTop}px;z-index:2">
+                <span>Sacred Shears</span>
+                <span>Soul Sword</span>
+              </span>
+            </li>
+          </ul>
+        </div>
+      `),
+    );
+    return violations(page);
+  }
+
+  test("a fully covered View button, or a non-View control, stays a violation", async ({
+    page,
+  }) => {
+    const view =
+      "View Daring Poro, unit, cost 2, 4 Might, exhausted, Assault 1, Deathknell, with Sacred Shears, Soul Sword attached";
+    for (const [label, top, owner] of [
+      [view, 0, "unit-1"],
+      ["Move Daring Poro, unit, cost 2, 4 Might, exhausted", 10, "unit-1"],
+      ["Choose Daring Poro, unit, cost 2, 4 Might, exhausted", 10, "unit-1"],
+      ["Equip Daring Poro, unit, cost 2, 4 Might, exhausted", 10, "unit-1"],
+      ["Abilities of Daring Poro, unit, cost 2, 4 Might, exhausted", 10, "unit-1"],
+      [view, 10, "another-unit"],
+    ] as const) {
+      const found = await coveredViewViolations(page, label, top, owner);
+      expect(found, label).toHaveLength(1);
+      expect(found[0]!.kind).toBe("covered");
+      expect(found[0]!.detail).toContain("is covered by");
+    }
+  });
+
   test("a View button covered by the units list itself is still a violation", async ({ page }) => {
     await page.setContent(
       html(`

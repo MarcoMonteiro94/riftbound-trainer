@@ -33,25 +33,40 @@ describe("known violations classification (#1292)", () => {
     ).toBeUndefined();
   });
 
-  it("classifies the Play bar covering the auto-resolve toggle as #1308", () => {
-    expect(
-      matchKnown(
-        {
-          kind: "covered",
-          detail: "input[?] is covered by button[Confirm play] (0/49 points reach it, at 88,808)",
-        },
-        KNOWN,
-      )?.issue,
-    ).toBe(1308);
-    expect(
-      matchKnown(
-        {
-          kind: "covered",
-          detail: "input[?] is covered by div[Scrim] (0/49 points reach it, at 88,808)",
-        },
-        KNOWN,
-      ),
-    ).toBeUndefined();
+  it("classifies the Play bar buttons covering the auto-resolve toggle as #1308", () => {
+    for (const coverer of ["Confirm play", "Choose runes", "View card", "Equip", "Cancel"]) {
+      expect(
+        matchKnown(
+          {
+            kind: "covered",
+            detail: `input[?] is covered by button[${coverer}] (0/49 points reach it, at 88,808)`,
+          },
+          KNOWN,
+        )?.issue,
+      ).toBe(1308);
+    }
+    for (const detail of [
+      "input[?] is covered by div[Scrim] (0/49 points reach it, at 88,808)",
+      "input[?] is covered by svg[?] (0/49 points reach it, at 88,808)",
+      "input[?] is covered by button[Cancel] (0/49 points reach it, at 88,700)",
+    ]) {
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
+    }
+  });
+
+  it("classifies only Recycle buttons covered by battlefield units as #1336", () => {
+    for (const detail of [
+      "button[Recycle Chaos Rune, ready] is covered by ul[You's units at Void Gate] (0/49 points reach it, at 510,825)",
+      "button[Recycle Fury Rune, exhausted] is covered by ul[Bot's units at Navori Fighting Pit] (0/49 points reach it, at 510,825)",
+    ]) {
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)?.issue).toBe(1336);
+    }
+    for (const detail of [
+      "button[Recycle Chaos Rune, ready] is covered by span[Chaos Rune0 of 1] (0/49 points reach it, at 510,825)",
+      "button[Choose Chaos Rune, exhausted] is covered by ul[You's units at Void Gate] (0/49 points reach it, at 510,825)",
+    ]) {
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
+    }
   });
 
   it("classifies a Choose rune target under the Decision as #1309", () => {

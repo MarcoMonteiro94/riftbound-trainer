@@ -173,7 +173,8 @@ describe("click helper (#1292)", () => {
     } as unknown as Page;
     const result = await click(page, "Target");
     expect(result).toBe("locator.click: Timeout 2500ms exceeded.");
-    expect(evaluateArgs).toHaveLength(1);
+    expect(evaluateArgs).toHaveLength(2);
     expect(evaluateArgs[0]![2]).toEqual({ timeout: 500 });
+    expect(evaluateArgs[1]![2]).toEqual({ timeout: 500 });
   });
 });
