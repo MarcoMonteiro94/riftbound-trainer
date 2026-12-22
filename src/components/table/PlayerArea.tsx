@@ -175,7 +175,12 @@ export function PlayerArea({
             empty={player.base.length === 0}
             className={styles.baseBand}
           >
-            <CardList cards={player.base} fan stack="group" />
+            <CardList
+              cards={player.base}
+              fan
+              stack="group"
+              forceWide={player.banishmentCount > 0}
+            />
           </Zone>
           {spectator ? null : <PlayFromZones player={player} />}
         </div>

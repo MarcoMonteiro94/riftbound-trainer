@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardList } from "@/components/table/Card";
-import { baseFanNeedsWide } from "@/components/table/unit-stack";
+import { baseIsWide } from "@/components/table/unit-stack";
 import { buildTableView } from "@/lib/sim/client";
 import { createScenarioController, type ScenarioId } from "@/lib/sim/client/scenarios";
 import { projectState } from "@/lib/sim/engine";
@@ -66,14 +66,11 @@ describe("#1244 Base fan with a ready unit beside exhausted units", () => {
   }
 });
 
-describe("#1250 narrow Base fan measurement", () => {
-  it("switches to the wide row only when the short fan needs 1.5x the band width", () => {
-    expect(baseFanNeedsWide(313, 137)).toBe(true);
-    expect(baseFanNeedsWide(249, 137)).toBe(true);
-    expect(baseFanNeedsWide(313, 200)).toBe(true);
-    expect(baseFanNeedsWide(313, 227)).toBe(false);
-    expect(baseFanNeedsWide(188, 184)).toBe(false);
-    expect(baseFanNeedsWide(249, 227)).toBe(false);
-    expect(baseFanNeedsWide(0, 0)).toBe(false);
+describe("#1250 third pile widens the Base row", () => {
+  it("takes the wide row for 3 cards with Banishment, keeping 2 cards and 3 without short", () => {
+    expect(baseIsWide(3, 1)).toBe(true);
+    expect(baseIsWide(4, 0)).toBe(true);
+    expect(baseIsWide(3, 0)).toBe(false);
+    expect(baseIsWide(2, 1)).toBe(false);
   });
 });

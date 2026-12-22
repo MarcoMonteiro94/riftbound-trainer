@@ -66,21 +66,11 @@ export function unitStacks(keys: readonly (string | null)[], enabled = true): Un
 /**
  * #761/#977: a Base with this many cards no longer fits beside the runes and the corner: it
  * takes a full-width row of its own, where its cards shrink and wrap instead of overlapping,
- * so every copy stays visible and keeps a target of its own.
+ * so every copy stays visible and keeps a target of its own. #1250: 3 cards do the same when
+ * Banishment is non-empty (a third pile widens the corner and narrows the Base to ~137px).
  */
 export const BASE_WIDE_MIN_SLOTS = 4;
 
-export function baseIsWide(slots: number): boolean {
-  return slots >= BASE_WIDE_MIN_SLOTS;
-}
-
-/**
- * #1250: a Base with fewer than 4 cards still takes the wide row when its fan would
- * have to overlap much more than it fits (e.g. 3 cards + 3 piles narrow the Base
- * column to ~137px for ~313px of cards). A normal 3-card fan still overlaps a little
- * by design; only when the column is far too narrow (the cards need 1.5x its width)
- * the row switches to the wide layout so every Move/View button stays reachable.
- */
-export function baseFanNeedsWide(required: number, available: number): boolean {
-  return available > 0 && required > available * 1.5;
+export function baseIsWide(slots: number, thirdPile = 0): boolean {
+  return slots >= BASE_WIDE_MIN_SLOTS || (slots >= 3 && thirdPile > 0);
 }

@@ -1,14 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import {
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ContextType,
-  type MouseEvent,
-} from "react";
+import { useContext, useState, type ContextType, type MouseEvent } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
@@ -19,7 +12,7 @@ import { MoveContext, UnitCard } from "./move-interaction";
 import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
-import { baseFanNeedsWide, baseIsWide, unitStackKey, unitStacks } from "./unit-stack";
+import { baseIsWide, unitStackKey, unitStacks } from "./unit-stack";
 import { useSeatCosmetics } from "./cosmetics-context";
 import { cardbackAssetUrl } from "@/lib/cosmetics";
 import type { CSSProperties, ReactNode } from "react";
@@ -409,46 +402,6 @@ function isBoardButton(
 }
 
 /**
- * #1250: the Base fan stays short when its cards fit; when a narrow Base column
- * (3 cards + 3 piles) would force much more overlap than the band has room for,
- * the row switches to the wide layout on its own. SSR/jsdom without layout keep
- * the count-based rule only.
- */
-function useBaseFanWide(cards: readonly CardView[], enabled: boolean) {
-  const listRef = useRef<HTMLUListElement>(null);
-  const signature = cards
-    .map((card) => `${card.id}:${card.exhausted ? 1 : 0}:${card.type ?? ""}`)
-    .join("|");
-  const [wideSignature, setWideSignature] = useState<string | null>(null);
-  const measured = wideSignature === signature;
-
-  useLayoutEffect(() => {
-    if (!enabled || measured) return;
-    const list = listRef.current;
-    if (list === null) return;
-    const measure = () => {
-      const available = list.clientWidth;
-      if (available <= 0) return;
-      let required = 0;
-      for (const child of Array.from(list.children)) {
-        required += child.getBoundingClientRect().width;
-      }
-      if (baseFanNeedsWide(required, available)) setWideSignature(signature);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", measure);
-      return () => window.removeEventListener("resize", measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [enabled, measured, signature]);
-
-  return [listRef, measured] as const;
-}
-
-/**
  * A list of cards; `strip` scrolls horizontally inside its own band.
  * `playable` makes each card a play button (the viewer's hand and Champion Zone).
  */
@@ -460,6 +413,7 @@ export function CardList({
   label,
   playable = size === "hand",
   stack = false,
+  forceWide = false,
 }: {
   readonly cards: readonly CardView[];
   readonly size?: "board" | "hand";
@@ -475,6 +429,8 @@ export function CardList({
    * separate and wrap in the wide row so every one keeps its own art and target.
    */
   readonly stack?: boolean | "group";
+  /** #1250: the Base has a third pile (Banishment), so 3 cards take the wide row. */
+  readonly forceWide?: boolean;
 }) {
   const play = useContext(PlayContext);
   const move = useContext(MoveContext);
@@ -494,9 +450,7 @@ export function CardList({
   const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
   // #761/#977: the Base row of 4+ cards gets a row of its own, wrapping instead of piling.
   // #1250: fewer cards also take the wide row when the narrow band would overlap them too much.
-  const baseRow = fan && stack === "group";
-  const [baseListRef, measuredWide] = useBaseFanWide(cards, baseRow && !baseIsWide(cards.length));
-  const wide = baseRow && (baseIsWide(cards.length) || measuredWide);
+  const wide = fan && stack === "group" && baseIsWide(cards.length, forceWide ? 1 : 0);
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
@@ -514,7 +468,6 @@ export function CardList({
   const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
   return (
     <ul
-      ref={baseListRef}
       className={className}
       aria-label={label}
       style={style}
