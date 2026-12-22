@@ -30,6 +30,7 @@ import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import { possessive, useOpponentName } from "@/components/table/opponent-name";
 import { OnlineResultConcede } from "@/app/online/slots/result-concede";
 import { OnlineResultRematch } from "@/app/online/slots/result-rematch";
+import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import styles from "./match-lifecycle.module.css";
 
 /**
@@ -1055,69 +1056,60 @@ export function ConcedeControl({
   const dispatch = useDispatch();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const keepPlaying = useRef<HTMLButtonElement>(null);
   const concedeButton = useRef<HTMLButtonElement>(null);
-  const opened = useRef(false);
-  useEffect(() => {
-    // Abrir leva o foco para a saída segura; fechar devolve ao botão.
-    if (confirming) keepPlaying.current?.focus();
-    else if (opened.current) concedeButton.current?.focus();
-    opened.current = confirming;
-  }, [confirming]);
   if (view.status.kind === "finished") return null;
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        ref={concedeButton}
-        className={styles.quiet}
-        aria-label="Concede"
-        disabled={disabled}
-        onClick={() => setConfirming(true)}
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
-          <path
-            d="M6 21V4m0 1h11l-2 4 2 4H6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span data-label>Concede</span>
-      </button>
-    );
-  }
+  const trigger = (
+    <button
+      type="button"
+      ref={concedeButton}
+      className={styles.quiet}
+      aria-label="Concede"
+      aria-haspopup="dialog"
+      aria-expanded={confirming}
+      disabled={disabled}
+      onClick={() => {
+        setError(null);
+        setConfirming(true);
+      }}
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+        <path
+          d="M6 21V4m0 1h11l-2 4 2 4H6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span data-label>Concede</span>
+    </button>
+  );
+  if (!confirming) return trigger;
   const concede = () => {
     const result = dispatch({ type: "concede", seat: viewer });
-    if (result.ok) setConfirming(false);
-    else setError(`Couldn't concede: ${result.error.message}`);
+    if (result.ok) {
+      setError(null);
+      setConfirming(false);
+    } else setError(`Couldn't concede: ${result.error.message}`);
   };
   return (
-    <div role="group" aria-label="Confirm concede" className={styles.confirm}>
-      <p>
-        {opponentName === "Bot"
-          ? "Concede this game? Bot wins."
-          : "Concede this game? Your opponent wins."}
-      </p>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          ref={keepPlaying}
-          className={styles.secondary}
-          onClick={() => setConfirming(false)}
-        >
-          Keep playing
-        </button>
-        <button type="button" className={styles.danger} disabled={disabled} onClick={concede}>
-          Concede game
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-    </div>
+    <>
+      {trigger}
+      <InlineConfirmDialog
+        label="Confirm concede"
+        testId="concede-confirm"
+        message={
+          opponentName === "Bot"
+            ? "Concede this game? Bot wins."
+            : "Concede this game? Your opponent wins."
+        }
+        confirmLabel="Concede game"
+        confirmDisabled={disabled}
+        error={error}
+        onKeep={() => setConfirming(false)}
+        onConfirm={concede}
+        returnFocusRef={concedeButton}
+      />
+    </>
   );
 }

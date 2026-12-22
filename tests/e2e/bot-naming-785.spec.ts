@@ -39,7 +39,7 @@ test("concede confirmation against the bot says Bot wins", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase&vs=bot");
   await expect(page.getByTestId("match-table")).toBeVisible();
   await clickHeaderButton(page, "Concede");
-  const group = page.getByRole("group", { name: "Confirm concede" });
+  const group = page.getByRole("dialog", { name: "Confirm concede" });
   await expect(group).toContainText("Concede this game? Bot wins.");
   await expect(group).not.toContainText("Opponent");
 });
@@ -61,7 +61,7 @@ test("hot-seat keeps Opponent in the hand label, turn banner, secret hint and co
   await page.getByTestId("chain-action").click();
   await expect(page.getByTestId("match-notice")).toHaveText(/^(Your turn|Opponent's turn)$/);
   await clickHeaderButton(page, "Concede");
-  await expect(page.getByRole("group", { name: "Confirm concede" })).toContainText(
+  await expect(page.getByRole("dialog", { name: "Confirm concede" })).toContainText(
     "Concede this game? Your opponent wins.",
   );
 });

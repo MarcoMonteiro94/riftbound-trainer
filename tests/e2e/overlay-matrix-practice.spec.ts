@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { endTurn, handCard, startMatch, turnNumber } from "../../scripts/play/driver";
 import { clickHeaderButton, openSetup, passSetup } from "./helpers";
 import {
-  BOARD_CHROME_SELECTORS,
   OVERLAY_THEMES,
   OVERLAY_VIEWPORTS,
   assertOverlay,
@@ -495,18 +494,15 @@ test("board: Concede confirm cabe no viewport em todos os viewports/temas e devo
     for (const theme of OVERLAY_THEMES) {
       await resizeAndTheme(page, viewport, theme);
       await clickHeaderButton(page, "Concede");
-      const confirm = page.getByRole("group", { name: "Confirm concede" });
+      const confirm = page.getByRole("dialog", { name: "Confirm concede" });
       await expect(confirm, `${viewport.name} ${theme}: confirm visible`).toBeVisible();
       const audit = await assertOverlay(page, {
         name: `Concede confirm ${viewport.name} ${theme}`,
-        root: '[aria-label="Confirm concede"]',
-        panel: '[aria-label="Confirm concede"]',
+        root: '[data-testid="concede-confirm"]',
+        panel: '[data-testid="concede-confirm"]',
         actions: ["Keep playing", "Concede game"],
-        modal: false,
-        // The confirmation lives inside the header (inline card / phone menu).
-        chromeSelectors: BOARD_CHROME_SELECTORS.filter(
-          (selector) => selector !== '[data-testid="match-header"]',
-        ),
+        modal: true,
+        requireInert: true,
       });
       expect(audit.box, `${viewport.name} ${theme}: confirm box`).not.toBeNull();
       // The whole card, padding included, stays inside any scroll container

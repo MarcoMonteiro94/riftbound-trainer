@@ -54,6 +54,7 @@ import { PracticeDecisionSection } from "./practice-decision";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle, type OnlineLifecycle } from "./match-lifecycle";
+import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import {
   DEFAULT_HOT_SEAT_PREFS,
   PracticeControls,
@@ -458,6 +459,9 @@ export function MatchTable({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (target instanceof Element && target.closest('[data-testid="match-header"]')) return;
+      // The inline confirmation is portaled over the board; interacting with
+      // it must not fold away the phone menu that holds its Concede trigger.
+      if (target instanceof Element && target.closest("[data-inline-confirm-backdrop]")) return;
       setMenuOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -763,6 +767,7 @@ export function MatchTable({
                     confirmLabel={leave.confirmLabel}
                     onKeepPlaying={() => setLeave(null)}
                     onAbandon={abandon}
+                    returnFocusRef={opener}
                   />
                 )}
                 {tip !== null ? (
@@ -1117,43 +1122,23 @@ function AbandonConfirmation({
   confirmLabel,
   onKeepPlaying,
   onAbandon,
+  returnFocusRef,
 }: {
   confirmLabel: string;
   onKeepPlaying: () => void;
   onAbandon: () => void;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
-  const keepPlaying = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    keepPlaying.current?.focus();
-  }, []);
   return (
-    <div
-      role="group"
-      aria-label="Confirm abandon match"
-      className={styles.confirm}
-      data-testid="abandon-confirm"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onKeepPlaying();
-        }
-      }}
-    >
-      <p>Abandon current match?</p>
-      <div className={styles.confirmActions}>
-        <button
-          type="button"
-          ref={keepPlaying}
-          className={styles.confirmButton}
-          onClick={onKeepPlaying}
-        >
-          Keep playing
-        </button>
-        <button type="button" className={styles.abandonButton} onClick={onAbandon}>
-          {confirmLabel}
-        </button>
-      </div>
-    </div>
+    <InlineConfirmDialog
+      label="Confirm abandon match"
+      testId="abandon-confirm"
+      message="Abandon current match?"
+      confirmLabel={confirmLabel}
+      onKeep={onKeepPlaying}
+      onConfirm={onAbandon}
+      returnFocusRef={returnFocusRef}
+    />
   );
 }
 
@@ -1420,6 +1405,7 @@ function MatchHeader({
           if (!menuOpen) return;
           const target = event.target;
           if (!(target instanceof Element)) return;
+          if (target.closest("[data-inline-confirm-backdrop]")) return;
           if (
             target.closest('[data-testid="history-toggle"]') ||
             target.closest('[data-testid="history-timeline"]') ||

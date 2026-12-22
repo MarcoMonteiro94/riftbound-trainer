@@ -4,7 +4,7 @@ A player can concede from the real match header, both seats see the redacted con
 
 ## Sub-features
 
-- `concede-confirm` opens the inline `Confirm concede` group with `Concede game` and only then ends the match.
+- `concede-confirm` opens the modal `Confirm concede` dialog with `Concede game` and only then ends the match.
 - `concede-result` shows `You conceded.` / `loss` on the conceding seat and `Your opponent conceded.` / `win` on the other, with `conceded` in both turn logs and both `data-seq="1"`.
 - `rematch-vote-wait` disables the voter's button as `Waiting for Opponent…`, shows `Opponent wants a rematch.` on the other seat and does not start a match on one vote.
 - `rematch-start` with the second vote clears the result, returns both seats to setup at `data-seq="0"` with the same seat and a new shared seed different from the original.

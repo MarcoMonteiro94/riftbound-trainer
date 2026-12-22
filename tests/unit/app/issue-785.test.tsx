@@ -93,8 +93,8 @@ describe("#785: no residual 'Opponent' against the bot", () => {
       ),
     );
     click("Concede");
-    const group = container.querySelector('[aria-label="Confirm concede"]')!;
-    expect(group.textContent).toContain("Concede this game? Bot wins.");
-    expect(group.textContent).not.toContain("Opponent");
+    const dialog = container.querySelector('[role="dialog"][aria-label="Confirm concede"]')!;
+    expect(dialog.textContent).toContain("Concede this game? Bot wins.");
+    expect(dialog.textContent).not.toContain("Opponent");
   });
 });
