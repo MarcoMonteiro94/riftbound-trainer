@@ -55,6 +55,7 @@ describe("deploy:check comparison (#1229)", () => {
       "0011_useful_marauders",
       "0012_ranked_1500",
       "0013_feedback",
+      "0014_history_details",
     ]);
   });
 
@@ -112,9 +113,10 @@ describe("deploy:check comparison (#1229)", () => {
       "0011_useful_marauders",
       "0012_ranked_1500",
       "0013_feedback",
+      "0014_history_details",
     ])
       expect(text).toContain(tag);
-    expect(text).toContain("missing migrations (4 of 14)");
+    expect(text).toContain("missing migrations (5 of 15)");
     expect(out.join("\n")).not.toContain("deploy:check: OK");
   });
 

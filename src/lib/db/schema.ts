@@ -221,6 +221,20 @@ export const matchHistory = pgTable(
     p2DeckName: text("p2_deck_name").notNull(),
     p2Legend: text("p2_legend").notNull(),
     p2Champion: text("p2_champion").notNull(),
+    /** Detalhes do meta (#1282); nullable para partidas antigas. */
+    firstPlayer: text("first_player"),
+    turns: integer("turns"),
+    p1Score: integer("p1_score"),
+    p2Score: integer("p2_score"),
+    p1Battlefield: text("p1_battlefield"),
+    p2Battlefield: text("p2_battlefield"),
+    p1OpeningHand: jsonb("p1_opening_hand").$type<readonly string[] | null>(),
+    p2OpeningHand: jsonb("p2_opening_hand").$type<readonly string[] | null>(),
+    p1MulliganReturned: jsonb("p1_mulligan_returned").$type<readonly string[] | null>(),
+    p2MulliganReturned: jsonb("p2_mulligan_returned").$type<readonly string[] | null>(),
+    p1HandKept: jsonb("p1_hand_kept").$type<readonly string[] | null>(),
+    p2HandKept: jsonb("p2_hand_kept").$type<readonly string[] | null>(),
+    detailsRecordedAt: timestamp("details_recorded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -229,6 +243,45 @@ export const matchHistory = pgTable(
     check("match_history_duration_check", sql`${t.durationMs} >= 0`),
     check("match_history_end_reason_check", sql`${t.endReason} in ('concede', 'victory')`),
     check("match_history_winner_seat_check", sql`${t.winnerSeat} in ('p1', 'p2')`),
+    check(
+      "match_history_first_player_check",
+      sql`${t.firstPlayer} is null or ${t.firstPlayer} in ('p1', 'p2')`,
+    ),
+    check("match_history_turns_check", sql`${t.turns} is null or ${t.turns} >= 0`),
+    check("match_history_p1_score_check", sql`${t.p1Score} is null or ${t.p1Score} >= 0`),
+    check("match_history_p2_score_check", sql`${t.p2Score} is null or ${t.p2Score} >= 0`),
+    check(
+      "match_history_p1_battlefield_check",
+      sql`${t.p1Battlefield} is null or length(btrim(${t.p1Battlefield})) > 0`,
+    ),
+    check(
+      "match_history_p2_battlefield_check",
+      sql`${t.p2Battlefield} is null or length(btrim(${t.p2Battlefield})) > 0`,
+    ),
+    check(
+      "match_history_p1_opening_hand_check",
+      sql`${t.p1OpeningHand} is null or jsonb_typeof(${t.p1OpeningHand}) = 'array'`,
+    ),
+    check(
+      "match_history_p2_opening_hand_check",
+      sql`${t.p2OpeningHand} is null or jsonb_typeof(${t.p2OpeningHand}) = 'array'`,
+    ),
+    check(
+      "match_history_p1_mulligan_returned_check",
+      sql`${t.p1MulliganReturned} is null or jsonb_typeof(${t.p1MulliganReturned}) = 'array'`,
+    ),
+    check(
+      "match_history_p2_mulligan_returned_check",
+      sql`${t.p2MulliganReturned} is null or jsonb_typeof(${t.p2MulliganReturned}) = 'array'`,
+    ),
+    check(
+      "match_history_p1_hand_kept_check",
+      sql`${t.p1HandKept} is null or jsonb_typeof(${t.p1HandKept}) = 'array'`,
+    ),
+    check(
+      "match_history_p2_hand_kept_check",
+      sql`${t.p2HandKept} is null or jsonb_typeof(${t.p2HandKept}) = 'array'`,
+    ),
     check(
       "match_history_accounts_check",
       sql`${t.p1AccountId} is null or ${t.p2AccountId} is null or ${t.p1AccountId} <> ${t.p2AccountId}`,
@@ -258,6 +311,35 @@ export const matchHistory = pgTable(
     index("match_history_finished_idx").on(t.finishedAt.desc(), t.matchId.desc()),
     index("match_history_mode_finished_idx").on(t.mode, t.finishedAt.desc()),
     index("match_history_season_mode_idx").on(t.season, t.mode),
+  ],
+);
+
+/**
+ * Snapshot da lista usada por partida e assento (#1282), consultável por
+ * carta: uma linha por (partida, assento, seção, carta) com as cópias. Fica
+ * atrás de RLS sem policies como `match_history`; nunca aparece em API/tela.
+ */
+export const matchHistoryDeckCards = pgTable(
+  "match_history_deck_cards",
+  {
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matchHistory.matchId, { onDelete: "cascade" }),
+    seat: text("seat").notNull(),
+    section: text("section").notNull(),
+    cardName: text("card_name").notNull(),
+    copies: integer("copies").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.matchId, t.seat, t.section, t.cardName] }),
+    check("match_history_deck_cards_seat_check", sql`${t.seat} in ('p1', 'p2')`),
+    check(
+      "match_history_deck_cards_section_check",
+      sql`${t.section} in ('main', 'rune', 'battlefield')`,
+    ),
+    check("match_history_deck_cards_copies_check", sql`${t.copies} between 1 and 99`),
+    check("match_history_deck_cards_card_name_check", sql`length(btrim(${t.cardName})) > 0`),
+    index("match_history_deck_cards_card_name_idx").on(t.cardName, t.section),
   ],
 );
 
