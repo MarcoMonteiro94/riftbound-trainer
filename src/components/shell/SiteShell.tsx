@@ -230,7 +230,14 @@ function Sidebar({
   );
 }
 
-function TopBar({ pathname, signedIn }: { readonly pathname: string; readonly signedIn: boolean }) {
+function TopBar({
+  pathname,
+  viewer,
+}: {
+  readonly pathname: string;
+  readonly viewer: ShellViewer | null;
+}) {
+  const signedIn = viewer !== null;
   const section = sectionLabel(pathname);
   return (
     <header className={styles.topbar} data-testid="site-header">
@@ -247,14 +254,26 @@ function TopBar({ pathname, signedIn }: { readonly pathname: string; readonly si
           </>
         )}
       </div>
-      <Link
-        href={protectedHref("/feedback", signedIn)}
-        className={styles.topFeedback}
-        aria-label="Feedback"
-        data-testid="shell-feedback-mobile"
-      >
-        <MessageSquare aria-hidden="true" size={17} strokeWidth={1.8} />
-      </Link>
+      <div className={styles.topActions}>
+        {signedIn ? (
+          <Link
+            href="/account"
+            className={styles.topAccount}
+            aria-label="Account"
+            data-testid="shell-account-mobile"
+          >
+            <User aria-hidden="true" size={17} strokeWidth={1.8} />
+          </Link>
+        ) : null}
+        <Link
+          href={protectedHref("/feedback", signedIn)}
+          className={styles.topFeedback}
+          aria-label="Feedback"
+          data-testid="shell-feedback-mobile"
+        >
+          <MessageSquare aria-hidden="true" size={17} strokeWidth={1.8} />
+        </Link>
+      </div>
       <Link
         href={protectedHref("/cards", signedIn)}
         className={styles.topSearch}
@@ -394,7 +413,7 @@ export function SiteShell({
         <ThemeToggle />
       </div>
       <div className={styles.main}>
-        <TopBar pathname={pathname} signedIn={viewer !== null} />
+        <TopBar pathname={pathname} viewer={viewer} />
         <OfflineStatusBanner />
         <div id="main-content" className={styles.content} tabIndex={-1}>
           {children}

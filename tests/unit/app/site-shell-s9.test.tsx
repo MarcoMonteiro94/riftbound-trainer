@@ -170,6 +170,29 @@ describe("SiteShell global navigation (S9, #1107)", () => {
     }
   });
 
+  it("gives mobile signed-in accounts a labeled /account entry while keeping the desktop sign out (#1234)", () => {
+    for (const viewer of [SIGNED_IN, NON_BETA]) {
+      pathname = "/play";
+      act(() => root.render(<SiteShell viewer={viewer}>content</SiteShell>));
+      const account = container.querySelector<HTMLAnchorElement>(
+        '[data-testid="shell-account-mobile"]',
+      )!;
+      expect(account, "mobile account link").not.toBeNull();
+      expect(account.getAttribute("href")).toBe("/account");
+      expect(account.getAttribute("aria-label")).toBe("Account");
+      expect(account.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+      const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
+      expect(sidebar.querySelector('[data-testid="shell-account"]')).not.toBeNull();
+      expect(sidebar.querySelector('[data-testid="shell-sign-out"]')).not.toBeNull();
+    }
+  });
+
+  it("does not show the mobile account link to guests", () => {
+    pathname = "/play";
+    act(() => root.render(<SiteShell viewer={null}>content</SiteShell>));
+    expect(container.querySelector('[data-testid="shell-account-mobile"]')).toBeNull();
+  });
+
   it("redirects guests through login and never exposes protected hrefs", () => {
     pathname = "/play";
     act(() => root.render(<SiteShell viewer={null}>content</SiteShell>));
