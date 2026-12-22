@@ -85,7 +85,8 @@ test.describe("/cosmetics cache (#1179)", () => {
 
       await page.goto("/account");
       await page.getByTestId("account-sign-out").click();
-      await expect(page).toHaveURL(/\/$/);
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByTestId("login-screen")).toBeVisible();
       await expect
         .poll(async () =>
           (await page.context().cookies()).some(

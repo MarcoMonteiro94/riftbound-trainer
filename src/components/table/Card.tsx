@@ -12,6 +12,7 @@ import { MoveContext, UnitCard } from "./move-interaction";
 import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
+import { EquippedSlot, useUnitTapSlot } from "./equipment-touch";
 import { baseIsWide, unitStackKey, unitStacks } from "./unit-stack";
 import { useSeatCosmetics } from "./cosmetics-context";
 import { cardbackAssetUrl } from "@/lib/cosmetics";
@@ -504,7 +505,8 @@ export function CardList({
       {cards.map((card, index) => {
         const slot = arc?.[index];
         return (
-          <li
+          <EquippedSlot
+            unit={card}
             key={card.id}
             className={styles.cardSlot}
             data-equipped={card.equipped ? "true" : undefined}
@@ -544,7 +546,7 @@ export function CardList({
                 ×{stacks!.count[index]}
               </b>
             ) : null}
-          </li>
+          </EquippedSlot>
         );
       })}
     </ul>
@@ -577,11 +579,19 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
   // The tag already sits inside a control of its own (Move, Equip, Pick): that control
   // takes the click, so the tag must not cover it with a View button (#1166).
   const controlled = useContext(CardControlContext);
+  const ability = useContext(AbilityContext);
+  const unitTap = useUnitTapSlot();
   // An attached gear that is a chooseObjects target or can be Equipped again keeps its
   // own button action; otherwise the tag reads the gear card (#892).
   const ownAction =
     (pick !== null && pick.eligible.has(gear.id)) ||
     (play !== null && !gear.hidden && gear.type === "gear" && play.canEquip(gear.id));
+  // #1291: on touch, a tag with no action of its own gives the tap to the unit.
+  const yieldsTap =
+    unitTap !== null &&
+    !ownAction &&
+    !controlled &&
+    (ability?.optionsOf(gear.id).length ?? 0) === 0;
   const { bind, portal } = useCardPreview(previewOf(gear), {
     placement: "center",
     clickToOpen: !ownAction && !controlled,
@@ -644,9 +654,32 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
         <GearIcon />
         <span className={styles.attachedName}>{gear.name}</span>
       </span>
-      <span className={styles.attachedHitArea} data-attached-hit="" aria-hidden="true" />
+      {yieldsTap ? null : (
+        <span className={styles.attachedHitArea} data-attached-hit="" aria-hidden="true" />
+      )}
     </>
   );
+  if (yieldsTap) {
+    // The visible tag takes no pointer; keyboard and screen reader keep a View button.
+    return (
+      <>
+        <button
+          type="button"
+          className={styles.attachedSrButton}
+          aria-label={`View ${gear.label}`}
+          aria-haspopup="dialog"
+          onClick={bind.onClick}
+        />
+        <span
+          className={`${styles.attachedHit} ${styles.attachedYield}`}
+          ref={(element) => (element ? unitTap(element, bind) : undefined)}
+        >
+          {content}
+        </span>
+        {portal}
+      </>
+    );
+  }
   if (controlled) {
     return (
       <>
@@ -698,6 +731,7 @@ function AttachedGear({ unit }: { unit: CardView }) {
       className={styles.attached}
       data-attachments={unit.id}
       data-exhausted={unit.exhausted || undefined}
+      data-crowded={(unit.equipped?.length ?? 0) >= 3 || undefined}
     >
       {(unit.equipped ?? []).map((gear) => (
         <PickTarget

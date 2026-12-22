@@ -92,7 +92,7 @@ afterEach(() => {
 
 describe("SignOutButton account snapshot cleanup (#1180)", () => {
   it("clears the saved decks snapshot and practice history after signing out", async () => {
-    render(<SignOutButton testId="account-sign-out" redirectTo="/" />);
+    render(<SignOutButton testId="account-sign-out" redirectTo="/" navigate={mocks.replace} />);
 
     await click(byTestId("account-sign-out")!);
 
@@ -104,7 +104,7 @@ describe("SignOutButton account snapshot cleanup (#1180)", () => {
 
   it("keeps the snapshots when sign-out fails", async () => {
     mocks.signOutAction.mockRejectedValue(new Error("Failed to fetch"));
-    render(<SignOutButton testId="shell-sign-out" />);
+    render(<SignOutButton testId="shell-sign-out" navigate={mocks.replace} />);
 
     await click(byTestId("shell-sign-out")!);
 

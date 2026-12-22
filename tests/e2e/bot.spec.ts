@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answerChainWindow } from "../../scripts/play/driver";
 import { clickHeaderButton } from "./helpers";
 
 // Practice against the bot (#132): /practice?seed=1&vs=bot. Player 2 is the
@@ -71,10 +72,10 @@ async function waitForMyTurn(page: Page, last: Before): Promise<Before> {
     if (mine && (await button.isEnabled()) && (await button.textContent()) === "End Turn") {
       return before;
     }
-    if (!mine && (await button.isEnabled())) {
+    if (!mine) {
       const now = await snapshot(page);
-      await button.click({ timeout: 2_000 }).catch(() => {});
-      before = now;
+      if (await answerChainWindow(page)) before = now;
+      else await page.waitForTimeout(50);
     } else await page.waitForTimeout(50);
   }
   throw new Error("The bot never handed the turn back.");

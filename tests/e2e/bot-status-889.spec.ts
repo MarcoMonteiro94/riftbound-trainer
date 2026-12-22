@@ -67,9 +67,7 @@ for (const viewport of VIEWPORTS) {
     const [first, second] = [await box(spans.nth(0)), await box(spans.nth(1))];
 
     expect(intersects(first, second), `${size}: the two toggle texts overlap`).toBe(false);
-    expect(inside(first, strip), `${size}: Resolve triggers automatically inside the strip`).toBe(
-      true,
-    );
+    expect(inside(first, strip), `${size}: Auto resolve inside the strip`).toBe(true);
     expect(inside(second, strip), `${size}: Skip animation inside the strip`).toBe(true);
     for (const span of [spans.nth(0), spans.nth(1)]) {
       const fontSize = await span.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -90,11 +88,7 @@ for (const viewport of VIEWPORTS) {
     const skip = page.getByTestId("bot-speed-toggle");
     await expect(auto).toBeChecked();
     await expect(skip).not.toBeChecked();
-    await status(page)
-      .locator("label")
-      .filter({ hasText: "Resolve triggers automatically" })
-      .locator("span")
-      .click();
+    await status(page).locator("label").filter({ hasText: "Auto resolve" }).locator("span").click();
     await expect(auto).not.toBeChecked();
     await status(page)
       .locator("label")

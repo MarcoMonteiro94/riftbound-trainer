@@ -1,10 +1,11 @@
 /**
- * Política de sessão e refresh do Supabase Auth (#1003/#1042). O proxy é a
- * primeira camada: aplica o allowlist público (landing/login/auth/assets/health
- * e `/api/offline/assets`), valida o cookie de sessão com `getUser`, renova os
- * cookies httpOnly e redireciona visitantes de páginas protegidas para
- * `/login?next=<pathname+query>`; APIs protegidas devolvem 401 JSON. Usuário
- * logado que visita `/login` volta para o `next` seguro (ou `/`).
+ * Política de sessão e refresh do Supabase Auth (#1003/#1042/#1307). O proxy é
+ * a primeira camada e nega por padrão: só o allowlist mínimo (login, callback
+ * OAuth, health check, service worker, manifest, robots, ícones) passa sem
+ * sessão. Valida o cookie de sessão com `getUser`, renova os cookies httpOnly e
+ * manda visitantes de páginas para `/login?next=<pathname+query>`; APIs e
+ * arquivos devolvem 401 JSON. Só `_next/static` e `_next/image` ficam fora do
+ * matcher.
  */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
@@ -13,10 +14,12 @@ import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { applyCookiePersistence, isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
+import { inviteTokenFromPath, isInvitePath } from "@/lib/auth/invites";
 import {
+  isApiPathname,
   isBetaGatedApiPath,
-  isPublicApiPath,
-  isPublicPagePath,
+  isFileLikePath,
+  isPublicPath,
   loginRedirectPath,
   requestPathWithQuery,
   safeLoginNext,
@@ -31,6 +34,32 @@ interface PendingCookie {
 
 function cookieSecure(): boolean {
   return process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_E2E !== "1";
+}
+
+/**
+ * Abrir `/invite/<token>` é pública, mas só para convite aguardando/dentro da
+ * validade (#1320). A checagem fica no proxy para responder um redirect HTTP
+ * de verdade (307) antes de qualquer streaming; a página repete por defesa.
+ */
+async function inviteIsOpen(pathname: string): Promise<boolean> {
+  const token = inviteTokenFromPath(pathname);
+  if (token === null) return false;
+  try {
+    const [{ getDb }, { findOpenInvite }] = await Promise.all([
+      import("@/lib/db"),
+      import("@/lib/auth/invite-service"),
+    ]);
+    return (await findOpenInvite(getDb(), token, new Date())) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function applyInviteHeaders(response: NextResponse): NextResponse {
+  response.headers.set("cache-control", "no-store");
+  response.headers.set("referrer-policy", "no-referrer");
+  response.headers.set("x-robots-tag", "noindex, nofollow");
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -106,20 +135,39 @@ export async function proxy(request: NextRequest) {
     return withCookies(response);
   };
 
-  if (pathname.startsWith("/api/")) {
-    if (!isPublicApiPath(pathname) && user === null) {
-      return withCookies(
-        NextResponse.json(
-          { error: "unauthorized", message: UNAUTHORIZED_MESSAGE },
-          { status: 401, headers: { "cache-control": "no-store" } },
-        ),
-      );
+  const unauthorized = (): NextResponse =>
+    withCookies(
+      NextResponse.json(
+        { error: "unauthorized", message: UNAUTHORIZED_MESSAGE },
+        { status: 401, headers: { "cache-control": "no-store" } },
+      ),
+    );
+
+  if (isPublicPath(pathname)) {
+    if (pathname === "/login" && user !== null) {
+      const rawNext = request.nextUrl.searchParams.get("next");
+      const destination = rawNext === null ? "/" : safeLoginNext(rawNext, "/");
+      return redirectTo(new URL(destination, request.url));
     }
-    if (
-      user !== null &&
-      isBetaGatedApiPath(pathname) &&
-      !isBetaAccount({ email: user.email, createdAt: user.createdAt }, process.env)
-    ) {
+    if (isInvitePath(pathname)) {
+      const method = request.method.toUpperCase();
+      if ((method === "GET" || method === "HEAD") && !(await inviteIsOpen(pathname))) {
+        return applyInviteHeaders(redirectTo(new URL("/login", request.url)));
+      }
+      // #1320: a página do convite nunca entra em cache nem vaza o token via Referer.
+      return applyInviteHeaders(withCookies(NextResponse.next({ request })));
+    }
+    return withCookies(NextResponse.next({ request }));
+  }
+
+  if (user === null) {
+    if (isApiPathname(pathname) || isFileLikePath(pathname)) return unauthorized();
+    const nextPath = requestPathWithQuery(pathname, search);
+    return redirectTo(new URL(loginRedirectPath(nextPath), request.url));
+  }
+
+  if (isApiPathname(pathname) && isBetaGatedApiPath(pathname)) {
+    if (!isBetaAccount({ email: user.email, createdAt: user.createdAt }, process.env)) {
       return withCookies(
         NextResponse.json(
           { error: BETA_REQUIRED_ERROR, message: BETA_REQUIRED_MESSAGE },
@@ -127,27 +175,10 @@ export async function proxy(request: NextRequest) {
         ),
       );
     }
-    return withCookies(NextResponse.next({ request }));
-  }
-
-  if (isPublicPagePath(pathname)) {
-    if (pathname === "/login" && user !== null) {
-      const rawNext = request.nextUrl.searchParams.get("next");
-      const destination = rawNext === null ? "/" : safeLoginNext(rawNext, "/");
-      return redirectTo(new URL(destination, request.url));
-    }
-    return withCookies(NextResponse.next({ request }));
-  }
-
-  if (user === null) {
-    const nextPath = requestPathWithQuery(pathname, search);
-    return redirectTo(new URL(loginRedirectPath(nextPath), request.url));
   }
   return withCookies(NextResponse.next({ request }));
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:png|jpg|jpeg|svg|gif|webp|ico|ogg|mp3|woff2?)$).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

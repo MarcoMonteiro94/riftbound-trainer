@@ -21,7 +21,7 @@ import type {
   GoogleAuthStartResult,
   SignOutResult,
 } from "@/lib/auth/types";
-import { MIN_PASSWORD_LENGTH, validateLoginFields } from "./login-validation";
+import { validateLoginFields } from "./login-validation";
 
 interface AuthInput {
   readonly email: string;
@@ -72,46 +72,11 @@ export async function signInAction(input: unknown): Promise<AuthActionResult> {
   }
 }
 
-export async function signUpAction(input: unknown): Promise<AuthActionResult> {
-  const parsed = parseAuthInput(input);
-  if (!parsed.ok) return parsed;
-  if (parsed.value.password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      ok: false,
-      error: "Check the highlighted fields.",
-      fieldErrors: {
-        password: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
-      },
-    };
-  }
-  if (readSupabasePublicConfig() === null) {
-    return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
-  }
-  try {
-    const supabase = await createServerSupabase({ persistent: parsed.value.keepSignedIn });
-    const { data, error } = await supabase.auth.signUp({
-      email: parsed.value.email,
-      password: parsed.value.password,
-    });
-    if (error) return { ok: false, error: authErrorMessage(error) };
-    if (!data.session) {
-      return {
-        ok: true,
-        status: "confirm_email",
-        message: "Check your email to confirm your account, then sign in.",
-      };
-    }
-    await markSessionPersistence(parsed.value.keepSignedIn);
-    revalidatePath("/", "layout");
-    return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
-  } catch {
-    return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
-  }
-}
-
 interface GoogleAuthInput {
   readonly next: string;
   readonly keepSignedIn: boolean;
+  /** E-mail do Google convidado: só pré-preenche o seletor do provider (#1320). */
+  readonly loginHint?: string | undefined;
 }
 
 function parseGoogleAuthInput(input: unknown): GoogleAuthInput {
@@ -119,9 +84,12 @@ function parseGoogleAuthInput(input: unknown): GoogleAuthInput {
     return { next: "/", keepSignedIn: true };
   }
   const record = input as Record<string, unknown>;
+  const rawHint = typeof record.loginHint === "string" ? record.loginHint.trim() : "";
+  const loginHint = rawHint.length > 0 && rawHint.length <= 254 ? rawHint.toLowerCase() : undefined;
   return {
     next: safeLoginNext(typeof record.next === "string" ? record.next : undefined, "/"),
     keepSignedIn: typeof record.keepSignedIn === "boolean" ? record.keepSignedIn : true,
+    ...(loginHint === undefined ? {} : { loginHint }),
   };
 }
 
@@ -141,7 +109,7 @@ async function requestOrigin(): Promise<string> {
  * verifier nos cookies httpOnly do `@supabase/ssr` (sem client secret).
  */
 export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthStartResult> {
-  const { next: nextPath, keepSignedIn } = parseGoogleAuthInput(input);
+  const { next: nextPath, keepSignedIn, loginHint } = parseGoogleAuthInput(input);
   const config = readSupabasePublicConfig();
   if (config === null) return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   const providerStatus = await googleProviderStatus(config);
@@ -156,7 +124,10 @@ export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthS
     const supabase = await createServerSupabase({ persistent: keepSignedIn });
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: googleCallbackUrl(origin, nextPath) },
+      options: {
+        redirectTo: googleCallbackUrl(origin, nextPath),
+        ...(loginHint === undefined ? {} : { queryParams: { login_hint: loginHint } }),
+      },
     });
     if (error || typeof data?.url !== "string" || data.url === "") {
       return { ok: false, error: GOOGLE_OAUTH_MESSAGES.failed };
@@ -180,7 +151,10 @@ export async function signOutAction(): Promise<SignOutResult> {
     }
   } finally {
     await clearSupabaseAuthCookies();
-    revalidatePath("/", "layout");
+    // #1307: no revalidatePath here — it would re-render the now-protected
+    // current route and redirect to /login?next=<current page>. The client
+    // does a full navigation to `/` (which lands on `/login`) after clearing
+    // local data and the service worker caches.
   }
   return { ok: true };
 }

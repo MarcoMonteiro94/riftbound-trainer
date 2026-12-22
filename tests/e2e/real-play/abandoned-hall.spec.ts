@@ -48,18 +48,23 @@ test("Abandoned Hall offers +1 Might as an optional prompt", async ({ page, proo
   });
 
   await answer(page, true);
-  // Um Resolve: o gatilho do Hall resolve antes da Falling Star (que fica na chain).
-  await chainAction(page).click();
-  await expect.poll(boarAtHall).toContain("3 Might");
-  const after = mightOf(await boarAtHall());
-  proof.note(`Boar at Abandoned Hall after Yes: ${await boarAtHall()}`);
-  await proof.check(
-    "Entrenched Boar Might at Abandoned Hall",
-    page
-      .getByRole("region", { name: /Abandoned Hall/ })
-      .getByRole("img", { name: /^Entrenched Boar/ }),
-    { expected: String((before ?? 0) + 1), observed: String(after) },
+  // Auto resolve (#1285): o gatilho do Hall e a Falling Star resolvem sozinhos, sem clique
+  // em Resolve; o Hall dá +1 Might ao Boar antes da Falling Star matá-lo.
+  await expect(chainAction(page)).toHaveText("End Turn", { timeout: 20_000 });
+  const hallLine = page
+    .getByTestId("turn-log")
+    .getByText(/Abandoned Hall gave \+1 Might to Entrenched Boar this turn/)
+    .first();
+  await expect(hallLine).toBeVisible();
+  proof.note(
+    `Boar at Abandoned Hall before the spell: ${await boarAtHall()}; after Yes: ${before} Might then lethal to Falling Star`,
   );
+  proof.note(`Log line: ${(await hallLine.textContent())?.replace(/\s+/g, " ").trim() ?? ""}`);
+  await expect.poll(boarAtHall).toBe("");
+  await proof.check("Abandoned Hall trigger in the turn log", hallLine, {
+    expected: "Abandoned Hall gave +1 Might to Entrenched Boar this turn",
+    observed: (await hallLine.textContent())?.replace(/\s+/g, " ").trim() ?? "",
+    pad: 20,
+  });
   expect(before).toBe(2);
-  expect(after).toBe(3);
 });

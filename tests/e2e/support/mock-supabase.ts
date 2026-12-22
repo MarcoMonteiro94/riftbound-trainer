@@ -7,16 +7,19 @@ import { createHash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 const port = Number(process.env.MOCK_SUPABASE_PORT ?? 54399);
+const adminSecret = process.env.SUPABASE_SECRET_KEY?.trim() ?? "";
 
 interface MockUser {
   readonly id: string;
-  readonly email: string;
+  email: string;
   readonly password: string;
-  readonly confirmed: boolean;
-  readonly metadata: Record<string, unknown>;
-  readonly provider?: "email" | "google";
+  confirmed: boolean;
+  metadata: Record<string, unknown>;
+  provider?: "email" | "google";
   /** `auth.users.created_at` (#1209): contas antigas são beta; novas ficam de fora. */
   readonly createdAt?: string;
+  /** `auth.users.last_sign_in_at`: null ao criar via admin, preenchido no 1º login (#1320). */
+  lastSignInAt?: string | null;
 }
 
 const BETA_CREATED_AT = "2026-06-01T00:00:00.000Z";
@@ -104,6 +107,46 @@ const accessTokens = new Map<string, MockUser>();
 const refreshTokens = new Map<string, MockUser>();
 const pendingOAuthCodes = new Map<string, PendingOAuthCode>();
 let nextGithubIssueNumber = 1000;
+let signupCalls = 0;
+
+/** Autoriza só com a `SUPABASE_SECRET_KEY` configurada no processo do mock (#1320). */
+function requireAdminSecret(req: IncomingMessage, res: ServerResponse): boolean {
+  const header = req.headers.authorization;
+  const token =
+    typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (adminSecret === "" || token !== adminSecret) {
+    sendError(res, 401, "bad_jwt", "Invalid API key");
+    return false;
+  }
+  return true;
+}
+
+function findUserById(id: string): MockUser | undefined {
+  for (const user of users.values()) if (user.id === id) return user;
+  return undefined;
+}
+
+function googleMetadataFor(user: MockUser): Record<string, unknown> {
+  if (user.email.toLowerCase() === GOOGLE_USER.email.toLowerCase()) {
+    return { ...GOOGLE_USER.metadata };
+  }
+  const local = user.email.split("@")[0] ?? "player";
+  const name =
+    local
+      .split(/[._-]+/)
+      .filter(Boolean)
+      .map((part) => (part[0]?.toUpperCase() ?? "") + part.slice(1))
+      .join(" ") || "Google Player";
+  return {
+    email: user.email,
+    email_verified: true,
+    full_name: name,
+    name,
+    avatar_url: `https://lh3.googleusercontent.com/a/mock-${user.id}`,
+    provider_id: `mock-google-${user.id}`,
+    sub: `mock-google-${user.id}`,
+  };
+}
 
 const FEEDBACK_BUCKET = "feedback-screenshots";
 const storageObjects = new Map<string, { readonly bytes: Buffer; readonly contentType: string }>();
@@ -143,12 +186,13 @@ function publicUser(user: MockUser) {
     ],
     created_at: user.createdAt ?? now,
     updated_at: now,
-    last_sign_in_at: now,
+    last_sign_in_at: user.lastSignInAt === undefined ? now : user.lastSignInAt,
     is_anonymous: false,
   };
 }
 
 function session(user: MockUser) {
+  user.lastSignInAt = new Date().toISOString();
   const accessToken = `access-${randomUUID()}`;
   const refreshToken = `refresh-${randomUUID()}`;
   accessTokens.set(accessToken, user);
@@ -222,6 +266,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     sendJson(res, 200, { ok: true });
     return;
   }
+  if (url.pathname === "/test/state" && req.method === "GET") {
+    sendJson(res, 200, { signupCalls });
+    return;
+  }
   // Mock mínimo da API do GitHub para os E2E do feedback (#1210): o app aponta
   // GITHUB_API_URL para este servidor; nunca toca o GitHub real.
   if (
@@ -291,10 +339,108 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     });
     return;
   }
+  // Rotas admin do GoTrue usadas pelos convites (#1320): criar, buscar,
+  // atualizar (e-mail) e apagar usuário. Exigem a SUPABASE_SECRET_KEY; chave
+  // errada/ausente recebe 401. Nada aqui é usado em produção.
+  if (url.pathname === "/auth/v1/admin/users" && req.method === "POST") {
+    if (!requireAdminSecret(req, res)) return;
+    const body = await readBody(req);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (email === "" || !email.includes("@")) {
+      sendError(res, 400, "validation_failed", "A valid email is required");
+      return;
+    }
+    if (users.has(email)) {
+      sendError(
+        res,
+        422,
+        "email_exists",
+        "A user with this email address has already been registered",
+      );
+      return;
+    }
+    const user: MockUser = {
+      id: randomUUID(),
+      email,
+      password: "",
+      confirmed: body.email_confirm === true,
+      metadata:
+        typeof body.user_metadata === "object" && body.user_metadata !== null
+          ? { ...(body.user_metadata as Record<string, unknown>) }
+          : {},
+      createdAt: new Date().toISOString(),
+      lastSignInAt: null,
+    };
+    users.set(email, user);
+    sendJson(res, 200, publicUser(user));
+    return;
+  }
+  const adminUserMatch = /^\/auth\/v1\/admin\/users\/([0-9a-fA-F-]+)$/.exec(url.pathname);
+  if (adminUserMatch) {
+    if (!requireAdminSecret(req, res)) return;
+    const userId = adminUserMatch[1]!;
+    const user = findUserById(userId);
+    if (req.method === "GET") {
+      if (!user) {
+        sendError(res, 404, "user_not_found", "User not found");
+        return;
+      }
+      sendJson(res, 200, publicUser(user));
+      return;
+    }
+    if (req.method === "PUT") {
+      if (!user) {
+        sendError(res, 404, "user_not_found", "User not found");
+        return;
+      }
+      const body = await readBody(req);
+      if (typeof body.email === "string") {
+        const nextEmail = body.email.trim().toLowerCase();
+        if (nextEmail !== user.email) {
+          if (users.has(nextEmail)) {
+            sendError(
+              res,
+              422,
+              "email_exists",
+              "A user with this email address has already been registered",
+            );
+            return;
+          }
+          users.delete(user.email);
+          user.email = nextEmail;
+          users.set(nextEmail, user);
+        }
+      }
+      if (body.email_confirm === true) user.confirmed = true;
+      if (typeof body.user_metadata === "object" && body.user_metadata !== null) {
+        user.metadata = {
+          ...user.metadata,
+          ...(body.user_metadata as Record<string, unknown>),
+        };
+      }
+      sendJson(res, 200, publicUser(user));
+      return;
+    }
+    if (req.method === "DELETE") {
+      if (!user) {
+        sendError(res, 404, "user_not_found", "User not found");
+        return;
+      }
+      users.delete(user.email);
+      for (const [token, owner] of accessTokens)
+        if (owner.id === user.id) accessTokens.delete(token);
+      for (const [token, owner] of refreshTokens)
+        if (owner.id === user.id) refreshTokens.delete(token);
+      sendJson(res, 200, {});
+      return;
+    }
+    sendError(res, 405, "method_not_allowed", "Method not allowed");
+    return;
+  }
   if (url.pathname === "/auth/v1/settings" && req.method === "GET") {
     sendJson(res, 200, {
       external: { email: true, phone: false, google: true, anonymous_users: false },
-      disable_signup: false,
+      disable_signup: true,
       mailer_autoconfirm: false,
     });
     return;
@@ -313,11 +459,45 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       sendError(res, 400, "validation_failed", "Invalid redirect_to");
       return;
     }
+    // #1307: o teste pode simular o modo cadastro desligado para o Google
+    // (visitante não convidado) com o cookie `mock_google_mode=signup_disabled`.
+    if (/mock_google_mode=signup_disabled/.test(req.headers.cookie ?? "")) {
+      target.searchParams.set("error", "access_denied");
+      target.searchParams.set("error_code", "signup_disabled");
+      target.searchParams.set("error_description", "Signups not allowed for this instance");
+      res.writeHead(302, { location: target.toString() });
+      res.end();
+      return;
+    }
+    const loginHint = (url.searchParams.get("login_hint") ?? "").trim().toLowerCase();
+    let oauthUser: MockUser | undefined;
+    if (loginHint !== "") {
+      // #1320: o convite pré-preenche o Google com o e-mail; o GoTrue liga a
+      // identidade Google ao usuário criado pelo servidor com esse e-mail.
+      const found = users.get(loginHint);
+      if (!found || !found.confirmed) {
+        target.searchParams.set("error", "access_denied");
+        target.searchParams.set("error_code", "signup_disabled");
+        target.searchParams.set("error_description", "Signups not allowed for this instance");
+        res.writeHead(302, { location: target.toString() });
+        res.end();
+        return;
+      }
+      const linked: MockUser = {
+        ...found,
+        provider: "google",
+        metadata: googleMetadataFor(found),
+      };
+      users.set(loginHint, linked);
+      oauthUser = linked;
+    } else {
+      oauthUser = users.get(GOOGLE_USER.email.toLowerCase()) ?? GOOGLE_USER;
+    }
     const code = `authcode-${randomUUID()}`;
     pendingOAuthCodes.set(code, {
       challenge: url.searchParams.get("code_challenge") ?? "",
       method: url.searchParams.get("code_challenge_method") ?? "",
-      user: GOOGLE_USER,
+      user: oauthUser,
     });
     target.searchParams.set("code", code);
     res.writeHead(302, { location: target.toString() });
@@ -335,6 +515,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (url.pathname === "/auth/v1/user" && req.method === "GET") {
     const token = bearer(req);
+    if (token === "supabase-down-token") {
+      // #1307: simula Supabase fora do ar para uma sessão só deste teste.
+      sendError(res, 503, "unavailable", "Service unavailable");
+      return;
+    }
     const user = token === null ? undefined : accessTokens.get(token);
     if (!user || !user.confirmed) {
       sendError(res, 401, "bad_jwt", "invalid JWT");
@@ -344,34 +529,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (url.pathname === "/auth/v1/signup" && req.method === "POST") {
-    const body = await readBody(req);
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    const password = typeof body.password === "string" ? body.password : "";
-    if (email === "" || password === "") {
-      sendError(res, 400, "validation_failed", "Email and password are required");
-      return;
-    }
-    if (users.has(email)) {
-      sendError(res, 422, "user_already_exists", "User already registered");
-      return;
-    }
-    const metadata =
-      typeof body.data === "object" && body.data !== null
-        ? (body.data as Record<string, unknown>)
-        : {};
-    const user: MockUser = {
-      id: randomUUID(),
-      email,
-      password,
-      confirmed: !email.startsWith("confirm"),
-      metadata,
-    };
-    users.set(email, user);
-    if (!user.confirmed) {
-      sendJson(res, 200, publicUser(user));
-      return;
-    }
-    sendJson(res, 200, session(user));
+    // #1307: cadastro desligado (disable_signup=true), como em produção.
+    signupCalls += 1;
+    sendError(res, 422, "signup_disabled", "Signups not allowed for this instance");
     return;
   }
   if (url.pathname === "/auth/v1/token" && req.method === "POST") {

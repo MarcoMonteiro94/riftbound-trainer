@@ -432,8 +432,10 @@ jobs:
           echo "specs: ${SPECS:-none}"
       - if: steps.specs.outputs.list != ''
         run: |
-          # main's app code, this PR's tests and driver.
-          git checkout origin/main -- src supabase
+          # main's app code, this PR's tests and driver. Delete files this PR added
+          # before checking out main so its build doesn't compile modules main lacks.
+          git diff --name-only --no-renames --diff-filter=A origin/main...HEAD -- src supabase tests/unit | xargs -r rm -f
+          git checkout origin/main -- src supabase tests/unit
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
           pnpm build

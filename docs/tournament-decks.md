@@ -50,6 +50,63 @@ script: são cartas situacionais ou não compradas nessas seeds (Portable Portal
 por exemplo, é jogado quando está na mão inicial). Repita o lote depois de mudar
 listas ou heurística e compare.
 
+## Medição da IA (#1254): ablação em mudanças isoladas
+
+Baseline: `main` em `8e3df480`. A comparação pareada usa as mesmas seeds e
+assentos nos dois lados (`tools/tournament-arena.ts --outcomes --matchups=starters`);
+`b` é perdeu→ganhou e `c` é ganhou→perdeu, com McNemar exato e IC95% aproximado
+do ganho pareado. Seeds de ajuste: `--seed 100000 --games 13` (208 partidas por
+nível). Seeds de confirmação: `--seed 500000`.
+
+### Erros de pilotagem em 20 logs de derrota da main
+
+12 derrotas em Normal (`--seed 50001`) e 8 em Hard (`--seed 50001`; 27 e 14
+partidas rodadas até juntar as derrotas), com decks de torneio contra Annie/Garen:
+
+| Erro                                                                        | Ocorrências |  Logs |
+| --------------------------------------------------------------------------- | ----------: | ----: |
+| Devolveu à própria mão (Rebuke/Gust no próprio unit, sem alvo inimigo útil) |    6 turnos |  6/20 |
+| Terminou turno com ação legal disponível (jogar/ativar/esconder)            |   22 turnos | 12/20 |
+| — habilidade auto-custo da lenda não ativada (Kennen: disempower/exhaust)   |   13 turnos |  9/20 |
+| — cartas [Hidden] como gear (Edge of Night) não escondidas                  |    4 turnos |  3/20 |
+| — outro `playCard` legal recusado no fim do turno                           |    8 turnos |     — |
+| Buff em unit inimigo (Call to Glory em Crackshot Corsair, sem unit próprio) |     1 turno |  1/20 |
+| Rampage em troca perdedora (unit próprio morre e o campo cai)               |   2 jogadas |  2/20 |
+
+No lote diagnóstico completo (27 Normal + 14 Hard), 15 units de custo 2–3
+entraram no mulligan (ruído de 4–8 contra margem 1). O PR #1279 foi lido apenas
+como fonte de ideias.
+
+### Mudanças isoladas nas seeds de ajuste (Normal, 208 pares)
+
+| Mudança                                                                              | main | candidato |           ganho (IC95%) |   b/c | p McNemar |
+| ------------------------------------------------------------------------------------ | ---: | --------: | ----------------------: | ----: | --------: |
+| #1 Não deixar ruído escolher jogada inválida/negativa (`null` em vez de −1)          |   72 |        69 | −1,44 pp (−5,76; +2,87) |  9/12 |     0,664 |
+| #2 Só valorizar alvo útil (devolver à mão/buff/keyword/dano exigem inimigo/próprio)  |   72 |        69 | −1,44 pp (−3,93; +1,04) |   2/5 |     0,453 |
+| #3 Contestar campo inimigo sem a penalidade −hold (troca/chipe com +0,25+0,15·kills) |   72 |        78 | +2,88 pp (−2,43; +8,20) | 19/13 |     0,377 |
+| #4 Permitir custo auto `disempowerSelf`/`banishSelf` em habilidade ativada           |   72 |        72 |    0,00 pp (0,00; 0,00) |   0/0 |     1,000 |
+
+#1, #2 e #4 foram descartadas. #3 foi a única com estimativa positiva e foi
+para confirmação.
+
+### Confirmação (seeds 500000, #3 contra a main)
+
+| Nível             | Pares |       main |         #3 |            ganho (IC95%) |   b/c | p McNemar | p95 decisão (main → #3) |
+| ----------------- | ----: | ---------: | ---------: | -----------------------: | ----: | --------: | ----------------------- |
+| Easy (`facil`)    |   208 | 69 (33,2%) | 74 (35,6%) |  +2,40 pp (−3,91; +8,72) | 25/20 |     0,552 | 3,45 → 2,17 ms          |
+| Normal            |   208 | 81 (38,9%) | 85 (40,9%) |  +1,92 pp (−3,40; +7,25) | 18/14 |     0,597 | 5,72 → 2,42 ms          |
+| Hard (`dificil`)  |   128 | 55 (43,0%) | 54 (42,2%) |  −0,78 pp (−6,30; +4,74) |   6/7 |     1,000 | 295,6 → 266,6 ms        |
+| Master (`mestre`) |    32 | 12 (37,5%) | 14 (43,8%) | +6,25 pp (−2,14; +14,64) |   2/0 |     0,500 | 804,5 → 764,3 ms        |
+
+Hard usou `--games 8` (~29 min por lado) e Master `--games 2` (~16,5 min por
+lado), os maiores lotes que couberam nas 4 h totais após a contenção da máquina
+(o limite por nível era 60 min); 0 travadas, 0 intents ilegais, 0 erros em todos
+os lotes. Starter × starter (Annie × Garen, 8 partidas por nível e versão):
+32/32 terminaram nas duas versões, 0 ilegais/erros; p95 principal → #3: Easy
+2,27 → 2,27 ms, Normal 1,95 → 1,84 ms, Hard 256,9 → 217,9 ms, Master 926,1 →
+879,0 ms. Normal não tem IC95% acima de zero na confirmação, então **nenhum PR
+foi aberto** (#1254 segue aberta); o ganho observado é compatível com ruído.
+
 ## Como atualizar as listas
 
 1. **Pegue uma lista publicada de um evento recente** (Riftwatch, `deck.txt`, ou

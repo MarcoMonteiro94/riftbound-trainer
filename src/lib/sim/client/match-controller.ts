@@ -26,14 +26,17 @@ import {
 import { DEFAULT_BOT_TIMEOUT_MS } from "./bot-runner";
 import { seenCards, type SeenCards } from "./log";
 import {
+  activatedAbilitiesOf,
   applyIntent,
   checkIntent,
   createGame,
   DEFAULT_RULES,
+  isAddAbility,
   isIllegalIntentError,
   legalIntents,
   projectState,
   type CardDefinitionMap,
+  type CardInstanceId,
   type EngineRules,
   type GameConfigInput,
   type GameEvent,
@@ -63,8 +66,9 @@ export interface MatchControllerOptions {
    */
   readonly resume?: ResumeHistory;
   /**
-   * Liga o auto-resolve (#641): quando só o viewer tem Priority e a chain tem um único
-   * item, um gatilho obrigatório dele, o controller passa a Priority por ele. Desligado por padrão.
+   * Liga o Auto resolve (#641, #1285): com a Priority no viewer, ele passa sozinho
+   * quando o topo da chain é dele ou quando é do oponente e não há resposta legal.
+   * Desligado por padrão.
    */
   readonly autoResolveTriggers?: boolean;
 }
@@ -144,6 +148,11 @@ export type DispatchResult =
     };
 
 export type MatchListener = () => void;
+
+/** Ritmo de um passe automático: agenda `run` e devolve como cancelá-lo (#1285). */
+export interface AutoResolvePacer {
+  schedule(run: () => void): () => void;
+}
 
 /** A bot que joga um assento: o runner pede a jogada (de forma assíncrona). */
 export interface BotRunnerLike {
@@ -226,9 +235,14 @@ export interface MatchController {
    * algo a fazer ("Retry bot turn"). Não muda o estado nem o log.
    */
   retryBot(): void;
-  /** Liga/desliga o auto-resolve dos gatilhos do viewer (#641); vale a partir do próximo dispatch. */
+  /** Liga/desliga o Auto resolve (#641, #1285): passou a valer na hora. */
   setAutoResolveTriggers(enabled: boolean): void;
   getAutoResolveTriggers(): boolean;
+  /**
+   * Instala o ritmo dos passes automáticos (#1285): o pacer agenda cada passe e devolve
+   * o cancelamento; `null` aplica na hora (padrão dos testes e do motor puro).
+   */
+  setAutoResolvePacer(pacer: AutoResolvePacer | null): void;
   /** Increases on every change: a snapshot key for `useSyncExternalStore`. */
   getVersion(): number;
   /** Called after every change; returns the unsubscribe. */
@@ -304,6 +318,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let historySnapshot: MatchHistory | null = null;
   let version = 0;
   let autoResolve = options.autoResolveTriggers ?? false;
+  let autoResolvePacer: AutoResolvePacer | null = null;
+  let cancelAutoPass: (() => void) | null = null;
   let views = new Map<Seat, GameState>();
   const listeners = new Set<MatchListener>();
 
@@ -459,6 +475,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
 
   /** Move the applied prefix, replaying backward from the baseline or forward from here. */
   const moveTo = (target: number, direction: "back" | "forward") => {
+    clearAutoPass();
     if (target === appliedCount) return;
     const records =
       direction === "back" ? history.slice(0, target) : history.slice(appliedCount, target);
@@ -469,37 +486,75 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     commit(next);
   };
 
-  const isEquipActivation = (item: GameState["chain"]["items"][number]): boolean =>
-    item.kind === "ability" &&
-    item.origin === undefined &&
-    item.abilityId?.startsWith("kw:equip:") === true;
-
   /**
-   * #768: an activated ability (Azir, a Sand Soldier's) with nothing chosen: its
-   * only remaining decisions come on resolution, so the pass needs no click.
+   * O que conta como resposta legal (#1285): uma Reaction jogável ou uma habilidade
+   * ativável de verdade. Passar, conceder e só adicionar recursos (runa ou habilidade
+   * que só soma Energy/Power) não contam; a lista continua vindo de `legalIntents`.
    */
-  const isTargetlessActivation = (item: GameState["chain"]["items"][number]): boolean =>
-    item.kind === "ability" &&
-    item.origin === undefined &&
-    item.abilityId !== undefined &&
-    Object.values(item.frame?.targets ?? {}).every((chosen) => chosen.length === 0);
-
-  /** Gatilho obrigatório do viewer sozinho na chain, com a Priority dele: o passe sai sem clique (#641). */
-  const autoResolvable = (): boolean => {
-    if (!autoResolve || state.status.kind !== "playing" || state.pendingDecision) return false;
-    const { chain } = state;
-    const [item] = chain.items;
-    return (
-      chain.items.length === 1 &&
-      // #764: your Equip activation too (its targets were already chosen; nothing is left to decide).
-      (item!.origin === "triggered" || isEquipActivation(item!) || isTargetlessActivation(item!)) &&
-      item!.controller === viewer &&
-      chain.priority === viewer &&
-      legalIntents(state, viewer, defs, rules).some((legal) => legal.type === "passPriority")
-    );
+  const countsAsResponse = (intent: IntentInput): boolean => {
+    if (
+      intent.type === "passPriority" ||
+      intent.type === "concede" ||
+      intent.type === "activateRune"
+    ) {
+      return false;
+    }
+    if (intent.type === "activateAbility") {
+      const ability = activatedAbilitiesOf(
+        state,
+        defs,
+        intent.sourceId as CardInstanceId,
+        rules.effectProviders,
+      ).find((candidate) => candidate.id === intent.abilityId);
+      if (ability !== undefined && isAddAbility(ability)) return false;
+    }
+    return true;
   };
 
-  const dispatchIntent = (intent: IntentInput, auto: boolean): DispatchResult => {
+  /**
+   * Auto resolve (#641, #1285): com a Priority no viewer, o passe sai sem clique
+   * quando o item do topo é dele (gatilho, habilidade ou spell, com qualquer número
+   * de itens na chain) ou quando é do oponente e não há resposta legal. Decisão
+   * pendente, Pass Focus e End Turn esperam.
+   */
+  const autoResolvable = (): boolean => {
+    if (!autoResolve || state.status.kind !== "playing" || state.pendingDecision !== null) {
+      return false;
+    }
+    const { chain } = state;
+    const top = chain.items.at(-1);
+    if (top === undefined || chain.priority !== viewer) return false;
+    const legal = legalIntents(state, viewer, defs, rules);
+    if (!legal.some((intent) => intent.type === "passPriority")) return false;
+    if (top.controller === viewer) return true;
+    return !legal.some(countsAsResponse);
+  };
+
+  function clearAutoPass() {
+    cancelAutoPass?.();
+    cancelAutoPass = null;
+  }
+
+  function scheduleAutoPass() {
+    if (cancelAutoPass !== null) return;
+    if (!autoResolvable()) return;
+    if (autoResolvePacer === null) {
+      dispatchIntent({ type: "passPriority", seat: viewer }, true);
+      return;
+    }
+    const scheduledState = state;
+    let ran = false;
+    const cancel = autoResolvePacer.schedule(() => {
+      ran = true;
+      cancelAutoPass = null;
+      if (state !== scheduledState || !autoResolvable()) return;
+      dispatchIntent({ type: "passPriority", seat: viewer }, true);
+    });
+    if (!ran) cancelAutoPass = cancel;
+  }
+
+  function dispatchIntent(intent: IntentInput, auto: boolean): DispatchResult {
+    clearAutoPass();
     let result: ReturnType<typeof applyIntent>;
     try {
       result = applyIntent(state, intent, defs, rules);
@@ -518,9 +573,9 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     appliedCount = history.length;
     commit(result.state);
     // Um passe automático pode revelar outro gatilho do viewer: repete até não haver mais.
-    if (autoResolvable()) dispatchIntent({ type: "passPriority", seat: viewer }, true);
+    scheduleAutoPass();
     return { ok: true };
-  };
+  }
 
   const controller: MatchController = {
     viewer,
@@ -547,8 +602,15 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     dispatch: (intent) => dispatchIntent(intent, false),
     setAutoResolveTriggers(enabled) {
       autoResolve = enabled;
+      if (enabled) scheduleAutoPass();
+      else clearAutoPass();
     },
     getAutoResolveTriggers: () => autoResolve,
+    setAutoResolvePacer(next) {
+      clearAutoPass();
+      autoResolvePacer = next;
+      if (next !== null) scheduleAutoPass();
+    },
     getLog: () => log,
     getEvents: () => events,
     undo() {

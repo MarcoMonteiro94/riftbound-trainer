@@ -55,7 +55,12 @@ export function AbilityCard({
   if (!ability || options.length === 0) return children;
   const open = ability.selected === card.id;
   return (
-    <div className={styles.abilityHost} data-testid="ability-card" data-ability-open={open}>
+    <div
+      className={styles.abilityHost}
+      data-testid="ability-card"
+      data-equipped={card.equipped ? "true" : undefined}
+      data-ability-open={open}
+    >
       {interactive ? (
         children
       ) : (

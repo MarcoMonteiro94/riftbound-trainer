@@ -152,7 +152,7 @@ test("sign out offline shows an error, stays signed in and keeps the session coo
 
   expect(new URL(page.url()).pathname).toBe(path);
   await expect(page).not.toHaveURL(/\/$/);
-  await expect(page.getByTestId("public-landing")).toHaveCount(0);
+  await expect(page.getByTestId("login-screen")).toHaveCount(0);
   if (isMobile(page)) {
     await expect(page.getByTestId("account-screen")).toContainText(PLAYER_EMAIL);
   } else {
@@ -164,7 +164,8 @@ test("sign out offline shows an error, stays signed in and keeps the session coo
   await context.setOffline(false);
   await expect(page.getByTestId("offline-banner")).toHaveCount(0);
   await button.click();
-  await expect(page.getByTestId("public-landing")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible({ timeout: 15_000 });
 });
 
 test("sign out online clears the session, the signed-in shell cache and lands on the guest page", async ({
@@ -181,17 +182,57 @@ test("sign out online clears the session, the signed-in shell cache and lands on
 
   await button.click();
 
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("public-landing")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("shell-account")).toHaveCount(0);
   await expect(page.getByTestId("shell-sign-out")).toHaveCount(0);
   await expect(page.getByTestId("sign-out-error")).toHaveCount(0);
   expect(await authCookies(context)).toHaveLength(0);
   await waitForProtectedShellCleared(page);
   expect(await shellLeaksSignedInRoot(page)).toEqual([]);
+  expect(
+    await page.evaluate(async () => ({
+      api: await caches.has("riftbound-api-v3"),
+      images: await caches.has("riftbound-images-v3"),
+    })),
+  ).toEqual({ api: false, images: false });
 
   await page.goto("/decks");
   await expect(page).toHaveURL(/\/login\?next=%2Fdecks$/);
   await expect(page.getByTestId("login-screen")).toBeVisible();
   await expect(page.getByTestId("account-sign-out-error")).toHaveCount(0);
+
+  // Offline after sign out (#1307): login or neutral offline, never a protected
+  // page, offline pack or cached API response.
+  await context.setOffline(true);
+  for (const path of ["/", "/play", "/account", "/online"]) {
+    await page.goto(path).catch(() => undefined);
+    await expect(page, `offline ${path}`).toHaveURL((url) => url.pathname === "/login");
+    await expect(page.getByTestId("login-screen")).toBeVisible();
+    await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
+    await expect(page.getByTestId("shell-account")).toHaveCount(0);
+    await expect(page.getByTestId("play-hub")).toHaveCount(0);
+    await expect(page.getByTestId("account-screen")).toHaveCount(0);
+    expect(await page.locator("body").innerText()).not.toContain(PLAYER_EMAIL);
+  }
+  const offlineResponses = await page.evaluate(async () => {
+    const pack = await fetch("/api/offline/pack?p1=annie&p2=garen");
+    const catalog = await fetch("/api/offline/catalog");
+    return {
+      pack: { status: pack.status, body: await pack.text() },
+      catalog: { status: catalog.status, body: await catalog.text() },
+    };
+  });
+  for (const [name, response] of Object.entries(offlineResponses)) {
+    expect(response.status, `${name} status`).toBe(401);
+    expect(response.body, `${name} body`).toContain("unauthorized");
+    expect(response.body, `${name} body`).not.toMatch(/Annie|deckIds|imageUrls|\/_next\/static/);
+  }
+  expect(
+    await page.evaluate(async () => ({
+      api: await caches.has("riftbound-api-v3"),
+      images: await caches.has("riftbound-images-v3"),
+    })),
+  ).toEqual({ api: false, images: false });
+  await context.setOffline(false);
 });

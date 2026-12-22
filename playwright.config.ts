@@ -5,6 +5,7 @@ import {
   E2E_BETA_CUTOFF,
   MOCK_SUPABASE_ANON_KEY,
   MOCK_SUPABASE_PORT,
+  MOCK_SUPABASE_SECRET_KEY,
   MOCK_SUPABASE_URL,
   ONLINE_E2E_WORKERS,
 } from "./tests/e2e/support/auth-state";
@@ -39,7 +40,7 @@ const skip = [
 // toque, layout, preview e overlay (mobile-preview, battlefield-preview,
 // hand-layout, decision-sheet, issue-914, etc.).
 const mobileRealPlayDuplicates =
-  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|issue-1247-unit-gear|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
+  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|auto-resolve-1285|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|issue-1247-unit-gear|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
 // Specs de smoke sem diferença de layout/interação entre desktop e celular rodam uma vez
 // no desktop (#1226). Ficam de fora os que medem viewports, toque, hover, overlays, PWA
 // e o modal de Trash; quem mede layout/overflow em 390x844 continua no projeto mobile.
@@ -69,7 +70,7 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
   "guardian-angel",
   "hide-card",
   "irelia-discount",
-  "landing-1043",
+  "login-wall-1307",
   "leaderboard",
   "legend-ability",
   "legion",
@@ -190,7 +191,10 @@ export default defineConfig({
           url: `${mockSupabaseUrl}/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 30_000,
-          env: { MOCK_SUPABASE_PORT: String(mockSupabasePort) },
+          env: {
+            MOCK_SUPABASE_PORT: String(mockSupabasePort),
+            SUPABASE_SECRET_KEY: MOCK_SUPABASE_SECRET_KEY,
+          },
         },
         {
           command: `pnpm start --port ${port}`,
@@ -203,6 +207,8 @@ export default defineConfig({
             NEXT_PUBLIC_E2E: "1",
             NEXT_PUBLIC_SUPABASE_URL: mockSupabaseUrl,
             NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_SUPABASE_ANON_KEY,
+            // Invites (#1320): server-only secret for the mock GoTrue admin API.
+            SUPABASE_SECRET_KEY: MOCK_SUPABASE_SECRET_KEY,
             BETA_ACCESS_CUTOFF: E2E_BETA_CUTOFF,
             BETA_ALLOWLIST_EMAILS: E2E_BETA_ALLOWLIST,
             // Feedback (#1210): player@riftbound.gg is the admin account in E2E;

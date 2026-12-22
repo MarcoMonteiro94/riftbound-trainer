@@ -13,7 +13,7 @@ const must = (c: Controller, intent: IntentInput) => {
   expect(r.ok, JSON.stringify(r)).toBe(true);
 };
 
-describe("Equip resolves itself with 'Resolve triggers automatically' (#764)", () => {
+describe("Equip resolves itself with 'Auto resolve' (#764)", () => {
   function equipGuardianAngel(auto: boolean): Controller {
     const c = createScenarioController("equipment");
     c.setAutoResolveTriggers(auto);

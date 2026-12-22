@@ -12,11 +12,6 @@ export type AuthActionResult =
       readonly next: string;
     }
   | {
-      readonly ok: true;
-      readonly status: "confirm_email";
-      readonly message: string;
-    }
-  | {
       readonly ok: false;
       readonly error: string;
       readonly fieldErrors?: AuthFieldErrors | undefined;
@@ -32,3 +27,13 @@ export type GoogleOAuthStatus = "enabled" | "disabled" | "unavailable";
 /** Resultado de iniciar o OAuth PKCE do Google numa server action. */
 export type GoogleAuthStartResult =
   { readonly ok: true; readonly url: string } | { readonly ok: false; readonly error: string };
+
+/** Resultado de aceitar um convite por link (#1320). */
+export type InviteAcceptResult =
+  | { readonly ok: true; readonly url: string }
+  | { readonly ok: false; readonly redirect: "/login" }
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly fieldErrors?: { readonly email: string } | undefined;
+    };

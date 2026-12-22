@@ -136,10 +136,14 @@ describe("expired session state on /you, /stats, /leaderboard and match detail (
     expect(redirectToLogin).toHaveBeenCalledTimes(1);
   });
 
-  it("/stats shows the session expired state and redirects on 401", async () => {
+  it("/stats shows the session expired state with Sign in preserving the URL (#1290)", async () => {
     window.history.replaceState({}, "", "/stats?period=season&season=2031-03");
     stubFetch(() => unauthorized());
-    await render(<StatsScreen filters={{ period: "season", mode: "all", season: "2031-03" }} />);
+    await render(
+      <StatsScreen
+        filters={{ tab: "tier", mode: "all", period: "season", season: "2031-03", legend: null }}
+      />,
+    );
     await waitUntil(() => query("stats-session-expired") !== null);
     expect(query("stats")?.getAttribute("data-state")).toBe("unauthorized");
     expect(query("stats-error")).toBeNull();
@@ -147,13 +151,18 @@ describe("expired session state on /you, /stats, /leaderboard and match detail (
     expect(query("stats-sign-in")?.getAttribute("href")).toBe(
       `/login?next=${encodeURIComponent("/stats?period=season&season=2031-03")}`,
     );
-    expect(redirectToLogin).toHaveBeenCalledTimes(1);
+    expect(redirectToLogin).not.toHaveBeenCalled();
   });
 
-  it("/stats redirects to login when Try again gets a 401", async () => {
+  it("/stats shows the session expired state when Try again gets a 401", async () => {
     let expired = false;
     stubFetch(() => (expired ? unauthorized() : jsonResponse({ error: "internal_error" }, 500)));
-    await render(<StatsScreen filters={{ period: "season", mode: "all", season: "2031-03" }} />);
+    window.history.replaceState({}, "", "/stats?period=season&season=2031-03");
+    await render(
+      <StatsScreen
+        filters={{ tab: "tier", mode: "all", period: "season", season: "2031-03", legend: null }}
+      />,
+    );
     await waitUntil(() => query("stats-error") !== null);
     expect(redirectToLogin).not.toHaveBeenCalled();
     expired = true;
@@ -163,7 +172,10 @@ describe("expired session state on /you, /stats, /leaderboard and match detail (
     await waitUntil(() => query("stats-session-expired") !== null);
     expect(query("stats-session-expired")).not.toBeNull();
     expect(query("stats-error")).toBeNull();
-    expect(redirectToLogin).toHaveBeenCalledTimes(1);
+    expect(query("stats-sign-in")?.getAttribute("href")).toBe(
+      `/login?next=${encodeURIComponent("/stats?period=season&season=2031-03")}`,
+    );
+    expect(redirectToLogin).not.toHaveBeenCalled();
   });
 
   it("/leaderboard shows the session expired state and redirects on 401", async () => {

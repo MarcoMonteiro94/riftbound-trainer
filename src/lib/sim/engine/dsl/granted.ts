@@ -9,6 +9,7 @@
 import type { CardInstanceId, ContinuousEffect, GameState, CardDefinitionMap } from "../types";
 import type { EffectProvider } from "../layers";
 import { allEffects, effectsOn } from "../layers";
+import { GRANT_ABILITY_EFFECTS } from "../effect-filters";
 import type { Ability } from "./ability";
 
 /** Prefix of a granted ability's id, so it is not mistaken for a printed one. */
@@ -51,6 +52,6 @@ export function grantedAbilitiesOf(
   providers: readonly EffectProvider[] = [],
   effects?: readonly ContinuousEffect[],
 ): Ability[] {
-  const all = effects ?? allEffects(state, defs, providers);
+  const all = effects ?? allEffects(state, defs, providers, GRANT_ABILITY_EFFECTS);
   return grantedAbilitiesFrom(effectsOn(all, id), id);
 }

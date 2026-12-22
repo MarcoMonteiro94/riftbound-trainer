@@ -258,15 +258,24 @@ export async function answer(page: Page, yes: boolean): Promise<void> {
 /**
  * Clica Pass/Resolve só se o botão ainda não é "End Turn", na mesma tarefa do navegador: ler o
  * texto e clicar em duas idas ao navegador deixava o botão virar "End Turn" no meio (sob carga) e o
- * clique encerrava o turno do próprio jogador.
+ * clique encerrava o turno do próprio jogador. Devolve `true` quando clicou.
  */
-async function answerChainWindow(page: Page): Promise<void> {
-  await chainAction(page)
-    .evaluate((el) => {
-      const button = el as HTMLButtonElement;
-      if (!button.disabled && button.textContent !== "End Turn") button.click();
-    })
-    .catch(() => {});
+export async function answerChainWindow(page: Page): Promise<boolean> {
+  const action = chainAction(page);
+  // A pending decision can unmount the button: don't wait 30s for it to come back.
+  if ((await action.count().catch(() => 0)) === 0) return false;
+  return action
+    .evaluate(
+      (el) => {
+        const button = el as HTMLButtonElement;
+        if (button.disabled || button.textContent === "End Turn") return false;
+        button.click();
+        return true;
+      },
+      undefined,
+      { timeout: 1_000 },
+    )
+    .catch(() => false);
 }
 
 /** Passa a prioridade enquanto houver chain (a do jogador e a resposta do bot). */

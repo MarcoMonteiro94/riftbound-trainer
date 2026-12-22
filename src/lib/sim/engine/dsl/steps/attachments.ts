@@ -19,6 +19,7 @@ import { detachCard, locateCard, moveCard } from "../../zones";
 import { ATTACHED_DURATION, type CopyDuration } from "../duration";
 import { equipAbilities } from "../equipment";
 import { activeEffects, inactiveEquipCosts } from "../passives";
+import { COST_EFFECTS } from "../../effect-filters";
 import type { BoundRef } from "../amount";
 import type { StepEnv, StepHandler } from "../interpreter";
 import { boardObjects, type ObjectRef } from "./status";
@@ -172,7 +173,7 @@ function weaponmasterCosts(
 
   const abilities = equipAbilities(keywordsOf(state, defs, id, rules.effectProviders));
   const effects = [
-    ...activeEffects(state, defs, rules.effectProviders),
+    ...activeEffects(state, defs, rules.effectProviders, COST_EFFECTS),
     ...inactiveEquipCosts(state, defs, id),
   ];
   const paymentEnv = {

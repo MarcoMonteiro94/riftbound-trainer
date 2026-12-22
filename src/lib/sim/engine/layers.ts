@@ -25,8 +25,9 @@ import { attachedEffectAlive, restoreCopiedTraits } from "./copies";
 import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
 import { untilYourNextTurnEnd } from "./extra-turns";
-import { readable } from "./readable";
+import { isReadOnly, readable } from "./readable";
 import type { EffectOp } from "./dsl";
+import { MIGHT_EFFECTS, type EffectOpFilter } from "./effect-filters";
 import type {
   CardDefinitionMap,
   GameEvent,
@@ -53,6 +54,7 @@ function isSeat(target: CardInstanceId | Seat): target is Seat {
 export type EffectProvider = (
   state: GameState,
   defs: CardDefinitionMap,
+  filter?: EffectOpFilter,
 ) => readonly ContinuousEffect[];
 
 /** The three forms of Might (143.2.a). */
@@ -155,20 +157,31 @@ export function allEffects(
   state: GameState,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
+  filter?: EffectOpFilter,
 ): ContinuousEffect[] {
   const plain = readable(state);
   // #599: o resultado depende só do estado, das defs e dos providers. Um estado congelado
   // (saída de `produce`) nunca muda, então vale guardar o cálculo por identidade: sem isso,
   // cada leitura de Might/keyword de cada unidade refaz todos os passivos do jogo.
-  if (!Object.isFrozen(plain)) return computeEffects(plain, defs, providers);
+  if (!isReadOnly(plain)) return computeEffects(plain, defs, providers, filter);
   let byDefs = effectsCache.get(plain);
   if (byDefs === undefined) effectsCache.set(plain, (byDefs = new WeakMap()));
   let byProviders = byDefs.get(defs);
   if (byProviders === undefined) byDefs.set(defs, (byProviders = new WeakMap()));
-  let cached = byProviders.get(providers);
+  let entry = byProviders.get(providers);
+  if (entry === undefined) byProviders.set(providers, (entry = {}));
+  if (filter === undefined) {
+    if (entry.all === undefined) {
+      entry.all = Object.freeze(computeEffects(plain, defs, providers)) as ContinuousEffect[];
+    }
+    return entry.all;
+  }
+  let byFilter = entry.byFilter;
+  if (byFilter === undefined) entry.byFilter = byFilter = new WeakMap();
+  let cached = byFilter.get(filter);
   if (cached === undefined) {
-    cached = Object.freeze(computeEffects(plain, defs, providers)) as ContinuousEffect[];
-    byProviders.set(providers, cached);
+    cached = Object.freeze(computeEffects(plain, defs, providers, filter)) as ContinuousEffect[];
+    byFilter.set(filter, cached);
   }
   return cached;
 }
@@ -177,14 +190,27 @@ function computeEffects(
   plain: GameState,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
+  filter?: EffectOpFilter,
 ): ContinuousEffect[] {
-  return [...plain.effects, ...providers.flatMap((provide) => provide(plain, defs))];
+  const stored =
+    filter === undefined
+      ? plain.effects
+      : plain.effects.filter((effect) => filter.accepts(effect.op.kind));
+  const provided = providers.flatMap((provide) => provide(plain, defs, filter));
+  const accepted =
+    filter === undefined ? provided : provided.filter((effect) => filter.accepts(effect.op.kind));
+  return [...stored, ...accepted];
 }
 
-/** `allEffects` por estado congelado, defs e lista de providers (identidade). */
+interface EffectsCacheEntry {
+  all?: ContinuousEffect[];
+  byFilter?: WeakMap<EffectOpFilter, ContinuousEffect[]>;
+}
+
+/** `allEffects` por estado congelado, defs, lista de providers e filtro (identidade). */
 const effectsCache = new WeakMap<
   GameState,
-  WeakMap<CardDefinitionMap, WeakMap<readonly EffectProvider[], ContinuousEffect[]>>
+  WeakMap<CardDefinitionMap, WeakMap<readonly EffectProvider[], EffectsCacheEntry>>
 >();
 
 /**
@@ -233,7 +259,9 @@ export function resolveMight(
 ): ResolvedMight {
   const printed = printedMight(state, defs, id);
   const effects = (
-    all === undefined ? collectEffects(state, defs, id, providers) : effectsOn(all, id)
+    all === undefined
+      ? effectsOn(allEffects(state, defs, providers, MIGHT_EFFECTS), id)
+      : effectsOn(all, id)
   ).sort(byTimestamp);
   const inLayer = (layer: EffectLayer) => effects.filter((effect) => effect.layer === layer);
 
@@ -276,8 +304,9 @@ export function mightForReference(
   defs: CardDefinitionMap,
   id: CardInstanceId,
   providers: readonly EffectProvider[] = [],
+  all?: readonly ContinuousEffect[],
 ): number {
-  return Math.max(0, getMight(state, defs, id, providers));
+  return Math.max(0, getMight(state, defs, id, providers, all));
 }
 
 /** A continuous effect to add: `addEffect` gives it its id, timestamp, layer and snapshot. */

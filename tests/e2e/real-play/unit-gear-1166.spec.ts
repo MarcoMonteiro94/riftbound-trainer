@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   answer,
+  answerChainWindow,
   chainAction,
   equipPopover,
   playFromHand,
@@ -22,17 +23,10 @@ const cardLabel = async (page: Page, region: string | RegExp, prefix: string): P
 /** Ends the turn and plays through the bot's turn until Orianna asks to choose a gear. */
 async function endTurnToOrianna(page: Page): Promise<void> {
   const action = chainAction(page);
-  const clickIfEnabled = () =>
-    action
-      .evaluate((el) => {
-        const button = el as HTMLButtonElement;
-        if (!button.disabled) button.click();
-      })
-      .catch(() => {});
   for (let i = 0; i < 40; i++) {
     const text = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
     if (text === "End Turn") break;
-    if (await action.isEnabled({ timeout: 500 }).catch(() => false)) await clickIfEnabled();
+    await answerChainWindow(page);
     await page.waitForTimeout(150);
   }
   await expect(action).toHaveText("End Turn");
@@ -51,10 +45,7 @@ async function endTurnToOrianna(page: Page): Promise<void> {
     ) {
       return;
     }
-    const label = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
-    if (label !== "End Turn" && (await action.isEnabled({ timeout: 500 }).catch(() => false))) {
-      await clickIfEnabled();
-    }
+    await answerChainWindow(page);
     await page.waitForTimeout(100);
   }
   throw new Error("Orianna - Lady of Clockwork never asked for a gear on turn 2.");
@@ -203,13 +194,26 @@ test("attached unit gear shows 1 Might and keeps its control reachable (Orianna,
   } else {
     // 718.5.c: an Attached card cannot Move on its own; its tag still reads the gear.
     const tag = page.locator("[data-attached-to]").first();
-    await tag.click();
+    // #1291: on the phone the host can Move, so its tap includes the tag: hold it instead.
+    if (testInfo.project.name === "mobile") {
+      const box = (await tag.boundingBox())!;
+      const at = { pointerType: "touch", pointerId: 7, isPrimary: true };
+      const point = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+      const handle = (await tag.elementHandle())!;
+      await handle.dispatchEvent("pointerdown", { ...at, ...point });
+      await page.waitForTimeout(650);
+      await handle.dispatchEvent("pointerup", { ...at, ...point });
+    } else {
+      await tag.click();
+    }
     await expect(page.getByRole("dialog")).toHaveAttribute(
       "aria-label",
       new RegExp(`^${HEXPLATE}, .*large preview$`),
     );
-    proof.note("Attached unit gear without a legal Move: clicking the tag opens its preview");
+    proof.note("Attached unit gear without a legal Move: its tag opens its preview");
     await proof.shot("2-attached-gear-preview");
+    // The long-press dialog ignores a close right after it opens.
+    await page.waitForTimeout(400);
     await page.keyboard.press("Escape");
   }
 });

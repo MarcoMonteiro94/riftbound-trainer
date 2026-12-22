@@ -1,0 +1,269 @@
+/* /account: signed-in account summary and actions in one centered column. */
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 100dvh;
+  max-width: none;
+  margin: 0;
+  padding: 32px 16px;
+  box-sizing: border-box;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.art {
+  width: min(100%, 480px);
+  max-width: none;
+  margin: 0;
+  padding: 0 4px;
+}
+
+.overline {
+  display: inline-block;
+  color: var(--color-primary-pressed);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.artTitle {
+  margin: 8px 0 4px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.artText {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.formPanel {
+  width: min(100%, 480px);
+  min-width: 0;
+  padding: 22px 20px 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .back:hover {
+    color: var(--color-primary-hover);
+  }
+}
+
+.box {
+  width: 100%;
+  min-width: 0;
+}
+
+.title {
+  margin: 8px 0 6px;
+  color: var(--color-text);
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.accountBadge,
+.accountChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.accountBadge {
+  border: 1px solid var(--color-primary-line);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-pressed);
+}
+
+.accountChip {
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.accountActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .primaryButton:hover:not(:disabled) {
+    border-color: var(--color-primary-hover);
+    background-color: var(--color-primary-hover);
+  }
+}
+
+.primaryButton:disabled {
+  border-color: var(--color-border);
+  background-color: transparent;
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.switchAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-quick) var(--ease),
+    background-color var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .switchAction:hover {
+    border-color: var(--color-border-hover);
+    background-color: var(--color-tint-hover);
+  }
+}
+
+/* Admin (#1320): on wide screens the account panel and Invite a friend sit
+   side by side so all four invite states stay visible at 1440x900. */
+.accountColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+}
+
+.pageAdmin {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 480px);
+  justify-content: center;
+  align-content: start;
+  align-items: start;
+  gap: var(--space-4);
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.pageAdmin .accountColumn {
+  grid-column: 1;
+  width: 100%;
+  align-items: stretch;
+}
+
+.pageAdmin .art {
+  width: 100%;
+  padding: 0;
+}
+
+.pageAdmin .formPanel {
+  width: 100%;
+}
+
+.inviteWrap {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+}
+
+.pageAdmin .inviteWrap {
+  grid-column: 2;
+  width: 100%;
+}
+
+.pageAdmin .inviteWrap > section {
+  width: 100%;
+}
+
+@media (max-width: 1023.98px) {
+  .pageAdmin {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: none;
+    margin: 0;
+  }
+
+  .pageAdmin .accountColumn,
+  .pageAdmin .inviteWrap {
+    width: min(100%, 480px);
+  }
+}

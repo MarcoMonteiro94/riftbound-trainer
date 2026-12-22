@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
+  answerChainWindow,
   chainAction,
   endTurn,
   escapeRe,
@@ -254,12 +255,7 @@ async function interceptReaction(page: Page, name: string, effect: string): Prom
             await page.waitForTimeout(250);
             continue;
           }
-          const action = chainAction(page);
-          if (
-            (await action.isEnabled().catch(() => false)) &&
-            (await action.textContent().catch(() => "")) !== "End Turn"
-          ) {
-            await action.click().catch(() => {});
+          if (await answerChainWindow(page)) {
             await page.waitForTimeout(250);
           }
           if ((await logText(page)).includes(effect)) return;
@@ -335,6 +331,13 @@ async function playCustomFlow(page: Page, testCase: MetaCardCase): Promise<void>
   if (flow === undefined) throw new Error(`No custom flow for ${testCase.name}.`);
   const template = loadMetaTemplate(testCase.template);
   const deck = withMetaCards(template, testCase.name, testCase.helper, { extra: flow.extra });
+  if (flow.caster !== undefined) {
+    // #1285: Auto resolve passes your own spell's Priority, so the counter must hold the
+    // Chain open like a player who wants to answer their own spell: switch it off first.
+    await page.addInitScript(() =>
+      window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
+    );
+  }
   await startMatch(page, {
     deck,
     seed: flow.seed,

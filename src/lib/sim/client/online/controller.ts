@@ -429,6 +429,7 @@ export function createRemoteMatchController(
     retryBot: () => undefined,
     setAutoResolveTriggers: () => undefined,
     getAutoResolveTriggers: () => false,
+    setAutoResolvePacer: () => undefined,
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);

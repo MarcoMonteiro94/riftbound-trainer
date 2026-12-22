@@ -134,6 +134,10 @@ export interface SeedLargeMetaOptions {
   readonly matches?: number;
   readonly seed?: number;
   readonly batchSize?: number;
+  /** Temporada UTC `YYYY-MM` do seed; default `META_SEED_SEASON`. */
+  readonly season?: string;
+  /** Deslocamento dos ids (match/room) para seeds paralelos no mesmo banco. */
+  readonly idOffset?: number;
 }
 
 /** Inserts the large deterministic dataset into an already-migrated local test DB. */
@@ -146,8 +150,27 @@ export async function seedLargeMetaDataset(
   const random = mulberry32(options.seed ?? 1289);
   const accounts = Array.from({ length: ACCOUNT_COUNT }, (_, index) => fakeUuid(0x1000, index));
   const accountTemplates = accounts.map((_, index) => index % DECK_TEMPLATES.length);
-  const seasonStartMs = Date.UTC(2026, 11, 1, 0, 0, 0);
-  const seasonSpanMs = Date.UTC(2027, 0, 1, 0, 0, 0) - seasonStartMs - 1;
+  const season = options.season ?? META_SEED_SEASON;
+  const idOffset = options.idOffset ?? 0;
+  if (!Number.isInteger(idOffset) || idOffset < 0) {
+    throw new RangeError("idOffset must be a non-negative integer");
+  }
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(season)) {
+    throw new RangeError("season must use YYYY-MM");
+  }
+  const [seasonYear, seasonMonth] = season.split("-").map(Number) as [number, number];
+  const seasonStartMs = Date.UTC(seasonYear, seasonMonth - 1, 1, 0, 0, 0);
+  const seasonSpanMs =
+    Date.UTC(
+      seasonMonth === 12 ? seasonYear + 1 : seasonYear,
+      seasonMonth === 12 ? 0 : seasonMonth,
+      1,
+      0,
+      0,
+      0,
+    ) -
+    seasonStartMs -
+    1;
 
   for (let batchStart = 0; batchStart < total; batchStart += batchSize) {
     const batchEnd = Math.min(total, batchStart + batchSize);
@@ -185,8 +208,8 @@ export async function seedLargeMetaDataset(
 
     for (let offset = 0; offset < count; offset += 1) {
       const index = batchStart + offset;
-      const matchId = fakeUuid(0x2000, index);
-      const roomId = fakeUuid(0x3000, index);
+      const matchId = fakeUuid(0x2000, index + idOffset);
+      const roomId = fakeUuid(0x3000, index + idOffset);
       const p1Index = Math.floor(random() * ACCOUNT_COUNT);
       const p2Index = (p1Index + 1 + Math.floor(random() * (ACCOUNT_COUNT - 1))) % ACCOUNT_COUNT;
       const p1Account = accounts[p1Index]!;
@@ -285,7 +308,7 @@ export async function seedLargeMetaDataset(
           p1_hand_kept, p2_hand_kept, details_recorded_at, created_at
         )
         select
-          m.match_id, m.room_id, null, m.mode, ${META_SEED_SEASON},
+          m.match_id, m.room_id, null, m.mode, ${season},
           m.finished_at::timestamptz - interval '60 seconds', m.finished_at::timestamptz,
           60000, 'victory', m.winner_seat,
           m.p1_account, m.p2_account, m.winner_account,

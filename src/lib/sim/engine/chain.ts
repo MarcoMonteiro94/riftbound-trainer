@@ -135,6 +135,12 @@ export interface EngineRules {
    * `EngineRules` needs none; absent, a kill runs `ON_DEATH_HOOKS` (none).
    */
   readonly onDeath?: readonly DeathHook[];
+  /**
+   * #1313: true only on the `dry` path of `legalIntents`/`checkIntent`: the
+   * resulting state is discarded, so finalization may run its trial straight
+   * on the throwaway draft instead of previewing in a copy and running again.
+   */
+  readonly dryCheck?: boolean;
 }
 
 export interface ChainContext {

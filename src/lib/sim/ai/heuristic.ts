@@ -1,4 +1,5 @@
 import {
+  allEffects,
   cardInstanceId,
   getMight,
   ASSIGN_COMBAT_DAMAGE,
@@ -8,12 +9,14 @@ import {
   type BattlefieldState,
   type CardDefinition,
   type CardInstanceId,
+  type ContinuousEffect,
   type EvalContext,
   type IntentInput,
   type ObjectFilter,
   type ObjectRef,
   type Step,
 } from "@/lib/sim/engine";
+import { MIGHT_EFFECTS } from "@/lib/sim/engine/effect-filters";
 import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
 import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
 import { runesOf } from "@/lib/sim/engine/payment";
@@ -55,9 +58,13 @@ function definition({ view, defs }: BotInput, id: string | undefined) {
   return card && defs[card.defId];
 }
 
-function readUnit(input: BotInput, id: CardInstanceId): Unit {
+function readUnit(
+  input: BotInput,
+  id: CardInstanceId,
+  effects?: readonly ContinuousEffect[],
+): Unit {
   const card = input.view.cards[id]!;
-  const might = getMight(input.view, input.defs, id, input.rules.effectProviders);
+  const might = getMight(input.view, input.defs, id, input.rules.effectProviders, effects);
   return {
     id,
     friendly: card.controller === input.seat,
@@ -689,10 +696,18 @@ export function createHeuristicBot(
       if (candidates.length === 1) return candidates[0]!;
       const { view, seat } = input;
       const knownUnits = new Map<string, Unit>();
+      let mightEffects: readonly ContinuousEffect[] | undefined;
+      const effectsOfView = () =>
+        (mightEffects ??= allEffects(
+          input.view,
+          input.defs,
+          input.rules.effectProviders,
+          MIGHT_EFFECTS,
+        ));
       const unitAt = (id: string): Unit => {
         const known = knownUnits.get(id);
         if (known) return known;
-        const unit = readUnit(input, cardInstanceId(id));
+        const unit = readUnit(input, cardInstanceId(id), effectsOfView());
         knownUnits.set(id, unit);
         return unit;
       };
