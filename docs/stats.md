@@ -259,7 +259,9 @@ winRate, lowSample, notice }` com `winRate` só em n >= 20,
   `stats-page.test.tsx`, `stats-data.test.ts`, `stats-screen.test.tsx`,
   `stats-view.test.tsx`, `tests/db/global-stats.test.ts`,
   `tests/db/global-stats-sample.test.ts` e
-  `tests/e2e/stats-meta-1290.spec.ts` (screenshots em
+  `tests/e2e/stats-meta-1290.spec.ts` e
+  `tests/e2e/stats-meta-real-1290.spec.ts` (este sem mock, contra o Postgres
+  semeado por `tests/support/meta-stats-seed.ts`; screenshots em
   `docs/screenshots/i1290/`). O leaderboard segue o mesmo padrão de cliente
   (`leaderboard-screen.tsx`/`leaderboard-data.ts`, #1133) em
   `tests/unit/app/leaderboard-*.test.*` e `tests/e2e/leaderboard.spec.ts`.

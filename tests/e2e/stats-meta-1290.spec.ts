@@ -9,7 +9,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { makeDefaultMetaFixture, type MetaFixture } from "../support/meta-fixtures";
+import {
+  makeDefaultMetaFixture,
+  makeFewMatchesFixture,
+  makeOldMatchesFixture,
+  type MetaFixture,
+} from "../support/meta-fixtures";
 import type { MetaOverview } from "../../src/lib/stats/meta-contract";
 
 const PIXEL = Buffer.from(
@@ -62,6 +67,7 @@ async function queryParams(url: URL): Promise<{
 
 interface MockOptions {
   readonly fixture?: MetaFixture;
+  readonly currentFixture?: { value: MetaFixture };
   readonly holdMode?: string;
   readonly holdPromise?: { promise: Promise<void>; release: () => void };
   readonly failDetailOnce?: { value: boolean };
@@ -108,7 +114,10 @@ async function installMetaApi(page: Page, options: MockOptions = {}): Promise<vo
         return;
       }
       const legend = url.searchParams.get("legend") ?? "";
-      const fixture = options.fixture ?? fixtureFor(filters.mode, filters.period);
+      const fixture =
+        options.currentFixture?.value ??
+        options.fixture ??
+        fixtureFor(filters.mode, filters.period);
       const detail = fixture.details[legend];
       if (detail === undefined) {
         await route.fulfill({
@@ -134,16 +143,20 @@ async function installMetaApi(page: Page, options: MockOptions = {}): Promise<vo
       return;
     }
     if (url.pathname === "/api/stats/meta") {
-      const fixture = options.fixture ?? fixtureFor(filters.mode, filters.period);
-      const body = options.fixture
-        ? {
-            ...fixture.overview,
-            mode: filters.mode,
-            period: filters.period,
-            season: filters.season,
-            periodLabel: filters.periodLabel,
-          }
-        : fixture.overview;
+      const fixture =
+        options.currentFixture?.value ??
+        options.fixture ??
+        fixtureFor(filters.mode, filters.period);
+      const body =
+        options.fixture !== undefined || options.currentFixture !== undefined
+          ? {
+              ...fixture.overview,
+              mode: filters.mode,
+              period: filters.period,
+              season: filters.season,
+              periodLabel: filters.periodLabel,
+            }
+          : fixture.overview;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -583,6 +596,127 @@ test.describe("screenshots and viewport matrix", () => {
   ] as const;
   const tabs = ["tier", "legend", "matchups"] as const;
 
+  test("visual metrics: 62/68 rows, border-box, mono play rate and long names at 1024, 390 and 360", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "matrix runs once with setViewportSize");
+    test.setTimeout(180_000);
+    await installMetaApi(page);
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/stats?period=season&season=2031-03&mode=ranked");
+    await expect(page.getByTestId("stats-tier-table")).toBeVisible();
+    const tier = await page.evaluate(() => {
+      const table = document.querySelector<HTMLElement>('[data-testid="stats-tier-table"]')!;
+      const row = table.querySelector<HTMLElement>('[data-testid="stats-tier-row"]')!;
+      const cells = [...row.children] as HTMLElement[];
+      const games = getComputedStyle(cells[2]!);
+      const rate = getComputedStyle(cells[9]!);
+      const names = [
+        ...table.querySelectorAll<HTMLElement>('[data-testid="stats-tier-legend-name"]'),
+      ].map((element) => ({
+        text: element.textContent ?? "",
+        height: element.getBoundingClientRect().height,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        whiteSpace: getComputedStyle(element).whiteSpace,
+      }));
+      return {
+        rowHeight: row.getBoundingClientRect().height,
+        boxSizing: getComputedStyle(cells[0]!).boxSizing,
+        gamesFont: games.fontFamily,
+        rateFont: rate.fontFamily,
+        gamesSize: games.fontSize,
+        rateSize: rate.fontSize,
+        gamesAlign: games.textAlign,
+        rateAlign: rate.textAlign,
+        firstWidth: cells[0]!.getBoundingClientRect().width,
+        legendWidth: cells[1]!.getBoundingClientRect().width,
+        names,
+      };
+    });
+    expect(tier.boxSizing).toBe("border-box");
+    expect(tier.rowHeight).toBeGreaterThanOrEqual(61);
+    expect(tier.rowHeight).toBeLessThanOrEqual(63);
+    expect(tier.rateFont).toBe(tier.gamesFont);
+    expect(tier.rateSize).toBe(tier.gamesSize);
+    expect(tier.rateAlign).toBe(tier.gamesAlign);
+    expect(tier.firstWidth).toBeLessThanOrEqual(56);
+    expect(tier.legendWidth).toBeGreaterThanOrEqual(130);
+    const seraphine = tier.names.find((name) => name.text.includes("Seraphine"));
+    expect(seraphine).toBeDefined();
+    expect(seraphine!.height).toBeLessThanOrEqual(22);
+    expect(seraphine!.whiteSpace).toBe("nowrap");
+    for (const name of tier.names) {
+      expect(name.scrollWidth, `${name.text} overflow`).toBeLessThanOrEqual(name.clientWidth + 1);
+    }
+
+    for (const viewport of [
+      { width: 1024, height: 768 },
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/stats?tab=legend&period=season&season=2031-03&mode=ranked");
+      await expect(page.getByTestId("stats-cards-section")).toBeVisible();
+      const names = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-testid="stats-matchup-name"]')].map(
+          (element) => {
+            const style = getComputedStyle(element);
+            return {
+              text: element.textContent ?? "",
+              overflowWrap: style.overflowWrap,
+              wordBreak: style.wordBreak,
+              scrollWidth: element.scrollWidth,
+              clientWidth: element.clientWidth,
+            };
+          },
+        ),
+      );
+      expect(names.length).toBeGreaterThan(0);
+      expect(
+        names.some((name) =>
+          ["Mordekaiser", "Seraphine", "Miss Fortune", "Renata Glasc"].some((word) =>
+            name.text.includes(word),
+          ),
+        ),
+      ).toBe(true);
+      for (const name of names) {
+        expect(name.overflowWrap, `${name.text} wrap`).toBe("normal");
+        expect(name.wordBreak, `${name.text} word-break`).toBe("normal");
+        expect(name.scrollWidth, `${name.text} overflow`).toBeLessThanOrEqual(name.clientWidth + 1);
+      }
+      await page.getByTestId("stats-legend-select").selectOption("Mordekaiser - Iron Revenant");
+      await expect(page.getByTestId("stats-legend-view").locator("h2")).toHaveText("Mordekaiser");
+      const heading = await page.evaluate(() => {
+        const element = document.querySelector<HTMLElement>(
+          '[data-testid="stats-legend-view"] h2',
+        )!;
+        const style = getComputedStyle(element);
+        return {
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          overflowWrap: style.overflowWrap,
+        };
+      });
+      expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth + 1);
+      expect(heading.overflowWrap).toBe("normal");
+
+      if (viewport.width < 980) {
+        await page.goto("/stats?period=season&season=2031-03&mode=ranked");
+        await expect(page.getByTestId("stats-tier-list")).toBeVisible();
+        const summary = await page
+          .locator('[data-testid="stats-tier-phone-row"] summary')
+          .first()
+          .boundingBox();
+        expect(summary).not.toBeNull();
+        expect(summary!.height).toBeGreaterThanOrEqual(67);
+        expect(summary!.height).toBeLessThanOrEqual(69);
+        expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
   test("three tabs at five viewports in dark and light: no overflow, 44px, AA contrast and screenshots", async ({
     page,
   }, testInfo) => {
@@ -623,6 +757,90 @@ test.describe("screenshots and viewport matrix", () => {
               type: "jpeg",
               quality: 82,
               path: path.join(outDir, `${tab}-${viewport.width}x${viewport.height}-${theme}.jpg`),
+            });
+            if (
+              tab === "legend" &&
+              theme === "dark" &&
+              (viewport.width === 1440 || viewport.width === 390)
+            ) {
+              await page.screenshot({
+                type: "jpeg",
+                quality: 82,
+                fullPage: true,
+                path: path.join(
+                  outDir,
+                  `legend-full-${viewport.width}x${viewport.height}-dark.jpg`,
+                ),
+              });
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test("few matches and old matches (Not tracked yet) screenshots in all tabs at 1440 and 390", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "matrix runs once with setViewportSize");
+    test.setTimeout(300_000);
+    const outDir = process.env.STATS_SCREENSHOTS_DIR;
+    if (outDir !== undefined) fs.mkdirSync(outDir, { recursive: true });
+    const states = [
+      { name: "few", fixture: makeFewMatchesFixture() },
+      { name: "old", fixture: makeOldMatchesFixture() },
+    ] as const;
+    const currentFixture = { value: states[0].fixture as MetaFixture };
+    await installMetaApi(page, { currentFixture });
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const mobile = viewport.width < 980;
+      for (const state of states) {
+        currentFixture.value = state.fixture;
+        for (const tab of tabs) {
+          await page.goto(`/stats?tab=${tab}&period=season&season=2031-03&mode=ranked`);
+          if (tab === "tier") {
+            await expect(
+              mobile ? page.getByTestId("stats-tier-list") : page.getByTestId("stats-tier-table"),
+            ).toBeVisible();
+            if (state.name === "few") {
+              await expect(
+                mobile ? page.getByTestId("stats-tier-list") : page.getByTestId("stats-tier-table"),
+              ).toContainText("Not enough games yet");
+            }
+          } else if (tab === "legend") {
+            await expect(page.getByTestId("stats-legend-view")).toBeVisible();
+            await expect(page.getByTestId("stats-cards-section")).toBeVisible();
+            if (state.name === "old") {
+              await expect(page.getByTestId("stats-not-tracked").first()).toContainText(
+                "Not tracked yet",
+              );
+            } else {
+              await expect(page.getByTestId("stats-few-message").first()).toContainText(
+                "games. Cards, hands and decks show up after that.",
+              );
+            }
+          } else {
+            await expect(
+              mobile
+                ? page.getByTestId("stats-matchup-phone")
+                : page.getByTestId("stats-matchup-grid"),
+            ).toBeVisible();
+          }
+          await setTheme(page, "dark");
+          if (outDir !== undefined) {
+            await warmImages(page);
+            await page.screenshot({
+              type: "jpeg",
+              quality: 82,
+              fullPage: true,
+              path: path.join(
+                outDir,
+                `${state.name}-${tab}-${viewport.width}x${viewport.height}-dark.jpg`,
+              ),
             });
           }
         }

@@ -708,7 +708,7 @@ export function TierListView({
                             onOpenLegend(row.legend);
                           }}
                         >
-                          <b>
+                          <b data-testid="stats-tier-legend-name">
                             {name}
                             <Pips legend={row.legend} />
                           </b>
@@ -737,7 +737,9 @@ export function TierListView({
                         formatPercent(row.adjusted)
                       )}
                     </td>
-                    <td className={styles.numCell}>{formatPercent(row.playRate)}</td>
+                    <td className={`${styles.num} ${styles.numCell}`}>
+                      {formatPercent(row.playRate)}
+                    </td>
                   </tr>
                 );
               })}
@@ -769,7 +771,7 @@ export function TierListView({
                   <span className={`${styles.num} ${styles.muted}`}>{index + 1}</span>
                   <Chip name={row.legend} className={styles.thumbFrame} sizes="36px" />
                   <span>
-                    <span className={styles.pName}>
+                    <span className={styles.pName} data-testid="stats-tier-phone-name">
                       {name}
                       <Pips legend={row.legend} />
                     </span>
@@ -1522,7 +1524,7 @@ function MatchupsSection({
                 <MatchupStrip row={entry} />
                 <span className={styles.b}>
                   <span className={styles.t}>
-                    <span>{opponentName}</span>
+                    <span data-testid="stats-matchup-name">{opponentName}</span>
                     <span className={`${styles.num} ${few ? styles.muted : toneClass(entry.tone)}`}>
                       {few ? "–" : formatPercent(entry.winRate, 0)}
                     </span>

@@ -50,6 +50,9 @@ function defaultLegendNames(count = 33): string[] {
     "Garen - Might of Demacia",
     "Lux - Lady of Luminosity",
     "Seraphine - Starry-Eyed Songstress",
+    "Mordekaiser - Iron Revenant",
+    "Miss Fortune - Bounty Hunter",
+    "Renata Glasc - Chem-Baroness",
   ];
   const result = [...preferred];
   for (const name of all) {
@@ -179,11 +182,21 @@ function setPair(
     secondA: orderMissing ? zero : outcome.secondA,
     medianTurns: orderMissing ? null : outcome.medianTurns,
   });
+  // Perspectiva de b: quem joga primeiro em b é quem joga segundo em a; as
+  // vitórias complementam as derrotas do lado a naquele turno.
+  const inverseFirst = {
+    games: outcome.secondA.games,
+    wins: outcome.secondA.games - outcome.secondA.wins,
+  };
+  const inverseSecond = {
+    games: outcome.firstA.games,
+    wins: outcome.firstA.games - outcome.firstA.wins,
+  };
   pairs.set(`${b}\u0000${a}`, {
     games: outcome.games,
     winsA: outcome.games - outcome.winsA,
-    firstA: orderMissing ? zero : outcome.secondA,
-    secondA: orderMissing ? zero : outcome.firstA,
+    firstA: orderMissing ? zero : inverseFirst,
+    secondA: orderMissing ? zero : inverseSecond,
     medianTurns: orderMissing ? null : outcome.medianTurns,
   });
 }

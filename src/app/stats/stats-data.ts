@@ -315,7 +315,25 @@ export function periodFilterLabel(period: StatsPeriod): string {
   return PERIOD_LABELS[period];
 }
 
-/** "today at 10:31" (mesmo dia UTC) ou "2031-03-05 at 10:31". */
+const CLOCK_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/**
+ * "today at 10:31" no mesmo dia UTC; nos outros dias "Mar 22, 10:31" e, quando
+ * o ano difere do atual, "Mar 22, 2031, 10:31".
+ */
 export function formatUpdatedClock(iso: string, now: number = Date.now()): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return iso;
@@ -326,7 +344,11 @@ export function formatUpdatedClock(iso: string, now: number = Date.now()): strin
     date.getUTCMonth() === today.getUTCMonth() &&
     date.getUTCDate() === today.getUTCDate();
   const time = `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-  return sameDay ? `today at ${time}` : `${date.toISOString().slice(0, 10)} at ${time}`;
+  if (sameDay) return `today at ${time}`;
+  const month = CLOCK_MONTHS[date.getUTCMonth()] ?? "";
+  const day = date.getUTCDate();
+  const year = date.getUTCFullYear() === today.getUTCFullYear() ? "" : `, ${date.getUTCFullYear()}`;
+  return `${month} ${day}${year}, ${time}`;
 }
 
 /** "Annie - Dark Child" → nome curto e epíteto ("Annie", "Dark Child"). */

@@ -275,7 +275,8 @@ describe("offline cache, labels and deck builder link (#1290)", () => {
   it("formats labels and the offline clock deterministically", () => {
     const now = Date.UTC(2031, 2, 22, 12, 0, 0);
     expect(formatUpdatedClock("2031-03-22T10:31:00.000Z", now)).toBe("today at 10:31");
-    expect(formatUpdatedClock("2031-03-05T09:05:00.000Z", now)).toBe("2031-03-05 at 09:05");
+    expect(formatUpdatedClock("2031-03-05T09:05:00.000Z", now)).toBe("Mar 5, 09:05");
+    expect(formatUpdatedClock("2030-12-31T23:59:00.000Z", now)).toBe("Dec 31, 2030, 23:59");
     expect(formatUpdatedClock("not-a-date", now)).toBe("not-a-date");
     expect(periodFilterLabel("7d")).toBe("Last 7 days");
     expect(splitLegendName("Annie - Dark Child")).toEqual({

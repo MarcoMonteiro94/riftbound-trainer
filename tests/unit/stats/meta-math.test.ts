@@ -94,8 +94,14 @@ describe("meta contract fixtures (#1290)", () => {
       expect(inverse, `${cell.legend} vs ${cell.opponent}`).toBeDefined();
       expect(inverse!.games).toBe(cell.games);
       expect(inverse!.wins).toBe(cell.games - cell.wins);
-      expect(inverse!.first).toEqual(cell.second);
-      expect(inverse!.second).toEqual(cell.first);
+      expect(inverse!.first).toEqual({
+        games: cell.second.games,
+        wins: cell.second.games - cell.second.wins,
+      });
+      expect(inverse!.second).toEqual({
+        games: cell.first.games,
+        wins: cell.first.games - cell.first.wins,
+      });
     }
     for (const legend of overview.legends) {
       const games = overview.cells

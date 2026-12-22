@@ -169,14 +169,9 @@ export function StatsScreen({ filters: initial }: StatsScreenProps) {
     }
 
     const controller = new AbortController();
-    const cachedNow = readCachedOverview(dataFilters);
-    if (overviewRef.current === null && cachedNow === null) setStatus("loading");
+    if (overviewRef.current === null) setStatus("loading");
     else setStatus("ready");
-    const request =
-      cachedNow !== null && overviewRef.current === null
-        ? Promise.resolve(cachedNow.data)
-        : fetchMetaOverview(dataFilters, controller.signal);
-    request
+    fetchMetaOverview(dataFilters, controller.signal)
       .then((data) => {
         if (!active) return;
         writeCachedOverview(dataFilters, data);
@@ -232,12 +227,7 @@ export function StatsScreen({ filters: initial }: StatsScreenProps) {
       };
     }
     const controller = new AbortController();
-    const cachedNow = readCachedDetail(dataFilters, resolvedLegend);
-    const request =
-      cachedNow !== null && detailRef.current === null
-        ? Promise.resolve(cachedNow.data)
-        : fetchMetaLegendDetail(dataFilters, resolvedLegend, controller.signal);
-    request
+    fetchMetaLegendDetail(dataFilters, resolvedLegend, controller.signal)
       .then((data) => {
         if (!active) return;
         writeCachedDetail(dataFilters, data);
