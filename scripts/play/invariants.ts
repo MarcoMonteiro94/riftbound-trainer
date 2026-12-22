@@ -37,10 +37,21 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   }
   const seat = table.dataset.seat ?? "p1";
 
+  // SVG dentro de um controle (ícone de botão) recebe o nome do controle mais próximo;
+  // o contrário expunha `svg[?]` no lugar do botão que realmente cobria o alvo (#1308/#1292).
+  const controlOf = (el: Element): Element => {
+    if (el.namespaceURI !== "http://www.w3.org/2000/svg") return el;
+    return (
+      el.closest(
+        "button, a[href], summary, [role='button'], [role='checkbox'], [role='menuitem']",
+      ) ?? el
+    );
+  };
   const nameOf = (el: Element): string => {
-    const label = el.getAttribute("aria-label")?.trim();
-    const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-    return `${el.tagName.toLowerCase()}[${label || text || "?"}]`;
+    const target = controlOf(el);
+    const label = target.getAttribute("aria-label")?.trim();
+    const text = (target.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+    return `${target.tagName.toLowerCase()}[${label || text || "?"}]`;
   };
   const shown = (el: Element): boolean =>
     (el as HTMLElement).checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
@@ -84,6 +95,13 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   }
 
   // 2 + 3. Nada interativo fora da janela nem coberto por outro elemento.
+  const targetMode = [...document.querySelectorAll<HTMLElement>("button")].some(
+    (b) =>
+      shown(b) &&
+      /^(Play here|Move here|Hide here)(?::|\s|$)/.test(
+        (b.getAttribute("aria-label") ?? "").trim(),
+      ),
+  );
   const interactive = document.querySelectorAll(
     'button, a[href], input, select, textarea, [role="button"], [role="checkbox"], [role="menuitem"]',
   );
@@ -106,6 +124,8 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     const N = 7;
     let hits = 0;
     let centerHit: Element | null = null;
+    const outsideHits: Element[] = [];
+    let missingHit = false;
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < N; j++) {
         const x = c.left + ((i + 0.5) / N) * visibleW;
@@ -113,6 +133,8 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
         const hit = document.elementFromPoint(x, y);
         if (i === 3 && j === 3) centerHit = hit;
         if (hit !== null && (el.contains(hit) || el.closest("label")?.contains(hit))) hits++;
+        else if (hit === null) missingHit = true;
+        else outsideHits.push(hit);
       }
     }
     const label = el.getAttribute("aria-label") ?? "";
@@ -120,20 +142,28 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     // A mão em leque também se sobrepõe por desenho (#747): basta uma faixa à mostra.
     const isRune = /^(Exhaust|Recycle) .*Rune/.test(label) || /^Select .*playable/.test(label);
     if (isRune ? hits > 0 : hits / (N * N) >= 0.15) continue;
+    const coverer = centerHit as HTMLElement | null;
+    const decisionCover = coverer !== null && coverer.closest('[data-testid="decision"]') !== null;
+    // Um diálogo realmente modal (aria-modal, resultado, preview, lista de pilha) cobre o que
+    // fica fora dele por desenho: o controle precisa continuar alcançável dentro do diálogo.
+    // O Decision fica de fora: a #1284 exige Undo e painel lateral acessíveis com ele aberto, e
+    // os alvos da própria decisão ("Choose ...") têm de continuar clicáveis.
+    const modalRoot =
+      coverer !== null && !decisionCover
+        ? coverer.closest(
+            '[aria-modal="true"], [data-testid="game-result"], [aria-label*="large preview" i], [data-testid="pile-viewer"]',
+          )
+        : null;
+    if (modalRoot !== null && !modalRoot.contains(el)) continue;
     // Com um destino aberto ("Play here", "Move here") ou uma decisão no ar, a mesa está em modo
     // modal: o overlay do destino/decisão cobre o que não é alvo dele (mover outra unidade,
     // prévia da battlefield, outra carta da mão) e isso é o desenho, não um bug.
-    const coverer = centerHit as HTMLElement | null;
-    const modal =
+    const covererLabel =
+      coverer === null ? "" : (coverer.closest("button")?.getAttribute("aria-label") ?? "").trim();
+    const targetOverlay =
       coverer !== null &&
-      (coverer.closest('[data-testid="decision"], [role="dialog"]') !== null ||
-        /^(Play here|Move here|Choose )/.test(
-          (
-            coverer.closest("button")?.getAttribute("aria-label") ??
-            coverer.textContent ??
-            ""
-          ).trim(),
-        ));
+      (/^(Play here|Move here|Hide here|Choose )/.test(covererLabel) ||
+        (coverer.closest('[data-testid="play-action"]') !== null && targetMode));
     // Título "Turn N · Você" fixo do log cobre entradas roladas por baixo dele; checkbox cru fica
     // sob o próprio rótulo (ele é quem recebe o clique).
     if (
@@ -162,15 +192,73 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     // (#539/#683/#747): quem fica por cima é a runa/unidade, que é clicável.
     // A prévia grande de uma carta é modal e cobre o resto da tela.
     if (coverer?.closest('[aria-label*="large preview" i]')) continue;
-    const cl = (coverer?.closest("button")?.getAttribute("aria-label") ?? "").trim();
-    if (/^(Exhaust|Recycle) .*Rune/.test(cl)) continue;
-    if (/^Preview /.test(label) && coverer?.closest("ul[aria-label*='units' i]")) continue;
+    // A escolha de runas espalha a linha de runas sobre a Base (#640): a Base fica coberta de
+    // propósito enquanto o jogador escolhe as runas na própria linha.
+    if (coverer?.closest("[data-spread]")) continue;
+    if (/^(Exhaust|Recycle) .*Rune/.test(covererLabel)) continue;
+    // O leque de unidades do battlefield sobrepõe as cartas vizinhas de propósito (#540/#683):
+    // um "View <unidade>" coberto só por outra carta/controle do mesmo leque mantém a faixa à
+    // mostra. Se o hit for a própria ul (ex.: botão com pointer-events: none), continua violação.
+    const unitsList = el.closest("ul[aria-label*='units' i]");
+    if (
+      unitsList !== null &&
+      /^View /.test(label) &&
+      !missingHit &&
+      outsideHits.every(
+        (hit) =>
+          hit.closest('[data-card-id][data-card-type="unit"]') !== null ||
+          (hit !== unitsList && unitsList.contains(hit) && hit.closest("button, a") !== null),
+      )
+    )
+      continue;
+    // #1291: no celular deitado uma unidade com 2+ Equipment mantém só uma faixa do
+    // "View <unidade>" à mostra e o resto cai nas etiquetas da própria unidade
+    // ([data-attachments] dela), que continuam com a própria prévia. Exige ao menos um ponto
+    // no View e todos os demais dentro dessas etiquetas; 0 pontos ou outro rótulo (Move,
+    // Choose, Equip, Abilities) continua violação.
+    if (/^View /.test(label) && hits > 0 && !missingHit) {
+      const unitId = el.querySelector("[data-card-id]")?.getAttribute("data-card-id");
+      const slot = el.closest("li, [data-equipped]") ?? el.parentElement;
+      const attachments =
+        unitId && slot ? slot.querySelector(`[data-attachments="${CSS.escape(unitId)}"]`) : null;
+      if (attachments !== null && outsideHits.every((hit) => attachments.contains(hit))) {
+        continue;
+      }
+    }
+    // #541: a prévia da battlefield fica atrás das unidades (dos dois lados) e do Facedown,
+    // que são clicáveis; o botão de prévia continua válido na faixa que sobra.
+    if (
+      /^Preview /.test(label) &&
+      !missingHit &&
+      outsideHits.every(
+        (hit) =>
+          hit.closest("ul[aria-label*='units' i]") !== null ||
+          hit.closest('[aria-label^="Facedown Zone"]') !== null,
+      )
+    )
+      continue;
     // #893: board cards without an own action are "View <carta>" buttons; como os
     // "Select/Preview", ficam cobertos de propósito pelo overlay modal de destino.
-    if (modal && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
+    // Para o Decision mantém-se só essa lista de rótulos de carta (+ as pilhas passivas, que
+    // não são alvo nem controle do painel): Undo, painel lateral e "Choose ..." continuam
+    // obrigatórios à vista (#1284).
+    if (
+      targetOverlay &&
+      /^(Move |Preview |Select |View |Exhaust |Recycle |Abilities of )/.test(label)
+    )
+      continue;
+    if (decisionCover && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
+    if (decisionCover && /^[^:]+: (?:Trash|Main Deck|Banishment|Rune Deck), /.test(label)) continue;
+    const coveredBy = centerHit ? nameOf(centerHit) : "nothing";
+    // O contêiner da barra flutuante no detalhe permite reconhecer o #1308 sem aceitar
+    // qualquer svg/botão do mesmo rótulo em outro lugar da mesa.
+    const coveredByFull =
+      centerHit?.closest('[data-testid="play-action"]') !== null && centerHit !== null
+        ? `play-action > ${coveredBy}`
+        : coveredBy;
     add(
       "covered",
-      `${nameOf(el)} is covered by ${centerHit ? nameOf(centerHit) : "nothing"} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
+      `${nameOf(el)} is covered by ${coveredByFull} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
     );
   }
 
@@ -224,7 +312,10 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   }
 
   // 6. A decisão aberta está à vista e tem algo clicável dentro da janela.
-  if (table.dataset.decision === "pending") {
+  // Enquanto é o bot/oponente quem decide, a mesa mostra só o aviso de espera (mesmo escondido
+  // na gaveta do painel no celular): não há painel do jogador para exigir à vista.
+  const waitingForOpponent = document.querySelector('[data-testid="decision-waiting"]') !== null;
+  if (table.dataset.decision === "pending" && !waitingForOpponent) {
     const decision = document.querySelector<HTMLElement>('[data-testid="decision"]');
     const banner = [...document.querySelectorAll<HTMLElement>("body *")].some((e) => {
       const own = [...e.childNodes]

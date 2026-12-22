@@ -3,7 +3,8 @@
  * injetado), confere as invariantes da mesa a cada passo e devolve a primeira violação junto
  * com as ações jogadas. `replay` repete uma sequência de ações (para encolher e para reproduzir).
  */
-import type { Browser, BrowserContext, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+import type { Buffer } from "node:buffer";
 import { authStatePath } from "./auth-state";
 import { startMatch } from "./driver";
 import { checkInvariants } from "./invariants";
@@ -30,6 +31,23 @@ export const VIEWPORTS: readonly ViewportSpec[] = [
   { name: "844x390", width: 844, height: 390, mobile: true },
 ];
 
+/** Filtra as telas da suíte por `PROP_VIEWPORTS` ("390x844,844x390"); vazio = todas. */
+export function selectViewports(
+  raw: string | undefined,
+  all: readonly ViewportSpec[] = VIEWPORTS,
+): readonly ViewportSpec[] {
+  const names = (raw ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+  if (names.length === 0) return all;
+  const unknown = names.filter((name) => !all.some((v) => v.name === name));
+  if (unknown.length > 0) {
+    throw new Error(`Unknown PROP_VIEWPORTS: ${unknown.join(", ")}`);
+  }
+  return all.filter((v) => names.includes(v.name));
+}
+
 export interface RunConfig {
   readonly deck: string;
   readonly seed: number;
@@ -48,17 +66,36 @@ export interface RunResult {
   readonly finished: boolean;
   /** Em qual passo a violação apareceu (0 = antes de qualquer clique). */
   readonly step: number;
+  /** O deadline estourou antes de a partida terminar nem achar violação (não é "sem violação"). */
+  readonly expired: boolean;
+  /** PNG do estado da violação, quando pedido em `RunOptions.screenshot`. */
+  readonly screenshot?: Buffer;
 }
 
+export interface RunOptions {
+  /** Relógio limite (ms epoch): ao estourar, a execução para e não reporta violação. */
+  readonly deadline?: number;
+  /** Tira um screenshot no primeiro estado de violação (para o artefato da falha). */
+  readonly screenshot?: boolean;
+}
+
+export const DEFAULT_TIMEOUT_MS = 5_000;
+
 export async function newPlayContext(browser: Browser, v: ViewportSpec): Promise<BrowserContext> {
-  return browser.newContext({
+  const context = await browser.newContext({
     viewport: { width: v.width, height: v.height },
     isMobile: v.mobile,
     hasTouch: v.mobile,
     deviceScaleFactor: v.mobile ? 2 : 1,
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
+    baseURL:
+      process.env.E2E_BASE_URL ??
+      `http://localhost:${Number(process.env.E2E_APP_PORT ?? 3100) || 3100}`,
     storageState: authStatePath(),
   });
+  // Nenhuma espera do harness pode herdar os 30s padrão do Playwright: o alvo some entre
+  // um instante e outro e uma espera longa trava o worker sem falha visível.
+  context.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
+  return context;
 }
 
 /** Erros de console e de página desde o início (a invariante "nenhum erro de console"). */
@@ -100,33 +137,88 @@ async function candidates(page: Page): Promise<Candidate[]> {
   return out;
 }
 
-const seqOf = (page: Page) => page.getByTestId("match-table").getAttribute("data-seq");
+const seqOf = (page: Page) =>
+  page.getByTestId("match-table").getAttribute("data-seq", { timeout: DEFAULT_TIMEOUT_MS });
 
 async function isFinished(page: Page): Promise<boolean> {
-  return (await page.getByTestId("match-table").getAttribute("data-status")) === "finished";
+  return (
+    (await page
+      .getByTestId("match-table")
+      .getAttribute("data-status", { timeout: DEFAULT_TIMEOUT_MS })) === "finished"
+  );
 }
 
 /** Espera a vez do bot passar até haver algo a clicar; `null` se a partida acabou, `[]` se travou. */
-async function waitForActions(page: Page, timeoutMs: number): Promise<Candidate[] | null> {
-  const deadline = Date.now() + timeoutMs;
+async function waitForActions(
+  page: Page,
+  timeoutMs: number,
+  deadline?: number,
+): Promise<Candidate[] | null> {
+  const until =
+    deadline === undefined ? Date.now() + timeoutMs : Math.min(Date.now() + timeoutMs, deadline);
   for (;;) {
     if (await isFinished(page)) return null;
     const found = await candidates(page);
     if (found.length > 0) return found;
-    if (Date.now() > deadline) return [];
+    if (Date.now() >= until) return [];
     await page.waitForTimeout(80);
   }
 }
 
-async function click(page: Page, name: string): Promise<string | null> {
+/**
+ * Primeiro ponto de uma grade 7x7 (como a invariante) que realmente recebe o clique no
+ * elemento. O centro pode estar coberto por outra carta/etiqueta e ainda sobrar uma faixa
+ * clicável (#844x390 Recruit em leque); devolve null quando nenhum ponto alcança o alvo.
+ */
+async function reachablePoint(button: Locator): Promise<{ x: number; y: number } | null> {
+  return button
+    .evaluate(
+      (el) => {
+        const N = 7;
+        const r = el.getBoundingClientRect();
+        const left = Math.max(r.left, 0);
+        const top = Math.max(r.top, 0);
+        const right = Math.min(r.right, window.innerWidth);
+        const bottom = Math.min(r.bottom, window.innerHeight);
+        if (right - left < 2 || bottom - top < 2) return null;
+        const points: { x: number; y: number; d: number }[] = [];
+        for (let i = 0; i < N; i++) {
+          for (let j = 0; j < N; j++) {
+            const x = left + ((i + 0.5) / N) * (right - left);
+            const y = top + ((j + 0.5) / N) * (bottom - top);
+            const hit = document.elementFromPoint(x, y);
+            if (hit === null) continue;
+            if (!(el.contains(hit) || hit.closest("label")?.contains(el))) continue;
+            const dx = x - (r.left + r.width / 2);
+            const dy = y - (r.top + r.height / 2);
+            points.push({ x, y, d: dx * dx + dy * dy });
+          }
+        }
+        if (points.length === 0) return null;
+        points.sort((a, b) => a.d - b.d);
+        const best = points[0]!;
+        const borderLeft = "clientLeft" in el ? el.clientLeft : 0;
+        const borderTop = "clientTop" in el ? el.clientTop : 0;
+        return { x: best.x - r.left - borderLeft, y: best.y - r.top - borderTop };
+      },
+      undefined,
+      { timeout: 500 },
+    )
+    .catch(() => null);
+}
+
+export async function click(page: Page, name: string): Promise<string | null> {
   const button = page.getByRole("button", { name, exact: true }).first();
   // A prévia grande é só um visualizador (fecha com Esc): não deixa ela bloquear a próxima ação.
   const preview = page.locator('[aria-label*="large preview" i]').first();
   if (await preview.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   try {
-    await button.click({ timeout: 2_500 });
+    const point = await reachablePoint(button);
+    if (point === null) await button.click({ timeout: 2_500 });
+    else await button.click({ timeout: 2_500, position: point });
     return null;
   } catch (error) {
+    let failure = error;
     // Some entre um instante e outro (a vez do bot rolou): só é falha se o botão continua à vista.
     const stillThere = await button.isVisible().catch(() => false);
     // Com um destino aberto ("Play here"/"Move here") ou uma decisão, a mesa está em modo modal e o
@@ -146,7 +238,32 @@ async function click(page: Page, name: string): Promise<string | null> {
     if (setupOpen && !/^Close setup/i.test(name)) return null;
     if (modal && !/^(Confirm|Yes|No|Resolve|Pass|End Turn|Auto pay|Hide|Equip)/.test(name))
       return null;
-    return stillThere ? ((error as Error).message.split("\n")[0] ?? "click failed") : null;
+    // O toast do bot (#121) é transitório (4s) e clicável; se ele cobre o centro do alvo, espera
+    // ele sumir e tenta de novo uma vez em vez de reportar um bloqueio que some sozinho.
+    if (stillThere && !setupOpen) {
+      const coveredByToast = await button
+        .evaluate(
+          (el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return hit !== null && hit.closest('[data-testid="log-toast"]') !== null;
+          },
+          undefined,
+          { timeout: 500 },
+        )
+        .catch(() => false);
+      if (coveredByToast) {
+        const toast = page.locator('[data-testid="log-toast"]').first();
+        await toast.waitFor({ state: "hidden", timeout: 5_000 }).catch(() => {});
+        try {
+          await button.click({ timeout: 2_500 });
+          return null;
+        } catch (retryError) {
+          failure = retryError;
+        }
+      }
+    }
+    return stillThere ? ((failure as Error).message.split("\n")[0] ?? "click failed") : null;
   }
 }
 
@@ -163,6 +280,7 @@ export async function playRun(
   page: Page,
   config: RunConfig,
   script?: readonly string[],
+  options: RunOptions = {},
 ): Promise<RunResult> {
   const watch = watchConsole(page);
   await startMatch(page, {
@@ -174,28 +292,55 @@ export async function playRun(
   const rng = createRng(config.playSeed);
   const actions: string[] = [];
   const total = script?.length ?? config.steps;
+  const expired = () => options.deadline !== undefined && Date.now() >= options.deadline;
+  const finish = async (
+    violation: Violation | null,
+    finished: boolean,
+    step: number,
+    expired = false,
+  ): Promise<RunResult> => {
+    let screenshot: Buffer | undefined;
+    if (violation !== null && options.screenshot) {
+      try {
+        screenshot = await page.screenshot({ type: "png" });
+      } catch {
+        screenshot = undefined;
+      }
+    }
+    return {
+      violation,
+      actions: [...actions],
+      finished,
+      step,
+      expired,
+      ...(screenshot === undefined ? {} : { screenshot }),
+    };
+  };
   const check = async (): Promise<Violation | null> => {
     const found = await checkInvariants(page);
     if (watch.errors.length > 0) found.push({ kind: "console-error", detail: watch.errors[0]! });
     return found[0] ?? null;
   };
+  if (expired()) return finish(null, false, 0, true);
   const first = await check();
-  if (first) return { violation: first, actions, finished: false, step: 0 };
+  if (first) return finish(first, false, 0);
+  if (expired()) return finish(null, false, 0, true);
   for (let step = 1; step <= total; step++) {
-    const found = await waitForActions(page, script ? 4_000 : 15_000);
-    if (found === null) return { violation: null, actions, finished: true, step };
+    if (expired()) return finish(null, false, step - 1, true);
+    const found = await waitForActions(page, script ? 4_000 : 15_000, options.deadline);
+    if (expired()) return finish(null, false, step - 1, true);
+    if (found === null) return finish(null, true, step);
     if (found.length === 0) {
       if (script) continue;
       const stuck = await check();
-      return {
-        violation: stuck ?? {
+      return finish(
+        stuck ?? {
           kind: "no-action",
           detail: "no button to click for 15s on a match that has not finished",
         },
-        actions,
-        finished: false,
+        false,
         step,
-      };
+      );
     }
     let name: string | undefined;
     if (script) {
@@ -209,18 +354,13 @@ export async function playRun(
     actions.push(name);
     const blocked = await click(page, name);
     if (blocked !== null) {
-      return {
-        violation: { kind: "click-blocked", detail: `"${name}": ${blocked}` },
-        actions,
-        finished: false,
-        step,
-      };
+      return finish({ kind: "click-blocked", detail: `"${name}": ${blocked}` }, false, step);
     }
     await afterClick(page, before);
     const violation = await check();
-    if (violation) return { violation, actions, finished: false, step };
+    if (violation) return finish(violation, false, step);
   }
-  return { violation: null, actions, finished: await isFinished(page), step: total };
+  return finish(null, await isFinished(page), total);
 }
 
 /** Joga `config` numa janela nova e devolve o resultado; fecha o contexto no fim. */
@@ -228,11 +368,15 @@ export async function runOnce(
   browser: Browser,
   config: RunConfig,
   script?: readonly string[],
+  options: RunOptions = {},
 ): Promise<RunResult> {
+  if (options.deadline !== undefined && Date.now() >= options.deadline) {
+    return { violation: null, actions: [], finished: false, step: 0, expired: true };
+  }
   const context = await newPlayContext(browser, config.viewport);
   try {
-    return await playRun(await context.newPage(), config, script);
+    return await playRun(await context.newPage(), config, script, options);
   } finally {
-    await context.close();
+    await context.close().catch(() => {});
   }
 }
