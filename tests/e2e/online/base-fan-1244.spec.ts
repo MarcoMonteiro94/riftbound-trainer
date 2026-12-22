@@ -160,47 +160,11 @@ async function context(
   return created;
 }
 
-type Act = string | { readonly select: string; readonly follow: string };
-
 async function clickName(page: Page, name: string) {
-  const locator = page.getByRole("button", { name, exact: true }).first();
-  await expect(locator).toBeVisible({ timeout: 10_000 });
-  await expect(locator).toBeEnabled({ timeout: 5_000 });
-  await locator.click({ timeout: 8_000 });
+  const locator = page.getByRole("button", { name, exact: true });
+  await expect(locator.first()).toBeVisible({ timeout: 10_000 });
+  await locator.first().click({ timeout: 8_000 });
   await page.waitForTimeout(120);
-}
-
-/**
- * Selection is local to a view: if a delayed WS state lands between choosing a card
- * and its destination/Confirm, the UI drops the selection and the follow-up button
- * never appears. Wait for the follow-up and re-select while the state is still
- * settling instead of just extending the timeout.
- */
-async function clickSelectThen(page: Page, select: string, follow: string) {
-  const selectedButton = () => page.getByRole("button", { name: select, exact: true }).first();
-  const followButton = () => page.getByRole("button", { name: follow, exact: true }).first();
-  const deadline = Date.now() + 20_000;
-  let lastError: unknown = null;
-  while (Date.now() < deadline) {
-    try {
-      const first = selectedButton();
-      await expect(first).toBeVisible({ timeout: 5_000 });
-      if ((await first.getAttribute("aria-pressed")) !== "true") {
-        await expect(first).toBeEnabled({ timeout: 5_000 });
-        await first.click({ timeout: 5_000 });
-      }
-      const next = followButton();
-      await expect(next).toBeVisible({ timeout: 2_000 });
-      await expect(next).toBeEnabled({ timeout: 2_000 });
-      await next.click({ timeout: 5_000 });
-      await page.waitForTimeout(120);
-      return;
-    } catch (error) {
-      lastError = error;
-      await page.waitForTimeout(150);
-    }
-  }
-  throw lastError ?? new Error(`Never reached ${follow} after selecting ${select}`);
 }
 
 test("ready Base unit center hits its own Move button in a real online match", async ({
@@ -231,111 +195,60 @@ test("ready Base unit center hits its own Move button in a real online match", a
       { page: p2, toss: "second" },
     ]);
 
-    const acts: Array<[Page, Act]> = [
-      [
-        p1,
-        {
-          select: "Select Traveling Merchant, unit, cost 2, 2 Might, ready, playable",
-          follow: "Confirm play",
-        },
-      ],
+    const acts: Array<[Page, string]> = [
+      [p1, "Select Traveling Merchant, unit, cost 2, 2 Might, ready, playable"],
+      [p1, "Confirm play"],
       [p1, "End Turn"],
       [p1, "Choose Fury Rune, exhausted"],
       [p1, "More: Chaos Rune"],
       [p1, "Confirm"],
       [p1, "Resolve"],
       [p2, "Resolve"],
-      [
-        p2,
-        {
-          select: "Select Faithful Manufactor, unit, cost 3, 2 Might, ready, playable",
-          follow: "Play here: Your Base",
-        },
-      ],
+      [p2, "Select Faithful Manufactor, unit, cost 3, 2 Might, ready, playable"],
+      [p2, "Play here: Your Base"],
       [p2, "Resolve"],
       [p1, "Pass — let Faithful Manufactor resolve"],
       [p2, "End Turn"],
-      [
-        p1,
-        {
-          select: "Select Traveling Merchant, unit, cost 2, 2 Might, ready, playable",
-          follow: "Confirm play",
-        },
-      ],
-      [
-        p1,
-        {
-          select: "Move Traveling Merchant, unit, cost 2, 2 Might, ready",
-          follow: "Move here: Grove of the God-Willow",
-        },
-      ],
+      [p1, "Select Traveling Merchant, unit, cost 2, 2 Might, ready, playable"],
+      [p1, "Confirm play"],
+      [p1, "Move Traveling Merchant, unit, cost 2, 2 Might, ready"],
+      [p1, "Move here: Grove of the God-Willow"],
       [p1, "Resolve"],
       [p2, "Resolve"],
-      [p1, { select: "Choose Incinerate, spell, cost 2, ready, Action", follow: "Confirm" }],
+      [p1, "Choose Incinerate, spell, cost 2, ready, Action"],
+      [p1, "Confirm"],
       [p1, "Pass Focus"],
       [p2, "Pass Focus"],
       [p1, "End Turn"],
       [p1, "Confirm"],
       [p1, "Resolve"],
       [p2, "Resolve"],
-      [
-        p2,
-        {
-          select: "Move Faithful Manufactor, unit, cost 3, 2 Might, ready",
-          follow: "Move here: Grove of the God-Willow",
-        },
-      ],
+      [p2, "Move Faithful Manufactor, unit, cost 3, 2 Might, ready"],
+      [p2, "Move here: Grove of the God-Willow"],
       [p2, "Pass Focus"],
       [p1, "Pass Focus"],
-      [
-        p2,
-        {
-          select: "Select Vanguard Sergeant, unit, cost 4, 4 Might, ready, playable",
-          follow: "Confirm play",
-        },
-      ],
-      [
-        p2,
-        {
-          select: "Move Recruit, unit, cost 0, 1 Might, ready",
-          follow: "Move here: Altar to Unity",
-        },
-      ],
+      [p2, "Select Vanguard Sergeant, unit, cost 4, 4 Might, ready, playable"],
+      [p2, "Confirm play"],
+      [p2, "Move Recruit, unit, cost 0, 1 Might, ready"],
+      [p2, "Move here: Altar to Unity"],
       [p2, "Pass Focus"],
       [p1, "Pass Focus"],
       [p2, "End Turn"],
       [p1, "Move Traveling Merchant, unit, cost 2, 2 Might, ready"],
-      [
-        p1,
-        {
-          select: "Select Morbid Return, spell, cost 2, ready, Action, playable",
-          follow: "Confirm play",
-        },
-      ],
+      [p1, "Select Morbid Return, spell, cost 2, ready, Action, playable"],
+      [p1, "Confirm play"],
       [p1, "Resolve"],
       [p2, "Resolve"],
-      [
-        p1,
-        {
-          select: "Select Traveling Merchant, unit, cost 2, 2 Might, ready, playable",
-          follow: "Confirm play",
-        },
-      ],
-      [
-        p1,
-        {
-          select: "Select Mystic Poro, unit, cost 2, 2 Might, ready, Vision, playable",
-          follow: "Play here: Your Base",
-        },
-      ],
+      [p1, "Select Traveling Merchant, unit, cost 2, 2 Might, ready, playable"],
+      [p1, "Confirm play"],
+      [p1, "Select Mystic Poro, unit, cost 2, 2 Might, ready, Vision, playable"],
+      [p1, "Play here: Your Base"],
       [p1, "Resolve"],
       [p2, "Resolve"],
-      [p1, { select: "Sneaky Deckhand", follow: "Confirm" }],
+      [p1, "Sneaky Deckhand"],
+      [p1, "Confirm"],
     ];
-    for (const [page, act] of acts) {
-      if (typeof act === "string") await clickName(page, act);
-      else await clickSelectThen(page, act.select, act.follow);
-    }
+    for (const [page, name] of acts) await clickName(page, name);
 
     const info = await p1.evaluate(() => {
       const base = [...document.querySelectorAll("section")].find(
