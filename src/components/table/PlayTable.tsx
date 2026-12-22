@@ -80,6 +80,16 @@ export interface PlayTableProps {
   readonly cardArts?: Readonly<Partial<Record<Seat, Readonly<Record<string, string>>>>>;
 }
 
+type SelectionMode = "play" | "hide" | "equip";
+
+interface Selection {
+  readonly id: string;
+  readonly mode: SelectionMode;
+  readonly payWith?: readonly RuneActivation[];
+  /** Choosing which battlefield to hide the card at (#605). */
+  readonly hiding?: boolean;
+}
+
 type ToastIconKind = "target" | "error" | "runes" | "view" | "close" | "check";
 
 /** The toast and card action glyphs: decorative, the buttons carry their own names. */
@@ -182,13 +192,7 @@ export function PlayTable({
     battlefieldName: showdownBattlefieldName(view, defs),
   });
   // `payWith` set: the player is choosing the runes ("Choose runes"); unset: auto-pay.
-  const [selection, setSelection] = useState<{
-    id: string;
-    view: GameState;
-    payWith?: readonly RuneActivation[];
-    /** Choosing which battlefield to hide the card at (#605). */
-    hiding?: boolean;
-  } | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const rejection = useIntentRejection();
   const rejectionNonce = useRef(0);
@@ -314,9 +318,8 @@ export function PlayTable({
   }, []);
   // #764: after playing an Equipment (its definition), its Equip prompt opens by itself once legal.
   const [equipOffer, setEquipOffer] = useState<{ defId: string; turn: number } | null>(null);
-  const picked = selection?.view === view ? selection.id : null;
   // A card that cannot be played now: its detail surface shows the card, the
-  // engine reason and the next step (#268). State-change bounded like selection.
+  // engine reason and the next step (#268).
   const [detail, setDetail] = useState<{ id: string; view: GameState } | null>(null);
   const detailId = detail?.view === view ? detail.id : null;
   const playable = new Set<string>(playableCards(intents));
@@ -337,20 +340,46 @@ export function PlayTable({
     intents.flatMap((intent) => (intent.type === "hide" ? [intent.cardId as string] : [])),
   );
   const equipable = new Set<string>(equipableCards(intents));
+  const movable = new Set<string>(movableUnits(intents));
+  const abilityAvailable = (id: string) =>
+    intents.some(
+      (intent) =>
+        intent.type === "activateAbility" &&
+        intent.sourceId === id &&
+        !intent.abilityId.startsWith("kw:equip:"),
+    );
+  const selectionModeFor = (id: string): SelectionMode =>
+    playable.has(id) ? "play" : hideable.has(id) ? "hide" : "equip";
+  const selectionLegal = (candidate: Selection): boolean => {
+    if (candidate.hiding === true) return hideTargets(candidate.id).length > 0;
+    if (candidate.mode === "play") return playable.has(candidate.id);
+    if (candidate.mode === "hide") return hideable.has(candidate.id);
+    return equipable.has(candidate.id);
+  };
+  const movingLegal = (ids: readonly string[]): boolean =>
+    ids.length > 0 &&
+    ids.every((id) => movable.has(id)) &&
+    groupMoveDestinations(intents, ids.map(cardInstanceId)).length > 0;
+  // Unidades selecionadas para mover; a seleção vale enquanto a mesma ação
+  // seguir legal no estado novo (#1266).
+  const [moving, setMoving] = useState<{ ids: readonly string[] } | null>(null);
+  // #617: the card whose activated abilities are open in the action popover.
+  const [abilitySel, setAbilitySel] = useState<{ id: string } | null>(null);
+  // State adjusted during render (same commit): a selection survives a new
+  // server state while its action is still legal, and is cleared when it is not (#1266).
+  if (selection !== null && !selectionLegal(selection)) setSelection(null);
+  if (moving !== null && !movingLegal(moving.ids)) setMoving(null);
+  if (abilitySel !== null && !abilityAvailable(abilitySel.id)) setAbilitySel(null);
+  const activeSelection = selection !== null && selectionLegal(selection) ? selection : null;
+  const picked = activeSelection?.id ?? null;
   const offered =
     equipOffer === null || equipOffer.turn !== view.turn.number
       ? null
       : ([...equipable].find((id) => view.cards[cardInstanceId(id)]?.defId === equipOffer.defId) ??
         null);
   const selected = picked ?? offered;
-  // Unidades selecionadas para mover; como a carta da mão, valem só para o
-  // estado em que foram escolhidas.
-  const [moving, setMoving] = useState<{ ids: readonly string[]; view: GameState } | null>(null);
-  const group = moving?.view === view ? moving.ids : [];
-  const movable = new Set<string>(movableUnits(intents));
-  // #617: the card whose activated abilities are open in the action popover.
-  const [abilitySel, setAbilitySel] = useState<{ id: string; view: GameState } | null>(null);
-  const abilityOpen = abilitySel?.view === view ? abilitySel.id : null;
+  const group = moving !== null && movingLegal(moving.ids) ? moving.ids : [];
+  const abilityOpen = abilitySel !== null && abilityAvailable(abilitySel.id) ? abilitySel.id : null;
   const destinations = groupMoveDestinations(intents, group.map(cardInstanceId));
   const sameLocation = (a: Location, b: Location) =>
     a.kind === "base"
@@ -365,7 +394,7 @@ export function PlayTable({
       setEquipOffer(null);
       setAbilitySel(null);
       const ids = group.includes(id) ? group.filter((other) => other !== id) : [...group, id];
-      setMoving(ids.length > 0 ? { ids, view } : null);
+      setMoving(ids.length > 0 ? { ids } : null);
     },
     canMoveTo: (location) => destinations.some((legal) => sameLocation(legal, location)),
     moveTo: (location) => {
@@ -428,7 +457,7 @@ export function PlayTable({
     }
     setError(null);
   }
-  const hiding = selection?.view === view && selection.hiding === true;
+  const hiding = activeSelection?.hiding === true;
   const canPlayAt = (location: PlayLocation) =>
     !hiding &&
     selected !== null &&
@@ -462,7 +491,7 @@ export function PlayTable({
     if (!selected) return;
     const targets = hideTargets(selected);
     if (targets.length === 1) hideAt(targets[0]!);
-    else setSelection({ id: selected, view, hiding: true });
+    else setSelection({ id: selected, mode: "hide", hiding: true });
   };
   const payment = (state: GameState, id: string) => {
     const cardId = cardInstanceId(id);
@@ -493,7 +522,7 @@ export function PlayTable({
     const recycles = picks.filter((pick) => pick.ability === "recycle").length;
     return ready > exhausts || (recycles > 0 && runes.length > recycles);
   };
-  const chosen = selection?.view === view ? (selection.payWith ?? null) : null;
+  const chosen = activeSelection?.payWith ?? null;
   const covers =
     selected !== null &&
     chosen !== null &&
@@ -504,15 +533,15 @@ export function PlayTable({
   ];
   const startChoosing = () => {
     if (!selected) return;
-    setSelection({ id: selected, view, payWith: payment(view, selected) ?? [] });
+    setSelection({ id: selected, mode: "play", payWith: payment(view, selected) ?? [] });
   };
   const toggleRune = (runeId: string, ability: RuneAbility) => {
-    if (!selection || !chosen) return;
+    if (!activeSelection || !chosen) return;
     const has = chosen.some((pick) => pick.runeId === runeId && pick.ability === ability);
     const next = has
       ? chosen.filter((pick) => !(pick.runeId === runeId && pick.ability === ability))
       : [...chosen, { runeId, ability }];
-    setSelection({ ...selection, payWith: next });
+    setSelection({ ...activeSelection, payWith: next });
   };
   const runeInteraction: RuneInteraction = {
     canActivate: (runeId, ability) =>
@@ -572,7 +601,7 @@ export function PlayTable({
       setSelection(null);
       cancelMove();
       setEquipOffer(null);
-      setAbilitySel(abilityOpen === id ? null : { id, view });
+      setAbilitySel(abilityOpen === id ? null : { id });
     },
     activate: (id, key) => {
       // Re-read at confirmation, as for a play: never send an intent from an older render.
@@ -661,7 +690,7 @@ export function PlayTable({
     }
     if (!intent) {
       // More than one destination (or no play): let the player pick on the board.
-      setSelection({ id, view });
+      setSelection({ id, mode: "play" });
       return;
     }
     const payWith = payment(current, id) ?? intent.payWith ?? [];
@@ -675,7 +704,7 @@ export function PlayTable({
       findCard(table, id)?.rulesText ?? [],
     );
     if (auto?.onlyFriendly === true) {
-      setSelection({ id, view });
+      setSelection({ id, mode: "play" });
       return;
     }
     const result = dispatch({ ...intent, payWith });
@@ -901,7 +930,7 @@ export function PlayTable({
           cancelMove();
           setAbilitySel(null);
           setEquipOffer(null);
-          setSelection(selected === id ? null : { id, view });
+          setSelection(selected === id ? null : { id, mode: selectionModeFor(id) });
         },
         explain: (id) => {
           setError(null);
@@ -913,7 +942,7 @@ export function PlayTable({
           cancelMove();
           setAbilitySel(null);
           setEquipOffer(null);
-          setSelection({ id, view });
+          setSelection({ id, mode: selectionModeFor(id) });
         },
         cancel,
         canPlayAt,
