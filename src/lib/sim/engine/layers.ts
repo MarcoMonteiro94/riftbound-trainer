@@ -25,7 +25,7 @@ import { attachedEffectAlive, restoreCopiedTraits } from "./copies";
 import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
 import { untilYourNextTurnEnd } from "./extra-turns";
-import { readable } from "./readable";
+import { isReadOnly, readable } from "./readable";
 import type { EffectOp } from "./dsl";
 import type {
   CardDefinitionMap,
@@ -160,7 +160,7 @@ export function allEffects(
   // #599: o resultado depende só do estado, das defs e dos providers. Um estado congelado
   // (saída de `produce`) nunca muda, então vale guardar o cálculo por identidade: sem isso,
   // cada leitura de Might/keyword de cada unidade refaz todos os passivos do jogo.
-  if (!Object.isFrozen(plain)) return computeEffects(plain, defs, providers);
+  if (!isReadOnly(plain)) return computeEffects(plain, defs, providers);
   let byDefs = effectsCache.get(plain);
   if (byDefs === undefined) effectsCache.set(plain, (byDefs = new WeakMap()));
   let byProviders = byDefs.get(defs);

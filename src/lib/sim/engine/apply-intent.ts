@@ -15,6 +15,7 @@ import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
 import { syncPrintedReplacements } from "./dsl/replacements";
 import { visibleCards } from "./projection";
+import { markReadOnly } from "./readable";
 import { askDecision, soleDecisionAnswer, type DecisionRequest } from "./decision-kinds";
 import {
   InternalEngineError,
@@ -91,6 +92,9 @@ export function applyIntent(
   const trusted = options.trusted === true;
   const result = runIntent(state, input, defs, rules, trusted ? "trusted" : "strict", false);
   if (!trusted && process.env.NODE_ENV !== "production") assertConservation(result.state);
+  // O caminho trusted não congela em profundidade, mas a transição devolve um
+  // estado novo que o engine nunca mais muda: marca para o cache de efeitos.
+  if (trusted) markReadOnly(result.state);
   return result;
 }
 
