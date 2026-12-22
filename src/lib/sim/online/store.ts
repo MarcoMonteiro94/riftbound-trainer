@@ -426,6 +426,8 @@ export class MemoryOnlineStore implements OnlineStore {
     if (existing !== undefined) return existing;
     const record: MatchHistoryRecord = {
       ...input,
+      p1PersonaId: input.p1PersonaId ?? null,
+      p2PersonaId: input.p2PersonaId ?? null,
       createdAt: input.createdAt ?? input.finishedAt,
     };
     this.matchHistory.set(record.matchId, record);

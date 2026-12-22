@@ -23,8 +23,11 @@ inglês; comentários e este documento podem ficar em português.
   Mão, cartas do deck e **nome do deck do oponente nunca saem**; o resumo
   `opponentDeck` tem só `legend`/`champion`. Conta apagada (sem perfil) vira
   `opponent: null`, nunca um nome inventado. Perfil existente com nome em
-  branco continua caindo no fallback `"Player"`. Nenhuma resposta traz e-mail,
-  UUID de conta, `roomId`, deck list, mão do oponente, log ou intents.
+  branco continua caindo no fallback `"Player"`. Oponente persona (#1316) usa
+  o nick público da tabela `personas` no mesmo campo `displayName`, sem marca
+  nem id interno; nenhuma resposta diz que um jogador é persona. Nenhuma
+  resposta traz e-mail, UUID de conta, `roomId`, deck list, mão do oponente,
+  log ou intents.
 - **Orçamento de consultas** (#1310): `/api/me/stats` até 3, `/api/me/matches`
   1 e `/api/me/matches/[id]` até 2, mesmo com 300 partidas na conta.
 

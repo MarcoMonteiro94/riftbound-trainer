@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { MemoryOnlineStore, chooseTimeoutIntent, type ServerMessage } from "@/lib/sim/online";
-import { DEFAULT_PERSONA_SETTINGS, type PersonaSettings } from "@/server/online/personas";
+import {
+  DEFAULT_PERSONA_SETTINGS,
+  PERSONAS,
+  type Persona,
+  type PersonaSettings,
+} from "@/server/online/personas";
 import type { PersonaActionSample } from "@/server/online/room-types";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
@@ -114,6 +119,7 @@ function makeHarness(
     readonly store?: MemoryOnlineStore;
     readonly schedules?: Scheduled[];
     readonly persona?: Partial<PersonaSettings>;
+    readonly personaCatalog?: readonly Persona[];
     readonly disconnectGraceMs?: number;
   } = {},
 ): Harness {
@@ -153,6 +159,7 @@ function makeHarness(
     now: clock.now,
     schedule: scheduler.schedule,
     personaRandom: () => 0.5,
+    ...(options.personaCatalog === undefined ? {} : { personaCatalog: options.personaCatalog }),
   });
   return { clock, store, schedules, manager, queue, samples, logs };
 }
@@ -217,6 +224,32 @@ describe("#1315 persona room behavior", () => {
         entry.fields.personaId === personaId,
     );
     expect(logged, "persona assignment is logged internally").toBe(true);
+  });
+
+  it("records a finished persona match in match_history with the internal persona mark", async () => {
+    const harness = makeHarness();
+    const { connection, room } = await createPersonaMatch(harness);
+    const personaId = room.seats.p2!.personaId!;
+    await harness.manager.handleMessage(connection, {
+      type: "intent",
+      v: V,
+      intentId: "alice-concede-persona",
+      expectedSeq: 0,
+      intent: { type: "concede", seat: "p1" },
+    });
+    expect(room.status).toBe("finished");
+    const rows = await harness.store.listMatchHistory();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      matchId: room.session!.matchId,
+      p1AccountId: "test-alice",
+      p2AccountId: null,
+      p1PersonaId: null,
+      p2PersonaId: personaId,
+      winnerSeat: "p2",
+      winnerAccountId: null,
+    });
+    expect(room.historyAvailable).toBe(true);
   });
 
   it("never arms a disconnect grace against the persona seat", async () => {
@@ -334,6 +367,81 @@ describe("#1315 persona room behavior", () => {
     expect(room.session!.matchId).toBe(oldMatchId);
     expect(queueMatchedCount(connection)).toBe(1);
     expect(connection.messages.filter((message) => message.type === "matchStart")).toHaveLength(1);
+  });
+
+  it("refuses a rematch and leaves when the persona already plays another room", async () => {
+    const persona = PERSONAS[0]!;
+    const harness = makeHarness({
+      persona: { waitMinMs: 0, waitMaxMs: 0, rematchRefuseRate: 0, turnTimeScale: 0.01 },
+      personaCatalog: [persona],
+    });
+    const {
+      connection: alice,
+      room: roomA,
+      code: codeA,
+    } = await createPersonaMatch(harness, {
+      accountId: "account-a",
+    });
+    expect(roomA.seats.p2?.personaId).toBe(persona.id);
+    await harness.manager.handleMessage(alice, {
+      type: "intent",
+      v: V,
+      intentId: "alice-concede",
+      expectedSeq: 0,
+      intent: { type: "concede", seat: "p1" },
+    });
+    expect(roomA.status).toBe("finished");
+
+    const bob = new TestConnection("bob", "account-b");
+    await harness.manager.handleMessage(bob, {
+      type: "queue",
+      v: V,
+      action: "join",
+      name: "Bob",
+      deck: { kind: "starter", id: "annie" },
+      mode: "casual",
+    });
+    await advance(harness.clock, harness.schedules, harness.manager, 0);
+    const matched = bob.messages.find(
+      (message): message is Extract<ServerMessage, { type: "queue" }> =>
+        message.type === "queue" && message.state === "matched",
+    );
+    expect(matched?.roomCode).toBeTruthy();
+    const roomB = harness.manager.runtime.roomsByCode.get(matched!.roomCode!)!;
+    expect(roomB.status).toBe("playing");
+    expect(roomB.seats.p2?.personaId).toBe(persona.id);
+    expect(matched!.roomCode).not.toBe(codeA);
+
+    await harness.manager.handleMessage(alice, { type: "rematch", v: V });
+    expect(roomA.rematch).toMatchObject({ status: "waiting", votes: ["p1"] });
+    await advance(harness.clock, harness.schedules, harness.manager, 5_000);
+
+    // The first room sees the decline: marker removed, votes cleared, seat disconnected.
+    expect(roomA.status).toBe("finished");
+    expect(roomA.rematch).toMatchObject({ status: "idle", votes: [] });
+    expect(roomA.record.rematchVotes).toEqual([]);
+    expect(roomA.seats.p2?.personaId).toBeUndefined();
+    expect(roomA.record.seats.p2?.personaId).toBeUndefined();
+    expect(harness.manager.runtime.presenceFor(roomA).seats.p2.connected).toBe(false);
+    expect(harness.manager.runtime.roomView(roomA).seats.p2?.connected).toBe(false);
+    expect(
+      harness.logs.some(
+        (entry) =>
+          entry.event === "persona_rematch_declined" &&
+          entry.fields.roomCode === codeA &&
+          entry.fields.reason === "playing_elsewhere",
+      ),
+    ).toBe(true);
+    // The other room keeps the persona playing.
+    expect(roomB.status).toBe("playing");
+    expect(roomB.seats.p2?.personaId).toBe(persona.id);
+
+    await harness.manager.handleMessage(alice, { type: "rematch", v: V });
+    expect(alice.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+      message: "Your opponent is not connected, so a rematch is not available",
+    });
   });
 
   it("retries once on a rejected intent, then takes a safe move and logs it", async () => {

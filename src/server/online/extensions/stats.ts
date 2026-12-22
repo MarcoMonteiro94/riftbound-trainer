@@ -100,18 +100,18 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
         skip("not_finished");
         return;
       }
-      const accountP1 = room.seats.p1?.accountId;
-      const accountP2 = room.seats.p2?.accountId;
+      const accountP1 = room.seats.p1?.accountId?.trim() || null;
+      const accountP2 = room.seats.p2?.accountId?.trim() || null;
+      const personaP1 = room.seats.p1?.personaId?.trim() || null;
+      const personaP2 = room.seats.p2?.personaId?.trim() || null;
       if (
-        accountP1 === undefined ||
-        accountP2 === undefined ||
-        accountP1.trim() === "" ||
-        accountP2.trim() === ""
+        (accountP1 === null && personaP1 === null) ||
+        (accountP2 === null && personaP2 === null)
       ) {
         skip("missing_account");
         return;
       }
-      if (accountP1 === accountP2) {
+      if (accountP1 !== null && accountP2 !== null && accountP1 === accountP2) {
         skip("same_account");
         return;
       }
@@ -149,6 +149,8 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
         winnerSeat,
         p1AccountId: accountP1,
         p2AccountId: accountP2,
+        p1PersonaId: personaP1,
+        p2PersonaId: personaP2,
         winnerAccountId: winnerSeat === "p1" ? accountP1 : accountP2,
         p1Deck,
         p2Deck,

@@ -16,6 +16,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { formatPeriodLabel } from "@/lib/stats/format";
 import type { GlobalStatsQuery } from "@/lib/stats/global";
+import { isMissingPersonaSchemaError } from "./schema-compat";
 import {
   metaLegendDetailSchema,
   metaOverviewSchema,
@@ -40,12 +41,30 @@ function toRecord(value: unknown): { games: number; wins: number } {
   return { games: toNumber(row.games), wins: toNumber(row.wins) };
 }
 
-function conditionsFor(query: GlobalStatsQuery): SQL[] {
-  const conditions: SQL[] = [
-    sql`m."p1_account_id" is not null`,
-    sql`m."p2_account_id" is not null`,
-    sql`m."p1_account_id" <> m."p2_account_id"`,
-  ];
+export interface MetaQueryOptions {
+  /** Filtro só do admin: conta apenas partidas pessoa x pessoa. */
+  readonly peopleOnly?: boolean;
+}
+
+interface MetaBuildOptions extends MetaQueryOptions {
+  /** false = banco anterior à migration 0016 (sem personas). */
+  readonly personaSchema?: boolean;
+}
+
+function conditionsFor(query: GlobalStatsQuery, options: MetaBuildOptions = {}): SQL[] {
+  const personaSchema = options.personaSchema !== false;
+  const conditions: SQL[] = personaSchema
+    ? [
+        sql`(m."p1_account_id" is not null or m."p1_persona_id" is not null)`,
+        sql`(m."p2_account_id" is not null or m."p2_persona_id" is not null)`,
+        sql`(m."p1_account_id" is null or m."p2_account_id" is null or m."p1_account_id" <> m."p2_account_id")`,
+        sql`(m."p1_persona_id" is null or m."p2_persona_id" is null or m."p1_persona_id" <> m."p2_persona_id")`,
+      ]
+    : [
+        sql`m."p1_account_id" is not null`,
+        sql`m."p2_account_id" is not null`,
+        sql`m."p1_account_id" <> m."p2_account_id"`,
+      ];
   if (query.startMs !== null) {
     conditions.push(sql`m."finished_at" >= ${new Date(query.startMs).toISOString()}`);
   }
@@ -55,6 +74,9 @@ function conditionsFor(query: GlobalStatsQuery): SQL[] {
   if (query.mode !== "all") {
     conditions.push(sql`m."mode" = ${query.mode}`);
   }
+  if (options.peopleOnly === true && personaSchema) {
+    conditions.push(sql`m."p1_persona_id" is null and m."p2_persona_id" is null`);
+  }
   return conditions;
 }
 
@@ -63,8 +85,15 @@ function whereClause(conditions: readonly SQL[]): SQL {
 }
 
 /** Monta a query única de `GET /api/stats/meta` (exportada para EXPLAIN/testes). */
-export function buildMetaOverviewSql(query: GlobalStatsQuery): SQL {
-  const where = whereClause(conditionsFor(query));
+export function buildMetaOverviewSql(query: GlobalStatsQuery, options: MetaBuildOptions = {}): SQL {
+  const personaSchema = options.personaSchema !== false;
+  const p1Player = personaSchema
+    ? sql`coalesce(m.p1_account_id::text, 'persona:' || m.p1_persona_id)`
+    : sql`m.p1_account_id::text`;
+  const p2Player = personaSchema
+    ? sql`coalesce(m.p2_account_id::text, 'persona:' || m.p2_persona_id)`
+    : sql`m.p2_account_id::text`;
+  const where = whereClause(conditionsFor(query, options));
   return sql`
 with filtered as materialized (
   select
@@ -72,6 +101,7 @@ with filtered as materialized (
     m."winner_seat" as winner_seat,
     m."p1_account_id" as p1_account_id,
     m."p2_account_id" as p2_account_id,
+    ${personaSchema ? sql`m."p1_persona_id" as p1_persona_id, m."p2_persona_id" as p2_persona_id,` : sql``}
     m."p1_legend" as p1_legend,
     m."p2_legend" as p2_legend,
     m."first_player" as first_player,
@@ -83,7 +113,7 @@ sides as materialized (
   select
     s.legend,
     s.opponent_legend,
-    s.account_id,
+    s.player_key,
     s.won,
     s.mirror,
     (m.first_player is not null) as order_known,
@@ -95,7 +125,7 @@ sides as materialized (
       (
         m.p1_legend,
         m.p2_legend,
-        m.p1_account_id,
+        ${p1Player},
         'p1',
         (m.winner_seat = 'p1'),
         (m.p1_legend = m.p2_legend)
@@ -103,12 +133,12 @@ sides as materialized (
       (
         m.p2_legend,
         m.p1_legend,
-        m.p2_account_id,
+        ${p2Player},
         'p2',
         (m.winner_seat = 'p2'),
         (m.p1_legend = m.p2_legend)
       )
-  ) as s(legend, opponent_legend, account_id, seat, won, mirror)
+  ) as s(legend, opponent_legend, player_key, seat, won, mirror)
 ),
 legends as (
   select
@@ -116,7 +146,7 @@ legends as (
     count(*) filter (where not s.mirror)::int as games,
     count(*) filter (where not s.mirror and s.won)::int as wins,
     (count(*) filter (where s.mirror) / 2)::int as mirrors,
-    count(distinct s.account_id)::int as players,
+    count(distinct s.player_key)::int as players,
     json_build_object(
       'games', count(*) filter (where not s.mirror and s.order_known and s.is_first)::int,
       'wins', count(*) filter (where not s.mirror and s.order_known and s.is_first and s.won)::int
@@ -166,7 +196,7 @@ mirrors as (
 )
 select json_build_object(
   'matches', (select count(*)::int from filtered),
-  'players', (select count(distinct account_id)::int from sides),
+  'players', (select count(distinct player_key)::int from sides),
   'legends', (
     select coalesce(
       json_agg(
@@ -223,8 +253,19 @@ select json_build_object(
 }
 
 /** Monta a query única de `GET /api/stats/meta/legend` (exportada para EXPLAIN/testes). */
-export function buildMetaLegendDetailSql(query: GlobalStatsQuery, legend: string): SQL {
-  const where = whereClause(conditionsFor(query));
+export function buildMetaLegendDetailSql(
+  query: GlobalStatsQuery,
+  legend: string,
+  options: MetaBuildOptions = {},
+): SQL {
+  const personaSchema = options.personaSchema !== false;
+  const p1Player = personaSchema
+    ? sql`coalesce(m.p1_account_id::text, 'persona:' || m.p1_persona_id)`
+    : sql`m.p1_account_id::text`;
+  const p2Player = personaSchema
+    ? sql`coalesce(m.p2_account_id::text, 'persona:' || m.p2_persona_id)`
+    : sql`m.p2_account_id::text`;
+  const where = whereClause(conditionsFor(query, options));
   return sql`
 with filtered as materialized (
   select
@@ -232,6 +273,7 @@ with filtered as materialized (
     m."winner_seat" as winner_seat,
     m."p1_account_id" as p1_account_id,
     m."p2_account_id" as p2_account_id,
+    ${personaSchema ? sql`m."p1_persona_id" as p1_persona_id, m."p2_persona_id" as p2_persona_id,` : sql``}
     m."p1_legend" as p1_legend,
     m."p2_legend" as p2_legend,
     m."p1_champion" as p1_champion,
@@ -251,7 +293,7 @@ legend_sides as materialized (
     s.seat,
     s.legend,
     s.champion,
-    s.account_id,
+    s.player_key,
     s.won,
     s.opening_hand,
     s.mulligan_returned,
@@ -264,7 +306,7 @@ legend_sides as materialized (
         'p1',
         m.p1_legend,
         m.p1_champion,
-        m.p1_account_id,
+        ${p1Player},
         (m.winner_seat = 'p1'),
         m.p1_opening_hand,
         m.p1_mulligan_returned,
@@ -275,7 +317,7 @@ legend_sides as materialized (
         'p2',
         m.p2_legend,
         m.p2_champion,
-        m.p2_account_id,
+        ${p2Player},
         (m.winner_seat = 'p2'),
         m.p2_opening_hand,
         m.p2_mulligan_returned,
@@ -286,7 +328,7 @@ legend_sides as materialized (
     seat,
     legend,
     champion,
-    account_id,
+    player_key,
     won,
     opening_hand,
     mulligan_returned,
@@ -354,7 +396,7 @@ side_lists as materialized (
   select
     s.match_id,
     s.seat,
-    s.account_id,
+    s.player_key,
     s.champion,
     s.won,
     jsonb_build_object(
@@ -370,19 +412,19 @@ side_lists as materialized (
     ) as cards
   from legend_sides s
   join side_cards c on c.match_id = s.match_id and c.seat = s.seat
-  group by s.match_id, s.seat, s.account_id, s.champion, s.won
+  group by s.match_id, s.seat, s.player_key, s.champion, s.won
 ),
 popular as (
   select
     signature,
     min(champion) as champion,
-    count(distinct account_id)::int as players,
+    count(distinct player_key)::int as players,
     count(*)::int as games,
     count(*) filter (where won)::int as wins,
     (array_agg(cards order by match_id asc, seat asc))[1] as cards
   from side_lists
   group by signature
-  having count(distinct account_id) >= 3
+  having count(distinct player_key) >= 3
   order by games desc, wins desc, signature collate "C" asc
   limit 3
 )
@@ -543,8 +585,15 @@ export async function getMetaOverview(
   db: MetaStatsDb,
   query: GlobalStatsQuery,
   now: number = Date.now(),
+  options: MetaQueryOptions = {},
 ): Promise<MetaOverview> {
-  const result = await db.execute(buildMetaOverviewSql(query));
+  let result;
+  try {
+    result = await db.execute(buildMetaOverviewSql(query, { personaSchema: true, ...options }));
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    result = await db.execute(buildMetaOverviewSql(query, { personaSchema: false }));
+  }
   const data = ((result.rows[0] as { data?: unknown } | undefined)?.data ?? {}) as OverviewDataRow;
 
   return metaOverviewSchema.parse({
@@ -589,8 +638,17 @@ export async function getMetaLegendDetail(
   query: GlobalStatsQuery,
   legend: string,
   now: number = Date.now(),
+  options: MetaQueryOptions = {},
 ): Promise<MetaLegendDetail> {
-  const result = await db.execute(buildMetaLegendDetailSql(query, legend));
+  let result;
+  try {
+    result = await db.execute(
+      buildMetaLegendDetailSql(query, legend, { personaSchema: true, ...options }),
+    );
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    result = await db.execute(buildMetaLegendDetailSql(query, legend, { personaSchema: false }));
+  }
   const data = ((result.rows[0] as { data?: unknown } | undefined)?.data ?? {}) as DetailDataRow;
 
   return metaLegendDetailSchema.parse({

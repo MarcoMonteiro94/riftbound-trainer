@@ -5,7 +5,7 @@
  * seguido de leitura da linha existente); list/get/summary leem colunas
  * explícitas e nunca tocam salas/partidas efêmeras.
  */
-import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   validateMatchHistoryDetailsInput,
@@ -22,12 +22,29 @@ import {
   type MatchHistorySummary,
 } from "@/lib/sim/online";
 import { matchHistory, matchHistoryDeckCards } from "./schema";
+import { isMissingPersonaSchemaError } from "./schema-compat";
 
 export type HistoryDb = NodePgDatabase<Record<string, unknown>>;
 
 type HistoryRow = typeof matchHistory.$inferSelect;
+type HistoryRowShape = Omit<HistoryRow, "p1PersonaId" | "p2PersonaId"> & {
+  readonly p1PersonaId?: string | null;
+  readonly p2PersonaId?: string | null;
+};
 
-function recordFromRow(row: HistoryRow): MatchHistoryRecord {
+const allHistoryColumns = getTableColumns(matchHistory);
+const legacyHistoryColumns = Object.fromEntries(
+  Object.entries(allHistoryColumns).filter(
+    ([key]) => key !== "p1PersonaId" && key !== "p2PersonaId",
+  ),
+) as typeof allHistoryColumns;
+const personaHistoryColumns = {
+  ...legacyHistoryColumns,
+  p1PersonaId: matchHistory.p1PersonaId,
+  p2PersonaId: matchHistory.p2PersonaId,
+};
+
+function recordFromRow(row: HistoryRowShape): MatchHistoryRecord {
   return {
     matchId: row.matchId,
     roomId: row.roomId,
@@ -41,6 +58,8 @@ function recordFromRow(row: HistoryRow): MatchHistoryRecord {
     winnerSeat: row.winnerSeat === "p2" ? "p2" : "p1",
     p1AccountId: row.p1AccountId,
     p2AccountId: row.p2AccountId,
+    p1PersonaId: row.p1PersonaId ?? null,
+    p2PersonaId: row.p2PersonaId ?? null,
     winnerAccountId: row.winnerAccountId,
     p1Deck: {
       source:
@@ -66,6 +85,26 @@ function recordFromRow(row: HistoryRow): MatchHistoryRecord {
   };
 }
 
+async function selectHistoryRowById(
+  db: HistoryDb,
+  matchId: string,
+): Promise<HistoryRowShape | undefined> {
+  try {
+    const [row] = (await db
+      .select(personaHistoryColumns)
+      .from(matchHistory)
+      .where(eq(matchHistory.matchId, matchId))) as unknown as HistoryRowShape[];
+    return row;
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    const [row] = (await db
+      .select(legacyHistoryColumns)
+      .from(matchHistory)
+      .where(eq(matchHistory.matchId, matchId))) as unknown as HistoryRowShape[];
+    return row;
+  }
+}
+
 function clampLimit(limit: number | undefined, fallback = 100): number {
   if (limit === undefined || !Number.isFinite(limit)) return fallback;
   return Math.min(500, Math.max(0, Math.trunc(limit)));
@@ -86,6 +125,44 @@ function filterConditions(filter: MatchHistoryFilter): SQL[] {
   return conditions;
 }
 
+async function insertLegacyHistoryRow(db: HistoryDb, input: MatchHistoryInput): Promise<void> {
+  await db.execute(sql`
+    insert into match_history (
+      match_id, room_id, rematch_of, mode, season, started_at, finished_at,
+      duration_ms, end_reason, winner_seat, p1_account_id, p2_account_id,
+      winner_account_id, p1_deck_source, p1_deck_id, p1_deck_name, p1_legend,
+      p1_champion, p2_deck_source, p2_deck_id, p2_deck_name, p2_legend,
+      p2_champion, created_at
+    ) values (
+      ${input.matchId}::uuid,
+      ${input.roomId}::uuid,
+      ${input.rematchOf}::uuid,
+      ${input.mode},
+      ${input.season},
+      ${new Date(input.startedAt).toISOString()}::timestamptz,
+      ${new Date(input.finishedAt).toISOString()}::timestamptz,
+      ${Math.trunc(input.durationMs)},
+      ${input.endReason},
+      ${input.winnerSeat},
+      ${input.p1AccountId}::uuid,
+      ${input.p2AccountId}::uuid,
+      ${input.winnerAccountId}::uuid,
+      ${input.p1Deck.source},
+      ${input.p1Deck.deckId}::uuid,
+      ${input.p1Deck.name},
+      ${input.p1Deck.legend},
+      ${input.p1Deck.champion},
+      ${input.p2Deck.source},
+      ${input.p2Deck.deckId}::uuid,
+      ${input.p2Deck.name},
+      ${input.p2Deck.legend},
+      ${input.p2Deck.champion},
+      ${new Date(input.createdAt ?? input.finishedAt).toISOString()}::timestamptz
+    )
+    on conflict (match_id) do nothing
+  `);
+}
+
 /**
  * Persists one finished match once (idempotent by `matchId`). A duplicate call
  * returns the originally stored row without changing any column.
@@ -95,41 +172,50 @@ export async function recordMatchHistory(
   input: MatchHistoryInput,
 ): Promise<MatchHistoryRecord> {
   validateMatchHistoryInput(input);
-  const [inserted] = await db
-    .insert(matchHistory)
-    .values({
-      matchId: input.matchId,
-      roomId: input.roomId,
-      rematchOf: input.rematchOf,
-      mode: input.mode,
-      season: input.season,
-      startedAt: new Date(input.startedAt),
-      finishedAt: new Date(input.finishedAt),
-      durationMs: Math.trunc(input.durationMs),
-      endReason: input.endReason,
-      winnerSeat: input.winnerSeat,
-      p1AccountId: input.p1AccountId,
-      p2AccountId: input.p2AccountId,
-      winnerAccountId: input.winnerAccountId,
-      p1DeckSource: input.p1Deck.source,
-      p1DeckId: input.p1Deck.deckId,
-      p1DeckName: input.p1Deck.name,
-      p1Legend: input.p1Deck.legend,
-      p1Champion: input.p1Deck.champion,
-      p2DeckSource: input.p2Deck.source,
-      p2DeckId: input.p2Deck.deckId,
-      p2DeckName: input.p2Deck.name,
-      p2Legend: input.p2Deck.legend,
-      p2Champion: input.p2Deck.champion,
-      createdAt: new Date(input.createdAt ?? input.finishedAt),
-    })
-    .onConflictDoNothing({ target: matchHistory.matchId })
-    .returning();
+  const hasPersona = (input.p1PersonaId ?? null) !== null || (input.p2PersonaId ?? null) !== null;
+  let inserted: HistoryRowShape | undefined;
+  try {
+    [inserted] = (await db
+      .insert(matchHistory)
+      .values({
+        matchId: input.matchId,
+        roomId: input.roomId,
+        rematchOf: input.rematchOf,
+        mode: input.mode,
+        season: input.season,
+        startedAt: new Date(input.startedAt),
+        finishedAt: new Date(input.finishedAt),
+        durationMs: Math.trunc(input.durationMs),
+        endReason: input.endReason,
+        winnerSeat: input.winnerSeat,
+        p1AccountId: input.p1AccountId,
+        p2AccountId: input.p2AccountId,
+        ...(input.p1PersonaId == null ? {} : { p1PersonaId: input.p1PersonaId }),
+        ...(input.p2PersonaId == null ? {} : { p2PersonaId: input.p2PersonaId }),
+        winnerAccountId: input.winnerAccountId,
+        p1DeckSource: input.p1Deck.source,
+        p1DeckId: input.p1Deck.deckId,
+        p1DeckName: input.p1Deck.name,
+        p1Legend: input.p1Deck.legend,
+        p1Champion: input.p1Deck.champion,
+        p2DeckSource: input.p2Deck.source,
+        p2DeckId: input.p2Deck.deckId,
+        p2DeckName: input.p2Deck.name,
+        p2Legend: input.p2Deck.legend,
+        p2Champion: input.p2Deck.champion,
+        createdAt: new Date(input.createdAt ?? input.finishedAt),
+      })
+      .onConflictDoNothing({ target: matchHistory.matchId })
+      .returning(
+        hasPersona ? personaHistoryColumns : legacyHistoryColumns,
+      )) as unknown as HistoryRowShape[];
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error) || hasPersona) throw error;
+    await insertLegacyHistoryRow(db, input);
+    inserted = await selectHistoryRowById(db, input.matchId);
+  }
   if (inserted !== undefined) return recordFromRow(inserted);
-  const [existing] = await db
-    .select()
-    .from(matchHistory)
-    .where(eq(matchHistory.matchId, input.matchId));
+  const existing = await selectHistoryRowById(db, input.matchId);
   if (existing === undefined) {
     throw new Error(`Match history ${input.matchId} could not be recorded`);
   }
@@ -142,12 +228,24 @@ export async function listMatchHistory(
   filter: MatchHistoryFilter = {},
 ): Promise<MatchHistoryRecord[]> {
   const conditions = filterConditions(filter);
-  const rows = await db
-    .select()
-    .from(matchHistory)
-    .where(conditions.length === 0 ? undefined : and(...conditions))
-    .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
-    .limit(clampLimit(filter.limit));
+  const where = conditions.length === 0 ? undefined : and(...conditions);
+  let rows: HistoryRowShape[];
+  try {
+    rows = (await db
+      .select(personaHistoryColumns)
+      .from(matchHistory)
+      .where(where)
+      .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
+      .limit(clampLimit(filter.limit))) as unknown as HistoryRowShape[];
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    rows = (await db
+      .select(legacyHistoryColumns)
+      .from(matchHistory)
+      .where(where)
+      .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
+      .limit(clampLimit(filter.limit))) as unknown as HistoryRowShape[];
+  }
   return rows.map(recordFromRow);
 }
 
@@ -156,7 +254,7 @@ export async function getMatchHistory(
   db: HistoryDb,
   matchId: string,
 ): Promise<MatchHistoryRecord | null> {
-  const [row] = await db.select().from(matchHistory).where(eq(matchHistory.matchId, matchId));
+  const row = await selectHistoryRowById(db, matchId);
   return row === undefined ? null : recordFromRow(row);
 }
 
@@ -235,7 +333,7 @@ function deckCardsFromRows(rows: readonly DeckCardRow[], seat: "p1" | "p2"): Mat
 }
 
 function detailsFromRow(
-  row: HistoryRow,
+  row: HistoryRowShape,
   cards: readonly DeckCardRow[],
 ): MatchHistoryDetailsRecord | null {
   if (row.detailsRecordedAt === null) return null;
@@ -322,10 +420,10 @@ export async function recordMatchHistoryDetails(
         }
       }
     }
-    const [row] = await tx
-      .select()
+    const [row] = (await tx
+      .select(legacyHistoryColumns)
       .from(matchHistory)
-      .where(eq(matchHistory.matchId, input.matchId));
+      .where(eq(matchHistory.matchId, input.matchId))) as unknown as HistoryRowShape[];
     if (row === undefined) throw new Error(`Match history ${input.matchId} not found`);
     const cards = await tx
       .select()
@@ -342,7 +440,10 @@ export async function getMatchHistoryDetails(
   db: HistoryDb,
   matchId: string,
 ): Promise<MatchHistoryDetailsRecord | null> {
-  const [row] = await db.select().from(matchHistory).where(eq(matchHistory.matchId, matchId));
+  const [row] = (await db
+    .select(legacyHistoryColumns)
+    .from(matchHistory)
+    .where(eq(matchHistory.matchId, matchId))) as unknown as HistoryRowShape[];
   if (row === undefined) return null;
   if (row.detailsRecordedAt === null) return null;
   const cards = await db

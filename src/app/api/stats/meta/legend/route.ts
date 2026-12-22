@@ -5,6 +5,7 @@
  * Mesma sessão + gate beta, validação, cache e deadline de `/api/stats/meta`.
  * `legend` fora do catálogo de cartas (ou ausente) devolve 404 `unknown_legend`.
  */
+import { isAdminEmail } from "@/lib/admin";
 import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { getMetaLegendDetail } from "@/lib/db/meta-stats";
@@ -34,10 +35,16 @@ export async function GET(request: Request): Promise<Response> {
   if (legend === null || !isCatalogLegend(legend)) {
     return json({ error: "unknown_legend", message: META_UNKNOWN_LEGEND_ERROR }, 404);
   }
+  const rawPeopleOnly = searchParams.get("peopleOnly");
+  const peopleOnly =
+    isAdminEmail(auth.user.email) && (rawPeopleOnly === "1" || rawPeopleOnly === "true");
 
   try {
     const payload = await readWithDeadline(
-      () => getMetaLegendDetail(getDb(), parsed.value, legend),
+      () =>
+        peopleOnly
+          ? getMetaLegendDetail(getDb(), parsed.value, legend, Date.now(), { peopleOnly: true })
+          : getMetaLegendDetail(getDb(), parsed.value, legend),
       { label: "Meta legend stats" },
     );
     return json(payload, 200, {

@@ -37,7 +37,7 @@ export interface StatsMatchRecord extends StatsMatchKey {
   readonly winnerSeat: StatsSeat;
   readonly p1AccountId: string | null;
   readonly p2AccountId: string | null;
-  readonly winnerAccountId: string;
+  readonly winnerAccountId: string | null;
   readonly p1Deck: StatsDeckSnapshot;
   readonly p2Deck: StatsDeckSnapshot;
 }

@@ -26,6 +26,7 @@ import {
 } from "@/lib/stats/global";
 import { formatPeriodLabel } from "@/lib/stats/format";
 import { STATS_MIN_DISTRIBUTION_GAMES } from "@/lib/stats/sample";
+import { isMissingPersonaSchemaError } from "./schema-compat";
 
 export type GlobalStatsDb = NodePgDatabase<Record<string, unknown>>;
 
@@ -76,7 +77,18 @@ function sampleInput(row: Partial<SampleDbRow>): StatsRowInput {
   return { games: toNumber(row.games), wins: toNumber(row.wins) };
 }
 
-function conditionsFor(query: GlobalStatsQuery, includeMode: boolean): SQL[] {
+interface GlobalQueryOptions {
+  /** false = banco anterior à migration 0016 (sem personas). */
+  readonly personaSchema?: boolean;
+  /** Filtro só do admin: conta apenas partidas pessoa x pessoa. */
+  readonly peopleOnly?: boolean;
+}
+
+function conditionsFor(
+  query: GlobalStatsQuery,
+  includeMode: boolean,
+  options: GlobalQueryOptions,
+): SQL[] {
   const conditions: SQL[] = [];
   if (query.startMs !== null) {
     conditions.push(sql`m."finished_at" >= ${new Date(query.startMs).toISOString()}`);
@@ -87,6 +99,9 @@ function conditionsFor(query: GlobalStatsQuery, includeMode: boolean): SQL[] {
   if (includeMode && query.mode !== "all") {
     conditions.push(sql`m."mode" = ${query.mode}`);
   }
+  if (options.peopleOnly === true && options.personaSchema !== false) {
+    conditions.push(sql`m."p1_persona_id" is null and m."p2_persona_id" is null`);
+  }
   return conditions;
 }
 
@@ -94,10 +109,22 @@ function whereClause(conditions: readonly SQL[]): SQL {
   return conditions.length === 0 ? sql`` : sql`where ${sql.join([...conditions], sql` and `)}`;
 }
 
-function buildGlobalStatsQuery(query: GlobalStatsQuery): SQL {
-  const periodWhere = whereClause(conditionsFor(query, false));
+function buildGlobalStatsQuery(query: GlobalStatsQuery, options: GlobalQueryOptions = {}): SQL {
+  const personaSchema = options.personaSchema !== false;
+  const periodWhere = whereClause(conditionsFor(query, false, options));
   const checkedModeWhere = query.mode === "all" ? sql`` : sql`where mode = ${query.mode}`;
   const participantModeWhere = query.mode === "all" ? sql`` : sql`where p.mode = ${query.mode}`;
+  const personaParticipants = personaSchema
+    ? sql`
+    union all
+    select mode, 'persona:' || p1_persona_id as player_key
+    from base
+    where p1_persona_id is not null
+    union all
+    select mode, 'persona:' || p2_persona_id as player_key
+    from base
+    where p2_persona_id is not null`
+    : sql``;
 
   const distributionJson =
     query.mode === "casual"
@@ -136,6 +163,7 @@ with base as materialized (
     m."mode" as mode,
     m."p1_account_id" as p1_account_id,
     m."p2_account_id" as p2_account_id,
+    ${personaSchema ? sql`m."p1_persona_id" as p1_persona_id, m."p2_persona_id" as p2_persona_id,` : sql``}
     m."p1_deck_source" as p1_deck_source,
     m."p1_deck_id" as p1_deck_id,
     m."p1_deck_name" as p1_deck_name,
@@ -157,13 +185,13 @@ filtered as materialized (
   ${checkedModeWhere}
 ),
 participants as (
-  select mode, p1_account_id as account_id
+  select mode, p1_account_id::text as player_key
   from base
   where p1_account_id is not null
   union all
-  select mode, p2_account_id as account_id
+  select mode, p2_account_id::text as player_key
   from base
-  where p2_account_id is not null
+  where p2_account_id is not null${personaParticipants}
 ),
 sides as materialized (
   select
@@ -245,7 +273,7 @@ select json_build_object(
     select json_build_object(
       'matches', count(*)::int,
       'active_players', (
-        select count(distinct p.account_id)::int
+        select count(distinct p.player_key)::int
         from participants p
         ${participantModeWhere}
       )
@@ -257,13 +285,13 @@ select json_build_object(
       'casual', json_build_object(
         'matches', (select count(*)::int from base where mode = 'casual'),
         'activePlayers', (
-          select count(distinct account_id)::int from participants where mode = 'casual'
+          select count(distinct player_key)::int from participants where mode = 'casual'
         )
       ),
       'ranked', json_build_object(
         'matches', (select count(*)::int from base where mode = 'ranked'),
         'activePlayers', (
-          select count(distinct account_id)::int from participants where mode = 'ranked'
+          select count(distinct player_key)::int from participants where mode = 'ranked'
         )
       )
     )
@@ -374,8 +402,20 @@ select json_build_object(
 export async function getGlobalStats(
   db: GlobalStatsDb,
   query: GlobalStatsQuery,
+  options: { readonly peopleOnly?: boolean } = {},
 ): Promise<GlobalStatsPayload> {
-  const result = await db.execute(buildGlobalStatsQuery(query));
+  let result;
+  try {
+    result = await db.execute(
+      buildGlobalStatsQuery(query, {
+        personaSchema: true,
+        peopleOnly: options.peopleOnly === true,
+      }),
+    );
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    result = await db.execute(buildGlobalStatsQuery(query, { personaSchema: false }));
+  }
   const rows = result.rows;
   const data = ((rows[0] as { data?: unknown } | undefined)?.data ?? {}) as GlobalStatsDataRow;
 

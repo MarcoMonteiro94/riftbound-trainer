@@ -38,7 +38,8 @@ import {
   type UserStatsResponse,
 } from "@/lib/me-stats";
 import { rankedPositionSql } from "./leaderboard";
-import { decks, matchHistory, profiles, rankedMatches } from "./schema";
+import { decks, matchHistory, personas, profiles, rankedMatches } from "./schema";
+import { isMissingPersonaSchemaError } from "./schema-compat";
 
 export type UserStatsDb = NodePgDatabase<Record<string, unknown>>;
 
@@ -97,7 +98,7 @@ interface HistoryRowShape {
   readonly winnerSeat: string;
   readonly p1AccountId: string | null;
   readonly p2AccountId: string | null;
-  readonly winnerAccountId: string;
+  readonly winnerAccountId: string | null;
   readonly p1DeckSource: string;
   readonly p1DeckId: string | null;
   readonly p1DeckName: string;
@@ -127,10 +128,22 @@ interface RankedHistoryColumns {
 interface OpponentProfileColumns {
   readonly opponentProfileId: string | null;
   readonly opponentDisplayName: string | null;
+  readonly opponentPersonaId: string | null;
+  readonly opponentPersonaNick: string | null;
 }
 
 interface ListJoinedHistoryRow
   extends ListHistoryRowShape, RankedHistoryColumns, OpponentProfileColumns {}
+
+interface DetailJoinedHistoryRow extends ListJoinedHistoryRow {
+  readonly firstPlayer: string | null;
+  readonly p1Battlefield: string | null;
+  readonly p2Battlefield: string | null;
+  readonly p1OpeningHand: readonly string[] | null;
+  readonly p2OpeningHand: readonly string[] | null;
+  readonly p1MulliganReturned: readonly string[] | null;
+  readonly p2MulliganReturned: readonly string[] | null;
+}
 
 function deckSource(value: string): StatsDeckSource {
   return value === "starter" || value === "saved" ? value : "custom";
@@ -185,11 +198,40 @@ function rankedRatingsFromRow(row: RankedHistoryColumns): RankedRatingSnapshot |
 
 function joinedListQuery(db: UserStatsDb, accountId: string) {
   const opponentProfile = alias(profiles, "opponent_profile");
+  const opponentPersona = alias(personas, "opponent_persona");
+  const opponentPersonaId = sql<
+    string | null
+  >`case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2PersonaId} else ${matchHistory.p1PersonaId} end`;
   return db
     .select({
       ...listHistoryColumns,
       opponentProfileId: opponentProfile.id,
       opponentDisplayName: opponentProfile.displayName,
+      opponentPersonaId: opponentPersona.id,
+      opponentPersonaNick: opponentPersona.nick,
+      p1RankedBefore: rankedMatches.p1RatingBefore,
+      p1RankedAfter: rankedMatches.p1RatingAfter,
+      p2RankedBefore: rankedMatches.p2RatingBefore,
+      p2RankedAfter: rankedMatches.p2RatingAfter,
+    })
+    .from(matchHistory)
+    .leftJoin(
+      opponentProfile,
+      sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
+    )
+    .leftJoin(opponentPersona, sql`${opponentPersona.id} = ${opponentPersonaId}`)
+    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
+}
+
+function joinedListQueryLegacy(db: UserStatsDb, accountId: string) {
+  const opponentProfile = alias(profiles, "opponent_profile");
+  return db
+    .select({
+      ...listHistoryColumns,
+      opponentProfileId: opponentProfile.id,
+      opponentDisplayName: opponentProfile.displayName,
+      opponentPersonaId: sql<string | null>`null`,
+      opponentPersonaNick: sql<string | null>`null`,
       p1RankedBefore: rankedMatches.p1RatingBefore,
       p1RankedAfter: rankedMatches.p1RatingAfter,
       p2RankedBefore: rankedMatches.p2RatingBefore,
@@ -205,11 +247,40 @@ function joinedListQuery(db: UserStatsDb, accountId: string) {
 
 function joinedDetailQuery(db: UserStatsDb, accountId: string) {
   const opponentProfile = alias(profiles, "opponent_profile");
+  const opponentPersona = alias(personas, "opponent_persona");
+  const opponentPersonaId = sql<
+    string | null
+  >`case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2PersonaId} else ${matchHistory.p1PersonaId} end`;
   return db
     .select({
       ...detailHistoryColumns,
       opponentProfileId: opponentProfile.id,
       opponentDisplayName: opponentProfile.displayName,
+      opponentPersonaId: opponentPersona.id,
+      opponentPersonaNick: opponentPersona.nick,
+      p1RankedBefore: rankedMatches.p1RatingBefore,
+      p1RankedAfter: rankedMatches.p1RatingAfter,
+      p2RankedBefore: rankedMatches.p2RatingBefore,
+      p2RankedAfter: rankedMatches.p2RatingAfter,
+    })
+    .from(matchHistory)
+    .leftJoin(
+      opponentProfile,
+      sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
+    )
+    .leftJoin(opponentPersona, sql`${opponentPersona.id} = ${opponentPersonaId}`)
+    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
+}
+
+function joinedDetailQueryLegacy(db: UserStatsDb, accountId: string) {
+  const opponentProfile = alias(profiles, "opponent_profile");
+  return db
+    .select({
+      ...detailHistoryColumns,
+      opponentProfileId: opponentProfile.id,
+      opponentDisplayName: opponentProfile.displayName,
+      opponentPersonaId: sql<string | null>`null`,
+      opponentPersonaNick: sql<string | null>`null`,
       p1RankedBefore: rankedMatches.p1RatingBefore,
       p1RankedAfter: rankedMatches.p1RatingAfter,
       p2RankedBefore: rankedMatches.p2RatingBefore,
@@ -223,6 +294,14 @@ function joinedDetailQuery(db: UserStatsDb, accountId: string) {
     .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
 }
 
+function opponentNameFromColumns(row: OpponentProfileColumns): string | null {
+  if (row.opponentPersonaId !== null) {
+    return row.opponentPersonaNick ?? "";
+  }
+  if (row.opponentProfileId === null) return null;
+  return row.opponentDisplayName ?? "";
+}
+
 function accountMembership(accountId: string): SQL {
   return or(eq(matchHistory.p1AccountId, accountId), eq(matchHistory.p2AccountId, accountId))!;
 }
@@ -231,7 +310,7 @@ function projectRowItem(row: ListJoinedHistoryRow, accountId: string): UserMatch
   const item = projectUserMatchItem({
     record: recordFromRow(row),
     accountId,
-    opponentDisplayName: row.opponentProfileId === null ? null : (row.opponentDisplayName ?? ""),
+    opponentDisplayName: opponentNameFromColumns(row),
     rankedRatings: rankedRatingsFromRow(row),
     turns: row.turns,
     p1Score: row.p1Score,
@@ -312,38 +391,25 @@ function resultRows<T>(result: { rows: readonly unknown[] }): T[] {
   return result.rows as unknown as T[];
 }
 
-async function loadSeasonPoints(
-  db: UserStatsDb,
-  accountId: string,
-  season: string,
-): Promise<UserSeasonPointInput[]> {
-  const seasonFilter = season === ME_SEASON_ALL ? sql`` : sql`and rm.season = ${season}`;
-  const result = await db.execute(sql`
-    select
-      rm.match_id,
-      rm.season,
-      coalesce(mh.finished_at, rm.created_at) as date,
-      (rm.winner_account_id = ${accountId}::uuid) as win,
-      case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_before else rm.p2_rating_before end as before,
-      case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_after else rm.p2_rating_after end as after,
-      case when rm.account_p1 = ${accountId}::uuid then mh.p1_legend else mh.p2_legend end as your_legend,
-      case when rm.account_p1 = ${accountId}::uuid then mh.p2_legend else mh.p1_legend end as opponent_legend,
-      opp.id as opponent_profile_id,
-      opp.display_name as opponent_name
-    from ranked_matches rm
-    left join match_history mh on mh.match_id = rm.match_id
-    left join profiles opp
-      on opp.id = case when rm.account_p1 = ${accountId}::uuid then rm.account_p2 else rm.account_p1 end
-    where (rm.account_p1 = ${accountId}::uuid or rm.account_p2 = ${accountId}::uuid)
-      ${seasonFilter}
-    order by date asc, rm.match_id asc
-  `);
-  return resultRows<RawPointRow>(result).map((row) => {
+function seasonPointRows(
+  rows: readonly RawPointRow[],
+  withPersona: boolean,
+): UserSeasonPointInput[] {
+  return rows.map((row) => {
     const date = row.date instanceof Date ? row.date.getTime() : new Date(row.date).getTime();
+    const personaNick = withPersona
+      ? (row as RawPointRow & { readonly opponent_persona_nick?: string | null })
+          .opponent_persona_nick
+      : null;
+    const personaId = withPersona
+      ? (row as RawPointRow & { readonly opponent_persona_id?: string | null }).opponent_persona_id
+      : null;
     const opponentName =
-      row.opponent_profile_id === null || row.opponent_profile_id === undefined
-        ? null
-        : playerDisplayName(row.opponent_name);
+      personaId !== null && personaId !== undefined
+        ? playerDisplayName(personaNick)
+        : row.opponent_profile_id === null || row.opponent_profile_id === undefined
+          ? null
+          : playerDisplayName(row.opponent_name);
     return {
       id: String(row.match_id),
       season: String(row.season),
@@ -356,6 +422,64 @@ async function loadSeasonPoints(
       opponentName,
     };
   });
+}
+
+async function loadSeasonPoints(
+  db: UserStatsDb,
+  accountId: string,
+  season: string,
+): Promise<UserSeasonPointInput[]> {
+  const seasonFilter = season === ME_SEASON_ALL ? sql`` : sql`and rm.season = ${season}`;
+  try {
+    const result = await db.execute(sql`
+      select
+        rm.match_id,
+        rm.season,
+        coalesce(mh.finished_at, rm.created_at) as date,
+        (rm.winner_account_id = ${accountId}::uuid) as win,
+        case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_before else rm.p2_rating_before end as before,
+        case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_after else rm.p2_rating_after end as after,
+        case when rm.account_p1 = ${accountId}::uuid then mh.p1_legend else mh.p2_legend end as your_legend,
+        case when rm.account_p1 = ${accountId}::uuid then mh.p2_legend else mh.p1_legend end as opponent_legend,
+        opp.id as opponent_profile_id,
+        opp.display_name as opponent_name,
+        pp.id as opponent_persona_id,
+        pp.nick as opponent_persona_nick
+      from ranked_matches rm
+      left join match_history mh on mh.match_id = rm.match_id
+      left join profiles opp
+        on opp.id = case when rm.account_p1 = ${accountId}::uuid then rm.account_p2 else rm.account_p1 end
+      left join personas pp
+        on pp.ranked_id = case when rm.account_p1 = ${accountId}::uuid then rm.account_p2 else rm.account_p1 end
+      where (rm.account_p1 = ${accountId}::uuid or rm.account_p2 = ${accountId}::uuid)
+        ${seasonFilter}
+      order by date asc, rm.match_id asc
+    `);
+    return seasonPointRows(resultRows<RawPointRow>(result), true);
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    const result = await db.execute(sql`
+      select
+        rm.match_id,
+        rm.season,
+        coalesce(mh.finished_at, rm.created_at) as date,
+        (rm.winner_account_id = ${accountId}::uuid) as win,
+        case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_before else rm.p2_rating_before end as before,
+        case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_after else rm.p2_rating_after end as after,
+        case when rm.account_p1 = ${accountId}::uuid then mh.p1_legend else mh.p2_legend end as your_legend,
+        case when rm.account_p1 = ${accountId}::uuid then mh.p2_legend else mh.p1_legend end as opponent_legend,
+        opp.id as opponent_profile_id,
+        opp.display_name as opponent_name
+      from ranked_matches rm
+      left join match_history mh on mh.match_id = rm.match_id
+      left join profiles opp
+        on opp.id = case when rm.account_p1 = ${accountId}::uuid then rm.account_p2 else rm.account_p1 end
+      where (rm.account_p1 = ${accountId}::uuid or rm.account_p2 = ${accountId}::uuid)
+        ${seasonFilter}
+      order by date asc, rm.match_id asc
+    `);
+    return seasonPointRows(resultRows<RawPointRow>(result), false);
+  }
 }
 
 export interface GetUserStatsInput {
@@ -459,10 +583,19 @@ export async function listUserMatches(
     );
   }
 
-  const rows = await joinedListQuery(db, input.accountId)
-    .where(and(...conditions))
-    .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
-    .limit(input.limit + 1);
+  let rows: ListJoinedHistoryRow[];
+  try {
+    rows = (await joinedListQuery(db, input.accountId)
+      .where(and(...conditions))
+      .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
+      .limit(input.limit + 1)) as unknown as ListJoinedHistoryRow[];
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    rows = (await joinedListQueryLegacy(db, input.accountId)
+      .where(and(...conditions))
+      .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
+      .limit(input.limit + 1)) as unknown as ListJoinedHistoryRow[];
+  }
   const hasMore = rows.length > input.limit;
   const pageRows = hasMore ? rows.slice(0, input.limit) : rows;
   const last = pageRows[pageRows.length - 1];
@@ -488,9 +621,18 @@ export async function getUserMatchDetail(
   db: UserStatsDb,
   input: GetUserMatchDetailInput,
 ): Promise<UserMatchDetail | null> {
-  const [row] = await joinedDetailQuery(db, input.accountId)
-    .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
-    .limit(1);
+  let rows: DetailJoinedHistoryRow[];
+  try {
+    rows = (await joinedDetailQuery(db, input.accountId)
+      .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
+      .limit(1)) as unknown as DetailJoinedHistoryRow[];
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    rows = (await joinedDetailQueryLegacy(db, input.accountId)
+      .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
+      .limit(1)) as unknown as DetailJoinedHistoryRow[];
+  }
+  const row = rows[0];
   if (row === undefined) return null;
   const record = recordFromRow(row);
 
@@ -513,7 +655,7 @@ export async function getUserMatchDetail(
   const detail = projectUserMatchDetail({
     record,
     accountId: input.accountId,
-    opponentDisplayName: row.opponentProfileId === null ? null : (row.opponentDisplayName ?? ""),
+    opponentDisplayName: opponentNameFromColumns(row),
     rankedRatings: rankedRatingsFromRow(row),
     turns: row.turns,
     p1Score: row.p1Score,

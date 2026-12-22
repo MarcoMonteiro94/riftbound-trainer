@@ -20,6 +20,7 @@ import {
   type LeaderboardRow,
 } from "@/lib/leaderboard";
 import { SEASON_PATTERN } from "@/lib/sim/online/ranked";
+import { isMissingPersonaSchemaError } from "./schema-compat";
 
 export type LeaderboardDb = NodePgDatabase<Record<string, unknown>>;
 
@@ -40,6 +41,8 @@ export interface LeaderboardQueryInput {
   readonly currentSeason: string;
   readonly limit: number;
   readonly viewerAccountId?: string | null;
+  /** Filtro só do admin: exclui personas e partidas com persona. */
+  readonly peopleOnly?: boolean;
 }
 
 interface RawLeaderboardRow {
@@ -90,30 +93,59 @@ function entryFromRaw(raw: RawLeaderboardRow): LeaderboardEntry {
   return toLeaderboardEntry(rowFromRaw(raw), toNumber(raw.rank));
 }
 
-/**
- * Public leaderboard for one season: top `limit` entries plus the signed-in
- * viewer's own rank/stats (or `null` when the viewer has no ranked games).
- * Runs as a single SQL statement (#1111).
- */
-export async function getRankedLeaderboard(
-  db: LeaderboardDb,
-  input: LeaderboardQueryInput,
-): Promise<LeaderboardPayload> {
+interface LeaderboardSqlOptions {
+  readonly personaSchema: boolean;
+  readonly peopleOnly: boolean;
+}
+
+function buildLeaderboardSql(input: LeaderboardQueryInput, options: LeaderboardSqlOptions): SQL {
   const viewerAccountId = input.viewerAccountId ?? null;
-  const result = await db.execute(sql`
+  const { personaSchema, peopleOnly } = options;
+  const personaSelectedJoin = personaSchema
+    ? sql`left join personas ps on ps.ranked_id = rp.account_id`
+    : sql``;
+  const personaSelectedFilter = personaSchema && peopleOnly ? sql`and ps.id is null` : sql``;
+  const peopleOnlyHistoryFilter =
+    personaSchema && peopleOnly ? sql`and p1_persona_id is null and p2_persona_id is null` : sql``;
+  const personaMatchAccounts =
+    personaSchema && !peopleOnly
+      ? sql`
+  union all
+  select ps.ranked_id as account_id, m.p1_legend as legend, m.finished_at
+  from match_history m
+  join personas ps on ps.id = m.p1_persona_id
+  where m.season = ${input.season} and m.mode = 'ranked' and m.p1_persona_id is not null
+  union all
+  select ps.ranked_id, m.p2_legend, m.finished_at
+  from match_history m
+  join personas ps on ps.id = m.p2_persona_id
+  where m.season = ${input.season} and m.mode = 'ranked' and m.p2_persona_id is not null`
+      : sql``;
+  const boardDisplayName = personaSchema
+    ? sql`coalesce(p.display_name, ps.nick)`
+    : sql`p.display_name`;
+  const personaBoardJoin = personaSchema
+    ? sql`left join personas ps on ps.ranked_id = s.account_id`
+    : sql``;
+
+  return sql`
 with selected as materialized (
-  select account_id, rating, peak_rating, games, wins, losses
-  from ranked_profiles
-  where season = ${input.season} and games > 0
+  select rp.account_id, rp.rating, rp.peak_rating, rp.games, rp.wins, rp.losses
+  from ranked_profiles rp
+  ${personaSelectedJoin}
+  where rp.season = ${input.season} and rp.games > 0
+  ${personaSelectedFilter}
 ),
 match_accounts as materialized (
   select p1_account_id as account_id, p1_legend as legend, finished_at
   from match_history
   where season = ${input.season} and mode = 'ranked' and p1_account_id is not null
+  ${peopleOnlyHistoryFilter}
   union all
   select p2_account_id, p2_legend, finished_at
   from match_history
   where season = ${input.season} and mode = 'ranked' and p2_account_id is not null
+  ${peopleOnlyHistoryFilter}${personaMatchAccounts}
 ),
 legend_usage as materialized (
   select account_id, legend, count(*) as uses, max(finished_at) as last_used
@@ -140,7 +172,7 @@ board as (
     s.games,
     s.wins,
     s.losses,
-    p.display_name,
+    ${boardDisplayName} as display_name,
     lp.legend,
     to_char(
       lm.last_match_at at time zone 'utc',
@@ -148,6 +180,7 @@ board as (
     ) as last_match_at
   from selected s
   left join profiles p on p.id = s.account_id
+  ${personaBoardJoin}
   left join legend_pick lp on lp.account_id = s.account_id
   left join last_match lm on lm.account_id = s.account_id
 ),
@@ -204,7 +237,29 @@ select json_build_object(
     where v.row_account_id = ${viewerAccountId}::uuid
     limit 1
   )
-) as data`);
+) as data`;
+}
+
+/**
+ * Public leaderboard for one season: top `limit` entries plus the signed-in
+ * viewer's own rank/stats (or `null` when the viewer has no ranked games).
+ * Runs as a single SQL statement (#1111) and falls back to the pre-persona
+ * query while migration 0016 is not applied (#1316).
+ */
+export async function getRankedLeaderboard(
+  db: LeaderboardDb,
+  input: LeaderboardQueryInput,
+): Promise<LeaderboardPayload> {
+  const peopleOnly = input.peopleOnly === true;
+  let result;
+  try {
+    result = await db.execute(buildLeaderboardSql(input, { personaSchema: true, peopleOnly }));
+  } catch (error) {
+    if (!isMissingPersonaSchemaError(error)) throw error;
+    result = await db.execute(
+      buildLeaderboardSql(input, { personaSchema: false, peopleOnly: false }),
+    );
+  }
 
   const rows = result.rows;
   const data = ((rows[0] as { data?: unknown } | undefined)?.data ?? {}) as LeaderboardDataRow;

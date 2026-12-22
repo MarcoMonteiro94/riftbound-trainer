@@ -39,6 +39,28 @@ export const profiles = pgTable("profiles", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Personas das filas online (#1316): identidade própria, sem conta no Auth.
+ * `id` é o id fixo do catálogo (`src/server/online/personas/catalog.ts`);
+ * `nick` é o nome público usado em histórico e Classificação. `ranked_id` é
+ * a identidade UUID fixa que as tabelas Ranked (`account_id`) podem usar sem
+ * criar um usuário falso no Auth; nunca é serializada em API. RLS fica ligada
+ * sem policies e só o servidor lê/escreve.
+ */
+export const personas = pgTable(
+  "personas",
+  {
+    id: text("id").primaryKey(),
+    nick: text("nick").notNull(),
+    rankedId: uuid("ranked_id").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("personas_id_check", sql`char_length(btrim(${t.id})) between 1 and 80`),
+    check("personas_nick_check", sql`char_length(btrim(${t.nick})) between 1 and 80`),
+  ],
+);
+
 /** Slots de um deck (103): main deck, rune deck, battlefields e sideboard. */
 export const DECK_SLOTS = ["main", "rune", "battlefield", "sideboard"] as const;
 export type DeckSlot = (typeof DECK_SLOTS)[number];
@@ -210,7 +232,11 @@ export const matchHistory = pgTable(
     winnerSeat: text("winner_seat").notNull(),
     p1AccountId: uuid("p1_account_id"),
     p2AccountId: uuid("p2_account_id"),
-    winnerAccountId: uuid("winner_account_id").notNull(),
+    /** Marca interna de persona por assento (#1316): nunca sai em API pública. */
+    p1PersonaId: text("p1_persona_id"),
+    p2PersonaId: text("p2_persona_id"),
+    /** Conta vencedora; `null` quando o vencedor é uma persona. */
+    winnerAccountId: uuid("winner_account_id"),
     p1DeckSource: text("p1_deck_source").notNull(),
     p1DeckId: uuid("p1_deck_id"),
     p1DeckName: text("p1_deck_name").notNull(),
@@ -288,7 +314,19 @@ export const matchHistory = pgTable(
     ),
     check(
       "match_history_winner_account_check",
-      sql`(${t.winnerSeat} = 'p1' and ${t.winnerAccountId} = ${t.p1AccountId}) or (${t.winnerSeat} = 'p2' and ${t.winnerAccountId} = ${t.p2AccountId})`,
+      sql`(${t.winnerSeat} = 'p1' and ${t.winnerAccountId} is not distinct from ${t.p1AccountId}) or (${t.winnerSeat} = 'p2' and ${t.winnerAccountId} is not distinct from ${t.p2AccountId})`,
+    ),
+    check(
+      "match_history_p1_persona_check",
+      sql`(${t.p1PersonaId} is null and ${t.p1AccountId} is not null) or (${t.p1PersonaId} is not null and ${t.p1AccountId} is null and char_length(btrim(${t.p1PersonaId})) between 1 and 80) or (${t.p1PersonaId} is null and ${t.p1AccountId} is null)`,
+    ),
+    check(
+      "match_history_p2_persona_check",
+      sql`(${t.p2PersonaId} is null and ${t.p2AccountId} is not null) or (${t.p2PersonaId} is not null and ${t.p2AccountId} is null and char_length(btrim(${t.p2PersonaId})) between 1 and 80) or (${t.p2PersonaId} is null and ${t.p2AccountId} is null)`,
+    ),
+    check(
+      "match_history_personas_check",
+      sql`${t.p1PersonaId} is null or ${t.p2PersonaId} is null or ${t.p1PersonaId} <> ${t.p2PersonaId}`,
     ),
     check(
       "match_history_p1_deck_source_check",
@@ -311,6 +349,8 @@ export const matchHistory = pgTable(
     index("match_history_finished_idx").on(t.finishedAt.desc(), t.matchId.desc()),
     index("match_history_mode_finished_idx").on(t.mode, t.finishedAt.desc()),
     index("match_history_season_mode_idx").on(t.season, t.mode),
+    index("match_history_p1_persona_idx").on(t.p1PersonaId, t.finishedAt.desc()),
+    index("match_history_p2_persona_idx").on(t.p2PersonaId, t.finishedAt.desc()),
   ],
 );
 
