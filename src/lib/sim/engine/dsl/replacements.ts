@@ -11,14 +11,16 @@ import type {
 import {
   cardInstanceId,
   type CardInstance,
+  type ContinuousEffect,
   type CardInstanceId,
   type GameState,
   type Seat,
 } from "../types";
 import { tokenDefinitionId } from "./token";
-import { locateCard } from "../zones";
+import { locateCard, locatorOf } from "../zones";
 import { keywordsOf } from "../keywords";
-import type { EffectProvider } from "../layers";
+import { allEffects, type EffectProvider } from "../layers";
+import { LOCAL_REPLACEMENT_EFFECTS } from "../effect-filters";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import { attachedAbilities } from "./equipment";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
@@ -148,12 +150,16 @@ export function printedReplacements(
     );
   if (!defs || !Object.values(defs).some(mayReplace)) return [];
   const effects: ReplacementEffect[] = [];
+  // Os efeitos contínuos da carta (só armazenados, com os providers) são lidos
+  // uma vez por passagem em vez de uma vez por carta: `keywordsOf` abaixo reusa.
+  let allContinuous: readonly ContinuousEffect[] | undefined;
+  const locate = locatorOf(state);
   for (const card of Object.values(state.cards)) {
     const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
     if (!def) continue;
     const hasAttachments = (card.attachments?.length ?? 0) > 0;
     if (!mayReplace(def) && !hasAttachments) continue;
-    const where = locateCard(state, card.id);
+    const where = locate(card.id);
     if (where === null || isInactive(state, card.id)) continue;
     // 136, 435.1.c: the attached Effect Text is appended to the Top-Most Card's
     // Rules Text, so the unit is the source and the Equipment is `linkSource`.
@@ -162,7 +168,13 @@ export function printedReplacements(
       : [];
     if (!mayReplace(def) && attached.length === 0) continue;
     const keywordAbilities = dependentKeywordAbilities(
-      keywordsOf(state, defs, card.id, providers),
+      keywordsOf(
+        state,
+        defs,
+        card.id,
+        providers,
+        (allContinuous ??= allEffects(state, defs, providers, LOCAL_REPLACEMENT_EFFECTS)),
+      ),
     ).filter((ability) => ability.kind === "replacement");
     const abilities = [...(def.abilities ?? []), ...attached, ...keywordAbilities];
     if (!abilities.some(isReplacement)) continue;

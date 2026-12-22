@@ -38,9 +38,11 @@ import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
 import { KEYWORDS, keywordValue, keywordsOf } from "../keywords";
 import { allEffects, layerOf, type EffectProvider } from "../layers";
+import { VICTORY_SCORE_EFFECTS, type EffectOpFilter } from "../effect-filters";
 import { HIDDEN_DEF_ID } from "../projection";
 import {
   opponentOf,
+  type CardDefinition,
   type CardDefinitionMap,
   type CardInstance,
   type CardInstanceId,
@@ -82,13 +84,22 @@ function abilityHasPassiveOp(ability: Ability, kind: string): boolean {
  * read.
  */
 export function definitionsMayHavePassiveOp(defs: CardDefinitionMap, kind: string): boolean {
-  return Object.values(defs).some(
-    (def) =>
+  for (const def of Object.values(defs)) {
+    const meta = passiveMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.ops.has(kind)) return true;
+      continue;
+    }
+    if (
       def.abilities?.some((ability) => abilityHasPassiveOp(ability, kind)) === true ||
       def.keywords?.some(
         (keyword) => keyword.ability !== undefined && abilityHasPassiveOp(keyword.ability, kind),
-      ) === true,
-  );
+      ) === true
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** The timestamp of an object of the setup: older than any given one. */
@@ -276,7 +287,8 @@ const pad = (n: number) => String(n).padStart(3, "0");
  * by timestamp, then printed order, then target. Pure; the provider of
  * `EFFECT_PROVIDERS`.
  */
-export const passiveEffects: EffectProvider = (state, defs) => derivePassives(state, defs);
+export const passiveEffects: EffectProvider = (state, defs, filter) =>
+  derivePassives(state, defs, undefined, filter);
 
 /**
  * Only the passive effects that change the Victory Score (Aspirant's Climb).
@@ -285,7 +297,7 @@ export const passiveEffects: EffectProvider = (state, defs) => derivePassives(st
  * the real Victory Score.
  */
 const victoryScoreEffectsOnly: EffectProvider = (state, defs) =>
-  derivePassives(state, defs, undefined, "victoryScore");
+  derivePassives(state, defs, undefined, VICTORY_SCORE_EFFECTS);
 
 /**
  * `victoryScoreEffectsOnly` de uma derivação: o estado não muda enquanto ela
@@ -309,13 +321,104 @@ export function inactiveEquipCosts(
   return isInactive(state, equipment) ? derivePassives(state, defs, equipment) : [];
 }
 
+/** Passive abilities a definition itself carries (printed and dependent keywords). */
+interface PrintedPassive {
+  readonly ability: PassiveAbility;
+  readonly key: string;
+}
+
+/**
+ * Dados imutáveis derivados da definição (calculados uma vez quando a carta
+ * entra no catálogo, sem registry de módulo): os passivos impressos e os ops
+ * que `definitionsMayHavePassiveOp` responderia. Definições montadas à mão em
+ * testes não têm o símbolo e calculam na hora.
+ */
+const PASSIVE_META = Symbol("rb.passiveMeta");
+
+interface PassiveMeta {
+  readonly passives: readonly PrintedPassive[] | null;
+  readonly ops: ReadonlySet<string>;
+}
+
+function passiveMetaOf(def: CardDefinition): PassiveMeta | undefined {
+  return (def as unknown as Record<symbol, PassiveMeta | undefined>)[PASSIVE_META];
+}
+
+function collectPassiveOps(ability: Ability, ops: Set<string>): void {
+  for (const keyword of ability.keywords ?? []) {
+    if (keyword.ability !== undefined) collectPassiveOps(keyword.ability, ops);
+  }
+  if (ability.kind !== "passive") return;
+  for (const effect of ability.effects) {
+    ops.add(effect.op.kind);
+    if (effect.op.kind === "grantAbility") collectPassiveOps(effect.op.ability, ops);
+  }
+}
+
+function computePrintedPassives(def: CardDefinition): readonly PrintedPassive[] | null {
+  let passives: PrintedPassive[] | null = null;
+  const printed = def.abilities ?? [];
+  printed.forEach((ability, index) => {
+    if (ability.kind === "passive") (passives ??= []).push({ ability, key: pad(index) });
+  });
+  if (
+    def.keywords?.some(
+      (keyword) => keyword.id === "empower" || KEYWORDS[keyword.id].class === "dependent",
+    ) === true
+  ) {
+    const expanded = dependentKeywordAbilities(def.keywords, def.empowerLimit);
+    expanded.forEach((ability, offset) => {
+      if (ability.kind === "passive") {
+        (passives ??= []).push({ ability, key: pad(printed.length + offset) });
+      }
+    });
+  }
+  return passives;
+}
+
+/** Guarda na definição, de forma não enumerável, os passivos e ops derivados. */
+export function cachePassiveMeta<T extends CardDefinition>(def: T): T {
+  if (PASSIVE_META in def) return def;
+  const ops = new Set<string>();
+  for (const ability of def.abilities ?? []) collectPassiveOps(ability, ops);
+  for (const keyword of def.keywords ?? []) {
+    if (keyword.ability !== undefined) collectPassiveOps(keyword.ability, ops);
+  }
+  Object.defineProperty(def, PASSIVE_META, {
+    value: { passives: computePrintedPassives(def), ops } satisfies PassiveMeta,
+  });
+  return def;
+}
+
+function printedPassivesOf(
+  def: CardDefinition,
+  filter: EffectOpFilter | undefined,
+): readonly PrintedPassive[] | null {
+  const meta = passiveMetaOf(def);
+  const all = meta === undefined ? computePrintedPassives(def) : meta.passives;
+  if (all === null) return null;
+  if (filter === undefined) return all;
+  let passives: PrintedPassive[] | null = null;
+  for (const entry of all) {
+    if (entry.ability.effects.some((spec) => filter.accepts(spec.op.kind))) {
+      (passives ??= []).push(entry);
+    }
+  }
+  return passives;
+}
+
 function derivePassives(
   state: GameState,
   defs: CardDefinitionMap,
   equipSource?: CardInstanceId,
-  onlyOp?: EffectSpec["op"]["kind"],
+  filter?: EffectOpFilter,
 ): ContinuousEffect[] {
   const victoryOnce = victoryScoreOnceFor(state, defs);
+  const evalProviders: readonly EffectProvider[] =
+    filter === VICTORY_SCORE_EFFECTS ? [buffProvider] : [buffProvider, victoryOnce];
+  const keywordAlterations = state.effects.some(
+    (effect) => effect.op.kind === "grantKeyword" || effect.op.kind === "removeKeyword",
+  );
   // Read once per card in this call: the sorts below compare the same ids many times (#126).
   const stamps = new Map<CardInstanceId, number>();
   const timestampOf = (id: CardInstanceId) => {
@@ -395,6 +498,7 @@ function derivePassives(
   };
 
   const deriveOnce = (granted: GrantedMap): ContinuousEffect[] => {
+    const hasGranted = granted.size > 0;
     let locate: ((id: CardInstanceId) => CardLocation | null) | undefined;
     interface Candidate {
       readonly id: CardInstanceId;
@@ -408,21 +512,35 @@ function derivePassives(
       const instance = state.cards[id]!;
       // A projected state's hidden card (`projectState`): its text is unknown.
       if (instance.defId === HIDDEN_DEF_ID) continue;
+      const inactive = equipSource === undefined && instance.attachedTo !== undefined;
+      const hasAttached = !inactive && (instance.attachments?.length ?? 0) > 0;
+      const grantedHere = hasGranted ? granted.get(id) : undefined;
+      // Fast path: active card with no attached/granted text and no stored
+      // keyword alteration uses only the definition's own passives (#1313).
       const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
       if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
+      if (
+        !inactive &&
+        !hasAttached &&
+        (grantedHere === undefined || grantedHere.length === 0) &&
+        !keywordAlterations &&
+        equipSource === undefined
+      ) {
+        const passives = printedPassivesOf(def, filter);
+        if (passives !== null) candidates.push({ id, instance, passives });
+        continue;
+      }
+      const grantedPassives = grantedHere ?? [];
+      const attached = hasAttached ? attachedAbilities(state, defs, id) : undefined;
       // Reading passive keyword grants here would recurse into this layer calculation (481.2).
       const grantedKeyword = hasGrantedKeyword(id);
       const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
-      const inactive = equipSource === undefined && isInactive(state, id);
-      const attached =
-        !inactive && instance.attachments?.length ? attachedAbilities(state, defs, id) : undefined;
       const printed = inactive
         ? []
         : attached
           ? [...(def.abilities ?? []), ...attached]
           : (def.abilities ?? []);
-      const grantedHere = granted.get(id) ?? [];
-      if (printed.length === 0 && !mightHaveKeyword && grantedHere.length === 0) continue;
+      if (printed.length === 0 && !mightHaveKeyword && grantedPassives.length === 0) continue;
       // Only dependent keywords (Legion/Level/Empowered/Empower) expand into
       // abilities: skip reading keywords when no printed or stored keyword can
       // be one (#471).
@@ -435,21 +553,26 @@ function derivePassives(
             false));
       const passives: { ability: PassiveAbility; key: string }[] = [];
       const keep = (ability: PassiveAbility) =>
-        onlyOp === undefined || ability.effects.some((spec) => spec.op.kind === onlyOp);
+        filter === undefined || ability.effects.some((spec) => filter.accepts(spec.op.kind));
       printed.forEach((ability, index) => {
         if (ability.kind === "passive" && keep(ability)) {
           passives.push({ ability, key: pad(index) });
         }
       });
       if (dependentKeywords) {
-        const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id), def.empowerLimit);
+        // Sem providers, `keywordsOf` lê só os efeitos armazenados: passa o array
+        // direto em vez de refazer `allEffects(state, defs, [])` por carta.
+        const expanded = dependentKeywordAbilities(
+          keywordsOf(state, defs, id, [], state.effects),
+          def.empowerLimit,
+        );
         expanded.forEach((ability, offset) => {
           if (ability.kind === "passive" && keep(ability)) {
             passives.push({ ability, key: pad(printed.length + offset) });
           }
         });
       }
-      for (const { ability, key } of grantedHere) {
+      for (const { ability, key } of grantedPassives) {
         if (keep(ability)) passives.push({ ability, key: `g:${key}` });
       }
       if (passives.length === 0) continue;
@@ -473,9 +596,7 @@ function derivePassives(
       // `buffProvider` reads counters only, never a passive, so it cannot loop.
       const baseCtx: EvalContext = {
         defs,
-        rules: {
-          effectProviders: onlyOp === undefined ? [buffProvider, victoryOnce] : [buffProvider],
-        },
+        rules: { effectProviders: evalProviders },
         source: id,
         controller,
         bindings: {},
@@ -489,7 +610,7 @@ function derivePassives(
         if (!withinLimit(state, instance, ability)) continue;
         if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
         ability.effects.forEach((spec, effectIndex) => {
-          if (onlyOp !== undefined && spec.op.kind !== onlyOp) return;
+          if (filter !== undefined && !filter.accepts(spec.op.kind)) return;
           if (
             equipSource !== undefined &&
             !(spec.op.kind === "modifyCost" && spec.op.appliesTo === "equip")
@@ -599,14 +720,17 @@ function delayedTargetsOf(
  * and filters are read with the stored effects and the Buffs only, as a
  * printed passive's (`passives.ts`).
  */
-export const delayedEffects: EffectProvider = (state, defs) => {
+export const delayedEffects: EffectProvider = (state, defs, filter) => {
   const effects: ContinuousEffect[] = [];
   for (const instance of state.delayed) {
     const { ability } = instance;
     if (ability.kind !== "passive") continue;
+    if (filter !== undefined && !ability.effects.some((spec) => filter.accepts(spec.op.kind)))
+      continue;
     const ctx = delayedEvalContext(instance, defs, { effectProviders: [buffProvider] });
     if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
     ability.effects.forEach((spec, index) => {
+      if (filter !== undefined && !filter.accepts(spec.op.kind)) return;
       const op = resolveEffectOp(state, spec.op, ctx);
       for (const target of delayedTargetsOf(state, instance, spec, ctx)) {
         effects.push({
@@ -722,6 +846,7 @@ export function activeEffects(
   state: GameState,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+  filter?: EffectOpFilter,
 ): ContinuousEffect[] {
-  return allEffects(state, defs, providers);
+  return allEffects(state, defs, providers, filter);
 }

@@ -40,6 +40,7 @@ import { evaluateAmount, matchesFilter, type EvalContext } from "./dsl/evaluate"
 import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
 import { locateCard, moveCard } from "./zones";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
+import { COST_EFFECTS } from "./effect-filters";
 import type { EngineRules } from "./chain";
 import type { ChooseHook, CostHook } from "./finalize";
 import { keywordValue } from "./keywords";
@@ -898,7 +899,7 @@ export function prospectiveAbilityCost(
     state,
     item,
     { baseCost },
-    activeEffects(state, defs, rules.effectProviders),
+    activeEffects(state, defs, rules.effectProviders, COST_EFFECTS),
     {
       defs,
       providers: rules.effectProviders,
@@ -923,7 +924,7 @@ function costPoolFor(
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
 ): ContinuousEffect[] {
-  const effects = activeEffects(state, defs, providers);
+  const effects = activeEffects(state, defs, providers, COST_EFFECTS);
   return [
     ...effects,
     ...keywordCostEffects(state, item, defs, providers, effects),
@@ -1009,7 +1010,7 @@ export function costMayDependOnTargets(
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
 ): boolean {
   if (costModifierDependsOnTargets(state, item, defs, providers)) return true;
-  const effects = activeEffects(state, defs, providers);
+  const effects = activeEffects(state, defs, providers, COST_EFFECTS);
   const grantsDeflect = effects.some(
     (effect) => effect.op.kind === "grantKeyword" && effect.op.keyword.id === "deflect",
   );

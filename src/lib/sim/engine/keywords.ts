@@ -23,7 +23,8 @@
 import type { Ability } from "./dsl/ability";
 import { KEYWORD_IDS, type KeywordId, type KeywordInstance } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
-import { collectEffects, effectsOn, type EffectProvider } from "./layers";
+import { allEffects, effectsOn, type EffectProvider } from "./layers";
+import { KEYWORD_EFFECTS } from "./effect-filters";
 import { hiddenOnTurnOf } from "./zones";
 import type {
   CardDefinitionMap,
@@ -185,7 +186,9 @@ export function keywordsOf(
   const legacy: KeywordInstance[] = def.timing === undefined ? [] : [{ id: def.timing }];
   let current: KeywordInstance[] = [...(def.keywords ?? []), ...legacy];
   const altering = (
-    effects === undefined ? collectEffects(state, defs, id, providers) : effectsOn(effects, id)
+    effects === undefined
+      ? effectsOn(allEffects(state, defs, providers, KEYWORD_EFFECTS), id)
+      : effectsOn(effects, id)
   )
     .filter((effect) => effect.layer === 3)
     .sort(byTimestamp);

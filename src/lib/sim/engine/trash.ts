@@ -6,6 +6,7 @@
  */
 
 import { activeEffects, definitionsMayHavePassiveOp } from "./dsl/passives";
+import { REPLACE_TRASH_EFFECTS } from "./effect-filters";
 import type { EffectProvider } from "./layers";
 import type { CardDefinitionMap, GameState, Seat } from "./types";
 
@@ -23,7 +24,7 @@ export function trashZoneFor(
   ) {
     return "trash";
   }
-  const replaced = activeEffects(state, defs, providers).some(
+  const replaced = activeEffects(state, defs, providers, REPLACE_TRASH_EFFECTS).some(
     (effect) => effect.op.kind === "replaceTrash" && effect.target === seat,
   );
   return replaced ? "banishment" : "trash";

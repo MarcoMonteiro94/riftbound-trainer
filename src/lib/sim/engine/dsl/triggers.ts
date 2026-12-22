@@ -59,6 +59,7 @@ import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from ".
 import type { FinalizationEnv } from "../finalize";
 import { keywordsOf } from "../keywords";
 import { allEffects, getMight } from "../layers";
+import { MIGHT_EFFECTS, TRIGGER_EFFECTS } from "../effect-filters";
 import { canonicalPayment } from "../payment";
 import { payCost, spendContext } from "../runes";
 import { recordSpent } from "../turn-counters";
@@ -528,26 +529,73 @@ function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolea
   return false;
 }
 
-/** Whether any definition has a trigger on the `exhausted` event. */
-export function watchesExhausted(defs: CardDefinitionMap): boolean {
-  return Object.values(defs).some(
-    (def) =>
-      def.abilities?.some(
-        (ability) => ability.kind === "triggered" && ability.trigger.event === "exhausted",
-      ) === true ||
-      def.keywords?.some(
-        (keyword) =>
-          keyword.ability?.kind === "triggered" && keyword.ability.trigger.event === "exhausted",
-      ) === true,
+/**
+ * Dados imutáveis derivados da definição de carta para os scans de gatilho,
+ * guardados na própria definição (sem registry de módulo). Definições montadas
+ * à mão em testes calculam na hora.
+ */
+const TRIGGER_META = Symbol("rb.triggerMeta");
+
+interface TriggerMeta {
+  readonly exhausted: boolean;
+  readonly triggered: boolean;
+  readonly might: boolean;
+}
+
+function triggerMetaOf(def: CardDefinition): TriggerMeta | undefined {
+  return (def as unknown as Record<symbol, TriggerMeta | undefined>)[TRIGGER_META];
+}
+
+function defWatchesExhausted(def: CardDefinition): boolean {
+  return (
+    def.abilities?.some(
+      (ability) => ability.kind === "triggered" && ability.trigger.event === "exhausted",
+    ) === true ||
+    def.keywords?.some(
+      (keyword) =>
+        keyword.ability?.kind === "triggered" && keyword.ability.trigger.event === "exhausted",
+    ) === true
   );
 }
 
-export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
+function defHasTriggeredAbilities(def: CardDefinition): boolean {
   // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
   // `{"keyword":"temporary"}` (#368); both must count.
-  const all = Object.values(defs);
-  if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
-  return all.some((def) => mentionsTriggerMarker(def));
+  return triggeredAbilities(def).length > 0 || mentionsTriggerMarker(def);
+}
+
+/** Guarda na definição, de forma não enumerável, os scans de gatilho derivados. */
+export function cacheTriggerMeta<T extends CardDefinition>(def: T): T {
+  if (TRIGGER_META in def) return def;
+  Object.defineProperty(def, TRIGGER_META, {
+    value: {
+      exhausted: defWatchesExhausted(def),
+      triggered: defHasTriggeredAbilities(def),
+      might: mentionsMightChanges(def),
+    } satisfies TriggerMeta,
+  });
+  return def;
+}
+
+/** Whether any definition has a trigger on the `exhausted` event. */
+export function watchesExhausted(defs: CardDefinitionMap): boolean {
+  for (const def of Object.values(defs)) {
+    const meta = triggerMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.exhausted) return true;
+    } else if (defWatchesExhausted(def)) return true;
+  }
+  return false;
+}
+
+export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
+  for (const def of Object.values(defs)) {
+    const meta = triggerMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.triggered) return true;
+    } else if (defHasTriggeredAbilities(def)) return true;
+  }
+  return false;
 }
 
 /** One object whose triggered abilities may trigger, with the state it is read on. */
@@ -1035,7 +1083,7 @@ export function collectTriggers(
   const effectsFor = (state: GameState): ContinuousEffect[] => {
     let ofState = memo.get(state);
     if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
-    return (ofState.effects ??= allEffects(state, defs, rules.effectProviders));
+    return (ofState.effects ??= allEffects(state, defs, rules.effectProviders, TRIGGER_EFFECTS));
   };
   const keywordsFor = (state: GameState, id: CardInstanceId): readonly KeywordInstance[] => {
     let ofState = memo.get(state);
@@ -1402,8 +1450,8 @@ function enqueueMatches(
 }
 
 /** Whether any definition can trigger on a Might change ("When my Might becomes N"). */
-function watchesMightChanges(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(watchesMightChanges);
+function mentionsMightChanges(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(mentionsMightChanges);
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   if (
@@ -1414,7 +1462,17 @@ function watchesMightChanges(value: unknown): boolean {
   ) {
     return true;
   }
-  return Object.values(record).some(watchesMightChanges);
+  return Object.values(record).some(mentionsMightChanges);
+}
+
+function watchesMightChanges(defs: CardDefinitionMap): boolean {
+  for (const def of Object.values(defs)) {
+    const meta = triggerMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.might) return true;
+    } else if (mentionsMightChanges(def)) return true;
+  }
+  return false;
 }
 
 /**
@@ -1430,8 +1488,8 @@ function mightChangedEvents(
 ): GameEvent[] {
   const events: GameEvent[] = [];
   // Os efeitos de cada estado são derivados uma vez, não uma vez por unidade (#599).
-  const effectsBefore = allEffects(before, defs, providers);
-  const effectsAfter = allEffects(after, defs, providers);
+  const effectsBefore = allEffects(before, defs, providers, MIGHT_EFFECTS);
+  const effectsAfter = allEffects(after, defs, providers, MIGHT_EFFECTS);
   const isUnitLocation = (where: CardLocation | null): boolean =>
     where?.zone === "base" || where?.zone === "battlefield";
   for (const id of (Object.keys(after.cards) as CardInstanceId[]).sort()) {

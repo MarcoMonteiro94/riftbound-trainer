@@ -11,6 +11,7 @@
 
 import type { Draft } from "immer";
 import { activeEffects, definitionsMayHavePassiveOp } from "./dsl/passives";
+import { VICTORY_SCORE_EFFECTS } from "./effect-filters";
 import { InternalEngineError } from "./errors";
 import type { EffectProvider } from "./layers";
 import {
@@ -107,7 +108,7 @@ export function victoryScoreOf(
     return state.victoryScore;
   }
   let bonus = 0;
-  for (const effect of activeEffects(state, defs, providers)) {
+  for (const effect of activeEffects(state, defs, providers, VICTORY_SCORE_EFFECTS)) {
     if (effect.op.kind === "victoryScore") bonus += effect.op.amount;
   }
   return state.victoryScore + bonus;
