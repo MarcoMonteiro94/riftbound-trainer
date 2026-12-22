@@ -6,6 +6,7 @@ import {
   type ServerMessage,
 } from "@/lib/sim/online";
 import {
+  heuristicPersonaPlayer,
   PERSONAS,
   PERSONA_RANKED_IDS,
   type Persona,
@@ -94,6 +95,12 @@ interface Harness {
   readonly queue: QueueService;
   readonly logs: { readonly event: string; readonly fields: Record<string, unknown> }[];
 }
+
+/**
+ * Para os testes que jogam partidas inteiras: eles medem o agendador, não o
+ * jogador, e o planejador levaria dezenas de segundos por partida.
+ */
+const FAST_PLAYER = { personaPlayer: heuristicPersonaPlayer } as const;
 
 function makeHarness(options: HarnessOptions = {}): Harness {
   const clock = options.clock ?? makeClock();
@@ -260,6 +267,7 @@ describe("#1317 persona x persona tables scheduler", () => {
       waitMaxMs: 1_000_000,
       ticketTtlMs: 10_000_000,
       turnTimeScale: 0.001,
+      ...FAST_PLAYER,
     });
     await advance(harness, 0);
     const initial = tableRooms(harness);
@@ -374,7 +382,7 @@ describe("#1317 persona x persona tables scheduler", () => {
   });
 
   it("plays a Ranked persona x persona table to the end and applies Elo to both once", async () => {
-    const harness = makeHarness({ tables: 2, turnTimeScale: 0.001 });
+    const harness = makeHarness({ tables: 2, turnTimeScale: 0.001, ...FAST_PLAYER });
     await advance(harness, 0);
     const initialTables = tableRooms(harness);
     const ranked = initialTables.find((room) => room.record.mode === "ranked")!;

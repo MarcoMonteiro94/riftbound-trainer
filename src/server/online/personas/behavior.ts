@@ -24,9 +24,12 @@ import {
 } from "@/lib/sim/ai";
 import { findTournamentDeck, type DeckList, type TournamentDeck } from "@/lib/sim/cards";
 import type { Persona } from "./catalog";
+import { deterministicDraw, stableHash32 } from "./hash";
+import { plannerPersonaPlayer, type PersonaBrain, type PersonaPlayer } from "./planner-player";
+import { MAX_PERSONA_NOISE } from "./practice";
 
-/** Amplitude máxima do ruído da heurística (a mesma da escala dos níveis). */
-const MAX_PERSONA_NOISE = 20;
+export { stableHash32 };
+export type { PersonaPlayer };
 /** Cada decisão difícil (7+ opções) tem ~8% de chance de pensar 2x a 3x o teto normal. */
 export const PERSONA_LONG_DECISION_CHANCE = 0.08;
 /** A partir de quantas opções legais uma decisão conta como difícil. */
@@ -61,21 +64,6 @@ export const DEFAULT_PERSONA_SETTINGS: PersonaSettings = Object.freeze({
   rematchRefuseRate: null,
 });
 
-/** 32-bit FNV-1a over a short ASCII key; stable across processes and platforms. */
-export function stableHash32(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-/** Deterministic uniform [0, 1) draw derived from a key and salt. */
-function deterministicDraw(key: string, salt: string): number {
-  return stableHash32(`${key}:${salt}`) / 0x1_0000_0000;
-}
-
 export function personaNoise(persona: Persona): number {
   const skill = Math.min(100, Math.max(0, persona.skill));
   return ((100 - skill) / 100) * MAX_PERSONA_NOISE;
@@ -90,18 +78,9 @@ export function createPersonaChooser(persona: Persona): Bot {
 }
 
 /**
- * Pluggable move chooser for personas (#1317/#1329). The default is the
- * persona's heuristic player (own style weights + skill noise). A turn planner
- * can replace it without touching the bots of "Play vs Bot" or the room code:
- * it receives only the seat's projected `BotInput` and the persona, and must
- * return one of `input.legal` for `input.seat`. Surrendering lost games stays
- * outside the chooser (`choosePersonaIntent`), so any player gets it for free.
+ * O jogador só heurístico (estilo + ruído da habilidade), como as personas
+ * jogavam antes do planejador (#1317). O padrão é `plannerPersonaPlayer`.
  */
-export interface PersonaPlayer {
-  readonly name: string;
-  choose(input: BotInput, persona: Persona): IntentInput;
-}
-
 export const heuristicPersonaPlayer: PersonaPlayer = Object.freeze({
   name: "heuristic",
   choose(input: BotInput, persona: Persona): IntentInput {
@@ -109,7 +88,7 @@ export const heuristicPersonaPlayer: PersonaPlayer = Object.freeze({
   },
 });
 
-export const DEFAULT_PERSONA_PLAYER: PersonaPlayer = heuristicPersonaPlayer;
+export const DEFAULT_PERSONA_PLAYER: PersonaPlayer = plannerPersonaPlayer;
 
 export function personaSeedOf(persona: Persona, matchId: string): number {
   return stableHash32(`persona:${persona.id}:${matchId}`);
@@ -172,6 +151,16 @@ export function shouldPersonaConcede(
   return personaSurrenders(persona, matchId);
 }
 
+/** Concede obrigatório ou desistência da partida perdida; senão `null`. */
+function personaConcession(input: BotInput, persona: Persona, matchId: string): IntentInput | null {
+  const concede = input.legal.find((intent) => intent.type === "concede");
+  if (concede === undefined) return null;
+  const onlyConcede = input.legal.every((intent) => intent.type === "concede");
+  return onlyConcede || shouldPersonaConcede(input.view, input.seat, persona, matchId)
+    ? concede
+    : null;
+}
+
 /** Picks a legal intent for the persona from its own projected input. */
 export function choosePersonaIntent(
   input: BotInput,
@@ -179,16 +168,17 @@ export function choosePersonaIntent(
   matchId = "match",
   player: PersonaPlayer = DEFAULT_PERSONA_PLAYER,
 ): IntentInput {
-  const legal = input.legal.filter((intent) => intent.type !== "concede");
-  if (legal.length === 0) {
-    const concede = input.legal.find((intent) => intent.type === "concede");
-    if (concede !== undefined) return concede;
-  }
-  if (shouldPersonaConcede(input.view, input.seat, persona, matchId)) {
-    const concede = input.legal.find((intent) => intent.type === "concede");
-    if (concede !== undefined) return concede;
-  }
-  return player.choose(input, persona);
+  return personaConcession(input, persona, matchId) ?? player.choose(input, persona);
+}
+
+/** A mesma escolha por uma sessão de assento, fatiável pelo gerador. */
+export function* searchPersonaIntent(
+  input: BotInput,
+  persona: Persona,
+  matchId: string,
+  brain: PersonaBrain,
+): Generator<unknown, IntentInput, void> {
+  return personaConcession(input, persona, matchId) ?? (yield* brain.search(input));
 }
 
 export function personaActionableCount(legal: readonly IntentInput[]): number {
@@ -329,16 +319,19 @@ export function pickPersona(options: PersonaPickOptions): Persona | null {
 }
 
 /** The tournament deck list behind a persona (its public deck name is the nick). */
-export function personaTournamentDeck(persona: Persona): TournamentDeck {
-  const deck = findTournamentDeck(persona.tournamentDeckId);
+export function personaTournamentDeck(
+  persona: Persona,
+  deckId: string = persona.tournamentDeckId,
+): TournamentDeck {
+  const deck = findTournamentDeck(deckId);
   if (deck === undefined) {
-    throw new Error(`Persona ${persona.id} points to unknown deck ${persona.tournamentDeckId}`);
+    throw new Error(`Persona ${persona.id} points to unknown deck ${deckId}`);
   }
   return deck;
 }
 
-export function personaDeckList(persona: Persona): DeckList {
-  const deck = personaTournamentDeck(persona);
+export function personaDeckList(persona: Persona, deckId?: string): DeckList {
+  const deck = personaTournamentDeck(persona, deckId);
   return {
     legend: deck.legend,
     champion: deck.champion,

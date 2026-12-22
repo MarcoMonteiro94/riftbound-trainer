@@ -5,14 +5,19 @@
  * tempo. Mede CPU e memória do processo durante uma janela fixa, garantindo
  * que os dois tipos de partida estão `playing` nas amostras.
  *
+ * #1318: as personas jogam com o planejador de turno em fatias; o relatório
+ * traz o atraso do event loop (`monitorEventLoopDelay`, que inclui o
+ * intervalo de amostragem de 5 ms) e o tempo de busca por jogada.
+ *
  * Uso:
  *   nice -n 10 taskset -c 0 pnpm exec tsx scripts/bench/persona-tables-load.ts --seconds=60
  *   ... --turn-scale=0.05 (mesas mais rápidas para estressar CPU)
+ *   ... --player=heuristic (controle: o jogador das personas da #1317)
  *
  * O relatório sai em JSON no stdout (RSS/VmHWM em MiB, CPU em ms e % de 1 CPU).
  */
 
-import { performance } from "node:perf_hooks";
+import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import type { GameState, IntentInput } from "@/lib/sim/engine";
@@ -22,7 +27,8 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { DEFAULT_PERSONA_SETTINGS } from "@/server/online/personas";
+import { DEFAULT_PERSONA_SETTINGS, heuristicPersonaPlayer } from "@/server/online/personas";
+import { SearchQueue, type SearchOutcome } from "@/server/online/search-queue";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { PersonaActionSample } from "@/server/online/room-types";
@@ -35,6 +41,7 @@ const { values } = parseArgs({
     seconds: { type: "string", default: "60" },
     "turn-scale": { type: "string", default: "1" },
     "human-delay-ms": { type: "string", default: "700" },
+    player: { type: "string", default: "planner" },
   },
 });
 const seconds = Math.max(1, Number(values.seconds));
@@ -42,6 +49,24 @@ const turnScale = Math.max(0, Number(values["turn-scale"]));
 const humanDelayMs = Math.max(0, Number(values["human-delay-ms"]));
 if (![seconds, turnScale, humanDelayMs].every(Number.isFinite)) {
   throw new Error("numeric options must be finite");
+}
+
+if (values.player !== "planner" && values.player !== "heuristic") {
+  throw new Error("--player must be planner or heuristic");
+}
+
+/** A fila de busca do servidor, guardando a fatia mais longa de cada busca. */
+class RecordingSearchQueue extends SearchQueue {
+  readonly maxSlices: number[] = [];
+
+  override async run<T>(
+    start: () => Generator<unknown, T, void>,
+    isCancelled: () => boolean = () => false,
+  ): Promise<SearchOutcome<T> | null> {
+    const outcome = await super.run(start, isCancelled);
+    if (outcome !== null) this.maxSlices.push(outcome.maxSliceMs);
+    return outcome;
+  }
 }
 
 interface BenchState {
@@ -70,6 +95,7 @@ function readProcStatus(): { rssKb: number; hwmKb: number } {
 async function main(): Promise<void> {
   const store = new MemoryOnlineStore();
   const samples: PersonaActionSample[] = [];
+  const search = new RecordingSearchQueue();
   const manager = new RoomManager({
     store,
     sweepIntervalMs: 0,
@@ -85,6 +111,8 @@ async function main(): Promise<void> {
       rematchRefuseRate: 0,
     },
     onPersonaAction: (sample) => samples.push(sample),
+    personaSearch: search,
+    ...(values.player === "heuristic" ? { personaPlayer: heuristicPersonaPlayer } : {}),
     logger: {
       info: () => {},
       warn: (event, fields) => {
@@ -206,6 +234,10 @@ async function main(): Promise<void> {
     throw new Error(`load setup failed: tables=${initialTables} humanMatches=${initialHuman}`);
   }
 
+  const loopDelay = monitorEventLoopDelay({ resolution: 5 });
+  samples.length = 0;
+  search.maxSlices.length = 0;
+  loopDelay.enable();
   const cpuStart = process.cpuUsage();
   const wallStart = performance.now();
   let peakRssMiB = 0;
@@ -218,7 +250,6 @@ async function main(): Promise<void> {
   let nextSample = wallStart;
   while (performance.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await manager.drain();
     const now = performance.now();
     if (now >= nextSample) {
       nextSample = now + 100;
@@ -238,6 +269,7 @@ async function main(): Promise<void> {
       }
     }
   }
+  loopDelay.disable();
   const wallMs = performance.now() - wallStart;
   const cpu = process.cpuUsage(cpuStart);
   const cpuMs = (cpu.user + cpu.system) / 1000;
@@ -252,14 +284,20 @@ async function main(): Promise<void> {
   queue.close();
 
   const personaMoves = samples.length;
-  const personaBlockMs = samples.map((sample) => sample.blockMs).sort((a, b) => a - b);
-  const p95Block =
-    personaBlockMs.length === 0 ? 0 : personaBlockMs[Math.ceil(personaBlockMs.length * 0.95) - 1]!;
+  const percentile = (values: readonly number[], q: number): number => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted.length === 0 ? 0 : sorted[Math.ceil(sorted.length * q) - 1]!;
+  };
+  const round = (value: number): number => Math.round(value * 1000) / 1000;
+  const blocks = samples.map((sample) => sample.blockMs);
+  const thinks = samples.map((sample) => sample.thinkMs);
   const report = {
     config: {
       seconds,
       turnScale,
       humanDelayMs,
+      player: values.player,
+      nodeEnv: process.env.NODE_ENV ?? "development",
       personaTables: 2,
       humanMatches: 1,
     },
@@ -268,7 +306,16 @@ async function main(): Promise<void> {
       processCpuMs: Math.round(cpuMs),
       cpuPercentOfOneCore: Math.round((cpuMs / wallMs) * 10000) / 100,
       personaMoves,
-      personaMoveP95BlockMs: Math.round(p95Block * 1000) / 1000,
+      personaMoveP95BlockMs: round(percentile(blocks, 0.95)),
+      personaMoveMaxBlockMs: round(percentile(blocks, 1)),
+      personaSearchP50Ms: round(percentile(thinks, 0.5)),
+      personaSearchP95Ms: round(percentile(thinks, 0.95)),
+      personaSearchMaxMs: round(percentile(thinks, 1)),
+      personaSliceP95Ms: round(percentile(search.maxSlices, 0.95)),
+      personaSliceMaxMs: round(percentile(search.maxSlices, 1)),
+      eventLoopDelayP50Ms: round(loopDelay.percentile(50) / 1e6),
+      eventLoopDelayP99Ms: round(loopDelay.percentile(99) / 1e6),
+      eventLoopDelayMaxMs: round(loopDelay.max / 1e6),
       personaTablesMin: minTables,
       personaTablesMax: maxTables,
       humanMatchesMin: minHuman,

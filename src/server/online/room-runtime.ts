@@ -46,6 +46,8 @@ import {
 } from "@/lib/sim/online";
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
+import { PersonaProfiles } from "./persona-profiles";
+import { processSearchQueue, type SearchQueue } from "./search-queue";
 import {
   DEFAULT_PERSONA_PLAYER,
   DEFAULT_PERSONA_SETTINGS,
@@ -92,6 +94,10 @@ export class RoomRuntime {
   readonly personaSettings: PersonaSettings;
   readonly personaPlayer: PersonaPlayer;
   readonly onPersonaAction: ((sample: PersonaActionSample) => void) | undefined;
+  /** Busca fatiada das personas: uma por vez no processo (#1318). */
+  readonly personaSearch: SearchQueue;
+  /** Versão atual, prática e troca de deck, sempre entre partidas (#1318). */
+  readonly personaProfiles: PersonaProfiles;
   private readonly matchFinishedListeners = new Set<(room: ActiveRoom) => void>();
   readonly roomsByCode = new Map<string, ActiveRoom>();
   readonly clients = new Map<RoomConnection, ClientBinding>();
@@ -121,6 +127,13 @@ export class RoomRuntime {
     this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };
     this.personaPlayer = options.personaPlayer ?? DEFAULT_PERSONA_PLAYER;
     this.onPersonaAction = options.onPersonaAction;
+    this.personaSearch = options.personaSearch ?? processSearchQueue;
+    this.personaProfiles = new PersonaProfiles({
+      store: this.store,
+      now: this.now,
+      logger: this.logger,
+      onError: this.onError,
+    });
     this.scheduleTimer = options.schedule ?? defaultSchedule;
     this.extensions = createRoomExtensions(this);
   }
@@ -192,6 +205,19 @@ export class RoomRuntime {
       });
     }
     return run;
+  }
+
+  /**
+   * Trabalho fora das filas (a busca de uma persona), para `drain` e o
+   * desligamento esperarem por ele.
+   */
+  trackBackground(work: Promise<unknown>): void {
+    this.pendingTasks += 1;
+    void work
+      .catch((error: unknown) => this.onError(error))
+      .finally(() => {
+        this.pendingTasks -= 1;
+      });
   }
 
   async drain(): Promise<void> {

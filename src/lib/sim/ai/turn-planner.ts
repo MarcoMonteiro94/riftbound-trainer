@@ -57,6 +57,7 @@ import {
   InternalEngineError,
   isIllegalIntentError,
   legalIntents,
+  legalIntentSteps,
   nextUint32,
   opponentOf,
   projectState,
@@ -129,6 +130,12 @@ export interface TurnPlannerOptions {
   readonly name?: string;
   /** Heurístico de candidatos, respostas simuladas e fallback. Padrão `heuristicBot`. */
   readonly heuristic?: Bot;
+  /**
+   * Pausas também entre os dry runs dos intents legais de cada estado simulado
+   * (servidor, fatias curtas). Não muda nenhuma decisão. Padrão `false`: um
+   * yield por jogada simulada.
+   */
+  readonly pauseInLegal?: boolean;
 }
 
 /** Três orçamentos medidos na arena para escolher o do servidor. */
@@ -171,6 +178,7 @@ interface NormalizedOptions {
   readonly maxOwnPlays: number;
   readonly name: string;
   readonly base: Bot;
+  readonly pauseInLegal: boolean;
 }
 
 function normalize(options: TurnPlannerOptions): NormalizedOptions {
@@ -214,6 +222,7 @@ function normalize(options: TurnPlannerOptions): NormalizedOptions {
     switchMargin,
     maxOwnPlays,
     name: options.name ?? "planner",
+    pauseInLegal: options.pauseInLegal === true,
     base: options.heuristic ?? heuristicBot,
   };
 }
@@ -269,14 +278,33 @@ interface ActingTurn {
   readonly legal: IntentInput[];
 }
 
-function actingSeatOf(
+/** `legalIntents`, pausando entre os dry runs quando `pauseInLegal`. */
+function* simLegal(
   state: GameState,
-  defs: CardDefinitionMap,
+  seat: Seat,
+  opts: NormalizedOptions,
   rules: EngineRules,
-): ActingTurn | null {
+  budget: Budget,
+): Generator<TurnPlannerPause, IntentInput[], void> {
+  if (!opts.pauseInLegal) return legalIntents(state, seat, opts.defs, rules, TRUSTED);
+  const steps = legalIntentSteps(state, seat, opts.defs, rules, TRUSTED);
+  let step = steps.next();
+  while (step.done !== true) {
+    yield { simulatedPlays: budget.used, budget: budget.limit };
+    step = steps.next();
+  }
+  return step.value;
+}
+
+function* actingSeatOf(
+  state: GameState,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+  budget: Budget,
+): Generator<TurnPlannerPause, ActingTurn | null, void> {
   const legal = {
-    p1: legalIntents(state, "p1", defs, rules, TRUSTED),
-    p2: legalIntents(state, "p2", defs, rules, TRUSTED),
+    p1: yield* simLegal(state, "p1", opts, rules, budget),
+    p2: yield* simLegal(state, "p2", opts, rules, budget),
   };
   const acting = SEATS.filter((seat) => legal[seat].some((intent) => intent.type !== "concede"));
   if (
@@ -300,17 +328,18 @@ function nextActor(state: GameState): Seat | null {
 }
 
 /** Intents legais do provável ator; cai no teste dos dois assentos se preciso. */
-function actingTurn(
+function* actingTurn(
   state: GameState,
   opts: NormalizedOptions,
   rules: EngineRules,
-): ActingTurn | null {
+  budget: Budget,
+): Generator<TurnPlannerPause, ActingTurn | null, void> {
   const guess = nextActor(state);
   if (guess !== null) {
-    const legal = legalIntents(state, guess, opts.defs, rules, TRUSTED);
+    const legal = yield* simLegal(state, guess, opts, rules, budget);
     if (legal.some((intent) => intent.type !== "concede")) return { seat: guess, legal };
   }
-  return actingSeatOf(state, opts.defs, rules);
+  return yield* actingSeatOf(state, opts, rules, budget);
 }
 
 /** Joga um assento com o heurístico (sobre a projeção dele no estado sorteado). */
@@ -369,7 +398,7 @@ function* advanceToOurMain(
     ) {
       return { status: "ourDecision", state: current };
     }
-    const acting = actingTurn(current, opts, rules);
+    const acting = yield* actingTurn(current, opts, rules, budget);
     if (acting === null) return { status: "dead", state: current };
     const picked = heuristicIntent(current, acting, opts, rules, cursor);
     if (picked === null) return { status: "dead", state: current };
@@ -409,7 +438,7 @@ function* resolveToStable(
     ) {
       return { status: "stable", state: current };
     }
-    const acting = actingTurn(current, opts, rules);
+    const acting = yield* actingTurn(current, opts, rules, budget);
     if (acting === null) return { status: "dead", state: current };
     const picked = heuristicIntent(current, acting, opts, rules, cursor);
     if (picked === null) return { status: "dead", state: current };
@@ -971,7 +1000,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           pushTerminal(plan);
           break;
         }
-        const acting = actingTurn(current, opts, rules);
+        const acting = yield* actingTurn(current, opts, rules, budget);
         if (acting === null) break;
         const picked = heuristicIntent(current, acting, opts, rules, rolloutCursor);
         if (picked === null) break;
@@ -1050,7 +1079,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         const nodeView = isRoot ? view : projectState(node.state, seat);
         const legalAtNode = isRoot
           ? input.legal
-          : legalIntents(node.state, seat, opts.defs, rules, TRUSTED);
+          : yield* simLegal(node.state, seat, opts, rules, budget);
         const baseInput: BotInput = isRoot
           ? input
           : botInput(node.state, seat, opts.defs, {
@@ -1228,7 +1257,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           track.done = true;
           continue;
         }
-        const acting = actingTurn(current, opts, rules);
+        const acting = yield* actingTurn(current, opts, rules, budget);
         if (acting === null) {
           track.done = true;
           continue;

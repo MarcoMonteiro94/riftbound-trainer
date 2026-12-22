@@ -1,0 +1,230 @@
+/**
+ * Jogador das personas (#1318): o planejador de turno (#1329) com os pesos da
+ * versão atual da persona, a heurística do estilo como base e o erro da
+ * habilidade/prática. Um `PersonaBrain` é criado por assento e partida (o
+ * planejador guarda o plano entre as jogadas).
+ *
+ * A persona só conhece a própria projeção (`BotInput`) e o próprio deck. O
+ * pool do oponente sai da Legend dele, que é pública: a lista de torneio
+ * daquela Legend ou, sem uma, a união das listas de torneio. Nada de zona
+ * oculta nem de deck real do oponente.
+ *
+ * O orçamento é de jogadas simuladas, não de relógio: quem não pode travar o
+ * event loop consome o gerador `search` em fatias (`search-queue.ts`).
+ *
+ * Puro: sem React, DB, rede ou relógio; toda aleatoriedade vem do `input.rng`
+ * ou de um hash determinístico.
+ */
+
+import {
+  createHeuristicBot,
+  createTurnPlanner,
+  TURN_PLANNER_BUDGETS,
+  type BotInput,
+  type DeterminizePool,
+  type SeatPool,
+  type TurnPlannerPause,
+} from "@/lib/sim/ai";
+import {
+  findTournamentDeck,
+  TOURNAMENT_DECKS,
+  tournamentDeckConfig,
+  tournamentDeckDefinitions,
+  type TournamentDeck,
+} from "@/lib/sim/cards";
+import type { CardDefinition, CardDefinitionMap, DeckConfig, IntentInput } from "@/lib/sim/engine";
+import type { Persona } from "./catalog";
+import { deterministicDraw } from "./hash";
+import { MAX_PERSONA_NOISE, PRACTICE_GAMES, personaErrorRate } from "./practice";
+import { baselineWeights, plannerWeightsOf, type PersonaWeights } from "./style";
+
+/** Jogadas simuladas por decisão (o orçamento `small` da arena). */
+export const PERSONA_PLANNER_BUDGET: number = TURN_PLANNER_BUDGETS.small;
+
+/** O que muda na persona de uma partida para a outra; fica no assento da sala. */
+export interface PersonaMatchProfile {
+  /** Versão lida no começo da partida (0 = catálogo). */
+  readonly version: number;
+  readonly weights: PersonaWeights;
+  /** Chance (0..1) de errar cada jogada: habilidade + prática com o deck. */
+  readonly errorRate: number;
+}
+
+/** Perfil do catálogo (versão 0), com o deck do catálogo já treinado. */
+export function catalogProfile(
+  persona: Persona,
+  practiceGames = PRACTICE_GAMES,
+): PersonaMatchProfile {
+  return {
+    version: 0,
+    weights: baselineWeights(persona.styleId),
+    errorRate: personaErrorRate(persona, practiceGames),
+  };
+}
+
+export interface PersonaSeatContext {
+  readonly matchId: string;
+  readonly profile: PersonaMatchProfile;
+  /** Deck que a persona joga nesta partida; padrão: o do catálogo. */
+  readonly ownDeck?: DeckConfig;
+  readonly budget?: number;
+}
+
+/** A persona num assento durante uma partida. */
+export interface PersonaBrain {
+  /** Uma decisão: um `yield` por jogada simulada (ponto de pausa do host). */
+  search(input: BotInput): Generator<TurnPlannerPause | undefined, IntentInput, void>;
+}
+
+/**
+ * Jogador plugável das personas (#1317/#1329): `choose` é a decisão de um
+ * passo; `open` abre a sessão de um assento com plano reaproveitado e busca
+ * fatiável. Quem não implementa `open` joga por `choose`.
+ */
+export interface PersonaPlayer {
+  readonly name: string;
+  choose(input: BotInput, persona: Persona): IntentInput;
+  open?(persona: Persona, context: PersonaSeatContext): PersonaBrain;
+}
+
+export function openPersonaBrain(
+  player: PersonaPlayer,
+  persona: Persona,
+  context: PersonaSeatContext,
+): PersonaBrain {
+  if (player.open !== undefined) return player.open(persona, context);
+  return {
+    *search(input) {
+      return player.choose(input, persona);
+    },
+  };
+}
+
+function seatPoolOf(config: DeckConfig): SeatPool {
+  return {
+    mainDeck: [config.champion, ...config.mainDeck],
+    runeDeck: [...config.runeDeck],
+  };
+}
+
+function catalogDeckConfig(persona: Persona): DeckConfig {
+  const deck = findTournamentDeck(persona.tournamentDeckId);
+  if (deck === undefined) {
+    throw new Error(`Persona ${persona.id} points to unknown deck ${persona.tournamentDeckId}`);
+  }
+  return tournamentDeckConfig(deck);
+}
+
+const definitionsByDeck = new Map<string, CardDefinitionMap>();
+
+function definitionsOf(deck: TournamentDeck): CardDefinitionMap {
+  let defs = definitionsByDeck.get(deck.id);
+  if (defs === undefined) {
+    defs = tournamentDeckDefinitions(deck);
+    definitionsByDeck.set(deck.id, defs);
+  }
+  return defs;
+}
+
+interface PoolGuess {
+  readonly pool: SeatPool;
+  readonly decks: readonly TournamentDeck[];
+}
+
+/**
+ * Cartas que o oponente pode ter, sabendo só a Legend (pública). Uma lista de
+ * torneio daquela Legend; sem uma, todas as listas (o pool pode sobrar).
+ */
+export function opponentPoolGuess(legendDefId: string | undefined): PoolGuess {
+  const same = TOURNAMENT_DECKS.filter((deck) => tournamentDeckConfig(deck).legend === legendDefId);
+  const decks = same.length > 0 ? same.slice(0, 1) : [...TOURNAMENT_DECKS];
+  const pools = decks.map((deck) => seatPoolOf(tournamentDeckConfig(deck)));
+  return {
+    decks,
+    pool: {
+      mainDeck: pools.flatMap((pool) => pool.mainDeck),
+      runeDeck: pools.flatMap((pool) => pool.runeDeck),
+    },
+  };
+}
+
+function errorStrikes(persona: Persona, context: PersonaSeatContext, input: BotInput): boolean {
+  if (context.profile.errorRate <= 0) return false;
+  if (input.legal.filter((intent) => intent.type !== "concede").length < 2) return false;
+  return (
+    deterministicDraw(`error:${persona.id}:${context.matchId}`, `${input.seat}:${input.view.seq}`) <
+    context.profile.errorRate
+  );
+}
+
+/** Sessão do planejador para um assento: pesos da versão e erro do perfil. */
+export function createPlannerBrain(persona: Persona, context: PersonaSeatContext): PersonaBrain {
+  const base = createHeuristicBot(persona.style, { name: `persona:${persona.id}` });
+  const slip = createHeuristicBot(persona.style, {
+    noise: MAX_PERSONA_NOISE,
+    name: `persona:${persona.id}:slip`,
+  });
+  const own = context.ownDeck ?? catalogDeckConfig(persona);
+  const defs: Record<string, CardDefinition> = {};
+  let planner: ReturnType<typeof createTurnPlanner> | null = null;
+
+  const plannerFor = (input: BotInput): ReturnType<typeof createTurnPlanner> => {
+    for (const [id, def] of Object.entries(input.defs)) defs[id] ??= def;
+    if (planner !== null) return planner;
+    const opponentSeat = input.seat === "p1" ? "p2" : "p1";
+    const legendId = input.view.players[opponentSeat].legendZone[0];
+    const guess = opponentPoolGuess(
+      legendId === undefined ? undefined : input.view.cards[legendId]?.defId,
+    );
+    const ownDeck = TOURNAMENT_DECKS.find(
+      (deck) => tournamentDeckConfig(deck).legend === own.legend,
+    );
+    for (const deck of ownDeck === undefined ? guess.decks : [...guess.decks, ownDeck]) {
+      for (const [id, def] of Object.entries(definitionsOf(deck))) defs[id] ??= def;
+    }
+    const mine = seatPoolOf(own);
+    const pool: DeterminizePool =
+      input.seat === "p1" ? { p1: mine, p2: guess.pool } : { p1: guess.pool, p2: mine };
+    planner = createTurnPlanner({
+      pool,
+      defs,
+      budget: context.budget ?? PERSONA_PLANNER_BUDGET,
+      weights: plannerWeightsOf(context.profile.weights),
+      heuristic: base,
+      name: `persona:${persona.id}`,
+      // No servidor a busca roda em fatias curtas (`search-queue.ts`).
+      pauseInLegal: true,
+    });
+    return planner;
+  };
+
+  return {
+    *search(input) {
+      // O erro pula a busca: a persona joga "no impulso" (heurística com ruído).
+      // O plano guardado cai sozinho quando o estado deixar de bater com ele.
+      if (errorStrikes(persona, context, input)) return slip.choose(input);
+      const decision = yield* plannerFor(input).search(input);
+      return decision.intent;
+    },
+  };
+}
+
+/** Consome o gerador inteiro (modo rápido e decisões avulsas). */
+export function drainSearch<T>(search: Generator<unknown, T, void>): T {
+  let next = search.next();
+  while (!next.done) next = search.next();
+  return next.value;
+}
+
+/** O jogador padrão das personas. */
+export const plannerPersonaPlayer: PersonaPlayer = Object.freeze({
+  name: "planner",
+  choose(input: BotInput, persona: Persona): IntentInput {
+    const brain = createPlannerBrain(persona, {
+      matchId: "match",
+      profile: catalogProfile(persona),
+    });
+    return drainSearch(brain.search(input));
+  },
+  open: createPlannerBrain,
+});

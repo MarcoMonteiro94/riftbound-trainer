@@ -69,5 +69,5 @@ export {
   type CheckResult,
 } from "./apply-intent";
 export * from "./hash";
-export { legalIntents, canonicalPayment } from "./legal-intents";
+export { legalIntents, legalIntentSteps, canonicalPayment } from "./legal-intents";
 export { replay, type ReplayResult } from "./replay";

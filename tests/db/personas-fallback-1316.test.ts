@@ -58,9 +58,11 @@ beforeAll(async () => {
   const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
     entries: { idx: number; tag: string }[];
   };
-  journal.entries = journal.entries.filter((entry) => entry.tag !== "0016_personas_1316");
+  // Banco parado antes da 0016: as migrations seguintes também não rodaram.
+  const skipped = journal.entries.filter((entry) => entry.idx >= 16);
+  journal.entries = journal.entries.filter((entry) => entry.idx < 16);
   writeFileSync(journalPath, JSON.stringify(journal));
-  rmSync(path.join(oldMigrations, "0016_personas_1316.sql"));
+  for (const entry of skipped) rmSync(path.join(oldMigrations, `${entry.tag}.sql`));
 
   testDb = await createTestDatabase("rb_personas_fallback", {
     url,
