@@ -351,13 +351,15 @@ jobs:
             project: desktop
             slug: desktop-1
             args: --shard=1/2
-            # Com o meta-top-cards original, 80:64 divide os 60 casos em 18/42 (#1226).
-            weights: "80:64"
+            # 60:84 deixa todo o meta-top-cards no 2/2; o 1/2 fica com os specs
+            # pesados anteriores a ele (rodado no run 50974819617: 82/65 testes
+            # inclinados em 8,23/5,30 min; com o split 60/84 equilibra ~6,7/6,8) (#1226).
+            weights: "60:84"
           - name: desktop 2/2
             project: desktop
             slug: desktop-2
             args: --shard=2/2
-            weights: "80:64"
+            weights: "60:84"
           - name: mobile 1/1
             project: mobile
             slug: mobile-1

@@ -151,8 +151,8 @@ describe("CI pipeline (#882/#1074)", () => {
       expect(real).toContain(`slug: desktop-${shard}`);
       expect(real).toContain(`args: --shard=${shard}/2`);
     }
-    // 80:64 divide o arquivo meta-top-cards (18/42) entre os dois shards do desktop.
-    expect(real.match(/weights: "80:64"/g)).toHaveLength(2);
+    // 60:84 deixa os 60 meta-top-cards no 2/2 e equilibra os shards do desktop.
+    expect(real.match(/weights: "60:84"/g)).toHaveLength(2);
     expect(real).toContain("project: mobile");
     expect(real).toContain("slug: mobile-1");
     expect(real).toContain('args: ""');
