@@ -20,19 +20,21 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  /* Playable: a 2px teal ring and a slight lift; unplayable has neither (#543). */
+  /* Playable: a 2px teal ring and a slight lift; unplayable has neither (#543).
+     #1291: `top` lifts the button without creating a stacking context, so the
+     unit-centre hit strip can sit above the attached tags. */
   outline: 2px solid var(--color-playable);
   outline-offset: 2px;
-  transform: translateY(-2px);
+  top: -2px;
   transition:
     outline-color var(--dur-quick) var(--ease),
     box-shadow var(--dur-quick) var(--ease),
-    transform var(--dur-quick) var(--ease);
+    top var(--dur-quick) var(--ease);
 }
 /* Short landscape screens have no spare pixel between the hand and the runes. */
 @media (max-height: 450px) {
   .cardButton {
-    transform: none;
+    top: 0;
   }
 }
 .cardButton[aria-pressed="true"] {
@@ -59,7 +61,7 @@
   color: var(--color-text-disabled);
   cursor: help;
   outline: none;
-  transform: none;
+  top: 0;
   filter: brightness(0.85);
 }
 .srOnly {

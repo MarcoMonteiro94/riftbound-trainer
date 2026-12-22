@@ -7,6 +7,11 @@
   align-items: stretch;
   min-width: 0;
 }
+/* #1291: above an attached tag band the host cannot trap the unit's centre hit
+   strip in a lower stacking context. */
+.abilityHost[data-equipped="true"] {
+  z-index: auto;
+}
 
 /* The card is the toggle: a hairline ring like a playable card, gold when open. No lift, no size change. */
 .abilityToggle {

@@ -42,5 +42,7 @@ com a mesma base: `pnpm play --deck azir --seed 1 --steps "..."` (ver a skill `v
 | Move here acima das unidades no celular                                | Battlefield com unidades do bot + unidade selecionada para mover                          | `Move here: <Battlefield>` com 49/49 pontos no botão e clique move a unidade                        | `move-here-units.spec.ts`         | verde (regressão da #792; corrigido na #780)                         |
 | Tryndamere - Wrathful: Ganking move battlefield → battlefield          | Battlefield, `Move <unidade>`, destino `Move here: <Battlefield>`                         | label `Tryndamere - Wrathful, …, Ganking` e carta em outro battlefield após o Move                  | `tryndamere-ganking.spec.ts`      | verde (corrigido na #831)                                            |
 
+| Centro da unidade com Equipment anexado e Abilities no battlefield | `/practice` seed 7698, deck `equipment-hit-1291`; 1–3 Equipment ready/exhausted na Base e no battlefield | `elementFromPoint` no centro = botão Move/Choose/Abilities; cada `[data-attached-to]` abre `<Gear>, large preview` e o alvo de toque mede ≥44px no celular | `equipment-hit-1291.spec.ts` | verde (#1291, #1297) |
+
 Ao criar uma feature visível, acrescente a linha aqui e o arquivo em `features/` da skill.
 Cenário que falha por bug real vira issue própria com os passos (nunca é pulado sem issue).
