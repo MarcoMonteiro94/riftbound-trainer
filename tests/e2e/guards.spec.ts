@@ -76,7 +76,7 @@ test("deck edits ask before leaving and survive a reload as a restoreable draft"
   await expect(page.getByTestId("unsaved-indicator")).toHaveText("Unsaved changes");
 
   await page.getByRole("link", { name: "Cards", exact: true }).filter({ visible: true }).click();
-  const confirm = page.getByRole("group", { name: "Confirm leave deck" });
+  const confirm = page.getByRole("dialog", { name: "Confirm leave deck" });
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText("Discard unsaved changes?");
   await expect(confirm.getByRole("button", { name: "Stay" })).toBeFocused();

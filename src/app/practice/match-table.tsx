@@ -382,6 +382,7 @@ export function MatchTable({
   // "Setup"; on desktop they stay at the top of the panel (#272).
   const [setupOpen, setSetupOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
   const setupOverlayRef = useRef<HTMLDivElement>(null);
   const setupDialogRef = useRef<HTMLElement>(null);
   const setupCloseRef = useRef<HTMLButtonElement>(null);
@@ -800,6 +801,7 @@ export function MatchTable({
                   helpOpen={helpOpen}
                   undoEnabled={undoEnabled && !finished}
                   menuOpen={menuOpen}
+                  menuToggleRef={menuToggleRef}
                   setupButton={modalDecision ? null : setupButton}
                   onToggleMenu={() => setMenuOpen((open) => !open)}
                   onCloseMenu={() => setMenuOpen(false)}
@@ -1200,6 +1202,7 @@ export function MatchTable({
                   intro="Describe what went wrong. The match snapshot and log are attached automatically."
                   defaultType="bug"
                   context={bugContext}
+                  returnFocusFallbackRef={menuToggleRef}
                 />
               </main>
             </HighlightContext.Provider>
@@ -1324,6 +1327,7 @@ function MatchHeader({
   helpOpen,
   undoEnabled,
   menuOpen,
+  menuToggleRef,
   setupButton,
   onToggleMenu,
   onCloseMenu,
@@ -1356,6 +1360,7 @@ function MatchHeader({
   helpOpen: boolean;
   undoEnabled: boolean;
   menuOpen: boolean;
+  menuToggleRef?: React.RefObject<HTMLButtonElement | null>;
   setupButton?: React.ReactNode;
   onToggleMenu: () => void;
   onCloseMenu: () => void;
@@ -1479,6 +1484,7 @@ function MatchHeader({
         {SEAT_NAMES[seat]}
       </span>
       <button
+        ref={menuToggleRef}
         type="button"
         className={styles.menuToggle}
         data-testid="match-menu-toggle"

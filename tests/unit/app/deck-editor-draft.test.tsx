@@ -78,6 +78,14 @@ function type(el: HTMLInputElement, value: string) {
   });
 }
 
+function press(target: EventTarget, key: string, shiftKey = false) {
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }),
+    );
+  });
+}
+
 function savedDeck() {
   return {
     id: "deck-1",
@@ -171,7 +179,7 @@ describe("DeckEditor draft and guard", () => {
     expect(byId("unsaved-indicator")).toBeNull();
   });
 
-  it("asks before following an internal link when dirty, and Stay keeps the edits", () => {
+  it("asks before following an internal link when dirty, as a modal, and Stay keeps the edits", () => {
     render(
       <div>
         <DeckEditor initial={null} catalog={index} />
@@ -180,12 +188,100 @@ describe("DeckEditor draft and guard", () => {
     );
     type(nameInput(), "My draft");
     const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Cards")!;
+    link.focus();
     act(() => link.click());
-    expect(byId("leave-confirm")?.textContent).toContain("Discard unsaved changes?");
+    const dialog = byId("leave-confirm")!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-label")).toBe("Confirm leave deck");
+    expect(dialog.textContent).toContain("Discard unsaved changes?");
     expect(document.activeElement?.textContent).toBe("Stay");
+    expect(nameInput().closest("[inert]")).not.toBeNull();
+    expect(nameInput().closest('[aria-hidden="true"]')).not.toBeNull();
+
+    const leave = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Leave page",
+    ) as HTMLButtonElement;
+    const stay = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Stay",
+    ) as HTMLButtonElement;
+    act(() => leave.focus());
+    press(leave, "Tab");
+    expect(document.activeElement).toBe(stay);
+    act(() => stay.focus());
+    press(stay, "Tab", true);
+    expect(document.activeElement).toBe(leave);
+    for (let i = 0; i < 4; i += 1) {
+      act(() => (document.activeElement as HTMLElement).focus());
+      press(document.activeElement!, "Tab");
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    act(() => (document.activeElement as HTMLElement).focus());
+    press(document.activeElement!, "Escape");
+    expect(byId("leave-confirm")).toBeNull();
+    expect(nameInput().value).toBe("My draft");
+    expect(document.activeElement).toBe(link);
+    expect(nameInput().closest("[inert]")).toBeNull();
+    expect(link.closest("[inert]")).toBeNull();
+
+    act(() => link.focus());
+    act(() => link.click());
+    expect(byId("leave-confirm")).not.toBeNull();
+    act(() => {
+      document.querySelector<HTMLElement>("[data-inline-confirm-backdrop]")!.click();
+    });
+    expect(byId("leave-confirm")).toBeNull();
+    expect(document.activeElement).toBe(link);
+
+    act(() => link.focus());
+    act(() => link.click());
     act(() => button("Stay")!.click());
     expect(byId("leave-confirm")).toBeNull();
     expect(nameInput().value).toBe("My draft");
+    expect(document.activeElement).toBe(link);
+  });
+
+  it("confirms deck deletion as a modal dialog with trapped focus and returns focus on stay", () => {
+    render(<DeckEditor initial={savedDeck()} catalog={index} />);
+    const deleteButton = button("Delete deck")!;
+    expect(deleteButton).toBeDefined();
+    act(() => deleteButton.focus());
+    act(() => deleteButton.click());
+    const dialog = byId("delete-confirm")!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-label")).toBe("Confirm deletion");
+    expect(dialog.textContent).toContain("Delete this deck for good?");
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    expect(nameInput().closest("[inert]")).not.toBeNull();
+    expect(nameInput().closest('[aria-hidden="true"]')).not.toBeNull();
+
+    const cancel = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Cancel",
+    ) as HTMLButtonElement;
+    const confirmDelete = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Confirm delete",
+    ) as HTMLButtonElement;
+    act(() => confirmDelete.focus());
+    press(confirmDelete, "Tab");
+    expect(document.activeElement).toBe(cancel);
+    act(() => cancel.focus());
+    press(cancel, "Tab", true);
+    expect(document.activeElement).toBe(confirmDelete);
+
+    press(confirmDelete, "Escape");
+    expect(byId("delete-confirm")).toBeNull();
+    expect(document.activeElement).toBe(deleteButton);
+
+    act(() => deleteButton.click());
+    expect(byId("delete-confirm")).not.toBeNull();
+    act(() => {
+      document.querySelector<HTMLElement>("[data-inline-confirm-backdrop]")!.click();
+    });
+    expect(byId("delete-confirm")).toBeNull();
+    expect(document.activeElement).toBe(deleteButton);
   });
 
   it("does not intercept links when there is nothing unsaved", () => {
