@@ -149,6 +149,15 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       continue;
     // Gaveta de Setup aberta é modal e cobre o resto da tela por desenho.
     if (setupOpen) continue;
+    // A desabilitada atrás de uma decisão/overlay não é um controle acionável.
+    if (
+      (el.matches("button:disabled") || el.getAttribute("aria-disabled") === "true") &&
+      coverer?.closest(
+        '[data-testid="decision"], [role="dialog"], [data-testid="game-result"], [data-testid="match-lifecycle"]',
+      )
+    ) {
+      continue;
+    }
     // Runas e a faixa de unidades se sobrepõem a prévia da battlefield e a mão por desenho
     // (#539/#683/#747): quem fica por cima é a runa/unidade, que é clicável.
     // A prévia grande de uma carta é modal e cobre o resto da tela.

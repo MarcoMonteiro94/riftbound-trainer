@@ -1,9 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
 
 // #618: "gear-combat" is a Combat at Navori Fighting Pit where your Pouty Poro
 // attacks equipped with Long Sword and you hold Focus; Doran's Shield waits
 // unattached at your Base. Pass Focus is clicked as a player clicks it (no
 // force), the gear rides inside its unit and nothing covers the battlefield.
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
+
 const VIEWPORTS = [
   { project: "desktop", viewport: { width: 1440, height: 900 } },
   { project: "mobile", viewport: { width: 844, height: 390 } },

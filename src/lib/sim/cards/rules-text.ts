@@ -65,3 +65,42 @@ export function rulesLineToPlain(line: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+const PLAIN_DOMAIN_NAMES: Readonly<Record<string, string>> = {
+  fury: "Fury",
+  calm: "Calm",
+  mind: "Mind",
+  body: "Body",
+  chaos: "Chaos",
+  order: "Order",
+  rainbow: "any domain",
+};
+
+/** Rules text as one readable line, for compact labels: symbols become words and keywords lose brackets. */
+export function rulesTextToPlain(lines: readonly string[]): string {
+  const symbolText = (symbol: RulesSymbol): string => {
+    switch (symbol.type) {
+      case "might":
+        return "Might";
+      case "exhaust":
+        return "Exhaust";
+      case "arrow":
+        return "then";
+      case "energy":
+        return `${symbol.amount} Energy`;
+      case "rune":
+        return `${PLAIN_DOMAIN_NAMES[symbol.domain] ?? symbol.domain} Rune`;
+    }
+  };
+  return lines
+    .map((line) =>
+      parseRulesLine(line)
+        .map((seg) =>
+          seg.kind === "symbol" ? symbolText(seg.symbol) : (seg as { text: string }).text,
+        )
+        .join(""),
+    )
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}

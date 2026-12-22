@@ -4190,4 +4190,11 @@
     padding-top: 0;
     overflow: hidden;
   }
+
+  /* The half hand sits in the header band where the centered target toast can pass:
+     keep the count chip beside the fan, clear of the toast. */
+  .table[data-main-button="center"] .playerOpponent .handCount {
+    left: calc(50% - min(var(--hand-n, 1), 5.5) * var(--thand-w) / 2 - 4px);
+    transform: translateX(-100%);
+  }
 }

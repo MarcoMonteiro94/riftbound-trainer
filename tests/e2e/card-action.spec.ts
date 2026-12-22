@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
 
 // #536: playing or moving is one compact button by the card, not a wide bar. Play when the
 // card has one place to go (else a short hint: the table's "Play here"/"Move here" are the
@@ -6,6 +7,10 @@ import { expect, test, type Page } from "@playwright/test";
 // It never covers the opponent's hand or runes, the viewer's board cards, other controls
 // or the table's own destinations (climbing above the base row when it must), and the
 // board never scrolls. Choosing a target keeps the top toast.
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
+
 const TABLE = '[data-testid="match-table"]';
 const ACTION = "[data-card-action]";
 

@@ -33,6 +33,7 @@ import {
 } from "@/lib/sim/client";
 import { useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { findCatalogCard } from "@/lib/sim/cards";
+import { rulesTextToPlain } from "@/lib/sim/cards/rules-text";
 import { CardImage, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
 import { useOpponentName } from "./opponent-name";
@@ -212,7 +213,7 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
   const topName =
     top === undefined ? null : top.kind === "card" ? nameOf(top.sourceId) : sourceName(top);
   const topPreview = topName === null ? null : catalogPreview(topName);
-  const ruleText = topPreview?.rulesText.join(" ") ?? "";
+  const ruleText = topPreview === null ? "" : rulesTextToPlain(topPreview.rulesText);
   const who = (player: Seat) => (player === seat ? "You" : opponentName);
 
   const readyRunes = table.you.runes.filter((rune) => !rune.exhausted).length;
