@@ -15,7 +15,7 @@ export interface ConfirmDialogProps {
   readonly cancelTestId?: string;
 }
 
-/** Diálogo de confirmação (reset): modal, fundo inert, Cancel com autofoco, Esc fecha. */
+/** Diálogo de confirmação (reset): modal, fundo inert, Cancel com autofoco, Esc fecha, foco volta ao gatilho. */
 export function ConfirmDialog({
   title,
   children,
@@ -36,6 +36,7 @@ export function ConfirmDialog({
   );
   useEffect(() => {
     if (!mounted) return;
+    const trigger = document.activeElement;
     cancelRef.current?.focus();
     const body = document.body;
     const inerted: HTMLElement[] = [];
@@ -49,6 +50,8 @@ export function ConfirmDialog({
     }
     return () => {
       for (const child of inerted) child.inert = false;
+      // Depois de tirar o inert: elemento inert não recebe foco.
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
   }, [mounted]);
   if (!mounted) return null;
@@ -57,7 +60,10 @@ export function ConfirmDialog({
       className={styles.backdrop}
       data-confirm-portal
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onCancel();
+        if (event.target !== event.currentTarget) return;
+        // Sem isto o navegador move o foco para o body depois que o diálogo sai.
+        event.preventDefault();
+        onCancel();
       }}
     >
       <div
