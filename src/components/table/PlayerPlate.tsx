@@ -38,6 +38,7 @@ export function PlayerPlate({
       className={`${side === "you" ? styles.plate : `${styles.plate} ${styles.opponent}`} ${className ?? ""}`}
       data-testid={`player-plate-${side}`}
       data-active={active}
+      data-spectator={spectator ? "true" : undefined}
       data-task={taskLabel}
       role="group"
       aria-label={
