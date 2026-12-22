@@ -12,11 +12,6 @@ export type AuthActionResult =
       readonly next: string;
     }
   | {
-      readonly ok: true;
-      readonly status: "confirm_email";
-      readonly message: string;
-    }
-  | {
       readonly ok: false;
       readonly error: string;
       readonly fieldErrors?: AuthFieldErrors | undefined;

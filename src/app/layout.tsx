@@ -43,6 +43,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "Riftbound Trainer",
     description: DESCRIPTION,
     applicationName: "Riftbound Trainer",
+    robots: {
+      index: false,
+      follow: false,
+    },
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,
@@ -52,17 +56,6 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
       apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-    },
-    openGraph: {
-      title: "Riftbound Trainer",
-      description: DESCRIPTION,
-      type: "website",
-      siteName: "Riftbound Trainer",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Riftbound Trainer",
-      description: DESCRIPTION,
     },
   };
 }

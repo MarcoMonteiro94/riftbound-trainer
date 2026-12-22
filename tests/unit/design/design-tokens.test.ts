@@ -120,7 +120,7 @@ describe("app styles use tokens only", () => {
     "src/app/globals.css",
     "src/app/primitives.css",
     "src/app/login/login.module.css",
-    "src/app/landing/landing.module.css",
+    "src/app/login/account.module.css",
     "src/app/layout.tsx",
     "src/app/page.tsx",
     "src/app/home-screen.tsx",

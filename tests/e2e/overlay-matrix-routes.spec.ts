@@ -171,7 +171,7 @@ test("ui/site login: rota pública sem overflow e com ARIA básica em dark/light
         .waitFor({ state: "visible", timeout: 20_000 });
       const heading = page
         .locator("h1")
-        .filter({ hasText: /Sign in|Create account/ })
+        .filter({ hasText: /Sign in/ })
         .first();
       await expect(heading).toBeVisible({ timeout: 10_000 });
       const audit = await auditRoute(page);

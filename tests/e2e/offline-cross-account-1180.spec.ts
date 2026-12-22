@@ -163,8 +163,8 @@ test("offline /play after an account switch shows only the new account's decks (
   // Sign out: the account snapshot is cleared and the protected shell goes away.
   await page.goto("/account", { waitUntil: "networkidle" });
   await page.getByTestId("account-sign-out").click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("public-landing")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await readSnapshot(page)) === null).toBe(true);
   await waitForProtectedShellCleared(page);
 

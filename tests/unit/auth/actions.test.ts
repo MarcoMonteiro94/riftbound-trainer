@@ -2,7 +2,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
-  signUp: vi.fn(),
   signOut: vi.fn(),
   signInWithOAuth: vi.fn(),
   settingsFetch: vi.fn(),
@@ -28,8 +27,8 @@ vi.mock("@/lib/auth/server", () => ({
   markSessionPersistence: (...args: unknown[]) => mocks.markPersistence(...args),
 }));
 
-const { signInAction, signOutAction, signUpAction, startGoogleAuthAction } =
-  await import("@/app/login/actions");
+const actions = await import("@/app/login/actions");
+const { signInAction, signOutAction, startGoogleAuthAction } = actions;
 
 function settings(enabled: boolean) {
   mocks.settingsFetch.mockImplementation(async () =>
@@ -39,7 +38,6 @@ function settings(enabled: boolean) {
 
 beforeEach(() => {
   mocks.signInWithPassword.mockReset();
-  mocks.signUp.mockReset();
   mocks.signOut.mockReset();
   mocks.signInWithOAuth.mockReset();
   mocks.settingsFetch.mockReset();
@@ -49,7 +47,6 @@ beforeEach(() => {
   mocks.createServerSupabase.mockResolvedValue({
     auth: {
       signInWithPassword: mocks.signInWithPassword,
-      signUp: mocks.signUp,
       signOut: mocks.signOut,
       signInWithOAuth: mocks.signInWithOAuth,
     },
@@ -66,6 +63,10 @@ afterAll(() => {
 });
 
 describe("auth server actions", () => {
+  it("no longer exposes a server action for creating accounts", () => {
+    expect("signUpAction" in actions).toBe(false);
+  });
+
   it("rejects malformed input before touching Supabase", async () => {
     const result = await signInAction({ email: "not-an-email", password: "short" });
     expect(result).toMatchObject({
@@ -120,40 +121,13 @@ describe("auth server actions", () => {
     expect(mocks.markPersistence).not.toHaveBeenCalled();
   });
 
-  it("sign up returns the confirmation state when Supabase has no session", async () => {
-    mocks.signUp.mockResolvedValue({ data: { session: null }, error: null });
-    const result = await signUpAction({ email: "new@riftbound.gg", password: "correcthorse" });
-    expect(result).toMatchObject({ ok: true, status: "confirm_email" });
-    if (result.ok && result.status === "confirm_email") {
-      expect(result.message).toContain("Check your email to confirm your account");
-    }
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("sign up redirects to next when Supabase returns a session", async () => {
-    mocks.signUp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
-    await expect(
-      signUpAction({ email: "new@riftbound.gg", password: "correcthorse", next: "/decks" }),
-    ).resolves.toEqual({ ok: true, status: "signed_in", next: "/decks" });
-    expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: true });
-    expect(mocks.markPersistence).toHaveBeenCalledWith(true);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
-  });
-
-  it("unchecked Keep me signed in uses session cookies for sign in and sign up", async () => {
+  it("unchecked Keep me signed in uses session cookies for sign in", async () => {
     mocks.signInWithPassword.mockResolvedValue({ error: null });
     await expect(
       signInAction({ email: "marco@riftbound.gg", password: "correcthorse", keepSignedIn: false }),
     ).resolves.toEqual({ ok: true, status: "signed_in", next: "/" });
     expect(mocks.createServerSupabase).toHaveBeenCalledWith({ persistent: false });
     expect(mocks.markPersistence).toHaveBeenCalledWith(false);
-
-    mocks.signUp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
-    await expect(
-      signUpAction({ email: "new@riftbound.gg", password: "correcthorse", keepSignedIn: false }),
-    ).resolves.toEqual({ ok: true, status: "signed_in", next: "/" });
-    expect(mocks.createServerSupabase).toHaveBeenLastCalledWith({ persistent: false });
-    expect(mocks.markPersistence).toHaveBeenLastCalledWith(false);
 
     mocks.signInWithPassword.mockResolvedValue({
       error: { code: "invalid_credentials", message: "Invalid login credentials" },
@@ -165,23 +139,6 @@ describe("auth server actions", () => {
       keepSignedIn: false,
     });
     expect(mocks.markPersistence).not.toHaveBeenCalled();
-  });
-
-  it("sign up maps duplicate email and requires 8+ characters", async () => {
-    const weak = await signUpAction({ email: "new@riftbound.gg", password: "short" });
-    expect(weak).toMatchObject({
-      ok: false,
-      fieldErrors: { password: "Password must be at least 8 characters." },
-    });
-    expect(mocks.signUp).not.toHaveBeenCalled();
-
-    mocks.signUp.mockResolvedValue({
-      data: { session: null },
-      error: { code: "user_already_exists", message: "User already registered" },
-    });
-    const dup = await signUpAction({ email: "new@riftbound.gg", password: "correcthorse" });
-    expect(dup).toMatchObject({ ok: false });
-    if (!dup.ok) expect(dup.error).toContain("already exists");
   });
 
   it("starts Google OAuth with the PKCE redirect URL and safe next path", async () => {
@@ -252,11 +209,11 @@ describe("auth server actions", () => {
     });
   });
 
-  it("sign out always clears cookies and revalidates even on network failure", async () => {
+  it("sign out always clears cookies even on network failure without re-rendering the protected route", async () => {
     mocks.signOut.mockRejectedValue(new Error("offline"));
     await expect(signOutAction()).resolves.toEqual({ ok: true });
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
     expect(mocks.clearCookies).toHaveBeenCalledTimes(1);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

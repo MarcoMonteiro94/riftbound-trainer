@@ -151,7 +151,7 @@ afterEach(() => {
 
 describe("SignOutButton account data cleanup (#1233)", () => {
   it("clears the active practice match, deck drafts and online residues after signing out", async () => {
-    render(<SignOutButton testId="account-sign-out" redirectTo="/" />);
+    render(<SignOutButton testId="account-sign-out" redirectTo="/" navigate={mocks.replace} />);
 
     await click(byTestId("account-sign-out")!);
 
@@ -175,7 +175,7 @@ describe("SignOutButton account data cleanup (#1233)", () => {
 
   it("keeps the active match, drafts and online residues when sign-out fails", async () => {
     mocks.signOutAction.mockRejectedValue(new Error("Failed to fetch"));
-    render(<SignOutButton testId="shell-sign-out" />);
+    render(<SignOutButton testId="shell-sign-out" navigate={mocks.replace} />);
 
     await click(byTestId("shell-sign-out")!);
 

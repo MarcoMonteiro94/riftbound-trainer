@@ -69,7 +69,7 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
   "guardian-angel",
   "hide-card",
   "irelia-discount",
-  "landing-1043",
+  "login-wall-1307",
   "leaderboard",
   "legend-ability",
   "legion",

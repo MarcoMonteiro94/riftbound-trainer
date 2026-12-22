@@ -104,6 +104,7 @@ const accessTokens = new Map<string, MockUser>();
 const refreshTokens = new Map<string, MockUser>();
 const pendingOAuthCodes = new Map<string, PendingOAuthCode>();
 let nextGithubIssueNumber = 1000;
+let signupCalls = 0;
 
 const FEEDBACK_BUCKET = "feedback-screenshots";
 const storageObjects = new Map<string, { readonly bytes: Buffer; readonly contentType: string }>();
@@ -222,6 +223,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     sendJson(res, 200, { ok: true });
     return;
   }
+  if (url.pathname === "/test/state" && req.method === "GET") {
+    sendJson(res, 200, { signupCalls });
+    return;
+  }
   // Mock mínimo da API do GitHub para os E2E do feedback (#1210): o app aponta
   // GITHUB_API_URL para este servidor; nunca toca o GitHub real.
   if (
@@ -294,7 +299,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (url.pathname === "/auth/v1/settings" && req.method === "GET") {
     sendJson(res, 200, {
       external: { email: true, phone: false, google: true, anonymous_users: false },
-      disable_signup: false,
+      disable_signup: true,
       mailer_autoconfirm: false,
     });
     return;
@@ -311,6 +316,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       target = new URL(redirectTo);
     } catch {
       sendError(res, 400, "validation_failed", "Invalid redirect_to");
+      return;
+    }
+    // #1307: o teste pode simular o modo cadastro desligado para o Google
+    // (visitante não convidado) com o cookie `mock_google_mode=signup_disabled`.
+    if (/mock_google_mode=signup_disabled/.test(req.headers.cookie ?? "")) {
+      target.searchParams.set("error", "access_denied");
+      target.searchParams.set("error_code", "signup_disabled");
+      target.searchParams.set("error_description", "Signups not allowed for this instance");
+      res.writeHead(302, { location: target.toString() });
+      res.end();
       return;
     }
     const code = `authcode-${randomUUID()}`;
@@ -335,6 +350,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (url.pathname === "/auth/v1/user" && req.method === "GET") {
     const token = bearer(req);
+    if (token === "supabase-down-token") {
+      // #1307: simula Supabase fora do ar para uma sessão só deste teste.
+      sendError(res, 503, "unavailable", "Service unavailable");
+      return;
+    }
     const user = token === null ? undefined : accessTokens.get(token);
     if (!user || !user.confirmed) {
       sendError(res, 401, "bad_jwt", "invalid JWT");
@@ -344,34 +364,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (url.pathname === "/auth/v1/signup" && req.method === "POST") {
-    const body = await readBody(req);
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    const password = typeof body.password === "string" ? body.password : "";
-    if (email === "" || password === "") {
-      sendError(res, 400, "validation_failed", "Email and password are required");
-      return;
-    }
-    if (users.has(email)) {
-      sendError(res, 422, "user_already_exists", "User already registered");
-      return;
-    }
-    const metadata =
-      typeof body.data === "object" && body.data !== null
-        ? (body.data as Record<string, unknown>)
-        : {};
-    const user: MockUser = {
-      id: randomUUID(),
-      email,
-      password,
-      confirmed: !email.startsWith("confirm"),
-      metadata,
-    };
-    users.set(email, user);
-    if (!user.confirmed) {
-      sendJson(res, 200, publicUser(user));
-      return;
-    }
-    sendJson(res, 200, session(user));
+    // #1307: cadastro desligado (disable_signup=true), como em produção.
+    signupCalls += 1;
+    sendError(res, 422, "signup_disabled", "Signups not allowed for this instance");
     return;
   }
   if (url.pathname === "/auth/v1/token" && req.method === "POST") {
