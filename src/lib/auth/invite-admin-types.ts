@@ -6,6 +6,11 @@ export interface InviteAdminClient {
     readonly email: string;
     readonly emailConfirm: boolean;
   }): Promise<{ readonly userId: string }>;
+  /** Lê o usuário no Auth admin para verificar se já entrou (`last_sign_in_at`). */
+  getUserById(userId: string): Promise<{
+    readonly userId: string;
+    readonly lastSignInAt: string | null;
+  }>;
   /** Corrige o e-mail do usuário criado no convite antes do primeiro login. */
   updateUserEmail(input: {
     readonly userId: string;

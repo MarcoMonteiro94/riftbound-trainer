@@ -203,6 +203,15 @@
 
 /* Admin (#1320): on wide screens the account panel and Invite a friend sit
    side by side so all four invite states stay visible at 1440x900. */
+.accountColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+}
+
 .pageAdmin {
   display: grid;
   grid-template-columns: minmax(0, 480px) minmax(0, 480px);
@@ -214,27 +223,30 @@
   margin: 0 auto;
 }
 
-.pageAdmin .art {
+.pageAdmin .accountColumn {
   grid-column: 1;
-  grid-row: 1;
+  width: 100%;
+  align-items: stretch;
+}
+
+.pageAdmin .art {
   width: 100%;
   padding: 0;
 }
 
 .pageAdmin .formPanel {
-  grid-column: 1;
-  grid-row: 2;
   width: 100%;
 }
 
 .inviteWrap {
   display: flex;
   min-width: 0;
+  width: 100%;
 }
 
 .pageAdmin .inviteWrap {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  width: 100%;
 }
 
 .pageAdmin .inviteWrap > section {
@@ -250,13 +262,8 @@
     margin: 0;
   }
 
-  .pageAdmin .art,
-  .pageAdmin .formPanel,
+  .pageAdmin .accountColumn,
   .pageAdmin .inviteWrap {
     width: min(100%, 480px);
-  }
-
-  .inviteWrap {
-    width: 100%;
   }
 }

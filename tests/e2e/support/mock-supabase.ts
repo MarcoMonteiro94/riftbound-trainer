@@ -18,6 +18,8 @@ interface MockUser {
   provider?: "email" | "google";
   /** `auth.users.created_at` (#1209): contas antigas são beta; novas ficam de fora. */
   readonly createdAt?: string;
+  /** `auth.users.last_sign_in_at`: null ao criar via admin, preenchido no 1º login (#1320). */
+  lastSignInAt?: string | null;
 }
 
 const BETA_CREATED_AT = "2026-06-01T00:00:00.000Z";
@@ -184,12 +186,13 @@ function publicUser(user: MockUser) {
     ],
     created_at: user.createdAt ?? now,
     updated_at: now,
-    last_sign_in_at: now,
+    last_sign_in_at: user.lastSignInAt === undefined ? now : user.lastSignInAt,
     is_anonymous: false,
   };
 }
 
 function session(user: MockUser) {
+  user.lastSignInAt = new Date().toISOString();
   const accessToken = `access-${randomUUID()}`;
   const refreshToken = `refresh-${randomUUID()}`;
   accessTokens.set(accessToken, user);
@@ -366,6 +369,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           ? { ...(body.user_metadata as Record<string, unknown>) }
           : {},
       createdAt: new Date().toISOString(),
+      lastSignInAt: null,
     };
     users.set(email, user);
     sendJson(res, 200, publicUser(user));

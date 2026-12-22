@@ -7,6 +7,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { readSupabasePublicConfig } from "./config";
+import { fetchWithTimeout } from "./fetch";
 import { InviteAdminError, type InviteAdminClient } from "./invite-admin-types";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -75,6 +76,9 @@ export function createInviteAdminClient(env: Env = process.env): InviteAdminClie
   const url = adminAuthUrl(env);
   if (secretKey === "" || url === null) return null;
   const supabase = createClient(url, secretKey, {
+    // As chamadas admin também têm timeout duro (#1320): Auth lento não segura
+    // transação, linha travada nem conexão do pool.
+    global: { fetch: fetchWithTimeout() },
     auth: {
       autoRefreshToken: false,
       persistSession: false,
@@ -96,6 +100,20 @@ export function createInviteAdminClient(env: Env = process.env): InviteAdminClie
       } catch (error) {
         if (error instanceof InviteAdminError) throw error;
         throw mapAdminError(error, false);
+      }
+    },
+    async getUserById(userId) {
+      try {
+        const { data, error } = await supabase.auth.admin.getUserById(userId);
+        if (error !== null || data.user === null) {
+          throw mapAdminError(error, true);
+        }
+        const raw = data.user.last_sign_in_at;
+        const lastSignInAt = typeof raw === "string" && raw.trim() !== "" ? raw : null;
+        return { userId, lastSignInAt };
+      } catch (error) {
+        if (error instanceof InviteAdminError) throw error;
+        throw mapAdminError(error, true);
       }
     },
     async updateUserEmail(input) {

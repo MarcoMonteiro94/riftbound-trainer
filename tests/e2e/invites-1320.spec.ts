@@ -132,9 +132,18 @@ test("admin creates and copies a link; friend joins with Google; invite becomes 
 
   const origin = new URL(baseUrl()).origin;
   await admin.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  const createdBox = admin.getByTestId("invite-created");
+  const beforeCopy = await createdBox.boundingBox();
+  expect(beforeCopy, "link box visible").not.toBeNull();
+  expect(beforeCopy!.height, "no reserved empty status line").toBeLessThanOrEqual(72);
   await admin.getByTestId("invite-copy").click();
   await expect(admin.getByTestId("invite-copy-status")).toHaveText("Link copied.");
   await expect(admin.getByTestId("invite-copy")).toContainText("Copied");
+  const afterCopy = await createdBox.boundingBox();
+  expect(
+    Math.round(afterCopy!.height),
+    "link box height does not jump when Link copied. appears",
+  ).toBe(Math.round(beforeCopy!.height));
   expect(await admin.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
   const guestContext = await newContext(browser);
@@ -249,13 +258,14 @@ test("canceling a waiting invite removes the created user who never signed in", 
   await first.getByTestId("invite-google").click();
   await expect.poll(() => authorizeHit, { timeout: 30_000 }).toBe(true);
 
-  await admin.goto("/account");
+  await expect(admin.getByTestId("invite-created")).toBeVisible();
   const firstItem = await inviteItem(admin, firstLabel);
   await expect(firstItem).toHaveAttribute("data-status", "waiting");
   await firstItem.getByTestId("invite-cancel").click();
   await expect(firstItem).toHaveAttribute("data-status", "canceled");
   await expect(firstItem).toContainText("Canceled");
   await expect(firstItem.getByTestId("invite-cancel")).toHaveCount(0);
+  await expect(admin.getByTestId("invite-created")).toHaveCount(0);
   await firstContext.close();
 
   const canceledContext = await newContext(browser);
@@ -541,6 +551,7 @@ test("/account screenshots: empty, link ready, four statuses (dark/light, 1440x9
   test.skip(testInfo.project.name !== "desktop", "screenshots define their own viewports");
   test.setTimeout(180_000);
   await clearInvites();
+  let baselineCardTop: number | null = null;
 
   for (const viewport of SCREENSHOT_VIEWPORTS) {
     await page.setViewportSize(viewport);
@@ -548,6 +559,10 @@ test("/account screenshots: empty, link ready, four statuses (dark/light, 1440x9
       await page.goto("/account");
       await expect(page.getByTestId("invite-empty")).toBeVisible();
       await expect(page.getByTestId("invite-create")).toBeVisible();
+      if (viewport.width === 1440 && theme === "dark") {
+        const cardBox = await page.getByTestId("account-card").boundingBox();
+        baselineCardTop = cardBox?.y ?? null;
+      }
       await capture(page, "account-empty", viewport, theme, testInfo);
     }
   }
@@ -597,6 +612,28 @@ test("/account screenshots: empty, link ready, four statuses (dark/light, 1440x9
       await expect(page.getByTestId("invite-item")).toHaveCount(4);
       for (const status of ["Waiting", "Joined", "Expired", "Canceled"]) {
         await expect(page.getByTestId("invite-list")).toContainText(status);
+      }
+      const waitingItem = page.getByTestId("invite-item").filter({ hasText: "Waiting Friend" });
+      const expiredItem = page.getByTestId("invite-item").filter({ hasText: "Expired Friend" });
+      const joinedItem = page.getByTestId("invite-item").filter({ hasText: "Joined Friend" });
+      const canceledItem = page.getByTestId("invite-item").filter({ hasText: "Canceled Friend" });
+      await expect(waitingItem.getByTestId("invite-expiry")).toHaveText(
+        /^Expires [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+      );
+      await expect(expiredItem.getByTestId("invite-expiry")).toHaveText(
+        /^Expired [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+      );
+      await expect(joinedItem.getByTestId("invite-expiry")).toHaveCount(0);
+      await expect(canceledItem.getByTestId("invite-expiry")).toHaveCount(0);
+      await expect(joinedItem).not.toContainText(/Expir/);
+      await expect(canceledItem).not.toContainText(/Expir/);
+      if (viewport.width === 1440) {
+        const cardBox = await page.getByTestId("account-card").boundingBox();
+        expect(baselineCardTop, "baseline account card top").not.toBeNull();
+        expect(
+          Math.round(cardBox!.y),
+          "account card stays at the top as the invite list grows",
+        ).toBe(Math.round(baselineCardTop!));
       }
       await capture(page, "account-list", viewport, theme, testInfo);
     }

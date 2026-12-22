@@ -61,6 +61,7 @@ describe("completeOAuthLogin (#1320)", () => {
   };
 
   it("fills an empty profile name from Google and marks the invite joined", async () => {
+    mocks.markInviteJoinedOnLogin.mockResolvedValue({ id: "invite-1" });
     mocks.getProfile.mockResolvedValue({ id: "u1", displayName: null });
     mocks.updateDisplayName.mockResolvedValue({ id: "u1", displayName: "Friend Player" });
     await completeOAuthLogin(googleUser, now);
@@ -69,6 +70,7 @@ describe("completeOAuthLogin (#1320)", () => {
   });
 
   it("replaces the trigger's email-prefix fallback but never invents a missing profile", async () => {
+    mocks.markInviteJoinedOnLogin.mockResolvedValue({ id: "invite-1" });
     mocks.getProfile.mockResolvedValue({ id: "u1", displayName: "friend" });
     mocks.updateDisplayName.mockResolvedValue({ id: "u1", displayName: "Friend Player" });
     await completeOAuthLogin(googleUser, now);
@@ -81,13 +83,23 @@ describe("completeOAuthLogin (#1320)", () => {
   });
 
   it("never overwrites a chosen name but still joins the invite", async () => {
+    mocks.markInviteJoinedOnLogin.mockResolvedValue({ id: "invite-1" });
     mocks.getProfile.mockResolvedValue({ id: "u1", displayName: "Chosen Name" });
     await completeOAuthLogin(googleUser, now);
     expect(mocks.updateDisplayName).not.toHaveBeenCalled();
     expect(mocks.markInviteJoinedOnLogin).toHaveBeenCalledWith(db, { userId: "u1", now });
   });
 
+  it("does not change the public name when the login did not join an invite", async () => {
+    mocks.getProfile.mockResolvedValue({ id: "u1", displayName: "friend" });
+    await completeOAuthLogin(googleUser, now);
+    expect(mocks.markInviteJoinedOnLogin).toHaveBeenCalledWith(db, { userId: "u1", now });
+    expect(mocks.getProfile).not.toHaveBeenCalled();
+    expect(mocks.updateDisplayName).not.toHaveBeenCalled();
+  });
+
   it("still joins the invite when profile lookup fails and tolerates no database", async () => {
+    mocks.markInviteJoinedOnLogin.mockResolvedValue({ id: "invite-1" });
     mocks.getProfile.mockRejectedValue(new Error("db down"));
     await completeOAuthLogin(googleUser, now);
     expect(mocks.updateDisplayName).not.toHaveBeenCalled();

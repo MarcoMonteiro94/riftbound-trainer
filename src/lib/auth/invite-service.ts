@@ -32,6 +32,10 @@ import {
 /** A transação do Drizzle é passada aos helpers do repositório com o tipo base. */
 const fromTx = (tx: InvitesTx): InvitesDb => tx as unknown as InvitesDb;
 
+function hasSignedIn(lastSignInAt: string | null): boolean {
+  return typeof lastSignInAt === "string" && lastSignInAt.trim() !== "";
+}
+
 export async function createInviteForAdmin(
   db: InvitesDb,
   input: {
@@ -109,7 +113,17 @@ export async function acceptInvite(
       }
 
       if (invite.userId !== null) {
-        let userId = invite.userId;
+        const userId = invite.userId;
+        let identity;
+        try {
+          identity = await admin.getUserById(userId);
+        } catch {
+          return { status: "unavailable" } as const;
+        }
+        if (hasSignedIn(identity.lastSignInAt)) {
+          await markAccountInviteJoined(writer, { userId, now: input.now });
+          return { status: "invalid" } as const;
+        }
         try {
           await admin.updateUserEmail({
             userId,
@@ -119,27 +133,6 @@ export async function acceptInvite(
         } catch (error) {
           if (error instanceof InviteAdminError && error.kind === "email_taken") {
             return { status: "email_taken" } as const;
-          }
-          if (error instanceof InviteAdminError && error.kind === "user_not_found") {
-            try {
-              const created = await admin.createUser({
-                email: input.email,
-                emailConfirm: true,
-              });
-              userId = created.userId;
-            } catch (createError) {
-              if (createError instanceof InviteAdminError && createError.kind === "email_taken") {
-                return { status: "email_taken" } as const;
-              }
-              return { status: "unavailable" } as const;
-            }
-            await setAccountInviteUser(writer, {
-              id: invite.id,
-              userId,
-              email: input.email,
-              now: input.now,
-            });
-            return { status: "ok", email: input.email } as const;
           }
           return { status: "unavailable" } as const;
         }
@@ -206,6 +199,16 @@ export async function cancelInviteForAdmin(
         return { status: "not_waiting" } as const;
       }
       if (invite.userId !== null) {
+        let identity;
+        try {
+          identity = await admin.getUserById(invite.userId);
+        } catch {
+          return { status: "unavailable" } as const;
+        }
+        if (hasSignedIn(identity.lastSignInAt)) {
+          await markAccountInviteJoined(writer, { userId: invite.userId, now: input.now });
+          return { status: "not_waiting" } as const;
+        }
         try {
           await admin.deleteUser(invite.userId);
         } catch (error) {

@@ -117,7 +117,10 @@ describe("AccountScreen invite section (#1320)", () => {
       expect(html).toContain(`>${status}<`);
     }
     expect(html.match(/data-testid="invite-cancel"/g)).toHaveLength(1);
-    expect(html).toContain("Expires Dec 29, 2026");
+    expect(html.match(/Expires Dec 29, 2026/g)).toHaveLength(1);
+    expect(html.match(/Expired Dec 20, 2026/g)).toHaveLength(1);
+    expect(html).not.toContain("Expires Dec 20, 2026");
+    expect(html.match(/data-testid="invite-expiry"/g)).toHaveLength(2);
     expect(html).not.toContain('data-testid="invite-created"');
     expect(html).not.toContain("Copy link");
   });

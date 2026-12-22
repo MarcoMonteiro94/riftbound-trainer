@@ -42,11 +42,14 @@ afterAll(async () => {
 
 class FakeAdmin implements InviteAdminClient {
   readonly users = new Map<string, string>();
+  readonly signedIn = new Set<string>();
   readonly taken = new Set<string>(["player@riftbound.gg"]);
   readonly createCalls: string[] = [];
   readonly updateCalls: { readonly userId: string; readonly email: string }[] = [];
   readonly deleteCalls: string[] = [];
+  readonly getUserCalls: string[] = [];
   failDelete = false;
+  failGetUser = false;
 
   async createUser(input: { email: string; emailConfirm: boolean }) {
     this.createCalls.push(input.email);
@@ -55,6 +58,17 @@ class FakeAdmin implements InviteAdminClient {
     this.users.set(id, input.email);
     this.taken.add(input.email);
     return { userId: id };
+  }
+
+  async getUserById(userId: string) {
+    this.getUserCalls.push(userId);
+    if (this.failGetUser || !this.users.has(userId)) {
+      throw new InviteAdminError("unavailable");
+    }
+    return {
+      userId,
+      lastSignInAt: this.signedIn.has(userId) ? "2026-12-22T12:30:00.000Z" : null,
+    };
   }
 
   async updateUserEmail(input: { userId: string; email: string; emailConfirm: boolean }) {
@@ -250,6 +264,64 @@ describe("invite lifecycle and service (#1320)", () => {
     expect(results.filter((result) => result.status === "ok").length).toBeGreaterThanOrEqual(1);
     const rows = await listInvitesForAdmin(db);
     expect(rows.filter((row) => row.tokenHash === hashInviteToken(token))).toHaveLength(1);
+  });
+
+  it("marks Joined and leaves an account that already signed in untouched on accept and cancel", async () => {
+    const admin = new FakeAdmin();
+    const accepted = await newInvite("Already signed in");
+    expect(await accept(accepted.token, "signed@example.com", admin)).toMatchObject({
+      status: "ok",
+    });
+    const acceptedRow = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === accepted.invite.id,
+    )!;
+    admin.signedIn.add(acceptedRow.userId!);
+    expect(await accept(accepted.token, "hijack@example.com", admin)).toEqual({
+      status: "invalid",
+    });
+    expect(admin.updateCalls).toEqual([]);
+    const afterAccept = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === accepted.invite.id,
+    )!;
+    expect(inviteStatus(afterAccept, NOW)).toBe("joined");
+
+    const canceled = await newInvite("Cancel signed in");
+    expect(await accept(canceled.token, "cancel-signed@example.com", admin)).toMatchObject({
+      status: "ok",
+    });
+    const canceledRow = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === canceled.invite.id,
+    )!;
+    admin.signedIn.add(canceledRow.userId!);
+    expect(await cancelInviteForAdmin(db, admin, { id: canceledRow.id, now: NOW })).toEqual({
+      status: "not_waiting",
+    });
+    expect(admin.deleteCalls).toEqual([]);
+    expect(admin.users.has(canceledRow.userId!)).toBe(true);
+    const afterCancel = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === canceled.invite.id,
+    )!;
+    expect(inviteStatus(afterCancel, NOW)).toBe("joined");
+  });
+
+  it("returns unavailable and changes nothing when the Auth user read fails", async () => {
+    const admin = new FakeAdmin();
+    const { invite, token } = await newInvite("Auth read fails");
+    expect(await accept(token, "keep@example.com", admin)).toMatchObject({ status: "ok" });
+    const row = (await listInvitesForAdmin(db)).find((item) => item.id === invite.id)!;
+    admin.failGetUser = true;
+    expect(await accept(token, "change@example.com", admin)).toEqual({ status: "unavailable" });
+    expect(await cancelInviteForAdmin(db, admin, { id: invite.id, now: NOW })).toEqual({
+      status: "unavailable",
+    });
+    const after = (await listInvitesForAdmin(db)).find((item) => item.id === invite.id)!;
+    expect(after.email).toBe("keep@example.com");
+    expect(after.joinedAt).toBeNull();
+    expect(after.canceledAt).toBeNull();
+    expect(inviteStatus(after, NOW)).toBe("waiting");
+    expect(admin.updateCalls).toEqual([]);
+    expect(admin.deleteCalls).toEqual([]);
+    expect(admin.users.get(row.userId!)).toBe("keep@example.com");
   });
 
   it("joins on first login and refuses reused, invalid, expired and canceled links with one result", async () => {

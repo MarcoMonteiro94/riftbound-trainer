@@ -112,11 +112,14 @@ const {
 const NOW = new Date("2026-12-22T12:00:00.000Z");
 class FakeAdmin implements InviteAdminClient {
   readonly users = new Map<string, string>();
+  readonly signedIn = new Set<string>();
   readonly taken = new Set<string>(["player@riftbound.gg"]);
   readonly createCalls: string[] = [];
   readonly updateCalls: { userId: string; email: string }[] = [];
   readonly deleteCalls: string[] = [];
+  readonly getUserCalls: string[] = [];
   failDelete = false;
+  failGetUser = false;
   private next = 1;
 
   async createUser(input: { email: string; emailConfirm: boolean }) {
@@ -126,6 +129,17 @@ class FakeAdmin implements InviteAdminClient {
     this.users.set(id, input.email);
     this.taken.add(input.email);
     return { userId: id };
+  }
+
+  async getUserById(userId: string) {
+    this.getUserCalls.push(userId);
+    if (this.failGetUser || !this.users.has(userId)) {
+      throw new InviteAdminError("unavailable");
+    }
+    return {
+      userId,
+      lastSignInAt: this.signedIn.has(userId) ? "2026-12-22T12:30:00.000Z" : null,
+    };
   }
 
   async updateUserEmail(input: { userId: string; email: string; emailConfirm: boolean }) {
@@ -290,6 +304,53 @@ describe("invite service unit behavior (#1320)", () => {
     expect(await cancelInviteForAdmin(db as never, admin, { id: "ghost", now: NOW })).toEqual({
       status: "not_found",
     });
+  });
+
+  it("an account that already signed in is never changed by the invite and marks it Joined", async () => {
+    const admin = new FakeAdmin();
+    const { token } = await newInvite("Signed in");
+    expect(await accept(token, "used@example.com", admin)).toMatchObject({ status: "ok" });
+    const row = [...state.rows.values()][0]!;
+    admin.signedIn.add(row.userId!);
+
+    expect(await accept(token, "hijack@example.com", admin)).toEqual({ status: "invalid" });
+    expect(admin.updateCalls).toEqual([]);
+    expect([...admin.users.values()]).toEqual(["used@example.com"]);
+    expect(inviteStatus(state.rows.get(row.id)!, NOW)).toBe("joined");
+    expect(state.rows.get(row.id)?.joinedAt).toBeInstanceOf(Date);
+
+    const cancelAdmin = new FakeAdmin();
+    const second = await newInvite("Signed in cancel");
+    await accept(second.token, "cancel-target@example.com", cancelAdmin);
+    const secondRow = [...state.rows.values()].find((r) => r.label === "Signed in cancel")!;
+    cancelAdmin.signedIn.add(secondRow.userId!);
+    expect(
+      await cancelInviteForAdmin(db as never, cancelAdmin, { id: secondRow.id, now: NOW }),
+    ).toEqual({ status: "not_waiting" });
+    expect(cancelAdmin.deleteCalls).toEqual([]);
+    expect(cancelAdmin.users.has(secondRow.userId!)).toBe(true);
+    expect(inviteStatus(state.rows.get(secondRow.id)!, NOW)).toBe("joined");
+  });
+
+  it("returns unavailable without changing the invite or user when reading the Auth user fails", async () => {
+    const admin = new FakeAdmin();
+    const { token } = await newInvite("Read fails");
+    expect(await accept(token, "first@example.com", admin)).toMatchObject({ status: "ok" });
+    const row = [...state.rows.values()][0]!;
+    admin.failGetUser = true;
+
+    expect(await accept(token, "second@example.com", admin)).toEqual({ status: "unavailable" });
+    expect(await cancelInviteForAdmin(db as never, admin, { id: row.id, now: NOW })).toEqual({
+      status: "unavailable",
+    });
+    const after = state.rows.get(row.id)!;
+    expect(after.email).toBe("first@example.com");
+    expect(after.joinedAt).toBeNull();
+    expect(after.canceledAt).toBeNull();
+    expect(inviteStatus(after, NOW)).toBe("waiting");
+    expect(admin.updateCalls).toEqual([]);
+    expect(admin.deleteCalls).toEqual([]);
+    expect([...admin.users.values()]).toEqual(["first@example.com"]);
   });
 
   it("rate-limits per invite and per IP before touching Auth", async () => {

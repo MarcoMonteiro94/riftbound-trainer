@@ -209,6 +209,7 @@
 }
 
 .created {
+  position: relative;
   margin-top: 14px;
   padding: 12px;
   border: 1px solid var(--color-primary-line);
@@ -245,11 +246,19 @@
 
 .copyStatus,
 .copyError {
-  margin: 6px 0 0;
-  min-height: 16px;
+  position: absolute;
+  top: 100%;
+  left: 2px;
+  margin: 1px 0 0;
+  min-height: 0;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.created + .error {
+  margin-top: 20px;
 }
 
 .copyStatus {

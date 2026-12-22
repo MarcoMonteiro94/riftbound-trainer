@@ -110,10 +110,17 @@ no-referrer` e `X-Robots-Tag: noindex`) a inexistente/vencido/usado/cancelado; o
   e-mail do usuário já criado (`updateUserById`) enquanto ninguém entrou, e segue para o OAuth
   Google existente com `login_hint`. O e-mail com conta existente não cria outro usuário nem
   gasta o convite: vai ao login normal. Uso simultâneo do mesmo link é serializado por
-  `SELECT … FOR UPDATE` no Postgres (no máximo um usuário criado). Limite de tentativas por
-  convite e por IP (`src/lib/auth/invite-rate-limit.ts`). No primeiro login pelo callback o
-  convite vira **Joined**; cancelar um Waiting com usuário criado e nunca entrado remove esse
-  usuário (`deleteUser`), e nunca remove quem já entrou. Link inexistente, vencido, usado ou
+  `SELECT … FOR UPDATE` no Postgres (no máximo um usuário criado). Antes de `updateUserEmail`
+  (correção) e de `deleteUser` (cancelamento), a mesma transação lê o usuário no Auth admin
+  (`getUserById`): se `last_sign_in_at` existir, marca o convite **Joined** e devolve `invalid`
+  no aceite / `not_waiting` no cancelamento sem tocar no usuário; se a leitura falhar devolve
+  `unavailable` sem alterar nada. O client admin usa `fetchWithTimeout` (Auth lento não segura
+  transação/linha travada/pool). Limite de tentativas por convite e por IP
+  (`src/lib/auth/invite-rate-limit.ts`). No primeiro login pelo callback o convite vira
+  **Joined**; o nome do profile só é preenchido quando esse `markInviteJoinedOnLogin` devolve o
+  convite (conta antiga que loga não tem o nome público alterado). Cancelar um Waiting com
+  usuário criado e nunca entrado remove esse usuário (`deleteUser`), e nunca remove quem já
+  entrou. Link inexistente, vencido, usado ou
   cancelado tem a mesma resposta: redirect para `/login`, sem motivo. A página tem `no-store`,
   `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`/metadata noindex e nenhum menu, arte ou
   dado do site.
@@ -317,11 +324,12 @@ Conferir com `select id, display_name, premium from public.profiles where id = �
 - Convites (#1320): unitários `tests/unit/auth/invites-1320.test.ts` (token/hash, validade,
   status, apelido/e-mail, rate limit e ausência da chave),
   `tests/unit/auth/invite-service-1320.test.ts` (uso único, dois envios simultâneos,
-  correção/cancelamento/e-mail existente com repositório em memória),
-  `tests/unit/auth/invites-secret-1320.test.ts` (só o módulo `server-only` lê
+  correção/cancelamento/e-mail existente, usuário que já entrou e falha de leitura com
+  repositório em memória), `tests/unit/auth/invite-admin-client-1320.test.ts` (timeout de fetch,
+  `getUserById`/`last_sign_in_at` e erro do Auth), `tests/unit/auth/invites-secret-1320.test.ts` (só o módulo `server-only` lê
   `SUPABASE_SECRET_KEY`; nenhum client importa o módulo admin, e chunks do build não contêm a
-  variável), `tests/unit/auth/callback-effects-1320.test.ts` (nome do profile no primeiro login
-  e Joined), `tests/unit/auth/callback-route.test.ts`, `tests/unit/app/invites-route-1320.test.ts`
+  variável), `tests/unit/auth/callback-effects-1320.test.ts` (nome do profile só no primeiro login do
+  convidado e Joined; conta antiga não muda o nome), `tests/unit/auth/callback-route.test.ts`, `tests/unit/app/invites-route-1320.test.ts`
   (401/403/503, criação/lista/cancelamento) e `tests/unit/app/account-invites-1320.test.tsx`
   (seção só do admin, mensagem sem chave, estados e Cancel só em Waiting). Banco:
   `tests/db/invites-1320.test.ts` (RLS sem policies/grants, hash, expiração, uso único,

@@ -37,72 +37,78 @@ export function AccountScreen({
       data-testid="account-screen"
       data-admin={admin ? "true" : undefined}
     >
-      <aside className={styles.art} aria-label="About the archive">
-        <div className={styles.artCopy}>
-          <span className={styles.overline}>Your archive</span>
-          <p className={styles.artTitle}>Your account is signed in.</p>
-          <p className={styles.artText}>
-            {COSMETICS_ENABLED
-              ? "Your decks, matches and cosmetics stay with this account on every device."
-              : "Your decks and matches stay with this account on every device."}
-          </p>
-        </div>
-      </aside>
-      <section className={styles.formPanel} aria-labelledby="account-title">
-        <div className={styles.top}>
-          <Link href="/" className={styles.back} data-testid="account-back">
-            <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.8} />
-            Back to home
-          </Link>
-        </div>
-        <div className={styles.box}>
-          <span className={styles.overline}>Account</span>
-          <h1 id="account-title" className={styles.title}>
-            {name}
-          </h1>
-          <p className={styles.lead}>
-            <Mail aria-hidden="true" size={14} strokeWidth={1.8} /> {email ?? "No email on file"}
-            {premium ? (
-              <span className={styles.accountBadge} data-testid="account-premium-badge">
-                <Crown aria-hidden="true" size={13} strokeWidth={1.9} />
-                Premium
-              </span>
-            ) : (
-              <span className={styles.accountChip} data-testid="account-free-badge">
-                <BadgeCheck aria-hidden="true" size={13} strokeWidth={1.9} />
-                Free account
-              </span>
-            )}
-          </p>
-          <div className={styles.accountActions}>
-            <SignOutButton
-              className={admin ? styles.switchAction : styles.primaryButton}
-              testId="account-sign-out"
-              redirectTo="/"
-            />
-            <Link href="/play" className={styles.switchAction} data-testid="account-continue">
-              <User aria-hidden="true" size={14} strokeWidth={1.8} />
-              Continue playing
-            </Link>
-            {showStatsLink ? (
-              <Link href="/you" className={styles.switchAction} data-testid="account-you">
-                <History aria-hidden="true" size={14} strokeWidth={1.8} />
-                Stats &amp; match history
-              </Link>
-            ) : null}
-            {COSMETICS_ENABLED ? (
-              <Link
-                href="/cosmetics"
-                className={styles.switchAction}
-                data-testid="account-cosmetics"
-              >
-                <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
-                Cosmetics
-              </Link>
-            ) : null}
+      <div className={styles.accountColumn}>
+        <aside className={styles.art} aria-label="About the archive">
+          <div className={styles.artCopy}>
+            <span className={styles.overline}>Your archive</span>
+            <p className={styles.artTitle}>Your account is signed in.</p>
+            <p className={styles.artText}>
+              {COSMETICS_ENABLED
+                ? "Your decks, matches and cosmetics stay with this account on every device."
+                : "Your decks and matches stay with this account on every device."}
+            </p>
           </div>
-        </div>
-      </section>
+        </aside>
+        <section
+          className={styles.formPanel}
+          aria-labelledby="account-title"
+          data-testid="account-card"
+        >
+          <div className={styles.top}>
+            <Link href="/" className={styles.back} data-testid="account-back">
+              <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.8} />
+              Back to home
+            </Link>
+          </div>
+          <div className={styles.box}>
+            <span className={styles.overline}>Account</span>
+            <h1 id="account-title" className={styles.title}>
+              {name}
+            </h1>
+            <p className={styles.lead}>
+              <Mail aria-hidden="true" size={14} strokeWidth={1.8} /> {email ?? "No email on file"}
+              {premium ? (
+                <span className={styles.accountBadge} data-testid="account-premium-badge">
+                  <Crown aria-hidden="true" size={13} strokeWidth={1.9} />
+                  Premium
+                </span>
+              ) : (
+                <span className={styles.accountChip} data-testid="account-free-badge">
+                  <BadgeCheck aria-hidden="true" size={13} strokeWidth={1.9} />
+                  Free account
+                </span>
+              )}
+            </p>
+            <div className={styles.accountActions}>
+              <SignOutButton
+                className={admin ? styles.switchAction : styles.primaryButton}
+                testId="account-sign-out"
+                redirectTo="/"
+              />
+              <Link href="/play" className={styles.switchAction} data-testid="account-continue">
+                <User aria-hidden="true" size={14} strokeWidth={1.8} />
+                Continue playing
+              </Link>
+              {showStatsLink ? (
+                <Link href="/you" className={styles.switchAction} data-testid="account-you">
+                  <History aria-hidden="true" size={14} strokeWidth={1.8} />
+                  Stats &amp; match history
+                </Link>
+              ) : null}
+              {COSMETICS_ENABLED ? (
+                <Link
+                  href="/cosmetics"
+                  className={styles.switchAction}
+                  data-testid="account-cosmetics"
+                >
+                  <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
+                  Cosmetics
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      </div>
       {admin ? (
         <div className={styles.inviteWrap}>
           <InviteSection configured={invitesConfigured} initialInvites={initialInvites} />

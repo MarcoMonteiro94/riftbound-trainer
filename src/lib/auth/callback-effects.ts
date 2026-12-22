@@ -38,18 +38,23 @@ export async function completeOAuthLogin(
   } catch {
     return;
   }
+  let joined = null;
   try {
-    await fillProfileName(user);
-  } catch (error) {
-    console.error("oauth_profile_name_failed", {
-      name: error instanceof Error ? error.name : "unknown",
-    });
-  }
-  try {
-    await markInviteJoinedOnLogin(db, { userId: user.id, now });
+    joined = await markInviteJoinedOnLogin(db, { userId: user.id, now });
   } catch (error) {
     console.error("invite_join_failed", {
       name: error instanceof Error ? error.name : "unknown",
     });
+  }
+  // Só o primeiro login de um convidado completa o nome; contas antigas
+  // mantêm o nome público que já escolheram/ têm.
+  if (joined !== null) {
+    try {
+      await fillProfileName(user);
+    } catch (error) {
+      console.error("oauth_profile_name_failed", {
+        name: error instanceof Error ? error.name : "unknown",
+      });
+    }
   }
 }

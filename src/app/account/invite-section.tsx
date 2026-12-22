@@ -62,6 +62,12 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
+function expiryLabel(invite: InviteListItem): string | null {
+  if (invite.status === "waiting") return `Expires ${formatExpiry(invite.expiresAt)}`;
+  if (invite.status === "expired") return `Expired ${formatExpiry(invite.expiresAt)}`;
+  return null;
+}
+
 function statusClass(status: InviteStatus): string {
   if (status === "waiting") return styles.statusWaiting ?? "";
   if (status === "joined") return styles.statusJoined ?? "";
@@ -79,6 +85,7 @@ export function InviteSection({ configured, initialInvites }: InviteSectionProps
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createdLink, setCreatedLink] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const linkInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -101,6 +108,7 @@ export function InviteSection({ configured, initialInvites }: InviteSectionProps
       }
       setInvites((current) => [data.invite!, ...current]);
       setCreatedLink(`${window.location.origin}${data.path}`);
+      setCreatedId(data.invite.id);
       setLabel("");
     } catch {
       setError("The invite couldn't be created. Try again.");
@@ -129,6 +137,11 @@ export function InviteSection({ configured, initialInvites }: InviteSectionProps
       }
       const updated = data.invite;
       setInvites((current) => current.map((item) => (item.id === id ? updated : item)));
+      if (createdId === id) {
+        setCreatedLink(null);
+        setCreatedId(null);
+        setCopyState("idle");
+      }
     } catch {
       setError("The invite couldn't be canceled. Try again.");
     } finally {
@@ -243,7 +256,7 @@ export function InviteSection({ configured, initialInvites }: InviteSectionProps
                 {copyState === "copied"
                   ? "Link copied."
                   : copyState === "failed"
-                    ? "Couldn't copy automatically. Select and copy the link."
+                    ? "Select and copy the link."
                     : ""}
               </p>
             </div>
@@ -261,48 +274,59 @@ export function InviteSection({ configured, initialInvites }: InviteSectionProps
             </p>
           ) : (
             <ul className={styles.list} data-testid="invite-list">
-              {invites.map((invite) => (
-                <li
-                  key={invite.id}
-                  className={styles.item}
-                  data-testid="invite-item"
-                  data-status={invite.status}
-                >
-                  <div className={styles.itemMain}>
-                    <span className={styles.itemLabel}>{invite.label ?? "No name"}</span>
-                    <span className={`${styles.status} ${statusClass(invite.status)}`}>
-                      {INVITE_STATUS_LABELS[invite.status]}
-                    </span>
-                  </div>
-                  <div className={styles.itemMeta}>
-                    <time dateTime={invite.expiresAt} className={styles.expiry}>
-                      Expires {formatExpiry(invite.expiresAt)}
-                    </time>
-                    {invite.status === "waiting" ? (
-                      <button
-                        type="button"
-                        className={styles.cancelButton}
-                        disabled={cancelingId !== null}
-                        aria-busy={cancelingId === invite.id ? true : undefined}
-                        onClick={() => void handleCancel(invite.id)}
-                        data-testid="invite-cancel"
-                      >
-                        {cancelingId === invite.id ? (
-                          <>
-                            <Loader2 className={styles.spinner} aria-hidden="true" size={14} />
-                            Canceling…
-                          </>
-                        ) : (
-                          <>
-                            <X aria-hidden="true" size={15} strokeWidth={1.8} />
-                            Cancel
-                          </>
-                        )}
-                      </button>
+              {invites.map((invite) => {
+                const expiry = expiryLabel(invite);
+                return (
+                  <li
+                    key={invite.id}
+                    className={styles.item}
+                    data-testid="invite-item"
+                    data-status={invite.status}
+                  >
+                    <div className={styles.itemMain}>
+                      <span className={styles.itemLabel}>{invite.label ?? "No name"}</span>
+                      <span className={`${styles.status} ${statusClass(invite.status)}`}>
+                        {INVITE_STATUS_LABELS[invite.status]}
+                      </span>
+                    </div>
+                    {expiry !== null || invite.status === "waiting" ? (
+                      <div className={styles.itemMeta}>
+                        {expiry !== null ? (
+                          <time
+                            dateTime={invite.expiresAt}
+                            className={styles.expiry}
+                            data-testid="invite-expiry"
+                          >
+                            {expiry}
+                          </time>
+                        ) : null}
+                        {invite.status === "waiting" ? (
+                          <button
+                            type="button"
+                            className={styles.cancelButton}
+                            disabled={cancelingId !== null}
+                            aria-busy={cancelingId === invite.id ? true : undefined}
+                            onClick={() => void handleCancel(invite.id)}
+                            data-testid="invite-cancel"
+                          >
+                            {cancelingId === invite.id ? (
+                              <>
+                                <Loader2 className={styles.spinner} aria-hidden="true" size={14} />
+                                Canceling…
+                              </>
+                            ) : (
+                              <>
+                                <X aria-hidden="true" size={15} strokeWidth={1.8} />
+                                Cancel
+                              </>
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
                     ) : null}
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </>
