@@ -7,8 +7,11 @@ import {
   DB_ONLINE_POOLER_MAX,
   DB_POOL_MAX,
   DB_QUERY_TIMEOUT_MS,
+  drizzlePostgresCredentials,
   inspectDatabaseUrl,
+  normalizeMigrationDatabaseUrl,
   normalizeRuntimeDatabaseUrl,
+  pgMigrationPoolOptions,
   pgPoolOptions,
 } from "@/lib/db/connection";
 
@@ -17,6 +20,8 @@ const POOLER_URL =
 const DIRECT_URL =
   "postgresql://postgres:secret@db.abcdefghijklmnop.supabase.co:5432/postgres?sslmode=require";
 const LOCAL_URL = "postgresql://postgres:postgres@127.0.0.1:55422/postgres";
+const SESSION_POOLER_URL =
+  "postgresql://postgres.abcdefghijklmnop:secret@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require";
 
 describe("inspectDatabaseUrl", () => {
   it("recognizes the Supabase transaction pooler on port 6543", () => {
@@ -177,5 +182,61 @@ describe("databaseUrlFor", () => {
     expect(databaseUrlFor(env, "app")).toBe(POOLER_URL);
     expect(databaseUrlFor(env, "online")).toBe(POOLER_URL);
     expect(databaseUrlFor({ DIRECT_DATABASE_URL: DIRECT_URL }, "app")).toBeUndefined();
+  });
+});
+
+describe("migration TLS (#1238)", () => {
+  it("removes sslmode from remote URLs without rewriting the session pooler port", () => {
+    const normalized = new URL(normalizeMigrationDatabaseUrl(SESSION_POOLER_URL));
+    expect(normalized.hostname).toBe("aws-1-sa-east-1.pooler.supabase.com");
+    expect(normalized.port).toBe("5432");
+    expect(normalized.searchParams.get("sslmode")).toBeNull();
+    expect(normalized.toString()).not.toContain("uselibpqcompat");
+
+    const direct = new URL(normalizeMigrationDatabaseUrl(DIRECT_URL));
+    expect(direct.hostname).toBe("db.abcdefghijklmnop.supabase.co");
+    expect(direct.searchParams.get("sslmode")).toBeNull();
+  });
+
+  it("keeps local and tunnel URLs untouched, without TLS", () => {
+    expect(normalizeMigrationDatabaseUrl(LOCAL_URL)).toBe(LOCAL_URL);
+    const options = pgMigrationPoolOptions(LOCAL_URL);
+    expect(options).toEqual({
+      connectionString: LOCAL_URL,
+      max: 1,
+      connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+      idleTimeoutMillis: DB_IDLE_TIMEOUT_MS,
+    });
+    expect(options).not.toHaveProperty("ssl");
+  });
+
+  it("uses the app TLS policy on remote Supabase hosts", () => {
+    const options = pgMigrationPoolOptions(SESSION_POOLER_URL);
+    expect(options).toMatchObject({
+      max: 1,
+      connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+      idleTimeoutMillis: DB_IDLE_TIMEOUT_MS,
+      ssl: { rejectUnauthorized: false },
+    });
+    const connection = new URL(options.connectionString);
+    expect(connection.port).toBe("5432");
+    expect(connection.searchParams.get("sslmode")).toBeNull();
+  });
+
+  it("builds drizzle-kit credentials with the same TLS policy", () => {
+    const remote = drizzlePostgresCredentials(SESSION_POOLER_URL);
+    expect(remote).toEqual({
+      host: "aws-1-sa-east-1.pooler.supabase.com",
+      port: 5432,
+      user: "postgres.abcdefghijklmnop",
+      password: "secret",
+      database: "postgres",
+      ssl: { rejectUnauthorized: false },
+    });
+    const local = drizzlePostgresCredentials(
+      "postgresql://postgres:postgres@127.0.0.1:55422/riftbound?sslmode=require",
+    );
+    expect(local).toMatchObject({ host: "127.0.0.1", port: 55422, database: "riftbound" });
+    expect(local.ssl).toBe(false);
   });
 });

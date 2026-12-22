@@ -74,6 +74,16 @@ query 20s e idle 10s, `maxLifetimeSeconds` 30min e `keepAlive`; em hosts remotos
 o TLS usa `rejectUnauthorized:false` (CA própria do Supabase fora do bundle do
 Node) e dev local/túnel seguem sem TLS, como antes.
 
+`pnpm db:migrate` (#1238) roda `scripts/deploy/migrate.ts` com `pg` Pool +
+`drizzle-orm/node-postgres/migrator` e `pgMigrationPoolOptions`: aceita a URL
+documentada com `?sslmode=require` sem ajuste manual (o `sslmode` é removido no
+host remoto e o TLS usa a mesma política do app, `rejectUnauthorized:false`),
+mantendo o Postgres local/CI sem TLS. Diferente do `drizzle-kit migrate`, um
+erro de conexão aparece no log (`db:migrate: migration failed: ...`) com a URL
+e a senha redigidas e sai com código 1. `pnpm deploy:check` usa a mesma política
+de TLS e o mesmo redaction; `drizzle.config.ts` (`db:push`/`db:studio`) também
+passa as credenciais parseadas para não cair no `verify-full` do `sslmode=require`.
+
 ## 1. Supabase Postgres (criar/conectar e migrations)
 
 1. No dashboard do Supabase (org Pro existente), crie o projeto na região
@@ -101,6 +111,11 @@ Node) e dev local/túnel seguem sem TLS, como antes.
    ```sh
    DIRECT_DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require' pnpm db:migrate
    ```
+
+   A URL documentada com `?sslmode=require` funciona como está: não é preciso
+   acrescentar `&uselibpqcompat=true` (o `db:migrate` aplica o TLS do app e a
+   session pooler na 5432 é preservada). Se a conexão falhar, o log mostra o
+   erro redigido e `pnpm db:migrate` sai com código 1.
 
    Depois confira em **Table Editor** (ou `psql "$DIRECT_DATABASE_URL"`) que
    existem `decks`, `deck_cards`, `online_rooms` e `online_matches`. As
@@ -390,7 +405,8 @@ DIRECT_DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-eas
 - `unknown` (ou um servidor antigo sem `/version`, HTTP 404) é tratado como
   atraso/não confirmado.
 - Saída: `0` tudo em dia; `1` há atraso; `2` erro de conexão/ambiente. Nunca
-  imprime a URL com senha nem tokens.
+  imprime a URL com senha nem tokens. A conexão usa a mesma política de TLS do
+  app/session pooler 5432 (URL com `?sslmode=require` sem ajuste manual).
 
 ### Workflow de release (manual por enquanto)
 

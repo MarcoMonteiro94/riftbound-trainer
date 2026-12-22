@@ -15,6 +15,26 @@ export type FlowMode = "greedy" | "random";
 
 export { createRng };
 
+/**
+ * Scripts injetados no browser antes da página carregar. São strings (não
+ * callbacks) de propósito: rodando pela CLI via `tsx`, o esbuild injeta o
+ * helper `__name` dentro das funções nomeadas e o Playwright serializa o
+ * callback sem o helper, quebrando com `pageerror: __name is not defined`.
+ */
+export function onlineInitScripts(wsUrl: string): readonly string[] {
+  return [
+    `window.__RIFTBOUND_ONLINE_WS_URL__ = ${JSON.stringify(wsUrl)};`,
+    `(() => {
+  const clickEnter = () => {
+    const enter = document.querySelector('[data-testid="match-found-enter"]');
+    if (enter !== null && !enter.disabled) enter.click();
+  };
+  window.setInterval(clickEnter, 25);
+  clickEnter();
+})();`,
+  ];
+}
+
 export interface FlowCandidate {
   readonly role: FlowRole;
   readonly name: string;

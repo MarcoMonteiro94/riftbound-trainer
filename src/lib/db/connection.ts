@@ -22,6 +22,25 @@ export interface DatabaseUrlInfo {
   readonly supabase: boolean;
 }
 
+export interface PgMigrationPoolOptions {
+  readonly connectionString: string;
+  readonly max: number;
+  readonly connectionTimeoutMillis: number;
+  readonly idleTimeoutMillis: number;
+  /** Remote Supabase terminates TLS with its own CA; local/tunnel stays without TLS. */
+  readonly ssl?: { readonly rejectUnauthorized: boolean };
+}
+
+export interface DrizzlePostgresCredentials {
+  readonly host: string;
+  readonly port: number;
+  readonly user: string;
+  readonly password: string;
+  readonly database: string;
+  /** `false` keeps drizzle-kit from forcing TLS on local Postgres. */
+  readonly ssl: false | { readonly rejectUnauthorized: boolean };
+}
+
 export interface PgPoolOptions {
   readonly connectionString: string;
   readonly max: number;
@@ -107,6 +126,19 @@ export function normalizeRuntimeDatabaseUrl(raw: string): string {
 }
 
 /**
+ * Migrations/scripts URL: keeps the host and port from the secret (session
+ * pooler 5432, never rewritten to the transaction pooler) and removes
+ * `sslmode=require` on remote hosts so `pg` does not treat it as verify-full
+ * against Supabase's own CA. TLS is pinned by the pool options instead.
+ */
+export function normalizeMigrationDatabaseUrl(raw: string): string {
+  const info = inspectDatabaseUrl(raw);
+  const url = new URL(raw.trim());
+  if (!isLoopbackHost(info.host)) url.searchParams.delete("sslmode");
+  return url.toString();
+}
+
+/**
  * Options for `new Pool(...)` (`pg`):
  * - remote hosts always connect to the Supavisor transaction pooler on 6543;
  * - `max: 10` (the pool serves concurrent reads; postgres.js `max: 1` was the
@@ -138,6 +170,45 @@ export function pgPoolOptions(
     maxLifetimeSeconds: DB_MAX_LIFETIME_SECONDS,
     keepAlive: true,
     ...(ssl === undefined ? {} : { ssl }),
+  };
+}
+
+/**
+ * Options for the short-lived `pg` Pool used by migrations and deploy checks:
+ * same TLS policy as the app (remote TLS without CA verification, local/tunnel
+ * without TLS), URL without `sslmode=require`, max 1 connection.
+ */
+export function pgMigrationPoolOptions(raw: string): PgMigrationPoolOptions {
+  const info = inspectDatabaseUrl(raw);
+  const connectionString = normalizeMigrationDatabaseUrl(raw);
+  const ssl = isLoopbackHost(info.host) ? undefined : { rejectUnauthorized: false };
+  return {
+    connectionString,
+    max: 1,
+    connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+    idleTimeoutMillis: DB_IDLE_TIMEOUT_MS,
+    ...(ssl === undefined ? {} : { ssl }),
+  };
+}
+
+/**
+ * Credentials object for drizzle-kit (`db:push`/`db:studio`/`db:migrate`
+ * config): drizzle-kit ignores an explicit `ssl` when given a `url` and lets
+ * `pg` parse `sslmode=require` as verify-full, so pass the parsed fields with
+ * the same TLS policy as the app.
+ */
+export function drizzlePostgresCredentials(raw: string): DrizzlePostgresCredentials {
+  const info = inspectDatabaseUrl(raw);
+  const url = new URL(raw.trim());
+  const database = decodeURIComponent(url.pathname.replace(/^\//, "")) || "postgres";
+  const ssl = isLoopbackHost(info.host) ? false : { rejectUnauthorized: false };
+  return {
+    host: info.host,
+    port: info.port,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database,
+    ssl,
   };
 }
 
