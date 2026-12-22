@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
-import postgres from "postgres";
+import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDeck, deleteDeck, updateDeck } from "@/lib/db/decks";
 import {
@@ -29,40 +26,22 @@ import { duelConfig } from "@/lib/sim/client/fixtures/decks";
 import { PostgresOnlineStore } from "@/server/online/postgres-store";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import { seedStatsData } from "@tests/support/stats-seed";
+import { createTestDatabase, requireDatabaseUrl, type TestDatabase } from "./support/test-database";
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  throw new Error("DATABASE_URL is not set: `pnpm test:db` needs a Postgres (see .env.example)");
-}
+const url = requireDatabaseUrl();
 
-const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
-const dbName = `rb_stats_test_${randomUUID().replaceAll("-", "")}`;
-
-function withDatabase(base: string, name: string): string {
-  const u = new URL(base);
-  u.pathname = `/${name}`;
-  return u.toString();
-}
-
-let admin: postgres.Sql;
+let testDb: TestDatabase;
 let sql: postgres.Sql;
 let db: NodePgDatabase;
-let pool: Pool;
 
 beforeAll(async () => {
-  admin = postgres(url, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`create database ${dbName}`);
-  sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
-  db = drizzle(pool);
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  testDb = await createTestDatabase("rb_stats_test", { url });
+  sql = testDb.sql;
+  db = testDb.db;
 });
 
 afterAll(async () => {
-  await pool?.end();
-  await sql?.end();
-  await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
-  await admin?.end();
+  await testDb?.drop();
 });
 
 async function asRole<T>(
@@ -288,7 +267,7 @@ describe("match_history schema, constraints and RLS (#1046)", () => {
     // Concurrent duplicate inserts converge to the single stored row.
     const concurrentId = randomUUID();
     const concurrentInput = historyInput({ matchId: concurrentId, finishedAt: DEC_15 + 70_000 });
-    const secondPool = new Pool({ connectionString: withDatabase(url!, dbName), max: 1 });
+    const secondPool = testDb.createPool();
     const secondDb = drizzle(secondPool);
     try {
       const [left, right] = await Promise.all([

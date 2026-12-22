@@ -3,12 +3,14 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  dropTestDatabase,
+  openAdmin,
+  requireDatabaseUrl,
+  withDatabase,
+} from "./support/test-database";
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  throw new Error("DATABASE_URL is not set: `pnpm test:db` needs a Postgres (see .env.example)");
-}
-
+const url = requireDatabaseUrl();
 const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
 const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
 const migratorRole = `rb_mig_${suffix}`;
@@ -16,17 +18,11 @@ const createdDatabases: string[] = [];
 const connections: postgres.Sql[] = [];
 let admin: postgres.Sql;
 
-function withDatabase(base: string, name: string): string {
-  const u = new URL(base);
-  u.pathname = `/${name}`;
-  return u.toString();
-}
-
 async function createMigratorDatabase(prefix: string): Promise<postgres.Sql> {
   const name = `${prefix}_${suffix}`;
   await admin.unsafe(`create database ${name} owner ${migratorRole}`);
   createdDatabases.push(name);
-  const sql = postgres(withDatabase(url!, name), { max: 1, onnotice: () => {} });
+  const sql = postgres(withDatabase(url, name), { max: 1, onnotice: () => {} });
   connections.push(sql);
   return sql;
 }
@@ -57,7 +53,7 @@ async function applyPriorAsMigrator(sql: postgres.Sql, prior: string[]): Promise
 }
 
 beforeAll(async () => {
-  admin = postgres(url!, { max: 1, onnotice: () => {} });
+  admin = openAdmin(url);
   await admin.unsafe(`create role ${migratorRole} login nosuperuser nocreatedb createrole`);
   await admin.unsafe(`
     do $$
@@ -81,11 +77,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const sql of connections) await sql?.end();
-  for (const name of createdDatabases) {
-    await admin?.unsafe(`drop database if exists ${name} with (force)`);
-  }
-  await admin?.unsafe(`drop role if exists ${migratorRole}`);
-  await admin?.end();
+  for (const name of createdDatabases) await dropTestDatabase(admin, name);
+  await admin.unsafe(`drop role if exists ${migratorRole}`);
+  await admin.end();
 });
 
 describe("0005 accounts auth stub", () => {
