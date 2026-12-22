@@ -9,7 +9,7 @@
  */
 
 import Link from "next/link";
-import { Bug } from "lucide-react";
+import { Bug, Keyboard } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
@@ -840,6 +840,7 @@ export function MatchTable({
                   onToggleLog={() => setLogOpen((open) => !open)}
                   onPlayLinkClick={protectPlayLink}
                   onOpenHelp={openHelp}
+                  onOpenShortcuts={openShortcuts}
                   onReportBug={openBugReport}
                   concede={coach === undefined}
                   online={online}
@@ -1372,6 +1373,7 @@ function MatchHeader({
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
+  onOpenShortcuts,
   onReportBug,
   concede,
   online,
@@ -1405,6 +1407,7 @@ function MatchHeader({
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
+  onOpenShortcuts: () => void;
   onReportBug?: () => void;
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
@@ -1581,6 +1584,17 @@ function MatchHeader({
               ?
             </span>{" "}
             <span data-label>Help</span>
+          </button>
+          <button
+            type="button"
+            className={styles.shortcutsToggle}
+            aria-label="Keyboard shortcuts"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="?"
+            title="Keyboard shortcuts"
+            onClick={onOpenShortcuts}
+          >
+            <Keyboard aria-hidden="true" size={15} strokeWidth={1.8} />
           </button>
           <button
             type="button"

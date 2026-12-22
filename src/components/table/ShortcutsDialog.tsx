@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { Fragment, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { SHORTCUTS } from "./shortcuts";
 import { ShortcutListKey } from "./ShortcutKey";
@@ -87,14 +87,22 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
           Desktop keys. The key hint shows inside the button when a mouse or keyboard is connected.
         </p>
         <ul className={styles.list} aria-label="Match shortcuts">
-          {SHORTCUTS.map((entry) => (
-            <li key={entry.id} className={styles.row} data-shortcut-row={entry.id}>
-              <span className={styles.keys}>
-                <ShortcutListKey>{entry.keys}</ShortcutListKey>
-              </span>
-              <p className={styles.label}>{entry.label}</p>
-            </li>
-          ))}
+          {SHORTCUTS.map((entry) => {
+            const alternatives = entry.keys.split(" or ");
+            return (
+              <li key={entry.id} className={styles.row} data-shortcut-row={entry.id}>
+                <span className={styles.keys}>
+                  {alternatives.map((alternative, index) => (
+                    <Fragment key={alternative}>
+                      {index > 0 ? <span className={styles.or}> or </span> : null}
+                      <ShortcutListKey>{alternative}</ShortcutListKey>
+                    </Fragment>
+                  ))}
+                </span>
+                <p className={styles.label}>{entry.label}</p>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>,

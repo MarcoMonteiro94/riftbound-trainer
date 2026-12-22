@@ -25,7 +25,8 @@ async function waitForNextTurn(page: Page, turn: number): Promise<void> {
         const button = chainAction(page);
         if (
           (await button.isEnabled().catch(() => false)) &&
-          (await button.textContent()) !== "End Turn"
+          (await button.textContent()) !== "End Turn" &&
+          (await button.getAttribute("data-locked")) !== "true"
         ) {
           await page.keyboard.press("Space");
         }
@@ -75,6 +76,7 @@ test("play a spell, resolve with Space, answer decisions by keyboard and Undo wi
   if ((await action.textContent()) !== "End Turn") {
     await expect(action).toHaveText(/^(Resolve|Pass)$/);
     await expect(action.locator("kbd")).toHaveAttribute("data-key", "Space");
+    await expect(action).not.toHaveAttribute("data-locked", "true", { timeout: 3_000 });
     const beforeResolve = Number(await page.getByTestId("match-table").getAttribute("data-seq"));
     await page.keyboard.press("Space");
     await expect
@@ -108,12 +110,16 @@ test("play a spell, resolve with Space, answer decisions by keyboard and Undo wi
   );
   await chooseTarget(page, target);
   await expect(action).toHaveText(/^(Resolve|Pass)$/);
+  await expect(action).not.toHaveAttribute("data-locked", "true", { timeout: 3_000 });
   await page.keyboard.press("Space");
 
   // The second target is chosen after the first hit resolves; the spell resolves with Space.
   await chooseTarget(page, target);
   await expect(page.getByTestId("decision-layer")).toHaveCount(0, { timeout: 15_000 });
-  if ((await action.textContent()) !== "End Turn") await page.keyboard.press("Space");
+  if ((await action.textContent()) !== "End Turn") {
+    await expect(action).not.toHaveAttribute("data-locked", "true", { timeout: 3_000 });
+    await page.keyboard.press("Space");
+  }
   const hits = page.getByText(/Falling Star dealt 3 damage to/);
   await expect(hits).not.toHaveCount(0);
   const hitLines = await hits.allInnerTexts();

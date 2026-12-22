@@ -42,6 +42,13 @@
   }
 }
 
+/* Phone layouts stay identical to the main branch even when a mouse is connected. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .key {
+    display: none;
+  }
+}
+
 /* "?" shortcut list (#1286): a centered dialog over the match, above the
    decision layer, dark and light share the tokens. */
 .backdrop {
@@ -144,8 +151,16 @@
 .keys {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 4px;
+  min-width: 0;
+}
+
+.or {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 
 .label {

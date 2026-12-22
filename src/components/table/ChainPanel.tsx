@@ -279,12 +279,7 @@ export function ChainAction({
           onClick={(event) => {
             if (!intent) return;
             const now = Date.now();
-            // The 500ms lock guards stale pointer clicks; the keyboard shortcut
-            // marks its deliberate click so it fires at once.
-            const keyboard =
-              (event.nativeEvent as MouseEvent & { riftboundKeyboardShortcut?: boolean })
-                .riftboundKeyboardShortcut === true;
-            if (!keyboard && now < lockRef.current) {
+            if (now < lockRef.current) {
               event.preventDefault();
               return;
             }

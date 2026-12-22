@@ -191,11 +191,18 @@ describe("key hints in the buttons (#1286)", () => {
     expect(confirm.querySelector<HTMLElement>("[data-shortcut-key]")?.dataset.key).toBe("Enter");
   });
 
-  it("shows Z on Undo (desktop header) and keeps the accessible name", () => {
+  it("keeps Undo and Redo shortcuts in title, aria-keyshortcuts and the ? list without widening the header", () => {
     render("main-phase");
     const undo = container.querySelector<HTMLButtonElement>('button[aria-label="Undo"]')!;
+    const redo = container.querySelector<HTMLButtonElement>('button[aria-label="Redo"]')!;
     expect(undo.textContent).toBe("Undo");
-    expect(undo.querySelector<HTMLElement>("[data-shortcut-key]")?.dataset.key).toBe("Z");
+    expect(undo.getAttribute("title")).toContain("Z");
+    expect(undo.getAttribute("aria-keyshortcuts")).toContain("Z");
+    expect(undo.querySelector("[data-shortcut-key]")).toBeNull();
+    expect(redo.textContent).toBe("Redo");
+    expect(redo.getAttribute("title")).toContain("Shift+Z");
+    expect(redo.getAttribute("aria-keyshortcuts")).toContain("Shift+Z");
+    expect(redo.querySelector("[data-shortcut-key]")).toBeNull();
   });
 });
 
@@ -295,9 +302,11 @@ describe("single listener in the match (#1286)", () => {
 
     const action = container.querySelector<HTMLButtonElement>('[data-testid="chain-action"]')!;
     action.focus();
+    const beforeSeq = controller.getState().seq;
     const space = press(" ", {}, action);
-    expect(space.defaultPrevented).toBe(false);
+    expect(space.defaultPrevented).toBe(true);
     expect(controller.getState().turn.turnPlayer).toBe(before);
+    expect(controller.getState().seq).toBe(beforeSeq);
   });
 
   it("moves Z/Shift+Z/Ctrl+Z to the single listener and undoes once, even with a button focused", () => {
@@ -340,6 +349,38 @@ describe("single listener in the match (#1286)", () => {
       press("z");
       expect(position()).toBe("1 / 2");
     }
+  });
+
+  it("keeps Ctrl/Cmd+Z live behind an aria-modal window while plain Z stays blocked there", () => {
+    const controller = render("main-three-runes");
+    const plays = controller
+      .legalIntents("p2")
+      .filter(
+        (intent): intent is Extract<IntentInput, { type: "playCard" }> =>
+          intent.type === "playCard",
+      )
+      .filter(
+        (intent, index, all) => all.findIndex((other) => other.cardId === intent.cardId) === index,
+      );
+    act(() => {
+      expect(controller.dispatch(plays[0]!).ok).toBe(true);
+    });
+    act(() => {
+      expect(controller.dispatch({ type: "endTurn", seat: "p2" }).ok).toBe(true);
+    });
+    const position = () => container.querySelector('[data-testid="history-position"]')?.textContent;
+    expect(position()).toBe("2 / 2");
+    const modal = document.createElement("div");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    document.body.appendChild(modal);
+    press("z");
+    expect(position()).toBe("2 / 2");
+    press("z", { ctrlKey: true });
+    expect(position()).toBe("1 / 2");
+    press("Z", { ctrlKey: true, shiftKey: true });
+    expect(position()).toBe("2 / 2");
+    modal.remove();
   });
 
   it("keeps Undo off where its button does not exist (online non-practice)", () => {
@@ -402,6 +443,7 @@ describe("single listener in the match (#1286)", () => {
     act(() => root.render(<ShortcutsDialog onClose={() => undefined} />));
     const dialog = document.querySelector<HTMLElement>('[data-testid="shortcuts-dialog"]')!;
     expect(dialog.textContent).toContain("Keyboard shortcuts");
-    expect(dialog.querySelectorAll("kbd")).toHaveLength(SHORTCUTS.length);
+    const keyCount = SHORTCUTS.reduce((count, entry) => count + entry.keys.split(" or ").length, 0);
+    expect(dialog.querySelectorAll("kbd")).toHaveLength(keyCount);
   });
 });

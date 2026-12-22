@@ -15,7 +15,6 @@ import type { Seat } from "@/lib/sim/engine";
 import { useHistory, useMatchController, useUndoRedo, useView } from "@/lib/sim/client/react";
 import { historyTimeline } from "./turn-log-model";
 import styles from "./undo-redo.module.css";
-import { ShortcutKey } from "@/components/table/ShortcutKey";
 import { shortcutAriaKeys } from "@/components/table/shortcuts";
 
 export interface UndoRedoControlsProps {
@@ -121,7 +120,6 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
           />
         </svg>
         <span className={styles.label}>Undo</span>
-        <ShortcutKey shortcut="undo" />
       </button>
       {showHistory ? (
         <button

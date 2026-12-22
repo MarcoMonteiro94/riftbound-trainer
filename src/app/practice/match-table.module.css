@@ -208,7 +208,8 @@
 
 .helpToggle,
 .logToggle,
-.setupToggle {
+.setupToggle,
+.shortcutsToggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -225,6 +226,17 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+}
+
+/* #1286: the shortcut list is discoverable only with a mouse/keyboard on desktop. */
+.shortcutsToggle {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-height: 501px) {
+  .shortcutsToggle {
+    display: inline-flex;
+  }
 }
 
 .helpMark {
@@ -269,6 +281,7 @@
 .helpToggle:active,
 .logToggle:active,
 .setupToggle:active,
+.shortcutsToggle:active,
 .bugToggle:active {
   background-color: var(--color-tint-pressed);
 }
@@ -277,6 +290,7 @@
   .helpToggle:hover,
   .logToggle:hover,
   .setupToggle:hover,
+  .shortcutsToggle:hover,
   .bugToggle:hover {
     border-color: var(--color-border-hover);
   }
@@ -2225,20 +2239,23 @@
        Help and Setup never run under it even with "999 / 999". */
     grid-column: 1 / -1;
     align-self: center;
-    gap: 2px;
+    gap: 1px;
     padding-right: 30px;
   }
   .header .headerActions > div {
-    gap: 2px;
+    gap: 1px;
+  }
+  .header [data-testid="undo-redo"] > [data-testid="history-toggle"] {
+    padding: 0 var(--space-1);
   }
   .header .headerActions > button,
   .header [data-testid="undo-redo"] > button,
   .header .concedeArea > button {
     position: relative;
-    min-width: 28px;
+    min-width: 24px;
     min-height: 34px;
     height: 34px;
-    padding: 0 4px;
+    padding: 0 2px;
   }
   /* Online has no Undo/History group: the three controls fit at 44x44. */
   .header[data-online="true"] .headerActions > button,
