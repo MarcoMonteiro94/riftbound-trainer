@@ -335,6 +335,12 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
           ) : null}
         </span>
       ) : null}
+      {card.stunned ? (
+        <span className={styles.stunnedBadge} data-stunned-badge="" aria-hidden="true">
+          <StunIcon />
+          <span className={styles.stunnedLabel}>Stunned</span>
+        </span>
+      ) : null}
       {feedback ? (
         <span
           key={feedback.nonce}
@@ -345,12 +351,6 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
       ) : null}
     </div>
   );
-  const stunnedBadge = card.stunned ? (
-    <span className={styles.stunnedBadge} data-stunned-badge="" aria-hidden="true">
-      <StunIcon />
-      <span className={styles.stunnedLabel}>Stunned</span>
-    </span>
-  ) : null;
   if (ownView) {
     return (
       <>
@@ -362,7 +362,6 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
           {...bind}
         >
           {cardNode}
-          {stunnedBadge}
         </button>
         {portal}
       </>
@@ -371,7 +370,6 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   return (
     <>
       {cardNode}
-      {stunnedBadge}
       {portal}
     </>
   );

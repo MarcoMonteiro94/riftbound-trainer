@@ -57,14 +57,14 @@ describe("#1260 stunned board indicator", () => {
     expect(container.querySelector("[data-stunned]")).toBeNull();
   });
 
-  it("keeps the badge out of the card content (sibling of the card inside its control)", () => {
+  it("keeps the badge inside the card and non-interactive", () => {
     const [ready] = cards();
     act(() =>
       root.render(<Card card={{ ...ready!, stunned: true, label: `${ready!.label}, stunned` }} />),
     );
     const badge = container.querySelector("[data-stunned-badge]")!;
     const card = container.querySelector("[role=img]")!;
-    expect(badge.parentElement).toBe(card.parentElement);
-    expect(card.contains(badge)).toBe(false);
+    expect(badge.parentElement).toBe(card);
+    expect(card.getAttribute("data-stunned")).toBe("true");
   });
 });

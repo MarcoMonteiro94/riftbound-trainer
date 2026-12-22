@@ -1306,13 +1306,16 @@
    upright for ready and rotated (exhausted) cards, kept clear of the name,
    Might and the action button. The wrapper button is the positioning box. */
 .stunnedBadge {
+  --stunned-w: 56px;
   position: absolute;
   top: 18px;
   left: 50%;
   z-index: 4;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 2px;
+  width: var(--stunned-w);
   height: 15px;
   padding: 0 4px;
   box-sizing: border-box;
@@ -1340,11 +1343,27 @@
   line-height: 1;
 }
 
+/* #1260: exhausted cards turn 90°, so the chip counter-rotates and anchors to
+   the turned card's visual top edge (above the bottom caption with name/Might). */
+.card.exhausted > .stunnedBadge {
+  top: calc(50% + var(--stunned-w) / 2);
+  left: 2px;
+  transform: rotate(-90deg);
+  transform-origin: top left;
+}
+
+/* A token placeholder has its name/type in the middle: its ready chip sits in
+   the top spacing instead. */
+.card:not(.exhausted):has(.tokenPlaceholder) > .stunnedBadge {
+  top: 2px;
+}
+
 @media (max-width: 899.98px), (max-height: 500px) {
   .stunnedBadge {
+    --stunned-w: 40px;
     top: 17px;
-    height: 13px;
     gap: 1px;
+    height: 13px;
     padding: 0 1px;
     font-size: 6.5px;
   }
@@ -1353,19 +1372,31 @@
     width: 6px;
     height: 6px;
   }
-}
 
-@media (max-height: 500px) {
-  /* Landscape phones: the 44px card hit box is wider than the 40.9px card, so
-     recentre the chip on the card rather than the hit box. A turned card is
-     shorter on screen, so its chip sits closer to the visual top edge to stay
-     clear of the bottom name/Might caption. */
-  .stunnedBadge {
-    transform: translateX(calc(-50% - 1.5px));
+  /* Tiny gear cards cannot hold the word: keep the icon chip (the card's
+     accessible name still says stunned), clear of the Might badge. */
+  .card[data-card-type="gear"] > .stunnedBadge {
+    --stunned-w: 13px;
+    padding: 0;
+    gap: 0;
   }
 
-  button:has(> .card.exhausted) > .stunnedBadge {
-    top: 11px;
+  .card[data-card-type="gear"] > .stunnedBadge .stunnedLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .card[data-card-type="gear"] > .stunnedBadge svg {
+    width: 8px;
+    height: 8px;
+  }
+
+  .card[data-card-type="gear"]:not(.exhausted) > .stunnedBadge {
+    top: 2px;
   }
 }
 

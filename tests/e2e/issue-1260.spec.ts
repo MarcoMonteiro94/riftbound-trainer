@@ -126,8 +126,7 @@ test("a stunned unit shows its Stunned badge clear of name and Might on the boar
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
       const badges = [...document.querySelectorAll<HTMLElement>("[data-stunned-badge]")].map(
         (badge) => {
-          const control = badge.parentElement!;
-          const card = control.querySelector<HTMLElement>("[role=img]")!;
+          const card = badge.closest<HTMLElement>("[role=img]")!;
           const cardBox = rect(card)!;
           const badgeBox = rect(badge)!;
           const caption = card.querySelector<HTMLElement>("[data-exhausted-caption]");
@@ -194,6 +193,6 @@ test("a stunned unit shows its Stunned badge clear of name and Might on the boar
     // A non-stunned card in the same board has no badge.
     const drake = page.getByRole("img", { name: /^Dune Drake/ }).first();
     await expect(drake).toBeVisible();
-    await expect(drake.locator("xpath=..").locator("[data-stunned-badge]")).toHaveCount(0);
+    await expect(drake.locator("[data-stunned-badge]")).toHaveCount(0);
   }
 });

@@ -259,7 +259,7 @@ test("Back Off stuns a unit gear when Gangplank - Naval is in the match", async 
     .getByRole("region", { name: /Bot's Base/i })
     .getByRole("img", { name: /^Patched Porobot.*stunned/ })
     .first();
-  const stunBadge = stunnedCard.locator("xpath=..").locator("[data-stunned-badge]");
+  const stunBadge = stunnedCard.locator("[data-stunned-badge]");
   await expect(stunBadge, "stunned badge is visible on the board").toBeVisible();
   await expect(stunBadge).toContainText("Stunned");
   await expect(stunBadge.locator("svg")).toHaveCount(1);
@@ -269,8 +269,7 @@ test("Back Off stuns a unit gear when Gangplank - Naval is in the match", async 
       const r = el.getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     };
-    const control = cardEl.parentElement!;
-    const badge = control.querySelector("[data-stunned-badge]")!;
+    const badge = cardEl.querySelector("[data-stunned-badge]")!;
     const caption = cardEl.querySelector("[data-exhausted-caption]")!;
     const name = caption.firstElementChild!;
     const might = caption.querySelector("[data-caption-might]")!;
