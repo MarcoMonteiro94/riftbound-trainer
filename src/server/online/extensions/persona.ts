@@ -61,6 +61,17 @@ function personaOfRoomSeat(room: ActiveRoom, seat: Seat) {
   return persona === undefined ? null : persona;
 }
 
+/** Uma persona só pode jogar uma partida por vez, inclusive contra um Rematch. */
+function personaPlayingElsewhere(rt: RoomRuntime, room: ActiveRoom, personaId: string): boolean {
+  for (const other of rt.roomsByCode.values()) {
+    if (other === room || other.status !== "playing") continue;
+    for (const seat of SEATS) {
+      if (other.seats[seat]?.personaId === personaId) return true;
+    }
+  }
+  return false;
+}
+
 export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
   const states = new WeakMap<ActiveRoom, PersonaRoomState>();
 
@@ -225,6 +236,17 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                 }
                 if (room.rematch.status !== "waiting" || room.rematch.votes.includes(seat)) return;
                 if (room.rematch.votes.length === 0) return;
+                if (personaPlayingElsewhere(rt, room, persona.id)) {
+                  rt.logger.info("persona_rematch_declined", {
+                    roomCode: room.record.code,
+                    matchId,
+                    seat,
+                    personaId: persona.id,
+                    reason: "playing_elsewhere",
+                  });
+                  await personaLeavesRoom(room, seat);
+                  return;
+                }
                 const accepts = personaAcceptsRematch(
                   persona,
                   matchId,

@@ -203,7 +203,7 @@ export function MetaStatsHeader({ overview }: { readonly overview: MetaOverview 
             <b>{number(overview.matches)}</b> {plural(overview.matches, "match", "matches")}{" "}
             <InfoTip
               label="the sample"
-              text="Only online matches between two signed-in players count. Bot, practice and hot-seat games stay out."
+              text="Stats count online Casual and Ranked queue matches. Play vs Bot, practice and hot-seat games stay out."
             />
           </div>
           <span className={styles.sampleMeta} data-testid="stats-sample-meta">

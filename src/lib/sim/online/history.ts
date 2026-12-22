@@ -28,7 +28,11 @@ export interface MatchHistoryInput {
   readonly winnerSeat: Seat;
   readonly p1AccountId: string | null;
   readonly p2AccountId: string | null;
-  readonly winnerAccountId: string;
+  /** Marca interna de persona por assento (#1316); nunca sai em API pública. */
+  readonly p1PersonaId?: string | null;
+  readonly p2PersonaId?: string | null;
+  /** Conta vencedora; `null` quando o vencedor é uma persona. */
+  readonly winnerAccountId: string | null;
   readonly p1Deck: DeckMeta;
   readonly p2Deck: DeckMeta;
   /** Timestamp da linha de histórico; default = finishedAt. */
@@ -108,7 +112,6 @@ export function validateMatchHistoryInput(input: MatchHistoryInput): void {
   if (input.winnerSeat !== "p1" && input.winnerSeat !== "p2") {
     throw new Error("winnerSeat is invalid");
   }
-  if (!nonEmpty(input.winnerAccountId)) throw new Error("winnerAccountId is required");
   if (
     input.p1AccountId !== null &&
     input.p2AccountId !== null &&
@@ -116,19 +119,29 @@ export function validateMatchHistoryInput(input: MatchHistoryInput): void {
   ) {
     throw new Error("p1AccountId and p2AccountId must be different");
   }
-  if (
-    input.winnerSeat === "p1" &&
-    input.p1AccountId !== null &&
-    input.winnerAccountId !== input.p1AccountId
-  ) {
-    throw new Error("winnerAccountId must match the p1 account");
+  const p1PersonaId = input.p1PersonaId ?? null;
+  const p2PersonaId = input.p2PersonaId ?? null;
+  if (p1PersonaId !== null && !nonEmpty(p1PersonaId)) {
+    throw new Error("p1PersonaId must not be empty");
   }
-  if (
-    input.winnerSeat === "p2" &&
-    input.p2AccountId !== null &&
-    input.winnerAccountId !== input.p2AccountId
-  ) {
-    throw new Error("winnerAccountId must match the p2 account");
+  if (p2PersonaId !== null && !nonEmpty(p2PersonaId)) {
+    throw new Error("p2PersonaId must not be empty");
+  }
+  if (input.p1AccountId !== null && p1PersonaId !== null) {
+    throw new Error("p1AccountId and p1PersonaId cannot both be set");
+  }
+  if (input.p2AccountId !== null && p2PersonaId !== null) {
+    throw new Error("p2AccountId and p2PersonaId cannot both be set");
+  }
+  if (p1PersonaId !== null && p1PersonaId === p2PersonaId) {
+    throw new Error("p1PersonaId and p2PersonaId must be different");
+  }
+  if (input.winnerAccountId !== null && !nonEmpty(input.winnerAccountId)) {
+    throw new Error("winnerAccountId must not be empty");
+  }
+  const winnerAccount = input.winnerSeat === "p1" ? input.p1AccountId : input.p2AccountId;
+  if (input.winnerAccountId !== winnerAccount) {
+    throw new Error(`winnerAccountId must match the ${input.winnerSeat} account`);
   }
   validateDeck("p1", input.p1Deck);
   validateDeck("p2", input.p2Deck);

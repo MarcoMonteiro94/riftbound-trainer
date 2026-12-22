@@ -95,6 +95,7 @@ export const SERVER_CODE_FILES = [
   "src/lib/db/online.ts",
   "src/lib/db/pool.ts",
   "src/lib/db/ranked.ts",
+  "src/lib/db/schema-compat.ts",
   "src/lib/db/schema.ts",
   "scripts/deploy/build-online.ts",
   "Dockerfile.online",

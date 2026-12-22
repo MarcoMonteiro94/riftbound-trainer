@@ -57,6 +57,7 @@ describe("deploy:check comparison (#1229)", () => {
       "0013_feedback",
       "0014_history_details",
       "0015_account_invites",
+      "0016_personas_1316",
     ]);
   });
 
@@ -116,9 +117,10 @@ describe("deploy:check comparison (#1229)", () => {
       "0013_feedback",
       "0014_history_details",
       "0015_account_invites",
+      "0016_personas_1316",
     ])
       expect(text).toContain(tag);
-    expect(text).toContain("missing migrations (6 of 16)");
+    expect(text).toContain("missing migrations (7 of 17)");
     expect(out.join("\n")).not.toContain("deploy:check: OK");
   });
 

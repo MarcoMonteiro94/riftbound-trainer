@@ -7,6 +7,7 @@
  * (sem conta/UUID/e-mail/deckId/lista de cartas) e usa cache curto privado
  * com `Vary: Cookie`, sem misturar respostas de usuários.
  */
+import { isAdminEmail } from "@/lib/admin";
 import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { getGlobalStats } from "@/lib/db/global-stats";
@@ -25,15 +26,23 @@ export async function GET(request: Request): Promise<Response> {
   const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
 
-  const parsed = parseGlobalStatsQueryParams(new URL(request.url).searchParams);
+  const url = new URL(request.url);
+  const parsed = parseGlobalStatsQueryParams(url.searchParams);
   if (!parsed.ok) {
     return json({ error: "invalid_request", message: parsed.error }, 400);
   }
+  const rawPeopleOnly = url.searchParams.get("peopleOnly");
+  const peopleOnly =
+    isAdminEmail(auth.user.email) && (rawPeopleOnly === "1" || rawPeopleOnly === "true");
 
   try {
-    const payload = await readWithDeadline(() => getGlobalStats(getDb(), parsed.value), {
-      label: "Global stats",
-    });
+    const payload = await readWithDeadline(
+      () =>
+        peopleOnly
+          ? getGlobalStats(getDb(), parsed.value, { peopleOnly: true })
+          : getGlobalStats(getDb(), parsed.value),
+      { label: "Global stats" },
+    );
     return json(payload, 200, {
       "Cache-Control": GLOBAL_STATS_CACHE_CONTROL,
       Vary: "Cookie",

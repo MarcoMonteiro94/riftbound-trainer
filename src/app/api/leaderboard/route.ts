@@ -5,6 +5,7 @@
  * aceita accountId/userId da query. A resposta é a projeção pública do
  * ranking (sem UUID/e-mail) mais a posição do próprio usuário via sessão.
  */
+import { isAdminEmail } from "@/lib/admin";
 import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { getRankedLeaderboard } from "@/lib/db/leaderboard";
@@ -28,10 +29,14 @@ export async function GET(request: Request): Promise<Response> {
   if (auth.response !== null) return auth.response;
   const user = auth.user;
 
-  const parsed = parseLeaderboardQueryParams(new URL(request.url).searchParams);
+  const url = new URL(request.url);
+  const parsed = parseLeaderboardQueryParams(url.searchParams);
   if (!parsed.ok) {
     return json({ error: "invalid_request", message: parsed.error }, 400);
   }
+  const rawPeopleOnly = url.searchParams.get("peopleOnly");
+  const peopleOnly =
+    isAdminEmail(user.email) && (rawPeopleOnly === "1" || rawPeopleOnly === "true");
 
   try {
     const payload = await readWithDeadline(
@@ -41,6 +46,7 @@ export async function GET(request: Request): Promise<Response> {
           currentSeason: currentSeason(),
           limit: parsed.value.limit,
           viewerAccountId: user.id,
+          ...(peopleOnly ? { peopleOnly: true } : {}),
         }),
       { label: "Leaderboard" },
     );

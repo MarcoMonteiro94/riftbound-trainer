@@ -224,6 +224,8 @@ function expectedRow(overrides: Partial<MatchHistoryRecord> = {}): MatchHistoryR
     winnerSeat: "p2",
     p1AccountId: ACCOUNTS.a,
     p2AccountId: ACCOUNTS.b,
+    p1PersonaId: null,
+    p2PersonaId: null,
     winnerAccountId: ACCOUNTS.b,
     p1Deck: {
       source: "starter",

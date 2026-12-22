@@ -599,3 +599,14 @@ RLS ligada sem policies e grants só de `service_role`, como `match_history`).
   E2E `tests/e2e/online/history-details-1282.spec.ts` (dois navegadores, setup
   completo com mulligan, um turno real, concede no turno 2 e conferência da
   linha gravada + privacidade da API).
+
+## Personas e filtro `peopleOnly` (#1316)
+
+Partidas com persona (marca interna `p1_persona_id`/`p2_persona_id` em
+`match_history`) contam nas Estatísticas globais/meta e na Classificação desde
+o primeiro dia; a API pública não expõe a marca. O parâmetro `peopleOnly=1` é
+aceito só para contas da allowlist `ADMIN_EMAILS` em `/api/stats/global`,
+`/api/stats/meta`, `/api/stats/meta/legend` e `/api/leaderboard`: para admin,
+conta apenas partidas pessoa × pessoa; para os demais usuários é ignorado.
+Leituras novas caem no caminho legado quando a migration 0016 ainda não foi
+aplicada.

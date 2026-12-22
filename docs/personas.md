@@ -44,7 +44,9 @@ personas fortes ou só fracas (ver a tabela no fim).
   mostram o assento desconectado, os votos são limpos e um novo pedido cai no
   caminho de oponente ausente (`Your opponent is not connected...`). A recusa
   é determinística por `persona + matchId` e pode ser sobrescrita para testes
-  locais.
+  locais. Uma persona, uma partida por vez, também no Rematch: se ela já está
+  jogando em outra sala (sorteada depois do resultado), o pedido é recusado e
+  ela sai da sala anterior (`personaLeavesRoom`).
 - Se o servidor reiniciar ou a sala for reidratada, a persona continua: o
   assento guarda a marca interna no JSON de `online_rooms.seats` (sem
   migration; nunca sai em `RoomView`/`SeatView`/presence/`MatchSnapshot`), o
@@ -100,6 +102,32 @@ não houver persona livre — o ticket continua na fila e tenta de novo a cada
 | lunar_lynx   | Diana – Scorn of the Moon     |         61 |       22–08 |               0.18 |
 | EclipseMain  | Diana – Scorn of the Moon     |         47 |       23–13 |               0.31 |
 
+## Identidade, histórico e estatísticas (#1316)
+
+- `supabase/migrations/0016_personas_1316.sql` cria `personas` (id fixo do
+  catálogo, nick, `ranked_id` UUID fixo e RLS sem policies; nenhuma conta falsa
+  no Auth) e adiciona a marca interna `p1_persona_id`/`p2_persona_id` em
+  `match_history` (`winner_account_id` pode ser `null` quando a persona vence).
+  A reversão está comentada no fim da migration; em produção a migration
+  aguarda o OK do Marco.
+- O código publicado antes da migration cai no comportamento atual sem erro:
+  leituras que citam `personas`/as colunas novas tentam o caminho novo e, se o
+  Postgres responder que tabela/coluna não existe, repetem a consulta legada
+  (`src/lib/db/schema-compat.ts`).
+- Partidas pessoa × pessoa, pessoa × persona e persona × persona entram em
+  `match_history`; a API pública nunca devolve a marca. "Seu perfil" mostra o
+  nick da persona e as Legends como qualquer oponente. `getGlobalStats`,
+  `getMetaOverview`/`getMetaLegendDetail` e a Classificação contam as partidas
+  com persona desde o primeiro dia; o filtro `peopleOnly` (só admin, em
+  `/api/stats/*` e `/api/leaderboard`) separa "só pessoas". A tela Estatísticas
+  explica que contam as filas Casual e Ranked e ficam de fora Play vs Bot,
+  prática e hot-seat.
+- `resetMatches` (`src/lib/db/reset-matches.ts`, CLI `scripts/ops/reset-matches.ts`
+  via `pnpm reset:matches -- --personas|--all`) apaga só partidas de personas
+  ou todas as partidas (e as partidas Ranked correspondentes), sem tocar
+  contas/decks/perfis. Fora de loopback exige `--allow-production`; em produção
+  só roda com o OK do Marco.
+
 ## Configuração (desligado por padrão)
 
 | Variável                                 |           Default | Efeito                                                                   |
@@ -114,6 +142,5 @@ As variáveis estão documentadas em `.env.example`.
 
 ## Fora desta parte
 
-Identidade/histórico/estatísticas no banco (#1316), persona × persona na
-Casual/Ranked (#1317), aprendizado/troca de deck (#1318) e painel de evolução
-(#1319).
+Persona × persona na Casual/Ranked (#1317), aprendizado/troca de deck (#1318)
+e painel de evolução (#1319).

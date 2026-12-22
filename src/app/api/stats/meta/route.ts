@@ -6,6 +6,7 @@
  * `Vary: Cookie` e deadline de leitura de `/api/stats/global`. Só agregados do
  * contrato do meta: sem conta, UUID, e-mail, nome de jogador ou nome de deck.
  */
+import { isAdminEmail } from "@/lib/admin";
 import { requireApiBetaUser } from "@/lib/auth/guard";
 import { getDb } from "@/lib/db";
 import { getMetaOverview } from "@/lib/db/meta-stats";
@@ -24,15 +25,23 @@ export async function GET(request: Request): Promise<Response> {
   const auth = await requireApiBetaUser();
   if (auth.response !== null) return auth.response;
 
-  const parsed = parseGlobalStatsQueryParams(new URL(request.url).searchParams);
+  const url = new URL(request.url);
+  const parsed = parseGlobalStatsQueryParams(url.searchParams);
   if (!parsed.ok) {
     return json({ error: "invalid_request", message: parsed.error }, 400);
   }
+  const rawPeopleOnly = url.searchParams.get("peopleOnly");
+  const peopleOnly =
+    isAdminEmail(auth.user.email) && (rawPeopleOnly === "1" || rawPeopleOnly === "true");
 
   try {
-    const payload = await readWithDeadline(() => getMetaOverview(getDb(), parsed.value), {
-      label: "Meta stats",
-    });
+    const payload = await readWithDeadline(
+      () =>
+        peopleOnly
+          ? getMetaOverview(getDb(), parsed.value, Date.now(), { peopleOnly: true })
+          : getMetaOverview(getDb(), parsed.value),
+      { label: "Meta stats" },
+    );
     return json(payload, 200, {
       "Cache-Control": GLOBAL_STATS_CACHE_CONTROL,
       Vary: "Cookie",
