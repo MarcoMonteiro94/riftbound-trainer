@@ -203,6 +203,11 @@ export async function reachTrashWithFiveCards(page: Page): Promise<void> {
 
 /** Garen - Rugged no Base e pronto para atacar Bandle Scouts' Academy (seed 5). */
 async function reachGarenAttackReady(page: Page): Promise<void> {
+  // #1285: this overlay matrix asks about the target toast/arrow and the combat damage sheet, so
+  // it holds the Chain open like a player who wants to read it instead of auto resolving it.
+  await page.addInitScript(() =>
+    window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
+  );
   await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 5, skipAnimation: true });
   const base = page.getByRole("region", { name: "Your Base" });
   const garenInBase = base.getByRole("img", { name: /^Garen - Rugged/ });
