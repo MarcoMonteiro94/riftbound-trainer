@@ -72,6 +72,11 @@ export type PlayCardFromLocation =
       readonly force?: true;
     }
   | {
+      /** The Location a previous step bound for each card (`bindLocations`), played there. */
+      readonly boundCardLocation: string;
+      readonly force?: true;
+    }
+  | {
       readonly kind: "battlefield";
       readonly controller?: "friendly" | "enemy";
       readonly battlefield?: CardInstanceId;
@@ -231,6 +236,15 @@ function locationOptionList(
   const option = step.location ?? "base";
   if (typeof option === "object" && "boundLocation" in option) {
     const location = env.frame.locations?.[option.boundLocation];
+    if (location === undefined) return [];
+    if (location.kind === "base") {
+      return [{ token: "base", location }];
+    }
+    if (!state.battlefields.some((bf) => bf.card === location.id)) return [];
+    return [{ token: String(location.id), location }];
+  }
+  if (typeof option === "object" && "boundCardLocation" in option) {
+    const location = env.frame.cardLocations?.[option.boundCardLocation]?.[cardId];
     if (location === undefined) return [];
     if (location.kind === "base") {
       return [{ token: "base", location }];
