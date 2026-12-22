@@ -414,7 +414,7 @@ export const META_TOP_CASES: readonly MetaCardCase[] = [
     template: "meta-azir",
     helper: "Steel Paws",
     custom: "not-so-fast",
-    effect: "Bot's ability was countered",
+    effect: "Bot's Stupefy was countered",
   },
   {
     name: "Bandle Scouts' Academy",

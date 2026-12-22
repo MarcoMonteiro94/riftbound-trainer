@@ -80,12 +80,12 @@ test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designat
   await endTurn(page);
   await endTurn(page);
 
-  // Turn 6: the bot holds Altar to Unity with First Mate. Moving Azir there opens a Combat
+  // Turn 6: the bot holds Altar to Unity with its units. Moving Azir there opens a Combat
   // Showdown with Azir as the designated Attacker.
   await expect
     .poll(async () =>
       (await regionCards(page, "Battlefield Altar to Unity")).some((label) =>
-        label.startsWith("First Mate"),
+        label.includes(", unit, "),
       ),
     )
     .toBe(true);

@@ -14,5 +14,5 @@ export interface CustomFlow {
 export const CUSTOM_FLOWS: Readonly<Record<string, CustomFlow>> = {
   Defy: { seed: 6, extra: { Discipline: 3 }, caster: "Discipline", waitTurns: 3 },
   Hush: { seed: 37, extra: { Vengeance: 3 }, caster: "Vengeance", waitTurns: 5 },
-  "Not So Fast": { seed: 4, opponent: "meta-kennen", level: "dificil", intercept: true },
+  "Not So Fast": { seed: 4, opponent: "meta-diana", level: "dificil", intercept: true },
 };

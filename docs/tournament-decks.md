@@ -58,24 +58,26 @@ duas seeds), mais 8 de torneio × torneio por seed. `main` é `origin/main` ante
 do PR; `branch` é a heurística/MCTS da #1254. Todos os níveis: 0 partidas
 travadas, 0 intents ilegais, 0 erros e 0 decisões acima do teto de 5 s.
 
-| Nível             | main vs starters | branch vs starters | branch p95 / máx | Budget de busca |
-| ----------------- | ---------------: | -----------------: | ---------------: | --------------: |
-| Easy (`facil`)    |    18/64 (28,1%) |      25/64 (39,1%) |    3,2 / 67,5 ms |               — |
-| Normal            |    22/64 (34,4%) |      22/64 (34,4%) |    2,7 / 26,3 ms |               — |
-| Hard (`dificil`)  |    26/64 (40,6%) |      23/64 (35,9%) | 199,8 / 1.089 ms |          800 ms |
-| Master (`mestre`) |    21/64 (32,8%) |      27/64 (42,2%) | 758,6 / 2.962 ms |        1.500 ms |
+| Nível             | main vs starters | branch vs starters |   branch p95 / máx | Budget de busca |
+| ----------------- | ---------------: | -----------------: | -----------------: | --------------: |
+| Easy (`facil`)    |    18/64 (28,1%) |      25/64 (39,1%) |     7,8 / 100,7 ms |               — |
+| Normal            |    22/64 (34,4%) |      23/64 (35,9%) |      7,7 / 53,2 ms |               — |
+| Hard (`dificil`)  |    26/64 (40,6%) |      23/64 (35,9%) |   399,1 / 1.861 ms |          800 ms |
+| Master (`mestre`) |    21/64 (32,8%) |      20/64 (31,3%) | 1.018,1 / 3.601 ms |        1.500 ms |
 
-Hard caiu 3 partidas em 64 (dentro do ruído) e Master subiu 6; uma rodada de
-correção voltando `LEVEL_NOISE.dificil` de 1,5 para 4 piorou (19/64 nas mesmas
-seeds), então o valor 1,5 ficou. Starter × starter (8 partidas por nível e seed,
-16 por versão; Annie × Garen): todas terminaram, 0 travadas/ilegais/erros, e o
-p95 caiu em Hard (164 vs 202 ms) e Master (604 vs 828 ms).
-
-Decks que seguem fracos na branch (vitórias vs starters nas duas seeds): Irelia
-4/32, Azir 5/32, Rek'sai 9/32, Nasus 13/32 e Diana 14/32. Irelia e Nasus são
-quase só mágicas de truque/controle, Azir é gear e tokens que pedem sequência
-de vários turnos, e Diana/Rek'sai dependem de truques de combate e reentrada de
-unidades; a heurística ainda não planeja essas linhas.
+Easy sobe 7 partidas em 64 e Normal fica estável; Hard e Master seguem abaixo da
+metade e sem ganho sobre a main nas seeds novas (Hard −3, Master −1, dentro do
+ruído). O p95 segue dentro do orçamento de cada nível (o lote rodou com até 3
+processos simultâneos, o que infla o p95/máx). Uma rodada de correção voltando
+`LEVEL_NOISE.dificil` de 1,5 para 4 piorou o Hard (19/64 nas mesmas seeds), então
+o valor 1,5 ficou. Starter × starter (8 partidas por nível e seed, 16 por
+versão; Annie × Garen): 32/32 terminaram por versão, 0 travadas/ilegais/erros;
+p95 Hard 235/237 vs 200/202 ms e Master 723/846 vs 737/828 ms (branch vs main),
+sem piora. Decks que seguem fracos na branch (vitórias vs starters nas duas
+seeds): Irelia 3/32, Azir 7/32, Rek'sai 7/32, Nasus 12/32, Diana 13/32 e Sett
+13/32. Irelia e Nasus são quase só mágicas de truque/controle, Azir é gear e
+tokens que pedem sequência de vários turnos, e Diana/Rek'sai dependem de truques
+de combate e reentrada de unidades; a heurística ainda não planeja essas linhas.
 
 ## Como atualizar as listas
 

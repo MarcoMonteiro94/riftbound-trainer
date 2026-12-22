@@ -16,8 +16,8 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 6;
-const CAMP = "Trifarian War Camp";
+const SEED = 54;
+const CAMP = "Windswept Hillock";
 
 const logText = async (page: Page): Promise<string> =>
   (
@@ -56,11 +56,12 @@ async function answerDecision(page: Page): Promise<boolean> {
 
 // #1137: Combat Cleanup step 3d (468.1.a.2) recalls the Attackers when Defenders are still
 // present. The recall is not a Move (459, 460), and Attached cards go with their Top-Most
-// Card (718.5.c). Fixed deck + seed 6: turn 1 plays Scuttle Crab (0 Might); on turn 5 Cull
-// (+1 Might) is equipped to it and Back Off stuns the bot's Garen - Commander (6 Might) at
-// Trifarian War Camp. Moving Scuttle Crab in opens a Combat Showdown where both units survive
-// (2 damage to Garen, 0 from the Stunned defender), so step 3d recalls the equipped attacker:
-// Cull must return to Your Base attached to Scuttle Crab, leaving no orphan gear at the camp.
+// Card (718.5.c). Fixed decks + seed 54 (Annie bot): turn 1 plays Scuttle Crab (0 Might); on
+// turn 5 Cull (+1 Might) is equipped to it and Back Off stuns the bot's Mystic Poro (2 Might)
+// at Windswept Hillock (its only defender there). Moving Scuttle Crab in opens a Combat Showdown
+// where both units survive (1 damage to Mystic Poro, 0 from the Stunned defender), so step 3d
+// recalls the equipped attacker: Cull must return to Your Base attached to Scuttle Crab,
+// leaving no orphan gear at the battlefield.
 test("an equipped attacker recalled by Combat Cleanup takes its Attachment to the Base (718.5.c)", async ({
   page,
   proof,
@@ -77,7 +78,12 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
   });
 
-  await startMatch(page, { deck: RECALL_ATTACHMENT_DECK, seed: SEED, skipAnimation: true });
+  await startMatch(page, {
+    deck: RECALL_ATTACHMENT_DECK,
+    opponent: "annie",
+    seed: SEED,
+    skipAnimation: true,
+  });
 
   // Turn 1: Scuttle Crab into the Base (printed 0 Might, Deathknell).
   await playFromHand(page, "Scuttle Crab");
@@ -88,12 +94,12 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   await endTurn(page);
   await expect.poll(() => turnNumber(page)).toBe(5);
 
-  // Turn 5: the hand has Cull and Back Off; the bot holds Trifarian War Camp with Garen - Commander.
+  // Turn 5: the hand has Cull and Back Off; the bot holds Windswept Hillock with Mystic Poro.
   await expect(handCard(page, "Cull")).toBeVisible();
   await expect(handCard(page, "Back Off")).toBeVisible();
   await expect
-    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Garen - Commander"))
-    .toContain("6 Might");
+    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Mystic Poro"))
+    .toContain("2 Might");
   proof.note(
     `Turn 5 before plays — ${CAMP}: ${(await regionCards(page, `Battlefield ${CAMP}`)).join(" | ")}`,
   );
@@ -121,16 +127,17 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   proof.note(`After Equip — Your Base: ${equippedInBase}`);
   await proof.shot("1-cull-equipped-in-base");
 
-  // Back Off from hand stuns Garen - Commander at Trifarian War Camp.
+  // Back Off from hand stuns Mystic Poro at Windswept Hillock.
   await handCard(page, "Back Off").click();
   await payAndPlay(page, "Back Off");
-  await chooseTarget(page, "Garen - Commander");
+  await chooseTarget(page, "Mystic Poro");
   await passChain(page);
+  while (await answerDecision(page)) await passChain(page);
   await expect
-    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Garen - Commander"))
+    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Mystic Poro"))
     .toContain("stunned");
 
-  // Move Scuttle Crab to Trifarian War Camp: the Combat Showdown opens with you attacking.
+  // Move Scuttle Crab to Windswept Hillock: the Combat Showdown opens with you attacking.
   await page
     .getByRole("button", { name: /^Move Scuttle Crab/ })
     .first()
@@ -146,10 +153,10 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   // Pass Focus through the Combat Showdown and the Combat Damage Step until the Combat ends.
   for (let step = 0; step < 60; step++) {
     const action = chainAction(page);
-    const text = (await action.textContent().catch(() => "")) ?? "";
+    const text = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
     if (text === "End Turn") break;
     if (await answerDecision(page)) continue;
-    const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
+    const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true }).first();
     if (
       (await passFocus.isVisible().catch(() => false)) &&
       (await passFocus.isEnabled().catch(() => false))
@@ -158,11 +165,11 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
       await page.waitForTimeout(200);
       continue;
     }
-    const autoAssign = page.getByRole("button", { name: "Auto-assign", exact: true });
+    const autoAssign = page.getByRole("button", { name: "Auto-assign", exact: true }).first();
     if (await autoAssign.isVisible().catch(() => false)) {
       await autoAssign.click();
-      const confirm = page.getByRole("button", { name: "Confirm damage", exact: true });
-      if (await confirm.isVisible().catch(() => false)) await confirm.click();
+      const confirm = page.getByRole("button", { name: "Confirm damage", exact: true }).first();
+      if (await confirm.isEnabled().catch(() => false)) await confirm.click();
       await page.waitForTimeout(150);
       continue;
     }
@@ -181,12 +188,12 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   const afterLog = await logText(page);
   proof.note(`After Combat — log: ${afterLog.slice(-420)}`);
   expect(afterLog).toContain("Scuttle Crab returned to your Base");
-  expect(afterLog).toContain("You assigned damage: 2 to Garen - Commander");
+  expect(afterLog).toContain("You assigned damage: 1 to Mystic Poro");
   expect(afterLog).toContain("Bot assigned damage: 0 to Scuttle Crab");
   expect(afterLog).toContain(`The Combat at ${CAMP} ended with no winner`);
 
   // 718.5.c/459.1: the recalled attacker's Cull comes back to Your Base attached to it,
-  // and Trifarian War Camp no longer lists Cull in gear.
+  // and Windswept Hillock no longer lists Cull in gear.
   await expect
     .poll(() => cardLabel(page, "Your Base", "Scuttle Crab"))
     .toContain("with Cull attached");
@@ -217,10 +224,10 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
     },
   );
   await proof.check(
-    "Trifarian War Camp has no orphan Cull",
+    "Windswept Hillock has no orphan Cull",
     page.getByRole("region", { name: `Battlefield ${CAMP}` }),
     {
-      expected: "Trifarian War Camp without Cull in gear",
+      expected: "Windswept Hillock without Cull in gear",
       observed: campAfter.join(" | "),
     },
   );
