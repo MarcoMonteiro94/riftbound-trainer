@@ -10,6 +10,11 @@
  *   pnpm ai:tournament
  *   pnpm ai:tournament -- --levels=facil,normal --games=2
  *   pnpm ai:tournament -- --levels=mestre --json
+ *   pnpm ai:tournament -- --levels=normal --games=13 --outcomes --matchups=starters
+ *
+ * `--outcomes` includes each match (seed, decks, seats, winner) in the JSON so
+ * two versions can be compared on the same seeds; `--matchups=starters` skips
+ * the tournament-vs-tournament matches.
  */
 
 import { parseArgs } from "node:util";
@@ -60,6 +65,8 @@ const { values } = parseArgs({
     games: { type: "string", default: "2" },
     seed: { type: "string", default: "1" },
     json: { type: "boolean", default: false },
+    outcomes: { type: "boolean", default: false },
+    matchups: { type: "string", default: "all" },
   },
 });
 const levels = values.levels.split(",").map((value) => value.trim()) as BotLevel[];
@@ -72,6 +79,10 @@ if (!Number.isInteger(gamesPerStarter) || gamesPerStarter < 1) {
   throw new Error("--games must be a positive integer.");
 }
 if (!Number.isInteger(baseSeed)) throw new Error("--seed must be an integer.");
+if (values.matchups !== "all" && values.matchups !== "starters") {
+  throw new Error("--matchups must be all or starters.");
+}
+const includeTournamentMatches = values.matchups === "all";
 
 function pairKey(intent: IntentInput): string {
   return JSON.stringify(intent);
@@ -226,6 +237,21 @@ interface DeckResult {
   errors: string[];
 }
 
+interface MatchOutcome {
+  readonly seed: number;
+  readonly kind: "starter" | "tournament";
+  readonly deckId: string;
+  readonly opponentId: string;
+  readonly deckSeat: Seat;
+  readonly winner: Seat | null;
+  readonly winnerIsDeck: boolean;
+  readonly finished: boolean;
+  readonly steps: number;
+  readonly turns: number;
+  readonly illegal: boolean;
+  readonly error: string | null;
+}
+
 interface LevelResult {
   level: BotLevel;
   decks: DeckResult[];
@@ -237,6 +263,7 @@ interface LevelResult {
   times: number[];
   played: Map<string, number>;
   matches: number;
+  outcomes: MatchOutcome[];
 }
 
 function starterConfigFor(id: "annie" | "garen") {
@@ -286,6 +313,17 @@ function runLevel(level: BotLevel, seedOffset: number): LevelResult {
   let errors = 0;
   let matches = 0;
   let matchSeed = baseSeed + seedOffset;
+  const outcomes: MatchOutcome[] = [];
+  const record = (
+    outcome: Omit<MatchOutcome, "winnerIsDeck"> & {
+      readonly deckSeat: Seat | null;
+    },
+  ) => {
+    outcomes.push({
+      ...outcome,
+      winnerIsDeck: outcome.deckSeat !== null && outcome.winner === outcome.deckSeat,
+    });
+  };
 
   const absorb = (result: PlayStats) => {
     times.push(...result.times);
@@ -324,13 +362,26 @@ function runLevel(level: BotLevel, seedOffset: number): LevelResult {
         if (!stats.finished) result.stalled += 1;
         if (stats.illegal !== null) result.illegal += 1;
         if (stats.error !== null) result.errors.push(stats.error);
+        record({
+          seed,
+          kind: "starter",
+          deckId: deck.id,
+          opponentId: starterId,
+          deckSeat,
+          winner: stats.winner,
+          finished: stats.finished,
+          steps: stats.steps,
+          turns: stats.turns,
+          illegal: stats.illegal !== null,
+          error: stats.error,
+        });
       }
     }
   }
 
   // Tournament decks against each other (cycle pairs: every deck plays twice at this size).
   const count = TOURNAMENT_DECKS.length;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; includeTournamentMatches && i < count; i++) {
     const first = TOURNAMENT_DECKS[i]!;
     const second = TOURNAMENT_DECKS[(i + 1) % count]!;
     const seed = matchSeed++;
@@ -350,6 +401,19 @@ function runLevel(level: BotLevel, seedOffset: number): LevelResult {
     absorb(stats);
     if (stats.winner === "p1") results[i]!.wins += 1;
     else if (stats.winner === "p2") results[(i + 1) % count]!.wins += 1;
+    record({
+      seed,
+      kind: "tournament",
+      deckId: first.id,
+      opponentId: second.id,
+      deckSeat: "p1",
+      winner: stats.winner,
+      finished: stats.finished,
+      steps: stats.steps,
+      turns: stats.turns,
+      illegal: stats.illegal !== null,
+      error: stats.error,
+    });
   }
 
   return {
@@ -363,6 +427,7 @@ function runLevel(level: BotLevel, seedOffset: number): LevelResult {
     times,
     played,
     matches,
+    outcomes,
   };
 }
 
@@ -418,6 +483,7 @@ const report = {
     maxMs: quantile(result.times, 1),
     timeBudgetMs: (LEVEL_TIME_BUDGETS as Partial<Record<BotLevel, number>>)[result.level] ?? null,
     overHardLimit: result.times.filter((ms) => ms >= HARD_DECISION_LIMIT_MS).length,
+    ...(values.outcomes ? { outcomes: result.outcomes } : {}),
     decks: result.decks.map((deck) => ({
       id: deck.deck.id,
       legend: deck.deck.legend,
