@@ -32,6 +32,7 @@ import {
   CROWDED_FIELD_INTENTS,
 } from "./fixtures/crowded-field";
 import { BASE_UNITS_CONFIG, BASE_UNITS_DEFS } from "./fixtures/base-units";
+import { BASE_FAN_CONFIG, BASE_FAN_DEFS } from "./fixtures/base-fan";
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
@@ -598,6 +599,9 @@ export const SCENARIO_IDS = [
   "annie-ready-runes-late",
   "base-crowd-755",
   "base-units-761",
+  "base-fan-1244",
+  "base-fan-1244-middle",
+  "base-fan-1244-last",
   "crowded-field-1078",
   "irelia-discount",
   "large-hand",
@@ -1280,6 +1284,45 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "activateRune", seat: "p1", runeId: "c133", ability: "exhaust" },
       { type: "activateRune", seat: "p1", runeId: "c134", ability: "exhaust" },
       { type: "playCard", seat: "p1", cardId: "c71", payWith: [] },
+    ],
+  },
+  "base-fan-1244": {
+    description:
+      "Turn 1 (#1244): p1's Base holds 3 cards, 1 ready Traveling Merchant followed by 2 exhausted units.",
+    config: BASE_FAN_CONFIG,
+    defs: BASE_FAN_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c56", location: BASE_P1, payWith: [] },
+      { type: "playCard", seat: "p1", cardId: "c57", location: BASE_P1, payWith: [] },
+      { type: "playCard", seat: "p1", cardId: "c66", location: BASE_P1, payWith: [] },
+    ],
+  },
+  "base-fan-1244-middle": {
+    description:
+      "Turn 1 (#1244): p1's Base holds 3 cards, the ready Traveling Merchant between two exhausted units.",
+    config: BASE_FAN_CONFIG,
+    defs: BASE_FAN_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c57", location: BASE_P1, payWith: [] },
+      { type: "playCard", seat: "p1", cardId: "c56", location: BASE_P1, payWith: [] },
+      { type: "playCard", seat: "p1", cardId: "c66", location: BASE_P1, payWith: [] },
+    ],
+  },
+  "base-fan-1244-last": {
+    description:
+      "Turn 1 (#1244): p1's Base holds 3 cards, two exhausted units followed by the ready Traveling Merchant.",
+    config: BASE_FAN_CONFIG,
+    defs: BASE_FAN_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c57", location: BASE_P1, payWith: [] },
+      { type: "playCard", seat: "p1", cardId: "c66", location: BASE_P1, payWith: [] },
+      { type: "playCard", seat: "p1", cardId: "c56", location: BASE_P1, payWith: [] },
     ],
   },
   "crowded-field-1078": {

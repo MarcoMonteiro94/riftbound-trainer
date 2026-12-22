@@ -73,3 +73,13 @@ export const BASE_WIDE_MIN_SLOTS = 4;
 export function baseIsWide(slots: number): boolean {
   return slots >= BASE_WIDE_MIN_SLOTS;
 }
+
+/**
+ * #1250: a Base with fewer than 4 cards still takes the wide row when its fan would
+ * have to overlap much more than it fits (e.g. 3 cards + 3 piles narrow the Base
+ * column to ~137px for ~313px of cards). A small overlap is the fan's own design;
+ * past 10% the cards and their Move/View buttons stop being reliably reachable.
+ */
+export function baseFanNeedsWide(required: number, available: number): boolean {
+  return available > 0 && required > available * 1.1;
+}
