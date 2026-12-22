@@ -331,10 +331,23 @@ describe("feedback repository (#1210)", () => {
     expect(page.total).toBeGreaterThanOrEqual(2);
     expect(page.totalPages).toBeGreaterThanOrEqual(2);
 
+    const lastPage = await listFeedback(db, { page: 99, pageSize: 1 });
+    expect(lastPage.page).toBe(lastPage.totalPages);
+    expect(lastPage.items).toHaveLength(1);
+    expect(lastPage.items[0]?.id).toBe(older.id);
+
     const openPage = await listFeedback(db, { status: "open", pageSize: 100 });
     expect(openPage.items.every((item) => item.status === "open")).toBe(true);
     const resolvedPage = await listFeedback(db, { status: "resolved", pageSize: 100 });
     expect(resolvedPage.total).toBe(0);
+    const emptyOutOfRange = await listFeedback(db, {
+      status: "resolved",
+      page: 99,
+      pageSize: 100,
+    });
+    expect(emptyOutOfRange.page).toBe(1);
+    expect(emptyOutOfRange.totalPages).toBe(0);
+    expect(emptyOutOfRange.items).toEqual([]);
 
     const counts = await getFeedbackStatusCounts(db, { userId: userA });
     expect(counts).toEqual([{ status: "open", total: 1 }]);

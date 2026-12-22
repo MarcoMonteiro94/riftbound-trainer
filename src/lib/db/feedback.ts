@@ -6,7 +6,12 @@
  */
 import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { BugReportContext, FeedbackStatus, FeedbackType } from "@/lib/feedback";
+import {
+  clampFeedbackPage,
+  type BugReportContext,
+  type FeedbackStatus,
+  type FeedbackType,
+} from "@/lib/feedback";
 import { feedback, profiles } from "./schema";
 
 export type FeedbackDb = NodePgDatabase<Record<string, unknown>>;
@@ -176,20 +181,20 @@ export async function listFeedback(
     .from(feedback)
     .leftJoin(profiles, eq(feedback.userId, profiles.id));
   const countQuery = db.select({ total: count() }).from(feedback);
-  const [rows, countRows] = await Promise.all([
-    (where === undefined ? rowsQuery : rowsQuery.where(where))
-      .orderBy(desc(feedback.createdAt), desc(feedback.id))
-      .limit(pageSize)
-      .offset((page - 1) * pageSize),
-    where === undefined ? countQuery : countQuery.where(where),
-  ]);
+  const countRows = await (where === undefined ? countQuery : countQuery.where(where));
   const total = Number(countRows[0]?.total ?? 0);
+  const totalPages = Math.ceil(total / pageSize);
+  const currentPage = clampFeedbackPage(page, totalPages);
+  const rows = await (where === undefined ? rowsQuery : rowsQuery.where(where))
+    .orderBy(desc(feedback.createdAt), desc(feedback.id))
+    .limit(pageSize)
+    .offset((currentPage - 1) * pageSize);
   return {
     items: rows.map(toListItem),
     total,
-    page,
+    page: currentPage,
     pageSize,
-    totalPages: Math.ceil(total / pageSize),
+    totalPages,
   };
 }
 

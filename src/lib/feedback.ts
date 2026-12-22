@@ -401,6 +401,17 @@ export function feedbackListHref(status: FeedbackStatusFilter, page = 1): string
   return search === "" ? "/feedback" : `/feedback?${search}`;
 }
 
+/** Clamps an out-of-range page to the last valid one (page 1 when there are no items). */
+export function clampFeedbackPage(page: number, totalPages: number): number {
+  const last = Math.max(1, Math.trunc(totalPages));
+  return Math.min(Math.max(1, Math.trunc(page)), last);
+}
+
+/** Where the list lands after sending feedback so the new (open) item is visible. */
+export function feedbackLandingHref(status: FeedbackStatusFilter): string {
+  return feedbackListHref(status === "open" ? "open" : "all", 1);
+}
+
 export function feedbackStatusCounts(
   rows: readonly { readonly status: string; readonly total: number }[],
 ): FeedbackStatusCounts {
