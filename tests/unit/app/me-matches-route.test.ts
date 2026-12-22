@@ -81,6 +81,7 @@ describe("GET /api/me/matches (#1100)", () => {
       accountId: VIEWER_ID,
       mode: "all",
       range: { period: "all", season: null, startMs: null, endMs: null },
+      season: null,
       legend: null,
       cursor: null,
       limit: 20,
@@ -103,17 +104,26 @@ describe("GET /api/me/matches (#1100)", () => {
     expect(listUserMatches).toHaveBeenCalledWith(DB, {
       accountId: VIEWER_ID,
       mode: "ranked",
-      range: {
-        period: "season",
-        season: "2027-01",
-        startMs: Date.UTC(2027, 0, 1, 0, 0, 0),
-        endMs: Date.UTC(2027, 1, 1, 0, 0, 0) - 1,
-      },
+      range: { period: "all", season: null, startMs: null, endMs: null },
+      season: "2027-01",
       legend: null,
       cursor: { finishedAt: NOW, matchId: MATCH_ID },
       limit: 5,
     });
     expect((await response.json()).nextCursor).toBe("next");
+
+    listUserMatches.mockClear();
+    const direct = await GET(request("/api/me/matches?season=2026-11"));
+    expect(direct.status).toBe(200);
+    expect(listUserMatches).toHaveBeenCalledWith(DB, {
+      accountId: VIEWER_ID,
+      mode: "all",
+      range: { period: "all", season: null, startMs: null, endMs: null },
+      season: "2026-11",
+      legend: null,
+      cursor: null,
+      limit: 20,
+    });
   });
 
   it("resolves the 30d window from the request clock", async () => {
@@ -130,6 +140,7 @@ describe("GET /api/me/matches (#1100)", () => {
         startMs: NOW - 30 * 86_400_000,
         endMs: NOW,
       },
+      season: null,
       legend: null,
       cursor: null,
       limit: 20,
@@ -145,6 +156,7 @@ describe("GET /api/me/matches (#1100)", () => {
       accountId: VIEWER_ID,
       mode: "all",
       range: { period: "all", season: null, startMs: null, endMs: null },
+      season: null,
       legend: "Annie - Dark Child",
       cursor: null,
       limit: 20,

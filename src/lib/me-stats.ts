@@ -76,7 +76,10 @@ interface ParamsReader {
 
 export interface UserMatchQueryValue {
   readonly mode: UserMatchModeFilter;
+  /** Janela por data só para `7d`/`30d`; `all` não limita. */
   readonly range: PeriodRange;
+  /** Temporada gravada na partida (`match_history.season`), nunca derivada da data. */
+  readonly season: string | null;
   readonly legend: string | null;
   readonly cursor: MatchCursor | null;
   readonly limit: number;
@@ -92,9 +95,8 @@ export type UserMatchQueryParse =
 
 /**
  * Lê a query de `GET /api/me/matches`: `mode` (default `all`), `period`
- * (`7d|30d|season|all`, default `all`), `season` (`YYYY-MM|all`; filtra pela
- * temporada mesmo sem `period=season`; default = temporada atual só para
- * `period=season`), `legend` (a sua Legend, opcional), `limit` (default 20,
+ * (`7d|30d|season|all`, default `all`), `season` (`YYYY-MM|all`; filtra pela temporada gravada na partida mesmo sem
+ * `period=season`; default = temporada atual só para `period=season`), `legend` (a sua Legend, opcional), `limit` (default 20,
  * 1..100) e `cursor` opaco. Cursors válidos sintaticamente mas com `matchId`
  * fora do formato UUID ou `finishedAt` fora do intervalo representável (ano
  * 0001..9999) são rejeitados como "Invalid cursor." (a coluna é `uuid` e
@@ -133,7 +135,7 @@ export function parseUserMatchesQueryParams(
   }
 
   const rawSeason = params.get("season");
-  let season: string | null = null;
+  let requestedSeason: string | null = null;
   let seasonAll = false;
   if (rawSeason !== null) {
     if (rawSeason === ME_SEASON_ALL) {
@@ -147,19 +149,22 @@ export function parseUserMatchesQueryParams(
           error: parsed.error.issues[0]?.message ?? STATS_SEASON_ERROR,
         };
       }
-      season = parsed.data;
+      requestedSeason = parsed.data;
     }
   }
 
   let range: PeriodRange;
-  if (seasonAll && (period === "all" || period === "season")) {
-    range = periodRange({ period: "all", now });
-  } else if (period === "7d" || period === "30d") {
+  let season: string | null = null;
+  if (period === "7d" || period === "30d") {
     range = periodRange({ period, now });
+  } else if (seasonAll) {
+    range = periodRange({ period: "all", now });
+  } else if (requestedSeason !== null) {
+    season = requestedSeason;
+    range = periodRange({ period: "all", now });
   } else if (period === "season") {
-    range = periodRange({ period: "season", season: season ?? defaultSeason(now), now });
-  } else if (season !== null) {
-    range = periodRange({ period: "season", season, now });
+    season = defaultSeason(now);
+    range = periodRange({ period: "all", now });
   } else {
     range = periodRange({ period: "all", now });
   }
@@ -193,6 +198,7 @@ export function parseUserMatchesQueryParams(
     value: {
       mode,
       range,
+      season,
       legend,
       cursor: cursor.cursor,
       limit: limit.value,
@@ -636,9 +642,14 @@ export interface UserMatchRatings {
   readonly opponent: RatingPair;
 }
 
+export interface UserMatchBattlefields {
+  readonly you: string | null;
+  readonly opponent: string | null;
+}
+
 export interface UserMatchDetails {
   readonly firstPlayer: "you" | "opponent";
-  readonly battlefields: readonly string[];
+  readonly battlefields: UserMatchBattlefields;
   /** Nomes canônicos das cartas da sua mão inicial (identificador do catálogo). */
   readonly openingHand: readonly string[];
   readonly mulliganCount: number;
@@ -753,17 +764,16 @@ export function projectUserMatchItem(input: UserMatchProjectionInput): UserMatch
   };
 }
 
-function battlefieldsFor(seat: "p1" | "p2", p1: string | null, p2: string | null): string[] {
+function battlefieldsFor(
+  seat: "p1" | "p2",
+  p1: string | null,
+  p2: string | null,
+): UserMatchBattlefields {
   const own = seat === "p1" ? p1 : p2;
   const opponent = seat === "p1" ? p2 : p1;
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const name of [own, opponent]) {
-    if (name === null || name.trim() === "" || seen.has(name)) continue;
-    seen.add(name);
-    result.push(name);
-  }
-  return result;
+  const clean = (name: string | null): string | null =>
+    name !== null && name.trim() !== "" ? name : null;
+  return { you: clean(own), opponent: clean(opponent) };
 }
 
 /**

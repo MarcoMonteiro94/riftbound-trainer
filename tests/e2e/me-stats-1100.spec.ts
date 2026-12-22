@@ -668,7 +668,7 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       turns: 12,
       details: {
         firstPlayer: "opponent",
-        battlefields: ["Minefield", "Zaun Warrens"],
+        battlefields: { you: "Minefield", opponent: "Zaun Warrens" },
         openingHand: ["Flash", "Soulgorger"],
         mulliganCount: 1,
         points: { before: 1320, after: 1336 },

@@ -265,8 +265,10 @@ beforeAll(async () => {
         p2Legend: "Garen",
       }),
     }),
+    // Gravada na temporada PREV, mas finalizada em dezembro: o filtro de
+    // temporada usa a coluna `season`, nunca a data de finished_at.
     matchRow(N_PREV_WIN, {
-      finishedAt: Date.UTC(2026, 10, 15, 12, 0, 0),
+      finishedAt: Date.UTC(2026, 11, 5, 12, 0, 0),
       season: PREV,
       winnerSeat: "p1",
       winnerAccountId: N,
@@ -476,6 +478,43 @@ describe("user profile stats API (#1310)", () => {
     expect(leaderboard.me?.rank).toBe(viewer.ranked?.position);
   });
 
+  it("filters matches by the recorded season even when finished_at is in another month", async () => {
+    const prev = await listUserMatches(db, {
+      accountId: N,
+      mode: "all",
+      range: ALL_RANGE,
+      season: PREV,
+      legend: null,
+      cursor: null,
+      limit: 20,
+    });
+    expect(prev.items.map((item) => item.matchId)).toEqual([N_PREV_WIN]);
+    const cur = await listUserMatches(db, {
+      accountId: N,
+      mode: "all",
+      range: ALL_RANGE,
+      season: CUR,
+      legend: null,
+      cursor: null,
+      limit: 20,
+    });
+    expect(cur.items).toEqual([]);
+    const prevStats = await getUserStats(db, {
+      accountId: N,
+      mode: "all",
+      season: PREV,
+      currentSeason: CUR,
+    });
+    expect(prevStats.totals.games).toBe(1);
+    const curStats = await getUserStats(db, {
+      accountId: N,
+      mode: "all",
+      season: CUR,
+      currentSeason: CUR,
+    });
+    expect(curStats.totals.games).toBe(0);
+  });
+
   it("shows the previous season summary for a fresh current season", async () => {
     const fresh = await getUserStats(db, {
       accountId: N,
@@ -507,6 +546,7 @@ describe("user profile stats API (#1310)", () => {
       accountId: V,
       mode: "all",
       range: ALL_RANGE,
+      season: null,
       legend: null,
       cursor: null,
       limit: 20,
@@ -541,6 +581,7 @@ describe("user matches filters, score/turns and detail (#1310)", () => {
       accountId: V,
       mode: "all",
       range: ALL_RANGE,
+      season: null,
       legend: null,
       cursor: null,
       limit: 20,
@@ -563,6 +604,7 @@ describe("user matches filters, score/turns and detail (#1310)", () => {
       accountId: V,
       mode: "all",
       range: ALL_RANGE,
+      season: null,
       legend: "Annie",
       cursor: null,
       limit: 20,
@@ -576,6 +618,7 @@ describe("user matches filters, score/turns and detail (#1310)", () => {
       accountId: V,
       mode: "all",
       range: ALL_RANGE,
+      season: null,
       legend: "Jinx",
       cursor: null,
       limit: 20,
@@ -586,6 +629,7 @@ describe("user matches filters, score/turns and detail (#1310)", () => {
       accountId: V,
       mode: "all",
       range: ALL_RANGE,
+      season: null,
       legend: "Garen",
       cursor: null,
       limit: 20,
@@ -606,7 +650,7 @@ describe("user matches filters, score/turns and detail (#1310)", () => {
       },
       details: {
         firstPlayer: "you",
-        battlefields: ["Zaun Warrens", "Minefield"],
+        battlefields: { you: "Zaun Warrens", opponent: "Minefield" },
         openingHand: ["Gust", "Rebuke"],
         mulliganCount: 1,
         points: { before: 1484, after: 1500 },
@@ -621,7 +665,7 @@ describe("user matches filters, score/turns and detail (#1310)", () => {
       turns: 11,
       details: {
         firstPlayer: "opponent",
-        battlefields: ["Altar to Unity", "The Grand Plaza"],
+        battlefields: { you: "Altar to Unity", opponent: "The Grand Plaza" },
         openingHand: ["Flash", "Soulgorger"],
         mulliganCount: 0,
         points: null,
@@ -683,6 +727,7 @@ describe("query budget with 300 matches (#1310)", () => {
         accountId: Q,
         mode: "all",
         range: ALL_RANGE,
+        season: null,
         legend: null,
         cursor: null,
         limit: 20,

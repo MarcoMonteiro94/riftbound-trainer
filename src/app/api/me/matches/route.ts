@@ -35,6 +35,7 @@ export async function GET(request: Request): Promise<Response> {
           accountId: user.id,
           mode: parsed.value.mode,
           range: parsed.value.range,
+          season: parsed.value.season,
           legend: parsed.value.legend,
           cursor: parsed.value.cursor,
           limit: parsed.value.limit,

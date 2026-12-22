@@ -22,28 +22,27 @@ describe("legend filter parsing (#1310)", () => {
     expect(filtered.ok && filtered.value.legend).toBe("Annie - Dark Child");
   });
 
-  it("filters by season directly (YYYY-MM) or with season=all", () => {
+  it("filters by recorded season directly (YYYY-MM) or with season=all", () => {
     const november = parseUserMatchesQueryParams(params("season=2026-11"), NOW);
     expect(november.ok && november.value.range).toEqual({
-      period: "season",
-      season: "2026-11",
-      startMs: Date.UTC(2026, 10, 1, 0, 0, 0),
-      endMs: Date.UTC(2026, 11, 1, 0, 0, 0) - 1,
-    });
-    const all = parseUserMatchesQueryParams(params("season=all"), NOW);
-    expect(all.ok && all.value.range).toEqual({
       period: "all",
       season: null,
       startMs: null,
       endMs: null,
     });
+    expect(november.ok && november.value.season).toBe("2026-11");
+    const all = parseUserMatchesQueryParams(params("season=all"), NOW);
+    expect(all.ok && all.value.range.period).toBe("all");
+    expect(all.ok && all.value.season).toBeNull();
     const seasonAllWithSeason = parseUserMatchesQueryParams(
       params("period=season&season=all"),
       NOW,
     );
     expect(seasonAllWithSeason.ok && seasonAllWithSeason.value.range.period).toBe("all");
+    expect(seasonAllWithSeason.ok && seasonAllWithSeason.value.season).toBeNull();
     const forcedPeriod = parseUserMatchesQueryParams(params("period=30d&season=2026-11"), NOW);
     expect(forcedPeriod.ok && forcedPeriod.value.range.period).toBe("30d");
+    expect(forcedPeriod.ok && forcedPeriod.value.season).toBeNull();
   });
 
   it("rejects an empty or overlong legend", () => {
@@ -184,7 +183,7 @@ describe("match detail fields (#1310)", () => {
     });
     expect(detail?.details).toEqual({
       firstPlayer: "opponent",
-      battlefields: ["Zaun Warrens", "Minefield"],
+      battlefields: { you: "Zaun Warrens", opponent: "Minefield" },
       openingHand: ["Gust", "Rebuke"],
       mulliganCount: 1,
       points: { before: 1484, after: 1500 },
@@ -216,7 +215,7 @@ describe("match detail fields (#1310)", () => {
     });
     expect(detail?.details).toEqual({
       firstPlayer: "you",
-      battlefields: ["Minefield"],
+      battlefields: { you: "Minefield", opponent: "Minefield" },
       openingHand: ["Flash", "Soulgorger"],
       mulliganCount: 1,
       points: null,
@@ -224,6 +223,48 @@ describe("match detail fields (#1310)", () => {
     });
     expect(detail?.score).toEqual({ you: 8, opponent: 5 });
     expect(JSON.stringify(detail)).not.toContain("OPPONENT HAND CARD");
+  });
+
+  it("keeps you/opponent battlefields separate and allows a missing one", () => {
+    const missingOpponent = projectUserMatchDetail({
+      record: base,
+      accountId: ALICE,
+      opponentDisplayName: "Rival Two",
+      detailsRecorded: true,
+      firstPlayer: "p1",
+      p1Battlefield: "Zaun Warrens",
+      p2Battlefield: null,
+    });
+    expect(missingOpponent?.details?.battlefields).toEqual({
+      you: "Zaun Warrens",
+      opponent: null,
+    });
+    const missingOwn = projectUserMatchDetail({
+      record: base,
+      accountId: BOB,
+      opponentDisplayName: "Alice",
+      detailsRecorded: true,
+      firstPlayer: "p1",
+      p1Battlefield: null,
+      p2Battlefield: "Minefield",
+    });
+    expect(missingOwn?.details?.battlefields).toEqual({
+      you: "Minefield",
+      opponent: null,
+    });
+    const equal = projectUserMatchDetail({
+      record: base,
+      accountId: ALICE,
+      opponentDisplayName: "Rival Two",
+      detailsRecorded: true,
+      firstPlayer: "p1",
+      p1Battlefield: "Minefield",
+      p2Battlefield: "Minefield",
+    });
+    expect(equal?.details?.battlefields).toEqual({
+      you: "Minefield",
+      opponent: "Minefield",
+    });
   });
 
   it("returns details null for old matches and flags a deleted saved deck", () => {

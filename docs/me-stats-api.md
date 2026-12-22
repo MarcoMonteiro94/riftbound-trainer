@@ -120,17 +120,20 @@ Parâmetros desconhecidos são ignorados. Resposta:
 
 ## `GET /api/me/matches`
 
-| Parâmetro | Valores                                                                               | Default                                 | Erro 400                                         |
-| --------- | ------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
-| `mode`    | `all`, `casual`, `ranked`                                                             | `all`                                   | `Mode must be one of: all, casual, ranked.`      |
-| `period`  | `7d`, `30d`, `season`, `all` (UTC)                                                    | `all`                                   | `Period must be one of: 7d, 30d, season, all.`   |
-| `season`  | `YYYY-MM` ou `all` (filtra a temporada; `period=season` sem `season` usa o mês atual) | `all` (ou mês atual em `period=season`) | `Season must use YYYY-MM (for example 2026-12).` |
-| `legend`  | a **sua** Legend (nome não vazio, até 120 caracteres)                                 | sem filtro                              | `Legend must be a non-empty value.`              |
-| `limit`   | inteiro `1..100`                                                                      | `20`                                    | `Limit must be a whole number from 1 to 100.`    |
-| `cursor`  | cursor opaco base64url (`{v:1,t,m}`)                                                  | primeira página                         | `Invalid cursor.`                                |
+| Parâmetro | Valores                                                                                                                             | Default                                 | Erro 400                                         |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
+| `mode`    | `all`, `casual`, `ranked`                                                                                                           | `all`                                   | `Mode must be one of: all, casual, ranked.`      |
+| `period`  | `7d`, `30d`, `season`, `all` (UTC)                                                                                                  | `all`                                   | `Period must be one of: 7d, 30d, season, all.`   |
+| `season`  | `YYYY-MM` ou `all` (filtra a temporada gravada em `match_history.season`, não a data; `period=season` sem `season` usa o mês atual) | `all` (ou mês atual em `period=season`) | `Season must use YYYY-MM (for example 2026-12).` |
+| `legend`  | a **sua** Legend (nome não vazio, até 120 caracteres)                                                                               | sem filtro                              | `Legend must be a non-empty value.`              |
+| `limit`   | inteiro `1..100`                                                                                                                    | `20`                                    | `Limit must be a whole number from 1 to 100.`    |
+| `cursor`  | cursor opaco base64url (`{v:1,t,m}`)                                                                                                | primeira página                         | `Invalid cursor.`                                |
 
 `legend` filtra pela Legend do assento da conta na partida (não pela do
-oponente). Ordem e paginação keyset continuam `finished_at DESC, match_id DESC`.
+oponente). `season` filtra pela temporada gravada em `match_history.season`
+(mesma regra de `/api/me/stats`, para lista e totais nunca discordarem);
+`period=7d|30d` continua usando a janela por `finished_at`. Ordem e paginação
+keyset continuam `finished_at DESC, match_id DESC`.
 
 ```json
 {
@@ -195,7 +198,7 @@ Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
   },
   "details": {
     "firstPlayer": "you",
-    "battlefields": ["Zaun Warrens", "Minefield"],
+    "battlefields": { "you": "Zaun Warrens", "opponent": "Minefield" },
     "openingHand": ["Gust", "Rebuke"],
     "mulliganCount": 1,
     "points": { "before": 1484, "after": 1500 },
@@ -205,7 +208,8 @@ Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
 ```
 
 - `details.firstPlayer`: `"you"` ou `"opponent"` (perspectiva da sessão).
-- `details.battlefields`: nomes distintos, o seu primeiro.
+- `details.battlefields`: `{ you, opponent }` com o nome de cada battlefield
+  (ou `null` quando ausente); nomes iguais continuam separados por dono.
 - `details.openingHand`: nomes canônicos das cartas da **sua** mão inicial
   (o snapshot de `match_history` guarda nomes canônicos; o catálogo usa o nome
   como identificador). A mão do oponente nunca sai.

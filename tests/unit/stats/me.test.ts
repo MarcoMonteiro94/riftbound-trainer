@@ -46,6 +46,7 @@ describe("parseUserMatchesQueryParams (#1100)", () => {
       value: {
         mode: "all",
         range: { period: "all", season: null, startMs: null, endMs: null },
+        season: null,
         legend: null,
         cursor: null,
         limit: 20,
@@ -91,11 +92,14 @@ describe("parseUserMatchesQueryParams (#1100)", () => {
     });
     const season = parseUserMatchesQueryParams(params("period=season&season=2027-02"), NOW);
     expect(season.ok && season.value.range).toEqual({
-      period: "season",
-      season: "2027-02",
-      startMs: Date.UTC(2027, 1, 1, 0, 0, 0),
-      endMs: Date.UTC(2027, 2, 1, 0, 0, 0) - 1,
+      period: "all",
+      season: null,
+      startMs: null,
+      endMs: null,
     });
+    expect(season.ok && season.value.season).toBe("2027-02");
+    const defaultSeason = parseUserMatchesQueryParams(params("period=season"), NOW);
+    expect(defaultSeason.ok && defaultSeason.value.season).toBe("2026-12");
   });
 
   it("round-trips a valid cursor and rejects invalid ones", () => {
