@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   answer,
+  answerChainWindow,
   chainAction,
   equipPopover,
   playFromHand,
@@ -22,17 +23,10 @@ const cardLabel = async (page: Page, region: string | RegExp, prefix: string): P
 /** Ends the turn and plays through the bot's turn until Orianna asks to choose a gear. */
 async function endTurnToOrianna(page: Page): Promise<void> {
   const action = chainAction(page);
-  const clickIfEnabled = () =>
-    action
-      .evaluate((el) => {
-        const button = el as HTMLButtonElement;
-        if (!button.disabled) button.click();
-      })
-      .catch(() => {});
   for (let i = 0; i < 40; i++) {
     const text = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
     if (text === "End Turn") break;
-    if (await action.isEnabled({ timeout: 500 }).catch(() => false)) await clickIfEnabled();
+    await answerChainWindow(page);
     await page.waitForTimeout(150);
   }
   await expect(action).toHaveText("End Turn");
@@ -51,10 +45,7 @@ async function endTurnToOrianna(page: Page): Promise<void> {
     ) {
       return;
     }
-    const label = (await action.textContent({ timeout: 500 }).catch(() => "")) ?? "";
-    if (label !== "End Turn" && (await action.isEnabled({ timeout: 500 }).catch(() => false))) {
-      await clickIfEnabled();
-    }
+    await answerChainWindow(page);
     await page.waitForTimeout(100);
   }
   throw new Error("Orianna - Lady of Clockwork never asked for a gear on turn 2.");

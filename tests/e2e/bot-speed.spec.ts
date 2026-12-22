@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answerChainWindow } from "../../scripts/play/driver";
 import { openSetup } from "./helpers";
 
 // Bot speed (#276): the Skip animation toggle lives in the bot status (visible
@@ -39,8 +40,9 @@ async function waitForMyTurn(page: Page, deadlineMs = 30_000) {
       .isVisible();
     const button = action(page);
     if (mine && (await button.isEnabled()) && (await button.textContent()) === "End Turn") return;
-    if (!mine && (await button.isEnabled())) {
-      await button.click({ timeout: 2_000 }).catch(() => {});
+    if (!mine) {
+      const clicked = await answerChainWindow(page);
+      if (!clicked) await page.waitForTimeout(50);
     } else await page.waitForTimeout(50);
   }
   throw new Error("The bot never handed the turn back.");

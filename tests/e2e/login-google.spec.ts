@@ -48,7 +48,7 @@ test("Google OAuth signs in through the PKCE callback, keeps next and signs out"
   await expect(page.getByTestId("account-free-badge")).toContainText("Free account");
 
   await page.getByTestId("account-sign-out").click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByTestId("account-screen")).toHaveCount(0);
   expect(await sessionCookies(page)).toHaveLength(0);
 

@@ -19,7 +19,7 @@ import { botActionText, useLoggedActions } from "./turn-log";
 import { AUTO_RESOLVE_CHANGE_EVENT, storeAutoResolve, storedAutoResolve } from "./practice-params";
 import styles from "./bot-status.module.css";
 
-/** "Resolve triggers automatically" (#641): saved, applied to the controller. */
+/** "Auto resolve" (#641, #1285): saved, applied to the controller. */
 function useAutoResolve(): readonly [boolean, (enabled: boolean) => void] {
   const controller = useMatchController();
   const enabled = useSyncExternalStore(
@@ -158,7 +158,7 @@ export function BotStatus({
           checked={autoResolve}
           onChange={(event) => setAutoResolve(event.target.checked)}
         />
-        <span>Resolve triggers automatically</span>
+        <span>Auto resolve</span>
       </label>
       {onSkipAnimationChange ? (
         <label className={styles.speed}>

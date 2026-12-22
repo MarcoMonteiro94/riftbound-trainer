@@ -20,6 +20,7 @@ export function leaderboardApiUrl(filters: LeaderboardFilters): string {
 }
 
 const countSchema = z.number().int().min(0);
+const lastMatchAtSchema = z.iso.datetime({ offset: true }).nullable();
 
 const entrySchema = z.object({
   rank: z.number().int().min(1),
@@ -29,15 +30,19 @@ const entrySchema = z.object({
   games: countSchema,
   wins: countSchema,
   losses: countSchema,
+  legend: z.string().min(1).nullable(),
+  lastMatchAt: lastMatchAtSchema,
 });
 
-/** Schema explícito do payload público de `/api/leaderboard` (#1048). */
+/** Schema explícito do payload público de `/api/leaderboard` (#1048, #1299). */
 export const leaderboardPayloadSchema = z.object({
   season: leaderboardSeasonSchema,
   currentSeason: leaderboardSeasonSchema,
   seasons: z.array(leaderboardSeasonSchema),
   entries: z.array(entrySchema),
   me: entrySchema.nullable(),
+  players: countSchema,
+  ahead: entrySchema.nullable(),
 });
 
 export class LeaderboardApiError extends Error {

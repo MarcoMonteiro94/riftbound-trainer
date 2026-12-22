@@ -38,18 +38,26 @@ interface RawLeaderboardRow {
   readonly games?: unknown;
   readonly wins?: unknown;
   readonly losses?: unknown;
-  readonly ahead?: unknown;
+  readonly legend?: unknown;
+  readonly lastMatchAt?: unknown;
+  readonly rank?: unknown;
 }
 
 interface LeaderboardDataRow {
   readonly entries?: unknown;
   readonly seasons?: unknown;
   readonly viewer?: unknown;
+  readonly ahead?: unknown;
+  readonly players?: unknown;
 }
 
 function toNumber(value: unknown): number {
   const parsed = typeof value === "number" ? value : Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function toNullableString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
 }
 
 function rowFromRaw(raw: RawLeaderboardRow): LeaderboardRow {
@@ -61,7 +69,13 @@ function rowFromRaw(raw: RawLeaderboardRow): LeaderboardRow {
     games: toNumber(raw.games),
     wins: toNumber(raw.wins),
     losses: toNumber(raw.losses),
+    legend: toNullableString(raw.legend),
+    lastMatchAt: toNullableString(raw.lastMatchAt),
   };
+}
+
+function entryFromRaw(raw: RawLeaderboardRow): LeaderboardEntry {
+  return toLeaderboardEntry(rowFromRaw(raw), toNumber(raw.rank));
 }
 
 /**
@@ -80,38 +94,82 @@ with selected as materialized (
   from ranked_profiles
   where season = ${input.season} and games > 0
 ),
-top as (
-  select rp.account_id, rp.rating, rp.peak_rating, rp.games, rp.wins, rp.losses, p.display_name
-  from selected rp
-  left join profiles p on p.id = rp.account_id
-  order by rp.rating desc, rp.games desc, rp.account_id asc
-  limit ${input.limit}
+match_accounts as materialized (
+  select p1_account_id as account_id, p1_legend as legend, finished_at
+  from match_history
+  where season = ${input.season} and mode = 'ranked' and p1_account_id is not null
+  union all
+  select p2_account_id, p2_legend, finished_at
+  from match_history
+  where season = ${input.season} and mode = 'ranked' and p2_account_id is not null
 ),
-viewer as (
-  select rp.account_id, rp.rating, rp.peak_rating, rp.games, rp.wins, rp.losses, p.display_name
-  from selected rp
-  left join profiles p on p.id = rp.account_id
-  where rp.account_id = ${viewerAccountId}::uuid
-  limit 1
+legend_usage as materialized (
+  select account_id, legend, count(*) as uses, max(finished_at) as last_used
+  from match_accounts
+  group by account_id, legend
+),
+legend_pick as materialized (
+  select distinct on (account_id) account_id, legend
+  from legend_usage
+  order by account_id, uses desc, last_used desc, legend asc
+),
+last_match as materialized (
+  select account_id, max(finished_at) as last_match_at
+  from match_accounts
+  group by account_id
+),
+board as (
+  select
+    s.account_id,
+    (rank() over (order by s.rating desc))::int as rank_value,
+    row_number() over (order by s.rating desc, s.games desc, s.account_id asc) as ordinal,
+    s.rating,
+    s.peak_rating,
+    s.games,
+    s.wins,
+    s.losses,
+    p.display_name,
+    lp.legend,
+    to_char(
+      lm.last_match_at at time zone 'utc',
+      'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'
+    ) as last_match_at
+  from selected s
+  left join profiles p on p.id = s.account_id
+  left join legend_pick lp on lp.account_id = s.account_id
+  left join last_match lm on lm.account_id = s.account_id
+),
+board_json as (
+  select
+    json_build_object(
+      'accountId', account_id,
+      'rank', rank_value,
+      'displayName', display_name,
+      'rating', rating,
+      'peakRating', peak_rating,
+      'games', games,
+      'wins', wins,
+      'losses', losses,
+      'legend', legend,
+      'lastMatchAt', last_match_at
+    ) as row_json,
+    account_id as row_account_id,
+    ordinal as row_ordinal
+  from board
 )
 select json_build_object(
+  'players', (select count(*)::int from board),
   'entries', (
     select coalesce(
-      json_agg(
-        json_build_object(
-          'accountId', t.account_id,
-          'displayName', t.display_name,
-          'rating', t.rating,
-          'peakRating', t.peak_rating,
-          'games', t.games,
-          'wins', t.wins,
-          'losses', t.losses
-        )
-        order by t.rating desc, t.games desc, t.account_id asc
-      ),
+      json_agg(t.row_json order by t.row_ordinal),
       '[]'::json
     )
-    from top t
+    from (
+      select row_json, row_ordinal
+      from board_json
+      order by row_ordinal
+      limit ${input.limit}
+    ) t
   ),
   'seasons', (
     select coalesce(json_agg(s.season), '[]'::json)
@@ -122,32 +180,24 @@ select json_build_object(
     ) s
   ),
   'viewer', (
-    select json_build_object(
-      'accountId', v.account_id,
-      'displayName', v.display_name,
-      'rating', v.rating,
-      'peakRating', v.peak_rating,
-      'games', v.games,
-      'wins', v.wins,
-      'losses', v.losses,
-      'ahead', (
-        select count(*)::int
-        from selected s
-        where s.rating > v.rating
-          or (s.rating = v.rating and s.games > v.games)
-          or (s.rating = v.rating and s.games = v.games and s.account_id < v.account_id)
-      )
-    )
-    from viewer v
+    select v.row_json
+    from board_json v
+    where v.row_account_id = ${viewerAccountId}::uuid
+    limit 1
+  ),
+  'ahead', (
+    select a.row_json
+    from board_json v
+    join board_json a on a.row_ordinal = v.row_ordinal - 1
+    where v.row_account_id = ${viewerAccountId}::uuid
+    limit 1
   )
 ) as data`);
 
   const rows = result.rows;
   const data = ((rows[0] as { data?: unknown } | undefined)?.data ?? {}) as LeaderboardDataRow;
   const rawEntries = Array.isArray(data.entries) ? (data.entries as RawLeaderboardRow[]) : [];
-  const entries: LeaderboardEntry[] = rawEntries.map((row, index) =>
-    toLeaderboardEntry(rowFromRaw(row), index + 1),
-  );
+  const entries: LeaderboardEntry[] = rawEntries.map(entryFromRaw);
 
   const seasonSet = new Set<string>([input.currentSeason, input.season]);
   const rawSeasons = Array.isArray(data.seasons) ? data.seasons : [];
@@ -158,8 +208,11 @@ select json_build_object(
 
   let me: LeaderboardEntry | null = null;
   if (typeof data.viewer === "object" && data.viewer !== null) {
-    const rawViewer = data.viewer as RawLeaderboardRow;
-    me = toLeaderboardEntry(rowFromRaw(rawViewer), toNumber(rawViewer.ahead) + 1);
+    me = entryFromRaw(data.viewer as RawLeaderboardRow);
+  }
+  let ahead: LeaderboardEntry | null = null;
+  if (typeof data.ahead === "object" && data.ahead !== null) {
+    ahead = entryFromRaw(data.ahead as RawLeaderboardRow);
   }
 
   return {
@@ -168,5 +221,7 @@ select json_build_object(
     seasons,
     entries,
     me,
+    players: toNumber(data.players),
+    ahead,
   };
 }

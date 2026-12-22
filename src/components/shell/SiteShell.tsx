@@ -402,8 +402,10 @@ export function SiteShell({
   readonly viewer?: ShellViewer | null;
 }) {
   const pathname = usePathname() ?? "/";
-  if (hidesSiteShell(pathname, viewer !== null)) return <>{children}</>;
-  const betaAccess = viewer === null || viewer.beta !== false;
+  // #1307: guests never get the workspace menu/shell, including 404 and errors.
+  if (viewer === null) return <>{children}</>;
+  if (hidesSiteShell(pathname, true)) return <>{children}</>;
+  const betaAccess = viewer.beta !== false;
 
   return (
     <div className={styles.shell}>

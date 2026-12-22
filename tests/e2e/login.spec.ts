@@ -38,22 +38,27 @@ async function seedPremiumProfile() {
   }
 }
 
-test("shell links to the full-bleed login screen and back home", async ({ page }) => {
+test("guest at / lands on the full-bleed login screen without the workspace shell", async ({
+  page,
+}) => {
   await page.goto("/");
-  const entry = page.locator("a:visible", { hasText: /^(Sign in|You)$/ }).first();
-  await expect(entry).toBeVisible();
-  await entry.click();
-  await expect(page).toHaveURL(/\/login(\?.*)?$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByTestId("login-screen")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  await expect(page.getByTestId("login-invite-only")).toHaveText("Invite only");
+  await expect(page.getByTestId("login-brand")).toContainText("RIFTBOUND");
+  await expect(page.getByTestId("login-fan-notice")).toContainText("fan-made");
   await expect(page.getByTestId("site-header")).toHaveCount(0);
   await expect(page.getByTestId("site-footer")).toHaveCount(0);
+  await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   await expect(page.getByTestId("mobile-tab-bar")).toHaveCount(0);
-
-  await page.getByTestId("login-back").click();
-  await expect(page).toHaveURL(/\/$/);
-  // #1043: guests are back on the public landing, without the workspace shell.
-  await expect(page.getByTestId("public-landing")).toBeVisible();
-  await expect(page.getByTestId("site-header")).toHaveCount(0);
+  await expect(page.getByTestId("login-back")).toHaveCount(0);
+  await expect(page.getByTestId("login-art")).toHaveCount(0);
+  await expect(page.locator("img")).toHaveCount(0);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  expect(await page.getByTestId("login-screen").innerText()).not.toMatch(
+    /create (an )?account|sign up|catalog|cards indexed|starter decks/i,
+  );
 });
 
 test("login starts empty with the disabled primary and focuses the email", async ({ page }) => {
@@ -63,57 +68,15 @@ test("login starts empty with the disabled primary and focuses the email", async
   const submit = page.getByTestId("login-submit");
   await expect(submit).toBeDisabled();
   await expect(submit).toContainText("Sign in to the archive");
-  await expect(page.getByTestId("login-mode-signin")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("login-mode-signin")).toHaveCount(0);
+  await expect(page.getByTestId("login-mode-create")).toHaveCount(0);
   await expect(page.getByTestId("login-guest")).toHaveCount(0);
-  await expect(page.getByTestId("login-back")).toHaveAttribute("href", "/");
+  await expect(page.getByTestId("login-back")).toHaveCount(0);
 
   await page.getByTestId("login-email").fill("marco@riftbound.gg");
   await expect(submit).toBeDisabled();
   await page.getByTestId("login-password").fill("correcthorse");
   await expect(submit).toBeEnabled();
-});
-
-test("account mode tablist follows arrow keys, Home/End and keeps only the active tab in Tab order", async ({
-  page,
-}) => {
-  await page.goto("/login");
-  // O efeito de mount foca o e-mail; esperar por ele garante que a hidratação
-  // terminou antes de exercitar o teclado do tablist (evita flake sob carga, #1226).
-  await expect(page.getByTestId("login-email")).toBeFocused();
-  const signin = page.getByTestId("login-mode-signin");
-  const create = page.getByTestId("login-mode-create");
-
-  await signin.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(create).toBeFocused();
-  await expect(create).toHaveAttribute("aria-selected", "true");
-  await expect(signin).toHaveAttribute("aria-selected", "false");
-  await expect(page.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
-
-  await page.keyboard.press("ArrowLeft");
-  await expect(signin).toBeFocused();
-  await expect(signin).toHaveAttribute("aria-selected", "true");
-  await expect(create).toHaveAttribute("aria-selected", "false");
-
-  await page.keyboard.press("ArrowLeft");
-  await expect(create).toBeFocused();
-  await expect(create).toHaveAttribute("aria-selected", "true");
-
-  await page.keyboard.press("Home");
-  await expect(signin).toBeFocused();
-  await expect(signin).toHaveAttribute("aria-selected", "true");
-
-  await page.keyboard.press("End");
-  await expect(create).toBeFocused();
-  await expect(create).toHaveAttribute("aria-selected", "true");
-
-  await signin.focus();
-  await page.keyboard.press("Enter");
-  await expect(signin).toHaveAttribute("aria-selected", "true");
-  await expect(signin).toBeFocused();
-
-  await page.keyboard.press("Tab");
-  await expect(page.getByTestId("login-email")).toBeFocused();
 });
 
 test("client validation shows field errors before contacting accounts", async ({ page }) => {
@@ -150,15 +113,16 @@ test("real sign in shows loading, lands on the safe next path and keeps the sess
     await expect(page.getByTestId("shell-account")).toContainText("Player One");
     await expect(page.getByTestId("shell-account")).toContainText("player@riftbound.gg");
     await page.getByTestId("shell-sign-out").click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId("public-landing")).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
     await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   } else {
     await page.goto("/account");
     await expect(page.getByTestId("account-screen")).toBeVisible();
     await expect(page.getByTestId("account-screen")).toContainText("player@riftbound.gg");
     await page.getByTestId("account-sign-out").click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
   }
 });
 
@@ -178,11 +142,11 @@ test("session cookies are httpOnly and a tampered cookie is never trusted", asyn
     await page.context().addCookies([{ ...cookie, value: "tampered-session-value" }]);
   }
   await page.reload();
-  if (!isMobile(page)) {
-    await expect(page.getByTestId("shell-account")).toHaveCount(0);
-    await expect(page.getByTestId("public-landing")).toBeVisible();
-    await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
-  } else {
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible();
+  await expect(page.getByTestId("shell-account")).toHaveCount(0);
+  await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
+  if (isMobile(page)) {
     await page.goto("/login");
     await expect(page.getByTestId("login-screen")).toBeVisible();
   }
@@ -213,37 +177,19 @@ test("login ignores an external next destination and stays on the site", async (
   await expect(page).not.toHaveURL(/evil\.example/);
 });
 
-test("create account confirms by email, rejects duplicates and signs up with a session", async ({
-  page,
-}) => {
-  await page.goto("/login");
-  await page.getByTestId("login-mode-create").click();
-  await expect(page.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
-  await expect(page.getByTestId("login-mode-create")).toHaveAttribute("aria-selected", "true");
-
-  await fillValidForm(page, `confirm-${Date.now()}-${Math.random()}@riftbound.gg`);
-  await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("login-notice")).toContainText(
-    "Check your email to confirm your account",
+test("login?mode=create opens the plain login with no sign-up offer", async ({ page }) => {
+  await page.goto("/login?mode=create");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByTestId("login-mode-create")).toHaveCount(0);
+  await expect(page.getByTestId("login-switch")).toHaveCount(0);
+  await expect(page.getByTestId("login-invite-only")).toHaveText("Invite only");
+  expect(await page.getByTestId("login-screen").innerText()).not.toMatch(
+    /create (an )?account|sign up|creating account/i,
   );
-  await expect(page.getByTestId("login-notice-cta")).toHaveAttribute("href", "/");
-
-  await fillValidForm(page, "player@riftbound.gg");
+  // The valid invited account can still sign in from this URL.
+  await fillValidForm(page);
   await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("login-auth-error")).toContainText(
-    "An account with this email already exists. Sign in instead.",
-  );
-
-  const email = `new-${Date.now()}-${Math.random()}@riftbound.gg`;
-  await fillValidForm(page, email);
-  await page.getByTestId("login-submit").click();
-  await expect(page).toHaveURL(/\/$/);
-  if (!isMobile(page)) {
-    await expect(page.getByTestId("shell-account")).toContainText(email);
-  }
-  await page.goto("/account");
-  await expect(page.getByTestId("account-screen")).toContainText(email);
-  await page.getByTestId("account-sign-out").click();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -283,37 +229,16 @@ test("password visibility toggle switches the input type and label", async ({ pa
   await expect(password).toHaveAttribute("type", "password");
 });
 
-test("art panel stacks five real cards on desktop and becomes a compact band on phone", async ({
-  page,
-}) => {
-  await page.goto("/login");
-  await expect(page.getByText("1113")).toBeVisible();
-  await expect(page.getByText("starter decks")).toBeVisible();
-  await expect(page.getByText("One account for every mode")).toBeVisible();
-  const art = page.getByTestId("login-art");
-  if (isMobile(page)) {
-    await expect(art).toBeHidden();
-    await expect(page.getByTestId("login-screen").getByRole("complementary")).toBeVisible();
-  } else {
-    await expect(art).toBeVisible();
-    const cards = art.locator('[data-testid="login-art-card"]');
-    await expect(cards).toHaveCount(5);
-    for await (const card of await cards.all()) {
-      await expect(card).toBeVisible();
-    }
-  }
-});
-
 test("login has no horizontal overflow and every interactive target is at least 44px", async ({
   page,
 }) => {
   await page.goto("/login");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   const targets = page.locator(
-    '[data-testid="login-screen"] a, [data-testid="login-screen"] button, [data-testid="login-screen"] label:has(input)',
+    '[data-testid="login-screen"] button, [data-testid="login-screen"] label:has(input)',
   );
   const count = await targets.count();
-  expect(count).toBeGreaterThan(8);
+  expect(count).toBeGreaterThanOrEqual(5);
   for (let i = 0; i < count; i++) {
     const target = targets.nth(i);
     if (!(await target.isVisible())) continue;
@@ -324,7 +249,6 @@ test("login has no horizontal overflow and every interactive target is at least 
 
   await page.getByTestId("login-forgot").click();
   await expect(page.getByTestId("login-notice")).toBeVisible();
-  const cta = (await page.getByTestId("login-notice-cta").boundingBox())!;
-  expect(cta.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("login-notice-cta")).toHaveCount(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

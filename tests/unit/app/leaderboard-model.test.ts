@@ -22,6 +22,8 @@ const row = (overrides: Partial<LeaderboardRow> = {}): LeaderboardRow => ({
   games: 12,
   wins: 7,
   losses: 5,
+  legend: null,
+  lastMatchAt: null,
   ...overrides,
 });
 
@@ -44,6 +46,9 @@ describe("leaderboard season and limit validation (#1048)", () => {
     expect(
       parseLeaderboardQueryParams(new URLSearchParams("season=2026-12&limit=100"), DEC),
     ).toEqual({ ok: true, value: { season: "2026-12", limit: 100 } });
+    expect(
+      parseLeaderboardQueryParams(new URLSearchParams("season=2026-12&limit=500"), DEC),
+    ).toEqual({ ok: true, value: { season: "2026-12", limit: 500 } });
     expect(parseLeaderboardQueryParams(new URLSearchParams("limit=025"), DEC)).toEqual({
       ok: true,
       value: { season: "2026-12", limit: 25 },
@@ -78,15 +83,15 @@ describe("leaderboard season and limit validation (#1048)", () => {
     }
   });
 
-  it.each(["0", "101", "abc", "1.5", "-1", "", " 10"])(
+  it.each(["0", "501", "abc", "1.5", "-1", "", " 10"])(
     "rejects invalid limit %j with a clear message",
     (limit) => {
       const parsed = parseLeaderboardQueryParams(new URLSearchParams({ limit }), DEC);
       expect(parsed.ok).toBe(false);
       if (!parsed.ok) {
         expect(parsed.field).toBe("limit");
-        expect(parsed.error).toContain("1 to 100");
-        expect(LEADERBOARD_MAX_LIMIT).toBe(100);
+        expect(parsed.error).toContain("1 to 500");
+        expect(LEADERBOARD_MAX_LIMIT).toBe(500);
       }
     },
   );
@@ -128,9 +133,18 @@ describe("leaderboard ordering and projection (#1048)", () => {
     ).toEqual(sorted.map((r) => r.accountId));
   });
 
-  it("projects only public fields, with fallback name", () => {
+  it("projects only public fields, with fallback name and optional legend/last match", () => {
     const entry = toLeaderboardEntry(
-      row({ displayName: "   ", games: 9, wins: 5, losses: 4, rating: 1234, peakRating: 1300 }),
+      row({
+        displayName: "   ",
+        games: 9,
+        wins: 5,
+        losses: 4,
+        rating: 1234,
+        peakRating: 1300,
+        legend: "Ahri",
+        lastMatchAt: "2026-12-10T12:00:00.000Z",
+      }),
       3,
     );
     expect(entry).toEqual({
@@ -141,10 +155,14 @@ describe("leaderboard ordering and projection (#1048)", () => {
       games: 9,
       wins: 5,
       losses: 4,
+      legend: "Ahri",
+      lastMatchAt: "2026-12-10T12:00:00.000Z",
     });
     expect(Object.keys(entry).sort()).toEqual([
       "displayName",
       "games",
+      "lastMatchAt",
+      "legend",
       "losses",
       "peakRating",
       "rank",

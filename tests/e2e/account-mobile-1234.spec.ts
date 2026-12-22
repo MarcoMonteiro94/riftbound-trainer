@@ -87,9 +87,10 @@ test.describe("non-beta mobile account path (#1234)", () => {
     await page.getByTestId("shell-account-mobile").click();
     await expect(page.getByTestId("account-screen")).toBeVisible();
     await page.getByTestId("account-sign-out").click();
-    await expect(page.getByTestId("public-landing")).toBeVisible({ timeout: 20_000 });
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("account-screen")).toHaveCount(0);
+    await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   });
 
   test("desktop keeps the sidebar sign out and hides the mobile-only account link", async ({

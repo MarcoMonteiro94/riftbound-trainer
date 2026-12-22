@@ -2,7 +2,7 @@ import { ArrowLeft, BadgeCheck, Crown, History, Mail, User } from "lucide-react"
 import Link from "next/link";
 import { SignOutButton } from "@/components/shell/SignOutButton";
 import { COSMETICS_ENABLED } from "@/lib/cosmetics";
-import styles from "./login.module.css";
+import styles from "./account.module.css";
 
 export interface AccountScreenProps {
   readonly email: string | null;

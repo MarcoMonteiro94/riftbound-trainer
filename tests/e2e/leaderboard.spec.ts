@@ -206,7 +206,7 @@ test("signed-in leaderboard shows rank, tie-break, tiers, your rank, seasons, em
   await expect(rows).toHaveCount(5);
   expect(
     await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-rank"))),
-  ).toEqual(["1", "2", "3", "4", "5"]);
+  ).toEqual(["1", "2", "2", "4", "5"]);
   await expect(rows.nth(0)).toContainText("Rival Two");
   await expect(rows.nth(0)).toContainText("1500");
   await expect(rows.nth(0)).toContainText("10–5");
@@ -271,7 +271,7 @@ test("signed-in leaderboard shows rank, tie-break, tiers, your rank, seasons, em
   expect(payload.entries.map((entry) => [entry.rank, entry.displayName, entry.rating])).toEqual([
     [1, "Rival Two", 1500],
     [2, "Player One", 1350],
-    [3, "Player", 1350],
+    [2, "Player", 1350],
     [4, "Player", 1250],
     [5, "Low Rated", 1100],
   ]);
@@ -348,7 +348,7 @@ test("signed-in leaderboard shows rank, tie-break, tiers, your rank, seasons, em
   await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
   await page.goto("/leaderboard?limit=0&limit=50");
   await expect(page.getByTestId("invalid-season")).toContainText(
-    "Limit must be a whole number from 1 to 100.",
+    "Limit must be a whole number from 1 to 500.",
   );
 
   // Invalid season shows a clear error state with a way back.

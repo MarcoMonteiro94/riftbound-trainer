@@ -159,7 +159,7 @@ export function storeSkipAnimation(skip: boolean): void {
   }
 }
 
-/** Remembers "Resolve triggers automatically" (#641): on unless the player turned it off. */
+/** Remembers "Auto resolve" (#641, #1285): on unless the player turned it off. */
 export const AUTO_RESOLVE_STORAGE_KEY = "riftbound.autoResolveTriggers";
 export const AUTO_RESOLVE_CHANGE_EVENT = "riftbound-auto-resolve-triggers-change";
 

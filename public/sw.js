@@ -1,7 +1,7 @@
 /* Riftbound Trainer service worker (#997/#1042/#1121/#1124).
  *
  * Versioned caches:
- * - shell: public app routes (/login and the guest root /), manifest/icons and
+ * - shell: public app route (/login only, #1307), manifest/icons and
  *   (only after an AUTH_STATE signedIn message) the authenticated app routes plus
  *   a separate internal key for the signed-in root HTML
  * - assets: immutable /_next/static hashed files (cache-first)
@@ -26,7 +26,7 @@ const IMAGE_CACHE = `riftbound-images-${VERSION}`;
 const API_CACHE = `riftbound-api-${VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE, IMAGE_CACHE, API_CACHE];
 
-const PUBLIC_SHELL_ROUTES = ["/", "/login"];
+const PUBLIC_SHELL_ROUTES = ["/login"];
 const PROTECTED_SHELL_ROUTES = [
   "/play",
   "/cards",
@@ -66,7 +66,7 @@ function isCacheableApi(url) {
 }
 
 function isPublicAppPath(pathname) {
-  return pathname === "/" || pathname === "/login" || pathname.startsWith("/auth/");
+  return pathname === "/login";
 }
 
 function isAuthDependentPublicPath(pathname) {
@@ -122,6 +122,7 @@ async function precacheProtectedShell(epoch) {
   for (const route of PROTECTED_SHELL_ROUTES) {
     await cacheRoute(shell, assets, route, seen, { shouldStore: current });
   }
+  if (await current()) await precacheOfflineAssets(assets, seen);
 }
 
 /** Singleton: AUTH_STATE and CACHE_URLS can request the same protected shell concurrently. */
@@ -152,7 +153,9 @@ async function clearProtectedShell() {
       if (SHELL_STATIC.includes(url.pathname)) continue;
       await shell.delete(request);
     }
-    await caches.delete(API_CACHE);
+    // #1307: sign-out closes the offline pack too: cached API responses (catalog,
+    // pack, matches) and art disallowed for the next visitor.
+    await Promise.all([caches.delete(API_CACHE), caches.delete(IMAGE_CACHE)]);
   } catch {
     // Best effort.
   }
@@ -229,22 +232,9 @@ async function cacheStaticUrl(url, assets, seen) {
   }
 }
 
-async function precacheShell() {
-  const shell = await caches.open(SHELL_CACHE);
-  const assets = await caches.open(ASSET_CACHE);
-  const seen = new Set();
-  for (const route of PUBLIC_SHELL_ROUTES) {
-    await cacheRoute(shell, assets, route, seen, { credentials: "omit" });
-  }
-  if (await readAuthMarker()) await ensureProtectedShell();
-  for (const path of SHELL_STATIC) {
-    try {
-      const response = await fetch(path, { cache: "no-store" });
-      if (response.ok) await shell.put(path, response.clone());
-    } catch {
-      // Ignored: the icon or manifest is requested online when needed.
-    }
-  }
+async function precacheOfflineAssets(assets, seen) {
+  // The endpoint is protected (#1307): guest install gets 401 and skips; the
+  // signed-in shell calls again after AUTH_STATE true to get every lazy chunk.
   try {
     const response = await fetch("/api/offline/assets", { cache: "no-store" });
     if (response.ok) {
@@ -260,6 +250,31 @@ async function precacheShell() {
   } catch {
     // Best effort: the shell HTML references still cover the first visit.
   }
+}
+
+async function precacheShell() {
+  const shell = await caches.open(SHELL_CACHE);
+  const assets = await caches.open(ASSET_CACHE);
+  const seen = new Set();
+  // #1307: "/" is protected now; drop any guest root left by older workers.
+  try {
+    await shell.delete(`${self.location.origin}/`);
+  } catch {
+    // Best effort.
+  }
+  for (const route of PUBLIC_SHELL_ROUTES) {
+    await cacheRoute(shell, assets, route, seen, { credentials: "omit" });
+  }
+  if (await readAuthMarker()) await ensureProtectedShell();
+  for (const path of SHELL_STATIC) {
+    try {
+      const response = await fetch(path, { cache: "no-store" });
+      if (response.ok) await shell.put(path, response.clone());
+    } catch {
+      // Ignored: the icon or manifest is requested online when needed.
+    }
+  }
+  await precacheOfflineAssets(assets, seen);
 }
 
 self.addEventListener("install", (event) => {
@@ -287,7 +302,10 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function offlineFallbackHtml() {
+function offlineFallbackHtml(signedIn) {
+  if (!signedIn) {
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f171c"><title>Offline · Riftbound Trainer</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f171c;color:#e9e5da;font-family:system-ui,sans-serif;padding:24px}main{max-width:32rem;box-sizing:border-box}h1{color:#d6a446;font-size:1.75rem}a{color:#e9c170}</style></head><body><main data-testid="offline-page"><h1>You're offline</h1><p>Connect to the internet to sign in.</p><p><a href="/login">Sign in</a></p></main></body></html>`;
+  }
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f171c"><title>Offline · Riftbound Trainer</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f171c;color:#e9e5da;font-family:system-ui,sans-serif;padding:24px}main{max-width:32rem;box-sizing:border-box}h1{color:#d6a446;font-size:1.75rem}a{color:#e9c170}</style></head><body><main data-testid="offline-page"><h1>You're offline</h1><p>This page isn't saved on this device yet. Open Play to practice against the bot, or reconnect and try again.</p><p><a href="/play">Open Play</a> · <a href="/cards">Card library</a> · <a href="/decks">Decks</a></p></main></body></html>`;
 }
 
@@ -350,19 +368,13 @@ async function navigationStrategy(request, url) {
       const next = `${url.pathname}${url.search}`;
       return Response.redirect(`${url.origin}/login?next=${encodeURIComponent(next)}`, 302);
     }
-    if (authDependentPublic) {
-      const cached = await shell.match(signedIn ? authRootKey() : `${url.origin}/`);
+    if (authDependentPublic && signedIn) {
+      const cached = await shell.match(authRootKey());
       if (cached) return cached;
-      if (!signedIn) {
-        return new Response(offlineFallbackHtml(), {
-          status: 200,
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-        });
-      }
     }
     const route = await cachedRouteFor(request, url);
     if (route) return route;
-    return new Response(offlineFallbackHtml(), {
+    return new Response(offlineFallbackHtml(signedIn), {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8" },
     });
@@ -379,23 +391,30 @@ async function cacheFirst(request, cacheName) {
 }
 
 async function networkFirstAllowlisted(request) {
+  const signedIn = await readAuthMarker();
+  const unauthorized = () =>
+    new Response(JSON.stringify({ error: "unauthorized", message: "Sign in to continue." }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  if (!signedIn) {
+    // #1307: fail closed without even opening/creating the API cache; a guest
+    // offline or with a stale response never gets a cached API payload.
+    try {
+      return await fetch(request);
+    } catch {
+      return unauthorized();
+    }
+  }
   const cache = await caches.open(API_CACHE);
   try {
     const response = await fetch(request);
-    if (response.ok && (await readAuthMarker())) await cacheResponse(cache, request, response);
+    if (response.ok) await cacheResponse(cache, request, response);
     return response;
   } catch {
-    if (await readAuthMarker()) {
-      const cached = await cache.match(request);
-      if (cached) return cached;
-    }
-    return new Response(
-      JSON.stringify({ error: "unauthorized", message: "Sign in to continue." }),
-      {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    return unauthorized();
   }
 }
 

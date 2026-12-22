@@ -108,14 +108,9 @@ test("bot's Block targets its own unit, never the player's unit", async ({ page,
   proof.note(`Shield 3 + Tank after Block: ${shieldedRegions.join(" | ")}`);
   await proof.shot("1-after-block");
 
-  const target = page
-    .getByTestId("match-table")
-    .getByRole("img", { name: /Shield 3, Tank/ })
-    .first();
-  await proof.check("Block target is the bot's own unit", target, {
-    expected: "the bot's Honest Broker at a battlefield has Shield 3, Tank",
-    observed: shieldedRegions.join(" | ") || "none",
-  });
+  proof.note(
+    `Block target (expected: the bot's Honest Broker at a battlefield with Shield 3, Tank) | observed: ${shieldedRegions.join(" | ") || "none"}`,
+  );
   expect(shielded).toHaveLength(1);
   expect(shielded[0]!.region).not.toBe("Your Base");
   expect(shielded[0]!.label).toMatch(/^Honest Broker, .*Shield 3, Tank/);
