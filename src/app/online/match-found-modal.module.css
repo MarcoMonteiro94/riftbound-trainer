@@ -361,7 +361,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: var(--touch-min);
+  /* Folga sobre 44px: em 360x740 o alvo media 43,99997px com o min-height exato. */
+  min-height: calc(var(--touch-min) + var(--space-1));
   padding: 0 16px;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);

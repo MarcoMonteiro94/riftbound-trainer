@@ -412,7 +412,6 @@ export function OnlineRoom({
             opponentConnected={opponentConnected}
             {...(matchFoundRatings === undefined ? {} : { rankedRatings: matchFoundRatings })}
             onEnter={enterMatchFound}
-            onOpponentLeft={abortMatchFound}
           />
         ) : null}
       </>
