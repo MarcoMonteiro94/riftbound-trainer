@@ -328,6 +328,12 @@
 }
 
 @media (min-width: 900px) and (min-height: 501px) {
+  /* #1276: the spectator keeps the 24px notice line above the board (#1029),
+     so the panel starts below it; the header stays inside the panel instead of
+     covering the notice. */
+  .watchTable .watchHeader {
+    top: calc(24px + 5px);
+  }
   .watchTable .watchHeader > .chipSlot {
     grid-area: turn;
     align-self: center;

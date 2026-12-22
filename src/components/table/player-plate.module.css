@@ -161,6 +161,18 @@
     justify-self: center;
   }
 
+  /* Spectator plates show "Player 1"/"Player 2": a slimmer clock leaves the
+     full neutral name readable beside it in the 84x28 box (#1276). */
+  .plate[data-spectator="true"] {
+    column-gap: 2px;
+    padding: 0 2px;
+  }
+
+  .plate[data-spectator="true"] .clock {
+    padding: 0 2px;
+    font-size: 8px;
+  }
+
   .task {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -202,6 +214,15 @@
     grid-column: 1;
     grid-row: 1;
     justify-self: center;
+  }
+
+  .plate[data-spectator="true"] {
+    column-gap: 2px;
+    padding: 0 2px;
+  }
+
+  .plate[data-spectator="true"] .clock {
+    font-size: 8px;
   }
 
   .task {
