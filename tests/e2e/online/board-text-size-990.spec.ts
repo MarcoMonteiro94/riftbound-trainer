@@ -14,6 +14,7 @@ import {
   openPrivateRoom,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -34,39 +35,6 @@ test.use({
 const SEED = 9;
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: page === pageA ? "Go first" : "Go second" }).click();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
 
 async function playCardFromHand(page: Page, name: string): Promise<void> {
   const card = page
@@ -190,7 +158,7 @@ test("#990 online: slider scales the Might badge for each seat, persists on relo
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
-    await passInteractiveSetup(pageA, pageB);
+    await passSetup([{ page: pageA }, { page: pageB }], { steps: 80 });
     await expect(pageA.getByTestId("match-header").getByText(/^Turn 1/)).toBeVisible();
 
     await pageC.goto(`/online/watch/${code}`);

@@ -11,16 +11,10 @@
  *   frames sem token/accountId/rating alheio.
  */
 import { createHmac, randomUUID } from "node:crypto";
-import {
-  expect,
-  test,
-  type BrowserContext,
-  type Locator,
-  type Page,
-  type TestInfo,
-} from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import { passSetup } from "./setup";
 
 const E2E_AUTH_SECRET = "e2e-ranked-local-secret";
 let fixture: OnlineFixture;
@@ -118,40 +112,6 @@ function signE2eToken(accountId: string): string {
   return `${encoded}.${signature}`;
 }
 
-const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function advanceSetup(page: Page): Promise<void> {
-  const pick = page.getByTestId("battlefield-pick");
-  if (await visible(pick)) await pick.locator("[data-battlefield-index]").first().click();
-  const toss = page.getByTestId("turn-order-pick");
-  if (await visible(toss)) await toss.getByRole("button", { name: "Go first" }).click();
-  const mulligan = page.getByTestId("mulligan");
-  if (await visible(mulligan)) await mulligan.getByRole("button", { name: "Keep hand" }).click();
-  const ready = page.getByTestId("ready-to-start");
-  if (await visible(ready)) {
-    const start = ready.getByRole("button", { name: "Start game" });
-    if ((await visible(start)) && (await start.isEnabled().catch(() => false))) await start.click();
-  }
-}
-
-async function passInteractiveSetup(pages: readonly Page[]): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const done = await Promise.all(
-      pages.map((page) =>
-        page
-          .getByTestId("match-header")
-          .getByText(/^Turn \d/)
-          .isVisible()
-          .catch(() => false),
-      ),
-    );
-    if (done.every(Boolean)) return;
-    for (const page of pages) await advanceSetup(page);
-    await pages[0]!.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 async function fetchOwnProfile(token: string): Promise<{
   season: string;
   rating: number;
@@ -211,7 +171,13 @@ test("casual logged-in: cancel, pair, setup and concede without ranked rating", 
     await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
     await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-seat", "p2");
 
-    await passInteractiveSetup([pageA, pageB]);
+    await passSetup(
+      [
+        { page: pageA, toss: "first" },
+        { page: pageB, toss: "first" },
+      ],
+      { steps: 80 },
+    );
     await expect(pageA.getByTestId("match-header")).toContainText(/Turn \d/);
     await expect(pageB.getByTestId("match-header")).toContainText(/Turn \d/);
     await screenshot(testInfo, "casual-turn-1", pageA);
@@ -339,7 +305,13 @@ test("ranked accounts: cancel, pair, reconnect, concede and update own rating", 
       .at(-1);
     expect(roomA).toMatchObject({ room: { mode: "ranked", code } });
 
-    await passInteractiveSetup([pageA, pageB]);
+    await passSetup(
+      [
+        { page: pageA, toss: "first" },
+        { page: pageB, toss: "first" },
+      ],
+      { steps: 80 },
+    );
     await expect(pageA.getByTestId("match-header")).toContainText(/Turn \d/);
     await expect(pageB.getByTestId("match-header")).toContainText(/Turn \d/);
     const seqBeforeDrop = await pageA.getByTestId("match-table").getAttribute("data-seq");

@@ -5,9 +5,10 @@
  * varridos para garantir que mãos ocultas só trafegam como placeholders.
  */
 
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../../src/lib/sim/cards";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -206,52 +207,6 @@ async function startQuickMatch(page: Page, mobile: boolean): Promise<void> {
   await expect(page.getByTestId("queue-status")).toBeVisible();
 }
 
-const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function advanceSetup(page: Page, mobile: boolean): Promise<void> {
-  const press = async (locator: Locator) => {
-    if (mobile) await locator.tap();
-    else await locator.click();
-  };
-  const pick = page.getByTestId("battlefield-pick");
-  if (await visible(pick)) {
-    await press(pick.locator("[data-battlefield-index]").first());
-  }
-  const toss = page.getByTestId("turn-order-pick");
-  if (await visible(toss)) {
-    await press(toss.getByRole("button", { name: "Go first" }));
-  }
-  const mulligan = page.getByTestId("mulligan");
-  if (await visible(mulligan)) {
-    await press(mulligan.getByRole("button", { name: "Keep hand" }));
-  }
-  const ready = page.getByTestId("ready-to-start");
-  if (await visible(ready)) {
-    const start = ready.getByRole("button", { name: "Start game" });
-    if ((await visible(start)) && (await start.isEnabled().catch(() => false))) await press(start);
-  }
-}
-
-async function passInteractiveSetup(
-  players: readonly { readonly page: Page; readonly mobile: boolean }[],
-): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    const done = await Promise.all(
-      players.map(async ({ page }) =>
-        page
-          .getByTestId("match-header")
-          .getByText(/^Turn \d/)
-          .isVisible()
-          .catch(() => false),
-      ),
-    );
-    if (done.every(Boolean)) return;
-    for (const { page, mobile } of players) await advanceSetup(page, mobile);
-    await players[0]!.page.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 async function handCardNames(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll('[data-area="hand"] button[aria-label^="Select "]')].map(
@@ -347,10 +302,13 @@ test("both players choose Garen at 1440x900 and 390x844 and start with that deck
       contentType: "image/png",
     });
 
-    await passInteractiveSetup([
-      { page: pageA, mobile: false },
-      { page: pageB, mobile: true },
-    ]);
+    await passSetup(
+      [
+        { page: pageA, mobile: false },
+        { page: pageB, mobile: true },
+      ],
+      { steps: 60 },
+    );
     await expect(pageA.getByTestId("match-header")).toContainText(/Turn \d/);
     await expect(pageB.getByTestId("match-header")).toContainText(/Turn \d/);
     await expectHandFromDeck(pageA, GAREN);
@@ -411,10 +369,13 @@ test("without a choice Annie is the fallback while the other seat keeps its chos
       contentType: "image/png",
     });
 
-    await passInteractiveSetup([
-      { page: pageA, mobile: false },
-      { page: pageB, mobile: true },
-    ]);
+    await passSetup(
+      [
+        { page: pageA, mobile: false },
+        { page: pageB, mobile: true },
+      ],
+      { steps: 60 },
+    );
     await expectHandFromDeck(pageA, ANNIE);
     await expectHandFromDeck(pageB, GAREN);
     for (const name of await handCardNames(pageA)) {

@@ -15,6 +15,7 @@ import {
   openPrivateRoom,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -209,49 +210,6 @@ async function boxOf(locator: Locator): Promise<Box> {
   return { x: box!.x, y: box!.y, w: box!.width, h: box!.height };
 }
 
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const settled = (page: Page) =>
-      page.evaluate(
-        () =>
-          document.querySelector('[data-testid="battlefield-pick"]') === null &&
-          document.querySelector('[data-testid="turn-order-pick"]') === null &&
-          document.querySelector('[data-testid="mulligan"]') === null &&
-          document.querySelector('[data-testid="ready-to-start"]') === null,
-      );
-    if ((await settled(pageA)) && (await settled(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick
-          .locator("[data-battlefield-index]")
-          .first()
-          .click({ timeout: 1_000 })
-          .catch(() => {});
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        const goFirst = toss.getByRole("button", { name: "Go first" });
-        if (await visible(goFirst)) await goFirst.click({ timeout: 1_000 }).catch(() => {});
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan
-          .getByRole("button", { name: "Keep hand" })
-          .click({ timeout: 1_000 })
-          .catch(() => {});
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click({ timeout: 1_000 }).catch(() => {});
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 async function onlineAction(pageA: Page, pageB: Page): Promise<string> {
   const before = await pageA.locator('[data-testid="match-table"]').getAttribute("data-seq");
   const seqA = () => pageA.locator('[data-testid="match-table"]').getAttribute("data-seq");
@@ -388,7 +346,13 @@ test("online table stays stable across actions and opponent disconnect/reconnect
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
     await expect(pageC.getByTestId("spectator-table")).toBeVisible({ timeout: 15_000 });
-    await passInteractiveSetup(pageA, pageB);
+    await passSetup(
+      [
+        { page: pageA, toss: "first" },
+        { page: pageB, toss: "first" },
+      ],
+      { steps: 80 },
+    );
     await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-status", "playing");
     await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-status", "playing");
     await pageA.waitForTimeout(300);

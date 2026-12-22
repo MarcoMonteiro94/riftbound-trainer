@@ -20,6 +20,7 @@ import {
   type OnlineFixture,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -77,62 +78,6 @@ async function createRoom(page: Page, mobile: boolean): Promise<string> {
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
-}
-
-async function passSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 160; step += 1) {
-    const inPlay = (page: Page) => visible(page.getByTestId("match-header").getByText(/^Turn \d/));
-    const settled = (page: Page) =>
-      page.evaluate(
-        () =>
-          document.querySelector('[data-testid="battlefield-pick"]') === null &&
-          document.querySelector('[data-testid="turn-order-pick"]') === null &&
-          document.querySelector('[data-testid="mulligan"]') === null &&
-          document.querySelector('[data-testid="ready-to-start"]') === null,
-      );
-    if (
-      (await inPlay(pageA)) &&
-      (await inPlay(pageB)) &&
-      (await settled(pageA)) &&
-      (await settled(pageB))
-    ) {
-      return;
-    }
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick
-          .locator("[data-battlefield-index]")
-          .first()
-          .click({ timeout: 1_000 })
-          .catch(() => {});
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        const first = toss.getByRole("button", { name: "Go first" });
-        const second = toss.getByRole("button", { name: "Go second" });
-        const button =
-          (page === pageA && (await visible(first))) || !(await visible(second)) ? first : second;
-        await button.click({ timeout: 1_000 }).catch(() => {});
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan
-          .getByRole("button", { name: "Keep hand" })
-          .click({ timeout: 1_000 })
-          .catch(() => {});
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if ((await visible(start)) && (await start.isEnabled().catch(() => false))) {
-          await start.click({ timeout: 1_000 }).catch(() => {});
-        }
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
 }
 
 const handCard = (page: Page, name: string) =>
@@ -366,7 +311,13 @@ test("online decision stays centred, targets stay clickable and the top strip is
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
-    await passSetup(pageA, pageB);
+    await passSetup(
+      [
+        { page: pageA, toss: "prefer-first" },
+        { page: pageB, toss: "prefer-second" },
+      ],
+      { steps: 160 },
+    );
 
     // #1163 item 2: on desktop the board and side panel start at the top edge
     // (body padding 4px), not behind a reserved notice strip.

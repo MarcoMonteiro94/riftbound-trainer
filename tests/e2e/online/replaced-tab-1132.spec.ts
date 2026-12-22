@@ -10,7 +10,6 @@ import {
   test,
   type BrowserContext,
   type BrowserContextOptions,
-  type Locator,
   type Page,
 } from "@playwright/test";
 import {
@@ -19,6 +18,7 @@ import {
   type OnlineFixture,
   openPrivateRoom,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -38,41 +38,6 @@ test.use({
 
 const SEED = 7;
 const REPLACED = "This seat was opened in another tab.";
-
-const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: page === pageA ? "Go first" : "Go second" }).click();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
 
 const VIEWPORTS: ReadonlyArray<{ readonly name: string; readonly options: BrowserContextOptions }> =
   [
@@ -166,7 +131,7 @@ for (const { name, options } of VIEWPORTS) {
       await expect(
         thirdTab.locator('[data-testid="match-header"] button[aria-label="Concede"]'),
       ).toBeEnabled();
-      await passInteractiveSetup(thirdTab, pageB);
+      await passSetup([{ page: thirdTab }, { page: pageB }], { steps: 80 });
       await expect(thirdTab.getByTestId("match-header")).toContainText("Turn 1");
       await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-seq", /^[1-9]\d*$/);
       await testInfo.attach(`replaced-tab-new-${name}`, {

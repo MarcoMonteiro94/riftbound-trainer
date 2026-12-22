@@ -14,6 +14,7 @@ import {
   openPrivateRoom,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -110,36 +111,6 @@ async function hiddenOpponentInDom(page: Page, forbidden: readonly string[]): Pr
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
 
-/** Plays the whole interactive setup over the real table, both humans. */
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    const inPlay = (page: Page) => visible(page.locator("header").getByText(/^Turn \d/));
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        // Going second makes p1 the first player for seed 7.
-        await toss.getByRole("button", { name: "Go second" }).click();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 const handCard = (page: Page, name: string) =>
   page
     .getByRole("list", { name: "Cards in your hand" })
@@ -212,7 +183,13 @@ test("two contexts play a spell on the chain, wait on decisions and pass Focus i
   await pageB.getByTestId("online-ready").click();
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passInteractiveSetup(pageA, pageB);
+  await passSetup(
+    [
+      { page: pageA, toss: "second" },
+      { page: pageB, toss: "second" },
+    ],
+    { steps: 60 },
+  );
 
   await expect(pageA.locator("header").getByText(/^Turn 1/)).toBeVisible();
   await expect(pageB.locator("header").getByText(/^Turn 1/)).toBeVisible();

@@ -6,14 +6,7 @@
  * depois do setup interativo, a mão inicial de A é só de cartas Garen.
  */
 
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../../src/lib/sim/cards";
 import {
   newAuthedContext,
@@ -22,6 +15,7 @@ import {
   startOnlineFixture,
   type OnlineFixture,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -34,36 +28,6 @@ test.afterAll(async () => {
 });
 
 const SEED = 7;
-const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    const inPlay = (page: Page) => visible(page.locator("header").getByText(/^Turn \d/));
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: "Go second" }).click();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 async function authedContext(browser: Browser, wsUrl: string): Promise<BrowserContext> {
   const context = await newAuthedContext(browser);
   await context.addInitScript((url: string) => {
@@ -134,7 +98,13 @@ test("lobby deck choice survives reload and starts the match with the displayed 
   await pageB.getByTestId("online-ready").click();
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passInteractiveSetup(pageA, pageB);
+  await passSetup(
+    [
+      { page: pageA, toss: "second" },
+      { page: pageB, toss: "second" },
+    ],
+    { steps: 60 },
+  );
 
   const garenDeck = STARTER_DECKS.find((deck) => deck.id === "garen")!;
   const garenNames = new Set(garenDeck.mainDeck.map((entry) => entry.name));

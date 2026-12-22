@@ -25,6 +25,7 @@ import {
 import { AUTH_STATE_PATHS } from "../support/auth-state";
 import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -87,41 +88,6 @@ async function playerContext(browser: Browser, storageState: string): Promise<Br
   return context;
 }
 
-const visible = (locator: ReturnType<Page["getByTestId"]>) =>
-  locator.isVisible().catch(() => false);
-
-async function advanceSetup(page: Page): Promise<void> {
-  const pick = page.getByTestId("battlefield-pick");
-  if (await visible(pick)) await pick.locator("[data-battlefield-index]").first().click();
-  const toss = page.getByTestId("turn-order-pick");
-  if (await visible(toss)) await toss.getByRole("button", { name: "Go first" }).click();
-  const mulligan = page.getByTestId("mulligan");
-  if (await visible(mulligan)) await mulligan.getByRole("button", { name: "Keep hand" }).click();
-  const ready = page.getByTestId("ready-to-start");
-  if (await visible(ready)) {
-    const start = ready.getByRole("button", { name: "Start game" });
-    if ((await visible(start)) && (await start.isEnabled().catch(() => false))) await start.click();
-  }
-}
-
-async function passInteractiveSetup(pages: readonly Page[]): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const done = await Promise.all(
-      pages.map((page) =>
-        page
-          .getByTestId("match-header")
-          .getByText(/^Turn \d/)
-          .isVisible()
-          .catch(() => false),
-      ),
-    );
-    if (done.every(Boolean)) return;
-    for (const page of pages) await advanceSetup(page);
-    await pages[0]!.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 async function pairRanked(pageA: Page, pageB: Page): Promise<void> {
   await Promise.all([pageA.goto("/online?mode=ranked"), pageB.goto("/online?mode=ranked")]);
   await pageA.getByTestId("quick-match").click();
@@ -131,7 +97,13 @@ async function pairRanked(pageA: Page, pageB: Page): Promise<void> {
   await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passInteractiveSetup([pageA, pageB]);
+  await passSetup(
+    [
+      { page: pageA, toss: "first" },
+      { page: pageB, toss: "first" },
+    ],
+    { steps: 80 },
+  );
   await expect(pageA.getByTestId("match-header")).toContainText(/Turn \d/);
   await expect(pageB.getByTestId("match-header")).toContainText(/Turn \d/);
 }
