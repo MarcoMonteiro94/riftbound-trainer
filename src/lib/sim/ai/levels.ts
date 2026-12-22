@@ -65,7 +65,7 @@ export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 1, mestre: 2 });
  * `EASY_WEIGHTS`/`EASY_NOISE`. Calibrado em decks reais na arena: cada nível
  * vence o anterior em ≥ 60% de 40 partidas (`--deck-pool=catalog --alternate`).
  */
-export const LEVEL_NOISE = Object.freeze({ facil: 20, normal: 8, dificil: 4, mestre: 0 });
+export const LEVEL_NOISE = Object.freeze({ facil: 20, normal: 8, dificil: 1.5, mestre: 0 });
 
 /**
  * Teto de tempo (ms) por decisão dos níveis que buscam, aplicado pelo host

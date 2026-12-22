@@ -151,7 +151,9 @@ export function evaluate(
     const count = (ids: readonly string[], weight: number) => {
       for (const id of ids) {
         const card = state.cards[id as keyof typeof state.cards];
-        if (card?.controller !== owner || defs[card.defId]?.type !== "unit") continue;
+        if (card?.controller !== owner) continue;
+        const def = defs[card.defId];
+        if (def?.type !== "unit" && def?.unitGear !== true) continue;
         total += weight * Math.max(0, getMight(state, defs, card.id, rules.effectProviders));
       }
     };
@@ -161,10 +163,12 @@ export function evaluate(
   };
   const held = (owner: Seat) => state.battlefields.filter((f) => f.controller === owner).length;
   const goal = Math.max(1, state.victoryScore);
+  const cards = state.players[seat].hand.length - state.players[foe].hand.length;
   const margin =
     (state.players[seat].points - state.players[foe].points) / goal +
     0.15 * (held(seat) - held(foe)) +
-    0.04 * (might(seat) - might(foe));
+    0.04 * (might(seat) - might(foe)) +
+    0.01 * Math.max(-6, Math.min(6, cards));
   // Logística: 0.5 sem vantagem, perto de 0 e 1 só com folga clara.
   return 1 / (1 + Math.exp(-3 * margin));
 }

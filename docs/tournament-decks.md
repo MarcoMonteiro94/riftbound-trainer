@@ -50,6 +50,33 @@ script: são cartas situacionais ou não compradas nessas seeds (Portable Portal
 por exemplo, é jogado quando está na mão inicial). Repita o lote depois de mudar
 listas ou heurística e compare.
 
+## Medição da IA (#1254)
+
+Seeds novas (`--seed 50001` e `--seed 90001`), 2 jogos por starter: cada nível
+tem 32 partidas de deck de torneio × starter por seed (64 por versão somando as
+duas seeds), mais 8 de torneio × torneio por seed. `main` é `origin/main` antes
+do PR; `branch` é a heurística/MCTS da #1254. Todos os níveis: 0 partidas
+travadas, 0 intents ilegais, 0 erros e 0 decisões acima do teto de 5 s.
+
+| Nível             | main vs starters | branch vs starters | branch p95 / máx | Budget de busca |
+| ----------------- | ---------------: | -----------------: | ---------------: | --------------: |
+| Easy (`facil`)    |    18/64 (28,1%) |      25/64 (39,1%) |    3,2 / 67,5 ms |               — |
+| Normal            |    22/64 (34,4%) |      22/64 (34,4%) |    2,7 / 26,3 ms |               — |
+| Hard (`dificil`)  |    26/64 (40,6%) |      23/64 (35,9%) | 199,8 / 1.089 ms |          800 ms |
+| Master (`mestre`) |    21/64 (32,8%) |      27/64 (42,2%) | 758,6 / 2.962 ms |        1.500 ms |
+
+Hard caiu 3 partidas em 64 (dentro do ruído) e Master subiu 6; uma rodada de
+correção voltando `LEVEL_NOISE.dificil` de 1,5 para 4 piorou (19/64 nas mesmas
+seeds), então o valor 1,5 ficou. Starter × starter (8 partidas por nível e seed,
+16 por versão; Annie × Garen): todas terminaram, 0 travadas/ilegais/erros, e o
+p95 caiu em Hard (164 vs 202 ms) e Master (604 vs 828 ms).
+
+Decks que seguem fracos na branch (vitórias vs starters nas duas seeds): Irelia
+4/32, Azir 5/32, Rek'sai 9/32, Nasus 13/32 e Diana 14/32. Irelia e Nasus são
+quase só mágicas de truque/controle, Azir é gear e tokens que pedem sequência
+de vários turnos, e Diana/Rek'sai dependem de truques de combate e reentrada de
+unidades; a heurística ainda não planeja essas linhas.
+
 ## Como atualizar as listas
 
 1. **Pegue uma lista publicada de um evento recente** (Riftwatch, `deck.txt`, ou
