@@ -14,6 +14,7 @@ import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { applyCookiePersistence, isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
+import { inviteTokenFromPath, isInvitePath } from "@/lib/auth/invites";
 import {
   isApiPathname,
   isBetaGatedApiPath,
@@ -33,6 +34,32 @@ interface PendingCookie {
 
 function cookieSecure(): boolean {
   return process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_E2E !== "1";
+}
+
+/**
+ * Abrir `/invite/<token>` é pública, mas só para convite aguardando/dentro da
+ * validade (#1320). A checagem fica no proxy para responder um redirect HTTP
+ * de verdade (307) antes de qualquer streaming; a página repete por defesa.
+ */
+async function inviteIsOpen(pathname: string): Promise<boolean> {
+  const token = inviteTokenFromPath(pathname);
+  if (token === null) return false;
+  try {
+    const [{ getDb }, { findOpenInvite }] = await Promise.all([
+      import("@/lib/db"),
+      import("@/lib/auth/invite-service"),
+    ]);
+    return (await findOpenInvite(getDb(), token, new Date())) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function applyInviteHeaders(response: NextResponse): NextResponse {
+  response.headers.set("cache-control", "no-store");
+  response.headers.set("referrer-policy", "no-referrer");
+  response.headers.set("x-robots-tag", "noindex, nofollow");
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -121,6 +148,14 @@ export async function proxy(request: NextRequest) {
       const rawNext = request.nextUrl.searchParams.get("next");
       const destination = rawNext === null ? "/" : safeLoginNext(rawNext, "/");
       return redirectTo(new URL(destination, request.url));
+    }
+    if (isInvitePath(pathname)) {
+      const method = request.method.toUpperCase();
+      if ((method === "GET" || method === "HEAD") && !(await inviteIsOpen(pathname))) {
+        return applyInviteHeaders(redirectTo(new URL("/login", request.url)));
+      }
+      // #1320: a página do convite nunca entra em cache nem vaza o token via Referer.
+      return applyInviteHeaders(withCookies(NextResponse.next({ request })));
     }
     return withCookies(NextResponse.next({ request }));
   }

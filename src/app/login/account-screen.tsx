@@ -1,6 +1,8 @@
 import { ArrowLeft, BadgeCheck, Crown, History, Mail, User } from "lucide-react";
 import Link from "next/link";
+import { InviteSection } from "@/app/account/invite-section";
 import { SignOutButton } from "@/components/shell/SignOutButton";
+import type { InviteListItem } from "@/lib/auth/invites";
 import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import styles from "./account.module.css";
 
@@ -10,6 +12,12 @@ export interface AccountScreenProps {
   readonly premium: boolean;
   /** Mostra o link de Stats & match history (contas beta, #1209). */
   readonly showStatsLink?: boolean;
+  /** Admin (`ADMIN_EMAILS`): vê a seção de convites (#1320). */
+  readonly admin?: boolean;
+  /** `SUPABASE_SECRET_KEY` + URL presentes no servidor. */
+  readonly invitesConfigured?: boolean;
+  /** Convites já carregados no servidor (status derivado no instante da página). */
+  readonly initialInvites?: readonly InviteListItem[];
 }
 
 /** `/login` para quem já está logado: conta, badge Premium e Sign out. */
@@ -18,10 +26,17 @@ export function AccountScreen({
   displayName,
   premium,
   showStatsLink = true,
+  admin = false,
+  invitesConfigured = false,
+  initialInvites = [],
 }: AccountScreenProps) {
   const name = displayName?.trim() || email?.split("@")[0] || "Player";
   return (
-    <main className={styles.page} data-testid="account-screen">
+    <main
+      className={admin ? `${styles.page} ${styles.pageAdmin}` : styles.page}
+      data-testid="account-screen"
+      data-admin={admin ? "true" : undefined}
+    >
       <aside className={styles.art} aria-label="About the archive">
         <div className={styles.artCopy}>
           <span className={styles.overline}>Your archive</span>
@@ -61,7 +76,7 @@ export function AccountScreen({
           </p>
           <div className={styles.accountActions}>
             <SignOutButton
-              className={styles.primaryButton}
+              className={admin ? styles.switchAction : styles.primaryButton}
               testId="account-sign-out"
               redirectTo="/"
             />
@@ -88,6 +103,11 @@ export function AccountScreen({
           </div>
         </div>
       </section>
+      {admin ? (
+        <div className={styles.inviteWrap}>
+          <InviteSection configured={invitesConfigured} initialInvites={initialInvites} />
+        </div>
+      ) : null}
     </main>
   );
 }

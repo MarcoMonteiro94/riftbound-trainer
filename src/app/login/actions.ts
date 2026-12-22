@@ -75,6 +75,8 @@ export async function signInAction(input: unknown): Promise<AuthActionResult> {
 interface GoogleAuthInput {
   readonly next: string;
   readonly keepSignedIn: boolean;
+  /** E-mail do Google convidado: só pré-preenche o seletor do provider (#1320). */
+  readonly loginHint?: string | undefined;
 }
 
 function parseGoogleAuthInput(input: unknown): GoogleAuthInput {
@@ -82,9 +84,12 @@ function parseGoogleAuthInput(input: unknown): GoogleAuthInput {
     return { next: "/", keepSignedIn: true };
   }
   const record = input as Record<string, unknown>;
+  const rawHint = typeof record.loginHint === "string" ? record.loginHint.trim() : "";
+  const loginHint = rawHint.length > 0 && rawHint.length <= 254 ? rawHint.toLowerCase() : undefined;
   return {
     next: safeLoginNext(typeof record.next === "string" ? record.next : undefined, "/"),
     keepSignedIn: typeof record.keepSignedIn === "boolean" ? record.keepSignedIn : true,
+    ...(loginHint === undefined ? {} : { loginHint }),
   };
 }
 
@@ -104,7 +109,7 @@ async function requestOrigin(): Promise<string> {
  * verifier nos cookies httpOnly do `@supabase/ssr` (sem client secret).
  */
 export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthStartResult> {
-  const { next: nextPath, keepSignedIn } = parseGoogleAuthInput(input);
+  const { next: nextPath, keepSignedIn, loginHint } = parseGoogleAuthInput(input);
   const config = readSupabasePublicConfig();
   if (config === null) return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
   const providerStatus = await googleProviderStatus(config);
@@ -119,7 +124,10 @@ export async function startGoogleAuthAction(input: unknown): Promise<GoogleAuthS
     const supabase = await createServerSupabase({ persistent: keepSignedIn });
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: googleCallbackUrl(origin, nextPath) },
+      options: {
+        redirectTo: googleCallbackUrl(origin, nextPath),
+        ...(loginHint === undefined ? {} : { queryParams: { login_hint: loginHint } }),
+      },
     });
     if (error || typeof data?.url !== "string" || data.url === "") {
       return { ok: false, error: GOOGLE_OAUTH_MESSAGES.failed };

@@ -9,6 +9,8 @@ import {
   isPublicPath,
 } from "@/lib/auth/routes";
 
+const VALID_INVITE_TOKEN = "A".repeat(43);
+
 const ROOT = process.cwd();
 const APP_DIR = path.join(ROOT, "src", "app");
 const PUBLIC_DIR = path.join(ROOT, "public");
@@ -79,6 +81,17 @@ describe("login wall regression guard (#1307)", () => {
       const relative = path.relative(ROOT, file);
       if (PUBLIC_APP_PATHS.has(route)) {
         expect(isPublicPath(route), relative).toBe(true);
+        continue;
+      }
+      // #1320: only the exact `/invite/<token>` format is public (never `/invite` or a subpath).
+      if (route === "/invite/[token]") {
+        expect(isPublicPath(`/invite/${VALID_INVITE_TOKEN}`), relative).toBe(true);
+        expect(isPublicPath("/invite"), relative).toBe(false);
+        expect(isPublicPath("/invite/abc"), relative).toBe(false);
+        expect(isPublicPath(`/invite/${VALID_INVITE_TOKEN}/extra`), relative).toBe(false);
+        expect(isPublicPath(`/invite/${VALID_INVITE_TOKEN}x`), relative).toBe(false);
+        expect(source, relative).toMatch(/isInviteToken\s*\(/);
+        expect(source, relative).toMatch(/redirect\s*\(\s*"\/login"\s*\)/);
         continue;
       }
       // `/login` style public check above; dynamic/public metadata pages are closed too.
@@ -161,6 +174,13 @@ describe("login wall regression guard (#1307)", () => {
       "/new/asset.png",
       "/new/audio.mp3",
       "/new/feature",
+      "/invite",
+      "/invite/",
+      "/invite/short",
+      `/invite/${VALID_INVITE_TOKEN}/`,
+      `/invite/${VALID_INVITE_TOKEN}/nested`,
+      `/invite/${VALID_INVITE_TOKEN}.png`,
+      "/INVITE/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     ]) {
       expect(isPublicPath(path), path).toBe(false);
       expect(isProtectedPagePath(path), path).toBe(true);

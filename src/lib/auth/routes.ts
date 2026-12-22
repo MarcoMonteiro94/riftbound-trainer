@@ -5,7 +5,9 @@
  *
  * Público sem sessão: `/login`, `/auth/callback`, `/readyz`, `/sw.js`,
  * `/manifest.webmanifest`, `/robots.txt`, `/favicon.ico`, `/icon.svg`,
- * `/apple-icon` e `/icons/*`. Todo o resto exige sessão Supabase válida:
+ * `/apple-icon`, `/icons/*` e `/invite/<token>` (formato exato do token,
+ * #1320; `/invite` e subcaminhos continuam fechados). Todo o resto exige
+ * sessão Supabase válida:
  * página vai para `/login?next=...`, API e arquivo respondem 401.
  * Funções puras, usadas pelo `src/proxy.ts`, pelos guards server-side e pelos
  * testes.
@@ -23,10 +25,13 @@ const PUBLIC_EXACT = new Set([
   "/apple-icon",
 ]);
 const PUBLIC_ICON_PATTERN = /^\/icons\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+/** `/invite/<token>` exato: token base64url de 32 bytes (43 chars), sem barra final. */
+const PUBLIC_INVITE_PATTERN = /^\/invite\/[A-Za-z0-9_-]{43}$/;
 
 /** Caminho público sem sessão (lista fechada; qualquer rota nova nasce fechada). */
 export function isPublicPath(pathname: string): boolean {
   if (PUBLIC_EXACT.has(pathname)) return true;
+  if (PUBLIC_INVITE_PATTERN.test(pathname)) return true;
   // Only flat asset names under /icons: never traversal, encoded dots/slashes or nested paths.
   return PUBLIC_ICON_PATTERN.test(pathname);
 }
