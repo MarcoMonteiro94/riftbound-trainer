@@ -552,13 +552,15 @@ export class RoomRuntime {
       practice: room.record.practice === true,
       mode: room.record.mode ?? "casual",
     });
-    const rankedResult = room.rankedResults?.[seat];
+    // Só uma partida encerrada expõe o resultado Ranked (#1241): o matchStart
+    // de uma revanche nunca carrega o resultado da partida anterior.
+    const finished = room.status === "finished";
+    const rankedResult = finished ? room.rankedResults?.[seat] : undefined;
+    const rankedResultError = finished ? room.rankedResultError : undefined;
     return {
       ...snapshot,
       ...(rankedResult === undefined ? {} : { rankedResult }),
-      ...(room.rankedResultError === undefined
-        ? {}
-        : { rankedResultError: room.rankedResultError }),
+      ...(rankedResultError === undefined ? {} : { rankedResultError }),
     };
   }
 
