@@ -300,8 +300,16 @@ async function settle(
         }
       }
     }
-    if (did) {
+    // #1294: an action that just changed ignores clicks for a moment, so the table is not
+    // settled while either seat's button is locked.
+    const locked = await Promise.all(
+      [pageA, pageB].map((page) =>
+        page.locator('[data-testid="chain-action"][data-locked="true"]').count(),
+      ),
+    );
+    if (did || locked.some((count) => count > 0)) {
       quiet = 0;
+      if (!did) await pageA.waitForTimeout(40);
     } else {
       quiet += 1;
       if (quiet >= 4) return 0;

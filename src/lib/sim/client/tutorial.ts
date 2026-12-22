@@ -129,10 +129,14 @@ const ZONE = {
   ready: ['[data-testid="ready-to-start"] h2', '[data-testid="ready-to-start"]'],
   runes: ['[data-area="you"] section[aria-label$=": Runes"]', '[data-area="you"]'],
   hand: ['[data-area="hand"]'],
-  endTurn: ['[data-area="turn-actions"]'],
+  endTurn: ['[data-testid="main-action-band"]', '[data-area="turn-actions"]'],
   opponent: ['[data-area="opponent"]'],
   battlefields: ['[data-area="battlefields"]'],
-  chain: ['section[aria-label="Chain"]', '[data-testid="chain-dock"]'],
+  chain: [
+    '[data-testid="main-action-band"]',
+    'section[aria-label="Chain"]',
+    '[data-testid="chain-dock"]',
+  ],
   score: ['[data-testid="score-track-you"]'],
 } as const;
 

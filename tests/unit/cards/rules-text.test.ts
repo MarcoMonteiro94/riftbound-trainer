@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRulesLine } from "@/lib/sim/cards/rules-text";
+import { parseRulesLine, rulesTextToPlain } from "@/lib/sim/cards/rules-text";
 import { findCatalogCard, STARTER_DECKS } from "@/lib/sim/cards";
 
 describe("parseRulesLine", () => {
@@ -31,6 +31,17 @@ describe("parseRulesLine", () => {
 
   it("keeps an unknown symbol as plain text", () => {
     expect(parseRulesLine(":rb_wat:")).toEqual([{ kind: "text", text: ":rb_wat:" }]);
+  });
+});
+
+describe("rulesTextToPlain", () => {
+  it("turns symbols and keywords into readable inline text for compact labels", () => {
+    expect(rulesTextToPlain(["[Hidden] Play a 2 :rb_might: unit for :rb_energy_0:."])).toBe(
+      "Hidden Play a 2 Might unit for 0 Energy.",
+    );
+    expect(rulesTextToPlain([":rb_exhaust::rb_rune_fury::rb_rune_rainbow: [>] go"])).toBe(
+      "ExhaustFury Runeany domain Rune then go",
+    );
   });
 });
 

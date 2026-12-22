@@ -69,7 +69,8 @@ async function reachCrowdedCombatT6(page: Page): Promise<string> {
     .click();
   const prompt = page.getByTestId("battlefield-prompt");
   await expect(prompt).toContainText("Focus: You");
-  await expect(prompt.getByRole("button", { name: "Pass Focus" })).toBeVisible();
+  await expect(chainAction(page)).toHaveText("Pass Focus");
+  await expect(chainAction(page)).toBeVisible();
   return tapped.replace(/^Select /, "").split(",")[0] ?? "hand card";
 }
 

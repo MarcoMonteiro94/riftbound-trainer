@@ -268,7 +268,8 @@ export async function answerChainWindow(page: Page): Promise<boolean> {
     .evaluate(
       (el) => {
         const button = el as HTMLButtonElement;
-        if (button.disabled || button.textContent === "End Turn") return false;
+        if (button.disabled || button.getAttribute("aria-disabled") === "true") return false;
+        if (button.textContent === "End Turn") return false;
         button.click();
         return true;
       },
@@ -291,14 +292,21 @@ export async function passChain(page: Page): Promise<void> {
     const text = (await decision.textContent({ timeout: 500 }).catch(() => "")) ?? "";
     return text.trim().length > 0 && !text.includes("No decision pending.");
   };
-  const readAction = async (): Promise<{ enabled: boolean; text: string } | null> => {
+  const readAction = async (): Promise<{
+    enabled: boolean;
+    text: string;
+    locked: boolean;
+  } | null> => {
     if ((await button.count().catch(() => 0)) === 0) return null;
     const enabled = await button.isEnabled({ timeout: 500 }).catch(() => null);
     if (enabled === null) return null;
     const text = await button.textContent({ timeout: 500 }).catch(() => null);
-    return text === null ? null : { enabled, text };
+    if (text === null) return null;
+    const locked =
+      (await button.getAttribute("data-locked", { timeout: 500 }).catch(() => null)) === "true";
+    return { enabled, text, locked };
   };
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     if (await decisionOpen()) return;
     const action = await readAction();
     if (action === null) {
@@ -313,7 +321,21 @@ export async function passChain(page: Page): Promise<void> {
       await page.waitForTimeout(60);
       continue;
     }
-    if (!action.enabled || action.text === "End Turn") return;
+    if (action.text === "End Turn") return;
+    if (action.locked) {
+      // #1294: Center ignores clicks for 500ms after the action changes.
+      await page.waitForTimeout(120);
+      continue;
+    }
+    if (!action.enabled) {
+      if (action.text === "Waiting") return;
+      // The button can be briefly disabled while the action is re-derived.
+      if (action.text === "Resolve" || action.text === "Pass" || action.text === "Pass Focus") {
+        await page.waitForTimeout(120);
+        continue;
+      }
+      return;
+    }
     const seq = await table.getAttribute("data-seq", { timeout: 500 }).catch(() => null);
     await answerChainWindow(page);
     if (seq === null) await page.waitForTimeout(150);
@@ -344,16 +366,23 @@ export async function endTurn(page: Page): Promise<void> {
   const before = await turnNumber(page);
   const button = chainAction(page);
   await expect(button).toHaveText("End Turn");
+  await expect(button).not.toHaveAttribute("data-locked", "true");
   await button.click();
   const deadline = Date.now() + 45_000;
   while (Date.now() < deadline) {
     const mine = await header.getByText(/Your turn · Main/).isVisible();
-    if (mine && (await turnNumber(page)) > before && (await button.textContent()) === "End Turn") {
+    const unlocked = (await button.getAttribute("data-locked").catch(() => null)) !== "true";
+    if (
+      mine &&
+      (await turnNumber(page)) > before &&
+      (await button.textContent()) === "End Turn" &&
+      unlocked
+    ) {
       return;
     }
     // Só responde a uma janela do bot (Pass/Resolve); "End Turn" nunca é clicado fora da vez.
     const text = (await button.textContent().catch(() => "")) ?? "";
-    if (!mine && text !== "End Turn" && (await button.isEnabled().catch(() => false))) {
+    if (!mine && text !== "End Turn" && unlocked && (await button.isEnabled().catch(() => false))) {
       await answerChainWindow(page);
     } else await page.waitForTimeout(60);
   }

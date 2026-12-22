@@ -590,31 +590,36 @@ test("fits every size in both themes, keeps 44px targets and AA, and does not ju
 
 test("shows a visible focus on every control", async ({ page }) => {
   await serve(page, fewPlayers());
-  for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
-    await page.setViewportSize(viewport);
-    await openLeaderboard(page);
-    await searchBox(page).focus();
-    const unmarked: string[] = [];
-    let seen = 0;
-    for (let step = 0; step < 8; step += 1) {
-      const focused = await page.evaluate(() => {
-        const element = document.activeElement as HTMLElement;
-        if (!element.closest('[data-testid="leaderboard"]')) return null;
-        const style = getComputedStyle(element);
-        return {
-          name: element.getAttribute("aria-label") ?? element.textContent?.slice(0, 30) ?? "",
-          marked:
-            (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) ||
-            style.boxShadow !== "none",
-        };
-      });
-      if (focused === null) break;
-      seen += 1;
-      if (!focused.marked) unmarked.push(focused.name);
-      await page.keyboard.press("Tab");
+  await openLeaderboard(page);
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await openLeaderboard(page);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await searchBox(page).focus();
+      const unmarked: string[] = [];
+      let seen = 0;
+      for (let step = 0; step < 8; step += 1) {
+        const focused = await page.evaluate(() => {
+          const element = document.activeElement as HTMLElement;
+          if (!element.closest('[data-testid="leaderboard"]')) return null;
+          const style = getComputedStyle(element);
+          return {
+            name: element.getAttribute("aria-label") ?? element.textContent?.slice(0, 30) ?? "",
+            marked:
+              (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) ||
+              style.boxShadow !== "none",
+          };
+        });
+        if (focused === null) break;
+        seen += 1;
+        if (!focused.marked) unmarked.push(focused.name);
+        await page.keyboard.press("Tab");
+      }
+      expect(seen).toBeGreaterThanOrEqual(5);
+      expect(unmarked, `${viewport.width}px ${theme} focus`).toEqual([]);
     }
-    expect(seen).toBeGreaterThanOrEqual(5);
-    expect(unmarked, `${viewport.width}px focus`).toEqual([]);
   }
 });
 

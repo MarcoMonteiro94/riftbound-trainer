@@ -2,8 +2,9 @@
 
 /**
  * Curved cyan arrow (§8) from the chain card (origin) to each chosen target,
- * visible while the item stays on the chain. Positions are read from the DOM
- * after layout, so it follows the board at every viewport.
+ * visible while the item stays on the chain. Positions are read from the DOM on
+ * every frame, because the cards also move without a view change or in the frames
+ * after a resize (the scaled board, the Center band).
  */
 
 import { useLayoutEffect, useState } from "react";
@@ -99,7 +100,16 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
 
   useLayoutEffect(() => {
     if (!show || itemId === null || targetIds === "") return;
+    let frame = 0;
+    let last = "";
+    const draw = (next: readonly ArrowPath[]) => {
+      const key = next.map((path) => `${path.source} ${path.target} ${path.d}`).join("|");
+      if (key === last) return;
+      last = key;
+      setPaths(next);
+    };
     const measure = () => {
+      frame = requestAnimationFrame(measure);
       // The chain shows its top item in more than one place (the desktop list, the phone's
       // floating card): start from whichever is on screen.
       const sourceEl = [
@@ -109,14 +119,10 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
         return box.width > 1 && box.height > 1;
       });
       if (sourceEl === undefined) {
-        setPaths([]);
+        draw([]);
         return;
       }
       const sourceBox = sourceEl.getBoundingClientRect();
-      if (sourceBox.width <= 1 || sourceBox.height <= 1) {
-        setPaths([]);
-        return;
-      }
       const hand = document
         .querySelector<HTMLElement>('[data-area="you"] [data-area="hand"]')
         ?.getBoundingClientRect();
@@ -139,14 +145,10 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
           target: targetId,
         });
       }
-      setPaths(next);
+      draw(next);
     };
-    const frame = requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-    };
+    frame = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(frame);
   }, [show, itemId, targetIds, view]);
 
   const visible =

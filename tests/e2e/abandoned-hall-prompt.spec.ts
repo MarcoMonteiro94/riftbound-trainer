@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { passChain } from "../../scripts/play/driver";
 
 // #616: an optional trigger asks in game language (source card + effect), a single
 // valid target is not asked again, and the log states the effect. #615: the log
@@ -41,12 +42,7 @@ test.describe("Abandoned Hall prompt and log (#616)", () => {
       await expectNoPageScroll(page, `${label} answered`);
 
       // Both seats pass Priority until the chain resolves (hot-seat follows the Priority).
-      const action = page.getByTestId("chain-action");
-      for (let i = 0; i < 8; i += 1) {
-        const text = ((await action.textContent()) ?? "").trim();
-        if (!/^(Pass|Resolve)$/.test(text) || !(await action.isEnabled())) break;
-        await action.click();
-      }
+      await passChain(page);
 
       // The log sentence is in the DOM on every viewport (a sheet on phones).
       await expect(page.getByTestId("turn-log")).toContainText(

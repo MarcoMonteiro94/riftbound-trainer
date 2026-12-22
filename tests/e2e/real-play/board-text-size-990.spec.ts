@@ -123,9 +123,13 @@ test("#990: the Display text size slider grows the board Might, persists and kee
   await openSetup(page);
   const slider = page.getByTestId("board-text-scale");
   await expect(slider).toBeVisible();
-  // Keyboard focus ring: Tab from the drawer's Close button reaches the slider with focus-visible.
+  // Keyboard focus ring: Tab from the drawer's Close button reaches the slider with focus-visible
+  // (after the Main button radio group added in #1294).
   await page.getByRole("button", { name: "Close setup" }).focus();
-  await page.keyboard.press("Tab");
+  for (let i = 0; i < 4; i += 1) {
+    if (await slider.evaluate((node) => node === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
   await expect(slider).toBeFocused();
   const focusRing = await slider.evaluate((node) => {
     const style = getComputedStyle(node);

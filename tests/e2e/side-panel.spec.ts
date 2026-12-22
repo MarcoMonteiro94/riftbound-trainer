@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
 import { clickHeaderButton } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 // #503 (audit G7, G8, G18, G19): no app header on desktop. The side panel opens
 // with the turn and a bar in the active player's colour, a row of icon controls

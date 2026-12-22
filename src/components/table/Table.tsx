@@ -17,6 +17,8 @@ import styles from "./table.module.css";
 export function Table({
   table,
   turnAction,
+  mainActionBand,
+  centerMainAction = false,
   spectator = false,
   activeSeat,
   taskYou,
@@ -24,6 +26,9 @@ export function Table({
 }: {
   readonly table: TableView;
   readonly turnAction?: ReactNode;
+  /** Center layout (#1294): the band between the battlefields and the player's zone. */
+  readonly mainActionBand?: ReactNode;
+  readonly centerMainAction?: boolean;
   /** Spectator board (#929): neutral "Player 1"/"Player 2" labels and no hands. */
   readonly spectator?: boolean;
   /**
@@ -53,6 +58,7 @@ export function Table({
           className={styles.table}
           data-testid="table"
           data-viewer={table.viewer}
+          data-main-button={centerMainAction ? "center" : "classic"}
           lang="en"
           style={{ "--board-text-scale": boardTextScaleFactor(textScale) } as CSSProperties}
         >
@@ -91,6 +97,11 @@ export function Table({
               />
             ))}
           </section>
+          {mainActionBand === undefined ? null : (
+            <div className={styles.mainActionBandSlot} data-area="main-action-band">
+              {mainActionBand}
+            </div>
+          )}
           <ScoreTrack
             side="you"
             points={table.you.points}

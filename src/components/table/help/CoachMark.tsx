@@ -54,6 +54,7 @@ export const KEEP_CLEAR = [
   '[data-testid="battlefield-prompt"]',
   '[data-testid="target-toast"]',
   '[data-testid="chain-dock"]',
+  '[data-testid="main-action-band"]',
   '[data-testid="game-result"]',
   '[data-testid="match-toasts"] > *',
   '[id$="-title"]',

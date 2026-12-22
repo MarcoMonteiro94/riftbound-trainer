@@ -140,6 +140,30 @@ export function obstacleElements(scope: HTMLElement | null, anchor: HTMLElement)
   );
 }
 
+/**
+ * The card the bar follows. In the Center layout (#1294) the band leaves little room
+ * above the hand, so the selected card starts at the top of its own Auto pay chip and
+ * label: the bar clears them as well as the main button. Classic keeps the card alone.
+ */
+export function anchorRect(anchor: HTMLElement): Rect {
+  const card = anchor.getBoundingClientRect();
+  const chip = anchor.closest('[data-main-button="center"]')
+    ? anchor.closest("[data-selected]")?.querySelector('[data-testid="auto-pay"]')
+    : null;
+  // The chip and its "Auto pay" label above it. Hidden on touch and narrow screens: empty boxes.
+  const parts = chip ? [chip, ...chip.querySelectorAll("*")] : [];
+  const rise = parts.reduce((max, part) => {
+    const box = part.getBoundingClientRect();
+    return box.height > 0 ? Math.max(max, card.top - box.top) : max;
+  }, 0);
+  return {
+    left: card.left,
+    top: card.top - rise,
+    width: card.width,
+    height: card.height + rise,
+  };
+}
+
 function obstacles(scope: HTMLElement | null, anchor: HTMLElement): Rect[] {
   return obstacleElements(scope, anchor).map((el) => el.getBoundingClientRect());
 }
@@ -175,7 +199,7 @@ export function CardAction({
       );
       if (box && anchor) {
         const next = placeBy(
-          anchor.getBoundingClientRect(),
+          anchorRect(anchor),
           { width: box.offsetWidth, height: box.offsetHeight },
           { width: document.documentElement.clientWidth, height: window.innerHeight },
           [...document.querySelectorAll("[data-action-avoid]")].map((el) =>

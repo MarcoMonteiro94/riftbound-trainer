@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
 
 // #541: hovering a battlefield opens its large preview beside the zone, never
 // over the zone's units or the showdown card, and a click on the board closes it.
@@ -8,6 +9,7 @@ const PIXEL = Buffer.from(
 );
 
 test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
   await page.route("**/_next/image*", (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
   );
