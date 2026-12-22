@@ -12,6 +12,7 @@
 import { inArray, isNotNull, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { matchHistory, personas, rankedMatches, rankedProfiles } from "./schema";
+import { assertDatabaseTarget } from "./target-guard";
 
 export type ResetMatchesMode = "personas" | "all";
 
@@ -100,41 +101,16 @@ export function parseResetMatchArgs(argv: readonly string[]): ResetCliArgs {
   };
 }
 
-const PRODUCTION_HOST = /(^|\.)supabase\.(co|com)$|(^|\.)pooler\.supabase\.com$/i;
-
-function isLoopbackHost(host: string): boolean {
-  const normalized = host.toLowerCase().replace(/^\[|\]$/g, "");
-  return (
-    normalized === "localhost" ||
-    normalized === "::1" ||
-    normalized === "127.0.0.1" ||
-    normalized.startsWith("127.")
-  );
-}
+const RESET_MATCH_REFUSAL =
+  "Refusing to reset matches on a non-local database without --allow-production (production only with Marco's OK)";
 
 /** Local/CI roda direto; qualquer host fora de loopback exige o flag explícito. */
 export function assertResetMatchTarget(
   rawUrl: string | undefined,
   options: { readonly allowProduction: boolean },
 ): string {
-  const trimmed = rawUrl?.trim() ?? "";
-  if (trimmed === "") throw new Error("DATABASE_URL is not set");
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    throw new Error("DATABASE_URL is not a valid Postgres URL");
-  }
-  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
-    throw new Error("DATABASE_URL must use postgres:// or postgresql://");
-  }
-  const host = url.hostname;
-  if (PRODUCTION_HOST.test(host) || !isLoopbackHost(host)) {
-    if (!options.allowProduction) {
-      throw new Error(
-        "Refusing to reset matches on a non-local database without --allow-production (production only with Marco's OK)",
-      );
-    }
-  }
-  return trimmed;
+  return assertDatabaseTarget(rawUrl, {
+    allowProduction: options.allowProduction,
+    refusalMessage: RESET_MATCH_REFUSAL,
+  });
 }

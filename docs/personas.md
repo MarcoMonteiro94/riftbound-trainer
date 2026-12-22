@@ -198,9 +198,13 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   plugável. Cada partida terminada é gravada com a mesma marca interna
   (`p1_persona_id`/`p2_persona_id`; em Ranked também `recordRankedMatch` com os
   `ranked_id`) no `MemoryOnlineStore` (default) ou em Postgres (`--store=postgres`
-  com `DATABASE_URL`/`--database-url`); `--out` grava o relatório JSON, `--jsonl`
-  as partidas, `--start` fatia lotes entre até 4 processos. Rodar com `nice -n 10`
-  no PC compartilhado. O relatório traz vitórias por deck e por persona, a ordem
+  com `DATABASE_URL`/`--database-url`; fora de loopback exige `--allow-production`
+  explícito, a mesma trava do `reset:matches`, e produção só com o OK do Marco);
+  `--out` grava o relatório JSON, `--jsonl` as partidas, `--start` fatia lotes
+  entre até 4 processos. `--now` fixa a base dos timestamps (lotes fatiados
+  ficam iguais); sem ele, a base é o horário atual menos (`--start` + `--games`)
+  segundos, para nenhuma partida terminar no futuro. Rodar com `nice -n 10` no PC
+  compartilhado. O relatório traz vitórias por deck e por persona, a ordem
   dos decks contra a colocação dos torneios e os pontos Ranked quando o lote é
   gravado. Os números do lote de referência (1.104 partidas) e a medição de CPU e
   memória do processo do servidor com 2 mesas de personas + 1 partida entre

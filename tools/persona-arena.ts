@@ -10,17 +10,25 @@
  *   pnpm personas:fast -- --games=1104 --seed=1 --mode=ranked
  *   pnpm personas:fast -- --out=docs/personas-calibration-1317.json
  *   pnpm personas:fast -- --store=postgres --database-url=postgresql://...
+ *   pnpm personas:fast -- --store=postgres --allow-production --database-url=postgresql://...
  *
  * `--store=memory` (default) usa o `MemoryOnlineStore` e descarta no fim;
  * `--store=postgres` exige `DATABASE_URL` (ou `--database-url`) e grava
  * `match_history`/`ranked_*` de verdade (as personas precisam da migration
- * 0016 aplicada). Trabalho pesado: rodar com `nice -n 10` e no máximo 4
+ * 0016 aplicada). Fora de loopback exige `--allow-production` explícito, a
+ * mesma trava do `reset:matches` (produção só com o OK do Marco). `--now` fixa
+ * a base dos timestamps (lotes fatiados ficam iguais); sem ele, a base é o
+ * horário atual menos (`--start` + `--games`) segundos, para nenhuma partida
+ * terminar no futuro. Trabalho pesado: rodar com `nice -n 10` e no máximo 4
  * processos no PC compartilhado.
  */
 
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
+import { assertDatabaseTarget } from "@/lib/db/target-guard";
 import {
   MemoryOnlineStore,
   seasonFor,
@@ -38,23 +46,6 @@ import {
 import { PERSONAS, PERSONA_RANKED_IDS, personaRankedId } from "@/server/online/personas";
 import { createPostgresOnlineStore } from "@/server/online/postgres-store";
 
-const args = process.argv.slice(2);
-const { values } = parseArgs({
-  args: args[0] === "--" ? args.slice(1) : args,
-  options: {
-    games: { type: "string", default: String(DEFAULT_FAST_GAMES) },
-    start: { type: "string", default: "0" },
-    seed: { type: "string", default: "1" },
-    mode: { type: "string", default: "ranked" },
-    store: { type: "string", default: "memory" },
-    "database-url": { type: "string" },
-    out: { type: "string" },
-    jsonl: { type: "string" },
-    now: { type: "string" },
-    json: { type: "boolean", default: false },
-  },
-});
-
 function positiveInt(raw: string, name: string): number {
   if (!/^\d+$/.test(raw)) throw new Error(`${name} must be a positive integer, got "${raw}"`);
   const value = Number(raw);
@@ -64,37 +55,92 @@ function positiveInt(raw: string, name: string): number {
   return value;
 }
 
-const games = positiveInt(values.games, "--games");
-if (!/^\d+$/.test(values.start ?? "")) {
-  throw new Error(`--start must be a non-negative integer, got "${values.start}"`);
-}
-const startIndex = Number(values.start);
-const seed = Number(values.seed);
-if (!Number.isSafeInteger(seed)) throw new Error(`--seed must be an integer, got "${values.seed}"`);
-const rawMode = values.mode;
-if (rawMode !== "ranked" && rawMode !== "casual") {
-  throw new Error(`--mode must be ranked or casual, got "${rawMode}"`);
-}
-const mode: "ranked" | "casual" = rawMode;
-if (values.store !== "memory" && values.store !== "postgres") {
-  throw new Error(`--store must be memory or postgres, got "${values.store}"`);
-}
-const baseNow =
-  values.now === undefined
-    ? Date.now()
-    : /^\d+$/.test(values.now)
-      ? Number(values.now)
-      : Date.parse(values.now);
-if (!Number.isFinite(baseNow)) throw new Error(`Invalid --now: ${values.now}`);
-const databaseUrl = values["database-url"] ?? process.env.DATABASE_URL;
-if (values.store === "postgres" && (databaseUrl === undefined || databaseUrl.trim() === "")) {
-  throw new Error("--store=postgres needs DATABASE_URL or --database-url");
+export interface PersonaArenaOptions {
+  readonly games: number;
+  readonly startIndex: number;
+  readonly seed: number;
+  readonly mode: "ranked" | "casual";
+  readonly store: "memory" | "postgres";
+  readonly databaseUrl: string | undefined;
+  readonly allowProduction: boolean;
+  readonly out: string | undefined;
+  readonly jsonl: string | undefined;
+  readonly rawNow: string | undefined;
+  readonly json: boolean;
 }
 
-const store: OnlineStore =
-  values.store === "postgres"
-    ? createPostgresOnlineStore(databaseUrl!)
-    : new MemoryOnlineStore({ now: () => baseNow });
+export function parsePersonaArenaArgs(argv: readonly string[]): PersonaArenaOptions {
+  const { values } = parseArgs({
+    args: argv[0] === "--" ? argv.slice(1) : argv,
+    options: {
+      games: { type: "string", default: String(DEFAULT_FAST_GAMES) },
+      start: { type: "string", default: "0" },
+      seed: { type: "string", default: "1" },
+      mode: { type: "string", default: "ranked" },
+      store: { type: "string", default: "memory" },
+      "database-url": { type: "string" },
+      "allow-production": { type: "boolean", default: false },
+      out: { type: "string" },
+      jsonl: { type: "string" },
+      now: { type: "string" },
+      json: { type: "boolean", default: false },
+    },
+  });
+  const games = positiveInt(values.games, "--games");
+  if (!/^\d+$/.test(values.start ?? "")) {
+    throw new Error(`--start must be a non-negative integer, got "${values.start}"`);
+  }
+  const startIndex = Number(values.start);
+  const seed = Number(values.seed);
+  if (!Number.isSafeInteger(seed))
+    throw new Error(`--seed must be an integer, got "${values.seed}"`);
+  const rawMode = values.mode;
+  if (rawMode !== "ranked" && rawMode !== "casual") {
+    throw new Error(`--mode must be ranked or casual, got "${rawMode}"`);
+  }
+  if (values.store !== "memory" && values.store !== "postgres") {
+    throw new Error(`--store must be memory or postgres, got "${values.store}"`);
+  }
+  return {
+    games,
+    startIndex,
+    seed,
+    mode: rawMode,
+    store: values.store,
+    databaseUrl: values["database-url"] ?? process.env.DATABASE_URL,
+    allowProduction: values["allow-production"] === true,
+    out: values.out,
+    jsonl: values.jsonl,
+    rawNow: values.now,
+    json: values.json === true,
+  };
+}
+
+export function resolvePersonaArenaBaseNow(
+  rawNow: string | undefined,
+  startIndex: number,
+  games: number,
+  nowMs: number = Date.now(),
+): number {
+  if (rawNow === undefined) return nowMs - (startIndex + games) * 1_000;
+  const parsed = /^\d+$/.test(rawNow) ? Number(rawNow) : Date.parse(rawNow);
+  if (!Number.isFinite(parsed)) throw new Error(`Invalid --now: ${rawNow}`);
+  return parsed;
+}
+
+export function resolvePersonaArenaDatabaseUrl(
+  options: Pick<PersonaArenaOptions, "store" | "databaseUrl" | "allowProduction">,
+): string | undefined {
+  if (options.store !== "postgres") return undefined;
+  if (options.databaseUrl === undefined || options.databaseUrl.trim() === "") {
+    throw new Error("--store=postgres needs DATABASE_URL or --database-url");
+  }
+  return assertDatabaseTarget(options.databaseUrl, {
+    allowProduction: options.allowProduction,
+    refusalMessage:
+      "Refusing to write persona matches on a non-local database without --allow-production (production only with Marco's OK)",
+  });
+}
 
 function ranks(values: readonly number[], descending: boolean): number[] {
   const order = values
@@ -144,7 +190,15 @@ interface RatingsReport {
   readonly losses: number;
 }
 
-async function main(): Promise<void> {
+async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
+  const options = parsePersonaArenaArgs(argv);
+  const { games, startIndex, seed, mode, store: storeKind } = options;
+  const baseNow = resolvePersonaArenaBaseNow(options.rawNow, startIndex, games);
+  const databaseUrl = resolvePersonaArenaDatabaseUrl(options);
+  const store: OnlineStore =
+    storeKind === "postgres"
+      ? createPostgresOnlineStore(databaseUrl!)
+      : new MemoryOnlineStore({ now: () => baseNow });
   const records: PersonaFastRecord[] = [];
   const startCpu = process.cpuUsage();
   const startedAt = performance.now();
@@ -211,7 +265,7 @@ async function main(): Promise<void> {
 
   const season = seasonFor(baseNow);
   let ratings: RatingsReport[] = [];
-  if (mode === "ranked" && values.store === "postgres" && recordError !== null) {
+  if (mode === "ranked" && storeKind === "postgres" && recordError !== null) {
     throw recordError;
   }
   if (mode === "ranked") {
@@ -257,13 +311,13 @@ async function main(): Promise<void> {
   const report = {
     issue: 1317,
     generatedAt: new Date().toISOString(),
-    command: `pnpm personas:fast -- --games=${games} --start=${startIndex} --seed=${seed} --mode=${mode} --store=${values.store}`,
+    command: `pnpm personas:fast -- --games=${games} --start=${startIndex} --seed=${seed} --mode=${mode} --store=${storeKind}`,
     seed,
     startIndex,
     games: result.games,
     mode,
     season,
-    store: values.store,
+    store: storeKind,
     engine: {
       baseNow: new Date(baseNow).toISOString(),
       elapsedMs: Math.round(wallMs),
@@ -288,18 +342,18 @@ async function main(): Promise<void> {
     ratings,
   };
 
-  if (values.jsonl !== undefined) {
-    writeFileSync(values.jsonl, `${jsonlLines.join("\n")}\n`);
+  if (options.jsonl !== undefined) {
+    writeFileSync(options.jsonl, `${jsonlLines.join("\n")}\n`);
   }
   const serialized = JSON.stringify(report, null, 2);
-  if (values.out !== undefined) {
-    writeFileSync(values.out, `${serialized}\n`);
+  if (options.out !== undefined) {
+    writeFileSync(options.out, `${serialized}\n`);
   }
-  if (values.json === true || values.out === undefined) {
+  if (options.json || options.out === undefined) {
     process.stdout.write(`${serialized}\n`);
   } else {
     process.stdout.write(
-      `persona-arena: wrote ${values.out} (${result.games} games, ${result.finished} finished, ${result.errors} errors)\n`,
+      `persona-arena: wrote ${options.out} (${result.games} games, ${result.finished} finished, ${result.errors} errors)\n`,
     );
   }
   await store.close?.();
@@ -308,7 +362,12 @@ async function main(): Promise<void> {
   }
 }
 
-void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+if (
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  void main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}
