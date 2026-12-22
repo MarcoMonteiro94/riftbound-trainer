@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { lockDocumentScroll } from "@/components/document-scroll-lock";
 import styles from "./feedback-modal.module.css";
 
 const FOCUSABLE =
@@ -24,6 +25,32 @@ export interface FeedbackModalProps {
   readonly children: ReactNode;
   readonly testId?: string;
   readonly initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Where focus goes if the opener was hidden or disconnected while the modal was open. */
+  readonly returnFocusFallbackRef?: RefObject<HTMLElement | null>;
+}
+
+function isUsableFocusTarget(element: HTMLElement | null): element is HTMLElement {
+  if (element === null || !element.isConnected) return false;
+  if (element === document.body || element === document.documentElement) return false;
+  if (element.closest("[inert]") !== null) return false;
+  if (element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true") {
+    return false;
+  }
+  for (let node: HTMLElement | null = element; node !== null; node = node.parentElement) {
+    if (node.hidden) return false;
+    const style = window.getComputedStyle(node);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    ) {
+      return false;
+    }
+  }
+  if (document.documentElement.clientWidth > 0 && element.getClientRects().length === 0) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -39,10 +66,16 @@ export function FeedbackModal({
   children,
   testId,
   initialFocusRef,
+  returnFocusFallbackRef,
 }: FeedbackModalProps) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const fallbackFocusRef = useRef(returnFocusFallbackRef);
+  useEffect(() => {
+    fallbackFocusRef.current = returnFocusFallbackRef;
+  });
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -74,17 +107,30 @@ export function FeedbackModal({
       child.inert = true;
       child.setAttribute("aria-hidden", "true");
     }
-    const focusTarget =
-      initialFocusRef?.current ?? dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE);
-    (focusTarget ?? dialogRef.current)?.focus({ preventScroll: true });
+    const backdrop = backdropRef.current;
+    const unlockScroll = backdrop === null ? null : lockDocumentScroll(backdrop);
     return () => {
       for (const { element, inert, ariaHidden } of changed) {
         element.inert = inert;
         if (ariaHidden === null) element.removeAttribute("aria-hidden");
         else element.setAttribute("aria-hidden", ariaHidden);
       }
-      if (previous !== null && previous.isConnected) previous.focus({ preventScroll: true });
+      unlockScroll?.();
+      const fallback = fallbackFocusRef.current?.current ?? null;
+      const target = isUsableFocusTarget(previous)
+        ? previous
+        : isUsableFocusTarget(fallback)
+          ? fallback
+          : null;
+      target?.focus({ preventScroll: true });
     };
+  }, [mounted]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const focusTarget =
+      initialFocusRef?.current ?? dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE);
+    (focusTarget ?? dialogRef.current)?.focus({ preventScroll: true });
   }, [mounted, initialFocusRef]);
 
   useEffect(() => {
@@ -128,10 +174,14 @@ export function FeedbackModal({
   if (!mounted) return null;
   return createPortal(
     <div
+      ref={backdropRef}
       className={styles.backdrop}
       data-feedback-portal
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        if (event.target !== event.currentTarget || busy) return;
+        // Sem isto o navegador foca o body depois que o diálogo sai, perdendo o retorno de foco.
+        event.preventDefault();
+        onClose();
       }}
     >
       <div
@@ -166,7 +216,9 @@ export function FeedbackModal({
             <X aria-hidden="true" size={18} strokeWidth={1.9} />
           </button>
         </header>
-        <div className={styles.body}>{children}</div>
+        <div className={styles.body} data-feedback-body>
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

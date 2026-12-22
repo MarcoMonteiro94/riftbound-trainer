@@ -13,6 +13,7 @@ import {
   useTransition,
 } from "react";
 import { CardImage, CardTile, DomainGlyph } from "@/components/cards";
+import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import { CardArtPanel } from "./card-art-panel";
 import { useLeaveGuard } from "@/components/use-leave-guard";
 import type { SavedDeck } from "@/lib/db/decks";
@@ -341,10 +342,13 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
   type PendingLeave = { readonly kind: "link"; readonly href: string } | { readonly kind: "back" };
   const [leave, setLeave] = useState<PendingLeave | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const deleteOpener = useRef<HTMLElement | null>(null);
   const wasAsking = useRef(false);
-  const askToLeave = useCallback((next: PendingLeave) => {
-    if (!wasAsking.current && document.activeElement instanceof HTMLElement) {
-      opener.current = document.activeElement;
+  const askToLeave = useCallback((next: PendingLeave, trigger?: Element | null) => {
+    if (!wasAsking.current) {
+      const active = document.activeElement;
+      opener.current =
+        trigger instanceof HTMLElement ? trigger : active instanceof HTMLElement ? active : null;
     }
     setLeave(next);
   }, []);
@@ -352,7 +356,6 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     if (leave && !wasAsking.current) wasAsking.current = true;
     if (!leave && wasAsking.current) {
       wasAsking.current = false;
-      opener.current?.focus();
       opener.current = null;
     }
   }, [leave]);
@@ -388,7 +391,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         return;
       }
       event.preventDefault();
-      askToLeave({ kind: "link", href: `${url.pathname}${url.search}${url.hash}` });
+      askToLeave({ kind: "link", href: `${url.pathname}${url.search}${url.hash}` }, target);
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
@@ -922,11 +925,17 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                 Play in practice
               </button>
             ) : null}
-            {id && !confirmDelete && (
+            {id && (
               <button
                 type="button"
                 className={styles.secondary}
-                onClick={() => setConfirmDelete(true)}
+                aria-haspopup="dialog"
+                aria-expanded={confirmDelete}
+                onClick={(event) => {
+                  deleteOpener.current = event.currentTarget;
+                  setDeleteError(null);
+                  setConfirmDelete(true);
+                }}
               >
                 Delete deck
               </button>
@@ -1010,35 +1019,36 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         </div>
 
         {id && confirmDelete && (
-          <div className={styles.confirm} role="group" aria-label="Confirm deletion">
-            <p>Delete this deck for good?</p>
-            <div className={styles.confirmButtons}>
-              <button
-                type="button"
-                className={styles.danger}
-                onClick={onDelete}
-                aria-disabled={pending}
-              >
-                Confirm delete
-              </button>
-              <button
-                type="button"
-                className={styles.secondary}
-                onClick={() => setConfirmDelete(false)}
-              >
-                Cancel
-              </button>
-            </div>
-            {deleteError && (
-              <p role="alert" className={styles.error}>
-                {deleteError}
-              </p>
-            )}
-          </div>
+          <InlineConfirmDialog
+            label="Confirm deletion"
+            testId="delete-confirm"
+            message="Delete this deck for good?"
+            keepLabel="Cancel"
+            confirmLabel="Confirm delete"
+            confirmDisabled={pending}
+            error={deleteError}
+            onKeep={() => {
+              setConfirmDelete(false);
+              setDeleteError(null);
+            }}
+            onConfirm={onDelete}
+            returnFocusRef={deleteOpener}
+          />
         )}
       </header>
 
-      {leave && <LeaveDeckConfirmation onStay={() => setLeave(null)} onLeave={confirmLeave} />}
+      {leave && (
+        <InlineConfirmDialog
+          label="Confirm leave deck"
+          testId="leave-confirm"
+          message="Discard unsaved changes?"
+          keepLabel="Stay"
+          confirmLabel="Leave page"
+          onKeep={() => setLeave(null)}
+          onConfirm={confirmLeave}
+          returnFocusRef={opener}
+        />
+      )}
       {pendingDraft && (
         <div className={styles.draftBanner} role="status" data-testid="draft-banner">
           <p>Unsaved draft found from your last edit.</p>
@@ -1610,37 +1620,6 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
             <DeckExport name={name} list={list} />
           </div>
         </aside>
-      </div>
-    </div>
-  );
-}
-
-function LeaveDeckConfirmation({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
-  const stay = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    stay.current?.focus();
-  }, []);
-  return (
-    <div
-      role="group"
-      aria-label="Confirm leave deck"
-      className={styles.leaveConfirm}
-      data-testid="leave-confirm"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onStay();
-        }
-      }}
-    >
-      <p>Discard unsaved changes?</p>
-      <div className={styles.draftActions}>
-        <button type="button" ref={stay} className={styles.secondary} onClick={onStay}>
-          Stay
-        </button>
-        <button type="button" className={styles.danger} onClick={onLeave}>
-          Leave page
-        </button>
       </div>
     </div>
   );
