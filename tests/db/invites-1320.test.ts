@@ -62,9 +62,8 @@ class FakeAdmin implements InviteAdminClient {
 
   async getUserById(userId: string) {
     this.getUserCalls.push(userId);
-    if (this.failGetUser || !this.users.has(userId)) {
-      throw new InviteAdminError("unavailable");
-    }
+    if (this.failGetUser) throw new InviteAdminError("unavailable");
+    if (!this.users.has(userId)) throw new InviteAdminError("user_not_found");
     return {
       userId,
       lastSignInAt: this.signedIn.has(userId) ? "2026-12-22T12:30:00.000Z" : null,
@@ -322,6 +321,44 @@ describe("invite lifecycle and service (#1320)", () => {
     expect(admin.updateCalls).toEqual([]);
     expect(admin.deleteCalls).toEqual([]);
     expect(admin.users.get(row.userId!)).toBe("keep@example.com");
+  });
+
+  it("recovers when the Auth user was deleted by the panel: accept recreates, cancel does not delete", async () => {
+    const admin = new FakeAdmin();
+    const accepted = await newInvite("Auth deleted accept");
+    expect(await accept(accepted.token, "gone@example.com", admin)).toMatchObject({ status: "ok" });
+    const row = (await listInvitesForAdmin(db)).find((item) => item.id === accepted.invite.id)!;
+    admin.users.delete(row.userId!);
+    admin.taken.delete("gone@example.com");
+    expect(await accept(accepted.token, "new@example.com", admin)).toEqual({
+      status: "ok",
+      email: "new@example.com",
+    });
+    const afterAccept = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === accepted.invite.id,
+    )!;
+    expect(afterAccept.userId).toBeDefined();
+    expect(afterAccept.userId).not.toBe(row.userId);
+    expect([...admin.users.values()]).toEqual(["new@example.com"]);
+
+    const canceled = await newInvite("Auth deleted cancel");
+    expect(await accept(canceled.token, "gone-cancel@example.com", admin)).toMatchObject({
+      status: "ok",
+    });
+    const canceledRow = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === canceled.invite.id,
+    )!;
+    admin.users.delete(canceledRow.userId!);
+    admin.taken.delete("gone-cancel@example.com");
+    admin.deleteCalls.length = 0;
+    expect(await cancelInviteForAdmin(db, admin, { id: canceledRow.id, now: NOW })).toMatchObject({
+      status: "ok",
+    });
+    expect(admin.deleteCalls).toEqual([]);
+    const afterCancel = (await listInvitesForAdmin(db)).find(
+      (item) => item.id === canceled.invite.id,
+    )!;
+    expect(inviteStatus(afterCancel, NOW)).toBe("canceled");
   });
 
   it("joins on first login and refuses reused, invalid, expired and canceled links with one result", async () => {

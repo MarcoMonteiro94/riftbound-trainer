@@ -117,7 +117,28 @@ export async function acceptInvite(
         let identity;
         try {
           identity = await admin.getUserById(userId);
-        } catch {
+        } catch (error) {
+          if (error instanceof InviteAdminError && error.kind === "user_not_found") {
+            // Apagado pelo painel do Supabase: recria e aponta o convite ao novo id.
+            try {
+              const created = await admin.createUser({
+                email: input.email,
+                emailConfirm: true,
+              });
+              await setAccountInviteUser(writer, {
+                id: invite.id,
+                userId: created.userId,
+                email: input.email,
+                now: input.now,
+              });
+              return { status: "ok", email: input.email } as const;
+            } catch (createError) {
+              if (createError instanceof InviteAdminError && createError.kind === "email_taken") {
+                return { status: "email_taken" } as const;
+              }
+              return { status: "unavailable" } as const;
+            }
+          }
           return { status: "unavailable" } as const;
         }
         if (hasSignedIn(identity.lastSignInAt)) {
@@ -199,21 +220,25 @@ export async function cancelInviteForAdmin(
         return { status: "not_waiting" } as const;
       }
       if (invite.userId !== null) {
-        let identity;
+        let identity: { readonly lastSignInAt: string | null } | null = null;
         try {
           identity = await admin.getUserById(invite.userId);
-        } catch {
-          return { status: "unavailable" } as const;
-        }
-        if (hasSignedIn(identity.lastSignInAt)) {
-          await markAccountInviteJoined(writer, { userId: invite.userId, now: input.now });
-          return { status: "not_waiting" } as const;
-        }
-        try {
-          await admin.deleteUser(invite.userId);
         } catch (error) {
           if (!(error instanceof InviteAdminError && error.kind === "user_not_found")) {
             return { status: "unavailable" } as const;
+          }
+        }
+        if (identity !== null) {
+          if (hasSignedIn(identity.lastSignInAt)) {
+            await markAccountInviteJoined(writer, { userId: invite.userId, now: input.now });
+            return { status: "not_waiting" } as const;
+          }
+          try {
+            await admin.deleteUser(invite.userId);
+          } catch (error) {
+            if (!(error instanceof InviteAdminError && error.kind === "user_not_found")) {
+              return { status: "unavailable" } as const;
+            }
           }
         }
       }

@@ -133,9 +133,8 @@ class FakeAdmin implements InviteAdminClient {
 
   async getUserById(userId: string) {
     this.getUserCalls.push(userId);
-    if (this.failGetUser || !this.users.has(userId)) {
-      throw new InviteAdminError("unavailable");
-    }
+    if (this.failGetUser) throw new InviteAdminError("unavailable");
+    if (!this.users.has(userId)) throw new InviteAdminError("user_not_found");
     return {
       userId,
       lastSignInAt: this.signedIn.has(userId) ? "2026-12-22T12:30:00.000Z" : null,
@@ -330,6 +329,43 @@ describe("invite service unit behavior (#1320)", () => {
     expect(cancelAdmin.deleteCalls).toEqual([]);
     expect(cancelAdmin.users.has(secondRow.userId!)).toBe(true);
     expect(inviteStatus(state.rows.get(secondRow.id)!, NOW)).toBe("joined");
+  });
+
+  it("recreates a user deleted from the Auth panel on accept and points the invite to the new id", async () => {
+    const admin = new FakeAdmin();
+    const { token } = await newInvite("Deleted in Auth");
+    expect(await accept(token, "first@example.com", admin)).toMatchObject({ status: "ok" });
+    const row = [...state.rows.values()][0]!;
+    admin.users.delete(row.userId!);
+    admin.taken.delete("first@example.com");
+
+    expect(await accept(token, "fixed@example.com", admin)).toEqual({
+      status: "ok",
+      email: "fixed@example.com",
+    });
+    expect(admin.createCalls).toEqual(["first@example.com", "fixed@example.com"]);
+    expect(admin.updateCalls).toEqual([]);
+    expect([...admin.users.values()]).toEqual(["fixed@example.com"]);
+    const after = state.rows.get(row.id)!;
+    expect(after.userId).toBe("user-2");
+    expect(after.email).toBe("fixed@example.com");
+    expect(inviteStatus(after, NOW)).toBe("waiting");
+  });
+
+  it("cancels without calling deleteUser when the Auth user was already deleted by the panel", async () => {
+    const admin = new FakeAdmin();
+    const { token } = await newInvite("Deleted before cancel");
+    expect(await accept(token, "gone@example.com", admin)).toMatchObject({ status: "ok" });
+    const row = [...state.rows.values()][0]!;
+    admin.users.delete(row.userId!);
+    admin.taken.delete("gone@example.com");
+
+    const result = await cancelInviteForAdmin(db as never, admin, { id: row.id, now: NOW });
+    expect(result.status).toBe("ok");
+    expect(admin.deleteCalls).toEqual([]);
+    const after = state.rows.get(row.id)!;
+    expect(after.canceledAt).toBeInstanceOf(Date);
+    expect(inviteStatus(after, NOW)).toBe("canceled");
   });
 
   it("returns unavailable without changing the invite or user when reading the Auth user fails", async () => {

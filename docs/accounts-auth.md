@@ -113,7 +113,9 @@ no-referrer` e `X-Robots-Tag: noindex`) a inexistente/vencido/usado/cancelado; o
   `SELECT … FOR UPDATE` no Postgres (no máximo um usuário criado). Antes de `updateUserEmail`
   (correção) e de `deleteUser` (cancelamento), a mesma transação lê o usuário no Auth admin
   (`getUserById`): se `last_sign_in_at` existir, marca o convite **Joined** e devolve `invalid`
-  no aceite / `not_waiting` no cancelamento sem tocar no usuário; se a leitura falhar devolve
+  no aceite / `not_waiting` no cancelamento sem tocar no usuário; se o usuário não existe mais
+  no Auth (apagado pelo painel), o aceite recria e grava o novo `user_id` e o cancelamento
+  marca **Canceled** sem chamar `deleteUser`; qualquer outro erro de leitura devolve
   `unavailable` sem alterar nada. O client admin usa `fetchWithTimeout` (Auth lento não segura
   transação/linha travada/pool). Limite de tentativas por convite e por IP
   (`src/lib/auth/invite-rate-limit.ts`). No primeiro login pelo callback o convite vira
