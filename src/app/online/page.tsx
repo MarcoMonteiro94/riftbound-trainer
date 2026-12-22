@@ -55,6 +55,7 @@ export default async function OnlinePage({
       modeParam={mode}
       seatCosmetics={seatCosmetics}
       account={{ kind: "signed-in", name: displayName }}
+      accountId={user.id}
       authToken={authToken}
       betaAccess={betaAccess}
     />

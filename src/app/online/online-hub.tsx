@@ -63,6 +63,8 @@ export interface OnlineHubProps {
   readonly decks?: readonly OnlineDeckOption[];
   /** Conta logada exibida no hub (nome vem do servidor). */
   readonly account: OnlineAccount;
+  /** Id da conta logada: escopa o nome escolhido no hub (#1243). */
+  readonly accountId?: string;
   /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
   readonly authToken?: string;
   /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
@@ -120,6 +122,7 @@ export function OnlineHub({
   noticeParam,
   decks = [],
   account,
+  accountId,
   authToken: serverAuthToken,
   modeParam,
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
@@ -486,7 +489,7 @@ export function OnlineHub({
             if (message.token !== undefined && message.seat !== undefined) {
               writeOnlineSession(message.roomCode, message.token, message.seat);
             }
-            writeOnlineName(trimmed);
+            writeOnlineName(trimmed, accountId);
             settled = true;
             setBusy(null);
             connection.dispose();
@@ -506,7 +509,7 @@ export function OnlineHub({
   const goToRoom = (rawCode: string, nameValue: string | undefined) => {
     const normalized = rawCode.trim().toUpperCase();
     if (!ONLINE_ROOM_CODE.test(normalized)) return { ok: false as const, error: ROOM_CODE_ERROR };
-    if (nameValue !== undefined) writeOnlineName(nameValue);
+    if (nameValue !== undefined) writeOnlineName(nameValue, accountId);
     router.push(`/online/room/${normalized}`);
     return { ok: true as const, code: normalized };
   };

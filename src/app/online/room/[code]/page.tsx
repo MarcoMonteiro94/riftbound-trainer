@@ -42,6 +42,7 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
       decks={options}
       seatCosmetics={seatCosmetics}
       authToken={authToken}
+      accountId={user.id}
       accountName={accountName}
       betaAccess={betaAccess}
     />

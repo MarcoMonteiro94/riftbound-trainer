@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from "vitest";
 import { emptyDeckList, STARTER_DECKS } from "@/lib/sim/cards";
-import { clearDraft, draftKey, readDraft, writeDraft } from "@/app/decks/deck-draft";
+import {
+  clearAllDrafts,
+  clearDraft,
+  draftKey,
+  readDraft,
+  writeDraft,
+} from "@/app/decks/deck-draft";
 
 const annie = STARTER_DECKS[0]!;
 
@@ -34,6 +40,22 @@ describe("deck drafts", () => {
     writeDraft(null, { name: "Fresh", list: emptyDeckList() });
     expect(readDraft(null)).toEqual({ name: "Fresh", list: emptyDeckList() });
     expect(readDraft("some-id")).toBeNull();
+  });
+
+  it("clears every deck draft without touching unrelated storage", () => {
+    writeDraft(null, { name: "Fresh", list: emptyDeckList() });
+    writeDraft("deck-1", { name: "My Annie", list: emptyDeckList() });
+    window.localStorage.setItem("riftbound.theme", "dark");
+    window.sessionStorage.setItem(draftKey(null), "other-tab");
+
+    clearAllDrafts();
+
+    expect(
+      Object.keys(window.localStorage).filter((key) => key.startsWith("riftbound.deck-draft.")),
+    ).toEqual([]);
+    expect(window.localStorage.getItem("riftbound.theme")).toBe("dark");
+    expect(window.sessionStorage.getItem(draftKey(null))).toBe("other-tab");
+    window.sessionStorage.clear();
   });
 
   it("ignores malformed or invalid stored data", () => {

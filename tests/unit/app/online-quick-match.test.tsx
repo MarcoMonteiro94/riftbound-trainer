@@ -243,6 +243,7 @@ describe("onlineDeckOptions", () => {
         modeParam?: string;
         authToken?: string;
         account?: { kind: string; name?: string };
+        accountId?: string;
         betaAccess?: boolean;
       };
     };
@@ -251,6 +252,7 @@ describe("onlineDeckOptions", () => {
     expect(element.props.modeParam).toBe("ranked");
     expect(element.props.authToken).toBe("test-token");
     expect(element.props.account).toEqual({ kind: "signed-in", name: "Marco" });
+    expect(element.props.accountId).toBe("test");
     expect(element.props.betaAccess).toBe(true);
   });
 
@@ -273,9 +275,12 @@ describe("online account name propagation", () => {
     });
     const element = (await OnlineRoomPage({
       params: Promise.resolve({ code: "room2345" }),
-    })) as { props: { code?: string; accountName?: string; betaAccess?: boolean } };
+    })) as {
+      props: { code?: string; accountName?: string; accountId?: string; betaAccess?: boolean };
+    };
     expect(element.props.code).toBe("ROOM2345");
     expect(element.props.accountName).toBe("Marco");
+    expect(element.props.accountId).toBe("test");
     expect(element.props.betaAccess).toBe(true);
   });
 });

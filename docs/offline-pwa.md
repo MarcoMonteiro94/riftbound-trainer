@@ -74,7 +74,11 @@ privado. `src/lib/offline/store.ts` valida tudo com Zod na leitura:
   que a lista antiga do shell cacheado nunca apague um deck salvo do snapshot (#1122). No sign out
   o `SignOutButton` limpa `savedDecks.v1` e o histórico da prática (localStorage + snapshot), para
   que a conta seguinte no mesmo dispositivo nunca veja decks da conta anterior no `/play` offline
-  (#1180);
+  (#1180), e também apaga a partida prática em andamento (`riftbound.practice.activeMatch`), os
+  rascunhos do deck builder (`riftbound.deck-draft.*`) e os resíduos do online
+  (`riftbound.online.*` em localStorage/sessionStorage, #1233); o nome escolhido no hub é
+  escopado por `accountId` (`riftbound.online.name.<id>`, #1243), então a troca de conta na mesma
+  aba nunca reutiliza o nome da conta anterior;
 - `preferences`: tema, música (quando ligada), `boardTextScale`, nível do bot, skip animation,
   auto-resolve, deck equipado e rascunhos locais (`riftbound.localDecks`). Cada writer de
   preferência continua usando `localStorage` (fonte síncrona) e espelha no IndexedDB via
