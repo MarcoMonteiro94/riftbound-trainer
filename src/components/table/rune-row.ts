@@ -29,6 +29,11 @@ export interface RuneRowInput {
   readonly exhausted: readonly boolean[];
   /** Pile the exhausted runes of a full row (#683); off while the runes are being chosen. */
   readonly stack?: boolean;
+  /**
+   * #1336: smallest shared overlap step the row should keep when it does not fit;
+   * the layout may then be wider than `available` (the caller scrolls it).
+   */
+  readonly minStep?: number;
 }
 
 export interface RuneRowLayout {
@@ -79,7 +84,7 @@ export function runeRowLayout(input: RuneRowInput): RuneRowLayout {
       if (fits(middle)) low = middle;
       else high = middle;
     }
-    step = low;
+    step = Math.max(low, input.minStep ?? 0);
   }
   return place(widths, natural, step, piled);
 }

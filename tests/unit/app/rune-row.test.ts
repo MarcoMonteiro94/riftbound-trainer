@@ -77,6 +77,21 @@ describe("runeRowLayout", () => {
     }
   });
 
+  it("keeps minStep when the row does not fit and reports the overflow width", () => {
+    const layout = runeRowLayout({
+      available: 206,
+      cardWidth: 83,
+      cardHeight: 115,
+      gap: 4,
+      exhausted: Array.from({ length: 12 }, () => false),
+      minStep: 44,
+    });
+    expect(layout.step).toBeCloseTo(44, 3);
+    expect(layout.width).toBeCloseTo(83 + 11 * 44, 3);
+    expect(layout.width).toBeGreaterThan(206);
+    for (const strip of layout.visible.slice(0, -1)) expect(strip).toBeCloseTo(44, 3);
+  });
+
   it("gives every covered rune the same visible strip", () => {
     const layout = row(150, "EEEEEEEE");
     const strips = layout.visible.slice(0, -1);

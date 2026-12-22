@@ -47,7 +47,7 @@ export const RECYCLE_1336_DEFS: CardDefinitionMap = Object.fromEntries(
     free("a-recycle-probe", "spell", {
       name: "Rune Probe",
       timing: "reaction",
-      powerCost: ["fury", "fury"],
+      powerCost: ["A", "A"],
     }),
     free("a-recycle-unit", "unit", {
       name: "Rune Unit",
@@ -57,6 +57,11 @@ export const RECYCLE_1336_DEFS: CardDefinitionMap = Object.fromEntries(
     free("a-rune-fury", "rune", {
       name: "Fury Rune",
       domains: ["fury"],
+      abilities: BASIC_RUNE_ABILITIES,
+    }),
+    free("a-rune-calm", "rune", {
+      name: "Calm Rune",
+      domains: ["calm"],
       abilities: BASIC_RUNE_ABILITIES,
     }),
     free("a-bf-1", "battlefield", { domains: [] }),
@@ -87,7 +92,7 @@ export const RECYCLE_1336_CONFIG: GameConfigInput = {
         ...Array<string>(20).fill("a-recycle-probe"),
         ...Array<string>(8).fill("a-recycle-unit"),
       ],
-      runeDeck: [...Array<string>(12).fill("a-rune-fury")],
+      runeDeck: [...Array<string>(6).fill("a-rune-fury"), ...Array<string>(6).fill("a-rune-calm")],
       battlefields: ["a-bf-1", "a-bf-2", "a-bf-3"],
     },
     p2: {
@@ -118,6 +123,22 @@ const BASE_UNIT = "c91";
 /** Rune Probe in the opening hand, kept until the Showdown. */
 export const RECYCLE_1336_PROBE_NAME = "Rune Probe";
 
+/** Runes channeled on each turn (two per turn), in card-id order. */
+const RUNES_BY_TURN: readonly (readonly [string, string])[] = [
+  ["c86", "c87"],
+  ["c96", "c97"],
+  ["c102", "c103"],
+  ["c108", "c109"],
+  ["c114", "c115"],
+  ["c120", "c121"],
+];
+
+function baseRunesFor(count: number): string[] {
+  const turns = Math.ceil(count / 2);
+  const all = RUNES_BY_TURN.slice(0, turns).flat();
+  return count % 2 === 1 ? all.filter((id) => id !== FIRST_RUNE) : all;
+}
+
 export function recycleRunesIntents(count: number, side: Recycle1336Side): IntentInput[] {
   const turns = Math.ceil(count / 2);
   const intents: IntentInput[] = [
@@ -136,6 +157,13 @@ export function recycleRunesIntents(count: number, side: Recycle1336Side): Inten
   // Odd counts: channel 2 per turn, then recycle one rune on the final turn.
   if (count % 2 === 1) {
     intents.push({ type: "activateRune", seat: "p1", runeId: FIRST_RUNE, ability: "recycle" });
+  }
+  // A mixture of ready and exhausted runes while paying: exhaust a rune that is not
+  // the last one, so the 5-rune phone row still shows the next pair at the edge.
+  const runes = baseRunesFor(count);
+  if (runes.length >= 2) {
+    const target = runes[Math.min(2, runes.length - 1)]!;
+    intents.push({ type: "activateRune", seat: "p1", runeId: target, ability: "exhaust" });
   }
   intents.push({
     type: "standardMove",

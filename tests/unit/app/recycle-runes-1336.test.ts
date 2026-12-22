@@ -27,6 +27,15 @@ describe("Recycle rune payment (#1336)", () => {
           return card !== undefined && controller.defs[card.defId]?.type === "rune";
         });
         expect(runes, `${side} ${count}: rune count`).toHaveLength(count);
+        const exhausted = runes.filter((id) => state.cards[id]!.exhausted);
+        if (count >= 2) {
+          expect(exhausted.length, `${side} ${count}: one exhausted rune`).toBe(1);
+          expect(exhausted.length, `${side} ${count}: one ready rune`).toBeLessThan(runes.length);
+          const domains = new Set(
+            runes.map((id) => controller.defs[state.cards[id]!.defId]?.domains[0]),
+          );
+          expect(domains.size, `${side} ${count}: two rune colours`).toBe(2);
+        }
         expect(state.showdown?.battlefield, `${side} ${count}: Showdown battlefield`).toBe(
           side === "left" ? "c76" : "c2",
         );
@@ -48,7 +57,11 @@ describe("Recycle rune payment (#1336)", () => {
 
   it("styles Recycle with the project font and lays the paying row out inside the rune band", () => {
     const table = css("src/components/table/table.module.css");
-    expect(table).toMatch(/\.runes\[data-paying\] \{[^}]*overflow-x: auto;/);
+    expect(table).toMatch(/\.runes\[data-paying-layout="scroll"\][^{]*\{[^}]*overflow-x: auto;/);
+    expect(table).toMatch(/\.runes\[data-paying-layout="stacked"\] \{[^}]*overflow-x: auto;/);
+    expect(table).toMatch(
+      /\.runes\[data-paying-layout="stacked"\] > \.runeSlot > \.recycleButton \{[^}]*position: absolute;[^}]*bottom: 0;/,
+    );
     expect(table).toMatch(/\.runeButton \{([^}]*)\bfont-family: var\(--font-text\);/);
     expect(table).toMatch(
       /\.runeButton\.recycleButton \{[^}]*background: var\(--color-surface\);[^}]*font-family: var\(--font-text\);[^}]*white-space: nowrap;/,
@@ -59,7 +72,10 @@ describe("Recycle rune payment (#1336)", () => {
       "utf8",
     );
     expect(source).toMatch(/const paying = \(mine\?\.picked \?\? null\) !== null;/);
+    expect(source).toMatch(/const TWO_RUNE_TARGETS = 2 \* 44;/);
     expect(source).toMatch(/data-paying=\{paying \|\| undefined\}/);
+    expect(source).toMatch(/data-paying-layout=\{payingLayout\}/);
+    expect(source).toMatch(/data-recycle-label=""/);
     expect(source).toMatch(/styles\.recycleButton/);
   });
 });

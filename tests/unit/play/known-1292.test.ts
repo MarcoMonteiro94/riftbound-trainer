@@ -129,14 +129,10 @@ describe("known violations classification (#1292)", () => {
     }
   });
 
-  it("classifies only Recycle buttons covered by battlefield units as #1336", () => {
+  it("no longer accepts Recycle buttons covered by battlefield units after #1336", () => {
     for (const detail of [
       "button[Recycle Chaos Rune, ready] is covered by ul[You's units at Void Gate] (0/49 points reach it, at 510,825)",
       "button[Recycle Fury Rune, exhausted] is covered by ul[Bot's units at Navori Fighting Pit] (0/49 points reach it, at 510,825)",
-    ]) {
-      expect(matchKnown({ kind: "covered", detail }, KNOWN)?.issue).toBe(1336);
-    }
-    for (const detail of [
       "button[Recycle Chaos Rune, ready] is covered by span[Chaos Rune0 of 1] (0/49 points reach it, at 510,825)",
       "button[Choose Chaos Rune, exhausted] is covered by ul[You's units at Void Gate] (0/49 points reach it, at 510,825)",
     ]) {
