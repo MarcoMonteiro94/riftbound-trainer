@@ -588,6 +588,96 @@ test("fits every size in both themes, keeps 44px targets and AA, and does not ju
   }
 });
 
+test("draws the skeleton row separators like the real rows in both themes", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(VIEWPORTS[1]!);
+  await stubCardArt(page);
+  const borderTops = (selector: string) =>
+    page.evaluate(
+      (value) =>
+        [...document.querySelectorAll<HTMLElement>(value)].map((element) => {
+          const style = getComputedStyle(element);
+          return `${style.borderTopStyle} ${style.borderTopWidth} ${style.borderTopColor}`;
+        }),
+      selector,
+    );
+
+  for (const theme of THEMES) {
+    await page.unroute("**/api/leaderboard**");
+    await page.route("**/api/leaderboard**", () => new Promise(() => {}));
+    await page.goto("/leaderboard");
+    await setTheme(page, theme);
+    await page.reload();
+    await expect(page.getByTestId("leaderboard-loading")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const skeleton = await borderTops('[data-testid="leaderboard-skeleton-row"]');
+    expect(skeleton, `${theme} skeleton rows`).toHaveLength(7);
+
+    await page.unroute("**/api/leaderboard**");
+    await mockLeaderboard(page, (_season, _call, route) => json(route, payload(fullSeason())));
+    await page.reload();
+    await expect(screen(page)).toHaveAttribute("data-state", "ready");
+    const real = await borderTops('[data-testid="leaderboard-row"]');
+    expect(real.length, `${theme} real rows`).toBeGreaterThan(skeleton.length);
+    expect(real[1], `${theme} real separator`).toContain("1px");
+    expect(real[1], `${theme} real separator`).not.toContain("none");
+    expect(skeleton.slice(1), `${theme} skeleton separators`).toEqual(
+      real.slice(1, skeleton.length),
+    );
+  }
+});
+
+test("starts the content at the same height in every state at 1024x768", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(VIEWPORTS[1]!);
+  await stubCardArt(page);
+  const contentTop = async () => {
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    return page.evaluate(() => {
+      const root = document.querySelector('[data-testid="leaderboard"]')!;
+      const header = root.querySelector("header")!;
+      const content = header.nextElementSibling!;
+      return Math.round(content.getBoundingClientRect().top * 10) / 10;
+    });
+  };
+  const tops: Record<string, number> = {};
+
+  await mockLeaderboard(page, (_season, _call, route) => json(route, payload(fullSeason())));
+  await openLeaderboard(page);
+  tops.normal = await contentTop();
+  await page.unroute("**/api/leaderboard**");
+
+  await mockLeaderboard(page, (_season, _call, route) =>
+    json(route, { error: "internal_error" }, 500),
+  );
+  await page.goto("/leaderboard");
+  await expect(page.getByTestId("leaderboard-error")).toBeVisible();
+  tops.error = await contentTop();
+  await page.unroute("**/api/leaderboard**");
+
+  await mockLeaderboard(page, (_season, _call, route) =>
+    json(route, { error: "unauthorized" }, 401),
+  );
+  await page.route("**/login**", (route) => route.fulfill({ status: 204 }));
+  await page.goto("/leaderboard");
+  await expect(page.getByTestId("leaderboard-session-expired")).toBeVisible();
+  tops.expired = await contentTop();
+  await page.unroute("**/api/leaderboard**");
+
+  await mockLeaderboard(page, (_season, _call, route) => json(route, payload(fullSeason())));
+  await page.goto("/leaderboard?season=bad");
+  await expect(page.getByTestId("invalid-season")).toBeVisible();
+  tops.invalid = await contentTop();
+
+  for (const [name, top] of Object.entries(tops)) {
+    expect(
+      Math.abs(top - tops.normal!),
+      `${name} starts at ${top}, normal at ${tops.normal}`,
+    ).toBeLessThanOrEqual(1);
+  }
+});
+
 test("shows a visible focus on every control", async ({ page }) => {
   await serve(page, fewPlayers());
   await openLeaderboard(page);
