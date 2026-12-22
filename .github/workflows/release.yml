@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release (migrations + Fly WS server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Check required secrets
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          missing=""
+          if [ -z "${DIRECT_DATABASE_URL}" ]; then missing="${missing} DIRECT_DATABASE_URL"; fi
+          if [ -z "${FLY_API_TOKEN}" ]; then missing="${missing} FLY_API_TOKEN"; fi
+          if [ -n "${missing}" ]; then
+            echo "::error::Missing required secrets:${missing}. Add them in Settings > Secrets and variables > Actions before running Release."
+            exit 1
+          fi
+          if [[ "${DIRECT_DATABASE_URL}" == *":6543/"* ]]; then
+            echo "::error::DIRECT_DATABASE_URL must be the session pooler on port 5432, not the transaction pooler on 6543."
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Check deploy drift
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          DEPLOY_MAIN_SHA: ${{ github.sha }}
+          DEPLOY_WS_URL: https://ws.riftbound.prizecard.app
+        run: |
+          set +e
+          pnpm deploy:check
+          code=$?
+          set -e
+          if [ "$code" -eq 1 ]; then
+            echo "Drift detected: release will apply migrations and deploy the WS server."
+            exit 0
+          fi
+          exit "$code"
+      - name: Apply migrations (session pooler)
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+        run: pnpm db:migrate
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy WS server to Fly
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --config fly.toml --ha=false --app riftbound-ws --build-arg GIT_SHA=${{ github.sha }}

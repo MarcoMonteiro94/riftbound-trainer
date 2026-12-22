@@ -14,9 +14,11 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS builder
+ARG GIT_SHA=unknown
 COPY tsconfig.json ./
 COPY src ./src
-RUN pnpm online:build
+COPY scripts/deploy/build-online.ts ./scripts/deploy/build-online.ts
+RUN ONLINE_BUILD_SHA="${GIT_SHA}" pnpm online:build
 
 FROM node:${NODE_VERSION}-alpine AS runner
 ENV NODE_ENV=production

@@ -359,6 +359,70 @@ Troubleshooting:
 - Rodar o smoke `pnpm online:flow` contra produção e guardar o relatório; os
   itens acima só podem ser executados com as credenciais/conta (item 660).
 
+## 9. Release: banco e servidor WS acompanhando a main (#1229)
+
+A Vercel publica o app a cada merge na `main`; o banco (Supabase) e o servidor
+WS (Fly, `riftbound-ws`) precisam de um passo explícito. O endpoint
+`GET /version` do servidor online responde `{"version":"<sha>"}` com o commit
+passado no build (`ARG GIT_SHA` -> `ONLINE_BUILD_SHA` -> `pnpm online:build`;
+sem SHA responde `{"version":"unknown"}`), sem expor segredo.
+
+### Checagem local/CI (`pnpm deploy:check`)
+
+Somente leitura, não altera banco nem faz deploy. Compara as migrations de
+`supabase/migrations/meta/_journal.json` com `drizzle.__drizzle_migrations`
+(usando `DIRECT_DATABASE_URL`/session pooler 5432; faz só `SELECT`) e compara o
+SHA de `GET /version` do WS com o SHA da `main` (`DEPLOY_MAIN_SHA`, ou
+`origin/main`/`main`/`HEAD`).
+
+```sh
+DIRECT_DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-1-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require' \
+  pnpm deploy:check
+```
+
+- `DEPLOY_WS_URL` sobrescreve a URL do servidor (default
+  `https://ws.riftbound.prizecard.app`).
+- Lista as migrations faltantes (tags) e, para o WS, só considera atraso quando
+  mudou código que entra no bundle do servidor (`src/server/online/`,
+  `src/lib/sim/{online,engine,scripts,cards}/`, os módulos de banco/auth usados
+  pelo servidor, `Dockerfile.online` e dependências). Mudança só de UI/docs não
+  exige redeploy do WS.
+- `unknown` (ou um servidor antigo sem `/version`, HTTP 404) é tratado como
+  atraso/não confirmado.
+- Saída: `0` tudo em dia; `1` há atraso; `2` erro de conexão/ambiente. Nunca
+  imprime a URL com senha nem tokens.
+
+### Workflow de release (manual por enquanto)
+
+`.github/workflows/release.yml` tem apenas `workflow_dispatch` (o `ci.yml` não
+foi alterado). Rode em **Actions -> Release -> Run workflow** na `main`. Na
+ordem, parando no primeiro erro: valida os secrets e falha com a lista clara de
+qual falta sem imprimir valores; roda `pnpm deploy:check` (se houver atraso,
+segue para corrigir; erro de conexão para); aplica as migrations pela session
+pooler (`pnpm db:migrate` com `DIRECT_DATABASE_URL`); e faz o deploy do Fly
+passando o SHA (`flyctl deploy --config fly.toml --ha=false --app riftbound-ws
+--build-arg GIT_SHA=<sha>`).
+
+Secrets necessários em **Settings -> Secrets and variables -> Actions**:
+
+| Secret                | Valor                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DIRECT_DATABASE_URL` | URL da session pooler do Supabase (`aws-1-sa-east-1.pooler.supabase.com:5432`, `?sslmode=require`), como em `~/.config/riftbound/supabase.env` (`DATABASE_URL_SESSION`). |
+| `FLY_API_TOKEN`       | Token do Fly.io do app `riftbound-ws` (`fly tokens create deploy --app riftbound-ws`).                                                                                   |
+
+Depois do primeiro deploy, confira `curl -fsS https://ws.riftbound.prizecard.app/version`
+(sem segredo no corpo) e `pnpm deploy:check` de novo: deve sair `0` com
+`deploy:check: OK`.
+
+Para passar a automático depois do CI verde na `main`, troque o gatilho por
+`workflow_run` (`workflows: [CI]`, `types: [completed]`, condição
+`github.event.workflow_run.conclusion == 'success'` e
+`github.event.workflow_run.head_branch == 'main'`) usando
+`github.event.workflow_run.head_sha` como `DEPLOY_MAIN_SHA`/`GIT_SHA`, ou
+proteja a branch `main` exigindo o CI verde antes do merge. Mantenha a
+concorrência serial (`release-production`) para dois releases não aplicarem
+migrations/deploy ao mesmo tempo.
+
 ---
 
 ## Alvo alternativo/fallback: VPS Linux + Docker Compose (#995)
