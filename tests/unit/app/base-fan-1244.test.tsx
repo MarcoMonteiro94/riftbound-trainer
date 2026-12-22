@@ -67,10 +67,11 @@ describe("#1244 Base fan with a ready unit beside exhausted units", () => {
 });
 
 describe("#1250 narrow Base fan measurement", () => {
-  it("switches to the wide row only when the short fan would overlap past 10%", () => {
-    expect(baseFanNeedsWide(313, 227)).toBe(true);
+  it("switches to the wide row only when the short fan needs 1.5x the band width", () => {
     expect(baseFanNeedsWide(313, 137)).toBe(true);
     expect(baseFanNeedsWide(249, 137)).toBe(true);
+    expect(baseFanNeedsWide(313, 200)).toBe(true);
+    expect(baseFanNeedsWide(313, 227)).toBe(false);
     expect(baseFanNeedsWide(188, 184)).toBe(false);
     expect(baseFanNeedsWide(249, 227)).toBe(false);
     expect(baseFanNeedsWide(0, 0)).toBe(false);
