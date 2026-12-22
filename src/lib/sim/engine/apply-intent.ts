@@ -69,6 +69,7 @@ export interface ApplyOptions {
 
 /** `produce` without auto-freezing, for the trusted path: its states are not frozen deeply. */
 const produceUnfrozen = new Immer({ autoFreeze: false }).produce;
+const produceDry = new Immer({ autoFreeze: false }).produce;
 
 /**
  * How `runIntent` goes: `strict` is the default (Zod parse, frozen result,
@@ -181,7 +182,16 @@ function runIntent(
     checkPreconditions(state, intent, reject);
     // A `decide` may resume a suspended effect: it settles even in a dry run.
     const settle = mode === "trusted" || intent.type === "decide";
-    return performIntent(state, intent, defs, rules, reject, produceUnfrozen, settle);
+    return performIntent(
+      state,
+      intent,
+      defs,
+      rules,
+      reject,
+      produceUnfrozen,
+      settle,
+      mode === "dry",
+    );
   }
   const parsed = intentSchema.safeParse(input);
   if (!parsed.success) {
@@ -290,6 +300,7 @@ function performIntent(
   reject: Reject,
   produce: typeof produceUnfrozen,
   settle: boolean,
+  dry = false,
 ): ApplyResult {
   let initial = state;
   let original = intent;
@@ -325,6 +336,7 @@ function performIntent(
   let events: GameEvent[] = [];
   const runtimeRules: EngineRules = {
     ...rules,
+    ...(dry ? { dryCheck: true } : {}),
     replacementRuntime: {
       defs,
       choose(seat, sourceId) {
