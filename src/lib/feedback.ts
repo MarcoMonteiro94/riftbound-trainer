@@ -445,13 +445,31 @@ export function formatFileSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-/** Client-side screenshot validation; returns an English error or `null`. */
+export const FEEDBACK_SCREENSHOT_BUCKET = "feedback-screenshots";
+
+const SCREENSHOT_TYPES: Readonly<Record<string, { readonly mime: string; readonly ext: string }>> =
+  {
+    "image/png": { mime: "image/png", ext: "png" },
+    "image/jpeg": { mime: "image/jpeg", ext: "jpg" },
+    "image/jpg": { mime: "image/jpeg", ext: "jpg" },
+    "image/webp": { mime: "image/webp", ext: "webp" },
+    "image/gif": { mime: "image/gif", ext: "gif" },
+  };
+
+/** MIME type and extension of an allowed screenshot (PNG, JPG, WebP or GIF), or `null`. */
+export function normalizeScreenshotType(
+  type: string,
+): { readonly mime: string; readonly ext: string } | null {
+  return SCREENSHOT_TYPES[type.trim().toLowerCase()] ?? null;
+}
+
+/** Client- and server-side screenshot validation; returns an English error or `null`. */
 export function validateScreenshotFile(file: {
   readonly name: string;
   readonly size: number;
   readonly type: string;
 }): string | null {
-  if (!file.type.toLowerCase().startsWith("image/")) {
+  if (normalizeScreenshotType(file.type) === null) {
     return "Attach an image file (PNG, JPG, WebP or GIF).";
   }
   if (file.size <= 0) return "This file is empty.";

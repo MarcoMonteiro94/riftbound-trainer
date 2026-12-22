@@ -105,6 +105,9 @@ const refreshTokens = new Map<string, MockUser>();
 const pendingOAuthCodes = new Map<string, PendingOAuthCode>();
 let nextGithubIssueNumber = 1000;
 
+const FEEDBACK_BUCKET = "feedback-screenshots";
+const storageObjects = new Map<string, { readonly bytes: Buffer; readonly contentType: string }>();
+
 function publicUser(user: MockUser) {
   const now = new Date().toISOString();
   const provider = user.provider ?? "email";
@@ -175,10 +178,14 @@ function sendError(res: ServerResponse, status: number, code: string, msg: strin
   sendJson(res, status, { code: status, error_code: code, msg, message: msg });
 }
 
-async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readRawBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  const text = Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const text = (await readRawBody(req)).toString("utf8");
   if (text.trim() === "") return {};
   try {
     return JSON.parse(text) as Record<string, unknown>;
@@ -238,6 +245,49 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     sendJson(res, 201, {
       html_url: `https://github.com/test/repo/issues/${number}`,
       number,
+    });
+    return;
+  }
+  // Mock mínimo do Supabase Storage para o upload de screenshots (#1232):
+  // exige access token válido e o caminho na pasta do próprio usuário (RLS).
+  const publicPrefix = `/storage/v1/object/public/${FEEDBACK_BUCKET}/`;
+  if (url.pathname.startsWith(publicPrefix) && req.method === "GET") {
+    const objectPath = decodeURIComponent(url.pathname.slice(publicPrefix.length));
+    const stored = storageObjects.get(objectPath);
+    if (!stored) {
+      sendError(res, 404, "not_found", "Object not found");
+      return;
+    }
+    res.writeHead(200, {
+      "content-type": stored.contentType,
+      "content-length": stored.bytes.length,
+    });
+    res.end(stored.bytes);
+    return;
+  }
+  const uploadPrefix = `/storage/v1/object/${FEEDBACK_BUCKET}/`;
+  if (url.pathname.startsWith(uploadPrefix) && (req.method === "POST" || req.method === "PUT")) {
+    const token = bearer(req);
+    const user = token === null ? undefined : accessTokens.get(token);
+    if (!user || !user.confirmed) {
+      sendError(res, 401, "bad_jwt", "invalid JWT");
+      return;
+    }
+    const objectPath = decodeURIComponent(url.pathname.slice(uploadPrefix.length));
+    if (!objectPath.startsWith(`${user.id}/`)) {
+      sendError(res, 403, "forbidden", "Object path must be inside the user's folder");
+      return;
+    }
+    const bytes = await readRawBody(req);
+    const rawType = req.headers["content-type"];
+    const contentType =
+      typeof rawType === "string" && rawType.trim() !== ""
+        ? rawType.split(";")[0]!.trim()
+        : "application/octet-stream";
+    storageObjects.set(objectPath, { bytes, contentType });
+    sendJson(res, 200, {
+      Id: randomUUID(),
+      Key: `${FEEDBACK_BUCKET}/${objectPath}`,
     });
     return;
   }

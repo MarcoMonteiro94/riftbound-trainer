@@ -1,54 +1,39 @@
 /**
- * Upload opcional do screenshot do feedback para o bucket Supabase
- * `feedback-screenshots` (issue #1210): caminho `{userId}/{timestamp}.{ext}`,
- * mesmo padrão do PrizeCard. Só roda no browser.
+ * Upload opcional do screenshot do feedback (issue #1210/#1232): o browser
+ * manda o arquivo para a rota autenticada `/api/feedback/screenshot` (a sessão
+ * vive em cookies httpOnly no servidor) e recebe a URL pública. Nunca lê
+ * `process.env` nem fala direto com o Supabase Storage no client.
  */
-import { createBrowserClient } from "@supabase/ssr";
-import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { validateScreenshotFile } from "@/lib/feedback";
 
 export type ScreenshotUploadResult =
   { readonly ok: true; readonly url: string } | { readonly ok: false; readonly error: string };
 
-function extensionOf(file: File): string {
-  const fromName = /\.(png|jpe?g|webp|gif)$/i.exec(file.name)?.[1]?.toLowerCase();
-  if (fromName !== undefined) return fromName === "jpeg" ? "jpg" : fromName;
-  const fromType = file.type.split("/")[1]?.toLowerCase() ?? "";
-  if (fromType === "jpeg") return "jpg";
-  return /^[a-z0-9]+$/.test(fromType) && fromType.length <= 5 ? fromType : "png";
-}
+const UPLOAD_FAILED_MESSAGE = "Couldn't upload the screenshot. Try again.";
 
 export async function uploadFeedbackScreenshot(file: File): Promise<ScreenshotUploadResult> {
   const invalid = validateScreenshotFile({ name: file.name, size: file.size, type: file.type });
   if (invalid !== null) return { ok: false, error: invalid };
-  const config = readSupabasePublicConfig();
-  if (config === null) {
-    return { ok: false, error: "Screenshot upload isn't configured." };
-  }
   try {
-    const supabase = createBrowserClient(config.url, config.anonKey);
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-    if (userError || !user) {
-      return { ok: false, error: "Sign in to attach a screenshot." };
+    const body = new FormData();
+    body.append("file", file);
+    const response = await fetch("/api/feedback/screenshot", { method: "POST", body });
+    const payload = (await response.json().catch(() => null)) as {
+      readonly url?: unknown;
+      readonly message?: unknown;
+    } | null;
+    if (!response.ok) {
+      const message =
+        typeof payload?.message === "string" && payload.message.trim() !== ""
+          ? payload.message
+          : UPLOAD_FAILED_MESSAGE;
+      return { ok: false, error: message };
     }
-    const fileName = `${user.id}/${Date.now()}.${extensionOf(file)}`;
-    const bucket = supabase.storage.from("feedback-screenshots");
-    const { error: uploadError } = await bucket.upload(fileName, file, {
-      contentType: file.type,
-      upsert: false,
-    });
-    if (uploadError) {
-      return { ok: false, error: "Couldn't upload the screenshot. Try again." };
+    if (typeof payload?.url !== "string" || payload.url === "") {
+      return { ok: false, error: UPLOAD_FAILED_MESSAGE };
     }
-    const { data } = bucket.getPublicUrl(fileName);
-    if (!data.publicUrl) {
-      return { ok: false, error: "Couldn't upload the screenshot. Try again." };
-    }
-    return { ok: true, url: data.publicUrl };
+    return { ok: true, url: payload.url };
   } catch {
-    return { ok: false, error: "Couldn't upload the screenshot. Try again." };
+    return { ok: false, error: UPLOAD_FAILED_MESSAGE };
   }
 }

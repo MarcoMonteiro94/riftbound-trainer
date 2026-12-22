@@ -19,6 +19,7 @@ import {
   E2E_PLAYER_EMAIL,
   E2E_PLAYER_ID,
 } from "./support/auth-state";
+import { MOCK_SUPABASE_PORT } from "./support/auth-state";
 import { openMenu, waitForBoard } from "./helpers";
 
 const PIXEL = Buffer.from(
@@ -203,6 +204,62 @@ test.describe("regular player", () => {
     });
     expect(issue.status()).toBe(403);
   });
+
+  test("attaches a screenshot on /feedback and shows it on the detail (#1232)", async ({
+    page,
+    browser,
+  }) => {
+    const title = tag("Feedback with screenshot");
+    createdTitles.push(title);
+    await page.goto("/feedback");
+    await expect(page.getByTestId("feedback-page")).toBeVisible();
+    await expect(page.getByTestId("feedback-loading")).toHaveCount(0);
+
+    await page.getByTestId("new-feedback-button").click();
+    const dialog = page.getByTestId("feedback-dialog");
+    await expect(dialog).toBeVisible();
+    await page.getByTestId("feedback-title").fill(title);
+    await page.getByTestId("feedback-description").fill("The board flickered on settle.");
+    await page
+      .getByTestId("feedback-screenshot-input")
+      .setInputFiles({ name: "board.png", mimeType: "image/png", buffer: PIXEL });
+    await expect(page.getByTestId("feedback-screenshot-file")).toContainText("board.png");
+    await page.getByTestId("feedback-submit").click();
+    await expect(page.getByTestId("feedback-sent")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("feedback-send-error")).toHaveCount(0);
+    await page.getByTestId("feedback-sent-close").click();
+    await expect(dialog).toHaveCount(0);
+
+    const id = await feedbackIdByTitle(title);
+    const rows = await (await db())<{ screenshot_url: string | null }[]>`
+      select screenshot_url from feedback where id = ${id}`;
+    const screenshotUrl = rows[0]?.screenshot_url ?? "";
+    expect(screenshotUrl).toMatch(
+      new RegExp(
+        `^http://127\\.0\\.0\\.1:${MOCK_SUPABASE_PORT}/storage/v1/object/public/feedback-screenshots/${USER.id}/\\d+\\.png$`,
+      ),
+    );
+
+    const item = page.getByTestId("feedback-item").filter({ hasText: title });
+    await expect(item).toBeVisible();
+    await item.click();
+    const screenshot = page.getByTestId("feedback-screenshot");
+    await expect(screenshot).toBeVisible();
+    await expect(screenshot).toHaveAttribute("src", screenshotUrl);
+    await expect
+      .poll(() => screenshot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBe(1);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+    // A direct upload without a session cookie is rejected (httpOnly session stays server-side).
+    const guest = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const guestPage = await guest.newPage();
+    const unauthorized = await guestPage.request.post("/api/feedback/screenshot", {
+      multipart: { file: { name: "board.png", mimeType: "image/png", buffer: PIXEL } },
+    });
+    expect(unauthorized.status()).toBe(401);
+    await guest.close();
+  });
 });
 
 test.describe("admin", () => {
@@ -383,16 +440,29 @@ test.describe("bug report on the Practice board", () => {
     await page
       .getByTestId("feedback-description")
       .fill("The battlefield prompt stayed on screen after I scored.");
+    await page
+      .getByTestId("feedback-screenshot-input")
+      .setInputFiles({ name: "board.png", mimeType: "image/png", buffer: PIXEL });
+    await expect(page.getByTestId("feedback-screenshot-file")).toContainText("board.png");
     await page.getByTestId("feedback-submit").click();
-    await expect(page.getByTestId("feedback-sent")).toBeVisible();
+    await expect(page.getByTestId("feedback-sent")).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("feedback-sent-close").click();
     await expect(dialog).toHaveCount(0);
 
     const id = await feedbackIdByTitle(title);
     const rows = await (await db())<
-      { context: Record<string, unknown> | null; user_id: string }[]
-    >`select context, user_id from feedback where id = ${id}`;
+      {
+        context: Record<string, unknown> | null;
+        user_id: string;
+        screenshot_url: string | null;
+      }[]
+    >`select context, user_id, screenshot_url from feedback where id = ${id}`;
     expect(rows[0]?.user_id).toBe(ADMIN_ID);
+    expect(rows[0]?.screenshot_url).toMatch(
+      new RegExp(
+        `^http://127\\.0\\.0\\.1:${MOCK_SUPABASE_PORT}/storage/v1/object/public/feedback-screenshots/${ADMIN_ID}/\\d+\\.png$`,
+      ),
+    );
     expect(rows[0]?.context).toMatchObject({
       version: 1,
       screen: "practice",
@@ -409,6 +479,14 @@ test.describe("bug report on the Practice board", () => {
     await expect(item).toContainText("Match snapshot");
     await item.click();
     await expect(page.getByTestId("feedback-detail-title")).toHaveText(title);
+    const boardScreenshot = page.getByTestId("feedback-screenshot");
+    await expect(boardScreenshot).toBeVisible();
+    await expect(boardScreenshot).toHaveAttribute("src", rows[0]!.screenshot_url!);
+    await expect
+      .poll(() =>
+        boardScreenshot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
+      )
+      .toBe(1);
     await expect(page.getByTestId("feedback-context")).toBeVisible();
     await expect(page.getByTestId("feedback-context-turn")).toHaveText("1 · Main");
     await expect(page.getByTestId("feedback-context-active-player")).toHaveText("You");
