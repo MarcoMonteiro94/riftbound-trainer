@@ -81,6 +81,8 @@ async function removeDeck(): Promise<void> {
 
 test.skip(databaseUrl() === null, "Long saved deck test needs DATABASE_URL (local/CI Postgres).");
 
+// Serializa os testes: o beforeAll semeia o mesmo deck no Postgres (#1226).
+test.describe.configure({ mode: "serial" });
 let fixture: Awaited<ReturnType<typeof startOnlineFixture>>;
 
 test.beforeAll(async () => {
@@ -95,7 +97,7 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
+test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 const SHAPES = [
   { name: "360x740", width: 360, height: 740 },
