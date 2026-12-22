@@ -777,7 +777,8 @@ export function matchesFilter(
   }
 
   if (filter.atEventLocation !== undefined) {
-    const at = where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
     if (at === null) return false;
     const from = ctx.eventFrom;
     const to = ctx.eventTo;
@@ -811,7 +812,8 @@ export function matchesFilter(
   }
 
   if (filter.at !== undefined) {
-    const at = where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
     if (at?.kind !== "battlefield") return false;
     if (!boundObjects(ctx, filter.at).some((field) => String(field) === String(at.id))) {
       return false;
@@ -819,7 +821,8 @@ export function matchesFilter(
   }
 
   if (filter.atLocationOf !== undefined) {
-    const at = where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationAt(state, where) as Location | null);
     if (at === null) return false;
     const matches = boundObjects(ctx, filter.atLocationOf).some((ref) => {
       if (!Object.hasOwn(state.cards, ref)) return false;
@@ -1184,8 +1187,7 @@ export function isUntargetable(
   const at = where === undefined ? locateCard(state, objectId) : where;
   const controller = controllerOfObject(state, instance, at);
   return (
-    effects ??
-    allEffects(state, ctx.defs, ctx.rules.effectProviders, UNTARGETABLE_EFFECTS)
+    effects ?? allEffects(state, ctx.defs, ctx.rules.effectProviders, UNTARGETABLE_EFFECTS)
   ).some(
     (effect) =>
       effect.target === objectId &&

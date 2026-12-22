@@ -67,9 +67,7 @@ export const STANDARD_MOVE_EFFECTS = effectOpFilter("standardMove", [
   "restriction",
   "standardMoveCost",
 ]);
-export const STANDARD_MOVE_COST_EFFECTS = effectOpFilter("standardMoveCost", [
-  "standardMoveCost",
-]);
+export const STANDARD_MOVE_COST_EFFECTS = effectOpFilter("standardMoveCost", ["standardMoveCost"]);
 export const ACTIVATED_ABILITY_EFFECTS = effectOpFilter("activatedAbility", [
   "grantAbility",
   "grantActivatedAbilities",

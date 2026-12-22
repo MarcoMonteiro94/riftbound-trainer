@@ -69,7 +69,6 @@ export interface ApplyOptions {
 
 /** `produce` without auto-freezing, for the trusted path: its states are not frozen deeply. */
 const produceUnfrozen = new Immer({ autoFreeze: false }).produce;
-const produceDry = new Immer({ autoFreeze: false }).produce;
 
 /**
  * How `runIntent` goes: `strict` is the default (Zod parse, frozen result,

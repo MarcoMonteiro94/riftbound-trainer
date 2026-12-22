@@ -530,11 +530,7 @@ function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolea
 }
 
 const definitionScanCache = new WeakMap<CardDefinitionMap, Map<string, boolean>>();
-function cachedDefinitionScan(
-  defs: CardDefinitionMap,
-  key: string,
-  scan: () => boolean,
-): boolean {
+function cachedDefinitionScan(defs: CardDefinitionMap, key: string, scan: () => boolean): boolean {
   let byKey = definitionScanCache.get(defs);
   if (byKey === undefined) definitionScanCache.set(defs, (byKey = new Map()));
   const cached = byKey.get(key);
@@ -1056,12 +1052,7 @@ export function collectTriggers(
   const effectsFor = (state: GameState): ContinuousEffect[] => {
     let ofState = memo.get(state);
     if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
-    return (ofState.effects ??= allEffects(
-      state,
-      defs,
-      rules.effectProviders,
-      TRIGGER_EFFECTS,
-    ));
+    return (ofState.effects ??= allEffects(state, defs, rules.effectProviders, TRIGGER_EFFECTS));
   };
   const keywordsFor = (state: GameState, id: CardInstanceId): readonly KeywordInstance[] => {
     let ofState = memo.get(state);

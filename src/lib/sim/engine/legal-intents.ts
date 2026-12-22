@@ -41,11 +41,7 @@ import type { IntentInput } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
 import { hideCostOptions } from "./hide";
 import { allEffects } from "./layers";
-import {
-  ACTIVATED_ABILITY_EFFECTS,
-  COST_EFFECTS,
-  STANDARD_MOVE_EFFECTS,
-} from "./effect-filters";
+import { ACTIVATED_ABILITY_EFFECTS, COST_EFFECTS, STANDARD_MOVE_EFFECTS } from "./effect-filters";
 import { hasRestriction } from "./restrictions";
 import { prospectiveCost } from "./play";
 import { prospectiveAbilityCost } from "./costs";
@@ -236,9 +232,7 @@ function priorityCandidates(
     const timing = timingOf(state, defs, cardId, rules.effectProviders);
     // 822.1.b: Ambush gives [Reaction] toward its battlefields only.
     const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
-    const ambush = timed
-      ? []
-      : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
+    const ambush = timed ? [] : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
     if (!timed && ambush.length === 0) continue;
     const context = spendContext(state, { kind: "playCard", cardType: def.type });
     const priceForLocation = (location?: Location) => {
@@ -268,22 +262,15 @@ function priorityCandidates(
     };
     const unitLike = def.type === "unit" || isPrintedUnitGear(def);
     const locations = (
-      timed
-        ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders)
-        : ambush
+      timed ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders) : ambush
     ).filter(
       (location) =>
         !(
           unitLike &&
           location.kind === "battlefield" &&
-          hasRestriction(
-            state,
-            defs,
-            seat,
-            "playUnitToBattlefield",
-            providers,
-            { battlefield: location.id },
-          )
+          hasRestriction(state, defs, seat, "playUnitToBattlefield", providers, {
+            battlefield: location.id,
+          })
         ),
     );
     const locationSensitive =
@@ -359,8 +346,7 @@ function hideCandidates(
   const targets = state.battlefields.filter(
     (bf) =>
       bf.controller === seat &&
-      facedownCardsOf(bf).length <
-        facedownLimitOf(state, defs, rules.effectProviders, bf.card),
+      facedownCardsOf(bf).length < facedownLimitOf(state, defs, rules.effectProviders, bf.card),
   );
   if (targets.length === 0) return [];
   const costs = hideCostOptions(state, defs, rules.effectProviders, seat);
