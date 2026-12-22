@@ -7,6 +7,7 @@ import {
   AUTH_STATE_PATHS,
   E2E_ALLOWLISTED_EMAIL,
   E2E_EXTRA_ACCOUNTS,
+  E2E_ONLINE_ACCOUNT_OFFSET,
   E2E_NON_BETA_EMAIL,
   E2E_PLAYER_EMAIL,
   E2E_PLAYER_PASSWORD,
@@ -17,11 +18,16 @@ setup.use({ storageState: { cookies: [], origins: [] } });
 
 const ACCOUNTS = [
   { email: E2E_PLAYER_EMAIL, password: E2E_PLAYER_PASSWORD, statePath: AUTH_STATE_PATH },
-  ...E2E_EXTRA_ACCOUNTS.map((account, index) => ({
-    email: account.email,
-    password: account.password,
-    statePath: AUTH_STATE_PATHS[index + 1]!,
-  })),
+  ...E2E_EXTRA_ACCOUNTS.filter(
+    (_, index) => index < E2E_ONLINE_ACCOUNT_OFFSET || process.env.E2E_ONLINE === "1",
+  ).map((account) => {
+    const index = E2E_EXTRA_ACCOUNTS.indexOf(account);
+    return {
+      email: account.email,
+      password: account.password,
+      statePath: AUTH_STATE_PATHS[index + 1]!,
+    };
+  }),
   { email: E2E_NON_BETA_EMAIL, password: E2E_PLAYER_PASSWORD, statePath: NON_BETA_AUTH_STATE_PATH },
   {
     email: E2E_ALLOWLISTED_EMAIL,

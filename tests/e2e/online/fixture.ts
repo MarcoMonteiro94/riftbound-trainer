@@ -16,6 +16,7 @@ import {
   AUTH_STATE_PATHS,
   E2E_BETA_ALLOWLIST,
   E2E_BETA_CUTOFF,
+  E2E_ONLINE_ACCOUNT_OFFSET,
   MOCK_SUPABASE_ANON_KEY,
   MOCK_SUPABASE_URL,
   ONLINE_E2E_WORKERS,
@@ -39,8 +40,10 @@ let nextAccountSlot = 1;
 
 /** Um storageState de conta de teste distinto a cada contexto (dois assentos não podem ser a mesma conta). */
 export function nextTestAuthState(): string {
-  const all = AUTH_STATE_PATHS.length > 1 ? AUTH_STATE_PATHS.slice(1) : AUTH_STATE_PATHS;
-  // Com 2 workers, cada um usa a sua metade das contas extras (sem colisão no Postgres compartilhado).
+  const extras = AUTH_STATE_PATHS.length > 1 ? AUTH_STATE_PATHS.slice(1) : AUTH_STATE_PATHS;
+  const all =
+    extras.length > E2E_ONLINE_ACCOUNT_OFFSET ? extras.slice(E2E_ONLINE_ACCOUNT_OFFSET) : extras;
+  // Contas dedicadas (13–24) divididas entre workers, separadas das fixas dos outros specs.
   const worker = workerIndex() % ONLINE_E2E_WORKERS;
   const size = Math.max(1, Math.ceil(all.length / ONLINE_E2E_WORKERS));
   const pool = all.slice(worker * size, (worker + 1) * size);

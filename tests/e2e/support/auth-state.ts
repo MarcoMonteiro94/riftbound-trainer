@@ -23,13 +23,15 @@ export const E2E_ALLOWLISTED_ID = "66666666-6666-4666-8666-666666666666";
 export const E2E_BETA_CUTOFF = "2026-12-01T00:00:00.000Z";
 export const E2E_BETA_ALLOWLIST = E2E_ALLOWLISTED_EMAIL;
 
-export const E2E_EXTRA_ACCOUNTS = Array.from({ length: 12 }, (_, index) => ({
+export const E2E_EXTRA_ACCOUNTS = Array.from({ length: 24 }, (_, index) => ({
   id: `100000${String(index + 2).padStart(2, "0")}-0000-4000-8000-000000000000`,
   email: `e2e${index + 1}@riftbound.gg`,
   password: E2E_PLAYER_PASSWORD,
 }));
 
 export const AUTH_STATE_PATH = path.join(AUTH_DIR, "player.json");
+/** Contas 13–24 são exclusivas dos workers online (sem colidir com paths fixos de outros specs). */
+export const E2E_ONLINE_ACCOUNT_OFFSET = 12;
 export const AUTH_STATE_PATHS = [
   AUTH_STATE_PATH,
   ...E2E_EXTRA_ACCOUNTS.map((_, index) => path.join(AUTH_DIR, `account-${index + 1}.json`)),

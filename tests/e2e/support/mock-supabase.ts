@@ -46,7 +46,7 @@ const GOOGLE_USER: MockUser = {
   },
 };
 
-const extraPlayers: MockUser[] = Array.from({ length: 12 }, (_, index) => ({
+const extraPlayers: MockUser[] = Array.from({ length: 24 }, (_, index) => ({
   id: `100000${String(index + 2).padStart(2, "0")}-0000-4000-8000-000000000000`,
   email: `e2e${index + 1}@riftbound.gg`,
   password: "correcthorse",
