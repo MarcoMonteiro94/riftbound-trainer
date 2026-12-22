@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectDecisionNotModal } from "./support/decision-center";
 
 // #1163: no practice, a decisão pendente também é um diálogo central (não mais
 // no rail/anchor), com Minimize no header; minimizado vira uma barra compacta
@@ -27,8 +28,7 @@ test("practice decision is centred in every viewport/theme with Minimize and boa
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/practice?scenario=annie-ready-runes-late");
     const dialog = page.getByTestId("decision");
-    await expect(dialog).toHaveAttribute("role", "dialog");
-    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await expectDecisionNotModal(page, viewport.name);
     await expect(dialog).toHaveAttribute("data-modal", "true");
     await expect(dialog).toContainText("Annie - Dark Child: ready up to 2 runes");
 
@@ -59,6 +59,10 @@ test("practice decision is centred in every viewport/theme with Minimize and boa
           (el) =>
             el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !el.disabled,
         );
+        const field = document
+          .querySelector<HTMLElement>('[data-area="field"]')!
+          .getBoundingClientRect();
+        const desktop = window.innerWidth >= 900 && window.innerHeight > 500;
         return {
           dialog: {
             x: round(r.x),
@@ -68,6 +72,12 @@ test("practice decision is centred in every viewport/theme with Minimize and boa
             right: round(r.right),
             bottom: round(r.bottom),
           },
+          center: desktop
+            ? {
+                x: round(field.x + field.width / 2),
+                y: round(field.y + field.height / 2),
+              }
+            : { x: round(window.innerWidth / 2), y: round(window.innerHeight / 2) },
           viewport: { width: window.innerWidth, height: window.innerHeight },
           scroll,
           targets,
@@ -83,11 +93,11 @@ test("practice decision is centred in every viewport/theme with Minimize and boa
       });
       const label = `${viewport.name} ${theme}`;
       expect(
-        Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - viewport.width / 2),
+        Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - metrics.center.x),
         `${label}: centred x`,
       ).toBeLessThanOrEqual(1.5);
       expect(
-        Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - viewport.height / 2),
+        Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - metrics.center.y),
         `${label}: centred y`,
       ).toBeLessThanOrEqual(1.5);
       expect(metrics.dialog.x, `${label}: left`).toBeGreaterThanOrEqual(-1);

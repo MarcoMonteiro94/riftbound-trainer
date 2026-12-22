@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectDecisionCentred } from "./support/decision-center";
 
 // #642: on every desktop size the board never scrolls and neither does the side panel.
 // A decision waiting in the panel shows whole, its Confirm on screen, with no inner
@@ -47,8 +48,7 @@ for (const [width, height] of VIEWPORTS) {
             pageScrolls: root.scrollHeight > root.clientHeight + 1,
           };
         });
-        expect(result.box.x + result.box.width / 2, "centred x").toBeCloseTo(width / 2, 0);
-        expect(result.box.y + result.box.height / 2, "centred y").toBeCloseTo(height / 2, 0);
+        await expectDecisionCentred(page, `${scenario}${bot ? " vs bot" : ""} ${width}x${height}`);
         expect(result.box.y, "dialog top inside viewport").toBeGreaterThanOrEqual(-1);
         expect(
           result.box.y + result.box.height,

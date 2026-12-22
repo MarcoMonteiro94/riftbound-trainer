@@ -3366,3 +3366,28 @@ a.boardRailButton {
     border-color: var(--color-border);
   }
 }
+
+/* #1284: while a decision is open the board rail stays above the decision
+   layer so Undo/Redo stay reachable without minimizing; in landscape the turn
+   actions join the rail at its foot, clear of the dialog. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .table:has([data-testid="decision-layer"]) .rail {
+    z-index: 82;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .table:has([data-testid="decision-layer"]) .rail .railGroup[aria-label="Turn actions"] {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* #1284: while a practice decision is open, the header's history popover can
+   extend over the board; keep it above the decision scrim, yet below Setup,
+   Help and the card preview overlays. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .table:has([data-testid="decision-layer"][data-surface="practice"]) .header {
+    z-index: 64;
+  }
+}

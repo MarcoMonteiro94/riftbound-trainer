@@ -329,6 +329,7 @@ interface Box {
 
 interface DecisionMetrics {
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly field: Box | null;
   readonly dialog: Box;
   readonly header: Box;
   readonly body: Box;
@@ -463,6 +464,7 @@ async function readDecision(page: Page): Promise<DecisionMetrics> {
     const timer = dialog.querySelector<HTMLElement>('[data-testid="decision-timer"]');
     return {
       viewport: { width: window.innerWidth, height: window.innerHeight },
+      field: field !== null ? box(field) : null,
       dialog: dialogBox,
       header: box(header),
       body: box(body),
@@ -621,7 +623,7 @@ async function expectDecisionLayout(
   const dialog = page.getByTestId("decision");
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("role", "dialog");
-  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(dialog).not.toHaveAttribute("aria-modal", "true");
   await expect(dialog).toHaveAttribute("data-decision-kind", options.kind);
   await expect(dialog).toHaveAttribute("aria-labelledby", /.+/);
   await page.waitForTimeout(120);
@@ -649,12 +651,21 @@ async function expectDecisionLayout(
   expect(metrics.dialog.bottom, `${label}: dialog bottom margin`).toBeLessThanOrEqual(
     metrics.viewport.height - 2,
   );
+  const desktop = metrics.viewport.width >= 900 && metrics.viewport.height > 500;
+  const centerX =
+    desktop && metrics.field !== null
+      ? metrics.field.x + metrics.field.width / 2
+      : metrics.viewport.width / 2;
+  const centerY =
+    desktop && metrics.field !== null
+      ? metrics.field.y + metrics.field.height / 2
+      : metrics.viewport.height / 2;
   expect(
-    Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - metrics.viewport.width / 2),
+    Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - centerX),
     `${label}: dialog horizontally centered`,
   ).toBeLessThanOrEqual(1.5);
   expect(
-    Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - metrics.viewport.height / 2),
+    Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - centerY),
     `${label}: dialog vertically centered`,
   ).toBeLessThanOrEqual(1.5);
   if (options.expectedPlacement === "center") {
@@ -673,7 +684,7 @@ async function expectDecisionLayout(
   expect(metrics.footerPosition, `${label}: footer is sticky`).toBe("sticky");
 
   expect(metrics.role, `${label}: role`).toBe("dialog");
-  expect(metrics.ariaModal, `${label}: aria-modal`).toBe("true");
+  expect(metrics.ariaModal, `${label}: no aria-modal`).not.toBe("true");
   expect(metrics.labelledBy, `${label}: accessible name`).toBeTruthy();
   expect(metrics.headingText, `${label}: heading`).toBe("Decision");
   expect(metrics.timerAria, `${label}: timer aria`).toMatch(
@@ -682,12 +693,10 @@ async function expectDecisionLayout(
   expect(metrics.scrim, `${label}: scrim`).not.toBe("rgba(0, 0, 0, 0)");
   if (options.text !== undefined) expect(metrics.text).toMatch(options.text);
 
-  // Focus/inert/ARIA: opponent seat and modal kind keep the #1031 contract.
+  // Focus/inert/ARIA: the side panel stays live (#1284); only the field blocks.
   expect(metrics.headingFocused, `${label}: heading focused`).toBe(true);
-  expect(metrics.mainInert, `${label}: main inert`).toBe(!options.passthrough);
-  expect(metrics.mainAriaHidden === "true", `${label}: main aria-hidden`).toBe(
-    !options.passthrough,
-  );
+  expect(metrics.mainInert, `${label}: main not inert`).toBe(false);
+  expect(metrics.mainAriaHidden === "true", `${label}: main not aria-hidden`).toBe(false);
   expect(metrics.fieldInert, `${label}: field inert`).toBe(!options.passthrough);
 
   // No page/body scroll and no horizontal overflow/clipping in the dialog.

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
 
 // #474 (spec §7, §9): the chain card, the decisions next to the battlefields,
 // the top sheet for cards off the board and the setup overlays, in the five
@@ -100,21 +101,11 @@ test.describe("board decisions and setup overlays (#474)", () => {
         const label = `${viewport.width}x${viewport.height} ${scenario}`;
         await page.goto(`/practice?scenario=${scenario}`);
         const sheet = page.getByTestId("decision");
-        await expect(sheet).toHaveAttribute("role", "dialog");
-        await expect(sheet).toHaveAttribute("aria-modal", "true");
+        await expectDecisionNotModal(page, label);
         await expect(sheet).toHaveAttribute("data-layout", "prompt");
         await expectNoPageScroll(page, label);
         await expectInViewport(page, sheet, label);
-        const box = (await sheet.boundingBox())!;
-        const viewportSize = page.viewportSize()!;
-        expect(
-          Math.abs(box.x + box.width / 2 - viewportSize.width / 2),
-          `${label}: centred x`,
-        ).toBeLessThanOrEqual(1.5);
-        expect(
-          Math.abs(box.y + box.height / 2 - viewportSize.height / 2),
-          `${label}: centred y`,
-        ).toBeLessThanOrEqual(1.5);
+        await expectDecisionCentred(page, label);
         await expect(sheet.getByRole("button").first(), `${label}: action`).toBeVisible();
       }
     }
@@ -134,14 +125,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
       await expectNoPageScroll(page, label);
       await expectInViewport(page, sheet, `${label} sheet`);
       const box = (await sheet.boundingBox())!;
-      expect(
-        Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2),
-        `${label}: centred x`,
-      ).toBeLessThanOrEqual(1.5);
-      expect(
-        Math.abs(box.y + box.height / 2 - page.viewportSize()!.height / 2),
-        `${label}: centred y`,
-      ).toBeLessThanOrEqual(1.5);
+      await expectDecisionCentred(page, label);
       expect(box.height, `${label}: fits the viewport`).toBeLessThanOrEqual(viewport.height - 8);
       const looked = sheet.getByRole("list", { name: "Looked cards" });
       const cards = looked.locator("button:not([data-view-card])");

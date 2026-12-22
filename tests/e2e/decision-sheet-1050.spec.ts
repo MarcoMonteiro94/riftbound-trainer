@@ -30,7 +30,7 @@ test("decision sheets stay inside the modal and viewport on every viewport and t
       const decision = page.getByTestId("decision");
       await expect(decision).toBeVisible();
       await expect(decision).toHaveAttribute("role", "dialog");
-      await expect(decision).toHaveAttribute("aria-modal", "true");
+      await expect(decision).not.toHaveAttribute("aria-modal", "true");
       await expect(decision).toHaveAttribute("data-modal", "true");
       for (const theme of DECISION_THEMES) {
         await setTheme(page, theme);

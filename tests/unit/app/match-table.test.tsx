@@ -294,7 +294,7 @@ describe("mobile decision sheet (#275)", () => {
 
     const sheet = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
     expect(sheet.getAttribute("role")).toBe("dialog");
-    expect(sheet.getAttribute("aria-modal")).toBe("true");
+    expect(sheet.getAttribute("aria-modal")).toBeNull();
     expect(sheet.getAttribute("aria-labelledby")).toBeTruthy();
     expect(sheet.dataset.modal).toBe("true");
     expect(document.activeElement).toBe(sheet.querySelector("h2"));
