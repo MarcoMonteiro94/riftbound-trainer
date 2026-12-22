@@ -82,6 +82,7 @@ export const SERVER_CODE_PREFIXES = [
   "src/lib/sim/engine/",
   "src/lib/sim/scripts/",
   "src/lib/sim/cards/",
+  "src/lib/sim/ai/",
 ] as const;
 
 export const SERVER_CODE_FILES = [
