@@ -2,10 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const url = { search: "" };
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
+  useSearchParams: () => new URLSearchParams(url.search),
 }));
 
 const requirePageUser = vi.fn();
@@ -31,14 +33,16 @@ const USER = {
 beforeEach(() => {
   requirePageUser.mockReset();
   getViewer.mockReset();
+  url.search = "";
 });
 
-const renderPage = async (
-  searchParams: Record<string, string | string[] | undefined> = {},
-): Promise<string> =>
-  renderToStaticMarkup(await YouPage({ searchParams: Promise.resolve(searchParams) }));
+// A página não lê searchParams: o filtro mora na URL e é lido no cliente (#1311).
+const renderPage = async (search = ""): Promise<string> => {
+  url.search = search;
+  return renderToStaticMarkup(await YouPage());
+};
 
-describe("/you page (#1101)", () => {
+describe("/you page (#1101, #1311)", () => {
   it("redirects guests to login with next=/you and renders no stats", async () => {
     requirePageUser.mockImplementation(async (nextPath: string) => {
       throw new Error(`NEXT_REDIRECT:/login?next=${encodeURIComponent(nextPath)}`);
@@ -53,7 +57,7 @@ describe("/you page (#1101)", () => {
       ...USER,
       createdAt: "2027-01-01T00:00:00.000Z",
     });
-    const html = await renderPage({ mode: "ranked" });
+    const html = await renderPage("?mode=ranked");
     expect(html).toContain('data-testid="you-page"');
     expect(html).toContain('data-testid="beta-locked"');
     expect(html).toContain("Your stats are coming soon");
@@ -61,7 +65,7 @@ describe("/you page (#1101)", () => {
     expect(getViewer).not.toHaveBeenCalled();
   });
 
-  it("renders the signed-in profile, plan badge and loading shell without leaking email", async () => {
+  it("renders the loading shell without leaking email or id, and no plan chip", async () => {
     requirePageUser.mockResolvedValue(USER);
     getViewer.mockResolvedValue({
       user: USER,
@@ -69,51 +73,33 @@ describe("/you page (#1101)", () => {
       premium: true,
     });
     const html = await renderPage();
-    expect(html).toContain("You");
-    expect(html).toContain("Player One");
-    expect(html).toContain("Premium");
+    expect(html).toContain("<h1>You</h1>");
     expect(html).toContain('data-testid="you-loading"');
+    expect(html).toContain('data-state="loading"');
+    expect(html).not.toContain("Premium");
     expect(html).not.toContain(USER.email);
     expect(html).not.toContain(USER.id);
   });
 
-  it("falls back to the session display name or Player, never the email", async () => {
-    requirePageUser.mockResolvedValue({ ...USER, displayName: null });
-    getViewer.mockResolvedValue({
-      user: { ...USER, displayName: null },
-      profile: { displayName: "  ", premium: false },
-      premium: false,
-    });
-    const html = await renderPage();
-    expect(html).toContain("Player");
-    expect(html).toContain("Free");
-    expect(html).not.toContain(USER.email);
-  });
-
-  it("validates filters from the URL and shows the invalid filter state instead of fetching", async () => {
+  it("explains a filter the link got wrong instead of loading", async () => {
     requirePageUser.mockResolvedValue(USER);
     getViewer.mockResolvedValue({ user: USER, profile: null, premium: false });
-    const badMode = await renderPage({ mode: "bogus" });
+    const badMode = await renderPage("?mode=bogus");
     expect(badMode).toContain('data-testid="you-invalid-filters"');
     expect(badMode).toContain("Mode must be All, Casual or Ranked.");
     expect(badMode).not.toContain('data-testid="you-loading"');
-    const badPeriod = await renderPage({ period: "7d" });
-    expect(badPeriod).toContain("Period must be Last 30 days, Current season or All time.");
-    expect(badPeriod).toContain('data-testid="you-invalid-reset"');
+    const badSeason = await renderPage("?season=2026-13");
+    expect(badSeason).toContain("Season must be All time or a month like 2026-12.");
+    expect(badSeason).toContain("Show all matches");
   });
 
   it("accepts valid filters without leaking them through an accountId param", async () => {
     requirePageUser.mockResolvedValue(USER);
-    getViewer.mockResolvedValue({
-      user: USER,
-      profile: { displayName: "Player One", premium: false },
-      premium: false,
-    });
-    const html = await renderPage({
-      mode: "ranked",
-      period: "30d",
-      accountId: "22222222-2222-4222-8222-222222222222",
-    });
+    getViewer.mockResolvedValue({ user: USER, profile: null, premium: false });
+    // `period` era o filtro antigo: um link guardado ainda abre a tela.
+    const html = await renderPage(
+      "?mode=ranked&period=30d&accountId=22222222-2222-4222-8222-222222222222",
+    );
     expect(html).toContain('data-testid="you-loading"');
     expect(html).not.toContain("22222222-2222-4222-8222-222222222222");
   });
@@ -152,7 +138,7 @@ describe("/you/matches/[id] page (#1101)", () => {
     expect(html).toContain('data-testid="you-match-page"');
     expect(html).toContain('data-testid="you-match-detail"');
     expect(html).toContain('data-state="loading"');
-    expect(html).toContain("Loading match…");
+    expect(html).toContain('aria-label="Loading the match"');
     expect(html).toContain('data-testid="you-match-back"');
   });
 });

@@ -191,8 +191,9 @@ match_id desc` numa cópia.
 - **S6 (`/api/me/matches`, `/api/me/stats`)**: valide `period`/`season` com
   `parsePeriodQueryParams`, `limit` com `parsePageLimit` e `cursor` com
   `parseMatchCursor` (400 `invalid_request` com a mensagem em inglês). Consulte
-  com o predicado keyset acima; monte resumo com `summarizeAccountMatches`,
-  `streakForAccount` e `topDecksForAccount`. `Cache-Control: no-store`.
+  com o predicado keyset acima; monte resumo com `summarizeTotals` e
+  `streakForAccount` (contrato em `docs/me-stats-api.md`).
+  `Cache-Control: no-store`.
 - **S7 (`/you`, detalhe)**: use `formatRecord`, `formatWinRate`,
   `formatStreak`, `formatDuration`, `formatUtcDate`, `formatUtcDateTime`,
   `formatPeriodLabel` e `lowSampleNotice`; datas/campos ISO UTC vêm da API.

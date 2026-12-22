@@ -1,129 +1,156 @@
 /**
- * Skeletons de `/you` e `/you/matches/[id]` (S7, #1101): mesma estrutura e
- * altura dos blocos carregados para não haver CLS; `aria-busy` + status para
- * leitores de ecrã.
+ * Esqueletos de `/you` (#1311): a mesma grade e as mesmas classes da tela, para
+ * o cartão carregado não mudar de altura.
  */
+import { CardBack } from "./you-art";
+import { YouHeader } from "./you-header";
+import { MatchRowSkeleton } from "./you-matches";
 import styles from "./you.module.css";
 
-const SUMMARY_CARDS = [0, 1, 2, 3];
-const TOP_DECK_ROWS = [0, 1, 2];
-const MATCH_ROWS = [0, 1, 2, 3];
+/** Barra no lugar de uma linha de texto. */
+export const TextBone = ({ width }: { readonly width: number | string }) => (
+  <span className={`${styles.sk} ${styles.ski}`} style={{ width }} />
+);
 
-function SummaryBlocks() {
+function CardSkeleton() {
   return (
-    <>
-      <div className={styles.skeletonSummary} aria-hidden="true">
-        {SUMMARY_CARDS.map((key) => (
-          <div key={key} className={styles.skeletonCard} />
-        ))}
+    <section className={`panel ${styles.hero}`} data-testid="you-card-skeleton">
+      <CardBack />
+      <div className={styles.hb}>
+        <div>
+          <h2>
+            <TextBone width={190} />
+          </h2>
+          <p className={styles.note}>
+            <TextBone width={150} />
+          </p>
+        </div>
+        <div className={styles.rank}>
+          <div className={styles.hr}>
+            <span className={`${styles.sk} ${styles.ske}`} />
+            <p className={styles.hp}>
+              <TextBone width={110} />
+            </p>
+            <b className={`num ${styles.hpt}`}>
+              <TextBone width={78} />
+            </b>
+          </div>
+          <div>
+            <span className={styles.bar} />
+            <p className={`num ${styles.note} ${styles.hpb}`}>
+              <span>
+                <TextBone width={40} />
+              </span>
+              <span>
+                <TextBone width={104} />
+              </span>
+            </p>
+          </div>
+        </div>
       </div>
-      <div className={styles.skeletonPanel} aria-hidden="true" />
-      <div className={styles.skeletonList} aria-hidden="true">
-        {MATCH_ROWS.map((key) => (
-          <div key={key} className={styles.skeletonMatch} />
-        ))}
+      <div className={styles.hs}>
+        <dl>
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index}>
+              <dt>
+                <TextBone width={44} />
+              </dt>
+              <dd className="num">
+                <TextBone width={66} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className={styles.hl}>
+          <span className={styles.note}>
+            <TextBone width={46} />
+          </span>
+          <span className={styles.l10}>
+            {Array.from({ length: 10 }, (_, index) => (
+              <span key={index} className={`${styles.wl} ${styles.sk}`} />
+            ))}
+          </span>
+        </div>
       </div>
-    </>
+    </section>
   );
 }
 
-export function YouBodySkeleton() {
+const PanelTitle = ({ width }: { readonly width: number }) => (
+  <div className={styles.ph}>
+    <h2>
+      <TextBone width={width} />
+    </h2>
+  </div>
+);
+
+export function YouSkeleton() {
   return (
-    <div className={styles.skeletonBody} aria-busy="true" data-testid="you-loading">
-      <p className={styles.srOnly} role="status">
-        Loading your stats…
-      </p>
-      <SummaryBlocks />
+    <div role="status" aria-label="Loading your profile" data-testid="you-loading">
+      <CardSkeleton />
+      <div className={styles.bg}>
+        <section className={`panel ${styles.cp}`}>
+          <PanelTitle width={130} />
+          <div className={styles.chartBox}>
+            <div className={styles.chart} />
+          </div>
+        </section>
+        <section className={`panel ${styles.lg}`}>
+          <PanelTitle width={120} />
+          <ul>
+            {[0, 1, 2, 3].map((index) => (
+              <li key={index}>
+                <div className={styles.lr}>
+                  <span className={`${styles.lt} ${styles.sk}`} />
+                  <span className={styles.mn}>
+                    <b>
+                      <TextBone width="50%" />
+                    </b>
+                    <small>
+                      <TextBone width="72%" />
+                    </small>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <section className={`panel ${styles.ml}`}>
+        <PanelTitle width={90} />
+        <ul>
+          {Array.from({ length: 6 }, (_, index) => (
+            <MatchRowSkeleton key={index} />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
 
-export function YouTopDecksSkeleton() {
-  return (
-    <div className={styles.skeletonList} aria-hidden="true">
-      {TOP_DECK_ROWS.map((key) => (
-        <div key={key} className={styles.skeletonRow} />
-      ))}
-    </div>
-  );
-}
-
+/** `loading.tsx` de `/you`: antes de a tela cliente existir. */
 export function YouPageSkeleton() {
   return (
-    <main
-      className={styles.page}
-      aria-busy="true"
-      data-testid="you-page-loading"
-      id="you-loading-main"
-    >
-      <p className={styles.srOnly} role="status">
-        Loading your stats…
-      </p>
-      <div className={styles.pageInner}>
-        <header className={styles.head}>
-          <div className={styles.headCopy}>
-            <div className={styles.skeletonKicker} />
-            <div className={styles.skeletonTitle} />
-            <div className={styles.skeletonSubtitle} />
-          </div>
-          <div className={styles.skeletonProfile} />
-        </header>
-        <SummaryBlocks />
+    <main className={styles.page}>
+      <div className={styles.stack}>
+        <YouHeader summary={<TextBone width={220} />} />
+        <YouSkeleton />
       </div>
     </main>
   );
 }
 
-export function MatchDetailBodySkeleton() {
+export function MatchSkeleton() {
   return (
-    <div className={styles.skeletonBody} aria-busy="true" data-testid="you-match-loading">
-      <p className={styles.srOnly} role="status">
-        Loading match…
-      </p>
-      <div className={styles.skeletonPanel} aria-hidden="true" />
-      <div className={styles.skeletonTwoCols} aria-hidden="true">
-        <div className={styles.skeletonPanel} />
-        <div className={styles.skeletonPanel} />
-      </div>
-      <div className={styles.skeletonList} aria-hidden="true">
-        {[0, 1].map((key) => (
-          <div key={key} className={styles.skeletonRow} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function MatchDetailPageSkeleton() {
-  return (
-    <main
-      className={styles.page}
-      aria-busy="true"
-      data-testid="you-match-page-loading"
-      id="you-match-loading-main"
+    <section
+      className={`panel ${styles.ml}`}
+      role="status"
+      aria-label="Loading the match"
+      data-testid="you-match-loading"
     >
-      <p className={styles.srOnly} role="status">
-        Loading match…
-      </p>
-      <div className={styles.pageInner}>
-        <header className={styles.head}>
-          <div className={styles.headCopy}>
-            <div className={styles.skeletonKicker} />
-            <div className={styles.skeletonTitle} />
-            <div className={styles.skeletonSubtitle} />
-          </div>
-        </header>
-        <div className={styles.skeletonPanel} aria-hidden="true" />
-        <div className={styles.skeletonTwoCols} aria-hidden="true">
-          <div className={styles.skeletonPanel} />
-          <div className={styles.skeletonPanel} />
-        </div>
-        <div className={styles.skeletonList} aria-hidden="true">
-          {[0, 1].map((key) => (
-            <div key={key} className={styles.skeletonRow} />
-          ))}
-        </div>
-      </div>
-    </main>
+      <ul>
+        <MatchRowSkeleton />
+      </ul>
+    </section>
   );
 }

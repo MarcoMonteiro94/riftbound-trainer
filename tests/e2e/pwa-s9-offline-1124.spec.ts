@@ -84,7 +84,11 @@ async function expectRouteShell(page: Page, route: (typeof ROUTES)[number], mobi
   await expect(page.getByTestId("offline-page")).toHaveCount(0);
   if (route === "/you") {
     await expect(page.getByTestId("you-page")).toBeVisible();
-    await expect(page.getByTestId("you-error")).toBeVisible({ timeout: 15_000 });
+    // Offline, a tela diz isso. O documento que vem do service worker pode informar
+    // `navigator.onLine` verdadeiro (visto local, não no CI): aí é a tela de erro.
+    await expect(page.getByTestId("you-offline").or(page.getByTestId("you-error"))).toBeVisible({
+      timeout: 15_000,
+    });
   } else if (route === "/stats") {
     await expect(page.getByTestId("stats-page")).toBeVisible();
     await expect(page.getByTestId("stats-error")).toBeVisible({ timeout: 15_000 });

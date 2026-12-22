@@ -61,10 +61,7 @@ Parâmetros desconhecidos são ignorados. Resposta:
     "wins": 3,
     "losses": 1,
     "games": 4,
-    "final": false,
-    "rating": 1500,
-    "peakRating": 1540,
-    "rank": 2
+    "final": false
   },
   "points": [
     {
@@ -79,16 +76,7 @@ Parâmetros desconhecidos são ignorados. Resposta:
       "opponentName": "Rival O"
     }
   ],
-  "previous": null,
-  "games": 5,
-  "wins": 3,
-  "losses": 2,
-  "winRate": 0.6,
-  "byMode": {
-    "casual": { "games": 3, "wins": 2, "losses": 1, "winRate": 0.6666666666666666 },
-    "ranked": { "games": 2, "wins": 1, "losses": 1, "winRate": 0.5 }
-  },
-  "topDecks": []
+  "previous": null
 }
 ```
 
@@ -106,8 +94,7 @@ Parâmetros desconhecidos são ignorados. Resposta:
   com `mode`**. `null` sem partida Ranked (sem perfil ou `games === 0`).
   `position` usa a mesma função SQL de empate do leaderboard (#1299):
   `rankedPositionSql` em `src/lib/db/leaderboard.ts` — empate de pontos divide
-  a posição. `final: true` em temporada encerrada. `rating`/`peakRating`/`rank`
-  são aliases legados lidos por `you-view.tsx` (#1101), removidos pela #1311.
+  a posição. `final: true` em temporada encerrada.
 - `points`: um ponto por partida Ranked vinda de `ranked_matches` (vale para
   partidas antigas), ordenado por data asc; cada temporada começa em 1500 e o
   primeiro `before` é 1500. `yourLegend`/`opponentLegend` vêm do snapshot de
@@ -118,8 +105,6 @@ Parâmetros desconhecidos são ignorados. Resposta:
   tem partida nela; resumo da última temporada jogada nesse modo:
   `{ season, position, points, peak, totals, last10 }` (`position`/`points`/
   `peak` são `null` sem partida Ranked nela). Senão `null`.
-- Campos legados `games/wins/losses/winRate/byMode/topDecks` continuam sendo o
-  resumo **all-time** que `you-view.tsx` lê hoje (a #1311 remove o que sobrar).
 
 ## `GET /api/me/matches`
 
@@ -239,5 +224,5 @@ Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
 - `tests/e2e/me-stats-1100.spec.ts`: contrato autenticado contra build +
   Postgres local com duas contas, filtros/`legend`, score/turnos/detalhes,
   privacidade e 404 de outra conta.
-- `tests/e2e/you-stats.spec.ts`: tela `/you` mantida (sem nome do deck do
+- `tests/e2e/you-stats.spec.ts`: tela `/you` (Cartão do jogador, #1311; sem nome do deck do
   oponente e com `Deleted player` para conta apagada).

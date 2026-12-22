@@ -187,7 +187,14 @@ function Sidebar({
         ) : null}
         {viewer ? (
           <>
-            <div className={styles.sideUser} data-testid="shell-account">
+            {/* O desktop entra em Account por aqui (DESIGN.md, #1311). */}
+            <Link
+              href="/account"
+              className={`${styles.sideUser} ${styles.sideUserLink}`}
+              aria-current={isActivePath(pathname, "/account") ? "page" : undefined}
+              aria-label={`Account, ${viewer.displayName || viewer.email || "Player"}`}
+              data-testid="shell-account"
+            >
               <span className={styles.avatar} aria-hidden="true">
                 <User size={16} strokeWidth={1.8} />
               </span>
@@ -203,7 +210,7 @@ function Sidebar({
                 </b>
                 <span>{viewer.email ?? "Signed in"}</span>
               </span>
-            </div>
+            </Link>
             <SignOutButton
               className={`btn btn-secondary ${styles.sideSignIn}`}
               testId="shell-sign-out"

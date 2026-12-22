@@ -3,11 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
-import { YouView } from "@/app/you/you-view";
+import { YouScreen } from "@/app/you/you-screen";
 import { YouMatchDetail } from "@/app/you/matches/[id]/you-match-detail";
 import { StatsScreen } from "@/app/stats/stats-screen";
 import { LeaderboardScreen } from "@/app/leaderboard/leaderboard-screen";
-import { DEFAULT_YOU_FILTERS, type YouFilters } from "@/app/you/you-data";
 import { MATCH_FIXTURE, STATS_FIXTURE, jsonResponse } from "./you-fixtures";
 
 vi.mock("next/navigation", () => ({
@@ -66,8 +65,9 @@ function stubFetch(handler: FetchHandler) {
   return fetchMock;
 }
 
-const PROFILE = { displayName: "Player One", premium: false } as const;
 const CURRENT_SEASON = "2026-12";
+
+const you = <YouScreen playerName="Player One" currentSeason={CURRENT_SEASON} art={{}} />;
 
 async function render(element: React.ReactElement) {
   await act(async () => {
@@ -78,8 +78,6 @@ async function render(element: React.ReactElement) {
 
 const unauthorized = () =>
   jsonResponse({ error: "unauthorized", message: "Sign in to continue." }, 401);
-
-const filters: YouFilters = { mode: "ranked", period: "30d" };
 
 describe("client login redirect helper (#1169)", () => {
   it("preserves the current path and query in a safe internal next", () => {
@@ -101,36 +99,34 @@ describe("client login redirect helper (#1169)", () => {
 
 describe("expired session state on /you, /stats, /leaderboard and match detail (#1169)", () => {
   it("/you redirects to login on an initial 401 instead of offering retry", async () => {
-    window.history.replaceState({}, "", "/you?mode=ranked&period=30d");
+    window.history.replaceState({}, "", "/you?mode=ranked&season=2026-11");
     stubFetch(() => unauthorized());
-    await render(<YouView profile={PROFILE} filters={filters} currentSeason={CURRENT_SEASON} />);
+    await render(you);
     await waitUntil(() => query("you-session-expired") !== null);
-    expect(query("you-session-expired")).not.toBeNull();
     expect(query("you-error")).toBeNull();
     expect(query("you-retry")).toBeNull();
-    expect(query("you-session-expired")?.textContent).toContain("Your session has expired");
+    expect(query("you-session-expired")?.textContent).toContain("Your session expired");
     expect(query("you-sign-in")?.getAttribute("href")).toBe(
-      `/login?next=${encodeURIComponent("/you?mode=ranked&period=30d")}`,
+      `/login?next=${encodeURIComponent("/you?mode=ranked&season=2026-11")}`,
     );
     expect(redirectToLogin).toHaveBeenCalledTimes(1);
   });
 
-  it("/you redirects to login when Load more gets a 401 and does not keep the retry error", async () => {
+  it("/you redirects to login when Show more gets a 401 and does not keep the retry error", async () => {
+    window.history.replaceState({}, "", "/you");
     let expired = false;
     stubFetch((url) => {
-      if (url === "/api/me/stats") return jsonResponse(STATS_FIXTURE);
+      if (url.startsWith("/api/me/stats")) return jsonResponse(STATS_FIXTURE);
       if (url.includes("cursor=cursor-page-2")) {
         return expired ? unauthorized() : jsonResponse({ items: [], nextCursor: null });
       }
       return jsonResponse({ items: [MATCH_FIXTURE], nextCursor: "cursor-page-2" });
     });
-    await render(
-      <YouView profile={PROFILE} filters={DEFAULT_YOU_FILTERS} currentSeason={CURRENT_SEASON} />,
-    );
-    await waitUntil(() => query("you-load-more") !== null);
+    await render(you);
+    await waitUntil(() => query("you-show-more") !== null);
     expired = true;
     await act(async () => {
-      (query("you-load-more") as HTMLButtonElement).click();
+      query("you-show-more")!.querySelector("button")!.click();
     });
     await waitUntil(() => query("you-session-expired") !== null);
     expect(query("you-session-expired")).not.toBeNull();
@@ -215,28 +211,21 @@ describe("expired session state on /you, /stats, /leaderboard and match detail (
     const matchId = MATCH_FIXTURE.matchId;
     window.history.replaceState({}, "", `/you/matches/${matchId}`);
     stubFetch(() => unauthorized());
-    await render(<YouMatchDetail matchId={matchId} />);
-    await waitUntil(() => query("you-match-session-expired") !== null);
-    expect(query("you-match-session-expired")).not.toBeNull();
+    await render(<YouMatchDetail matchId={matchId} art={{}} />);
+    await waitUntil(() => query("you-session-expired") !== null);
     expect(query("you-match-error")).toBeNull();
-    expect(query("you-match-retry")).toBeNull();
-    expect(query("you-match-sign-in")?.getAttribute("href")).toBe(
+    expect(query("you-sign-in")?.getAttribute("href")).toBe(
       `/login?next=${encodeURIComponent(`/you/matches/${matchId}`)}`,
     );
     expect(redirectToLogin).toHaveBeenCalledTimes(1);
   });
 
   it("keeps transient 500 errors retryable (no redirect)", async () => {
-    const fetchMock = stubFetch((url) => {
-      if (url === "/api/me/stats") return jsonResponse({ error: "internal_error" }, 500);
-      return jsonResponse({ items: [], nextCursor: null });
-    });
-    await render(
-      <YouView profile={PROFILE} filters={DEFAULT_YOU_FILTERS} currentSeason={CURRENT_SEASON} />,
-    );
+    window.history.replaceState({}, "", "/you");
+    stubFetch(() => jsonResponse({ error: "internal_error" }, 500));
+    await render(you);
     await waitUntil(() => query("you-error") !== null);
     expect(redirectToLogin).not.toHaveBeenCalled();
     expect(query("you-retry")).not.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

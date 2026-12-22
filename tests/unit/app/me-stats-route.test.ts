@@ -24,37 +24,25 @@ const VIEWER = {
 };
 const DB = { marker: "db" };
 const PAYLOAD = {
-  games: 6,
-  wins: 4,
-  losses: 2,
-  winRate: 4 / 6,
+  season: "2026-12",
+  seasonEndsAt: "2026-12-31T23:59:59.999Z",
+  seasons: ["2026-12"],
+  totals: { games: 6, wins: 4, losses: 2, winRate: 4 / 6 },
   streak: { kind: "win", length: 2 },
-  byMode: {
-    casual: { games: 2, wins: 1, losses: 1, winRate: 0.5 },
-    ranked: { games: 4, wins: 3, losses: 1, winRate: 0.75 },
-  },
+  last10: ["win", "win", "loss", "win", "win", "loss"],
+  legends: [{ legend: "Annie", games: 6, wins: 4, losses: 2, lastDeckName: "Ranked Annie" }],
   ranked: {
     season: "2026-12",
-    rating: 1320,
-    peakRating: 1340,
+    position: 2,
+    points: 1320,
+    peak: 1340,
     games: 4,
     wins: 3,
     losses: 1,
-    rank: 2,
+    final: false,
   },
-  topDecks: [
-    {
-      deckSource: "saved",
-      deckId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-      deckName: "Ranked Annie",
-      legend: "Annie",
-      champion: "Annie",
-      games: 4,
-      wins: 3,
-      losses: 1,
-      lowSample: true,
-    },
-  ],
+  points: [],
+  previous: null,
 };
 
 beforeEach(() => {

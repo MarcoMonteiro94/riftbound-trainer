@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ME_MATCH_MODE_ERROR,
-  ME_TOP_DECKS_LIMIT,
   isMatchId,
   parseUserMatchesQueryParams,
   parseUserStatsQueryParams,
@@ -413,7 +412,7 @@ describe("projectUserStats (#1310)", () => {
     opponentName: "Bob",
   };
 
-  it("projects season totals, last10, legends, ranked, points and legacy fields", () => {
+  it("projects season totals, last10, legends, ranked and points", () => {
     const payload = projectUserStats({
       accountId: ALICE,
       mode: "all",
@@ -450,9 +449,6 @@ describe("projectUserStats (#1310)", () => {
         losses: 1,
         games: 4,
         final: false,
-        rating: 1320,
-        peakRating: 1340,
-        rank: 2,
       },
       points: [
         {
@@ -468,29 +464,7 @@ describe("projectUserStats (#1310)", () => {
         },
       ],
       previous: null,
-      games: 3,
-      wins: 2,
-      losses: 1,
-      winRate: 2 / 3,
-      byMode: {
-        casual: { games: 2, wins: 1, losses: 1, winRate: 0.5 },
-        ranked: { games: 1, wins: 1, losses: 0, winRate: 1 },
-      },
-      topDecks: [
-        {
-          deckSource: "saved",
-          deckId: savedDeck().deckId,
-          deckName: "Annie Casual",
-          legend: "Annie",
-          champion: "Annie",
-          games: 3,
-          wins: 2,
-          losses: 1,
-          lowSample: true,
-        },
-      ],
     });
-    expect(ME_TOP_DECKS_LIMIT).toBe(5);
     expect(JSON.stringify(payload)).not.toContain("accountId");
   });
 
@@ -522,11 +496,7 @@ describe("projectUserStats (#1310)", () => {
       losses: 1,
       games: 4,
       final: false,
-      rating: 1320,
-      peakRating: 1340,
-      rank: 2,
     });
-    expect(payload.games).toBe(3);
   });
 
   it("shows last season's summary when the current season still has no matches", () => {
@@ -596,9 +566,6 @@ describe("projectUserStats (#1310)", () => {
       ranked: null,
       points: [],
       previous: null,
-      ...empty,
-      byMode: { casual: empty, ranked: empty },
-      topDecks: [],
     });
   });
 });
