@@ -528,8 +528,26 @@ function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolea
   return false;
 }
 
+const definitionScanCache = new WeakMap<CardDefinitionMap, Map<string, boolean>>();
+function cachedDefinitionScan(
+  defs: CardDefinitionMap,
+  key: string,
+  scan: () => boolean,
+): boolean {
+  let byKey = definitionScanCache.get(defs);
+  if (byKey === undefined) definitionScanCache.set(defs, (byKey = new Map()));
+  const cached = byKey.get(key);
+  if (cached !== undefined) return cached;
+  const found = scan();
+  byKey.set(key, found);
+  return found;
+}
+
 /** Whether any definition has a trigger on the `exhausted` event. */
 export function watchesExhausted(defs: CardDefinitionMap): boolean {
+  return cachedDefinitionScan(defs, "exhausted", () => watchesExhaustedScan(defs));
+}
+function watchesExhaustedScan(defs: CardDefinitionMap): boolean {
   return Object.values(defs).some(
     (def) =>
       def.abilities?.some(
@@ -543,11 +561,13 @@ export function watchesExhausted(defs: CardDefinitionMap): boolean {
 }
 
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
-  // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
-  // `{"keyword":"temporary"}` (#368); both must count.
-  const all = Object.values(defs);
-  if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
-  return all.some((def) => mentionsTriggerMarker(def));
+  return cachedDefinitionScan(defs, "triggered", () => {
+    // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
+    // `{"keyword":"temporary"}` (#368); both must count.
+    const all = Object.values(defs);
+    if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
+    return all.some((def) => mentionsTriggerMarker(def));
+  });
 }
 
 /** One object whose triggered abilities may trigger, with the state it is read on. */
@@ -1402,8 +1422,11 @@ function enqueueMatches(
 }
 
 /** Whether any definition can trigger on a Might change ("When my Might becomes N"). */
-function watchesMightChanges(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(watchesMightChanges);
+function watchesMightChanges(defs: CardDefinitionMap): boolean {
+  return cachedDefinitionScan(defs, "might", () => mentionsMightChanges(defs));
+}
+function mentionsMightChanges(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(mentionsMightChanges);
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   if (
@@ -1414,7 +1437,7 @@ function watchesMightChanges(value: unknown): boolean {
   ) {
     return true;
   }
-  return Object.values(record).some(watchesMightChanges);
+  return Object.values(record).some(mentionsMightChanges);
 }
 
 /**

@@ -82,14 +82,24 @@ function abilityHasPassiveOp(ability: Ability, kind: string): boolean {
  * read.
  */
 export function definitionsMayHavePassiveOp(defs: CardDefinitionMap, kind: string): boolean {
-  return Object.values(defs).some(
+  // O mapa de definições é imutável numa partida: o resultado por (defs, kind)
+  // é o mesmo em todas as leituras; a WeakMap não retém o estado nem vaza.
+  let byKind = passiveOpCache.get(defs);
+  if (byKind === undefined) passiveOpCache.set(defs, (byKind = new Map()));
+  const cached = byKind.get(kind);
+  if (cached !== undefined) return cached;
+  const found = Object.values(defs).some(
     (def) =>
       def.abilities?.some((ability) => abilityHasPassiveOp(ability, kind)) === true ||
       def.keywords?.some(
         (keyword) => keyword.ability !== undefined && abilityHasPassiveOp(keyword.ability, kind),
       ) === true,
   );
+  byKind.set(kind, found);
+  return found;
 }
+
+const passiveOpCache = new WeakMap<CardDefinitionMap, Map<string, boolean>>();
 
 /** The timestamp of an object of the setup: older than any given one. */
 const SETUP_TIMESTAMP = -1;
