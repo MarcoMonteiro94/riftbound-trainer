@@ -43,7 +43,8 @@ As dependências só descem: `client`/`online` → `ai` → `scripts`/`cards` �
 
 ## Testes, fixtures, cenários
 
-- `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`. `tests/unit/offline/` cobre SW (VM), store IndexedDB, pacote offline, UI e manifest; `tests/e2e/offline.spec.ts` cobre o fluxo offline real em desktop e mobile.
+- `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`. `tests/unit/offline/` cobre SW (VM), store IndexedDB, pacote offline, UI, manifest e a atualização multi-aba (`sw-update-1181.test.ts` para `src/lib/offline/sw-update.ts`);
+  `tests/e2e/offline.spec.ts` cobre o fluxo offline real em desktop e mobile e `tests/e2e/offline-update-multitab-1181.spec.ts` duas abas com deploy simulado do `sw.js` (proxy local).
 - `tests/unit/engine/shadow-clone.test.ts`, `tests/unit/engine/extra-turns.test.ts`: o Shadow Clone atacando; "take a turn after this" (fila, ordem, fases, 487.7) com intents reais.
 - `tests/unit/engine/replacement-order.test.ts`: ordem das replacements escolhida pelo jogador afetado (372), com intents reais, replay e projeção.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).

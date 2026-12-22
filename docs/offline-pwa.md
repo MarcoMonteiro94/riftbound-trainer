@@ -48,7 +48,11 @@ Regras de segurança/consistência:
   navegação como qualquer rota do shell, nunca o socket;
 - HTML novo nunca é servido com JS velho: navegação é network-first, assets hash são imutáveis
   e uma versão nova do SW fica em `waiting`; o app mostra **A new version is ready.** com
-  **Reload**, que envia `SKIP_WAITING` e recarrega no `controllerchange`;
+  **Reload**, que envia `SKIP_WAITING` e recarrega no `controllerchange`. `src/lib/offline/sw-update.ts`
+  (#1181) centraliza esse ciclo: toda aba com atualização pendente recarrega quando o novo worker
+  assume o controle, inclusive quando outra aba pediu o `SKIP_WAITING`; `applyUpdate` recarrega (em
+  vez de mandar mensagem) se o worker já está `activated`, limpa o banner se está `redundant` ou
+  ausente, e solta o estado se o `postMessage` falhar;
 - `activate` apaga caches `riftbound-*` de versões antigas e chama `clients.claim()`;
 - enquanto offline, cliques em links internos viram navegação de documento (o router do Next
   pediria um payload RSC não cacheado); o handler em `OfflineProvider` não intercepta áreas com
