@@ -420,19 +420,15 @@
   text-align: center;
   text-wrap: balance;
 }
-/* #499: "Replay same shuffle" never breaks in two: on a phone it takes a full row, the other
-   two share the row under it. */
-.resultReplay {
-  white-space: nowrap;
+/* #499/#1287: "Replay same shuffle" never breaks and never squeezes inside a third
+   of the card: at any width it takes a full row, the other two share the row under it. */
+.resultSecondary:has(.resultReplay) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
 }
-@media (max-width: 519.98px) {
-  .resultSecondary:has(.resultReplay) {
-    grid-template-columns: 1fr 1fr;
-    grid-auto-flow: row;
-  }
-  .resultReplay {
-    grid-column: 1 / -1;
-  }
+.resultReplay {
+  grid-column: 1 / -1;
+  white-space: nowrap;
 }
 
 /* Ranked result (#1177): the panel sits between the score and the actions. In
