@@ -691,11 +691,17 @@ export function finalizeOrAsk(
     // finalização uma vez no draft (sem prévia em cópia); se ela espera uma
     // escolha, valida o pedido numa cópia limpa do estado de entrada.
     const baseState = readable(draft as Draft<GameState>) as GameState;
-    const trial = runFinalization(draft, request, hooks, env);
-    const awaiting = trial.awaiting;
+    let trial: FinalizationResult | undefined;
+    const runTrial = () => {
+      trial = runFinalization(draft, request, hooks, env);
+    };
+    const previewReplacements = env.rules.replacementRuntime?.preview;
+    if (previewReplacements) previewReplacements(runTrial);
+    else runTrial();
+    const awaiting = trial!.awaiting;
     if (awaiting !== undefined) {
       const trialState = readable(draft as Draft<GameState>) as GameState;
-      if (costMayDependOnTargets(trialState, trial.item, env.defs, env.rules.effectProviders)) {
+      if (costMayDependOnTargets(trialState, trial!.item, env.defs, env.rules.effectProviders)) {
         const completion = findCompletion(baseState, request, hooks, env);
         if (!completion.ok) {
           env.reject(
@@ -720,7 +726,7 @@ export function finalizeOrAsk(
       });
       return { asked };
     }
-    return { done: trial };
+    return { done: trial! };
   }
   if (mayAsk) {
     const baseState = current(draft) as GameState;
