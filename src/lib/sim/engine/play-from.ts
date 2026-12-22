@@ -22,6 +22,7 @@
  */
 
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
+import { PERMISSION_EFFECTS } from "./effect-filters";
 import { InternalEngineError } from "./errors";
 import { isDynamicAmount } from "./dsl/amount";
 import { isPrintedCostValue } from "./dsl/keyword";
@@ -116,7 +117,7 @@ export function playSourceOf(
     };
   }
 
-  const granted = (effects ?? activeEffects(state, defs, providers)).some(
+  const granted = (effects ?? activeEffects(state, defs, providers, PERMISSION_EFFECTS)).some(
     ({ op, target }) =>
       op.kind === "permission" &&
       op.fromZone === zone &&

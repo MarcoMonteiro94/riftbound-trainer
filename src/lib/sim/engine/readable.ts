@@ -89,3 +89,23 @@ export function readable<T extends object>(state: T): T {
   if (!internal.modified_) return original(state as Draft<T>) as T;
   return snapshot(state) as T;
 }
+
+/**
+ * Marca um estado que o engine promete não mudar mais (o caminho `trusted` não
+ * congela em profundidade, então `Object.isFrozen` não basta): uma propriedade
+ * simbólica não enumerável no próprio estado, fora do JSON/hash e sem estado
+ * de módulo (#1313). Um estado comum/mutável continua fora.
+ */
+const READ_ONLY = Symbol("rb.readOnly");
+
+export function markReadOnly<T extends object>(state: T): T {
+  if (!Object.isFrozen(state) && Object.isExtensible(state) && !(READ_ONLY in state)) {
+    Object.defineProperty(state, READ_ONLY, { value: true });
+  }
+  return state;
+}
+
+/** Se o estado não muda mais: congelado ou marcado pelo caminho `trusted`. */
+export function isReadOnly(state: object): boolean {
+  return Object.isFrozen(state) || (state as Record<symbol, unknown>)[READ_ONLY] === true;
+}

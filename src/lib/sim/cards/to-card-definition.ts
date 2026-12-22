@@ -10,6 +10,8 @@
  */
 
 import {
+  cachePassiveMeta,
+  cacheTriggerMeta,
   findUnmodelledUses,
   type CardDefinition,
   type KeywordInstance,
@@ -136,5 +138,5 @@ export function toCardDefinition(
   if (unmodelled !== undefined) {
     throw new CardCatalogError(`"${card.name}": ${unmodelled.message}`);
   }
-  return definition;
+  return cacheTriggerMeta(cachePassiveMeta(definition));
 }

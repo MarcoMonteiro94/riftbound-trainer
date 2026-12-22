@@ -20,7 +20,10 @@
  * it never happened (358.5).
  */
 
-import { current, produce, type Draft } from "immer";
+import { current, Immer, produce, type Draft } from "immer";
+import { readable } from "./readable";
+
+const produceDry = new Immer({ autoFreeze: false }).produce;
 import { pushPending, turnState, type EngineRules, type NewChainItem } from "./chain";
 import { costMayDependOnTargets, costModifierDependsOnTargets } from "./costs";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
@@ -683,6 +686,48 @@ export function finalizeOrAsk(
   mayAsk: boolean,
   ask: { readonly continuation: string; readonly saved: (key: string) => DecisionValue },
 ): FinalizeOrAsk {
+  if (mayAsk && env.rules.dryCheck === true) {
+    // #1313: no caminho `dry` o estado é descartado depois do veredito. Roda a
+    // finalização uma vez no draft (sem prévia em cópia); se ela espera uma
+    // escolha, valida o pedido numa cópia limpa do estado de entrada.
+    const baseState = readable(draft as Draft<GameState>) as GameState;
+    let trial: FinalizationResult | undefined;
+    const runTrial = () => {
+      trial = runFinalization(draft, request, hooks, env);
+    };
+    const previewReplacements = env.rules.replacementRuntime?.preview;
+    if (previewReplacements) previewReplacements(runTrial);
+    else runTrial();
+    const awaiting = trial!.awaiting;
+    if (awaiting !== undefined) {
+      const trialState = readable(draft as Draft<GameState>) as GameState;
+      if (costMayDependOnTargets(trialState, trial!.item, env.defs, env.rules.effectProviders)) {
+        const completion = findCompletion(baseState, request, hooks, env);
+        if (!completion.ok) {
+          env.reject(
+            completion.failure?.code ?? "cannot_pay_cost",
+            completion.failure?.message ?? "No legal way to pay for this play",
+          );
+        }
+      }
+      const asked: GameEvent[] = [];
+      const source = request.item.sourceId;
+      produceDry(baseState, (copy) => {
+        askDecision(
+          copy,
+          awaiting.seat,
+          awaiting.request.kind === "chooseObjects" && source !== undefined
+            ? { ...awaiting.request, source }
+            : awaiting.request,
+          ask.continuation,
+          ask.saved(awaiting.key),
+          { defs: env.defs, rules: env.rules, events: asked },
+        );
+      });
+      return { asked };
+    }
+    return { done: trial! };
+  }
   if (mayAsk) {
     const baseState = current(draft) as GameState;
     let trial: FinalizationResult | undefined;

@@ -61,6 +61,7 @@ import { totalCostOf, type ChooseHook } from "./finalize";
 import { keywordsOf } from "./keywords";
 import type { EffectProvider } from "./layers";
 import { activeEffects } from "./dsl/passives";
+import { COST_EFFECTS } from "./effect-filters";
 import {
   costEffectsFor,
   tryOptionalAdditionalComponents,
@@ -178,7 +179,7 @@ export function optionalChoicesOf(
   const card = Object.hasOwn(state.cards, cardId) ? state.cards[cardId] : undefined;
   if (!card) return [];
   const item = { kind: "card", sourceId: cardId, controller: card.controller } as ChainItem;
-  const effects = activeEffects(state, defs, providers);
+  const effects = activeEffects(state, defs, providers, COST_EFFECTS);
   const scripted = costEffectsFor(item, effects, state, defs, providers).flatMap(
     (effect, index): OptionalChoice[] =>
       effect.op.additional?.optional === true

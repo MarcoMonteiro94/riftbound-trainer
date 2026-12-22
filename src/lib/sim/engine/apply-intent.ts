@@ -15,6 +15,7 @@ import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
 import { syncPrintedReplacements } from "./dsl/replacements";
 import { visibleCards } from "./projection";
+import { markReadOnly } from "./readable";
 import { askDecision, soleDecisionAnswer, type DecisionRequest } from "./decision-kinds";
 import {
   InternalEngineError,
@@ -91,6 +92,9 @@ export function applyIntent(
   const trusted = options.trusted === true;
   const result = runIntent(state, input, defs, rules, trusted ? "trusted" : "strict", false);
   if (!trusted && process.env.NODE_ENV !== "production") assertConservation(result.state);
+  // O caminho trusted não congela em profundidade, mas a transição devolve um
+  // estado novo que o engine nunca mais muda: marca para o cache de efeitos.
+  if (trusted) markReadOnly(result.state);
   return result;
 }
 
@@ -177,7 +181,16 @@ function runIntent(
     checkPreconditions(state, intent, reject);
     // A `decide` may resume a suspended effect: it settles even in a dry run.
     const settle = mode === "trusted" || intent.type === "decide";
-    return performIntent(state, intent, defs, rules, reject, produceUnfrozen, settle);
+    return performIntent(
+      state,
+      intent,
+      defs,
+      rules,
+      reject,
+      produceUnfrozen,
+      settle,
+      mode === "dry",
+    );
   }
   const parsed = intentSchema.safeParse(input);
   if (!parsed.success) {
@@ -286,6 +299,7 @@ function performIntent(
   reject: Reject,
   produce: typeof produceUnfrozen,
   settle: boolean,
+  dry = false,
 ): ApplyResult {
   let initial = state;
   let original = intent;
@@ -321,6 +335,7 @@ function performIntent(
   let events: GameEvent[] = [];
   const runtimeRules: EngineRules = {
     ...rules,
+    ...(dry ? { dryCheck: true } : {}),
     replacementRuntime: {
       defs,
       choose(seat, sourceId) {
@@ -392,7 +407,9 @@ function performIntent(
         events.push(
           ...settleChain(draft, { defs, rules: runtimeRules, prior: { events, before: initial } }),
         );
-        syncPrintedReplacements(draft, defs, runtimeRules.effectProviders);
+        // No caminho `dry` o estado é descartado depois do veredito: sincronizar
+        // os replacements impressos não muda mais nenhuma checagem (#1313).
+        if (!dry) syncPrintedReplacements(draft, defs, runtimeRules.effectProviders);
       }
       draft.seq = state.seq + 1;
     });

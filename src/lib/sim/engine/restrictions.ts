@@ -8,6 +8,15 @@
 
 import type { EffectProvider } from "./layers";
 import { allEffects } from "./layers";
+import {
+  ANY_DAMAGE_KILLS_EFFECTS,
+  ASSIGNED_LAST_EFFECTS,
+  CHANNEL_LIMIT_EFFECTS,
+  IGNORE_TANK_EFFECTS,
+  RESTRICTION_EFFECTS,
+  SUPPRESS_TRIGGER_EFFECTS,
+  type EffectOpFilter,
+} from "./effect-filters";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -50,8 +59,9 @@ function effectsFor(
   state: GameState,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
+  filter: EffectOpFilter,
 ): ContinuousEffect[] {
-  return allEffects(state, defs, providers);
+  return allEffects(state, defs, providers, filter);
 }
 
 /** The controller a restriction's "enemy" compares against: a card's controller, or the seat itself. */
@@ -72,7 +82,7 @@ export function hasRestriction(
   context: RestrictionContext = {},
   effects?: readonly ContinuousEffect[],
 ): boolean {
-  return (effects ?? effectsFor(state, defs, providers)).some(
+  return (effects ?? effectsFor(state, defs, providers, RESTRICTION_EFFECTS)).some(
     (effect) =>
       effect.target === subject &&
       effect.op.kind === "restriction" &&
@@ -109,7 +119,7 @@ export function isKeywordTriggerSuppressed(
   providers: readonly EffectProvider[],
 ): boolean {
   if (location === null) return false;
-  return effectsFor(state, defs, providers).some(
+  return effectsFor(state, defs, providers, SUPPRESS_TRIGGER_EFFECTS).some(
     (effect) =>
       effect.target === seat &&
       effect.op.kind === "suppressTrigger" &&
@@ -126,7 +136,7 @@ export function isAssignedLast(
   unit: CardInstanceId,
   providers: readonly EffectProvider[],
 ): boolean {
-  return effectsFor(state, defs, providers).some(
+  return effectsFor(state, defs, providers, ASSIGNED_LAST_EFFECTS).some(
     (effect) => effect.target === unit && effect.op.kind === "assignedLast",
   );
 }
@@ -139,7 +149,7 @@ export function ignoresTank(
   battlefield: CardInstanceId,
   providers: readonly EffectProvider[],
 ): boolean {
-  return effectsFor(state, defs, providers).some(
+  return effectsFor(state, defs, providers, IGNORE_TANK_EFFECTS).some(
     (effect) =>
       effect.target === seat &&
       effect.op.kind === "ignoreTank" &&
@@ -161,7 +171,7 @@ export function anyDamageKills(
 ): boolean {
   const card = state.cards[unit];
   if (!card || card.controller === seat) return false;
-  return effectsFor(state, defs, providers).some(
+  return effectsFor(state, defs, providers, ANY_DAMAGE_KILLS_EFFECTS).some(
     (effect) => effect.target === seat && effect.op.kind === "anyDamageKills",
   );
 }
@@ -178,7 +188,7 @@ export function channelPhaseLimit(
   providers: readonly EffectProvider[],
 ): number | undefined {
   let limit: number | undefined;
-  for (const effect of effectsFor(state, defs, providers)) {
+  for (const effect of effectsFor(state, defs, providers, CHANNEL_LIMIT_EFFECTS)) {
     if (effect.target !== seat || effect.op.kind !== "channelLimit") continue;
     limit = limit === undefined ? effect.op.amount : Math.min(limit, effect.op.amount);
   }
