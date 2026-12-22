@@ -261,13 +261,20 @@ export async function answer(page: Page, yes: boolean): Promise<void> {
  * clique encerrava o turno do próprio jogador. Devolve `true` quando clicou.
  */
 export async function answerChainWindow(page: Page): Promise<boolean> {
-  return chainAction(page)
-    .evaluate((el) => {
-      const button = el as HTMLButtonElement;
-      if (button.disabled || button.textContent === "End Turn") return false;
-      button.click();
-      return true;
-    })
+  const action = chainAction(page);
+  // A pending decision can unmount the button: don't wait 30s for it to come back.
+  if ((await action.count().catch(() => 0)) === 0) return false;
+  return action
+    .evaluate(
+      (el) => {
+        const button = el as HTMLButtonElement;
+        if (button.disabled || button.textContent === "End Turn") return false;
+        button.click();
+        return true;
+      },
+      undefined,
+      { timeout: 1_000 },
+    )
     .catch(() => false);
 }
 
