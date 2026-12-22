@@ -10,6 +10,9 @@ import { LeaderboardScreen } from "@/app/leaderboard/leaderboard-screen";
 import { DEFAULT_YOU_FILTERS, type YouFilters } from "@/app/you/you-data";
 import { MATCH_FIXTURE, STATS_FIXTURE, jsonResponse } from "./you-fixtures";
 
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("@/lib/auth/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth/client")>();
   return { ...actual, redirectToLogin: vi.fn() };
@@ -181,7 +184,7 @@ describe("expired session state on /you, /stats, /leaderboard and match detail (
   it("/leaderboard shows the session expired state and redirects on 401", async () => {
     window.history.replaceState({}, "", "/leaderboard");
     stubFetch(() => unauthorized());
-    await render(<LeaderboardScreen filters={{ season: "2026-12", limit: 50 }} />);
+    await render(<LeaderboardScreen currentSeason="2026-12" art={{}} />);
     await waitUntil(() => query("leaderboard-session-expired") !== null);
     expect(query("leaderboard")?.getAttribute("data-state")).toBe("unauthorized");
     expect(query("leaderboard-error")).toBeNull();
@@ -195,7 +198,7 @@ describe("expired session state on /you, /stats, /leaderboard and match detail (
   it("/leaderboard redirects to login when Try again gets a 401", async () => {
     let expired = false;
     stubFetch(() => (expired ? unauthorized() : jsonResponse({ error: "internal_error" }, 500)));
-    await render(<LeaderboardScreen filters={{ season: "2026-12", limit: 50 }} />);
+    await render(<LeaderboardScreen currentSeason="2026-12" art={{}} />);
     await waitUntil(() => query("leaderboard-error") !== null);
     expect(redirectToLogin).not.toHaveBeenCalled();
     expired = true;

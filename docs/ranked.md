@@ -212,6 +212,23 @@ inválido => 400). Temporada inválida => 400. Tudo sai de uma única query
 registrado no PR da #1299. A projeção é explícita: nunca saem UUID, e-mail nem
 nome de deck.
 
+### Tela `/leaderboard` (#1300)
+
+Pódio dos três primeiros com a arte da Legend, o seu cartão (posição, pontos,
+quanto falta para o próximo rank e quem é o próximo a passar) e a lista do 4º ao
+100º com detalhes ao toque. Regras que a tela aplica sobre o payload:
+
+- % de vitórias só a partir de 10 partidas (antes disso, "–");
+- com filtro de Legend as posições são dentro dela; na busca o pódio some e a
+  posição é a real;
+- temporada e Legend ficam na URL (`?season=`, `?legend=`); a busca não;
+- você fora dos 100 primeiros aparece no fim da lista;
+- temporada passada sem nenhum jogador, ou link com temporada inválida, mostra
+  "That season doesn’t exist".
+
+A tela pede `limit=500`. Com mais de 500 jogadores na temporada, a busca e o
+filtro cobrem só os 500 primeiros e o rodapé diz isso.
+
 ## Testes
 
 - `tests/unit/online/ranked.test.ts`: Elo (esperado, K, piso, arredondamento,
