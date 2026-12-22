@@ -7,6 +7,8 @@ describe("#1315 persona config", () => {
     const config = loadOnlineConfig({});
     expect(config.personasEnabled).toBe(false);
     expect(config.personaMaxMatches).toBe(3);
+    expect(config.personaTables).toBe(2);
+    expect(config.personaRanked).toBe(false);
     expect(config.personaWaitMinMs).toBe(20_000);
     expect(config.personaWaitMaxMs).toBe(30_000);
     expect(config.personaTurnTimeScale).toBe(1);
@@ -17,6 +19,8 @@ describe("#1315 persona config", () => {
     const config = loadOnlineConfig({
       ONLINE_PERSONAS: "1",
       ONLINE_PERSONA_MAX_MATCHES: "5",
+      ONLINE_PERSONA_TABLES: "4",
+      ONLINE_PERSONA_RANKED: "1",
       ONLINE_PERSONA_WAIT_MIN_MS: "500",
       ONLINE_PERSONA_WAIT_MAX_MS: "1500",
       ONLINE_PERSONA_TURN_TIME_SCALE: "0.05",
@@ -24,6 +28,8 @@ describe("#1315 persona config", () => {
     });
     expect(config.personasEnabled).toBe(true);
     expect(config.personaMaxMatches).toBe(5);
+    expect(config.personaTables).toBe(4);
+    expect(config.personaRanked).toBe(true);
     expect(config.personaWaitMinMs).toBe(500);
     expect(config.personaWaitMaxMs).toBe(1_500);
     expect(config.personaTurnTimeScale).toBe(0.05);
@@ -31,12 +37,15 @@ describe("#1315 persona config", () => {
 
     const bad = loadOnlineConfig({
       ONLINE_PERSONAS: "0",
+      ONLINE_PERSONA_TABLES: "-1",
       ONLINE_PERSONA_WAIT_MIN_MS: "5000",
       ONLINE_PERSONA_WAIT_MAX_MS: "1000",
       ONLINE_PERSONA_TURN_TIME_SCALE: "-2",
       ONLINE_PERSONA_REMATCH_REFUSE_RATE: "2",
     });
     expect(bad.personasEnabled).toBe(false);
+    expect(bad.personaTables).toBe(2);
+    expect(bad.personaRanked).toBe(false);
     expect(bad.personaWaitMinMs).toBe(20_000);
     expect(bad.personaWaitMaxMs).toBe(30_000);
     expect(bad.personaTurnTimeScale).toBe(1);

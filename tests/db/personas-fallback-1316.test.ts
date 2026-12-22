@@ -17,6 +17,7 @@ import { getRankedLeaderboard } from "@/lib/db/leaderboard";
 import { getMetaLegendDetail, getMetaOverview } from "@/lib/db/meta-stats";
 import { rankedMatches, rankedProfiles } from "@/lib/db/schema";
 import { getUserMatchDetail, getUserStats, listUserMatches } from "@/lib/db/user-stats";
+import { PostgresOnlineStore } from "@/server/online/postgres-store";
 import type { DeckMeta } from "@/lib/sim/online/decks";
 import type { MatchHistoryDetailsInput } from "@/lib/sim/online";
 import type { MatchHistoryInput } from "@/lib/sim/online/history";
@@ -254,6 +255,9 @@ describe("deploy-before-migration compatibility #1316", () => {
     // A duplicate insert follows the legacy read path too.
     const repeat = await recordMatchHistory(db, input);
     expect(repeat).toEqual(recorded);
+    // The online store reports the migration missing so #1317 tables stay off.
+    expect(await new PostgresOnlineStore({ db }).personaSchemaReady()).toBe(false);
+
     // No personas table/columns exist in this simulated production schema.
     const columns = await testDb.sql<{ column_name: string }[]>`
       select column_name from information_schema.columns

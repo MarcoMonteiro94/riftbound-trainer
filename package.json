@@ -39,7 +39,8 @@
     "test:e2e:online": "E2E_ONLINE=1 playwright test tests/e2e/online --project=online",
     "deploy:check": "tsx scripts/deploy/check-deploy.ts",
     "ai:tournament": "tsx tools/tournament-arena.ts",
-    "reset:matches": "tsx scripts/ops/reset-matches.ts"
+    "reset:matches": "tsx scripts/ops/reset-matches.ts",
+    "personas:fast": "tsx tools/persona-arena.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

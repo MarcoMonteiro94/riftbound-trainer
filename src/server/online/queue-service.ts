@@ -16,6 +16,7 @@
  */
 
 import {
+  BASE_RATING,
   DeckChoiceError,
   PROTOCOL_VERSION,
   freshRankedProfile,
@@ -34,6 +35,7 @@ import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import {
   PERSONAS,
   personaDeckList,
+  personaRankedId,
   pickPersona,
   type Persona,
   type PersonaSettings,
@@ -44,6 +46,7 @@ import {
   type MatchmakerMatch,
   type MatchmakerTicket,
 } from "./matchmaker";
+import { PersonaTables } from "./persona-tables";
 import { startMatch } from "./room-match";
 import { hashToken, messageOf, resolveSeatName } from "./room-support";
 import { SlidingWindowLimiter } from "./security";
@@ -116,7 +119,13 @@ export class QueueService {
   private readonly personaSettings: PersonaSettings;
   private readonly personaRandom: () => number;
   private readonly personaCatalog: readonly Persona[];
+  private readonly now: () => number;
+  private readonly personaTables: PersonaTables;
+  private readonly unsubscribeFinished: () => void;
   private readonly lastPersonaByPlayer = new Map<string, string>();
+  private personaSchemaState: "unknown" | "ready" = "unknown";
+  private personaSchemaMissingLogged = false;
+  private personaSchemaPromise: Promise<boolean> | null = null;
   private pairTimer: RoomScheduleHandle | null = null;
   private pairTimerAt: number | null = null;
   private closed = false;
@@ -124,6 +133,7 @@ export class QueueService {
   constructor(rt: RoomRuntime, options: QueueServiceOptions = {}) {
     this.rt = rt;
     const now = options.now ?? rt.now;
+    this.now = now;
     this.matchmaker = new Matchmaker({
       now,
       ...(options.ticketTtlMs === undefined ? {} : { ticketTtlMs: options.ticketTtlMs }),
@@ -141,7 +151,26 @@ export class QueueService {
     this.personaCatalog = options.personaCatalog ?? PERSONAS;
     const accountLimit = options.accountActionRateLimit ?? DEFAULT_ACCOUNT_ACTION_LIMIT;
     this.accountLimiter = new SlidingWindowLimiter(accountLimit.maxActions, accountLimit.windowMs);
+    this.personaTables = new PersonaTables({
+      now,
+      schedule: this.schedule,
+      maxTables: this.personaSettings.enabled ? this.personaSettings.tables : 0,
+      catalog: this.personaCatalog,
+      random: this.personaRandom,
+      onError: (error) => rt.onError(error),
+      enqueue: (task) => rt.enqueue(task).then(() => undefined),
+      ensureSchema: () => this.personaSchemaReady(rt),
+      waitingHumans: () => this.waitingHumanCount(),
+      busyPersonaIds: () => this.busyPersonaIds(rt),
+      restoreTables: () => this.restorePersonaTables(rt),
+      createTable: (p1, p2, mode) => this.createPersonaTableRoom(rt, p1, p2, mode),
+      isTableRoom: (room) => this.isPersonaTableRoom(room),
+    });
+    this.unsubscribeFinished = rt.addMatchFinishedListener((room) => {
+      if (this.isPersonaTableRoom(room)) this.personaTables.refresh();
+    });
     services.set(rt, this);
+    if (this.personaSettings.enabled) this.personaTables.start();
   }
 
   get pendingCount(): number {
@@ -244,7 +273,7 @@ export class QueueService {
         position,
         ...(ownRating === undefined ? {} : { rating: ownRating }),
       });
-      if (result.ticket.mode === "casual" && this.personaSettings.enabled) {
+      if (this.personaModeAllowed(result.ticket.mode)) {
         this.schedulePersonaTimer(rt, result.ticket);
       }
     }
@@ -252,6 +281,7 @@ export class QueueService {
     if (result.match !== null) await this.startMatchedRoom(rt, result.match);
     await this.drainMatches(rt);
     this.reschedulePairTimer(rt);
+    this.personaTables.refresh();
   }
 
   handleCancel(rt: RoomRuntime, connection: RoomConnection): void {
@@ -270,6 +300,7 @@ export class QueueService {
       mode,
     });
     this.reschedulePairTimer(rt);
+    this.personaTables.refresh();
   }
 
   /** Removes a closed socket's waiting ticket and timer. */
@@ -281,12 +312,15 @@ export class QueueService {
     this.matchmaker.cancel(connection.id);
     this.connections.delete(connection.id);
     this.reschedulePairTimer(this.rt);
+    this.personaTables.refresh();
   }
 
   /** Cancels every waiting ticket and timer on server shutdown. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.unsubscribeFinished();
+    this.personaTables.close();
     this.clearPairTimer();
     for (const handle of this.timers.values()) handle.cancel();
     this.timers.clear();
@@ -317,6 +351,7 @@ export class QueueService {
     const expired = this.matchmaker.expire();
     for (const ticket of expired) this.notifyExpired(rt, ticket);
     this.reschedulePairTimer(rt);
+    this.personaTables.refresh();
   }
 
   private notifyExpired(rt: RoomRuntime, ticket: MatchmakerTicket, keepPlayerId?: string): void {
@@ -349,8 +384,7 @@ export class QueueService {
   }
 
   private schedulePersonaTimer(rt: RoomRuntime, ticket: MatchmakerTicket): void {
-    if (!this.personaSettings.enabled) return;
-    if (ticket.mode !== "casual") return;
+    if (!this.personaModeAllowed(ticket.mode)) return;
     if (this.personaTimers.has(ticket.id)) return;
     const min = Math.max(
       0,
@@ -377,8 +411,7 @@ export class QueueService {
   }
 
   private schedulePersonaRetry(rt: RoomRuntime, ticket: MatchmakerTicket): void {
-    if (!this.personaSettings.enabled) return;
-    if (ticket.mode !== "casual") return;
+    if (!this.personaModeAllowed(ticket.mode)) return;
     if (this.personaTimers.has(ticket.id)) return;
     const handle = this.schedule(() => {
       this.personaTimers.delete(ticket.id);
@@ -395,13 +428,178 @@ export class QueueService {
     this.personaTimers.set(ticket.id, handle);
   }
 
-  private activePersonaMatches(rt: RoomRuntime): number {
+  private personaModeAllowed(mode: MatchMode): boolean {
+    if (!this.personaSettings.enabled) return false;
+    if (mode === "casual") return true;
+    return mode === "ranked" && this.personaSettings.rankedMatches;
+  }
+
+  private isPersonaTableRoom(room: ActiveRoom): boolean {
+    return room.seats.p1?.personaId !== undefined && room.seats.p2?.personaId !== undefined;
+  }
+
+  /** Playing matches that pair at least one human with at least one persona. */
+  private activeHumanPersonaMatches(rt: RoomRuntime): number {
     let active = 0;
     for (const room of rt.roomsByCode.values()) {
       if (room.status !== "playing") continue;
-      if (rt.personaSeats(room).length > 0) active += 1;
+      if (rt.personaSeats(room).length === 0) continue;
+      if (this.isPersonaTableRoom(room)) continue;
+      active += 1;
     }
     return active;
+  }
+
+  private waitingHumanCount(): number {
+    const now = this.now();
+    return this.matchmaker.tickets().filter((ticket) => ticket.expiresAt > now).length;
+  }
+
+  /**
+   * Migration 0016 readiness (#1317): true once `personas` exists, false while
+   * it is missing (then tables and Ranked persona matches stay off; human queue
+   * keeps working). Errors are reported and treated as not ready.
+   */
+  private async personaSchemaReady(rt: RoomRuntime): Promise<boolean> {
+    if (this.personaSchemaState === "ready") return true;
+    if (this.personaSchemaPromise !== null) return this.personaSchemaPromise;
+    const check = (async () => {
+      try {
+        const ready = (await rt.store.personaSchemaReady?.()) ?? true;
+        if (ready) {
+          this.personaSchemaState = "ready";
+          return true;
+        }
+        if (!this.personaSchemaMissingLogged) {
+          this.personaSchemaMissingLogged = true;
+          rt.logger.warn("persona_schema_missing", {
+            reason:
+              "migration 0016 not applied; persona tables and Ranked persona matches stay off",
+          });
+        }
+        return false;
+      } catch (error) {
+        rt.onError(error);
+        return false;
+      } finally {
+        this.personaSchemaPromise = null;
+      }
+    })();
+    this.personaSchemaPromise = check;
+    return check;
+  }
+
+  private async resolvePersonaDeck(persona: Persona): Promise<ResolvedDeck> {
+    return resolveDeckChoice(
+      {
+        kind: "list",
+        list: personaDeckList(persona),
+        cosmetics: normalizeSeatCosmetics({ cardback: persona.cardBack }),
+      },
+      { deckName: persona.nick },
+    );
+  }
+
+  private async restorePersonaTables(rt: RoomRuntime): Promise<readonly ActiveRoom[]> {
+    const restored = new Map<string, ActiveRoom>();
+    for (const room of rt.roomsByCode.values()) {
+      if (room.status !== "playing") continue;
+      if (!this.isPersonaTableRoom(room)) continue;
+      restored.set(room.record.code, room);
+    }
+    const listPlaying = rt.store.listPlayingRooms;
+    if (listPlaying === undefined) return [...restored.values()];
+    let records: readonly RoomRecord[];
+    try {
+      records = await listPlaying.call(rt.store);
+    } catch (error) {
+      rt.onError(error);
+      return [...restored.values()];
+    }
+    for (const record of records) {
+      if (record.seats.p1?.personaId === undefined || record.seats.p2?.personaId === undefined) {
+        continue;
+      }
+      if (restored.has(record.code)) continue;
+      try {
+        const room = rt.roomsByCode.get(record.code) ?? (await rt.findRoom(record.code));
+        if (room === null || room.status !== "playing") continue;
+        if (!this.isPersonaTableRoom(room)) continue;
+        restored.set(room.record.code, room);
+      } catch (error) {
+        rt.onError(error);
+      }
+    }
+    return [...restored.values()];
+  }
+
+  private async createPersonaTableRoom(
+    rt: RoomRuntime,
+    p1: Persona,
+    p2: Persona,
+    mode: MatchMode,
+  ): Promise<ActiveRoom | null> {
+    let p1Deck: ResolvedDeck;
+    let p2Deck: ResolvedDeck;
+    try {
+      [p1Deck, p2Deck] = await Promise.all([
+        this.resolvePersonaDeck(p1),
+        this.resolvePersonaDeck(p2),
+      ]);
+    } catch (error) {
+      rt.onError(error);
+      return null;
+    }
+    const tokenP1 = rt.newToken();
+    const tokenP2 = rt.newToken();
+    const seats = {
+      p1: { name: p1.nick, tokenHash: hashToken(tokenP1), personaId: p1.id },
+      p2: { name: p2.nick, tokenHash: hashToken(tokenP2), personaId: p2.id },
+    };
+    let record: RoomRecord | null = null;
+    for (let attempt = 0; attempt < 20 && record === null; attempt += 1) {
+      const code = rt.newCode();
+      try {
+        record = await rt.store.createRoom({ code, hostSeat: "p1", seats, mode });
+      } catch (error) {
+        if (messageOf(error).includes("already exists")) continue;
+        rt.onError(error);
+        return null;
+      }
+    }
+    if (record === null) {
+      rt.onError(new Error("Could not allocate a unique persona table room code"));
+      return null;
+    }
+    const room: ActiveRoom = {
+      record,
+      seats,
+      conns: {},
+      ready: {},
+      resolvedDecks: { p1: p1Deck, p2: p2Deck },
+      invalidDecks: {},
+      seed: undefined,
+      status: "lobby",
+      session: null,
+      sentDefs: {},
+      rematch: idleRematch(),
+    };
+    rt.roomsByCode.set(record.code, room);
+    try {
+      await startMatch(rt, room);
+    } catch (error) {
+      rt.onError(error);
+      rt.roomsByCode.delete(record.code);
+      return null;
+    }
+    rt.logger.info("persona_table_started", {
+      roomCode: record.code,
+      matchId: room.session?.matchId ?? null,
+      p1PersonaId: p1.id,
+      p2PersonaId: p2.id,
+      mode,
+    });
+    return room;
   }
 
   private busyPersonaIds(rt: RoomRuntime): Set<string> {
@@ -423,19 +621,20 @@ export class QueueService {
   }
 
   private async handlePersonaDeadline(rt: RoomRuntime, ticket: MatchmakerTicket): Promise<void> {
-    if (!this.personaSettings.enabled) return;
+    if (!this.personaModeAllowed(ticket.mode)) return;
     const now = rt.now();
     const current = this.matchmaker.ticketFor(ticket.playerId);
     if (current === null || current.id !== ticket.id) return;
     const entry = this.connections.get(ticket.playerId);
     if (entry === undefined || entry.ticketId !== ticket.id) return;
 
-    // Humans always pair first: if another Casual human is waiting, try to pair
-    // them and leave this ticket in the queue instead of creating a persona room.
+    // Humans always pair first: if another human of the same mode is waiting,
+    // try to pair them and leave this ticket in the queue instead of creating a
+    // persona room.
     const otherHumans = this.matchmaker
       .tickets()
       .filter(
-        (other) => other.id !== ticket.id && other.mode === "casual" && other.expiresAt > now,
+        (other) => other.id !== ticket.id && other.mode === ticket.mode && other.expiresAt > now,
       );
     if (otherHumans.length > 0) {
       const match = this.matchmaker.takeMatch(now);
@@ -448,7 +647,12 @@ export class QueueService {
       return;
     }
 
-    if (this.activePersonaMatches(rt) >= this.personaSettings.maxConcurrentMatches) {
+    if (ticket.mode === "ranked" && !(await this.personaSchemaReady(rt))) {
+      this.schedulePersonaRetry(rt, ticket);
+      return;
+    }
+
+    if (this.activeHumanPersonaMatches(rt) >= this.personaSettings.maxConcurrentMatches) {
       // Quota full: the ticket keeps waiting and retries every 10 s.
       this.schedulePersonaRetry(rt, ticket);
       return;
@@ -470,14 +674,7 @@ export class QueueService {
 
     let personaDeck: ResolvedDeck;
     try {
-      personaDeck = await resolveDeckChoice(
-        {
-          kind: "list",
-          list: personaDeckList(persona),
-          cosmetics: normalizeSeatCosmetics({ cardback: persona.cardBack }),
-        },
-        { deckName: persona.nick },
-      );
+      personaDeck = await this.resolvePersonaDeck(persona);
     } catch (error) {
       rt.onError(error);
       this.schedulePersonaRetry(rt, ticket);
@@ -503,6 +700,22 @@ export class QueueService {
     this.clearPersonaTimer(ticket.id);
     this.connections.delete(ticket.playerId);
 
+    let ratings: Partial<Record<"p1" | "p2", number>> | undefined;
+    if (ticket.mode === "ranked") {
+      ratings = {
+        ...(ticket.rating === undefined ? {} : { p1: ticket.rating }),
+      };
+      try {
+        const profile = await rt.store.getRankedProfile(
+          personaRankedId(persona.id),
+          seasonFor(rt.now()),
+        );
+        ratings.p2 = profile?.rating ?? BASE_RATING;
+      } catch (error) {
+        rt.onError(error);
+      }
+    }
+
     const humanToken = rt.newToken();
     const personaToken = rt.newToken();
     const seats = {
@@ -525,16 +738,18 @@ export class QueueService {
           code,
           hostSeat: "p1",
           seats,
-          mode: "casual",
+          mode: ticket.mode,
         });
       } catch (error) {
         if (messageOf(error).includes("already exists")) continue;
         rt.onError(error);
+        this.personaTables.refresh();
         rt.sendError(entryAfter.connection, "storage_error", "The match could not be created");
         return;
       }
     }
     if (record === null) {
+      this.personaTables.refresh();
       rt.sendError(entryAfter.connection, "storage_error", "Could not allocate a unique room code");
       return;
     }
@@ -551,6 +766,7 @@ export class QueueService {
       session: null,
       sentDefs: {},
       rematch: idleRematch(),
+      ...(ratings === undefined ? {} : { ratings }),
     };
     rt.roomsByCode.set(record.code, room);
     rt.bindClient(entryAfter.connection, room, "p1");
@@ -561,6 +777,7 @@ export class QueueService {
       rt.onError(error);
       rt.detachClient(entryAfter.connection);
       rt.roomsByCode.delete(record.code);
+      this.personaTables.refresh();
       rt.sendError(entryAfter.connection, "storage_error", "The match could not be started");
       return;
     }
@@ -573,18 +790,20 @@ export class QueueService {
       personaId: persona.id,
       nick: persona.nick,
       deckId: persona.tournamentDeckId,
-      mode: "casual",
+      mode: ticket.mode,
     });
     rt.notifySeatConnected(room, "p1");
     rt.send(entryAfter.connection, {
       type: "queue",
       v: PROTOCOL_VERSION,
       state: "matched",
-      mode: "casual",
+      mode: ticket.mode,
       roomCode: record.code,
       seat: "p1",
       token: humanToken,
+      ...(ratings === undefined ? {} : { ratings }),
     });
+    this.personaTables.refresh();
   }
 
   private clearPairTimer(): void {
@@ -645,6 +864,7 @@ export class QueueService {
         this.connections.delete(ticket.playerId);
       }
     }
+    this.personaTables.refresh();
 
     if (
       match.mode === "ranked" &&

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { TOURNAMENT_DECKS } from "@/lib/sim/cards";
 import { CARDBACK_IDS } from "@/lib/cosmetics";
 import {
+  PERSONA_RANKED_IDS,
   PERSONAS,
   personasByDeck,
   DEFAULT_PERSONA_SETTINGS,
@@ -33,6 +36,24 @@ function activeHoursDuration(hours: { readonly startHour: number; readonly endHo
 }
 
 describe("#1315 persona catalog", () => {
+  it("maps every persona to the fixed ranked_id seeded by migration 0016", () => {
+    const sql = readFileSync(
+      path.resolve(__dirname, "../../../supabase/migrations/0016_personas_1316.sql"),
+      "utf8",
+    );
+    const rows = new Map(
+      [...sql.matchAll(/\('([^']+)', '[^']+', '([0-9a-f-]{36})'\)/g)].map((match) => [
+        match[1]!,
+        match[2]!,
+      ]),
+    );
+    expect(rows.size).toBe(PERSONAS.length);
+    for (const persona of PERSONAS) {
+      expect(PERSONA_RANKED_IDS[persona.id], persona.id).toBe(rows.get(persona.id));
+    }
+    expect(new Set(Object.values(PERSONA_RANKED_IDS)).size).toBe(24);
+  });
+
   it("has 24 personas, 3 for each of the 8 tournament decks", () => {
     expect(PERSONAS).toHaveLength(24);
     expect(TOURNAMENT_DECKS).toHaveLength(8);
@@ -160,6 +181,8 @@ describe("#1315 persona catalog", () => {
 
   it("defaults to off with the 20-30 s wait range", () => {
     expect(DEFAULT_PERSONA_SETTINGS.enabled).toBe(false);
+    expect(DEFAULT_PERSONA_SETTINGS.tables).toBe(2);
+    expect(DEFAULT_PERSONA_SETTINGS.rankedMatches).toBe(false);
     expect(DEFAULT_PERSONA_SETTINGS.waitMinMs).toBe(20_000);
     expect(DEFAULT_PERSONA_SETTINGS.waitMaxMs).toBe(30_000);
     expect(DEFAULT_PERSONA_SETTINGS.maxConcurrentMatches).toBeGreaterThanOrEqual(3);

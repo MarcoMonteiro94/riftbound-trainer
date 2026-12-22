@@ -266,17 +266,21 @@ test.describe("seeded meta stats against Postgres (#1290)", () => {
       );
 
       // The API contract: ranked + casual = all modes, and no PII leaks on the real page.
-      const rankedApi = await page.request.get("/api/stats/meta?period=all&mode=ranked");
-      const casualApi = await page.request.get("/api/stats/meta?period=all&mode=casual");
-      const allModesApi = await page.request.get("/api/stats/meta?period=all&mode=all");
-      expect(rankedApi.status()).toBe(200);
-      expect(casualApi.status()).toBe(200);
-      expect(allModesApi.status()).toBe(200);
-      const rankedPayload = (await rankedApi.json()) as MetaOverview;
-      const casualPayload = (await casualApi.json()) as MetaOverview;
-      const allModesPayload = (await allModesApi.json()) as MetaOverview;
-      expect(all.matches).toBe(casualPayload.matches);
-      expect(rankedPayload.matches + casualPayload.matches).toBe(allModesPayload.matches);
+      // Parallel E2E specs can delete ranked matches in the same DB between the
+      // three reads; re-read all three until one consistent snapshot lands.
+      await expect(async () => {
+        const rankedApi = await page.request.get("/api/stats/meta?period=all&mode=ranked");
+        const casualApi = await page.request.get("/api/stats/meta?period=all&mode=casual");
+        const allModesApi = await page.request.get("/api/stats/meta?period=all&mode=all");
+        expect(rankedApi.status()).toBe(200);
+        expect(casualApi.status()).toBe(200);
+        expect(allModesApi.status()).toBe(200);
+        const rankedPayload = (await rankedApi.json()) as MetaOverview;
+        const casualPayload = (await casualApi.json()) as MetaOverview;
+        const allModesPayload = (await allModesApi.json()) as MetaOverview;
+        expect(all.matches).toBe(casualPayload.matches);
+        expect(rankedPayload.matches + casualPayload.matches).toBe(allModesPayload.matches);
+      }).toPass({ timeout: 15_000 });
       const raw = JSON.stringify(overview);
       expect(raw).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
       expect(raw).not.toContain("@");

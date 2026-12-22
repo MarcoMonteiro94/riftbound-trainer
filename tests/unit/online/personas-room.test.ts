@@ -132,6 +132,8 @@ function makeHarness(
   const persona: PersonaSettings = {
     ...DEFAULT_PERSONA_SETTINGS,
     enabled: true,
+    // No background persona x persona tables in the #1315 room suite.
+    tables: 0,
     waitMinMs: 0,
     waitMaxMs: 0,
     turnTimeScale: 1,

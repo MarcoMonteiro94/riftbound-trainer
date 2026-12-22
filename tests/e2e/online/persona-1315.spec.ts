@@ -18,6 +18,9 @@ test.beforeAll(async () => {
   fixture = await startOnlineFixture({
     env: {
       ONLINE_PERSONAS: "1",
+      // This E2E covers the human vs persona queue (#1315); background
+      // persona x persona tables (#1317) have their own suite.
+      ONLINE_PERSONA_TABLES: "0",
       ONLINE_PERSONA_WAIT_MIN_MS: "150",
       ONLINE_PERSONA_WAIT_MAX_MS: "150",
       ONLINE_PERSONA_TURN_TIME_SCALE: "0.01",

@@ -35,8 +35,12 @@ export const PERSONA_DIFFICULT_OPTIONS = 7;
 export interface PersonaSettings {
   /** Desligado por padrão: sem a flag nenhuma persona entra na fila. */
   readonly enabled: boolean;
-  /** Partidas simultâneas com persona (cota; cheia, o ticket segue como hoje). */
+  /** Partidas simultâneas pessoa x persona numa fila (cota; cheia, o ticket espera). */
   readonly maxConcurrentMatches: number;
+  /** Mesas simultâneas persona x persona (0 desliga; 2 por padrão quando ligadas, #1317). */
+  readonly tables: number;
+  /** Ranked entre pessoa e persona (desligado até os pontos das personas estabilizarem, #1317). */
+  readonly rankedMatches: boolean;
   /** Espera mínima/máxima do ticket Casual antes da persona entrar (sorteada). */
   readonly waitMinMs: number;
   readonly waitMaxMs: number;
@@ -49,6 +53,8 @@ export interface PersonaSettings {
 export const DEFAULT_PERSONA_SETTINGS: PersonaSettings = Object.freeze({
   enabled: false,
   maxConcurrentMatches: 3,
+  tables: 2,
+  rankedMatches: false,
   waitMinMs: 20_000,
   waitMaxMs: 30_000,
   turnTimeScale: 1,
@@ -82,6 +88,28 @@ export function createPersonaChooser(persona: Persona): Bot {
     name: `persona:${persona.id}`,
   });
 }
+
+/**
+ * Pluggable move chooser for personas (#1317/#1329). The default is the
+ * persona's heuristic player (own style weights + skill noise). A turn planner
+ * can replace it without touching the bots of "Play vs Bot" or the room code:
+ * it receives only the seat's projected `BotInput` and the persona, and must
+ * return one of `input.legal` for `input.seat`. Surrendering lost games stays
+ * outside the chooser (`choosePersonaIntent`), so any player gets it for free.
+ */
+export interface PersonaPlayer {
+  readonly name: string;
+  choose(input: BotInput, persona: Persona): IntentInput;
+}
+
+export const heuristicPersonaPlayer: PersonaPlayer = Object.freeze({
+  name: "heuristic",
+  choose(input: BotInput, persona: Persona): IntentInput {
+    return createPersonaChooser(persona).choose(input);
+  },
+});
+
+export const DEFAULT_PERSONA_PLAYER: PersonaPlayer = heuristicPersonaPlayer;
 
 export function personaSeedOf(persona: Persona, matchId: string): number {
   return stableHash32(`persona:${persona.id}:${matchId}`);
@@ -149,6 +177,7 @@ export function choosePersonaIntent(
   input: BotInput,
   persona: Persona,
   matchId = "match",
+  player: PersonaPlayer = DEFAULT_PERSONA_PLAYER,
 ): IntentInput {
   const legal = input.legal.filter((intent) => intent.type !== "concede");
   if (legal.length === 0) {
@@ -159,7 +188,7 @@ export function choosePersonaIntent(
     const concede = input.legal.find((intent) => intent.type === "concede");
     if (concede !== undefined) return concede;
   }
-  return createPersonaChooser(persona).choose(input);
+  return player.choose(input, persona);
 }
 
 export function personaActionableCount(legal: readonly IntentInput[]): number {

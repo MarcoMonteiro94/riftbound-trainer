@@ -44,6 +44,10 @@ export interface OnlineServerConfig {
   /** Persona simulation (#1315): off by default; nothing changes in production until enabled. */
   readonly personasEnabled: boolean;
   readonly personaMaxMatches: number;
+  /** Max simultaneous persona x persona tables (#1317); 0 disables them. */
+  readonly personaTables: number;
+  /** Ranked between a person and a persona (#1317); off until persona points stabilize. */
+  readonly personaRanked: boolean;
   readonly personaWaitMinMs: number;
   readonly personaWaitMaxMs: number;
   readonly personaTurnTimeScale: number;
@@ -78,6 +82,8 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   shutdownTimeoutMs: 10_000,
   personasEnabled: DEFAULT_PERSONA_SETTINGS.enabled,
   personaMaxMatches: DEFAULT_PERSONA_SETTINGS.maxConcurrentMatches,
+  personaTables: DEFAULT_PERSONA_SETTINGS.tables,
+  personaRanked: DEFAULT_PERSONA_SETTINGS.rankedMatches,
   personaWaitMinMs: DEFAULT_PERSONA_SETTINGS.waitMinMs,
   personaWaitMaxMs: DEFAULT_PERSONA_SETTINGS.waitMaxMs,
   personaTurnTimeScale: DEFAULT_PERSONA_SETTINGS.turnTimeScale,
@@ -298,6 +304,8 @@ export function loadOnlineConfig(
     personaMaxMatches: parseEnvInt(env, "ONLINE_PERSONA_MAX_MATCHES", defaults.personaMaxMatches, {
       min: 0,
     }),
+    personaTables: parseEnvInt(env, "ONLINE_PERSONA_TABLES", defaults.personaTables, { min: 0 }),
+    personaRanked: parseEnvBool(env.ONLINE_PERSONA_RANKED),
     ...personaWaitRange(env, defaults),
     personaTurnTimeScale: parseEnvFloat(
       env,

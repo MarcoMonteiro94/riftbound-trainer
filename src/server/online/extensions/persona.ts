@@ -315,7 +315,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         return;
       }
       const thinkStartedAt = performance.now();
-      const intent = choosePersonaIntent(input, persona, pending.matchId);
+      const intent = choosePersonaIntent(input, persona, pending.matchId, rt.personaPlayer);
       thinkMs = Math.max(0, performance.now() - thinkStartedAt);
       const outcome = await applyIntentEnvelope(rt, room, seat, {
         intentId: `persona:${session.matchId}:${pending.seq}:${seat}:${persona.id}`,

@@ -181,6 +181,17 @@ export interface OnlineStore {
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null>;
   /** Totals (and account W/L when filtered by account) for the matching matches. */
   getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary>;
+  /**
+   * Rooms whose current match is still playing and whose room has not expired
+   * (#1317). Used after a server restart to resume persona x persona tables.
+   */
+  listPlayingRooms?(): Promise<RoomRecord[]>;
+  /**
+   * True when the database has migration 0016 (`personas` table). Without it
+   * persona x persona tables and Ranked persona matches stay off (#1317); the
+   * human queue keeps working. Optional stores default to ready.
+   */
+  personaSchemaReady?(): Promise<boolean>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
   /** Liveness probe for `/readyz` (Postgres runs `select 1`); absent means memory store. */
@@ -418,6 +429,22 @@ export class MemoryOnlineStore implements OnlineStore {
         return a.matchId < b.matchId ? -1 : a.matchId > b.matchId ? 1 : 0;
       })
       .slice(0, max);
+  }
+
+  async listPlayingRooms(): Promise<RoomRecord[]> {
+    const now = this.now();
+    const playing: RoomRecord[] = [];
+    for (const room of this.rooms.values()) {
+      if (room.currentMatchId === null) continue;
+      if (room.expiresAt <= now) continue;
+      if (this.matches.get(room.currentMatchId)?.status !== "playing") continue;
+      playing.push(room);
+    }
+    return playing;
+  }
+
+  async personaSchemaReady(): Promise<boolean> {
+    return true;
   }
 
   async recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord> {

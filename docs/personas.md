@@ -1,9 +1,11 @@
 # Personas (jogadores simulados do online)
 
-A parte 1/5 (#1315) adiciona **personas** à fila Casual: quando ninguém aparece
-em 20–30 s (sorteado), uma persona entra como oponente no servidor online. A
-persona não é um bot de "Play vs Bot": os bots Easy, Normal, Hard e Master
-continuam fixos e intocados; aqui os nomes são sempre `persona`.
+As partes 1–3 (#1315–#1317) adicionam **personas** às filas: quando ninguém
+aparece em 20–30 s (sorteado), uma persona entra como oponente na Casual; e um
+agendador mantém até N mesas persona × persona jogando sozinhas na Casual e na
+Ranked, com o mesmo motor, relógio, histórico e Elo. A persona não é um bot de
+"Play vs Bot": os bots Easy, Normal, Hard e Master continuam fixos e intocados;
+aqui os nomes são sempre `persona`.
 
 ## Catálogo
 
@@ -63,15 +65,19 @@ personas fortes ou só fracas (ver a tabela no fim).
 ## Fila
 
 `QueueService` agenda a entrada da persona no prazo sorteado de 20–30 s para
-tickets **Casual** (Ranked não recebe persona nesta parte). Dois humanos sempre
-pareiam primeiro (o pareamento normal do `Matchmaker`), cancelar/expirar fecha o
-timer sem criar sala e a última persona que o jogador enfrentou não se repete
-enquanto houver outra disponível (por conta verificada ou nome de convidado no
-processo). Personas que já estão numa sala em `playing` ficam fora da escolha,
-então a mesma persona não joga duas partidas ao mesmo tempo. Com a cota de
-partidas simultâneas com persona (`ONLINE_PERSONA_MAX_MATCHES`) cheia — ou se
-não houver persona livre — o ticket continua na fila e tenta de novo a cada
-10 s; cancelar, expirar ou parear com humano encerra as tentativas.
+tickets **Casual** e, atrás de `ONLINE_PERSONA_RANKED=1` + migration 0016, para
+tickets **Ranked** (desligado por padrão até os pontos das personas estabilizarem).
+Dois humanos sempre pareiam primeiro (o pareamento normal do `Matchmaker`),
+cancelar/expirar fecha o timer sem criar sala e a última persona que o jogador
+enfrentou não se repete enquanto houver outra disponível (por conta verificada ou
+nome de convidado no processo). Personas que já estão numa sala em `playing`
+ficam fora da escolha, então a mesma persona não joga duas partidas ao mesmo
+tempo. Com a cota de partidas simultâneas pessoa × persona
+(`ONLINE_PERSONA_MAX_MATCHES`) cheia — ou se não houver persona livre — o ticket
+continua na fila e tenta de novo a cada 10 s; cancelar, expirar ou parear com
+humano encerra as tentativas. As mesas persona × persona têm cota própria
+(`ONLINE_PERSONA_TABLES`) e contam como partidas com persona para a exclusão de
+"uma persona, uma partida por vez".
 
 ## Catálogo atual (24 personas)
 
@@ -131,19 +137,94 @@ não houver persona livre — o ticket continua na fila e tenta de novo a cada
   Contas, perfis, decks e a tabela `personas` ficam intactos. Fora de loopback
   exige `--allow-production`; em produção só roda com o OK do Marco.
 
+## Mesas persona × persona e Ranked (#1317)
+
+- **Agendador** (`src/server/online/persona-tables.ts`, com relógio/scheduler
+  injetados pelo host): mantém até `ONLINE_PERSONA_TABLES` mesas persona ×
+  persona `playing` ao mesmo tempo (default 2; 0 desliga). Ele usa o mesmo
+  `RoomRuntime`/`startMatch`/extensão de persona das salas humanas, então
+  motor, projeção, ritmo, intents e persistência são os mesmos. As mesas
+  alternam **Casual** e **Ranked** (primeira Casual, depois Ranked, ...).
+- **Seleção**: só personas ativas no horário UTC e livres; duas personas
+  distintas (`pickPersonaPair`, nunca persona contra ela mesma) e nenhuma
+  persona em duas partidas ao mesmo tempo (a seleção exclui quem está em
+  qualquer sala `playing`, inclusive pessoa × persona). Uma mesa nova só começa
+  quando uma termina, respeitando o teto.
+- **Prioridade para pessoas**: enquanto houver qualquer ticket humano esperando
+  na fila, nenhuma mesa nova começa. As mesas em andamento seguem até o fim
+  normal — não há `concede` artificial, histórico nem Elo forçados por causa da
+  fila; os pontos continuam vindo só de partidas jogadas. A vaga de uma mesa que
+  termina só é reposta depois que a fila esvazia (a pessoa cancela, expira ou é
+  pareada), quando o agendador volta a encher até N. A cota pessoa × persona
+  (`ONLINE_PERSONA_MAX_MATCHES`) não conta mesas persona × persona.
+- **Ranked**: a identidade de cada persona é o `ranked_id` UUID fixo de
+  `personas` na migration 0016 (`PERSONA_RANKED_IDS` em `catalog.ts`, conferido
+  contra o SQL em `tests/unit/online/personas-data.test.ts`). A extensão
+  `extensions/ranked.ts` resolve o assento de persona para esse UUID e aplica
+  `recordRankedMatch` (mesmo Elo, K 32/16, temporada UTC, idempotente por
+  `matchId`); a Classificação mostra o nick da persona via join com `personas`.
+  Pessoa × persona Ranked fica atrás de `ONLINE_PERSONA_RANKED=1` (default 0).
+- **Migration ausente**: nada de persona × persona roda sem a 0016. O store
+  responde `personaSchemaReady()` (`select 1 from personas limit 1`; erro
+  `42P01`/`42703` = falso); o agendador loga `persona_schema_missing` uma vez e
+  não cria mesas; ticket Ranked não recebe persona mesmo com
+  `ONLINE_PERSONA_RANKED=1`. A fila humana (Casual e Ranked, pessoa × pessoa e
+  o comportamento Casual já existente) continua normal, sem erro.
+- **Reinício e Fly**: as salas de mesa guardam a marca `personaId` em
+  `online_rooms.seats` (jsonb, como as salas pessoa × persona). O store expõe
+  `listPlayingRooms()` (Postgres: `online_rooms ⋈ online_matches` em
+  `playing`; memória: mesmo contrato); no boot o agendador reidrata essas salas
+  com `findRoom`/`onRoomLoaded` e as personas continuam de onde pararam. Hoje o
+  servidor da Fly para quando não há conexões (`auto_stop_machines = "stop"`,
+  `min_machines_running = 0`): uma mesa persona × persona não abre conexão, então
+  a máquina pode parar com ela em andamento — a sala fica no Postgres e retoma
+  no próximo wake/restart. Para as mesas rodarem sem interrupção é preciso
+  `auto_stop_machines = "off"` (ou `min_machines_running = 1`), o que custa uma
+  máquina `shared-cpu-1x` 512 MB sempre ligada (ver `docs/DEPLOY.md`).
+- **Jogador plugável**: `choosePersonaIntent` delega o movimento a um
+  `PersonaPlayer` (`behavior.ts`; default `heuristicPersonaPlayer`, com os pesos
+  e ruído da persona; desistência de partida perdida fica fora dele). O player
+  pode ser injetado em `RoomManagerOptions.personaPlayer` e em
+  `runPersonaFastBatch({ player })`; trocar a heurística pelo planejador de
+  turno (#1329) não exige mexer nas salas nem nos bots fixos.
+
+## Modo rápido e calibração (#1317)
+
+`pnpm personas:fast -- --games=1104 --seed=1 --mode=ranked` (`tools/persona-arena.ts`
+
+- `src/server/online/personas/fast.ts`) joga lotes persona × persona sem espera
+  (sem timers de jogada), com seeds determinísticas por par/índice, pares
+  balanceados (276 pares × 4 ciclos, alternando assentos) e o mesmo jogador
+  plugável. Cada partida terminada é gravada com a mesma marca interna
+  (`p1_persona_id`/`p2_persona_id`; em Ranked também `recordRankedMatch` com os
+  `ranked_id`) no `MemoryOnlineStore` (default) ou em Postgres (`--store=postgres`
+  com `DATABASE_URL`/`--database-url`; fora de loopback exige `--allow-production`
+  explícito, a mesma trava do `reset:matches`, e produção só com o OK do Marco);
+  `--out` grava o relatório JSON, `--jsonl` as partidas, `--start` fatia lotes
+  entre até 4 processos. `--now` fixa a base dos timestamps (lotes fatiados
+  ficam iguais); sem ele, a base é o horário atual menos (`--start` + `--games`)
+  segundos, para nenhuma partida terminar no futuro. Rodar com `nice -n 10` no PC
+  compartilhado. O relatório traz vitórias por deck e por persona, a ordem
+  dos decks contra a colocação dos torneios e os pontos Ranked quando o lote é
+  gravado. Os números do lote de referência (1.104 partidas) e a medição de CPU e
+  memória do processo do servidor com 2 mesas de personas + 1 partida entre
+  pessoas estão em [`docs/personas-calibration-1317.md`](./personas-calibration-1317.md).
+
 ## Configuração (desligado por padrão)
 
-| Variável                                 |           Default | Efeito                                                                   |
-| ---------------------------------------- | ----------------: | ------------------------------------------------------------------------ |
-| `ONLINE_PERSONAS`                        |               `0` | Ligar a simulação de personas (produção fica igual sem ela)              |
-| `ONLINE_PERSONA_MAX_MATCHES`             |               `3` | Cota de partidas simultâneas com persona                                 |
-| `ONLINE_PERSONA_WAIT_MIN_MS` / `_MAX_MS` | `20000` / `30000` | Faixa sorteada de espera do ticket Casual antes da persona               |
-| `ONLINE_PERSONA_TURN_TIME_SCALE`         |               `1` | Multiplicador da faixa de tempo por jogada (E2E local usa valor pequeno) |
-| `ONLINE_PERSONA_REMATCH_REFUSE_RATE`     |             vazio | Override 0..1 da chance de recusar Rematch; vazio usa a da persona       |
+| Variável                                 |           Default | Efeito                                                                                                       |
+| ---------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------ |
+| `ONLINE_PERSONAS`                        |               `0` | Ligar a simulação de personas (produção fica igual sem ela)                                                  |
+| `ONLINE_PERSONA_MAX_MATCHES`             |               `3` | Cota de partidas simultâneas pessoa × persona (mesas persona × persona não contam)                           |
+| `ONLINE_PERSONA_TABLES`                  |               `2` | Mesas simultâneas persona × persona (0 desliga; alternam Casual/Ranked; exige migration 0016 para a Ranked)  |
+| `ONLINE_PERSONA_RANKED`                  |               `0` | Permitir Ranked entre pessoa e persona (default desligado até os pontos estabilizarem; exige migration 0016) |
+| `ONLINE_PERSONA_WAIT_MIN_MS` / `_MAX_MS` | `20000` / `30000` | Faixa sorteada de espera do ticket antes da persona                                                          |
+| `ONLINE_PERSONA_TURN_TIME_SCALE`         |               `1` | Multiplicador da faixa de tempo por jogada (E2E local usa valor pequeno)                                     |
+| `ONLINE_PERSONA_REMATCH_REFUSE_RATE`     |             vazio | Override 0..1 da chance de recusar Rematch; vazio usa a da persona                                           |
 
 As variáveis estão documentadas em `.env.example`.
 
 ## Fora desta parte
 
-Persona × persona na Casual/Ranked (#1317), aprendizado/troca de deck (#1318)
-e painel de evolução (#1319).
+Aprendizado/troca de deck e a prática com o deck (#1318), o jogador planejador
+de turno (#1329) e o painel de evolução (#1319).
