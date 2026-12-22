@@ -91,19 +91,21 @@ export function readable<T extends object>(state: T): T {
 }
 
 /**
- * Estados que o engine promete não mudar mais (o caminho `trusted` não congela
- * em profundidade, então `Object.isFrozen` não basta): o WeakSet não segura o
- * estado e não guarda valor algum entre partidas, só marca a identidade para
- * o cache de efeitos contínuos (#1313). Um estado comum/mutável continua fora.
+ * Marca um estado que o engine promete não mudar mais (o caminho `trusted` não
+ * congela em profundidade, então `Object.isFrozen` não basta): uma propriedade
+ * simbólica não enumerável no próprio estado, fora do JSON/hash e sem estado
+ * de módulo (#1313). Um estado comum/mutável continua fora.
  */
-const readOnlyStates = new WeakSet<object>();
+const READ_ONLY = Symbol("rb.readOnly");
 
 export function markReadOnly<T extends object>(state: T): T {
-  readOnlyStates.add(state);
+  if (!Object.isFrozen(state) && Object.isExtensible(state) && !(READ_ONLY in state)) {
+    Object.defineProperty(state, READ_ONLY, { value: true });
+  }
   return state;
 }
 
 /** Se o estado não muda mais: congelado ou marcado pelo caminho `trusted`. */
 export function isReadOnly(state: object): boolean {
-  return Object.isFrozen(state) || readOnlyStates.has(state);
+  return Object.isFrozen(state) || (state as Record<symbol, unknown>)[READ_ONLY] === true;
 }

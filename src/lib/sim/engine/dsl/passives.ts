@@ -84,24 +84,23 @@ function abilityHasPassiveOp(ability: Ability, kind: string): boolean {
  * read.
  */
 export function definitionsMayHavePassiveOp(defs: CardDefinitionMap, kind: string): boolean {
-  // O mapa de definições é imutável numa partida: o resultado por (defs, kind)
-  // é o mesmo em todas as leituras; a WeakMap não retém o estado nem vaza.
-  let byKind = passiveOpCache.get(defs);
-  if (byKind === undefined) passiveOpCache.set(defs, (byKind = new Map()));
-  const cached = byKind.get(kind);
-  if (cached !== undefined) return cached;
-  const found = Object.values(defs).some(
-    (def) =>
+  for (const def of Object.values(defs)) {
+    const meta = passiveMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.ops.has(kind)) return true;
+      continue;
+    }
+    if (
       def.abilities?.some((ability) => abilityHasPassiveOp(ability, kind)) === true ||
       def.keywords?.some(
         (keyword) => keyword.ability !== undefined && abilityHasPassiveOp(keyword.ability, kind),
-      ) === true,
-  );
-  byKind.set(kind, found);
-  return found;
+      ) === true
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
-
-const passiveOpCache = new WeakMap<CardDefinitionMap, Map<string, boolean>>();
 
 /** The timestamp of an object of the setup: older than any given one. */
 const SETUP_TIMESTAMP = -1;
@@ -328,40 +327,39 @@ interface PrintedPassive {
   readonly key: string;
 }
 
-const printedPassiveCache = new WeakMap<CardDefinition, Map<string, readonly PrintedPassive[]>>();
-const printedPassivesByDefs = new WeakMap<
-  CardDefinitionMap,
-  Map<EffectOpFilter | undefined, Map<string, readonly PrintedPassive[]>>
->();
+/**
+ * Dados imutáveis derivados da definição (calculados uma vez quando a carta
+ * entra no catálogo, sem registry de módulo): os passivos impressos e os ops
+ * que `definitionsMayHavePassiveOp` responderia. Definições montadas à mão em
+ * testes não têm o símbolo e calculam na hora.
+ */
+const PASSIVE_META = Symbol("rb.passiveMeta");
 
-function printedPassivesByDef(
-  defs: CardDefinitionMap,
-  filter: EffectOpFilter | undefined,
-): Map<string, readonly PrintedPassive[]> {
-  let byFilter = printedPassivesByDefs.get(defs);
-  if (byFilter === undefined) printedPassivesByDefs.set(defs, (byFilter = new Map()));
-  let map = byFilter.get(filter);
-  if (map === undefined) byFilter.set(filter, (map = new Map()));
-  return map;
+interface PassiveMeta {
+  readonly passives: readonly PrintedPassive[] | null;
+  readonly ops: ReadonlySet<string>;
 }
 
-function printedPassivesOf(
-  def: CardDefinition,
-  filter: EffectOpFilter | undefined,
-): readonly PrintedPassive[] {
-  const cacheKey = filter?.key ?? "*";
-  let byKey = printedPassiveCache.get(def);
-  if (byKey === undefined) printedPassiveCache.set(def, (byKey = new Map()));
-  let cached = byKey.get(cacheKey);
-  if (cached !== undefined) return cached;
-  const keep = (ability: PassiveAbility) =>
-    filter === undefined || ability.effects.some((spec) => filter.accepts(spec.op.kind));
-  const passives: PrintedPassive[] = [];
+function passiveMetaOf(def: CardDefinition): PassiveMeta | undefined {
+  return (def as unknown as Record<symbol, PassiveMeta | undefined>)[PASSIVE_META];
+}
+
+function collectPassiveOps(ability: Ability, ops: Set<string>): void {
+  for (const keyword of ability.keywords ?? []) {
+    if (keyword.ability !== undefined) collectPassiveOps(keyword.ability, ops);
+  }
+  if (ability.kind !== "passive") return;
+  for (const effect of ability.effects) {
+    ops.add(effect.op.kind);
+    if (effect.op.kind === "grantAbility") collectPassiveOps(effect.op.ability, ops);
+  }
+}
+
+function computePrintedPassives(def: CardDefinition): readonly PrintedPassive[] | null {
+  let passives: PrintedPassive[] | null = null;
   const printed = def.abilities ?? [];
   printed.forEach((ability, index) => {
-    if (ability.kind === "passive" && keep(ability)) {
-      passives.push({ ability, key: pad(index) });
-    }
+    if (ability.kind === "passive") (passives ??= []).push({ ability, key: pad(index) });
   });
   if (
     def.keywords?.some(
@@ -370,14 +368,43 @@ function printedPassivesOf(
   ) {
     const expanded = dependentKeywordAbilities(def.keywords, def.empowerLimit);
     expanded.forEach((ability, offset) => {
-      if (ability.kind === "passive" && keep(ability)) {
-        passives.push({ ability, key: pad(printed.length + offset) });
+      if (ability.kind === "passive") {
+        (passives ??= []).push({ ability, key: pad(printed.length + offset) });
       }
     });
   }
-  cached = passives;
-  byKey.set(cacheKey, cached);
-  return cached;
+  return passives;
+}
+
+/** Guarda na definição, de forma não enumerável, os passivos e ops derivados. */
+export function cachePassiveMeta<T extends CardDefinition>(def: T): T {
+  if (PASSIVE_META in def) return def;
+  const ops = new Set<string>();
+  for (const ability of def.abilities ?? []) collectPassiveOps(ability, ops);
+  for (const keyword of def.keywords ?? []) {
+    if (keyword.ability !== undefined) collectPassiveOps(keyword.ability, ops);
+  }
+  Object.defineProperty(def, PASSIVE_META, {
+    value: { passives: computePrintedPassives(def), ops } satisfies PassiveMeta,
+  });
+  return def;
+}
+
+function printedPassivesOf(
+  def: CardDefinition,
+  filter: EffectOpFilter | undefined,
+): readonly PrintedPassive[] | null {
+  const meta = passiveMetaOf(def);
+  const all = meta === undefined ? computePrintedPassives(def) : meta.passives;
+  if (all === null) return null;
+  if (filter === undefined) return all;
+  let passives: PrintedPassive[] | null = null;
+  for (const entry of all) {
+    if (entry.ability.effects.some((spec) => filter.accepts(spec.op.kind))) {
+      (passives ??= []).push(entry);
+    }
+  }
+  return passives;
 }
 
 function derivePassives(
@@ -470,8 +497,6 @@ function derivePassives(
     return true;
   };
 
-  const passivesByDef = printedPassivesByDef(defs, filter);
-
   const deriveOnce = (granted: GrantedMap): ContinuousEffect[] => {
     const hasGranted = granted.size > 0;
     let locate: ((id: CardInstanceId) => CardLocation | null) | undefined;
@@ -492,6 +517,8 @@ function derivePassives(
       const grantedHere = hasGranted ? granted.get(id) : undefined;
       // Fast path: active card with no attached/granted text and no stored
       // keyword alteration uses only the definition's own passives (#1313).
+      const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+      if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
       if (
         !inactive &&
         !hasAttached &&
@@ -499,20 +526,10 @@ function derivePassives(
         !keywordAlterations &&
         equipSource === undefined
       ) {
-        let passives = passivesByDef.get(instance.defId);
-        if (passives === undefined) {
-          const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
-          if (!def) {
-            throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
-          }
-          passives = printedPassivesOf(def, filter);
-          passivesByDef.set(instance.defId, passives);
-        }
-        if (passives.length > 0) candidates.push({ id, instance, passives });
+        const passives = printedPassivesOf(def, filter);
+        if (passives !== null) candidates.push({ id, instance, passives });
         continue;
       }
-      const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
-      if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
       const grantedPassives = grantedHere ?? [];
       const attached = hasAttached ? attachedAbilities(state, defs, id) : undefined;
       // Reading passive keyword grants here would recurse into this layer calculation (481.2).

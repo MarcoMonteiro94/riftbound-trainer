@@ -529,42 +529,73 @@ function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolea
   return false;
 }
 
-const definitionScanCache = new WeakMap<CardDefinitionMap, Map<string, boolean>>();
-function cachedDefinitionScan(defs: CardDefinitionMap, key: string, scan: () => boolean): boolean {
-  let byKey = definitionScanCache.get(defs);
-  if (byKey === undefined) definitionScanCache.set(defs, (byKey = new Map()));
-  const cached = byKey.get(key);
-  if (cached !== undefined) return cached;
-  const found = scan();
-  byKey.set(key, found);
-  return found;
+/**
+ * Dados imutáveis derivados da definição de carta para os scans de gatilho,
+ * guardados na própria definição (sem registry de módulo). Definições montadas
+ * à mão em testes calculam na hora.
+ */
+const TRIGGER_META = Symbol("rb.triggerMeta");
+
+interface TriggerMeta {
+  readonly exhausted: boolean;
+  readonly triggered: boolean;
+  readonly might: boolean;
+}
+
+function triggerMetaOf(def: CardDefinition): TriggerMeta | undefined {
+  return (def as unknown as Record<symbol, TriggerMeta | undefined>)[TRIGGER_META];
+}
+
+function defWatchesExhausted(def: CardDefinition): boolean {
+  return (
+    def.abilities?.some(
+      (ability) => ability.kind === "triggered" && ability.trigger.event === "exhausted",
+    ) === true ||
+    def.keywords?.some(
+      (keyword) =>
+        keyword.ability?.kind === "triggered" && keyword.ability.trigger.event === "exhausted",
+    ) === true
+  );
+}
+
+function defHasTriggeredAbilities(def: CardDefinition): boolean {
+  // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
+  // `{"keyword":"temporary"}` (#368); both must count.
+  return triggeredAbilities(def).length > 0 || mentionsTriggerMarker(def);
+}
+
+/** Guarda na definição, de forma não enumerável, os scans de gatilho derivados. */
+export function cacheTriggerMeta<T extends CardDefinition>(def: T): T {
+  if (TRIGGER_META in def) return def;
+  Object.defineProperty(def, TRIGGER_META, {
+    value: {
+      exhausted: defWatchesExhausted(def),
+      triggered: defHasTriggeredAbilities(def),
+      might: mentionsMightChanges(def),
+    } satisfies TriggerMeta,
+  });
+  return def;
 }
 
 /** Whether any definition has a trigger on the `exhausted` event. */
 export function watchesExhausted(defs: CardDefinitionMap): boolean {
-  return cachedDefinitionScan(defs, "exhausted", () => watchesExhaustedScan(defs));
-}
-function watchesExhaustedScan(defs: CardDefinitionMap): boolean {
-  return Object.values(defs).some(
-    (def) =>
-      def.abilities?.some(
-        (ability) => ability.kind === "triggered" && ability.trigger.event === "exhausted",
-      ) === true ||
-      def.keywords?.some(
-        (keyword) =>
-          keyword.ability?.kind === "triggered" && keyword.ability.trigger.event === "exhausted",
-      ) === true,
-  );
+  for (const def of Object.values(defs)) {
+    const meta = triggerMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.exhausted) return true;
+    } else if (defWatchesExhausted(def)) return true;
+  }
+  return false;
 }
 
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
-  return cachedDefinitionScan(defs, "triggered", () => {
-    // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
-    // `{"keyword":"temporary"}` (#368); both must count.
-    const all = Object.values(defs);
-    if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
-    return all.some((def) => mentionsTriggerMarker(def));
-  });
+  for (const def of Object.values(defs)) {
+    const meta = triggerMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.triggered) return true;
+    } else if (defHasTriggeredAbilities(def)) return true;
+  }
+  return false;
 }
 
 /** One object whose triggered abilities may trigger, with the state it is read on. */
@@ -1419,9 +1450,6 @@ function enqueueMatches(
 }
 
 /** Whether any definition can trigger on a Might change ("When my Might becomes N"). */
-function watchesMightChanges(defs: CardDefinitionMap): boolean {
-  return cachedDefinitionScan(defs, "might", () => mentionsMightChanges(defs));
-}
 function mentionsMightChanges(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(mentionsMightChanges);
   if (typeof value !== "object" || value === null) return false;
@@ -1435,6 +1463,16 @@ function mentionsMightChanges(value: unknown): boolean {
     return true;
   }
   return Object.values(record).some(mentionsMightChanges);
+}
+
+function watchesMightChanges(defs: CardDefinitionMap): boolean {
+  for (const def of Object.values(defs)) {
+    const meta = triggerMetaOf(def);
+    if (meta !== undefined) {
+      if (meta.might) return true;
+    } else if (mentionsMightChanges(def)) return true;
+  }
+  return false;
 }
 
 /**
