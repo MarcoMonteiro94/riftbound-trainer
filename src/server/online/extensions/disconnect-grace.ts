@@ -60,6 +60,8 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
   };
 
   const armGrace = (room: ActiveRoom, seat: Seat): void => {
+    // A persona seat has no socket by design; it never "disconnects".
+    if (room.seats[seat]?.personaId !== undefined) return;
     const session = room.session;
     if (session === null || room.status !== "playing") return;
     if (session.state.status.kind === "finished") return;
@@ -112,7 +114,7 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
       // Após um restart a sala reidratada começa sem conexões: o primeiro
       // assento que volta arma a graça dos assentos ainda ausentes.
       for (const other of SEATS) {
-        if (other !== seat) armGrace(room, other);
+        if (other !== seat && room.seats[other]?.personaId === undefined) armGrace(room, other);
       }
     },
     onSeatDisconnected(room, seat) {

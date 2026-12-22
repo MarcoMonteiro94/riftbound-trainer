@@ -6,6 +6,7 @@
 
 import { createActionTimersExtension } from "./action-timers";
 import { createDisconnectGraceExtension } from "./disconnect-grace";
+import { createPersonaExtension } from "./persona";
 import { createQueueExtension } from "./queue";
 import { createRankedExtension } from "./ranked";
 import { createRematchExtension } from "./rematch";
@@ -18,6 +19,7 @@ export function createRoomExtensions(rt: RoomRuntime): readonly RoomExtension[] 
   return [
     createActionTimersExtension(rt),
     createDisconnectGraceExtension(rt),
+    createPersonaExtension(rt),
     createQueueExtension(rt),
     createRankedExtension(rt),
     createStatsExtension(rt),

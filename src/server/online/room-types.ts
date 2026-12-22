@@ -6,6 +6,7 @@
 import type { DeckIssue } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { AccessTokenVerifier } from "./identity";
+import type { PersonaSettings } from "./personas";
 import type { OnlineLogger } from "./log";
 import type {
   GetSavedDeck,
@@ -65,6 +66,10 @@ export interface RoomManagerOptions {
   readonly disconnectGraceMs?: number;
   /** Timer factory for the room extensions (default `setTimeout`). */
   readonly schedule?: RoomScheduler;
+  /** Persona simulation settings (#1315); disabled by default. */
+  readonly persona?: Partial<PersonaSettings>;
+  /** Optional observer for persona move timings (benchmarks/tests, #1315). */
+  readonly onPersonaAction?: (sample: PersonaActionSample) => void;
 }
 
 export interface SeatRuntime {
@@ -72,6 +77,8 @@ export interface SeatRuntime {
   readonly tokenHash: string;
   /** Conta verificada associada ao assento (runtime; persistida em ranked). */
   readonly accountId?: string;
+  /** Marca interna de persona (#1315); nunca vai para a view/protocolo. */
+  readonly personaId?: string;
 }
 
 export type RoomStatus = "lobby" | "playing" | "finished" | "closed";
@@ -100,6 +107,23 @@ export interface ActiveRoom {
   rankedResults?: Partial<Record<Seat, RankedResultView>>;
   /** Rating update failure for the finished ranked match (#1177). */
   rankedResultError?: string;
+}
+
+export interface PersonaActionSample {
+  readonly roomCode: string;
+  readonly seat: Seat;
+  readonly personaId: string;
+  readonly matchId: string;
+  readonly seq: number;
+  readonly optionCount: number;
+  readonly delayMs: number;
+  /** Wall time of the persona's own decision (projected input + heuristic). */
+  readonly thinkMs: number;
+  /** Wall time of the whole persona move (choose + authoritative apply). */
+  readonly blockMs: number;
+  /** Process CPU time during the persona move (benchmarks). */
+  readonly cpuMs: number;
+  readonly ok: boolean;
 }
 
 export interface ClientBinding {
