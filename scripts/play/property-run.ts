@@ -143,26 +143,6 @@ async function click(page: Page, name: string): Promise<string | null> {
     return null;
   } catch (error) {
     let failure = error;
-    // O toast do bot (#121) é transitório (4s) e clicável; se ele cobre o centro do alvo, espera
-    // ele sumir e tenta de novo uma vez em vez de reportar um bloqueio que some sozinho.
-    const coveredByToast = await button
-      .evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return hit !== null && hit.closest('[data-testid="log-toast"]') !== null;
-      })
-      .catch(() => false);
-    const toast = page.locator('[data-testid="log-toast"]').first();
-    const toastVisible = await toast.isVisible().catch(() => false);
-    if (coveredByToast || toastVisible) {
-      await toast.waitFor({ state: "hidden", timeout: 5_000 }).catch(() => {});
-      try {
-        await button.click({ timeout: 2_500 });
-        return null;
-      } catch (retryError) {
-        failure = retryError;
-      }
-    }
     // Some entre um instante e outro (a vez do bot rolou): só é falha se o botão continua à vista.
     const stillThere = await button.isVisible().catch(() => false);
     // Com um destino aberto ("Play here"/"Move here") ou uma decisão, a mesa está em modo modal e o
@@ -182,6 +162,27 @@ async function click(page: Page, name: string): Promise<string | null> {
     if (setupOpen && !/^Close setup/i.test(name)) return null;
     if (modal && !/^(Confirm|Yes|No|Resolve|Pass|End Turn|Auto pay|Hide|Equip)/.test(name))
       return null;
+    // O toast do bot (#121) é transitório (4s) e clicável; se ele cobre o centro do alvo, espera
+    // ele sumir e tenta de novo uma vez em vez de reportar um bloqueio que some sozinho.
+    if (stillThere && !setupOpen) {
+      const coveredByToast = await button
+        .evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return hit !== null && hit.closest('[data-testid="log-toast"]') !== null;
+        })
+        .catch(() => false);
+      if (coveredByToast) {
+        const toast = page.locator('[data-testid="log-toast"]').first();
+        await toast.waitFor({ state: "hidden", timeout: 5_000 }).catch(() => {});
+        try {
+          await button.click({ timeout: 2_500 });
+          return null;
+        } catch (retryError) {
+          failure = retryError;
+        }
+      }
+    }
     return stillThere ? ((failure as Error).message.split("\n")[0] ?? "click failed") : null;
   }
 }
