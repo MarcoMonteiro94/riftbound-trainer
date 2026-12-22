@@ -175,11 +175,6 @@ test("desktop sidebar and mobile You tab reach /you, /stats and /leaderboard wit
       page.getByTestId("site-sidebar").getByRole("link", { name: "Stats", exact: true }),
     ).not.toHaveAttribute("aria-current");
   }
-  const profile = page.getByTestId("leaderboard-you-link");
-  await expect(profile).toHaveAttribute("href", "/you");
-  await profile.click();
-  await expect(page).toHaveURL(/\/you$/);
-  await expect(page.getByTestId("you-page")).toBeVisible();
 });
 
 test("keyboard focus reaches the new nav links and activates them", async ({ page }) => {

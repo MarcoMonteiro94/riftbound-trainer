@@ -45,7 +45,7 @@ export const MATCH_FIXTURE: UserMatchItem = {
   matchId: "10000000-0000-4000-8000-000000000001",
   mode: "ranked",
   result: "win",
-  opponent: { displayName: "Rival Two" },
+  opponent: { displayName: "Rival Two", legend: "Garen - Commander" },
   yourDeck: {
     name: "Annie Burn",
     legend: "Annie - Dark Child",
@@ -53,7 +53,6 @@ export const MATCH_FIXTURE: UserMatchItem = {
     source: "saved",
   },
   opponentDeck: {
-    name: "Garen Starter",
     legend: "Garen - Commander",
     champion: "Garen - Might of Demacia",
   },

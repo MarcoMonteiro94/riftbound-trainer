@@ -1,154 +1,222 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+/**
+ * `/leaderboard` (#1133, #1300): busca o ranking no cliente pela API autenticada
+ * (a leitura no SSR estourava o deadline de 4 s em produção) e guarda a
+ * temporada e a Legend na URL. A busca por jogador e o filtro rodam sobre as
+ * linhas já carregadas, sem novo pedido.
+ */
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { isUnauthorizedError, loginPathForPage, redirectToLogin } from "@/lib/auth/client";
-import type { LeaderboardPayload } from "@/lib/leaderboard";
-import { fetchLeaderboard, isAbortError, type LeaderboardFilters } from "./leaderboard-data";
-import { LeaderboardBodySkeleton } from "./leaderboard-skeleton";
-import { LeaderboardView } from "./leaderboard-view";
-import styles from "./leaderboard.module.css";
+import {
+  LEADERBOARD_MAX_LIMIT,
+  leaderboardSeasonSchema,
+  type LeaderboardPayload,
+} from "@/lib/leaderboard";
+import { fetchLeaderboard, isAbortError } from "./leaderboard-data";
+import { LeaderboardHeader } from "./leaderboard-header";
+import { LeaderboardSkeleton } from "./leaderboard-skeleton";
+import { legendOptions } from "./leaderboard-text";
+import {
+  LeaderboardMessage,
+  LeaderboardView,
+  MissingSeason,
+  type LegendArt,
+} from "./leaderboard-view";
 
-type LoadState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "error" }
-  | { readonly kind: "unauthorized" }
-  | { readonly kind: "ready"; readonly data: LeaderboardPayload };
+/** Depois disto o carregamento avisa que está demorando. */
+const SLOW_AFTER_MS = 2_000;
+
+interface Loaded {
+  readonly data: LeaderboardPayload;
+  readonly at: number;
+}
+
+interface Cache {
+  readonly latest: Loaded | null;
+  readonly seasons: Readonly<Record<string, Loaded>>;
+}
 
 export interface LeaderboardScreenProps {
-  readonly filters: LeaderboardFilters;
+  readonly currentSeason: string;
+  readonly art: LegendArt;
 }
 
-const filtersKey = (filters: LeaderboardFilters) => `${filters.season}:${filters.limit}`;
-
-/**
- * `/leaderboard` (#1133): a página carrega o ranking Ranked no cliente pela
- * API autenticada `/api/leaderboard`, evitando a leitura DB no SSR (que
- * estourava o deadline de 4 s em produção). O servidor valida a sessão e a
- * temporada da URL antes de montar esta tela.
- */
-export function LeaderboardScreen({ filters }: LeaderboardScreenProps) {
-  return <LeaderboardScreenInner key={filtersKey(filters)} filters={filters} />;
-}
-
-function StaticHeader() {
-  return (
-    <header className={styles.head}>
-      <div className={styles.headCopy}>
-        <p className={`overline ${styles.kicker}`}>Ranked</p>
-        <h1 className={styles.title}>Leaderboard</h1>
-      </div>
-    </header>
-  );
-}
-
-function LeaderboardScreenInner({ filters }: LeaderboardScreenProps) {
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
+export function LeaderboardScreen({ currentSeason, art }: LeaderboardScreenProps) {
+  const params = useSearchParams();
+  const season = params.get("season") ?? currentSeason;
+  const legend = params.get("legend") ?? "";
+  const valid = leaderboardSeasonSchema.safeParse(season).success;
+  const online = useIsOnline();
+  const [search, setSearch] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const { season, limit } = filters;
+  const [cache, setCache] = useState<Cache>({ latest: null, seasons: {} });
+  const [failure, setFailure] = useState<{ season: string; unauthorized: boolean } | null>(null);
+  const [slow, setSlow] = useState(false);
+  const fetched = useRef(new Set<string>());
 
   useEffect(() => {
+    // Sem internet, a última tabela desta temporada fica na tela até a conexão voltar.
+    if (!valid || (!online && fetched.current.has(season))) return;
     const controller = new AbortController();
-    let active = true;
-    fetchLeaderboard({ season, limit }, controller.signal)
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    const settle = () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+    fetchLeaderboard({ season, limit: LEADERBOARD_MAX_LIMIT }, controller.signal)
       .then((data) => {
-        if (!active) return;
-        setState({ kind: "ready", data });
+        settle();
+        fetched.current.add(season);
+        const loaded = { data, at: Date.now() };
+        setCache((previous) => ({
+          latest: loaded,
+          seasons: { ...previous.seasons, [season]: loaded },
+        }));
+        setFailure(null);
       })
       .catch((error: unknown) => {
-        if (!active || isAbortError(error)) return;
-        if (isUnauthorizedError(error)) {
-          setState({ kind: "unauthorized" });
-          return;
-        }
-        setState({ kind: "error" });
+        if (isAbortError(error)) return;
+        settle();
+        setFailure({ season, unauthorized: isUnauthorizedError(error) });
       });
     return () => {
-      active = false;
       controller.abort();
+      settle();
     };
-  }, [attempt, limit, season]);
+  }, [attempt, online, season, valid]);
 
   useEffect(() => {
-    if (state.kind !== "unauthorized") return;
-    redirectToLogin();
-  }, [state.kind]);
+    if (failure?.unauthorized) redirectToLogin();
+  }, [failure]);
 
-  const retry = useCallback(() => {
-    setState({ kind: "loading" });
+  const navigate = (next: { readonly season: string; readonly legend: string }) => {
+    const query = new URLSearchParams();
+    if (next.season !== currentSeason) query.set("season", next.season);
+    if (next.legend !== "") query.set("legend", next.legend);
+    const suffix = query.size > 0 ? `?${query}` : "";
+    if (suffix !== window.location.search) {
+      window.history.pushState(null, "", `/leaderboard${suffix}`);
+    }
+  };
+  const onSeason = (value: string) => {
+    setSearch("");
+    navigate({ season: value, legend: "" });
+  };
+  const onLegend = (value: string) => navigate({ season, legend: value });
+  const onClear = () => {
+    setSearch("");
+    navigate({ season, legend: "" });
+  };
+  const retry = () => {
+    setFailure(null);
     setAttempt((value) => value + 1);
-  }, []);
+  };
 
-  if (state.kind === "loading") {
-    return (
-      <div className={styles.pageInner} data-testid="leaderboard" data-state="loading">
-        <StaticHeader />
-        <LeaderboardBodySkeleton />
-      </div>
-    );
-  }
+  const failed = failure?.season === season;
+  const shown = cache.seasons[season] ?? (failed ? null : cache.latest);
+  const state = !valid
+    ? "invalid"
+    : failure?.unauthorized
+      ? "unauthorized"
+      : shown
+        ? "ready"
+        : failed
+          ? "error"
+          : "loading";
 
-  if (state.kind === "unauthorized") {
-    return (
-      <div className={styles.pageInner} data-testid="leaderboard" data-state="unauthorized">
-        <StaticHeader />
-        <section
-          className={styles.errorState}
-          role="alert"
-          aria-labelledby="leaderboard-session-expired-title"
-          data-testid="leaderboard-session-expired"
-        >
-          <h2 id="leaderboard-session-expired-title" className={styles.errorTitle}>
-            Your session has expired
-          </h2>
-          <p className={styles.muted}>Sign in again to see the ranked leaderboard.</p>
-          <div className={styles.errorActions}>
-            <a
-              href={loginPathForPage()}
-              className="btn btn-primary"
-              data-testid="leaderboard-sign-in"
-            >
-              Sign in
-            </a>
-          </div>
-        </section>
-      </div>
-    );
-  }
+  const header = (titleSeason: string) => (
+    <LeaderboardHeader
+      titleSeason={titleSeason}
+      season={titleSeason}
+      seasons={[...new Set([currentSeason, titleSeason])].sort().reverse()}
+      legend={legend}
+      legends={legendOptions([], legend, Object.keys(art))}
+      search={search}
+      onSearch={setSearch}
+      onLegend={onLegend}
+      onSeason={onSeason}
+    />
+  );
 
-  if (state.kind === "error") {
-    return (
-      <div className={styles.pageInner} data-testid="leaderboard" data-state="error">
-        <StaticHeader />
-        <section
-          className={styles.errorState}
-          role="alert"
-          aria-labelledby="leaderboard-error-title"
-          data-testid="leaderboard-error"
-        >
-          <h2 id="leaderboard-error-title" className={styles.errorTitle}>
-            Couldn&apos;t load the leaderboard
-          </h2>
-          <p className={styles.muted}>
-            The rankings are unavailable right now. Try again in a moment.
-          </p>
-          <div className={styles.errorActions}>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={retry}
-              data-testid="leaderboard-retry"
-            >
-              Try again
-            </button>
-            <Link href="/online" className="btn btn-secondary">
-              Back to Play online
-            </Link>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
-  return <LeaderboardView data={state.data} />;
+  return (
+    <div data-testid="leaderboard" data-state={state}>
+      {state === "ready" && shown ? (
+        <LeaderboardView
+          key={shown.data.season}
+          data={shown.data}
+          art={art}
+          now={shown.at}
+          selectedSeason={season}
+          legend={legend}
+          search={search}
+          offlineSince={online ? null : shown.at}
+          refreshing={shown.data.season !== season}
+          onSearch={setSearch}
+          onLegend={onLegend}
+          onSeason={onSeason}
+          onClear={onClear}
+        />
+      ) : null}
+      {state === "loading" ? (
+        <>
+          {header(season)}
+          <LeaderboardSkeleton slow={slow} />
+        </>
+      ) : null}
+      {state === "invalid" ? (
+        <>
+          {header(currentSeason)}
+          <MissingSeason currentSeason={currentSeason} onSeason={onSeason} />
+        </>
+      ) : null}
+      {state === "error" ? (
+        <>
+          {header(season)}
+          <LeaderboardMessage
+            alert
+            icon="cup"
+            testId="leaderboard-error"
+            title="Couldn’t load the leaderboard"
+            actions={
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={retry}
+                data-testid="leaderboard-retry"
+              >
+                Try again
+              </button>
+            }
+          >
+            The server didn’t answer. Your filters are kept.
+          </LeaderboardMessage>
+        </>
+      ) : null}
+      {state === "unauthorized" ? (
+        <>
+          {header(season)}
+          <LeaderboardMessage
+            alert
+            icon="user"
+            testId="leaderboard-session-expired"
+            title="Your session expired"
+            actions={
+              <a
+                href={loginPathForPage()}
+                className="btn btn-primary"
+                data-testid="leaderboard-sign-in"
+              >
+                Sign in
+              </a>
+            }
+          >
+            Sign in again and you’ll come back to this page with the same filters.
+          </LeaderboardMessage>
+        </>
+      ) : null}
+    </div>
+  );
 }

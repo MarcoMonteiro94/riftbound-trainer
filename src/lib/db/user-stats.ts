@@ -1,20 +1,20 @@
 /**
- * Repositório das APIs do próprio usuário (S6, #1100) sobre `match_history`,
- * `ranked_profiles`, `ranked_matches` e `profiles.display_name`. Recebe o `db`
- * como argumento (roda em `pnpm test:db`). A conta vem sempre da sessão no
- * handler; toda consulta filtra por ela. Nenhuma projeção carrega e-mail,
- * account UUID, deck list, mãos, log ou intents; o nome do oponente usa
- * fallback "Player". Com o pool `pg` max 10 (#1135), histórico e standing
- * Ranked correm em paralelo no mesmo deadline de leitura.
+ * Repositório das APIs do próprio usuário (#1100, #1310) sobre
+ * `match_history`, `ranked_profiles`, `ranked_matches`, `profiles.display_name`
+ * e `decks`. Recebe o `db` como argumento (roda em `pnpm test:db`). A conta vem
+ * sempre da sessão no handler; toda consulta filtra por ela. Nenhuma projeção
+ * carrega e-mail, account UUID, deck list/mão do oponente, log ou intents; o
+ * oponente traz só display name/Legend (ou `null` quando a conta foi apagada).
+ *
+ * Orçamento de consultas (#1310): `/api/me/stats` no máximo 3 (histórico,
+ * standing/perfil Ranked e pontos do ladder), `/api/me/matches` 1 e
+ * `/api/me/matches/[id]` no máximo 2, mesmo com 300 partidas na conta.
  */
-import { and, desc, eq, gt, gte, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   encodeMatchCursor,
-  streakForAccount,
-  summarizeAccountMatches,
-  topDecksForAccount,
   validateMatchCursor,
   type MatchCursor,
   type PeriodRange,
@@ -22,23 +22,27 @@ import {
   type StatsMatchRecord,
 } from "@/lib/stats";
 import {
-  ME_TOP_DECKS_LIMIT,
+  ME_SEASON_ALL,
+  playerDisplayName,
   projectUserMatchDetail,
   projectUserMatchItem,
   projectUserStats,
+  resolvePreviousSeason,
   type RankedRatingSnapshot,
   type UserMatchDetail,
   type UserMatchItem,
   type UserMatchModeFilter,
   type UserMatchesPage,
-  type UserStatsRanked,
+  type UserRankedProfileWithPosition,
+  type UserSeasonPointInput,
   type UserStatsResponse,
 } from "@/lib/me-stats";
-import { matchHistory, profiles, rankedMatches, rankedProfiles } from "./schema";
+import { rankedPositionSql } from "./leaderboard";
+import { decks, matchHistory, profiles, rankedMatches } from "./schema";
 
 export type UserStatsDb = NodePgDatabase<Record<string, unknown>>;
 
-const historyColumns = {
+const baseHistoryColumns = {
   matchId: matchHistory.matchId,
   mode: matchHistory.mode,
   season: matchHistory.season,
@@ -60,6 +64,26 @@ const historyColumns = {
   p2DeckName: matchHistory.p2DeckName,
   p2Legend: matchHistory.p2Legend,
   p2Champion: matchHistory.p2Champion,
+} as const;
+
+/** Lista precisa só de score/turnos/marcador; mãos e battlefields ficam para o detalhe. */
+const listHistoryColumns = {
+  ...baseHistoryColumns,
+  turns: matchHistory.turns,
+  p1Score: matchHistory.p1Score,
+  p2Score: matchHistory.p2Score,
+  detailsRecordedAt: matchHistory.detailsRecordedAt,
+} as const;
+
+const detailHistoryColumns = {
+  ...listHistoryColumns,
+  firstPlayer: matchHistory.firstPlayer,
+  p1Battlefield: matchHistory.p1Battlefield,
+  p2Battlefield: matchHistory.p2Battlefield,
+  p1OpeningHand: matchHistory.p1OpeningHand,
+  p2OpeningHand: matchHistory.p2OpeningHand,
+  p1MulliganReturned: matchHistory.p1MulliganReturned,
+  p2MulliganReturned: matchHistory.p2MulliganReturned,
 } as const;
 
 interface HistoryRowShape {
@@ -86,13 +110,27 @@ interface HistoryRowShape {
   readonly p2Champion: string;
 }
 
-interface JoinedHistoryRow extends HistoryRowShape {
-  readonly opponentDisplayName: string | null;
+interface ListHistoryRowShape extends HistoryRowShape {
+  readonly turns: number | null;
+  readonly p1Score: number | null;
+  readonly p2Score: number | null;
+  readonly detailsRecordedAt: Date | null;
+}
+
+interface RankedHistoryColumns {
   readonly p1RankedBefore: number | null;
   readonly p1RankedAfter: number | null;
   readonly p2RankedBefore: number | null;
   readonly p2RankedAfter: number | null;
 }
+
+interface OpponentProfileColumns {
+  readonly opponentProfileId: string | null;
+  readonly opponentDisplayName: string | null;
+}
+
+interface ListJoinedHistoryRow
+  extends ListHistoryRowShape, RankedHistoryColumns, OpponentProfileColumns {}
 
 function deckSource(value: string): StatsDeckSource {
   return value === "starter" || value === "saved" ? value : "custom";
@@ -128,7 +166,7 @@ function recordFromRow(row: HistoryRowShape): StatsMatchRecord {
   };
 }
 
-function rankedRatingsFromRow(row: JoinedHistoryRow): RankedRatingSnapshot | null {
+function rankedRatingsFromRow(row: RankedHistoryColumns): RankedRatingSnapshot | null {
   if (
     row.p1RankedBefore === null ||
     row.p1RankedAfter === null ||
@@ -145,11 +183,32 @@ function rankedRatingsFromRow(row: JoinedHistoryRow): RankedRatingSnapshot | nul
   };
 }
 
-function joinedHistoryQuery(db: UserStatsDb, accountId: string) {
+function joinedListQuery(db: UserStatsDb, accountId: string) {
   const opponentProfile = alias(profiles, "opponent_profile");
   return db
     .select({
-      ...historyColumns,
+      ...listHistoryColumns,
+      opponentProfileId: opponentProfile.id,
+      opponentDisplayName: opponentProfile.displayName,
+      p1RankedBefore: rankedMatches.p1RatingBefore,
+      p1RankedAfter: rankedMatches.p1RatingAfter,
+      p2RankedBefore: rankedMatches.p2RatingBefore,
+      p2RankedAfter: rankedMatches.p2RatingAfter,
+    })
+    .from(matchHistory)
+    .leftJoin(
+      opponentProfile,
+      sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
+    )
+    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
+}
+
+function joinedDetailQuery(db: UserStatsDb, accountId: string) {
+  const opponentProfile = alias(profiles, "opponent_profile");
+  return db
+    .select({
+      ...detailHistoryColumns,
+      opponentProfileId: opponentProfile.id,
       opponentDisplayName: opponentProfile.displayName,
       p1RankedBefore: rankedMatches.p1RatingBefore,
       p1RankedAfter: rankedMatches.p1RatingAfter,
@@ -168,95 +227,198 @@ function accountMembership(accountId: string): SQL {
   return or(eq(matchHistory.p1AccountId, accountId), eq(matchHistory.p2AccountId, accountId))!;
 }
 
-function projectRowItem(row: JoinedHistoryRow, accountId: string): UserMatchItem {
+function projectRowItem(row: ListJoinedHistoryRow, accountId: string): UserMatchItem {
   const item = projectUserMatchItem({
     record: recordFromRow(row),
     accountId,
-    opponentDisplayName: row.opponentDisplayName,
+    opponentDisplayName: row.opponentProfileId === null ? null : (row.opponentDisplayName ?? ""),
     rankedRatings: rankedRatingsFromRow(row),
+    turns: row.turns,
+    p1Score: row.p1Score,
+    p2Score: row.p2Score,
+    detailsRecorded: row.detailsRecordedAt !== null,
   });
   if (item === null) throw new Error("User match row does not include the viewer account");
   return item;
 }
 
-async function getRankedStanding(
+interface RawLadderRow {
+  readonly season: string;
+  readonly rating: number;
+  readonly peak_rating: number;
+  readonly games: number;
+  readonly wins: number;
+  readonly losses: number;
+  readonly position: number;
+}
+
+async function loadRankedProfiles(
+  db: UserStatsDb,
+  accountId: string,
+  seasons: readonly string[],
+): Promise<Map<string, UserRankedProfileWithPosition>> {
+  const result = new Map<string, UserRankedProfileWithPosition>();
+  if (seasons.length === 0) return result;
+  const seasonList = sql.join(
+    seasons.map((season) => sql`${season}`),
+    sql`, `,
+  );
+  const rows = await db.execute(sql`
+    with ladder as (
+      select
+        rp.season,
+        rp.account_id,
+        rp.rating,
+        rp.peak_rating,
+        rp.games,
+        rp.wins,
+        rp.losses,
+        ${rankedPositionSql(sql`rp.rating`, sql`rp.season`)} as position
+      from ranked_profiles rp
+      where rp.season in (${seasonList}) and rp.games > 0
+    )
+    select season, rating, peak_rating, games, wins, losses, position
+    from ladder
+    where account_id = ${accountId}::uuid
+  `);
+  for (const raw of resultRows<RawLadderRow>(rows)) {
+    result.set(String(raw.season), {
+      season: String(raw.season),
+      rating: Number(raw.rating),
+      peakRating: Number(raw.peak_rating),
+      games: Number(raw.games),
+      wins: Number(raw.wins),
+      losses: Number(raw.losses),
+      position: Number(raw.position),
+    });
+  }
+  return result;
+}
+
+interface RawPointRow {
+  readonly match_id: string;
+  readonly season: string;
+  readonly date: Date | string;
+  readonly win: boolean;
+  readonly before: number;
+  readonly after: number;
+  readonly your_legend: string | null;
+  readonly opponent_legend: string | null;
+  readonly opponent_profile_id: string | null;
+  readonly opponent_name: string | null;
+}
+
+function resultRows<T>(result: { rows: readonly unknown[] }): T[] {
+  return result.rows as unknown as T[];
+}
+
+async function loadSeasonPoints(
   db: UserStatsDb,
   accountId: string,
   season: string,
-): Promise<UserStatsRanked | null> {
-  const [profile] = await db
-    .select({
-      rating: rankedProfiles.rating,
-      peakRating: rankedProfiles.peakRating,
-      games: rankedProfiles.games,
-      wins: rankedProfiles.wins,
-      losses: rankedProfiles.losses,
-    })
-    .from(rankedProfiles)
-    .where(and(eq(rankedProfiles.accountId, accountId), eq(rankedProfiles.season, season)))
-    .limit(1);
-  if (profile === undefined) return null;
-  let rank: number | null = null;
-  if (profile.games > 0) {
-    const [ahead] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(rankedProfiles)
-      .where(
-        and(
-          eq(rankedProfiles.season, season),
-          gt(rankedProfiles.games, 0),
-          or(
-            gt(rankedProfiles.rating, profile.rating),
-            and(eq(rankedProfiles.rating, profile.rating), gt(rankedProfiles.games, profile.games)),
-            and(
-              eq(rankedProfiles.rating, profile.rating),
-              eq(rankedProfiles.games, profile.games),
-              lt(rankedProfiles.accountId, accountId),
-            ),
-          ),
-        ),
-      );
-    rank = Number(ahead?.count ?? 0) + 1;
-  }
-  return {
-    season,
-    rating: profile.rating,
-    peakRating: profile.peakRating,
-    games: profile.games,
-    wins: profile.wins,
-    losses: profile.losses,
-    rank,
-  };
+): Promise<UserSeasonPointInput[]> {
+  const seasonFilter = season === ME_SEASON_ALL ? sql`` : sql`and rm.season = ${season}`;
+  const result = await db.execute(sql`
+    select
+      rm.match_id,
+      rm.season,
+      coalesce(mh.finished_at, rm.created_at) as date,
+      (rm.winner_account_id = ${accountId}::uuid) as win,
+      case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_before else rm.p2_rating_before end as before,
+      case when rm.account_p1 = ${accountId}::uuid then rm.p1_rating_after else rm.p2_rating_after end as after,
+      case when rm.account_p1 = ${accountId}::uuid then mh.p1_legend else mh.p2_legend end as your_legend,
+      case when rm.account_p1 = ${accountId}::uuid then mh.p2_legend else mh.p1_legend end as opponent_legend,
+      opp.id as opponent_profile_id,
+      opp.display_name as opponent_name
+    from ranked_matches rm
+    left join match_history mh on mh.match_id = rm.match_id
+    left join profiles opp
+      on opp.id = case when rm.account_p1 = ${accountId}::uuid then rm.account_p2 else rm.account_p1 end
+    where (rm.account_p1 = ${accountId}::uuid or rm.account_p2 = ${accountId}::uuid)
+      ${seasonFilter}
+    order by date asc, rm.match_id asc
+  `);
+  return resultRows<RawPointRow>(result).map((row) => {
+    const date = row.date instanceof Date ? row.date.getTime() : new Date(row.date).getTime();
+    const opponentName =
+      row.opponent_profile_id === null || row.opponent_profile_id === undefined
+        ? null
+        : playerDisplayName(row.opponent_name);
+    return {
+      id: String(row.match_id),
+      season: String(row.season),
+      date,
+      before: Number(row.before),
+      after: Number(row.after),
+      result: row.win ? "win" : "loss",
+      yourLegend: row.your_legend,
+      opponentLegend: row.opponent_legend,
+      opponentName,
+    };
+  });
 }
 
 export interface GetUserStatsInput {
   readonly accountId: string;
-  /** Current UTC season (`YYYY-MM`) for the Ranked summary. */
+  readonly mode: UserMatchModeFilter;
+  /** `all` ou `YYYY-MM`; o handler já resolveu o default (temporada corrente). */
   readonly season: string;
+  readonly currentSeason: string;
 }
 
-/** Personal all-time summary: W/L by mode, streak, current-season Ranked standing and top decks. */
+/** Personal stats for the requested season/mode plus legacy all-time fields. */
 export async function getUserStats(
   db: UserStatsDb,
   input: GetUserStatsInput,
 ): Promise<UserStatsResponse> {
-  const [rows, ranked] = await Promise.all([
-    db.select(historyColumns).from(matchHistory).where(accountMembership(input.accountId)),
-    getRankedStanding(db, input.accountId, input.season),
-  ]);
+  const rows = await db
+    .select(baseHistoryColumns)
+    .from(matchHistory)
+    .where(accountMembership(input.accountId));
   const matches = rows.map(recordFromRow);
+
+  const rankedSeason = input.season === ME_SEASON_ALL ? input.currentSeason : input.season;
+  const previousSeason = resolvePreviousSeason(
+    matches,
+    input.accountId,
+    input.mode,
+    input.currentSeason,
+  );
+  const seasonsToRank = [
+    ...new Set(
+      previousSeason === null || previousSeason === rankedSeason
+        ? [rankedSeason]
+        : [rankedSeason, previousSeason],
+    ),
+  ];
+  const [rankedBySeason, points] = await Promise.all([
+    loadRankedProfiles(db, input.accountId, seasonsToRank),
+    input.mode === "casual"
+      ? Promise.resolve<UserSeasonPointInput[]>([])
+      : loadSeasonPoints(db, input.accountId, input.season),
+  ]);
+
   return projectUserStats({
-    summary: summarizeAccountMatches(matches, input.accountId),
-    streak: streakForAccount(matches, input.accountId),
-    topDecks: topDecksForAccount(matches, input.accountId, ME_TOP_DECKS_LIMIT),
-    ranked,
+    accountId: input.accountId,
+    mode: input.mode,
+    season: input.season,
+    currentSeason: input.currentSeason,
+    matches,
+    ranked: rankedBySeason.get(rankedSeason) ?? null,
+    previousRanked: previousSeason === null ? null : (rankedBySeason.get(previousSeason) ?? null),
+    previousSeason,
+    points,
   });
 }
 
 export interface ListUserMatchesInput {
   readonly accountId: string;
   readonly mode: UserMatchModeFilter;
+  /** Janela por data (`7d`/`30d`); `all` não limita. */
   readonly range: PeriodRange;
+  /** Temporada gravada na partida (`match_history.season`), ou `null`. */
+  readonly season: string | null;
+  readonly legend: string | null;
   readonly cursor: MatchCursor | null;
   readonly limit: number;
 }
@@ -268,6 +430,15 @@ export async function listUserMatches(
 ): Promise<UserMatchesPage> {
   const conditions: SQL[] = [accountMembership(input.accountId)];
   if (input.mode !== "all") conditions.push(eq(matchHistory.mode, input.mode));
+  if (input.season !== null) conditions.push(eq(matchHistory.season, input.season));
+  if (input.legend !== null) {
+    conditions.push(
+      or(
+        and(eq(matchHistory.p1AccountId, input.accountId), eq(matchHistory.p1Legend, input.legend)),
+        and(eq(matchHistory.p2AccountId, input.accountId), eq(matchHistory.p2Legend, input.legend)),
+      )!,
+    );
+  }
   if (input.range.startMs !== null) {
     conditions.push(gte(matchHistory.finishedAt, new Date(input.range.startMs)));
   }
@@ -288,7 +459,7 @@ export async function listUserMatches(
     );
   }
 
-  const rows = await joinedHistoryQuery(db, input.accountId)
+  const rows = await joinedListQuery(db, input.accountId)
     .where(and(...conditions))
     .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
     .limit(input.limit + 1);
@@ -317,15 +488,45 @@ export async function getUserMatchDetail(
   db: UserStatsDb,
   input: GetUserMatchDetailInput,
 ): Promise<UserMatchDetail | null> {
-  const [row] = await joinedHistoryQuery(db, input.accountId)
+  const [row] = await joinedDetailQuery(db, input.accountId)
     .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
     .limit(1);
   if (row === undefined) return null;
+  const record = recordFromRow(row);
+
+  let savedDeckExists: boolean | null = null;
+  const ownDeck =
+    record.p1AccountId === input.accountId
+      ? record.p1Deck
+      : record.p2AccountId === input.accountId
+        ? record.p2Deck
+        : null;
+  if (ownDeck !== null && ownDeck.source === "saved" && ownDeck.deckId !== null) {
+    const [existing] = await db
+      .select({ id: decks.id })
+      .from(decks)
+      .where(eq(decks.id, ownDeck.deckId))
+      .limit(1);
+    savedDeckExists = existing !== undefined;
+  }
+
   const detail = projectUserMatchDetail({
-    record: recordFromRow(row),
+    record,
     accountId: input.accountId,
-    opponentDisplayName: row.opponentDisplayName,
+    opponentDisplayName: row.opponentProfileId === null ? null : (row.opponentDisplayName ?? ""),
     rankedRatings: rankedRatingsFromRow(row),
+    turns: row.turns,
+    p1Score: row.p1Score,
+    p2Score: row.p2Score,
+    detailsRecorded: row.detailsRecordedAt !== null,
+    firstPlayer: row.firstPlayer === "p1" || row.firstPlayer === "p2" ? row.firstPlayer : null,
+    p1Battlefield: row.p1Battlefield,
+    p2Battlefield: row.p2Battlefield,
+    p1OpeningHand: row.p1OpeningHand,
+    p2OpeningHand: row.p2OpeningHand,
+    p1MulliganReturned: row.p1MulliganReturned,
+    p2MulliganReturned: row.p2MulliganReturned,
+    savedDeckExists,
   });
   if (detail === null) throw new Error("User match row does not include the viewer account");
   return detail;

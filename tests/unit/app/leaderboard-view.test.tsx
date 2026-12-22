@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
+/**
+ * Tela do pódio (#1300): cada estado do protótipo aprovado a partir do payload
+ * público, sem rede. Estados de carregamento, erro e URL ficam em
+ * `leaderboard-screen.test.tsx`.
+ */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeaderboardEntry, LeaderboardPayload } from "@/lib/leaderboard";
-import { LeaderboardInvalidSeason, LeaderboardView } from "@/app/leaderboard/leaderboard-view";
-import LeaderboardLoading from "@/app/leaderboard/loading";
-import LeaderboardError from "@/app/leaderboard/error";
+import { LeaderboardView, type LeaderboardViewProps } from "@/app/leaderboard/leaderboard-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,331 +26,359 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const NOW = Date.UTC(2026, 11, 22, 11, 0);
+
 const entry = (overrides: Partial<LeaderboardEntry> = {}): LeaderboardEntry => ({
   rank: 1,
-  displayName: "Player One",
-  rating: 1350,
-  peakRating: 1380,
-  games: 12,
-  wins: 8,
-  losses: 4,
-  legend: null,
-  lastMatchAt: null,
+  displayName: "mirella.deck",
+  rating: 2141,
+  peakRating: 2160,
+  games: 97,
+  wins: 72,
+  losses: 25,
+  legend: "Irelia - Blade Dancer",
+  lastMatchAt: "2026-12-20T21:14:00.000Z",
   ...overrides,
 });
+
+const second = entry({ rank: 2, displayName: "tideturner_77", rating: 2087, legend: null });
+const third = entry({ rank: 3, displayName: "Hexgate Ana", rating: 2012, lastMatchAt: null });
+const ahead = entry({ rank: 4, displayName: "juke.box", rating: 1691 });
+const me = entry({
+  rank: 5,
+  displayName: "Player One",
+  rating: 1688,
+  peakRating: 1700,
+  games: 9,
+  wins: 6,
+  losses: 3,
+});
+const PLAYERS = [entry(), second, third, ahead, me];
 
 const payload = (overrides: Partial<LeaderboardPayload> = {}): LeaderboardPayload => ({
   season: "2026-12",
   currentSeason: "2026-12",
-  seasons: ["2026-12", "2025-11"],
-  entries: [
-    entry({
-      rank: 1,
-      displayName: "Rival Two",
-      rating: 1500,
-      peakRating: 1520,
-      games: 15,
-      wins: 10,
-      losses: 5,
-    }),
-    entry({ rank: 2, displayName: "Player One", rating: 1350, peakRating: 1380 }),
-    entry({
-      rank: 3,
-      displayName: "Rookie Player",
-      rating: 1250,
-      peakRating: 1260,
-      games: 3,
-      wins: 1,
-      losses: 2,
-    }),
-  ],
-  me: entry({ rank: 2, displayName: "Player One", rating: 1350, peakRating: 1380 }),
-  players: 3,
-  ahead: entry({
-    rank: 1,
-    displayName: "Rival Two",
-    rating: 1500,
-    peakRating: 1520,
-    games: 15,
-    wins: 10,
-    losses: 5,
-  }),
+  seasons: ["2026-12", "2026-11"],
+  entries: PLAYERS,
+  me,
+  players: PLAYERS.length,
+  ahead,
   ...overrides,
 });
 
-const render = (element: React.ReactElement) => act(() => root.render(element));
+const actions = {
+  onSearch: vi.fn(),
+  onLegend: vi.fn(),
+  onSeason: vi.fn(),
+  onClear: vi.fn(),
+};
+
+const render = (props: Partial<LeaderboardViewProps> = {}) =>
+  act(() =>
+    root.render(
+      <LeaderboardView
+        data={payload()}
+        art={{ "Irelia - Blade Dancer": "https://images.rifthunt.com/cards/irelia.webp" }}
+        now={NOW}
+        legend=""
+        search=""
+        offlineSince={null}
+        refreshing={false}
+        {...actions}
+        {...props}
+      />,
+    ),
+  );
+
 const query = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const queryAll = (id: string) => [
   ...container.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`),
 ];
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const button = (label: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (candidate) => text(candidate) === label,
+  );
 
-describe("LeaderboardView (#1048)", () => {
-  it("shows the title, UTC season explanation and season selector form", () => {
-    render(<LeaderboardView data={payload()} />);
-    expect(container.querySelector("h1")?.textContent).toBe("Leaderboard");
-    expect(container.textContent).toContain("December 2026");
-    expect(container.textContent).toContain("UTC");
-    const form = query("season-form") as HTMLFormElement;
-    expect(form.getAttribute("action")).toBe("/leaderboard");
-    expect(form.getAttribute("method")).toBe("get");
-    const select = query("season-select") as HTMLSelectElement;
-    expect(select.getAttribute("name")).toBe("season");
-    expect(select.value).toBe("2026-12");
-    expect(container.querySelector('label[for="leaderboard-season"]')?.textContent).toBe("Season");
-    expect(select.id).toBe("leaderboard-season");
-    const options = [...select.options].map((option) => option.textContent);
-    expect(options[0]).toBe("December 2026 · Current");
-    expect(options[1]).toBe("November 2025");
-    expect(container.textContent).toContain("December 2026 (2026-12)");
-    expect(query("season-submit")?.textContent).toBe("View season");
-    expect(query("leaderboard-you-link")?.getAttribute("href")).toBe("/you");
+describe("leaderboard view (#1300)", () => {
+  it("heads the page with the season, the player count and the time left", () => {
+    render();
+    expect(text(container.querySelector("h1"))).toBe("Leaderboard");
+    expect(text(container.querySelector("header p"))).toBe(
+      "Ranked, December 2026 · 5 players · ends in 9d 13h",
+    );
+    const season = container.querySelector<HTMLSelectElement>('select[aria-label="Season"]')!;
+    expect([...season.options].map((option) => option.textContent)).toEqual([
+      "December 2026",
+      "November 2026",
+    ]);
+    const legend = container.querySelector<HTMLSelectElement>('select[aria-label="Legend"]')!;
+    expect([...legend.options].map((option) => option.textContent)).toEqual([
+      "All Legends",
+      "Irelia",
+    ]);
+    expect(container.querySelector('input[type="search"]')?.getAttribute("placeholder")).toBe(
+      "Search player",
+    );
   });
 
-  it("labels seasons in years 0001-0099 with their real year in the header, empty state and selector", () => {
-    render(
-      <LeaderboardView
-        data={payload({
-          season: "0099-12",
-          currentSeason: "2026-12",
-          seasons: ["2026-12", "0099-12", "0001-01"],
-          entries: [],
-          me: null,
-        })}
-      />,
-    );
-    expect(container.textContent).toContain("Top Ranked players for December 0099 (0099-12)");
-    expect(container.textContent).toContain("Nobody has finished a Ranked match in December 0099.");
-    expect(container.textContent).not.toContain("1999");
-    const options = [...(query("season-select") as HTMLSelectElement).options].map(
-      (option) => option.textContent,
-    );
-    expect(options).toEqual(["December 2026 · Current", "December 0099", "January 0001"]);
-  });
-
-  it("renders a semantic table with scopes, numbers, tier emblems and the user row", () => {
-    render(<LeaderboardView data={payload()} />);
-    const table = query("leaderboard-table")!;
-    expect(table.tagName).toBe("TABLE");
-    const caption = table.querySelector("caption");
-    expect(caption?.textContent).toContain("December 2026");
-    expect(caption?.textContent).toContain("UTC");
-    const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual(["Pos", "Player", "Rank", "Rating", "Games", "W–L", "Peak"]);
-    for (const th of table.querySelectorAll("thead th")) {
-      expect(th.getAttribute("scope")).toBe("col");
-    }
-    const rows = [...table.querySelectorAll("tbody tr")];
-    expect(rows.map((row) => row.getAttribute("data-rank"))).toEqual(["1", "2", "3"]);
-    expect(rows[0]?.textContent).toContain("#1");
-    expect(rows[0]?.textContent).toContain("Rival Two");
-    expect(rows[0]?.textContent).toContain("1500");
-    expect(rows[0]?.textContent).toContain("15");
-    expect(rows[0]?.textContent).toContain("10");
-    expect(rows[0]?.textContent).toContain("5");
-    expect(rows[0]?.textContent).toContain("1520");
-    expect(rows[0]?.querySelector('[aria-label="10 wins, 5 losses"]')?.textContent).toBe("10–5");
-    expect(rows[2]?.querySelector('[aria-label="1 win, 2 losses"]')?.textContent).toBe("1–2");
+  it("puts 2nd, 1st and 3rd on the podium with named medals and the Legend art", () => {
+    render();
+    const slots = queryAll("podium-slot");
+    expect(slots.map((slot) => text(slot.querySelector("b")))).toEqual([
+      "tideturner_77",
+      "mirella.deck",
+      "Hexgate Ana",
+    ]);
     expect(
-      rows[0]?.querySelector('[data-testid="leaderboard-rank"]')?.getAttribute("data-tier"),
-    ).toBe("silver");
-    expect(rows[0]?.textContent).toContain("Silver");
+      slots.map((slot) => slot.querySelector('[role="img"]')?.getAttribute("aria-label")),
+    ).toEqual(["Second place", "First place", "Third place"]);
+    expect(slots[1]?.querySelector("img")?.getAttribute("alt")).toBe("Irelia");
+    // Sem Legend registrada: só o travessão naquele campo, sem arte.
+    expect(slots[0]?.querySelector("img")).toBeNull();
+    expect(text(slots[0])).toContain("—");
+    expect(text(slots[1])).toContain("2,141");
+    expect(slots[1]?.querySelector("b")?.getAttribute("title")).toBe("mirella.deck");
+  });
+
+  it("gives tied players the same medal", () => {
+    render({ data: payload({ entries: [entry(), entry({ displayName: "twin" })], me: null }) });
     expect(
-      rows[1]?.querySelector('[data-testid="leaderboard-rank"]')?.getAttribute("data-tier"),
-    ).toBe("iron");
-    expect(
-      rows[2]?.querySelector('[data-testid="leaderboard-rank"]')?.getAttribute("data-tier"),
-    ).toBe("rookie");
-    expect(rows[2]?.textContent).toContain("Rookie");
-    const meRows = [...table.querySelectorAll('tbody tr[data-me="true"]')];
-    expect(meRows).toHaveLength(1);
-    expect(meRows[0]?.getAttribute("data-rank")).toBe("2");
-    expect(meRows[0]?.textContent).toContain("You");
-    expect(query("your-rank-line")?.textContent).toBe("Your rank: #2");
-    expect(query("your-rank")?.textContent).toContain("Player One");
-    expect(query("your-rank")?.textContent).toContain("1380");
-    expect(query("your-rank-tier")?.getAttribute("data-tier")).toBe("iron");
-    expect(query("your-rank-name")?.textContent).toBe("Iron");
-    expect(
-      query("your-rank-progress")
-        ?.querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuenow"),
-    ).toBe("50");
+      queryAll("podium-slot").map((slot) =>
+        slot.querySelector('[role="img"]')?.getAttribute("aria-label"),
+      ),
+    ).toEqual(["First place", "First place", "Third place"]);
   });
 
-  it("renders the mobile card list with the same public data", () => {
-    render(<LeaderboardView data={payload()} />);
-    const list = query("leaderboard-list")!;
-    expect(list.tagName).toBe("UL");
-    const cards = queryAll("leaderboard-card");
-    expect(cards).toHaveLength(3);
-    expect(cards[0]?.textContent).toContain("#1");
-    expect(cards[0]?.textContent).toContain("Rival Two");
-    expect(cards[0]?.textContent).toContain("1500");
-    expect(cards[0]?.textContent).toContain("1520");
-    expect(cards[2]?.textContent).toContain("Rookie");
-    expect(cards[1]?.getAttribute("data-me")).toBe("true");
-    expect(cards[1]?.textContent).toContain("You");
-  });
-
-  it("marks only the viewer's row as You when players share a tied rank", () => {
-    const tieMate = entry({
-      rank: 2,
-      displayName: "Tied Rival",
-      rating: 1350,
-      peakRating: 1350,
-      games: 12,
-      wins: 6,
-      losses: 6,
-    });
-    const leader = entry({ rank: 1, displayName: "Leader", rating: 1500, peakRating: 1500 });
-    render(
-      <LeaderboardView
-        data={payload({
-          entries: [leader, entry({ rank: 2, displayName: "Player One" }), tieMate],
-          me: entry({ rank: 2, displayName: "Player One" }),
-          ahead: leader,
-        })}
-      />,
-    );
-    const rows = queryAll("leaderboard-row");
-    expect(rows.map((row) => row.getAttribute("data-rank"))).toEqual(["1", "2", "2"]);
-    expect(rows.map((row) => row.getAttribute("data-me"))).toEqual([null, "true", null]);
-    expect(rows.filter((row) => row.textContent?.includes("You"))).toHaveLength(1);
-  });
-
-  it("shows the viewer rank outside the top page when the viewer is not listed", () => {
-    render(
-      <LeaderboardView
-        data={payload({
-          entries: [entry({ rank: 1, displayName: "Rival Two", rating: 1500 })],
-          me: entry({
-            rank: 7,
-            displayName: "Player One",
-            rating: 1210,
-            games: 4,
-            wins: 1,
-            losses: 3,
-          }),
-        })}
-      />,
-    );
-    expect(queryAll("leaderboard-row")).toHaveLength(1);
-    expect(container.querySelector('tbody tr[data-me="true"]')).toBeNull();
-    expect(query("your-rank-line")?.textContent).toBe("Your rank: #7");
-    expect(query("your-rank")?.textContent).toContain("1210");
-    expect(query("your-rank-name")?.textContent).toBe("Rookie");
-  });
-
-  it("offers a Play Ranked link when the viewer has no games but others do", () => {
-    render(
-      <LeaderboardView
-        data={payload({
-          entries: [entry({ rank: 1, displayName: "Rival Two", rating: 1500 })],
-          me: null,
-        })}
-      />,
-    );
-    expect(query("your-rank")?.textContent).toContain(
-      "You haven't played Ranked in December 2026.",
-    );
-    const link = query("your-rank")?.querySelector<HTMLAnchorElement>(
-      'a[href="/online?mode=ranked"]',
-    );
-    expect(link).not.toBeNull();
-    expect(link?.textContent).toContain("Play Ranked");
-    expect(query("your-rank-line")).toBeNull();
-  });
-
-  it("shows the empty state with the ranked CTA and no table when nobody played", () => {
-    render(<LeaderboardView data={payload({ entries: [], me: null, season: "2025-11" })} />);
-    const empty = query("leaderboard-empty")!;
-    expect(empty.textContent).toContain("No ranked games yet");
-    expect(empty.textContent).toContain("November 2025");
-    const cta = query("empty-cta") as HTMLAnchorElement;
-    expect(cta.getAttribute("href")).toBe("/online?mode=ranked");
-    expect(cta.textContent).toBe("Play Ranked");
-    expect(query("leaderboard-table")).toBeNull();
+  it("shows an open spot for a place nobody took", () => {
+    render({ data: payload({ entries: [entry(), second], players: 2, me: null, ahead: null }) });
+    const slots = queryAll("podium-slot");
+    expect(text(slots[2])).toBe("3Open spotNo one yet");
     expect(query("leaderboard-list")).toBeNull();
-    expect(query("your-rank")).toBeNull();
+  });
+
+  it("tells you your position, the way to the next rank and who to pass", () => {
+    render();
+    const card = query("leaderboard-me")!;
+    expect(text(card)).toContain("Your position");
+    expect(text(card)).toContain("#5 Gold");
+    expect(text(card)).toContain("1,688");
+    expect(card.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
+      "12 points to Platinum",
+    );
+    expect(text(card)).toContain("3 points behind juke.box");
+    expect(text(card)).toContain("#4, the next one to pass");
+    const play = card.querySelector("a.btn-primary");
+    expect(text(play)).toBe("Play Ranked");
+    expect(play?.getAttribute("href")).toBe("/online?mode=ranked");
     expect(container.querySelectorAll(".btn-primary")).toHaveLength(1);
   });
 
-  it("updates the selector when navigating from a past season back to the current one", () => {
-    render(
-      <LeaderboardView
-        data={payload({
-          season: "2025-11",
-          currentSeason: "2026-12",
-          seasons: ["2026-12", "2025-11"],
-          entries: [entry({ rank: 1, displayName: "Other Season" })],
-          me: null,
-        })}
-      />,
-    );
-    expect((query("season-select") as HTMLSelectElement).value).toBe("2025-11");
-    render(<LeaderboardView data={payload()} />);
-    expect((query("season-select") as HTMLSelectElement).value).toBe("2026-12");
+  it("says who is right behind when you are first", () => {
+    render({ data: payload({ me: entry(), ahead: null }) });
+    expect(text(query("leaderboard-me"))).toContain("You lead by 54 points");
+    expect(text(query("leaderboard-me"))).toContain("tideturner_77 is right behind");
   });
 
-  it("keeps a past season selectable and links back to the current season", () => {
-    render(
-      <LeaderboardView
-        data={payload({
-          season: "2025-11",
-          currentSeason: "2026-12",
-          seasons: ["2026-12", "2025-11"],
-          entries: [entry({ rank: 1, displayName: "Other Season" })],
-          me: null,
-        })}
-      />,
-    );
-    const select = query("season-select") as HTMLSelectElement;
-    expect(select.value).toBe("2025-11");
-    const currentLink = query("current-season-link") as HTMLAnchorElement;
-    expect(currentLink.getAttribute("href")).toBe("/leaderboard");
-    expect(currentLink.textContent).toContain("Current season");
-    expect(container.textContent).toContain("November 2025");
-  });
-});
-
-describe("Leaderboard states (#1048)", () => {
-  it("renders the invalid season alert with a link to the current season", () => {
-    render(
-      <LeaderboardInvalidSeason
-        message="Season must use YYYY-MM (for example 2026-12)."
-        currentSeason="2026-12"
-      />,
-    );
-    expect(container.querySelector("h1")?.textContent).toBe("Leaderboard");
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain("Season must use YYYY-MM");
-    const link = query("invalid-season-current") as HTMLAnchorElement;
-    expect(link.getAttribute("href")).toBe("/leaderboard");
-    expect(link.textContent).toContain("View current season");
+  it("says who you are tied with", () => {
+    render({ data: payload({ ahead: { ...ahead, rating: 1688 } }) });
+    expect(text(query("leaderboard-me"))).toContain("Tied with juke.box");
   });
 
-  it("renders an accessible loading skeleton with reserved space", () => {
-    render(<LeaderboardLoading />);
-    const loading = query("leaderboard-loading")!;
-    expect(loading.getAttribute("aria-busy")).toBe("true");
-    expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "Loading leaderboard",
-    );
-    expect(
-      container.querySelectorAll('[data-testid="leaderboard-skeleton-row"]').length,
-    ).toBeGreaterThan(3);
+  it("invites you to play when you have no Ranked match this season", () => {
+    render({ data: payload({ me: null, ahead: null }) });
+    const card = query("leaderboard-me")!;
+    expect(text(card)).toContain("You haven’t played Ranked this season");
+    expect(text(card)).toContain("Everyone starts at 1,500 points, in Silver.");
+    expect(text(card.querySelector("a.btn-primary"))).toBe("Play Ranked");
   });
 
-  it("renders the error boundary with Try again wired to reset and a safe message", () => {
-    const reset = vi.fn();
-    render(<LeaderboardError error={new Error("secret sql detail")} reset={reset} />);
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain("Couldn't load the leaderboard");
-    expect(container.textContent).not.toContain("secret sql detail");
-    const button = query("leaderboard-retry") as HTMLButtonElement;
-    expect(button.textContent).toBe("Try again");
-    act(() => button.click());
-    expect(reset).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('a[href="/online"]')).not.toBeNull();
+  it("shows a past season as a final result", () => {
+    render({ data: payload({ season: "2026-11" }) });
+    expect(text(container.querySelector("header p"))).toBe(
+      "Ranked, November 2026 · 5 players · final result",
+    );
+    const card = query("leaderboard-me")!;
+    expect(text(card)).toContain("Your final position");
+    expect(text(card)).toContain("Peak 1,700, 6–3 in 9 games");
+    expect(text(card)).toContain("Points went back to 1,500 on December 1");
+    expect(container.querySelector(".btn-primary")).toBeNull();
+    act(() => button("See this season")!.click());
+    expect(actions.onSeason).toHaveBeenCalledWith("2026-12");
+  });
+
+  it("does not invite you to play a season that is over", () => {
+    render({ data: payload({ season: "2026-11", me: null, ahead: null }) });
+    expect(text(query("leaderboard-me"))).toContain("You didn’t play Ranked that season");
+    expect(container.querySelector(".btn-primary")).toBeNull();
+    expect(button("See this season")).toBeDefined();
+  });
+
+  it("lists everyone from the 4th with rank, points, record and win rate", () => {
+    render();
+    const rows = queryAll("leaderboard-row");
+    expect(rows).toHaveLength(2);
+    const [fourth, mine] = rows;
+    expect(text(fourth)).toContain("juke.box");
+    expect(text(fourth)).toContain("Irelia");
+    expect(text(fourth)).toContain("Gold");
+    expect(text(fourth)).toContain("1,691");
+    expect(text(fourth)).toContain("72–25");
+    expect(text(fourth)).toContain("74.2%");
+    expect(mine?.getAttribute("data-me")).toBe("true");
+    expect(text(mine)).toContain("You");
+    // Menos de 10 partidas: sem % de vitórias.
+    expect(mine?.querySelector('[title="Shows from 10 games"]')?.textContent).toBe("–");
+    expect(fourth?.querySelector("b")?.getAttribute("title")).toBe("juke.box");
+  });
+
+  it("opens one row at a time with the details", () => {
+    render();
+    const rows = () => queryAll("leaderboard-row").map((row) => row.querySelector("button")!);
+    expect(rows().map((row) => row.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+    act(() => rows()[0]!.click());
+    expect(rows().map((row) => row.getAttribute("aria-expanded"))).toEqual(["true", "false"]);
+    const details = queryAll("leaderboard-row")[0]!.querySelector("dl")!;
+    expect(rows()[0]!.getAttribute("aria-controls")).toBe(details.id);
+    expect(text(details)).toContain("Peak2,160");
+    expect(text(details)).toContain("Games97");
+    expect(text(details)).toContain("Most playedIrelia, Blade Dancer");
+    expect(text(details)).toMatch(/Last matchDec 20, \d\d:14/);
+    act(() => rows()[1]!.click());
+    expect(rows().map((row) => row.getAttribute("aria-expanded"))).toEqual(["false", "true"]);
+    act(() => rows()[1]!.click());
+    expect(container.querySelector("dl")).toBeNull();
+  });
+
+  it("keeps a dash only in the field that has no record", () => {
+    const old = entry({ rank: 4, displayName: "old", legend: null, lastMatchAt: null });
+    render({ data: payload({ entries: [entry(), second, third, old], me: null }) });
+    const row = queryAll("leaderboard-row")[0]!;
+    act(() => row.querySelector("button")!.click());
+    expect(text(row.querySelector("dl"))).toContain("Most played—");
+    expect(text(row.querySelector("dl"))).toContain("Last match—");
+    expect(text(row.querySelector("small"))).toBe("—");
+  });
+
+  const crowd = Array.from({ length: 120 }, (_, index) =>
+    entry({ rank: index + 1, displayName: `p${index + 1}`, rating: 3000 - index }),
+  );
+
+  it("cuts the list at 100 and keeps your row at the end", () => {
+    render({ data: payload({ entries: crowd, players: 143, me: crowd[110], ahead: crowd[109] }) });
+    const rows = queryAll("leaderboard-row");
+    expect(rows).toHaveLength(98);
+    expect(rows.at(-1)?.getAttribute("data-me")).toBe("true");
+    expect(text(query("leaderboard-list"))).toContain("···");
+    expect(text(query("leaderboard-list"))).toContain("Showing the top 100 of 143.");
+    expect(text(query("leaderboard-list"))).toContain("Search covers the top 120.");
+  });
+
+  it("promises that search finds everyone only when the whole season was loaded", () => {
+    render({ data: payload({ entries: crowd, players: 120, me: null }) });
+    expect(text(query("leaderboard-list"))).toContain(
+      "Showing the top 100 of 120. Search finds everyone.",
+    );
+  });
+
+  it("hides the podium while searching and keeps the real position", () => {
+    render({ search: "one" });
+    expect(query("leaderboard-podium")).toBeNull();
+    expect(query("leaderboard-me")).toBeNull();
+    const rows = queryAll("leaderboard-row");
+    expect(rows).toHaveLength(1);
+    expect(text(rows[0]?.querySelector("button"))).toMatch(/^5Player One|^5/);
+  });
+
+  it("re-ranks inside the chosen Legend", () => {
+    render({ legend: "irelia-blade-dancer" });
+    // tideturner_77 não tem Legend: Hexgate Ana vira a 2ª.
+    expect(queryAll("podium-slot").map((slot) => text(slot.querySelector("b")))).toEqual([
+      "Hexgate Ana",
+      "mirella.deck",
+      "juke.box",
+    ]);
+  });
+
+  it("says what was filtered when nothing matches and clears it", () => {
+    render({ search: "zz", legend: "irelia-blade-dancer" });
+    const none = query("leaderboard-none")!;
+    expect(text(none)).toContain("No players found");
+    expect(text(none)).toContain("No one called “zz” played Irelia most this season.");
+    act(() => button("Clear filters")!.click());
+    expect(actions.onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when nobody has played the season yet", () => {
+    render({ data: payload({ entries: [], me: null, ahead: null, players: 0 }) });
+    const empty = query("leaderboard-empty")!;
+    expect(text(empty)).toContain("No Ranked matches this season yet");
+    expect(text(empty)).toContain(
+      "The season started on December 1. The first player to finish a match takes first place.",
+    );
+    expect(text(container.querySelector("header p"))).toContain("0 players");
+    expect(empty.querySelector("a.btn-primary")?.getAttribute("href")).toBe("/online?mode=ranked");
+    act(() => button("See November")!.click());
+    expect(actions.onSeason).toHaveBeenCalledWith("2026-11");
+  });
+
+  it("says a past season with no Ranked matches does not exist", () => {
+    render({
+      data: payload({ season: "2019-01", entries: [], me: null, ahead: null, players: 0 }),
+    });
+    expect(text(query("invalid-season"))).toContain("That season doesn’t exist");
+    expect(text(query("invalid-season"))).toContain(
+      "The link points to a season with no Ranked matches.",
+    );
+    expect(text(container.querySelector("header p"))).toBe("Ranked, December 2026");
+    act(() => button("See this season")!.click());
+    expect(actions.onSeason).toHaveBeenCalledWith("2026-12");
+  });
+
+  it("labels past years 0001-0099 with their real year (#1115)", () => {
+    render({ data: payload({ season: "0099-12", seasons: ["2026-12", "0099-12"] }) });
+    expect(text(container.querySelector("header p"))).toContain("Ranked, December 0099");
+    expect(container.textContent).not.toContain("1999");
+  });
+
+  it("warns that the ranking is stale and stops Play Ranked when offline", () => {
+    const loaded = new Date(2026, 11, 22, 10, 31).getTime();
+    render({ offlineSince: loaded, now: loaded + 60_000 });
+    expect(text(container.querySelector('[role="status"]'))).toBe(
+      "You’re offline. This is the last ranking, from today at 10:31.",
+    );
+    expect(button("Play Ranked")?.disabled).toBe(true);
+  });
+
+  it("marks the board busy while the next one loads", () => {
+    render({ refreshing: true });
+    expect(query("leaderboard-board")?.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("never repeats a row key between identical players", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const twin = entry({
+      rank: 4,
+      displayName: "Player",
+      rating: 1500,
+      peakRating: 1500,
+      games: 12,
+      wins: 6,
+      losses: 6,
+      lastMatchAt: null,
+    });
+    render({
+      data: payload({
+        entries: [entry(), second, third, { ...twin }, { ...twin }],
+        me: twin,
+        ahead: third,
+      }),
+    });
+    expect(queryAll("leaderboard-row")).toHaveLength(2);
+    expect(queryAll("leaderboard-row").filter((row) => row.dataset.me === "true")).toHaveLength(1);
+    act(() => queryAll("leaderboard-row")[1]!.querySelector("button")!.click());
+    expect(container.querySelectorAll("dl")).toHaveLength(1);
+    expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key|unique "key"/);
   });
 });

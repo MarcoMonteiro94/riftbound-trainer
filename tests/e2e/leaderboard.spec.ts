@@ -1,129 +1,70 @@
 /**
- * E2E do leaderboard Ranked (S4, #1048): login real contra o mock Supabase,
- * dados semeados num Postgres local de teste (nunca produção), tabela/lista,
- * linha "Your rank", seletor de temporada, empty/error, API/privacidade e
- * viewports (1440, 390, 360, 844 paisagem) em dark/light.
+ * E2E do `/leaderboard` (#1048, #1300): o pódio contra a API real (Postgres
+ * local de teste, nunca produção), os estados de tela com a resposta da API
+ * simulada, e o layout em 1440x900, 1024x768, 390x844, 360x740 e 844x390, nos
+ * temas escuro e claro. Screenshots do aceite: `LEADERBOARD_SHOTS_DIR=<pasta>`.
  */
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
+import {
+  board,
+  fewPlayers,
+  fullSeason,
+  json,
+  LONG_NAME,
+  mockLeaderboard,
+  payload,
+  PAST_SEASON,
+  SEASON,
+  stubCardArt,
+  twoPlayers,
+} from "./support/leaderboard-fixtures";
 
-const PLAYER_A = "11111111-1111-4111-8111-111111111111";
-const RIVAL_B = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const FALLBACK_C = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const NO_PROFILE_D = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const LOW_E = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const PAST_F = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const MATCH_1 = "10000000-0000-4000-8000-000000000001";
-const MATCH_2 = "10000000-0000-4000-8000-000000000002";
-const PAST_SEASON = "2024-01";
-const EMPTY_SEASON = "2019-01";
+const VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 390, height: 844 },
+  { width: 360, height: 740 },
+  { width: 844, height: 390 },
+] as const;
+const THEMES = ["dark", "light"] as const;
 
-/** Só um Postgres local de teste; qualquer host remoto (Supabase/prod) fica de fora. */
-function localDatabaseUrl(): string | null {
-  const raw = process.env.DATABASE_URL?.trim();
-  if (!raw) return null;
-  try {
-    const host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    const local = host === "localhost" || host === "127.0.0.1" || host === "::1";
-    return local ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-function currentSeason(): string {
-  return new Date().toISOString().slice(0, 7);
-}
-
-function monthLabel(season: string): string {
-  const [year, month] = season.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year!, month! - 1, 1)));
-}
-
-const dbUrl = localDatabaseUrl();
-test.skip(
-  dbUrl === null,
-  "Leaderboard E2E needs a local test Postgres in DATABASE_URL (never production).",
-);
-
-let sql: postgres.Sql | null = null;
-const season = currentSeason();
-
-async function seedLeaderboard(): Promise<void> {
-  if (!sql) return;
-  await sql`
-    insert into auth.users (id, email, raw_user_meta_data) values
-      (${PLAYER_A}, 'player@riftbound.gg', '{"display_name":"Player One"}'::jsonb),
-      (${RIVAL_B}, 'rival@test.local', '{"display_name":"Rival Two"}'::jsonb),
-      (${FALLBACK_C}, null, '{}'::jsonb),
-      (${LOW_E}, 'low@test.local', '{"display_name":"Low Rated"}'::jsonb),
-      (${PAST_F}, 'past@test.local', '{"display_name":"Past Champion"}'::jsonb)
-    on conflict (id) do nothing`;
-  await sql`
-    insert into profiles (id, display_name) values
-      (${PLAYER_A}, 'Player One'),
-      (${RIVAL_B}, 'Rival Two'),
-      (${FALLBACK_C}, null),
-      (${LOW_E}, 'Low Rated'),
-      (${PAST_F}, 'Past Champion')
-    on conflict (id) do update set display_name = excluded.display_name`;
-  await sql`
-    insert into ranked_profiles (account_id, season, rating, peak_rating, games, wins, losses) values
-      (${PLAYER_A}, ${season}, 1350, 1380, 12, 8, 4),
-      (${RIVAL_B}, ${season}, 1500, 1520, 15, 10, 5),
-      (${FALLBACK_C}, ${season}, 1350, 1360, 12, 6, 6),
-      (${NO_PROFILE_D}, ${season}, 1250, 1260, 3, 1, 2),
-      (${LOW_E}, ${season}, 1100, 1200, 20, 5, 15),
-      (${PAST_F}, ${PAST_SEASON}, 1800, 1810, 30, 20, 10)
-    on conflict (account_id, season) do update set
-      rating = excluded.rating,
-      peak_rating = excluded.peak_rating,
-      games = excluded.games,
-      wins = excluded.wins,
-      losses = excluded.losses`;
-  await sql`
-    insert into ranked_matches (
-      match_id, season, account_p1, account_p2, winner_seat, winner_account_id,
-      reason, p1_rating_before, p1_rating_after, p2_rating_before, p2_rating_after
-    ) values
-      (${MATCH_1}, ${season}, ${PLAYER_A}, ${RIVAL_B}, 'p2', ${RIVAL_B}, 'victory', 1350, 1334, 1500, 1516),
-      (${MATCH_2}, ${PAST_SEASON}, ${PAST_F}, ${LOW_E}, 'p1', ${PAST_F}, 'concede', 1800, 1816, 1100, 1084)
-    on conflict (match_id) do nothing`;
-}
-
-test.beforeAll(async () => {
-  if (dbUrl === null) return;
-  sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
-  await seedLeaderboard();
-});
-
-test.afterAll(async () => {
-  await sql?.end();
-});
-
-async function openLeaderboard(page: Page): Promise<void> {
-  // Signed-in /leaderboard fetches the authenticated API on the client (#1133).
-  const apiResponse = page.waitForResponse(
-    (response) => response.url().includes("/api/leaderboard") && response.status() === 200,
+function monthName(season: string): string {
+  return new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${season}-01T00:00:00Z`),
   );
-  const response = await page.goto("/leaderboard");
-  expect(response?.status()).toBe(200);
-  await expect(page).toHaveURL(/\/leaderboard$/);
-  await apiResponse;
-  await expect(page.getByTestId("leaderboard")).toBeVisible();
-  await expect(page.getByTestId("leaderboard-loading")).toHaveCount(0);
-  await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
 }
 
-async function visibleRows(page: Page) {
-  const tableVisible = await page.getByTestId("leaderboard-table").isVisible();
-  return tableVisible
-    ? page.locator('[data-testid="leaderboard-row"]:visible')
-    : page.locator('[data-testid="leaderboard-card"]:visible');
+const monthLabel = (season: string) => `${monthName(season)} ${season.slice(0, 4)}`;
+
+const screen = (page: Page) => page.getByTestId("leaderboard");
+const rows = (page: Page) => page.getByTestId("leaderboard-row");
+const slots = (page: Page) => page.getByTestId("podium-slot");
+const myCard = (page: Page) => page.getByTestId("leaderboard-me");
+const legendSelect = (page: Page) => page.getByRole("combobox", { name: "Legend" });
+const seasonSelect = (page: Page) => page.getByRole("combobox", { name: "Season" });
+const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Search player" });
+
+async function openLeaderboard(page: Page, path = "/leaderboard"): Promise<void> {
+  const response = await page.goto(path);
+  expect(response?.status()).toBe(200);
+  await expect(screen(page)).toHaveAttribute("data-state", "ready");
+}
+
+/** Temporada atual com os jogadores pedidos; a passada é a mesma com um campeão só. */
+async function serve(page: Page, entries = fullSeason(), me?: string | null): Promise<void> {
+  await stubCardArt(page);
+  await mockLeaderboard(page, (season, _call, route) =>
+    season === PAST_SEASON
+      ? json(
+          route,
+          payload(board([{ name: "Past Champion", rating: 1810, wins: 20, losses: 10 }]), {
+            season,
+            me: null,
+          }),
+        )
+      : json(route, payload(entries, { me })),
+  );
 }
 
 test("guests are redirected from /leaderboard and get 401 from the API", async ({ browser }) => {
@@ -135,7 +76,6 @@ test("guests are redirected from /leaderboard and get 401 from the API", async (
     await guestPage.goto("/leaderboard");
     await expect(guestPage).toHaveURL(/\/login\?next=%2Fleaderboard|\/login\?next=\/leaderboard/);
     await expect(guestPage.getByTestId("login-screen")).toBeVisible();
-    expect(new URL(guestPage.url()).searchParams.get("next")).toBe("/leaderboard");
 
     const response = await guest.request.get("/api/leaderboard");
     expect(response.status()).toBe(401);
@@ -146,419 +86,579 @@ test("guests are redirected from /leaderboard and get 401 from the API", async (
   }
 });
 
-test("signed-in /leaderboard loads from the authenticated API with error, retry and loading states", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  let calls = 0;
-  let openGate: () => void = () => {};
-  const gate = new Promise<void>((resolve) => {
-    openGate = resolve;
-  });
-  await page.route("**/api/leaderboard**", async (route) => {
-    calls += 1;
-    if (calls === 1) {
-      await route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        headers: { "Cache-Control": "no-store" },
-        body: JSON.stringify({ error: "internal_error" }),
-      });
-      return;
-    }
-    await gate;
-    await route.continue();
-  });
-
-  const response = await page.goto("/leaderboard");
-  expect(response?.status()).toBe(200);
-  const error = page.getByTestId("leaderboard-error");
-  await expect(error).toBeVisible();
-  await expect(error).toHaveAttribute("role", "alert");
-  await expect(error).toContainText("Couldn't load the leaderboard");
-  await expect(page.locator(".btn-primary")).toHaveCount(1);
-  await expect(page.getByTestId("leaderboard")).not.toContainText("internal_error");
-
-  await page.getByTestId("leaderboard-retry").click();
-  const loading = page.getByTestId("leaderboard-loading");
-  await expect(loading).toBeVisible();
-  await expect(loading).toHaveAttribute("aria-busy", "true");
-  await expect(page.getByRole("status")).toContainText("Loading leaderboard");
-  openGate();
-  await expect(page.getByTestId("leaderboard")).toContainText("Player One");
-  await expect(page.getByTestId("your-rank-line")).toHaveText("Your rank: #2");
-  await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
-  expect(calls).toBeGreaterThanOrEqual(2);
-});
-
-test("signed-in leaderboard shows rank, tie-break, tiers, your rank, seasons, empty, error and API privacy", async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(120_000);
-  await openLeaderboard(page);
-
-  await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeVisible();
-  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(season));
-  await expect(page.getByTestId("leaderboard")).toContainText("UTC");
-
-  const rows = await visibleRows(page);
-  await expect(rows).toHaveCount(5);
-  expect(
-    await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-rank"))),
-  ).toEqual(["1", "2", "2", "4", "5"]);
-  await expect(rows.nth(0)).toContainText("Rival Two");
-  await expect(rows.nth(0)).toContainText("1500");
-  await expect(rows.nth(0)).toContainText("10–5");
-  await expect(rows.nth(1)).toContainText("Player One");
-  await expect(rows.nth(1)).toContainText("1350");
-  await expect(rows.nth(2)).toContainText("Player");
-  await expect(rows.nth(3)).toContainText("Rookie");
-  await expect(rows.nth(0)).toContainText("Silver");
-  await expect(rows.nth(1)).toContainText("Iron");
-  await expect(rows.nth(4)).toContainText("Low Rated");
-
-  const tableVisible = await page.getByTestId("leaderboard-table").isVisible();
-  if (tableVisible) {
-    await expect(page.getByTestId("leaderboard-table").locator("caption")).toContainText("UTC");
-    await expect(page.locator('[data-testid="leaderboard-row"][data-me="true"]')).toHaveCount(1);
-    await expect(page.locator('[data-testid="leaderboard-row"][data-me="true"]')).toContainText(
-      "You",
-    );
-    await expect(page.locator('[data-testid="leaderboard-row"][data-me="true"]')).toHaveAttribute(
-      "data-rank",
-      "2",
-    );
-  } else {
-    await expect(page.getByTestId("leaderboard-list")).toBeVisible();
-    await expect(page.locator('[data-testid="leaderboard-card"][data-me="true"]')).toHaveCount(1);
-    await expect(page.locator('[data-testid="leaderboard-card"][data-me="true"]')).toContainText(
-      "You",
-    );
-  }
-  await expect(page.getByTestId("your-rank-line")).toHaveText("Your rank: #2");
-  await expect(page.getByTestId("your-rank")).toContainText("Player One");
-
-  const boardText = await page.getByTestId("leaderboard").innerText();
-  expect(boardText).not.toContain("player@riftbound.gg");
-  expect(boardText).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-
-  const optionValues = await page
-    .getByTestId("season-select")
-    .locator("option")
-    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-  expect(optionValues).toContain(season);
-  expect(optionValues).toContain(PAST_SEASON);
-  expect(optionValues[0]).toBe(season);
-  await expect(page.getByTestId("season-select")).toHaveValue(season);
-
-  // API 200 with private short cache, projection and session-based "me".
-  const api = await page.request.get(`/api/leaderboard?season=${season}&accountId=${RIVAL_B}`);
-  expect(api.status()).toBe(200);
-  const cacheControl = api.headers()["cache-control"] ?? "";
-  expect(cacheControl).toContain("private");
-  expect(cacheControl).toContain("max-age=30");
-  expect(cacheControl).not.toContain("public");
-  expect(api.headers()["vary"] ?? "").toContain("Cookie");
-  const payload = (await api.json()) as {
-    season: string;
-    currentSeason: string;
-    seasons: string[];
-    entries: { rank: number; displayName: string; rating: number }[];
-    me: { rank: number; displayName: string; rating: number } | null;
-  };
-  expect(payload.season).toBe(season);
-  expect(payload.entries.map((entry) => [entry.rank, entry.displayName, entry.rating])).toEqual([
-    [1, "Rival Two", 1500],
-    [2, "Player One", 1350],
-    [2, "Player", 1350],
-    [4, "Player", 1250],
-    [5, "Low Rated", 1100],
-  ]);
-  expect(payload.me).toMatchObject({ rank: 2, displayName: "Player One", rating: 1350 });
-  for (const entry of payload.entries) expect(entry).not.toHaveProperty("accountId");
-  const raw = JSON.stringify(payload);
-  for (const account of [PLAYER_A, RIVAL_B, FALLBACK_C, NO_PROFILE_D, LOW_E, PAST_F]) {
-    expect(raw).not.toContain(account);
-  }
-  expect(raw).not.toContain("@");
-
-  for (const bad of ["2026-13", "0000-01"]) {
-    const badSeason = await page.request.get(`/api/leaderboard?season=${bad}`);
-    expect(badSeason.status()).toBe(400);
-    expect(await badSeason.json()).toMatchObject({ error: "invalid_request" });
-  }
-  const badLimit = await page.request.get("/api/leaderboard?limit=0");
-  expect(badLimit.status()).toBe(400);
-  expect(await badLimit.json()).toMatchObject({ error: "invalid_request" });
-
-  const anon = await browser.newContext();
-  await anon.clearCookies();
+/** Só um Postgres local de teste; qualquer host remoto (Supabase/prod) fica de fora. */
+function localDatabaseUrl(): string | null {
+  const raw = process.env.DATABASE_URL?.trim();
+  if (!raw) return null;
   try {
-    const baseURL = new URL(page.url()).origin;
-    const unauthorized = await anon.request.get(`${baseURL}/api/leaderboard`);
-    expect(unauthorized.status()).toBe(401);
-  } finally {
-    await anon.close();
+    const host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" ? raw : null;
+  } catch {
+    return null;
   }
+}
 
-  // Past season via selector + direct link, then back to current.
-  await page.getByTestId("season-select").selectOption(PAST_SEASON);
-  await page.getByTestId("season-submit").click();
-  await expect(page).toHaveURL(new RegExp(`/leaderboard\\?season=${PAST_SEASON}$`));
-  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(PAST_SEASON));
-  const pastRows = await visibleRows(page);
-  await expect(pastRows).toHaveCount(1);
-  await expect(pastRows.nth(0)).toContainText("Past Champion");
-  await expect(pastRows.nth(0)).toContainText("1800");
-  await expect(page.getByTestId("season-select")).toHaveValue(PAST_SEASON);
-  await page.getByTestId("current-season-link").click();
-  await expect(page).toHaveURL(/\/leaderboard$/);
-  await expect(page.getByTestId("season-select")).toHaveValue(season);
+test.describe("against the real API", () => {
+  const PLAYER_A = "11111111-1111-4111-8111-111111111111";
+  const RIVAL_B = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const FALLBACK_C = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const NO_PROFILE_D = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const LOW_E = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const PAST_F = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const OLD_SEASON = "2024-01";
+  const HISTORY = [
+    "30000000-0000-4000-8000-000000001300",
+    "30000000-0000-4000-8000-000000001301",
+  ] as const;
+  const dbUrl = localDatabaseUrl();
+  test.skip(dbUrl === null, "Needs a local test Postgres in DATABASE_URL (never production).");
 
-  const pastApi = await page.request.get(`/api/leaderboard?season=${PAST_SEASON}`);
-  expect(pastApi.status()).toBe(200);
-  expect((await pastApi.json()).entries[0]).toMatchObject({
-    rank: 1,
-    displayName: "Past Champion",
-    rating: 1800,
+  let sql: postgres.Sql | null = null;
+
+  test.beforeAll(async () => {
+    if (dbUrl === null) return;
+    sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
+    await sql`
+      insert into auth.users (id, email, raw_user_meta_data) values
+        (${PLAYER_A}, 'player@riftbound.gg', '{"display_name":"Player One"}'::jsonb),
+        (${RIVAL_B}, 'rival@test.local', '{"display_name":"Rival Two"}'::jsonb),
+        (${FALLBACK_C}, null, '{}'::jsonb),
+        (${LOW_E}, 'low@test.local', '{"display_name":"Low Rated"}'::jsonb),
+        (${PAST_F}, 'past@test.local', '{"display_name":"Past Champion"}'::jsonb)
+      on conflict (id) do nothing`;
+    await sql`
+      insert into profiles (id, display_name) values
+        (${PLAYER_A}, 'Player One'),
+        (${RIVAL_B}, 'Rival Two'),
+        (${FALLBACK_C}, null),
+        (${LOW_E}, 'Low Rated'),
+        (${PAST_F}, 'Past Champion')
+      on conflict (id) do update set display_name = excluded.display_name`;
+    await sql`
+      insert into ranked_profiles (account_id, season, rating, peak_rating, games, wins, losses) values
+        (${PLAYER_A}, ${SEASON}, 1350, 1380, 12, 8, 4),
+        (${RIVAL_B}, ${SEASON}, 1500, 1520, 15, 10, 5),
+        (${FALLBACK_C}, ${SEASON}, 1350, 1360, 12, 6, 6),
+        (${NO_PROFILE_D}, ${SEASON}, 1250, 1260, 3, 1, 2),
+        (${LOW_E}, ${SEASON}, 1100, 1200, 20, 5, 15),
+        (${PAST_F}, ${OLD_SEASON}, 1800, 1810, 30, 20, 10)
+      on conflict (account_id, season) do update set
+        rating = excluded.rating,
+        peak_rating = excluded.peak_rating,
+        games = excluded.games,
+        wins = excluded.wins,
+        losses = excluded.losses`;
+    for (const matchId of HISTORY) {
+      await sql`
+        insert into match_history (
+          match_id, room_id, mode, season, started_at, finished_at, duration_ms,
+          end_reason, winner_seat, p1_account_id, p2_account_id, winner_account_id,
+          p1_deck_source, p1_deck_name, p1_legend, p1_champion,
+          p2_deck_source, p2_deck_name, p2_legend, p2_champion
+        ) values (
+          ${matchId}, ${matchId}, 'ranked', ${SEASON}, now() - interval '1 hour',
+          now(), 1000, 'victory', 'p1', ${RIVAL_B}, ${PLAYER_A}, ${RIVAL_B},
+          'starter', 'Deck', 'Irelia - Blade Dancer', 'Irelia',
+          'starter', 'Deck', 'Annie - Dark Child', 'Annie'
+        ) on conflict (match_id) do update set finished_at = excluded.finished_at`;
+    }
   });
 
-  // Empty past season with CTA.
-  await page.goto(`/leaderboard?season=${EMPTY_SEASON}`);
-  await expect(page.getByTestId("leaderboard-empty")).toContainText("No ranked games yet");
-  const cta = page.getByTestId("empty-cta");
-  await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", "/online?mode=ranked");
-  await expect(page.getByTestId("leaderboard-table")).toHaveCount(0);
-  await expect(page.getByTestId("your-rank")).toHaveCount(0);
+  test.afterAll(async () => {
+    if (sql === null) return;
+    await sql`delete from match_history where match_id in ${sql([...HISTORY])}`;
+    await sql.end();
+  });
 
-  // Repeated query params use the first value, matching the API's URLSearchParams.get (#1168).
-  await page.goto(`/leaderboard?season=${PAST_SEASON}&season=${season}`);
-  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(PAST_SEASON));
-  await expect(page.getByTestId("season-select")).toHaveValue(PAST_SEASON);
-  await expect(await visibleRows(page)).toHaveCount(1);
+  test("shows the podium, your card and the list, and keeps private data out", async ({ page }) => {
+    await stubCardArt(page);
+    await openLeaderboard(page);
 
-  await page.goto(`/leaderboard?season=${season}&limit=1&limit=50`);
-  await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(season));
-  await expect(page.getByTestId("season-select")).toHaveValue(season);
-  await expect(await visibleRows(page)).toHaveCount(1);
+    await expect(screen(page).locator("header p")).toContainText(
+      `Ranked, ${monthLabel(SEASON)} · 5 players · ends in`,
+    );
+    await expect(slots(page)).toHaveCount(3);
+    await expect(slots(page).nth(1)).toContainText("Rival Two");
+    await expect(slots(page).nth(1)).toContainText("Irelia");
+    // Empate em pontos: os dois ficam em 2º.
+    await expect(screen(page).getByRole("img", { name: "Second place" })).toHaveCount(2);
+    await expect(myCard(page)).toContainText("Your position");
+    await expect(myCard(page)).toContainText("#2");
+    await expect(myCard(page)).toContainText("150 points behind Rival Two");
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).nth(0)).toContainText("Player");
+    await expect(rows(page).nth(0)).toContainText("–");
+    await expect(rows(page).nth(1)).toContainText("Low Rated");
 
-  await page.goto("/leaderboard?season=bad&season=2025-11");
-  await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
-  await page.goto("/leaderboard?limit=0&limit=50");
-  await expect(page.getByTestId("invalid-season")).toContainText(
-    "Limit must be a whole number from 1 to 500.",
-  );
+    await rows(page).nth(1).getByRole("button").click();
+    await expect(rows(page).nth(1).getByRole("button")).toHaveAttribute("aria-expanded", "true");
+    await expect(rows(page).nth(1).locator("dl")).toContainText("1,200");
+    await expect(rows(page).nth(1).locator("dl")).toContainText("—");
 
-  // Invalid season shows a clear error state with a way back.
-  await page.goto("/leaderboard?season=bad");
-  await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
-  await page.goto("/leaderboard?season=0000-01");
-  await expect(page.getByTestId("invalid-season")).toContainText("YYYY-MM");
-  await expect(page.getByTestId("leaderboard-error")).toHaveCount(0);
-  const back = page.getByTestId("invalid-season-current");
-  await expect(back).toHaveAttribute("href", "/leaderboard");
-  await back.click();
-  await expect(page).toHaveURL(/\/leaderboard$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeVisible();
+    const text = await screen(page).innerText();
+    expect(text).not.toContain("player@riftbound.gg");
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
 
-  // Discreet link from the Ranked hub.
-  await page.goto("/online?mode=ranked");
-  const leaderboardLink = page.getByTestId("leaderboard-link");
-  await expect(leaderboardLink).toBeVisible();
-  await expect(leaderboardLink).toHaveAttribute("href", "/leaderboard");
-  await leaderboardLink.click();
-  await expect(page).toHaveURL(/\/leaderboard$/);
-  await expect(page.getByTestId("leaderboard")).toBeVisible();
+    const api = await page.request.get(`/api/leaderboard?season=${SEASON}&accountId=${RIVAL_B}`);
+    expect(api.status()).toBe(200);
+    expect(api.headers()["cache-control"]).toContain("private");
+    expect(api.headers()["cache-control"]).not.toContain("public");
+    expect(api.headers()["vary"] ?? "").toContain("Cookie");
+    const raw = JSON.stringify(await api.json());
+    for (const account of [PLAYER_A, RIVAL_B, FALLBACK_C, NO_PROFILE_D, LOW_E, PAST_F]) {
+      expect(raw).not.toContain(account);
+    }
+    expect(raw).not.toContain("@");
+    for (const bad of ["season=2026-13", "season=0000-01", "limit=0"]) {
+      expect((await page.request.get(`/api/leaderboard?${bad}`)).status()).toBe(400);
+    }
+  });
+
+  test("searches, filters by Legend, changes season and plays Ranked", async ({ page }) => {
+    await stubCardArt(page);
+    await openLeaderboard(page);
+
+    await searchBox(page).fill("low");
+    await expect(page.getByTestId("leaderboard-podium")).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText("5");
+    await searchBox(page).fill("");
+
+    await legendSelect(page).selectOption("annie-dark-child");
+    await expect(page).toHaveURL(/\/leaderboard\?legend=annie-dark-child$/);
+    await expect(slots(page).nth(1)).toContainText("Player One");
+    await expect(screen(page).getByText("Open spot")).toHaveCount(2);
+    await page.reload();
+    await expect(legendSelect(page)).toHaveValue("annie-dark-child");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/leaderboard$/);
+    await expect(legendSelect(page)).toHaveValue("");
+    await expect(slots(page).nth(1)).toContainText("Rival Two");
+
+    await seasonSelect(page).selectOption(OLD_SEASON);
+    await expect(page).toHaveURL(new RegExp(`\\?season=${OLD_SEASON}$`));
+    await expect(screen(page).locator("header p")).toContainText("final result");
+    await expect(slots(page).nth(1)).toContainText("Past Champion");
+    await expect(myCard(page)).toContainText("You didn’t play Ranked that season");
+    await page.goBack();
+    await expect(seasonSelect(page)).toHaveValue(SEASON);
+    await expect(slots(page).nth(1)).toContainText("Rival Two");
+
+    await page.getByTestId("leaderboard-play").click();
+    await expect(page).toHaveURL(/\/online\?mode=ranked$/);
+    await expect(page.getByTestId("mode-ranked")).toHaveAttribute("aria-checked", "true");
+
+    // O atalho discreto da sala Ranked continua levando ao ranking.
+    await page.getByTestId("leaderboard-link").click();
+    await expect(page).toHaveURL(/\/leaderboard$/);
+  });
 });
 
-test("past seasons in years 0001-0099 render their real year, not the 1900s (#1115)", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await page.goto("/leaderboard?season=0099-12");
-  await expect(page.getByTestId("leaderboard")).toBeVisible();
-  await expect(page.getByTestId("leaderboard")).toContainText(
-    "Top Ranked players for December 0099 (0099-12)",
-  );
-  await expect(page.getByTestId("leaderboard-empty")).toContainText(
-    "Nobody has finished a Ranked match in December 0099.",
-  );
-  await expect(page.getByTestId("leaderboard")).not.toContainText("1999");
-  await expect(page.getByTestId("season-select")).toHaveValue("0099-12");
-  const optionText = await page
-    .getByTestId("season-select")
-    .locator('option[value="0099-12"]')
-    .textContent();
-  expect(optionText).toBe("December 0099");
+test.describe("screen states", () => {
+  test("loads with a skeleton, warns when slow and then shows the ranking", async ({ page }) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await stubCardArt(page);
+    await mockLeaderboard(page, async (_season, _call, route) => {
+      await gate;
+      await json(route, payload(fullSeason()));
+    });
+    await page.goto("/leaderboard");
 
-  const ancient = await page.request.get("/api/leaderboard?season=0001-01");
-  expect(ancient.status()).toBe(200);
-  const ancientPayload = (await ancient.json()) as { season: string; seasons: string[] };
-  expect(ancientPayload.season).toBe("0001-01");
-  expect(ancientPayload.seasons).toContain("0001-01");
+    const loading = page.getByTestId("leaderboard-loading");
+    await expect(loading).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByRole("status", { name: "Loading leaderboard" })).toBeVisible();
+    await expect(screen(page)).toContainText("Still loading. This is taking longer than usual.");
+    release();
+    await expect(screen(page)).toHaveAttribute("data-state", "ready");
+    await expect(screen(page)).not.toContainText("Still loading");
+    await expect(screen(page)).toContainText("Showing the top 100 of 143. Search finds everyone.");
+    await expect(rows(page)).toHaveCount(97);
+  });
 
-  await page.goto("/leaderboard?season=0001-01");
-  await expect(page.getByTestId("leaderboard")).toBeVisible();
-  await expect(page.getByTestId("leaderboard")).toContainText(
-    "Top Ranked players for January 0001 (0001-01)",
-  );
-  await expect(page.getByTestId("leaderboard-empty")).toContainText(
-    "Nobody has finished a Ranked match in January 0001.",
-  );
-  await expect(page.getByTestId("leaderboard")).not.toContainText("1901");
-  await expect(page.getByTestId("season-select")).toHaveValue("0001-01");
+  test("keeps the filters when the server fails and retries", async ({ page }) => {
+    await stubCardArt(page);
+    await mockLeaderboard(page, (_season, call, route) =>
+      call === 1
+        ? json(route, { error: "internal_error" }, 500)
+        : json(route, payload(fewPlayers())),
+    );
+    await page.goto("/leaderboard?legend=irelia-blade-dancer");
+    const failed = page.getByTestId("leaderboard-error");
+    await expect(failed).toHaveAttribute("role", "alert");
+    await expect(failed).toContainText("Couldn’t load the leaderboard");
+    await expect(screen(page)).not.toContainText("internal_error");
+    await page.getByTestId("leaderboard-retry").click();
+    await expect(screen(page)).toHaveAttribute("data-state", "ready");
+    await expect(legendSelect(page)).toHaveValue("irelia-blade-dancer");
+  });
+
+  test("keeps the last ranking offline and turns Play Ranked off", async ({ page, context }) => {
+    await serve(page);
+    await openLeaderboard(page);
+    await context.setOffline(true);
+    await expect(screen(page)).toContainText(
+      "You’re offline. This is the last ranking, from today",
+    );
+    await expect(myCard(page).getByRole("button", { name: "Play Ranked" })).toBeDisabled();
+    await expect(rows(page).first()).toBeVisible();
+    await context.setOffline(false);
+    await expect(screen(page)).not.toContainText("You’re offline");
+  });
+
+  test("asks to sign in again when the session expired", async ({ page }) => {
+    await mockLeaderboard(page, (_season, _call, route) =>
+      json(route, { error: "unauthorized" }, 401),
+    );
+    // 204 mantém a página: o redirecionamento automático (#1169) não a troca no teste.
+    await page.route("**/login**", (route) => route.fulfill({ status: 204 }));
+    await page.goto(`/leaderboard?season=${PAST_SEASON}`);
+    await expect(page.getByTestId("leaderboard-session-expired")).toContainText(
+      "Your session expired",
+    );
+    await expect(page.getByTestId("leaderboard-sign-in")).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent(`/leaderboard?season=${PAST_SEASON}`)}`,
+    );
+  });
+
+  test("says that a broken season link does not exist and goes back", async ({ page }) => {
+    await serve(page);
+    await page.goto("/leaderboard?season=bad&season=2025-11");
+    await expect(page.getByTestId("invalid-season")).toContainText("That season doesn’t exist");
+    await page.getByRole("button", { name: "See this season" }).click();
+    await expect(page).toHaveURL(/\/leaderboard$/);
+    await expect(screen(page)).toHaveAttribute("data-state", "ready");
+  });
+
+  test("invites the first match of an empty season and links to the last one", async ({ page }) => {
+    await stubCardArt(page);
+    await mockLeaderboard(page, (season, _call, route) =>
+      json(route, payload([], { season, me: null })),
+    );
+    await openLeaderboard(page);
+    const empty = page.getByTestId("leaderboard-empty");
+    await expect(empty).toContainText("No Ranked matches this season yet");
+    await expect(empty.getByRole("link", { name: "Play Ranked" })).toHaveAttribute(
+      "href",
+      "/online?mode=ranked",
+    );
+    await empty.getByRole("button", { name: `See ${monthName(PAST_SEASON)}` }).click();
+    await expect(page).toHaveURL(new RegExp(`\\?season=${PAST_SEASON}$`));
+    // Uma temporada passada sem ninguém não existe.
+    await expect(page.getByTestId("invalid-season")).toBeVisible();
+  });
+
+  test("leaves open spots when only two have played", async ({ page }) => {
+    await serve(page, twoPlayers());
+    await openLeaderboard(page);
+    await expect(screen(page).getByText("Open spot")).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(0);
+    await expect(myCard(page)).toContainText("48 points behind mirella.deck");
+  });
+
+  test("shows who is behind you when you are first", async ({ page }) => {
+    await serve(page, fullSeason(1));
+    await openLeaderboard(page);
+    await expect(myCard(page)).toContainText("#1 Master");
+    await expect(myCard(page)).toContainText("You lead by 6 points");
+    await expect(myCard(page)).toContainText("tideturner_77 is right behind");
+  });
+
+  test("adds your row at the end when you are outside the top 100", async ({ page }) => {
+    await serve(page, fullSeason(127));
+    await openLeaderboard(page);
+    await expect(rows(page)).toHaveCount(98);
+    await expect(rows(page).last()).toHaveAttribute("data-me", "true");
+    await expect(rows(page).last()).toContainText("127");
+    await expect(rows(page).last()).toContainText("You");
+  });
+
+  test("invites you to play when you have no match this season", async ({ page }) => {
+    await serve(page, fewPlayers(), null);
+    await openLeaderboard(page);
+    await expect(myCard(page)).toContainText("You haven’t played Ranked this season");
+    await expect(myCard(page)).toContainText("Everyone starts at 1,500 points, in Silver.");
+    await expect(page.getByTestId("leaderboard-play")).toBeVisible();
+  });
+
+  test("dims the board while the next season loads", async ({ page }) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await stubCardArt(page);
+    await mockLeaderboard(page, async (season, call, route) => {
+      if (call > 1) await gate;
+      await json(route, payload(fewPlayers(), { season }));
+    });
+    await openLeaderboard(page);
+    await seasonSelect(page).selectOption(PAST_SEASON);
+    await expect(page.getByTestId("leaderboard-board")).toHaveAttribute("aria-busy", "true");
+    await expect(seasonSelect(page)).toHaveValue(PAST_SEASON);
+    release();
+    await expect(page.getByTestId("leaderboard-board")).toHaveAttribute("aria-busy", "false");
+    await expect(screen(page).locator("header p")).toContainText("final result");
+  });
+
+  test("names what was searched when nothing matches and clears it", async ({ page }) => {
+    await serve(page);
+    await openLeaderboard(page);
+    await legendSelect(page).selectOption("annie-dark-child");
+    await searchBox(page).fill("zzz");
+    await expect(page.getByTestId("leaderboard-none")).toContainText(
+      "No one called “zzz” played Annie most this season.",
+    );
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(searchBox(page)).toHaveValue("");
+    await expect(legendSelect(page)).toHaveValue("");
+    await expect(page).toHaveURL(/\/leaderboard$/);
+    await expect(page.getByTestId("leaderboard-podium")).toBeVisible();
+  });
+
+  test("opens one row at a time with the details", async ({ page }) => {
+    await serve(page, fewPlayers());
+    await openLeaderboard(page);
+    const first = rows(page).nth(1).getByRole("button");
+    const last = rows(page).nth(2).getByRole("button");
+    await first.click();
+    await expect(first).toHaveAttribute("aria-expanded", "true");
+    await expect(rows(page).nth(1).locator("dl")).toContainText("Jinx, Loose Cannon");
+    await expect(rows(page).nth(1).locator("dl")).toContainText("Peak");
+    await last.click();
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await expect(rows(page).nth(2).locator("dl")).toContainText("—");
+    await last.click();
+    await expect(screen(page).locator("dl")).toHaveCount(0);
+  });
 });
 
-test("leaderboard fits 1440, 390, 360 and 844x390 in dark and light with 44px targets, focus and no shift", async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  await page.addInitScript(() => {
-    (window as unknown as { __lbCls?: number }).__lbCls = 0;
-    (window as unknown as { __lbResetCls?: () => void }).__lbResetCls = () => {
-      (window as unknown as { __lbCls: number }).__lbCls = 0;
+/** Caixas do pódio, do seu cartão e da lista: não podem andar quando os dados chegam. */
+async function frame(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const root = document.querySelector('[data-testid="leaderboard"]')!;
+    const podium = root.querySelector("ol")!;
+    const card = podium.parentElement!.children[1]!;
+    const list = podium.parentElement!.nextElementSibling!;
+    const box = (element: Element) => element.getBoundingClientRect();
+    return [box(podium).bottom, box(card).top, box(card).height, box(list).top].map(Math.round);
+  });
+}
+
+/** Alvos, contraste AA, rolagem horizontal e nomes cortados da tela pronta. */
+async function audit(page: Page) {
+  return page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-testid="leaderboard"]')!;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    const rgba = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r!, g!, b!, a! / 255] as const;
     };
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        const shift = entry as PerformanceEntry & { value?: number; hadRecentInput?: boolean };
-        if (shift.hadRecentInput !== true) {
-          (window as unknown as { __lbCls: number }).__lbCls += shift.value ?? 0;
-        }
+    type Color = readonly [number, number, number, number];
+    const over = (top: Color, bottom: Color): Color => [
+      top[0] * top[3] + bottom[0] * (1 - top[3]),
+      top[1] * top[3] + bottom[1] * (1 - top[3]),
+      top[2] * top[3] + bottom[2] * (1 - top[3]),
+      1,
+    ];
+    const background = (element: Element): Color => {
+      const layers: Color[] = [];
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const color = rgba(getComputedStyle(node).backgroundColor);
+        if (color[3] > 0) layers.push(color);
+        if (color[3] >= 1) break;
       }
-    }).observe({ type: "layout-shift", buffered: true });
+      return layers.reverse().reduce((base, layer) => over(layer, base), [255, 255, 255, 1]);
+    };
+    const luminance = (color: Color) => {
+      const [r, g, b] = [color[0], color[1], color[2]].map((value) => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const visible = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 1 && rect.height > 1 && style.visibility !== "hidden";
+    };
+
+    const contrast: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const element = node.parentElement!;
+      const text = node.textContent!.trim();
+      if (!text || element.tagName === "OPTION" || !visible(element)) continue;
+      if (element.closest("button:disabled")) continue;
+      const style = getComputedStyle(element);
+      const behind = background(element);
+      const front = over(rgba(style.color), behind);
+      const [light, dark] = [luminance(front), luminance(behind)].sort((a, b) => b - a);
+      const ratio = (light! + 0.05) / (dark! + 0.05);
+      const size = parseFloat(style.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+      if (ratio < (large ? 3 : 4.5)) contrast.push(`${text.slice(0, 30)} ${ratio.toFixed(2)}`);
+    }
+
+    const targets = [...root.querySelectorAll("a[href], button, input, select")]
+      .filter(visible)
+      .map((element) => ({
+        name: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 30),
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+      }))
+      .filter((target) => target.height < 44 || target.width < 44);
+
+    const long = [...root.querySelectorAll<HTMLElement>("b[title]")].filter(
+      (element) => visible(element) && element.title.startsWith("The Undefeated"),
+    );
+    return {
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      contrast,
+      targets,
+      long: long.map((element) => ({
+        title: element.title,
+        ellipsis: getComputedStyle(element).textOverflow,
+        inside:
+          element.getBoundingClientRect().right <= document.documentElement.clientWidth &&
+          element.getBoundingClientRect().height < 40,
+      })),
+    };
+  });
+}
+
+async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((value) => localStorage.setItem("riftbound.theme", value), theme);
+}
+
+test("fits every size in both themes, keeps 44px targets and AA, and does not jump", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  let release: () => void = () => {};
+  let gate = Promise.resolve();
+  let entries = fullSeason();
+  await stubCardArt(page);
+  await mockLeaderboard(page, async (_season, _call, route) => {
+    await gate;
+    await json(route, payload(entries));
   });
   await openLeaderboard(page);
 
-  const viewports = [
-    { name: "desktop", width: 1440, height: 900 },
-    { name: "mobile", width: 390, height: 844 },
-    { name: "small", width: 360, height: 740 },
-    { name: "landscape", width: 844, height: 390 },
-  ];
+  for (const theme of THEMES) {
+    for (const viewport of VIEWPORTS) {
+      const where = `${theme} ${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      await setTheme(page, theme);
 
-  for (const theme of ["dark", "light"] as const) {
-    for (const viewport of viewports) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.evaluate((nextTheme) => {
-        localStorage.setItem("riftbound.theme", nextTheme);
-      }, theme);
-      await page.goto("/leaderboard");
-      await expect(page.getByTestId("leaderboard")).toBeVisible();
+      // Temporada cheia: carregando e pronto ocupam as mesmas caixas.
+      entries = fullSeason();
+      gate = new Promise<void>((resolve) => (release = resolve));
+      await page.reload();
+      await expect(page.getByTestId("leaderboard-loading")).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.getByTestId("leaderboard")).toContainText(monthLabel(season));
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const loading = await frame(page);
+      release();
+      await expect(screen(page)).toHaveAttribute("data-state", "ready");
+      const ready = await frame(page);
+      for (const [index, value] of ready.entries()) {
+        expect(Math.abs(value - loading[index]!), `${where} jump ${index}`).toBeLessThanOrEqual(2);
+      }
 
-      const layout = await page.evaluate(() => {
-        const epsilon = 1;
-        const viewportWidth = document.documentElement.clientWidth;
-        const overflow = document.documentElement.scrollWidth - viewportWidth;
-        const root = document.querySelector<HTMLElement>('[data-testid="leaderboard"]')!;
-        const boxes = [root, ...root.querySelectorAll<HTMLElement>("header, section, table, ul")]
-          .filter((element) => {
-            const rect = element.getBoundingClientRect();
-            const style = getComputedStyle(element);
-            return (
-              rect.width > 0 &&
-              rect.height > 0 &&
-              style.display !== "none" &&
-              style.visibility !== "hidden"
-            );
-          })
-          .map((element) => {
-            const rect = element.getBoundingClientRect();
-            return {
-              tag: element.tagName,
-              testId: element.dataset.testid ?? null,
-              left: rect.left,
-              right: rect.right,
-              width: rect.width,
-            };
-          });
-        const clippedText = [
-          ...root.querySelectorAll<HTMLElement>("h1, h2, p, button, label, dt, dd"),
-        ]
-          .filter((element) => {
-            const rect = element.getBoundingClientRect();
-            const style = getComputedStyle(element);
-            return (
-              rect.width > 0 &&
-              style.visibility !== "hidden" &&
-              element.scrollWidth > element.clientWidth + epsilon
-            );
-          })
-          .map((element) => `${element.tagName}:${element.textContent?.slice(0, 40)}`);
-        const select = document.querySelector<HTMLElement>('[data-testid="season-select"]')!;
-        const submit = document.querySelector<HTMLElement>('[data-testid="season-submit"]')!;
-        const selectHeight = select.getBoundingClientRect().height;
-        const submitHeight = submit.getBoundingClientRect().height;
+      // Poucos jogadores com um nome muito longo: nada cortado nem fora da tela.
+      entries = fewPlayers();
+      await page.reload();
+      await expect(screen(page)).toHaveAttribute("data-state", "ready");
+      const found = await audit(page);
+      expect(found.overflow, `${where} horizontal scroll`).toBeLessThanOrEqual(0);
+      expect(found.targets, `${where} targets`).toEqual([]);
+      expect(found.contrast, `${where} contrast`).toEqual([]);
+      expect(found.long.length, `${where} long name`).toBeGreaterThan(0);
+      for (const name of found.long) {
+        expect(name, where).toEqual({ title: LONG_NAME, ellipsis: "ellipsis", inside: true });
+      }
+
+      await rows(page).first().getByRole("button").click();
+      expect((await audit(page)).contrast, `${where} open row contrast`).toEqual([]);
+    }
+  }
+});
+
+test("shows a visible focus on every control", async ({ page }) => {
+  await serve(page, fewPlayers());
+  for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
+    await page.setViewportSize(viewport);
+    await openLeaderboard(page);
+    await searchBox(page).focus();
+    const unmarked: string[] = [];
+    let seen = 0;
+    for (let step = 0; step < 8; step += 1) {
+      const focused = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement;
+        if (!element.closest('[data-testid="leaderboard"]')) return null;
+        const style = getComputedStyle(element);
         return {
-          overflow,
-          boxes: boxes.filter((box) => box.right > viewportWidth + epsilon || box.left < -epsilon),
-          clippedText,
-          selectHeight,
-          submitHeight,
+          name: element.getAttribute("aria-label") ?? element.textContent?.slice(0, 30) ?? "",
+          marked:
+            (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) ||
+            style.boxShadow !== "none",
         };
       });
-      expect(layout.overflow, `${theme} ${viewport.name} horizontal overflow`).toBeLessThanOrEqual(
-        0,
-      );
-      expect(layout.boxes, `${theme} ${viewport.name} boxes outside viewport`).toEqual([]);
-      expect(layout.clippedText, `${theme} ${viewport.name} clipped text`).toEqual([]);
-      expect(layout.selectHeight, `${theme} ${viewport.name} select target`).toBeGreaterThanOrEqual(
-        44,
-      );
-      expect(layout.submitHeight, `${theme} ${viewport.name} submit target`).toBeGreaterThanOrEqual(
-        44,
-      );
+      if (focused === null) break;
+      seen += 1;
+      if (!focused.marked) unmarked.push(focused.name);
+      await page.keyboard.press("Tab");
+    }
+    expect(seen).toBeGreaterThanOrEqual(5);
+    expect(unmarked, `${viewport.width}px focus`).toEqual([]);
+  }
+});
 
-      // Dark and light really render different grounds/text tokens.
-      const colors = await page.evaluate(() => {
-        const body = getComputedStyle(document.body);
-        const title = getComputedStyle(document.querySelector("h1")!);
-        return { bg: body.backgroundColor, text: title.color };
-      });
-      expect(colors.bg.length).toBeGreaterThan(0);
-      expect(colors.text.length).toBeGreaterThan(0);
+test("saves the acceptance screenshots", async ({ page }) => {
+  const folder = process.env.LEADERBOARD_SHOTS_DIR;
+  test.skip(!folder, "Set LEADERBOARD_SHOTS_DIR to save the review screenshots.");
+  test.setTimeout(600_000);
+  const states = [
+    { name: "full-season", season: SEASON, data: () => payload(fullSeason()) },
+    { name: "few-players", season: SEASON, data: () => payload(fewPlayers()) },
+    { name: "not-played", season: SEASON, data: () => payload(fullSeason(), { me: null }) },
+    {
+      name: "past-season",
+      season: PAST_SEASON,
+      data: () => payload(fullSeason(45), { season: PAST_SEASON }),
+    },
+    { name: "loading", season: SEASON, data: null },
+  ];
+  await page.goto("/leaderboard?season=bad");
 
-      // Layout must stay still once fonts are ready after the client data loaded.
-      await page.evaluate(() => document.fonts.ready.then(() => true));
-      await page.evaluate(() =>
-        (window as unknown as { __lbResetCls?: () => void }).__lbResetCls?.(),
-      );
-      await page.waitForTimeout(150);
-      const cls = await page.evaluate(
-        () => (window as unknown as { __lbCls?: number }).__lbCls ?? 0,
-      );
-      expect(cls, `${theme} ${viewport.name} CLS`).toBeLessThan(0.01);
+  for (const state of states) {
+    await page.unroute("**/api/leaderboard**");
+    await mockLeaderboard(page, (_season, _call, route) =>
+      state.data === null ? new Promise(() => {}) : json(route, state.data()),
+    );
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      for (const theme of THEMES) {
+        await setTheme(page, theme);
+        await page.goto(
+          state.season === SEASON ? "/leaderboard" : `/leaderboard?season=${state.season}`,
+        );
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        if (state.data === null) {
+          await expect(page.getByTestId("leaderboard-loading")).toBeVisible();
+        } else {
+          await expect(screen(page)).toHaveAttribute("data-state", "ready");
+          await page.waitForLoadState("networkidle");
+        }
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        await page.screenshot({
+          path: `${folder}/${state.name}-${viewport.width}-${theme}.png`,
+        });
+      }
     }
   }
-
-  // Keyboard: both the season select and submit are reachable and submit works from the keyboard.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/leaderboard");
-  await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeVisible();
-  const select = page.getByTestId("season-select");
-  await select.focus();
-  await expect(select).toBeFocused();
-  await select.selectOption(PAST_SEASON);
-  await page.keyboard.press("Tab");
-  const submit = page.getByTestId("season-submit");
-  await expect(submit).toBeFocused();
-  const outline = await submit.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { width: style.outlineWidth, style: style.outlineStyle };
-  });
-  expect(outline.style).not.toBe("none");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/leaderboard\\?season=${PAST_SEASON}$`));
-  await expect(page.getByTestId("leaderboard")).toContainText("Past Champion");
-
-  // The online Ranked link keeps a 44px target on a phone.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/online?mode=ranked");
-  const link = page.getByTestId("leaderboard-link");
-  await expect(link).toBeVisible();
-  const linkBox = await link.boundingBox();
-  expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
