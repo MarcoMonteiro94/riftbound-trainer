@@ -9,13 +9,16 @@
 
 import {
   deckMetaFromResolved,
+  deriveMatchHistoryDetails,
   type DeckMeta,
   type MatchHistoryInput,
   type MatchRecord,
+  type MatchSession,
   type ResolvedDeck,
 } from "@/lib/sim/online";
 import { errorSummary } from "../log";
 import type { RoomRuntime } from "../room-runtime";
+import type { ActiveRoom } from "../room-types";
 import type { RoomExtension } from "./types";
 
 const INGEST_ATTEMPTS = 2;
@@ -32,6 +35,37 @@ function usableDeck(deck: DeckMeta | null): deck is DeckMeta {
   }
   if (deck.source === "saved") return deck.deckId !== null && deck.deckId.trim() !== "";
   return deck.deckId === null;
+}
+
+/**
+ * Per-match details for the meta statistics area (#1282): derived from the
+ * final state, the canonical setup intents and the frozen deck lists. They
+ * are stored after the base history row; any failure here is logged and never
+ * blocks match finish, ranked rating or the current history row.
+ */
+async function recordDetails(
+  rt: RoomRuntime,
+  room: ActiveRoom,
+  session: MatchSession,
+  match: MatchRecord | null,
+  matchId: string,
+): Promise<void> {
+  try {
+    const p1List = match?.deckLists?.p1 ?? room.resolvedDecks.p1?.list;
+    const p2List = match?.deckLists?.p2 ?? room.resolvedDecks.p2?.list;
+    if (p1List === undefined || p2List === undefined) return;
+    const details = deriveMatchHistoryDetails({
+      matchId,
+      config: session.config,
+      defs: session.defs,
+      intents: session.reconstructIntents(),
+      state: session.state,
+      deckLists: { p1: p1List, p2: p2List },
+    });
+    await rt.store.recordMatchHistoryDetails(details);
+  } catch (error) {
+    rt.logger.warn("stats_details_failed", { matchId, error: errorSummary(error) });
+  }
 }
 
 function deckSnapshot(
@@ -131,6 +165,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
             mode: input.mode,
             season: input.season,
           });
+          await recordDetails(rt, room, session, match, matchId);
           return;
         } catch (error) {
           lastError = error;

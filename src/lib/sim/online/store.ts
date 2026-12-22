@@ -18,6 +18,11 @@ import {
   type MatchHistoryRecord,
   type MatchHistorySummary,
 } from "./history";
+import {
+  validateMatchHistoryDetailsInput,
+  type MatchHistoryDetailsInput,
+  type MatchHistoryDetailsRecord,
+} from "./history-details";
 import type { MatchCosmetics, MatchMode } from "./protocol";
 import {
   applyRankedOutcome,
@@ -154,6 +159,10 @@ export interface OnlineStore {
   listRankedMatches(filter?: RankedMatchFilter): Promise<RankedMatchRecord[]>;
   /** Persists one finished match once (idempotent by matchId); returns the stored row. */
   recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord>;
+  /** Persists the per-match details once (idempotent by matchId); the base row must exist. */
+  recordMatchHistoryDetails(input: MatchHistoryDetailsInput): Promise<MatchHistoryDetailsRecord>;
+  /** Internal per-match details, or null for old matches without them. */
+  getMatchHistoryDetails(matchId: string): Promise<MatchHistoryDetailsRecord | null>;
   /** Match history newest first, optionally filtered by account/mode/season. */
   listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]>;
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null>;
@@ -197,6 +206,7 @@ export class MemoryOnlineStore implements OnlineStore {
   private readonly rankedProfiles = new Map<string, RankedProfile>();
   private readonly rankedMatches = new Map<string, RankedMatchRecord>();
   private readonly matchHistory = new Map<string, MatchHistoryRecord>();
+  private readonly matchHistoryDetails = new Map<string, MatchHistoryDetailsRecord>();
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly roomTtlMs: number;
@@ -407,6 +417,35 @@ export class MemoryOnlineStore implements OnlineStore {
     };
     this.matchHistory.set(record.matchId, record);
     return record;
+  }
+
+  async recordMatchHistoryDetails(
+    input: MatchHistoryDetailsInput,
+  ): Promise<MatchHistoryDetailsRecord> {
+    validateMatchHistoryDetailsInput(input);
+    const existing = this.matchHistoryDetails.get(input.matchId);
+    if (existing !== undefined) return existing;
+    if (!this.matchHistory.has(input.matchId)) {
+      throw new Error(`Match history ${input.matchId} not found`);
+    }
+    const record: MatchHistoryDetailsRecord = {
+      ...input,
+      p1OpeningHand: input.p1OpeningHand === null ? null : [...input.p1OpeningHand],
+      p2OpeningHand: input.p2OpeningHand === null ? null : [...input.p2OpeningHand],
+      p1MulliganReturned: input.p1MulliganReturned === null ? null : [...input.p1MulliganReturned],
+      p2MulliganReturned: input.p2MulliganReturned === null ? null : [...input.p2MulliganReturned],
+      p1HandKept: input.p1HandKept === null ? null : [...input.p1HandKept],
+      p2HandKept: input.p2HandKept === null ? null : [...input.p2HandKept],
+      p1DeckCards: input.p1DeckCards.map((card) => ({ ...card })),
+      p2DeckCards: input.p2DeckCards.map((card) => ({ ...card })),
+      recordedAt: this.now(),
+    };
+    this.matchHistoryDetails.set(record.matchId, record);
+    return record;
+  }
+
+  async getMatchHistoryDetails(matchId: string): Promise<MatchHistoryDetailsRecord | null> {
+    return this.matchHistoryDetails.get(matchId) ?? null;
   }
 
   async listMatchHistory(filter: MatchHistoryFilter = {}): Promise<MatchHistoryRecord[]> {

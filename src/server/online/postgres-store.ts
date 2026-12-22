@@ -12,9 +12,11 @@ import { createPgPool } from "@/lib/db/pool";
 import { getDeck } from "@/lib/db/decks";
 import {
   getMatchHistory as getMatchHistoryRow,
+  getMatchHistoryDetails as getMatchHistoryDetailsRow,
   getMatchHistorySummary as getMatchHistorySummaryRow,
   listMatchHistory as listMatchHistoryRows,
   recordMatchHistory as recordMatchHistoryRow,
+  recordMatchHistoryDetails as recordMatchHistoryDetailsRow,
 } from "@/lib/db/history";
 import {
   getRankedMatch as getRankedMatchRow,
@@ -42,6 +44,8 @@ import {
   DEFAULT_ROOM_TTL_MS,
   MemoryOnlineStore,
   type HistoryProgress,
+  type MatchHistoryDetailsInput,
+  type MatchHistoryDetailsRecord,
   type MatchHistoryFilter,
   type MatchHistoryInput,
   type MatchHistoryRecord,
@@ -197,6 +201,16 @@ export class PostgresOnlineStore implements OnlineStore {
 
   recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord> {
     return this.run("recordMatchHistory", () => recordMatchHistoryRow(this.db, input));
+  }
+
+  recordMatchHistoryDetails(input: MatchHistoryDetailsInput): Promise<MatchHistoryDetailsRecord> {
+    return this.run("recordMatchHistoryDetails", () =>
+      recordMatchHistoryDetailsRow(this.db, input),
+    );
+  }
+
+  getMatchHistoryDetails(matchId: string): Promise<MatchHistoryDetailsRecord | null> {
+    return this.run("getMatchHistoryDetails", () => getMatchHistoryDetailsRow(this.db, matchId));
   }
 
   listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]> {

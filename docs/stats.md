@@ -425,6 +425,7 @@ campos no topo (`time`, `level`, `event`, ...), texto sensível redigido. Evento
 | `stats_ingest_recorded`     | info  | `matchId`, `mode`, `season`                 | linha gravada (ou já existente: idempotente por `match_id`)                                   |
 | `stats_ingest_skipped`      | info  | `matchId`, `reason`                         | `practice`, `invalid_mode`, `not_finished`, `missing_account`, `same_account`, `missing_deck` |
 | `stats_ingest_failed`       | error | `matchId`, `reason: "store_error"`, `error` | falha após 2 tentativas (retry curto de 25 ms)                                                |
+| `stats_details_failed`      | warn  | `matchId`, `error`                          | falha ao derivar/gravar os detalhes da #1282; a linha base e o resultado seguem normais       |
 | `stats_match_lookup_failed` | warn  | `matchId`, `error`                          | falha ao ler `online_matches`; segue com `createdAt`/decks resolvidos da sala                 |
 
 Nunca logue token, nome de assento, e-mail, `accountId` ou nome do deck; `error` é
@@ -461,3 +462,49 @@ com `event` iniciando em `stats_ingest_` e valide `matchId` + `reason`/`mode`.
 
 Itens de UI/API de histórico pessoal (`/you`, `/stats`) e seus E2Es entram nas
 issues S6/S7/S8; este runbook cobre schema/ingestão/leaderboard/seed/observabilidade.
+
+## Detalhes por partida e mãos (#1282)
+
+Base para a futura área de estatísticas do meta (matchup por ordem de jogada,
+duração em turnos, cartas por deck e mão inicial). A migration aditiva
+`0014_history_details.sql` adiciona colunas nullable em `match_history` e a
+tabela `match_history_deck_cards` (PK `match_id, seat, section, card_name`,
+RLS ligada sem policies e grants só de `service_role`, como `match_history`).
+
+- Colunas em `match_history` (todas nulas em partidas antigas):
+  `first_player` (`p1`/`p2`), `turns` (>= 0), `p1_score`/`p2_score` (>= 0),
+  `p1_battlefield`/`p2_battlefield`, `p1_opening_hand`/`p2_opening_hand`,
+  `p1_mulligan_returned`/`p2_mulligan_returned`, `p1_hand_kept`/`p2_hand_kept`
+  (jsonb array de nomes canônicos) e `details_recorded_at` (marcador de
+  idempotência; a escrita condicional só preenche quando ainda é null).
+- `match_history_deck_cards`: snapshot consultável por carta da lista de cada
+  assento — `section` em `main`/`rune`/`battlefield`, `card_name` canônico e
+  `copies` (1..99); índice `(card_name, section)` para agregações por carta.
+  FK para `match_history(match_id)` com `ON DELETE CASCADE` (apagar a linha
+  base apaga o snapshot; o histórico em si continua desacoplado de salas/decks).
+- Derivação pura em `src/lib/sim/online/history-details.ts`
+  (`deriveMatchHistoryDetails`, `deckCardsFromList`,
+  `validateMatchHistoryDetailsInput`): usa o estado final do servidor para
+  `firstPlayer` (inclusive após `chooseTurnOrder`), turnos (`turn.number`),
+  placar (`players[seat].points`) e battlefields usados (`battlefields`), as
+  listas congeladas do match e reproduz só o prefixo de setup do log canônico
+  (`createGame` + `applyIntent`) para capturar a mão inicial oferecida, as
+  cartas devolvidas no mulligan e a mão mantida. Nada vem do cliente.
+- Gravação em `src/server/online/extensions/stats.ts`: logo depois de
+  `recordMatchHistory` (mesmo `onMatchFinished`, mesma idempotência por
+  `matchId`) chama `recordMatchHistoryDetails`; qualquer falha é logada como
+  `stats_details_failed` (sem PII/token) e nunca impede o resultado, o rating
+  Ranked nem a linha atual de `match_history`/`historyAvailable`.
+- Privacidade: listas e mãos são só persistência e consultas internas de
+  agregação. Nenhuma API (`/api/me/matches`, `/api/me/stats`, `/api/stats/global`,
+  `/api/leaderboard`) nem tela (`/you`, `/stats`, `/leaderboard`) lê essas
+  colunas/tabela; `MatchHistoryRecord` e os projections públicas ficam como
+  estavam.
+- Testes: `tests/unit/stats/history-details.test.ts` (com/sem mulligan,
+  concede no turno 1, `chooseTurnOrder`, setup automático e concede no setup),
+  `tests/unit/stats/history-details-ingest.test.ts` (gravação e falha isolada
+  dos extras), `tests/db/history-details-1282.test.ts` (migration sobre linha
+  antiga, nulos, RLS/grants, idempotência concorrente e consulta por carta) e
+  E2E `tests/e2e/online/history-details-1282.spec.ts` (dois navegadores, setup
+  completo com mulligan, um turno real, concede no turno 2 e conferência da
+  linha gravada + privacidade da API).

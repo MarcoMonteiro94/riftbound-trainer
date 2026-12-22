@@ -14,3 +14,4 @@ export * from "./decks";
 export * from "./ranked";
 export * from "./ranks";
 export * from "./history";
+export * from "./history-details";
