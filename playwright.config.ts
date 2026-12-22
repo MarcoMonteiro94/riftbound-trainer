@@ -100,6 +100,7 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
   "practice-error-focus-913",
   "pwa-root-cache-1121",
   "radiance",
+  "repro-hunt-r3",
   "response-completeness",
   "rune-payment",
   "session-expired-1169",

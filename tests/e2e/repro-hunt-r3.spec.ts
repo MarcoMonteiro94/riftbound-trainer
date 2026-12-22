@@ -10,8 +10,8 @@ import {
 } from "../../scripts/play/driver";
 
 test.use({
-  video: "retain-on-failure",
-  trace: "retain-on-failure",
+  video: "on-first-retry",
+  trace: "on-first-retry",
   screenshot: "only-on-failure",
 });
 
