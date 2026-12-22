@@ -7,6 +7,10 @@ import { ART_DIR, artFileName, DECKS_DIR, type DeckFile } from "../../../scripts
 import {
   BEWITCHING_SPIRIT_DECK,
   GUST_BOT_DECK,
+  HUNT_BOT_POROBOT_DECK,
+  HUNT_FIORA_DECK,
+  HUNT_MIRROR_DECK,
+  HUNT_STUN_DECK,
   loadMetaTemplate,
   ORIANNA_REPRO_DECK,
   RECALL_ATTACHMENT_DECK,
@@ -55,6 +59,10 @@ function realPlayDecks(): DeckFile[] {
     STUNNED_COMBAT_DECK,
     RECALL_ATTACHMENT_DECK,
     ORIANNA_REPRO_DECK,
+    HUNT_MIRROR_DECK,
+    HUNT_FIORA_DECK,
+    HUNT_STUN_DECK,
+    HUNT_BOT_POROBOT_DECK,
   ];
 }
 

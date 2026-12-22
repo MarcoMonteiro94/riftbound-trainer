@@ -1,8 +1,8 @@
 import type { Draft } from "immer";
 import { isOnBoard } from "../damage";
-import { addEffect } from "../layers";
+import { addEffect, resolveMight } from "../layers";
 import { ATTACHED_DURATION, type CopyDuration } from "./duration";
-import type { CardInstanceId, GameState } from "../types";
+import { isUnitLike, type CardInstanceId, type GameState } from "../types";
 import type { StepEnv } from "./interpreter";
 import type { KeywordInstance } from "./keyword";
 
@@ -50,9 +50,18 @@ export function copyUnitTraits(
   options: { readonly duration?: CopyDuration; readonly sourceId?: CardInstanceId } = {},
 ): boolean {
   if (model === undefined || !isOnBoard(draft, model) || !isOnBoard(draft, token)) return false;
+  const state = draft as GameState;
   const defId = draft.cards[model]!.defId;
   const currentDefId = draft.cards[token]!.defId;
-  if (ctx.defs[defId]?.type !== "unit" || ctx.defs[currentDefId]?.type !== "unit") return false;
+  const def = ctx.defs[defId];
+  const currentDef = ctx.defs[currentDefId];
+  if (!isUnitLike(state, def, model) || !isUnitLike(state, currentDef, token)) return false;
+  // A unit gear copied by a trait copy keeps its unit-gear status and Base
+  // Might, whether printed (Patched Porobot) or made one by Orianna/Upgrade!!!.
+  const copiedUnitGearMight =
+    def?.type === "gear"
+      ? resolveMight(state, ctx.defs, model, ctx.rules.effectProviders).base
+      : undefined;
   const { duration } = options;
   const sourceId = options.sourceId ?? token;
   if (duration === ATTACHED_DURATION && draft.cards[sourceId]?.attachedTo !== token) return false;
@@ -60,9 +69,13 @@ export function copyUnitTraits(
     // A permanent copy supersedes earlier timed copies: dropping their effects
     // keeps a later expiration from undoing it.
     draft.effects = draft.effects.filter(
-      (effect) => !(effect.target === token && effect.op.kind === "copyTraits"),
+      (effect) =>
+        effect.target !== token ||
+        (effect.op.kind !== "copyTraits" &&
+          !(effect.op.kind === "unitGear" && effect.op.copied === true)),
     );
     draft.cards[token]!.defId = defId;
+    addCopiedUnitGear(draft, token, copiedUnitGearMight, ctx, sourceId, "permanent");
     return true;
   }
   draft.cards[token]!.defId = defId;
@@ -77,7 +90,30 @@ export function copyUnitTraits(
     },
     ctx.rules.effectProviders,
   );
+  addCopiedUnitGear(draft, token, copiedUnitGearMight, ctx, sourceId, duration);
   return true;
+}
+
+function addCopiedUnitGear(
+  draft: Draft<GameState>,
+  token: CardInstanceId,
+  might: number | undefined,
+  ctx: StepEnv["ctx"],
+  sourceId: CardInstanceId,
+  duration: CopyDuration,
+): void {
+  if (might === undefined) return;
+  addEffect(
+    draft,
+    ctx.defs,
+    {
+      sourceId,
+      target: token,
+      op: { kind: "unitGear", might, copied: true },
+      duration,
+    },
+    ctx.rules.effectProviders,
+  );
 }
 
 export function grantTokenKeywords(

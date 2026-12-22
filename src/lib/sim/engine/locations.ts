@@ -24,6 +24,7 @@ import { isOpen, locationOf } from "./query";
 import { hasRestriction } from "./restrictions";
 import {
   isPrintedUnitGear,
+  isUnitLike,
   opponentOf,
   type CardDefinition,
   type CardDefinitionMap,
@@ -74,7 +75,7 @@ export function ambushLocations(
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
   effects?: readonly ContinuousEffect[],
 ): Location[] {
-  if (definitionOf(state, defs, cardId)?.type !== "unit") return [];
+  if (!isUnitLike(state, definitionOf(state, defs, cardId), cardId)) return [];
   const found = battlefields(state, (index) =>
     state.battlefields[index]!.units.some((id) => state.cards[id]?.controller === seat),
   );

@@ -75,6 +75,7 @@ import { shuffle } from "./rng";
 import { channel } from "./runes";
 import {
   isPrintedUnitGear,
+  isUnitLike,
   opponentOf,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -905,7 +906,10 @@ function execute(
       if (!isOnBoard(draft as GameState, event.unit) || card === undefined || card.stunned) {
         return { event, cards: [] };
       }
-      if (ctx.defs !== undefined && ctx.defs[card.defId]?.type !== "unit") {
+      if (
+        ctx.defs !== undefined &&
+        !isUnitLike(draft as GameState, ctx.defs[card.defId], event.unit)
+      ) {
         return { event, cards: [] };
       }
       card.stunned = true;
