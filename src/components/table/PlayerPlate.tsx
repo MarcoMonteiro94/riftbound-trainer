@@ -9,7 +9,8 @@ import { useOpponentName } from "./opponent-name";
  * The plate of one seat: the player's or bot's name and, when the match has
  * one, the clock. Spotlight (#988): the active seat's plate gains a halo and a
  * short pulse, and the task line ("Your Priority", "Taking the turn",
- * "Waiting") renders from data-task so the plate's text content stays the name.
+ * "Waiting") renders through data-label so the plate's text content stays the
+ * name. The clock sits in the plate flow (#1272), never over the task line.
  */
 export function PlayerPlate({
   player,
@@ -45,9 +46,17 @@ export function PlayerPlate({
           : `${who}: ${name}${active ? ", taking the turn" : ""}${taskLabel === undefined ? "" : `, ${taskLabel}`}`
       }
     >
-      <span className={styles.name} title={name}>
+      <span className={styles.name} data-testid="player-name" title={name}>
         {name}
       </span>
+      {taskLabel === undefined ? null : (
+        <span
+          className={styles.task}
+          data-testid="player-task"
+          data-label={taskLabel}
+          aria-hidden="true"
+        />
+      )}
       {plate?.clock ? (
         <span className={styles.clock} data-testid="player-clock">
           <svg viewBox="0 0 12 12" aria-hidden="true" className={styles.clockIcon}>
