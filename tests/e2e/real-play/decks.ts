@@ -255,3 +255,111 @@ export const ORIANNA_REPRO_DECK: DeckFile = {
   ],
   battlefields: ["Abandoned Hall", "Altar of Blood", "Altar to Unity"],
 };
+
+// #1247: LeBlanc - Deceiver (mind/order) with Patched Porobot (unit gear) and Mirror Image.
+// Seed 22 brings Patched Porobot to the opening hand and Mirror Image playable on turn 2.
+export const HUNT_MIRROR_DECK: DeckFile = {
+  legend: "LeBlanc - Deceiver",
+  champion: "LeBlanc - Fragmented",
+  mainDeck: [
+    { name: "Hwei - Brooding Painter", count: 3 },
+    { name: "Patched Porobot", count: 3 },
+    { name: "Icevale Archer", count: 3 },
+    { name: "Ravenbloom Student", count: 3 },
+    { name: "Watchful Sentry", count: 3 },
+    { name: "Forecaster", count: 3 },
+    { name: "Keeper of Masks", count: 3 },
+    { name: "Retreat", count: 3 },
+    { name: "Stupefy", count: 3 },
+    { name: "Smoke Screen", count: 3 },
+    { name: "Temporal Breach", count: 3 },
+    { name: "Dredge Up", count: 3 },
+    { name: "Daring Poro", count: 1 },
+    { name: "Mirror Image", count: 3 },
+  ],
+  runes: [
+    { name: "Mind Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
+};
+
+// #1248: Viktor (mind/order) with Fiora - Worthy and Call to Glory to make Patched Porobot Mighty.
+// Seed 22 opens with Fiora - Worthy and later brings Patched Porobot and Call to Glory.
+export const HUNT_FIORA_DECK: DeckFile = {
+  legend: "Viktor - Herald of the Arcane",
+  champion: "Viktor - Innovator",
+  mainDeck: [
+    { name: "Hwei - Brooding Painter", count: 3 },
+    { name: "Patched Porobot", count: 3 },
+    { name: "Icevale Archer", count: 3 },
+    { name: "Ravenbloom Student", count: 3 },
+    { name: "Watchful Sentry", count: 3 },
+    { name: "Forecaster", count: 3 },
+    { name: "Keeper of Masks", count: 3 },
+    { name: "Retreat", count: 3 },
+    { name: "Stupefy", count: 3 },
+    { name: "Temporal Breach", count: 3 },
+    { name: "Dredge Up", count: 3 },
+    { name: "Daring Poro", count: 1 },
+    { name: "Fiora - Worthy", count: 3 },
+    { name: "Call to Glory", count: 3 },
+  ],
+  runes: [
+    { name: "Mind Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
+};
+
+// #1249: Jax (calm/body) with Gangplank - Naval in the deck and Back Off in hand on turn 2.
+export const HUNT_STUN_DECK: DeckFile = {
+  legend: "Jax - Grandmaster At Arms",
+  champion: "Jax - Unrelenting",
+  mainDeck: [
+    { name: "Soul Sword", count: 3 },
+    { name: "Voracious Gromp", count: 3 },
+    { name: "Demacian Diplomat", count: 3 },
+    { name: "Mountain Drake", count: 3 },
+    { name: "Scuttle Crab", count: 3 },
+    { name: "Veteran Poro", count: 3 },
+    { name: "Royal Entourage", count: 3 },
+    { name: "Dune Drake", count: 3 },
+    { name: "Jax - Unmatched", count: 3 },
+    { name: "Clockwork Keeper", count: 3 },
+    { name: "Apprentice Smith", count: 3 },
+    { name: "Gangplank - Naval", count: 3 },
+    { name: "Back Off", count: 3 },
+  ],
+  runes: [
+    { name: "Calm Rune", count: 6 },
+    { name: "Body Rune", count: 6 },
+  ],
+  battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
+};
+
+// #1249: bot Viktor whose only cheap card is Patched Porobot, so its turn 1 Base holds one.
+export const HUNT_BOT_POROBOT_DECK: DeckFile = {
+  legend: "Viktor - Herald of the Arcane",
+  champion: "Viktor - Innovator",
+  mainDeck: [
+    { name: "Patched Porobot", count: 3 },
+    { name: "Corina Veraza", count: 3 },
+    { name: "Dr. Mundo - Expert", count: 3 },
+    { name: "Grand Strategem", count: 3 },
+    { name: "Herald of the Emperor", count: 3 },
+    { name: "Lux - Illuminated", count: 3 },
+    { name: "Moonlight Affliction", count: 3 },
+    { name: "Ornn - Forge God", count: 3 },
+    { name: "Raucous Anthem", count: 3 },
+    { name: "Spectral Centaur", count: 3 },
+    { name: "Spirit of the Forge", count: 3 },
+    { name: "Sprite Queen", count: 3 },
+    { name: "Thousand-Tailed Watcher", count: 3 },
+  ],
+  runes: [
+    { name: "Mind Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
+};
