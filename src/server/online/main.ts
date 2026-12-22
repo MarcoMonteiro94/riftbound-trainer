@@ -58,6 +58,8 @@ async function main(): Promise<void> {
     persona: {
       enabled: config.personasEnabled,
       maxConcurrentMatches: config.personaMaxMatches,
+      tables: config.personaTables,
+      rankedMatches: config.personaRanked,
       waitMinMs: config.personaWaitMinMs,
       waitMaxMs: config.personaWaitMaxMs,
       turnTimeScale: config.personaTurnTimeScale,

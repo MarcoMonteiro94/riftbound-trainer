@@ -46,7 +46,12 @@ import {
 } from "@/lib/sim/online";
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
-import { DEFAULT_PERSONA_SETTINGS, type PersonaSettings } from "./personas";
+import {
+  DEFAULT_PERSONA_PLAYER,
+  DEFAULT_PERSONA_SETTINGS,
+  type PersonaPlayer,
+  type PersonaSettings,
+} from "./personas";
 import type { MatchFinishedInfo, RoomExtension, StateCommittedInfo } from "./extensions/types";
 import type { OnlineLogger } from "./log";
 import {
@@ -85,7 +90,9 @@ export class RoomRuntime {
   readonly getSavedDeck: GetSavedDeck | undefined;
   readonly verifyAccessToken: AccessTokenVerifier | undefined;
   readonly personaSettings: PersonaSettings;
+  readonly personaPlayer: PersonaPlayer;
   readonly onPersonaAction: ((sample: PersonaActionSample) => void) | undefined;
+  private readonly matchFinishedListeners = new Set<(room: ActiveRoom) => void>();
   readonly roomsByCode = new Map<string, ActiveRoom>();
   readonly clients = new Map<RoomConnection, ClientBinding>();
   readonly extensions: readonly RoomExtension[];
@@ -112,6 +119,7 @@ export class RoomRuntime {
     this.getSavedDeck = options.getSavedDeck;
     this.verifyAccessToken = options.verifyAccessToken;
     this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };
+    this.personaPlayer = options.personaPlayer ?? DEFAULT_PERSONA_PLAYER;
     this.onPersonaAction = options.onPersonaAction;
     this.scheduleTimer = options.schedule ?? defaultSchedule;
     this.extensions = createRoomExtensions(this);
@@ -679,6 +687,14 @@ export class RoomRuntime {
     }
   }
 
+  /** Internal listeners (persona table scheduler, #1317) notified after extensions. */
+  addMatchFinishedListener(listener: (room: ActiveRoom) => void): () => void {
+    this.matchFinishedListeners.add(listener);
+    return () => {
+      this.matchFinishedListeners.delete(listener);
+    };
+  }
+
   async notifyMatchFinished(room: ActiveRoom, session: MatchSession): Promise<void> {
     const finishedAt = room.finishedAt ?? this.now();
     room.finishedAt = finishedAt;
@@ -686,6 +702,13 @@ export class RoomRuntime {
     for (const extension of this.extensions) {
       const result = extension.onMatchFinished?.(room, session, info);
       if (result !== undefined) await result;
+    }
+    for (const listener of this.matchFinishedListeners) {
+      try {
+        listener(room);
+      } catch (error) {
+        this.onError(error);
+      }
     }
   }
 

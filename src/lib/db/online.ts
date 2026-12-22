@@ -10,7 +10,7 @@
  * da sala (partidas vão em cascade).
  */
 import { randomUUID } from "node:crypto";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Intent } from "@/lib/sim/engine";
 import {
@@ -313,6 +313,20 @@ export async function updateMatchStatus(
     .where(eq(onlineMatches.id, matchId))
     .returning({ id: onlineMatches.id });
   return updated.length > 0;
+}
+
+/**
+ * Rooms whose current match is still playing and which have not expired
+ * (#1317): the persona table scheduler rehydrates them after a restart.
+ */
+export async function listPlayingRooms(db: OnlineDb, now = Date.now()): Promise<RoomRecord[]> {
+  const rows = await db
+    .select({ room: onlineRooms })
+    .from(onlineRooms)
+    .innerJoin(onlineMatches, eq(onlineMatches.id, onlineRooms.currentMatchId))
+    .where(and(eq(onlineMatches.status, "playing"), gt(onlineRooms.expiresAt, new Date(now))))
+    .orderBy(asc(onlineRooms.createdAt), asc(onlineRooms.id));
+  return rows.map((row) => roomFromRow(row.room));
 }
 
 /** Deletes rooms past `expiresAt` (matches in cascade) and returns how many went. */

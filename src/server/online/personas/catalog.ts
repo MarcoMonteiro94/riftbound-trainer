@@ -363,6 +363,46 @@ export const PERSONAS: readonly Persona[] = [
   },
 ];
 
+/**
+ * Identidade Ranked fixa de cada persona (`personas.ranked_id` na migration
+ * 0016, #1316/#1317): não é conta no Auth; é o `accountId` que o Elo usa em
+ * `ranked_profiles`/`ranked_matches` e que a Classificação mostra pelo nick.
+ * O teste `personas-data.test.ts` confere este mapa contra o SQL da migration.
+ */
+export const PERSONA_RANKED_IDS: Readonly<Record<string, string>> = Object.freeze({
+  kuroz7: "93ffd3b1-100f-5af4-a870-274a0ff75075",
+  flickerfox: "48b47c34-ec30-50ba-a6b6-5c48056584f1",
+  RuneRush99: "8662ba10-3fb2-5f31-a86a-248d64191a9a",
+  VoidMuncher: "86c570ea-7dc4-5fd8-a7a8-02f363a15200",
+  BrassBrawler: "1e834837-d21f-5196-abc7-6ee8994c8fe6",
+  stack4ever: "1adfe9ec-a5ed-550e-af60-f8db185d843b",
+  SandCastle: "f0d977b5-a8b1-57a2-a0e3-c5f7556ddb74",
+  GloomKnight: "0b4b8010-1da0-554c-aab1-37fc93ae80dd",
+  BorrowedTide: "df6658a2-5487-558a-aa1b-72cf62c8665c",
+  Zapz1n: "8109de80-1fbc-5e6f-a8e2-027966dc64b4",
+  Sunspire: "1ad1ddf5-d054-5666-ac95-a05d47a64dd9",
+  gildedpawn: "368d10a5-bd96-547f-a840-30f2d613bfae",
+  Nyxtral: "b4480424-f8c0-57c7-aec6-21865f39411e",
+  CuratorKid: "3e16d450-0c13-5bad-acfd-b34848cebab4",
+  DustJackal: "f09a3683-33ee-5880-a399-51b5ec6c31e3",
+  TempoBlade: "3dd6371c-1ad9-5293-a1dc-47845b53d374",
+  riposte_gg: "523862b0-e4c2-5f53-ac7b-846fa15cc2d7",
+  SilverParry: "36970971-d8b0-5bf0-a6e2-28bb15f94e4f",
+  BladeCadence: "1a45f850-438d-51eb-a8eb-f7f14d34766d",
+  dancinblades: "3d531c9b-779d-5ce5-adc2-a8d525863826",
+  IoniaOrBust: "0bb4a28e-1315-5f1c-a6c9-5bd3401be73c",
+  MoonlitTilt: "7e0f271a-05a3-5614-a4cf-6a8d23f9d072",
+  lunar_lynx: "11354813-c361-5958-a4aa-077fa33d39f7",
+  EclipseMain: "ae7fd7ad-5b3d-54b0-a7a1-e25bc8e359e5",
+});
+
+/** Fixed Ranked UUID of a persona id; throws for an unknown catalog id. */
+export function personaRankedId(personaId: string): string {
+  const rankedId = PERSONA_RANKED_IDS[personaId];
+  if (rankedId === undefined) throw new Error(`Unknown persona ranked id: ${personaId}`);
+  return rankedId;
+}
+
 export const PERSONA_IDS: readonly string[] = PERSONAS.map((persona) => persona.id);
 
 export function findPersona(id: string): Persona | undefined {

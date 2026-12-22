@@ -95,6 +95,9 @@ function furniture(options: FurnitureOptions = {}): Furniture {
     persona: {
       enabled: options.enabled ?? true,
       maxConcurrentMatches: options.maxConcurrentMatches ?? 3,
+      // This suite covers the human vs persona queue (#1315); persona tables
+      // (#1317) have their own suite.
+      tables: 0,
       waitMinMs: 20_000,
       waitMaxMs: 30_000,
       turnTimeScale: options.turnTimeScale ?? 1,

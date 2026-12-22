@@ -14,10 +14,25 @@
 
 import type { Seat } from "@/lib/sim/engine";
 import { PROTOCOL_VERSION, rankedResultForSeat, type RankedResultView } from "@/lib/sim/online";
+import { PERSONA_RANKED_IDS } from "../personas";
+import type { ActiveRoom } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
 import type { RoomExtension } from "./types";
 
 export const RANKED_RESULT_ERROR = "Ranked rating is unavailable.";
+
+/**
+ * Ranked identity of a seat (#1008/#1316/#1317): the verified account id, or
+ * the persona's fixed `ranked_id` from migration 0016 when the seat is a
+ * persona (never an Auth account). Both go through the same Elo repository.
+ */
+function rankedAccountOf(room: ActiveRoom, seat: Seat): string | undefined {
+  const record = room.seats[seat];
+  if (record === undefined) return undefined;
+  if (record.accountId !== undefined) return record.accountId;
+  if (record.personaId !== undefined) return PERSONA_RANKED_IDS[record.personaId];
+  return undefined;
+}
 
 export function createRankedExtension(rt: RoomRuntime): RoomExtension {
   return {
@@ -30,8 +45,8 @@ export function createRankedExtension(rt: RoomRuntime): RoomExtension {
       if (room.record.mode !== "ranked") return;
       const status = session.state.status;
       if (status.kind !== "finished") return;
-      const accountP1 = room.seats.p1?.accountId;
-      const accountP2 = room.seats.p2?.accountId;
+      const accountP1 = rankedAccountOf(room, "p1");
+      const accountP2 = rankedAccountOf(room, "p2");
       if (accountP1 === undefined || accountP2 === undefined || accountP1 === accountP2) {
         room.rankedResultError = RANKED_RESULT_ERROR;
         delete room.rankedResults;

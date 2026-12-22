@@ -224,7 +224,13 @@ estado vive no Supabase.
    proxy da Fly a religa na próxima requisição (cold start de alguns segundos no
    primeiro WS). Conexões WS abertas mantêm a máquina ligada; as salas vivem no
    Postgres e são reidratadas depois de um stop. O check HTTP da Fly bate em `/health`; `/readyz`
-   é o readiness com `select 1` no banco.
+   é o readiness com `select 1` no banco. Com `ONLINE_PERSONAS=1` e
+   `ONLINE_PERSONA_TABLES>0` (#1317), as mesas persona × persona rodam sem
+   conexão de cliente: no default acima a máquina para quando o último cliente
+   sai (as mesas pausam e retomam do Postgres no próximo wake/restart). Para
+   mantê-las rodando sem interrupção é preciso `auto_stop_machines = "off"` (ou
+   `min_machines_running = 1`), com o custo de 1 máquina `shared-cpu-1x` 512 MB
+   sempre ligada; detalhes e o agendador em `docs/personas.md`.
 
 4. Valide o servidor pelo hostname da Fly:
 

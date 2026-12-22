@@ -25,6 +25,7 @@ import {
   listRankedMatches as listRankedMatchesRows,
   recordRankedMatch as recordRankedMatchRow,
 } from "@/lib/db/ranked";
+import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
 import {
   appendIntent,
   createMatch,
@@ -32,6 +33,7 @@ import {
   deleteExpiredRooms,
   findRoomByCode,
   getMatch,
+  listPlayingRooms as listPlayingRoomsRows,
   replaceHistory,
   setFinalHash,
   updateMatchStatus,
@@ -223,6 +225,22 @@ export class PostgresOnlineStore implements OnlineStore {
 
   getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary> {
     return this.run("getMatchHistorySummary", () => getMatchHistorySummaryRow(this.db, filter));
+  }
+
+  listPlayingRooms(): Promise<RoomRecord[]> {
+    return this.run("listPlayingRooms", () => listPlayingRoomsRows(this.db, this.now()));
+  }
+
+  personaSchemaReady(): Promise<boolean> {
+    return this.run("personaSchemaReady", async () => {
+      try {
+        await this.db.execute(sql`select 1 from personas limit 1`);
+        return true;
+      } catch (error) {
+        if (isMissingPersonaSchemaError(error)) return false;
+        throw error;
+      }
+    });
   }
 
   sweep(now = this.now()): Promise<number> {

@@ -48,6 +48,8 @@ async function main(): Promise<void> {
       ...DEFAULT_PERSONA_SETTINGS,
       enabled: true,
       maxConcurrentMatches: MATCHES,
+      // Measurement of #1315 (human x persona); no background persona tables.
+      tables: 0,
       waitMinMs: 0,
       waitMaxMs: 0,
       turnTimeScale: 0,

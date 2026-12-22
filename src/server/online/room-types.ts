@@ -6,7 +6,7 @@
 import type { DeckIssue } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { AccessTokenVerifier } from "./identity";
-import type { PersonaSettings } from "./personas";
+import type { PersonaPlayer, PersonaSettings } from "./personas";
 import type { OnlineLogger } from "./log";
 import type {
   GetSavedDeck,
@@ -66,8 +66,10 @@ export interface RoomManagerOptions {
   readonly disconnectGraceMs?: number;
   /** Timer factory for the room extensions (default `setTimeout`). */
   readonly schedule?: RoomScheduler;
-  /** Persona simulation settings (#1315); disabled by default. */
+  /** Persona simulation settings (#1315/#1317); disabled by default. */
   readonly persona?: Partial<PersonaSettings>;
+  /** Pluggable persona move chooser (#1317/#1329); default heuristic player. */
+  readonly personaPlayer?: PersonaPlayer;
   /** Optional observer for persona move timings (benchmarks/tests, #1315). */
   readonly onPersonaAction?: (sample: PersonaActionSample) => void;
 }
