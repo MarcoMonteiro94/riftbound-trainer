@@ -1131,6 +1131,20 @@
   flex: none;
 }
 
+/* #1244: when the Base fan overlaps to fit (3 cards, some exhausted), an exhausted
+   neighbour slides under a ready card instead of painting its turned art over the
+   ready card's centre/action (same rule as the rune row, #473). The `:where`
+   keeps the hover/focus z-index 2 below winning. */
+.baseBand .fan > .cardSlot:where(:has(.exhausted)),
+.areaChampion .fan > .cardSlot:where(:has(.exhausted)) {
+  z-index: 0;
+}
+
+.baseBand .fan > .cardSlot:where(:not(:has(.exhausted))),
+.areaChampion .fan > .cardSlot:where(:not(:has(.exhausted))) {
+  z-index: 1;
+}
+
 .fan > .cardSlot:hover,
 .fan > .cardSlot:focus-within {
   z-index: 2;

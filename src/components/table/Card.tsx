@@ -413,6 +413,7 @@ export function CardList({
   label,
   playable = size === "hand",
   stack = false,
+  forceWide = false,
 }: {
   readonly cards: readonly CardView[];
   readonly size?: "board" | "hand";
@@ -428,6 +429,8 @@ export function CardList({
    * separate and wrap in the wide row so every one keeps its own art and target.
    */
   readonly stack?: boolean | "group";
+  /** #1250: the Base has a third pile (Banishment), so 3 cards take the wide row. */
+  readonly forceWide?: boolean;
 }) {
   const play = useContext(PlayContext);
   const move = useContext(MoveContext);
@@ -446,7 +449,8 @@ export function CardList({
   const piled = stacks?.piled.filter(Boolean).length ?? 0;
   const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
   // #761/#977: the Base row of 4+ cards gets a row of its own, wrapping instead of piling.
-  const wide = fan && stack === "group" && baseIsWide(cards.length);
+  // #1250: fewer cards also take the wide row when the narrow band would overlap them too much.
+  const wide = fan && stack === "group" && baseIsWide(cards.length, forceWide ? 1 : 0);
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
