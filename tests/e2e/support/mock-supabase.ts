@@ -103,6 +103,7 @@ const users = new Map(seeded.map((user) => [user.email.toLowerCase(), user]));
 const accessTokens = new Map<string, MockUser>();
 const refreshTokens = new Map<string, MockUser>();
 const pendingOAuthCodes = new Map<string, PendingOAuthCode>();
+let nextGithubIssueNumber = 1000;
 
 function publicUser(user: MockUser) {
   const now = new Date().toISOString();
@@ -212,6 +213,32 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (url.pathname === "/health") {
     sendJson(res, 200, { ok: true });
+    return;
+  }
+  // Mock mínimo da API do GitHub para os E2E do feedback (#1210): o app aponta
+  // GITHUB_API_URL para este servidor; nunca toca o GitHub real.
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/github/repos/") &&
+    url.pathname.endsWith("/issues")
+  ) {
+    const auth = req.headers.authorization;
+    if (auth !== "Bearer test-github-token") {
+      sendJson(res, 401, { message: "Bad credentials" });
+      return;
+    }
+    const body = await readBody(req);
+    const title = typeof body.title === "string" ? body.title : "";
+    if (title.trim() === "" || title.includes("[fail]")) {
+      sendJson(res, 422, { message: "Validation Failed" });
+      return;
+    }
+    nextGithubIssueNumber += 1;
+    const number = nextGithubIssueNumber;
+    sendJson(res, 201, {
+      html_url: `https://github.com/test/repo/issues/${number}`,
+      number,
+    });
     return;
   }
   if (url.pathname === "/auth/v1/settings" && req.method === "GET") {

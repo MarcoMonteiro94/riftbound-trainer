@@ -90,7 +90,9 @@ jobs:
   online:
     name: online (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Suite em 1 worker + build/install; o timeout de 12 min ficou no limite com
+    # os specs novos (#1210). 15 min dá folga sem mascarar travamento real.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

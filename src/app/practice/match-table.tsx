@@ -9,6 +9,7 @@
  */
 
 import Link from "next/link";
+import { Bug } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
@@ -46,7 +47,10 @@ import { usePhoneLayout } from "@/components/focus/use-phone-layout";
 import { CueProvider, useFocusCueEngine } from "@/components/audio/CueProvider";
 import { CueSettingsButton } from "@/components/audio/CueSettings";
 import { PickProvider } from "@/components/table/pick-interaction";
-import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
+import { practiceDeck, seatToAct, type PracticeDecks } from "@/lib/sim/client";
+import type { BugReportContext, FeedbackDeckSummary } from "@/lib/feedback";
+import { buildBugReportContext } from "@/lib/sim/client/bug-report";
+import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { useResponseWindow } from "@/components/table/response-window-context";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
@@ -96,6 +100,11 @@ export interface OnlineTableSlots {
 export interface OnlineTableChrome {
   readonly title: string;
   readonly roomCode: string;
+  /** Match metadata for the bug report snapshot (#1210). */
+  readonly seed?: number;
+  readonly matchId?: string | null;
+  readonly mode?: string;
+  readonly decks?: Partial<Record<Seat, FeedbackDeckSummary>>;
   readonly inviteUrl: string;
   readonly spectatorUrl?: string;
   readonly opponentName: string;
@@ -379,6 +388,8 @@ export function MatchTable({
   const setupOpener = useRef<HTMLElement | null>(null);
   const setupWasOpen = useRef(false);
   const [selectedPreview, setSelectedPreview] = useState<PreviewCard | null>(null);
+  const [bugDialogOpen, setBugDialogOpen] = useState(false);
+  const [bugContext, setBugContext] = useState<BugReportContext | null>(null);
   if (finished && menuOpen) setMenuOpen(false);
   // #502: the result opens over the frozen final board and can fold away.
   const [resultMinimized, setResultMinimized] = useState(false);
@@ -667,6 +678,56 @@ export function MatchTable({
         {online.slots?.banners}
       </div>
     );
+  const openBugReport = () => {
+    const deckSummary = (deck: {
+      readonly name: string;
+      readonly list: { readonly legend: string; readonly champion: string };
+    }): FeedbackDeckSummary => ({
+      name: deck.name,
+      legend: deck.list.legend,
+      champion: deck.list.champion,
+    });
+    let decks: { you?: FeedbackDeckSummary; opponent?: FeedbackDeckSummary } | undefined;
+    if (onlineMode) {
+      const you = online.decks?.[seat];
+      const them = online.decks?.[opponent];
+      if (you !== undefined || them !== undefined) {
+        decks = {
+          ...(you === undefined ? {} : { you }),
+          ...(them === undefined ? {} : { opponent: them }),
+        };
+      }
+    } else if (seeded !== undefined) {
+      try {
+        const saved = seeded.savedDecks ?? [];
+        decks = {
+          you: deckSummary(practiceDeck(seeded.decks.p1, saved)),
+          opponent: deckSummary(practiceDeck(seeded.decks.p2, saved)),
+        };
+      } catch {
+        decks = undefined;
+      }
+    }
+    const seed = online?.seed ?? seeded?.seed;
+    const context = buildBugReportContext({
+      screen: onlineMode ? "online" : "practice",
+      view,
+      log,
+      defs,
+      seat,
+      opponentName: bot ? "Bot" : "Opponent",
+      ...(seed === undefined ? {} : { seed }),
+      ...(online?.roomCode === undefined ? {} : { roomCode: online.roomCode }),
+      ...(online?.matchId === undefined || online.matchId === null
+        ? {}
+        : { matchId: online.matchId }),
+      mode: onlineMode ? (online.mode ?? "Online") : bot ? "Practice vs bot" : "Practice hot-seat",
+      ...(decks === undefined ? {} : { decks }),
+    });
+    setMenuOpen(false);
+    setBugContext(context);
+    setBugDialogOpen(true);
+  };
   const toggleSetup = () => {
     setMenuOpen(false);
     setSetupOpen((open) => !open);
@@ -745,6 +806,7 @@ export function MatchTable({
                   onToggleLog={() => setLogOpen((open) => !open)}
                   onPlayLinkClick={protectPlayLink}
                   onOpenHelp={openHelp}
+                  onReportBug={openBugReport}
                   concede={coach === undefined}
                   online={online}
                   notice={noticeSpot === "header" ? onlineNotices : undefined}
@@ -909,6 +971,18 @@ export function MatchTable({
                           onHighlight={setPointed}
                         />
                       </section>
+                      <div className={styles.bugReportBar}>
+                        <button
+                          type="button"
+                          className={styles.bugReportButton}
+                          data-testid="bug-report-panel-button"
+                          aria-haspopup="dialog"
+                          onClick={openBugReport}
+                        >
+                          <Bug aria-hidden="true" size={15} strokeWidth={1.8} />
+                          Report a bug
+                        </button>
+                      </div>
                     </aside>
                     <div className={styles.lifecycleLayer}>
                       <MatchLifecycle
@@ -964,6 +1038,16 @@ export function MatchTable({
                         Leave
                       </Link>
                     )}
+                    <button
+                      type="button"
+                      className={`${styles.boardRailButton} ${styles.bugRailButton}`}
+                      aria-label="Report a bug"
+                      aria-haspopup="dialog"
+                      data-testid="bug-report-rail-button"
+                      onClick={openBugReport}
+                    >
+                      Bug
+                    </button>
                   </div>
                 </nav>
                 <nav className={styles.icons} aria-label="Board tools" data-testid="board-icons">
@@ -1109,6 +1193,14 @@ export function MatchTable({
                     </aside>
                   </div>
                 ) : null}
+                <FeedbackDialog
+                  open={bugDialogOpen}
+                  onClose={() => setBugDialogOpen(false)}
+                  heading="Report a bug"
+                  intro="Describe what went wrong. The match snapshot and log are attached automatically."
+                  defaultType="bug"
+                  context={bugContext}
+                />
               </main>
             </HighlightContext.Provider>
           </FeedbackContext.Provider>
@@ -1238,6 +1330,7 @@ function MatchHeader({
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
+  onReportBug,
   concede,
   online,
   spotlight,
@@ -1269,6 +1362,7 @@ function MatchHeader({
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
+  onReportBug?: () => void;
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
   online?: OnlineTableChrome;
@@ -1418,6 +1512,19 @@ function MatchHeader({
         <div className={styles.headerActions}>
           {soundMenu}
           <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
+          {onReportBug !== undefined ? (
+            <button
+              type="button"
+              className={styles.bugToggle}
+              aria-label="Report a bug"
+              aria-haspopup="dialog"
+              data-testid="bug-report-button"
+              onClick={onReportBug}
+            >
+              <Bug aria-hidden="true" size={15} strokeWidth={1.8} />
+              <span data-label>Report a bug</span>
+            </button>
+          ) : null}
           <button
             type="button"
             className={styles.helpToggle}

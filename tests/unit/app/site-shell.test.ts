@@ -11,7 +11,7 @@ import {
 import { normalizeTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/components/shell/theme";
 
 describe("shell navigation", () => {
-  it("offers Home, Play, Cards, Decks, You, Stats and Leaderboard in the sidebar", () => {
+  it("offers Home, Play, Cards, Decks, You, Stats, Leaderboard and Feedback in the sidebar", () => {
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
       "Home",
       "Play",
@@ -20,6 +20,7 @@ describe("shell navigation", () => {
       "You",
       "Stats",
       "Leaderboard",
+      "Feedback",
     ]);
     expect(NAV_ITEMS.map((item) => item.href)).toEqual([
       "/",
@@ -29,6 +30,7 @@ describe("shell navigation", () => {
       "/you",
       "/stats",
       "/leaderboard",
+      "/feedback",
     ]);
   });
 
@@ -59,12 +61,14 @@ describe("shell navigation", () => {
       "You",
       "Stats",
       "Leaderboard",
+      "Feedback",
     ]);
     expect(visibleNavItems(NAV_ITEMS, false).map((item) => item.label)).toEqual([
       "Home",
       "Play",
       "Cards",
       "Decks",
+      "Feedback",
     ]);
     expect(visibleNavItems(MOBILE_TAB_ITEMS, false).map((item) => item.label)).toEqual([
       "Home",
@@ -121,6 +125,7 @@ describe("shell navigation", () => {
     expect(hidesSiteShell("/you/matches/abc")).toBe(false);
     expect(hidesSiteShell("/stats")).toBe(false);
     expect(hidesSiteShell("/leaderboard")).toBe(false);
+    expect(hidesSiteShell("/feedback")).toBe(false);
   });
 
   it("leaves guests on the public landing without the workspace shell (#1043)", () => {
@@ -145,6 +150,8 @@ describe("shell navigation", () => {
     expect(sectionLabel("/you/matches/abc")).toBe("You");
     expect(sectionLabel("/stats")).toBe("Stats");
     expect(sectionLabel("/leaderboard")).toBe("Leaderboard");
+    expect(sectionLabel("/feedback")).toBe("Feedback");
+    expect(sectionLabel("/feedback/123")).toBe("Feedback");
     expect(sectionLabel("/online")).toBe("Online");
     expect(sectionLabel("/unknown")).toBe("Workspace");
   });

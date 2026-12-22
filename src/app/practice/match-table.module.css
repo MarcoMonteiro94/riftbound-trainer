@@ -218,6 +218,34 @@
   color: var(--color-primary);
 }
 
+/* Bug report (#1210): in the phone menu (portrait) and in the landscape rail;
+   the desktop uses the panel footer. Hidden by default so desktop/landscape
+   fit and the phone overlays keep their measured heights. */
+.bugToggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .bugToggle {
+    display: inline-flex;
+  }
+}
+
 .helpToggle[aria-expanded="true"],
 .logToggle[aria-expanded="true"],
 .setupToggle[aria-expanded="true"] {
@@ -226,16 +254,24 @@
 
 .helpToggle:active,
 .logToggle:active,
-.setupToggle:active {
+.setupToggle:active,
+.bugToggle:active {
   background-color: var(--color-tint-pressed);
 }
 
 @media (hover: hover) {
   .helpToggle:hover,
   .logToggle:hover,
-  .setupToggle:hover {
+  .setupToggle:hover,
+  .bugToggle:hover {
     border-color: var(--color-border-hover);
   }
+}
+
+/* Bug report (#1210): discreet icon in the phone menu; on desktop it lives
+   at the foot of the side panel, so the header action row keeps its fit. */
+.bugReportBar {
+  display: none;
 }
 
 .concedeArea {
@@ -315,7 +351,8 @@
   }
   .helpToggle,
   .logToggle,
-  .setupToggle {
+  .setupToggle,
+  .bugToggle {
     padding: 0 2px;
     font-size: 10px;
   }
@@ -1234,6 +1271,10 @@
   border-color: var(--color-primary);
 }
 
+.rail .railGroup .bugRailButton {
+  display: none;
+}
+
 .boardRailButton:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -1995,7 +2036,7 @@
 .table[data-status="finished"] .panel {
   display: block;
 }
-.table[data-status="finished"] .panel > :not(.logDrawer) {
+.table[data-status="finished"] .panel > :not(.logDrawer):not(.bugReportBar) {
   display: none;
 }
 
@@ -2206,6 +2247,39 @@
     --log-max: none;
     flex: 1 1 0;
     min-height: 0;
+  }
+  .bugReportBar {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    padding: 0 var(--space-2) var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-divider);
+  }
+  .bugReportButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--touch-min);
+    padding: 0 var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      border-color var(--dur-quick) var(--ease),
+      color var(--dur-quick) var(--ease),
+      background-color var(--dur-quick) var(--ease);
+  }
+  .bugReportButton:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .bugReportButton:active {
+    background-color: var(--color-tint-pressed);
   }
   .table[data-decision="pending"] .panel > .logDrawer {
     flex: 1 1000 0;
@@ -2718,6 +2792,12 @@ a.boardRailButton {
   }
   .rail .railGroup[aria-label="Turn actions"] {
     display: none;
+  }
+  .rail .railGroup[aria-label="Tools"] {
+    flex-direction: column;
+  }
+  .rail .railGroup .bugRailButton {
+    display: inline-flex;
   }
   .rail .boardRailButton {
     box-sizing: border-box;

@@ -8,6 +8,7 @@
  */
 
 import type { Seat } from "@/lib/sim/engine";
+import type { FeedbackDeckSummary } from "@/lib/feedback";
 import type { RoomView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import type { RemoteMatchController } from "@/lib/sim/client";
@@ -90,6 +91,18 @@ function OnlineMatch({
       : `${window.location.origin}/online/room/${room.code}`;
   const sourceLabel = `Room ${room.code}${room.seed !== undefined ? ` · Seed ${room.seed}` : ""}`;
   const slotContext = { room, seat, connection, showRankedResult: betaAccess };
+  const deckFor = (side: Seat): FeedbackDeckSummary | undefined => {
+    const deck = room.seats[side]?.deck;
+    return deck === undefined
+      ? undefined
+      : { name: deck.name, legend: deck.legend, champion: deck.champion };
+  };
+  const youDeck = deckFor(seat);
+  const theirDeck = deckFor(opponentSeat);
+  const decks: Partial<Record<Seat, FeedbackDeckSummary>> = {
+    ...(youDeck === undefined ? {} : { [seat]: youDeck }),
+    ...(theirDeck === undefined ? {} : { [opponentSeat]: theirDeck }),
+  };
   const pendingIntent = onlineConnection.pendingIntentId !== null;
   const historyHref =
     !betaAccess || room.practice || room.matchId === null || room.historyAvailable === false
@@ -113,6 +126,14 @@ function OnlineMatch({
           online={{
             title: "Online",
             roomCode: room.code,
+            ...(room.seed === undefined ? {} : { seed: room.seed }),
+            matchId: room.matchId,
+            mode: room.practice
+              ? "Online practice room"
+              : room.mode === "ranked"
+                ? "Online Ranked"
+                : "Online Casual",
+            decks,
             inviteUrl,
             opponentName,
             opponentSeat,

@@ -9,6 +9,7 @@ import {
   Layers,
   LibraryBig,
   LogIn,
+  MessageSquare,
   Palette,
   Play,
   Plus,
@@ -57,6 +58,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   you: User,
   stats: ChartColumn,
   leaderboard: Trophy,
+  feedback: MessageSquare,
 };
 
 const FOOTER_COLUMNS = [
@@ -71,7 +73,10 @@ const FOOTER_COLUMNS = [
   },
   {
     title: "Library",
-    links: [{ href: "/cards", label: "Card library" }],
+    links: [
+      { href: "/cards", label: "Card library" },
+      { href: "/feedback", label: "Feedback" },
+    ],
   },
   {
     title: "Decks",
@@ -242,6 +247,14 @@ function TopBar({ pathname, signedIn }: { readonly pathname: string; readonly si
           </>
         )}
       </div>
+      <Link
+        href={protectedHref("/feedback", signedIn)}
+        className={styles.topFeedback}
+        aria-label="Feedback"
+        data-testid="shell-feedback-mobile"
+      >
+        <MessageSquare aria-hidden="true" size={17} strokeWidth={1.8} />
+      </Link>
       <Link
         href={protectedHref("/cards", signedIn)}
         className={styles.topSearch}

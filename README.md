@@ -35,6 +35,19 @@ Cards e Decks. O gate é decidido no servidor por `BETA_ALLOWLIST_EMAILS` (lista
 separada por vírgula) e/ou `BETA_ACCESS_CUTOFF` (ISO-8601; contas com `created_at` anterior
 ao corte ficam beta). Veja `.env.example` e `src/lib/beta-access.ts`.
 
+## Feedback e bug reports
+
+`/feedback` lista os feedbacks do usuário (ou todos, para contas em `ADMIN_EMAILS`) e o
+`/feedback/[id]` mostra descrição, screenshot, snapshot do bug report (turno/fase/placar/log) e a
+resposta do admin. O botão **Report a bug** fica no painel lateral (desktop) e no menu (celular) do
+board Practice e Online; o snapshot online usa só a view redigida do assento.
+
+- `ADMIN_EMAILS`: e-mails separados por vírgula com acesso admin (resposta, status e GitHub issue).
+- `GITHUB_TOKEN` + `GITHUB_REPO`: criam a issue pela API do GitHub a partir do detalhe admin; sem eles
+  o diálogo mostra o erro sem quebrar a página. `GITHUB_API_URL` é opcional (testes/locais).
+- O screenshot opcional sobe para o bucket público `feedback-screenshots` do Supabase (migration
+  `0013_feedback.sql`); sem Supabase o formulário continua funcionando sem anexo.
+
 ## Scripts
 
 | Script             | O que faz                                                       |
