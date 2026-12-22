@@ -470,10 +470,14 @@
 .page .br {
   width: 100%;
   min-height: 54px;
-  border: 0;
   background: none;
   font-size: 14px;
   text-align: left;
+}
+
+/* Só o botão real zera a borda; as fileiras do esqueleto mantêm a linha de `.bl li + li`. */
+.page button.br {
+  border: 0;
 }
 
 .br > svg {
