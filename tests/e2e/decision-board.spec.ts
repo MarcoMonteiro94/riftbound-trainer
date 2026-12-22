@@ -146,7 +146,7 @@ test("phone: the decision is a centred modal with Confirm inside it", async ({
   const sheet = decision(page);
   await expect(sheet).toBeInViewport();
   await expect(sheet).toHaveAttribute("role", "dialog");
-  await expect(sheet).toHaveAttribute("aria-modal", "true");
+  await expect(sheet).not.toHaveAttribute("aria-modal", "true");
   const viewport = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
   expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);

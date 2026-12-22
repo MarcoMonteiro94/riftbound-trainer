@@ -14,6 +14,11 @@ import {
   resizeAndTheme,
 } from "./support/overlay-matrix";
 import { reachGarenTargetToast, reachPredictChooseObjects } from "./support/overlay-fixtures";
+import {
+  LIVE_DECISION_BACKGROUND,
+  expectDecisionChromeLive,
+  expectDecisionFieldState,
+} from "./support/decision-center";
 
 const decision = (page: Page) => page.getByTestId("decision");
 const chainAction = (page: Page) => page.getByTestId("chain-action");
@@ -478,16 +483,19 @@ test("board: Predict 2 real (Scryer's Bloom, Irelia seed 4) abre chooseObjects o
       const at = `${viewport.name} ${theme}`;
       await resizeAndTheme(page, viewport, theme);
       await expect(decision(page), `${at}: chooseObjects`).toBeVisible();
+      await expect(decision(page)).not.toHaveAttribute("aria-modal", "true");
       const audit = await assertOverlay(page, {
         name: `Predict chooseObjects ${at}`,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Confirm"],
-        modal: true,
-        requireDialogRole: true,
-        requireInert: true,
+        modal: false,
+        requireDialogRole: false,
+        allowBackground: [...LIVE_DECISION_BACKGROUND],
       });
+      await expectDecisionFieldState(page, { live: false, label: `Predict chooseObjects ${at}` });
+      await expectDecisionChromeLive(page, `Predict chooseObjects ${at}`);
       await testInfo.attach(`predict-choose-${viewport.name}-${theme}.json`, {
         body: JSON.stringify(audit, null, 2),
         contentType: "application/json",
@@ -511,16 +519,19 @@ test("board: Predict 2 real (Scryer's Bloom, Irelia seed 4) abre chooseObjects o
       const at = `${viewport.name} ${theme}`;
       await resizeAndTheme(page, viewport, theme);
       await expect(decision(page), `${at}: orderItems`).toBeVisible();
+      await expect(decision(page)).not.toHaveAttribute("aria-modal", "true");
       const audit = await assertOverlay(page, {
         name: `Predict orderItems ${at}`,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Confirm order"],
-        modal: true,
-        requireDialogRole: true,
-        requireInert: true,
+        modal: false,
+        requireDialogRole: false,
+        allowBackground: [...LIVE_DECISION_BACKGROUND],
       });
+      await expectDecisionFieldState(page, { live: false, label: `Predict orderItems ${at}` });
+      await expectDecisionChromeLive(page, `Predict orderItems ${at}`);
       await testInfo.attach(`predict-order-${viewport.name}-${theme}.json`, {
         body: JSON.stringify(audit, null, 2),
         contentType: "application/json",
@@ -565,15 +576,18 @@ test("board: distribute segue limitado ao cenário de layout (2 alvos, total 3)"
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("Split 3 among the targets.");
   await expect(sheet.locator('input[type="number"]')).toHaveCount(2);
+  await expect(sheet).not.toHaveAttribute("aria-modal", "true");
   const audit = await assertOverlay(page, {
     name: "Distribute layout (scenario, limitation)",
     root: '[data-testid="decision"]',
     panel: '[data-testid="decision"]',
     dialog: '[data-testid="decision"]',
     actions: ["Confirm"],
-    modal: true,
-    requireDialogRole: true,
-    requireInert: true,
+    modal: false,
+    requireDialogRole: false,
+    allowBackground: [...LIVE_DECISION_BACKGROUND],
   });
+  await expectDecisionFieldState(page, { live: false, label: "Distribute layout" });
+  await expectDecisionChromeLive(page, "Distribute layout");
   expect(audit.box).not.toBeNull();
 });

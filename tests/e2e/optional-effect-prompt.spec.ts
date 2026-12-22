@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
 
 // #578 (spec §7, §9): the optional effect of a resolving chain item is asked
 // by the chain, names the card that asks, dims the table and replaces the
@@ -34,8 +35,7 @@ test.describe("optional effect prompt by the chain (#578)", () => {
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=decision-yes-no");
       const sheet = page.getByTestId("decision");
-      await expect(sheet).toHaveAttribute("role", "dialog");
-      await expect(sheet).toHaveAttribute("aria-modal", "true");
+      await expectDecisionNotModal(page, label);
       await expect(sheet).toHaveAttribute("data-layout", "prompt");
       await expect(sheet.getByTestId("decision-source")).toContainText("a-may-draw");
       await expect(chain(page).getByTestId("chain-action")).toHaveCount(0);
@@ -46,14 +46,7 @@ test.describe("optional effect prompt by the chain (#578)", () => {
       expect(box.y, `${label}: on screen`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${label}: on screen`).toBeLessThanOrEqual(viewport.width + 1);
       expect(box.y + box.height, `${label}: on screen`).toBeLessThanOrEqual(viewport.height + 1);
-      expect(
-        Math.abs(box.x + box.width / 2 - viewport.width / 2),
-        `${label}: centred x`,
-      ).toBeLessThanOrEqual(1.5);
-      expect(
-        Math.abs(box.y + box.height / 2 - viewport.height / 2),
-        `${label}: centred y`,
-      ).toBeLessThanOrEqual(1.5);
+      await expectDecisionCentred(page, label);
       // The table behind is dimmed by the modal layer.
       const scrim = await page
         .getByTestId("decision-layer")

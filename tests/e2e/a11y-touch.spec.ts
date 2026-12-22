@@ -108,7 +108,7 @@ test("phone: the decision sheet is a focused modal with an inert background and 
   const sheet = page.getByTestId("decision");
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveAttribute("role", "dialog");
-  await expect(sheet).toHaveAttribute("aria-modal", "true");
+  await expect(sheet).not.toHaveAttribute("aria-modal", "true");
   await expect(sheet).toHaveAttribute("aria-labelledby", /.+/);
   await expect(sheet.locator("h2")).toBeFocused();
   await expect(page.getByTestId("match-header")).toHaveAttribute("inert", "");

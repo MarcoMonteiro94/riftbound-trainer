@@ -6,6 +6,11 @@ import {
   overlayViewportsFor,
   resizeAndTheme,
 } from "./support/overlay-matrix";
+import {
+  LIVE_DECISION_BACKGROUND,
+  expectDecisionChromeLive,
+  expectDecisionFieldState,
+} from "./support/decision-center";
 
 // #684: on a landscape phone (844x390, 780x412, 667x375) a discard from the hand
 // keeps the hand in sight: the decision bar hangs from the top, the cards are
@@ -53,7 +58,7 @@ test("a discard from the hand on a landscape phone: bar on top, tap in the hand,
     const decision = page.locator(DECISION);
     await expect(decision).toHaveAttribute("data-from-hand", "true");
     await expect(decision).toHaveAttribute("role", "dialog");
-    await expect(decision).toHaveAttribute("aria-modal", "true");
+    await expect(decision).not.toHaveAttribute("aria-modal", "true");
 
     // #1163: the decision is centred; the hand below it stays visible and tappable.
     const bar = (await decision.boundingBox())!;
@@ -118,17 +123,19 @@ test("discard da mão (#684) passa pelo helper de overlay em 4 viewports × dark
       const decision = page.locator(DECISION);
       await expect(decision, `${at}: decision`).toBeVisible();
       await expect(decision, `${at}: from hand`).toHaveAttribute("data-from-hand", "true");
+      await expect(decision).not.toHaveAttribute("aria-modal", "true");
       const audit = await assertOverlay(page, {
         name: `Hand discard ${at}`,
         root: '[data-testid="decision"]',
         panel: '[data-testid="decision"]',
         dialog: '[data-testid="decision"]',
         actions: ["Confirm"],
-        modal: true,
-        requireDialogRole: true,
-        requireInert: true,
-        allowBackground: ['[data-area="field"]'],
+        modal: false,
+        requireDialogRole: false,
+        allowBackground: [...LIVE_DECISION_BACKGROUND, '[data-area="field"]'],
       });
+      await expectDecisionFieldState(page, { live: true, label: `Hand discard ${at}` });
+      await expectDecisionChromeLive(page, `Hand discard ${at}`);
       await testInfo.attach(`hand-discard-${viewport.name}-${theme}.json`, {
         body: JSON.stringify(audit, null, 2),
         contentType: "application/json",

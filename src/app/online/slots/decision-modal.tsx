@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * #1031: modal/overlay de decisão do online. Qualquer decisão pendente do
- * assento da tela (todos os kinds do `DecisionHost`) abre num diálogo central
- * com scrim, foco preso/inert e o mesmo padrão visual do modal de resposta
- * (#992). O oponente não recebe overlay: continua vendo o estado de espera no
- * PriorityNotice/placa. Em `chooseObjects` no board o fundo fica translúcido
- * e o campo continua clicável, para os alvos na mesa responderem o pick.
+ * #1031: overlay de decisão do online. Qualquer decisão pendente do assento da
+ * tela (todos os kinds do `DecisionHost`) abre num diálogo central com scrim e
+ * o mesmo padrão visual do modal de resposta (#992). #1284: o painel lateral
+ * (desktop) e o rail (celular) ficam vivos fora do scrim, sem `aria-modal`;
+ * só o field fica inert, exceto `chooseObjects` no board, onde fica clicável
+ * para os alvos na mesa responderem o pick. O oponente não recebe overlay:
+ * continua vendo o estado de espera no PriorityNotice/placa.
  */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -21,6 +22,11 @@ import {
 } from "@/lib/sim/client/react";
 import { askingChainItem, replacementOrderOptions } from "@/lib/sim/client";
 import { DecisionHost } from "@/components/table/DecisionHost";
+import {
+  isolateDecisionBackground,
+  restoreDecisionBackground,
+} from "@/components/table/decision-background";
+import { useDesktopPanel } from "@/components/table/use-desktop-panel";
 import {
   decisionFromChain,
   offBoardOptions,
@@ -61,12 +67,6 @@ function useDecisionClock(seat: Seat, connection: ConnectionStatus): DecisionClo
   }
   const label = formatClock(deadline, now) ?? "0:00";
   return { label, aria: `Time left ${label}`, muted: false };
-}
-
-interface InertChange {
-  readonly element: HTMLElement;
-  readonly hadInert: boolean;
-  readonly previousAriaHidden: string | null;
 }
 
 /** The card asking a decision that has no DecisionSource of its own in the panel. */
@@ -112,6 +112,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const headingRef = useRef<HTMLHeadingElement>(null);
   const reopenRef = useRef<HTMLButtonElement>(null);
   const [minimizedId, setMinimizedId] = useState<string | null>(null);
+  const desktop = useDesktopPanel();
 
   const mine = decision !== null && decision.seat === seat ? decision : null;
   const onTable = mine !== null && mine.kind === "chooseObjects" && !offBoardOptions(view, mine);
@@ -122,9 +123,21 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const minimized = decisionId !== undefined && minimizedId === decisionId;
   const openId = minimized ? undefined : decisionId;
 
-  // Focus starts on the heading, Tab stays inside the dialog, the rest of the
-  // table is inert/aria-hidden (except the field for board targets) and focus
-  // returns where it was when the decision resolves.
+  // #1284: the side panel (desktop) or board rail (phones) stays live while
+  // the decision is open, only the board field is inert unless the choice is
+  // made on it, and Tab reaches both dialog and panel.
+  useEffect(() => {
+    if (openId === undefined) return;
+    const dialog = dialogRef.current;
+    if (dialog === null) return;
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]');
+    if (main === null) return;
+    const changed = isolateDecisionBackground({ dialog, main, desktop, passthrough: onTable });
+    return () => restoreDecisionBackground(changed);
+  }, [openId, onTable, desktop]);
+
+  // Focus starts on the heading and returns where it was when the decision
+  // resolves or folds.
   useEffect(() => {
     if (openId === undefined) return;
     const dialog = dialogRef.current;
@@ -136,112 +149,10 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
       document.activeElement !== document.documentElement
         ? document.activeElement
         : null;
-    const changed: InertChange[] = [];
-    const hide = (element: HTMLElement) => {
-      changed.push({
-        element,
-        hadInert: element.hasAttribute("inert"),
-        previousAriaHidden: element.getAttribute("aria-hidden"),
-      });
-      element.setAttribute("inert", "");
-      element.setAttribute("aria-hidden", "true");
-    };
-    if (main !== null) {
-      if (!onTable) {
-        hide(main);
-      } else {
-        const field = main.querySelector<HTMLElement>('[data-area="field"]');
-        if (field === null) {
-          hide(main);
-        } else {
-          // Keep the field and its ancestors live; hide every sibling on the path.
-          let node: HTMLElement | null = field;
-          while (node !== null && node !== main) {
-            const parent: HTMLElement | null = node.parentElement;
-            if (parent === null) break;
-            for (const child of Array.from(parent.children)) {
-              if (child === node || !(child instanceof HTMLElement)) continue;
-              hide(child);
-            }
-            node = parent;
-          }
-        }
-      }
-    }
-    let lastFocused: HTMLElement | null = null;
-    const remember = (event: FocusEvent) => {
-      if (event.target instanceof HTMLElement) lastFocused = event.target;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      if (document.querySelector('[data-testid="card-preview-backdrop"]') !== null) return;
-      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (element) =>
-          !element.hasAttribute("disabled") &&
-          element.tabIndex !== -1 &&
-          element.getClientRects().length > 0,
-      );
-      if (items.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      const active = document.activeElement;
-      const activeInItems = active instanceof HTMLElement && items.includes(active);
-      if (!activeInItems) {
-        // A focused control can become disabled/unmounted when its selection
-        // changes (e.g. a rune stepper). Continue from the last focused control
-        // inside the dialog instead of jumping back to its first control.
-        const anchor =
-          active instanceof HTMLElement && dialog.contains(active) ? active : lastFocused;
-        const next =
-          anchor !== null && dialog.contains(anchor)
-            ? event.shiftKey
-              ? [...items]
-                  .reverse()
-                  .find(
-                    (item) =>
-                      (item.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING) !==
-                      0,
-                  )
-              : items.find(
-                  (item) =>
-                    (anchor.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-                )
-            : null;
-        if (next !== null && next !== undefined) {
-          event.preventDefault();
-          next.focus({ preventScroll: true });
-          return;
-        }
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus({ preventScroll: true });
-        return;
-      }
-      if (event.shiftKey) {
-        if (active === first) {
-          event.preventDefault();
-          last.focus({ preventScroll: true });
-        }
-      } else if (active === last) {
-        event.preventDefault();
-        first.focus({ preventScroll: true });
-      }
-    };
-    dialog.addEventListener("focusin", remember);
-    document.addEventListener("keydown", onKeyDown);
     const heading =
       headingRef.current ?? dialog.querySelector<HTMLElement>("[data-decision-heading]");
     (heading ?? dialog.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
     return () => {
-      dialog.removeEventListener("focusin", remember);
-      document.removeEventListener("keydown", onKeyDown);
-      for (const change of changed) {
-        if (!change.hadInert) change.element.removeAttribute("inert");
-        if (change.previousAriaHidden === null) change.element.removeAttribute("aria-hidden");
-        else change.element.setAttribute("aria-hidden", change.previousAriaHidden);
-      }
       if (
         activeBefore !== null &&
         activeBefore.isConnected &&
@@ -261,7 +172,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         }
       }
     };
-  }, [openId, onTable]);
+  }, [openId]);
 
   useEffect(() => {
     if (minimized) reopenRef.current?.focus({ preventScroll: true });
@@ -310,6 +221,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
       className={styles.layer}
       data-testid="decision-layer"
       data-online-decision="true"
+      data-panel-live="true"
       data-passthrough={onTable ? "true" : undefined}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !onTable) event.preventDefault();
@@ -320,10 +232,10 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         id={dialogId}
         className={styles.dialog}
         role="dialog"
-        aria-modal="true"
         aria-labelledby={titleId}
         data-testid="decision"
         data-modal="true"
+        data-panel-live="true"
         data-online-decision="true"
         data-decision-kind={mine.kind}
         data-placement="center"
@@ -380,5 +292,8 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
       </section>
     </div>
   );
-  return createPortal(layer, document.body);
+  return createPortal(
+    layer,
+    document.querySelector('[data-testid="match-table"]') ?? document.body,
+  );
 }

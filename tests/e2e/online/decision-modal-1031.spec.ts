@@ -255,6 +255,7 @@ interface ModalMetrics {
     readonly bottom: number;
   };
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly fieldCenter: { readonly x: number; readonly y: number };
   readonly mainInert: boolean;
   readonly mainAriaHidden: string | null;
   readonly fieldInert: boolean;
@@ -277,6 +278,7 @@ async function readModal(page: Page): Promise<ModalMetrics> {
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
     const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
     const rect = dialog.getBoundingClientRect();
+    const fieldRect = field.getBoundingClientRect();
     const style = getComputedStyle(dialog);
     const layerStyle = getComputedStyle(layer);
     const active = document.activeElement;
@@ -304,6 +306,10 @@ async function readModal(page: Page): Promise<ModalMetrics> {
         bottom: rect.bottom,
       },
       viewport: { width: window.innerWidth, height: window.innerHeight },
+      fieldCenter: {
+        x: fieldRect.x + fieldRect.width / 2,
+        y: fieldRect.y + fieldRect.height / 2,
+      },
       mainInert: main.hasAttribute("inert"),
       mainAriaHidden: main.getAttribute("aria-hidden"),
       fieldInert: field.closest("[inert]") !== null,
@@ -336,7 +342,7 @@ async function expectDialogModal(
   const dialog = page.getByTestId("decision");
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("role", "dialog");
-  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(dialog).not.toHaveAttribute("aria-modal", "true");
   await expect(dialog).toHaveAttribute("data-modal", "true");
   await expect(dialog).toHaveAttribute("data-online-decision", "true");
   await expect(dialog).toHaveAttribute("data-decision-kind", options.kind);
@@ -348,7 +354,7 @@ async function expectDialogModal(
   const metrics = await readModal(page);
   expect(metrics.visible, `${options.label}: dialog visible`).toBe(true);
   expect(metrics.headingFocused, `${options.label}: heading focused`).toBe(true);
-  expect(metrics.dialogZ, `${options.label}: modal above table`).toBeGreaterThanOrEqual(80);
+  expect(metrics.dialogZ, `${options.label}: dialog above table`).toBeGreaterThanOrEqual(62);
   expect(metrics.rect.left, `${options.label}: left inside viewport`).toBeGreaterThanOrEqual(-1);
   expect(metrics.rect.top, `${options.label}: top inside viewport`).toBeGreaterThanOrEqual(-1);
   expect(metrics.rect.right, `${options.label}: right inside viewport`).toBeLessThanOrEqual(
@@ -358,10 +364,8 @@ async function expectDialogModal(
     metrics.viewport.height + 1,
   );
   expect(metrics.passthrough, `${options.label}: passthrough`).toBe(options.passthrough);
-  expect(metrics.mainInert, `${options.label}: main inert`).toBe(!options.passthrough);
-  expect(metrics.mainAriaHidden === "true", `${options.label}: main aria-hidden`).toBe(
-    !options.passthrough,
-  );
+  expect(metrics.mainInert, `${options.label}: main not inert`).toBe(false);
+  expect(metrics.mainAriaHidden === "true", `${options.label}: main not aria-hidden`).toBe(false);
   expect(metrics.timer, `${options.label}: timer text`).toMatch(/^\d+:\d+$/);
   expect(metrics.timerAria, `${options.label}: timer aria`).toContain("Time left");
   for (const control of metrics.controls) {
@@ -477,6 +481,53 @@ test("desktop: a board-target decision is an in-screen modal, unlocks on the boa
         contentType: "image/png",
       });
     }
+    // #1284: the online side panel (log, Help, Setup, Leave) stays clickable
+    // with the decision open, outside the scrim.
+    const desktopPanel = pageA.locator('[data-area="panel"]');
+    const panelControls = [
+      [
+        "Help",
+        pageA.getByTestId("match-header").getByRole("button", { name: "Help", exact: true }),
+      ],
+      [
+        "Setup",
+        pageA.getByTestId("match-header").getByRole("button", { name: "Setup", exact: true }),
+      ],
+      [
+        "Leave",
+        pageA.getByTestId("match-header").getByRole("button", { name: "Leave", exact: true }),
+      ],
+      ["Key events", desktopPanel.getByRole("button", { name: "Key events" })],
+    ] as const;
+    const missedControls: string[] = [];
+    for (const [name, control] of panelControls) {
+      await expect(control).toBeVisible();
+      const hit = await control.evaluate((element) => {
+        const r = element.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return top !== null && (top === element || element.contains(top));
+      });
+      if (!hit) missedControls.push(name);
+    }
+    expect(missedControls, "online panel controls hit by elementFromPoint").toEqual([]);
+    const onlineGeometry = await pageA.evaluate(() => {
+      const layer = document.querySelector<HTMLElement>('[data-testid="decision-layer"]')!;
+      const panel = document.querySelector<HTMLElement>('[data-area="panel"]')!;
+      const layerBox = layer.getBoundingClientRect();
+      const panelBox = panel.getBoundingClientRect();
+      const overlap =
+        Math.max(
+          0,
+          Math.min(layerBox.right, panelBox.right) - Math.max(layerBox.left, panelBox.left),
+        ) *
+        Math.max(
+          0,
+          Math.min(layerBox.bottom, panelBox.bottom) - Math.max(layerBox.top, panelBox.top),
+        );
+      return { overlap };
+    });
+    expect(onlineGeometry.overlap, "online scrim does not cover the side panel").toBe(0);
+
     await setOverlayTheme(pageA, "dark");
     await expectOpponentWaiting(pageB);
     await expect(pageB.getByTestId("online-priority-notice")).toContainText(
@@ -634,7 +685,7 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
         passthrough: false,
         label: `Clockwork Keeper yesNo ${theme}`,
       });
-      expect(yesNo.rect.left + yesNo.rect.width / 2).toBeCloseTo(yesNo.viewport.width / 2, 0);
+      expect(yesNo.rect.left + yesNo.rect.width / 2).toBeCloseTo(yesNo.fieldCenter.x, 0);
       await expect(pageA.getByTestId("decision")).toContainText(
         "Pay 2 Energy and 1 Calm Power to use this optional effect?",
       );
@@ -717,7 +768,7 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
         passthrough: false,
         label: `Predict orderItems ${theme}`,
       });
-      expect(order.mainInert).toBe(true);
+      expect(order.mainInert).toBe(false);
       await expect(pageA.getByTestId("decision")).toContainText("Put the items in order.");
       await testInfo.attach(`saved-desktop-orderItems-${theme}`, {
         body: await pageA.screenshot(),

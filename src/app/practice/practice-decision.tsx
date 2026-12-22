@@ -2,9 +2,9 @@
 
 /**
  * #1163: a decisão pendente da prática virou o mesmo diálogo central do online
- * (centro do viewport, Minimize no header, barra minimizada compacta). Kinds
- * que escolhem alvos no board mantêm o campo clicável; os demais prendem
- * foco/inert na mesa e Minimize é o caminho para ver o board.
+ * (centro da área do board no desktop, Minimize no header, barra minimizada
+ * compacta). #1284: o painel lateral (desktop) e o rail (celular) ficam vivos
+ * fora do scrim; só o field fica inert, exceto chooseObjects no board.
  */
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -13,6 +13,11 @@ import type { Seat } from "@/lib/sim/engine";
 import { objectBounds, targetSides } from "@/lib/sim/client";
 import { useMatchController, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
+import {
+  isolateDecisionBackground,
+  restoreDecisionBackground,
+} from "@/components/table/decision-background";
+import { useDesktopPanel } from "@/components/table/use-desktop-panel";
 import {
   decisionLayout,
   pickFromHand,
@@ -30,12 +35,6 @@ export interface PracticeDecisionSectionProps {
   readonly seat: Seat;
   readonly setupOpen: boolean;
   readonly setupButton?: ReactNode;
-}
-
-interface InertChange {
-  readonly element: HTMLElement;
-  readonly hadInert: boolean;
-  readonly previousAriaHidden: string | null;
 }
 
 /**
@@ -68,6 +67,7 @@ export function PracticeDecisionSection({
   const visibleSheet = mine !== null && targetSheet !== "hidden";
   const [toggledId, setToggledId] = useState<string | null>(null);
   const [mobile, setMobile] = useState(false);
+  const desktop = useDesktopPanel();
   const decisionId = decision?.id;
   const toggled = decisionId !== undefined && toggledId === decisionId;
   const defaultCollapsed = mobile && targetSheet === "collapsed";
@@ -105,9 +105,22 @@ export function PracticeDecisionSection({
     return () => query.removeListener(update);
   }, []);
 
-  // Focus starts on the heading, Tab stays inside the dialog, the rest of the
-  // table is inert/aria-hidden (except the field for board targets) and focus
-  // returns where it was when the decision resolves or folds.
+  // #1284: while the decision is open the side panel (desktop) or board rail
+  // (phones) stays live, only the board field is inert unless the choice is
+  // made on it, and Tab reaches both the dialog and the panel (no aria-modal
+  // or focus trap while the panel is alive).
+  useEffect(() => {
+    if (!modal || setupOpen) return;
+    const dialog = sectionRef.current;
+    if (dialog === null) return;
+    const main = document.querySelector<HTMLElement>('[data-testid="match-table"]');
+    if (main === null) return;
+    const changed = isolateDecisionBackground({ dialog, main, desktop, passthrough });
+    return () => restoreDecisionBackground(changed);
+  }, [modal, passthrough, setupOpen, mounted, desktop]);
+
+  // Focus starts on the heading and returns where it was when the decision
+  // resolves or folds.
   useEffect(() => {
     if (!modal || setupOpen) return;
     const dialog = sectionRef.current;
@@ -119,113 +132,10 @@ export function PracticeDecisionSection({
       document.activeElement !== document.documentElement
         ? document.activeElement
         : null;
-    const changed: InertChange[] = [];
-    const hide = (element: HTMLElement) => {
-      changed.push({
-        element,
-        hadInert: element.hasAttribute("inert"),
-        previousAriaHidden: element.getAttribute("aria-hidden"),
-      });
-      element.setAttribute("inert", "");
-      element.setAttribute("aria-hidden", "true");
-    };
-    if (main !== null) {
-      const field = main.querySelector<HTMLElement>('[data-area="field"]');
-      const panel = main.querySelector<HTMLElement>('[data-area="panel"]');
-      const body = field?.parentElement ?? null;
-      // Practice keeps its region-level inert markers: header, rail, icons and
-      // toasts inert directly, the panel children inert (Chain, prompts, log)
-      // and the field live only for choices made on the board.
-      for (const child of Array.from(main.children)) {
-        if (!(child instanceof HTMLElement)) continue;
-        if (child === dialog || child.contains(dialog)) continue;
-        if (child === body || (field !== null && child.contains(field))) continue;
-        if (panel !== null && child.contains(panel)) continue;
-        hide(child);
-      }
-      for (const child of Array.from(panel?.children ?? [])) {
-        if (child instanceof HTMLElement) hide(child);
-      }
-      for (const child of Array.from(body?.children ?? [])) {
-        if (!(child instanceof HTMLElement)) continue;
-        if (child === field) continue;
-        if (child === panel || (panel !== null && child.contains(panel))) continue;
-        hide(child);
-      }
-      if (field !== null && !passthrough) hide(field);
-      if (field === null && body !== null) hide(body);
-    }
-    let lastFocused: HTMLElement | null = null;
-    const remember = (event: FocusEvent) => {
-      if (event.target instanceof HTMLElement) lastFocused = event.target;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      if (document.querySelector('[data-testid="card-preview-backdrop"]') !== null) return;
-      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (element) =>
-          !element.hasAttribute("disabled") &&
-          element.tabIndex !== -1 &&
-          element.getClientRects().length > 0,
-      );
-      if (items.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      const active = document.activeElement;
-      const activeInItems = active instanceof HTMLElement && items.includes(active);
-      if (!activeInItems) {
-        const anchor =
-          active instanceof HTMLElement && dialog.contains(active) ? active : lastFocused;
-        const next =
-          anchor !== null && dialog.contains(anchor)
-            ? event.shiftKey
-              ? [...items]
-                  .reverse()
-                  .find(
-                    (item) =>
-                      (item.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING) !==
-                      0,
-                  )
-              : items.find(
-                  (item) =>
-                    (anchor.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-                )
-            : null;
-        if (next !== null && next !== undefined) {
-          event.preventDefault();
-          next.focus({ preventScroll: true });
-          return;
-        }
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus({ preventScroll: true });
-        return;
-      }
-      if (event.shiftKey) {
-        if (active === first) {
-          event.preventDefault();
-          last.focus({ preventScroll: true });
-        }
-      } else if (active === last) {
-        event.preventDefault();
-        first.focus({ preventScroll: true });
-      }
-    };
-    dialog.addEventListener("focusin", remember);
-    document.addEventListener("keydown", onKeyDown);
     const heading =
       headingRef.current ?? dialog.querySelector<HTMLElement>("[data-decision-heading]");
     (heading ?? dialog.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
     return () => {
-      dialog.removeEventListener("focusin", remember);
-      document.removeEventListener("keydown", onKeyDown);
-      for (const change of changed) {
-        if (!change.hadInert) change.element.removeAttribute("inert");
-        if (change.previousAriaHidden === null) change.element.removeAttribute("aria-hidden");
-        else change.element.setAttribute("aria-hidden", change.previousAriaHidden);
-      }
       if (setupOpenRef.current) return;
       if (
         activeBefore !== null &&
@@ -239,7 +149,7 @@ export function PracticeDecisionSection({
         main?.focus({ preventScroll: true });
       }
     };
-  }, [modal, passthrough, setupOpen, mounted]);
+  }, [modal, setupOpen, mounted]);
 
   useEffect(() => {
     if (!modal) return;
@@ -314,6 +224,7 @@ export function PracticeDecisionSection({
       className={modalStyles.layer}
       data-testid="decision-layer"
       data-surface="practice"
+      data-panel-live="true"
       data-passthrough={passthrough ? "true" : undefined}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !passthrough) event.preventDefault();
@@ -325,10 +236,10 @@ export function PracticeDecisionSection({
         className={modalStyles.dialog}
         data-surface="practice"
         role="dialog"
-        aria-modal="true"
         aria-labelledby={headingId}
         data-testid="decision"
         data-modal="true"
+        data-panel-live="true"
         data-preview-avoid={pending ? true : undefined}
         data-decision-kind={mine.kind}
         data-layout={layout ?? undefined}

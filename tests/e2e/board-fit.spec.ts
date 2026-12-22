@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickHeaderButton, waitForBoard } from "./helpers";
+import { expectDecisionCentred } from "./support/decision-center";
 
 // #386: the match board never scrolls, adapts to every viewport and keeps
 // runes, battlefields and the hand readable. Desktop and mobile projects.
@@ -107,6 +108,29 @@ async function boardMetrics(page: Page) {
         node = node.parentElement;
       }
       if (hidden) continue;
+      // A descendant clipped by an internal scroll box (e.g. the visible log) is
+      // not painted outside that box; only unclipped elements count as out of bounds.
+      const clipped = (() => {
+        const rect = el.getBoundingClientRect();
+        let parent = el.parentElement;
+        while (parent !== null && parent !== root.parentElement) {
+          const style = getComputedStyle(parent);
+          if (/(auto|scroll|hidden|clip)/.test(`${style.overflowX} ${style.overflowY}`)) {
+            const box = parent.getBoundingClientRect();
+            if (
+              rect.left < box.left - 1 ||
+              rect.top < box.top - 1 ||
+              rect.right > box.right + 1 ||
+              rect.bottom > box.bottom + 1
+            ) {
+              return true;
+            }
+          }
+          parent = parent.parentElement;
+        }
+        return false;
+      })();
+      if (clipped) continue;
       // #473/#699: the desktop hand fan used to bleed past the bottom edge; it is
       // now whole on screen, except with a "Playable from" strip in your band.
       if (
@@ -266,14 +290,7 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
         const sheet = page.getByTestId("decision");
         await expect(sheet).toBeVisible();
         const sheetBox = (await sheet.boundingBox())!;
-        expect(
-          Math.abs(sheetBox.x + sheetBox.width / 2 - viewport.width / 2),
-          `${label}: centred x`,
-        ).toBeLessThanOrEqual(1.5);
-        expect(
-          Math.abs(sheetBox.y + sheetBox.height / 2 - viewport.height / 2),
-          `${label}: centred y`,
-        ).toBeLessThanOrEqual(1.5);
+        await expectDecisionCentred(page, label);
         expect(sheetBox.height, `${label}: fits the viewport`).toBeLessThanOrEqual(
           viewport.height - 8,
         );

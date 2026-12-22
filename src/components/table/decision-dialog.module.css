@@ -562,3 +562,50 @@
     transition: none !important;
   }
 }
+
+/* #1284: the side panel is live on desktop, so the decision layer covers only
+   the board area and the dialog centres there without dimming or covering the
+   panel. On phones the bottom/side rail stays reachable for Undo. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .layer[data-panel-live="true"] {
+    inset: 4px calc(var(--rail, 248px) + 8px) 4px 4px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .dialog[data-panel-live="true"] {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .dialog[data-panel-live="true"] {
+    max-height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+/* Landscape phones keep the right rail clear of the dialog. */
+@media (max-height: 500px) {
+  .dialog[data-panel-live="true"] {
+    width: min(620px, calc(100vw - 88px));
+  }
+
+  .dialog[data-panel-live="true"][data-passthrough="true"] {
+    width: min(760px, calc(100vw - 88px));
+  }
+}
+
+/* #1284: the live-panel decision sits below Help (75), Setup (65) and preview
+   (90) overlays, and above the board field. */
+.layer[data-panel-live="true"] {
+  z-index: 62;
+}
+
+/* Landscape phones narrow the dialog to stay clear of the live rail Undo, so
+   the from-hand list keeps four compact columns without scrolling. */
+@media (max-height: 500px) {
+  .dialog[data-surface="practice"][data-from-hand="true"] .body [data-on-table] > ul {
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 4px;
+  }
+}

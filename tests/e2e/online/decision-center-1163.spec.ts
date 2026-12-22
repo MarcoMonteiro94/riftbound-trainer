@@ -109,6 +109,12 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<voi
 
 interface LayoutMetrics {
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly field: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
   readonly dialog: {
     readonly x: number;
     readonly y: number;
@@ -149,6 +155,7 @@ async function readDecision(page: Page): Promise<LayoutMetrics> {
     const rect = dialog.getBoundingClientRect();
     const main = document.querySelector<HTMLElement>('[data-testid="match-table"]')!;
     const field = main.querySelector<HTMLElement>('[data-area="field"]')!;
+    const fieldRect = field.getBoundingClientRect();
     const controls = [...dialog.querySelectorAll<HTMLElement>("button, input")].filter(
       (element) =>
         element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
@@ -156,6 +163,12 @@ async function readDecision(page: Page): Promise<LayoutMetrics> {
     );
     return {
       viewport: { width: window.innerWidth, height: window.innerHeight },
+      field: {
+        x: round(fieldRect.x),
+        y: round(fieldRect.y),
+        width: round(fieldRect.width),
+        height: round(fieldRect.height),
+      },
       dialog: {
         x: round(rect.x),
         y: round(rect.y),
@@ -382,12 +395,15 @@ test("online decision stays centred, targets stay clickable and the top strip is
         expect(metrics.headingFocused, `${label}: heading focused`).toBe(true);
         const centreX = metrics.dialog.x + metrics.dialog.width / 2;
         const centreY = metrics.dialog.y + metrics.dialog.height / 2;
-        expect(Math.abs(centreX - viewport.width / 2), `${label}: centered x`).toBeLessThanOrEqual(
-          2,
-        );
-        expect(Math.abs(centreY - viewport.height / 2), `${label}: centered y`).toBeLessThanOrEqual(
-          2,
-        );
+        const desktopBoard = viewport.width >= 900 && viewport.height > 500;
+        const expectedX = desktopBoard
+          ? metrics.field.x + metrics.field.width / 2
+          : viewport.width / 2;
+        const expectedY = desktopBoard
+          ? metrics.field.y + metrics.field.height / 2
+          : viewport.height / 2;
+        expect(Math.abs(centreX - expectedX), `${label}: centered x`).toBeLessThanOrEqual(2);
+        expect(Math.abs(centreY - expectedY), `${label}: centered y`).toBeLessThanOrEqual(2);
         expect(metrics.dialog.x, `${label}: left inside viewport`).toBeGreaterThanOrEqual(-1);
         expect(metrics.dialog.y, `${label}: top inside viewport`).toBeGreaterThanOrEqual(-1);
         expect(metrics.dialog.right, `${label}: right inside viewport`).toBeLessThanOrEqual(
@@ -516,12 +532,19 @@ test("online decision stays centred, targets stay clickable and the top strip is
         await Promise.all(element.getAnimations().map((animation) => animation.finished));
       });
       const restored = await readDecision(pageA);
+      const restoredDesktop = viewport.width >= 900 && viewport.height > 500;
+      const restoredX = restoredDesktop
+        ? restored.field.x + restored.field.width / 2
+        : viewport.width / 2;
+      const restoredY = restoredDesktop
+        ? restored.field.y + restored.field.height / 2
+        : viewport.height / 2;
       expect(
-        Math.abs(restored.dialog.x + restored.dialog.width / 2 - viewport.width / 2),
+        Math.abs(restored.dialog.x + restored.dialog.width / 2 - restoredX),
         `${viewport.name} restored: centered x`,
       ).toBeLessThanOrEqual(2);
       expect(
-        Math.abs(restored.dialog.y + restored.dialog.height / 2 - viewport.height / 2),
+        Math.abs(restored.dialog.y + restored.dialog.height / 2 - restoredY),
         `${viewport.name} restored: centered y`,
       ).toBeLessThanOrEqual(2);
     }
@@ -582,11 +605,19 @@ test("online decision stays centred, targets stay clickable and the top strip is
     });
     const reopened = await readDecision(pageA);
     expect(
-      Math.abs(reopened.dialog.x + reopened.dialog.width / 2 - 720),
+      Math.abs(
+        reopened.dialog.x +
+          reopened.dialog.width / 2 -
+          (reopened.field.x + reopened.field.width / 2),
+      ),
       "reopened dialog centered x",
     ).toBeLessThanOrEqual(2);
     expect(
-      Math.abs(reopened.dialog.y + reopened.dialog.height / 2 - 450),
+      Math.abs(
+        reopened.dialog.y +
+          reopened.dialog.height / 2 -
+          (reopened.field.y + reopened.field.height / 2),
+      ),
       "reopened dialog centered y",
     ).toBeLessThanOrEqual(2);
     await dialog.getByRole("button", { name: "Confirm", exact: true }).click();

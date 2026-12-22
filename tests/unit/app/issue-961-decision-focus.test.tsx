@@ -59,9 +59,18 @@ describe("desktop decision focus (#961)", () => {
 
     const sheet = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
     expect(sheet.getAttribute("role")).toBe("dialog");
-    expect(sheet.getAttribute("aria-modal")).toBe("true");
+    expect(sheet.getAttribute("aria-modal")).toBeNull();
     expect(sheet.dataset.modal).toBe("true");
     expect(document.activeElement).toBe(sheet.querySelector("h2"));
+    // #1284: desktop keeps the side panel alive while only the board is inert.
+    const panel = container.querySelector<HTMLElement>('[data-area="panel"]')!;
+    const header = container.querySelector<HTMLElement>('[data-testid="match-header"]')!;
+    const field = container.querySelector<HTMLElement>('[data-area="field"]')!;
+    expect(panel.hasAttribute("inert")).toBe(false);
+    expect(panel.getAttribute("aria-hidden")).toBeNull();
+    expect(header.hasAttribute("inert")).toBe(false);
+    expect(header.getAttribute("aria-hidden")).toBeNull();
+    expect(field.hasAttribute("inert")).toBe(true);
 
     const yes = [...sheet.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent === "Yes",
