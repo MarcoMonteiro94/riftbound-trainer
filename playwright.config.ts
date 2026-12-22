@@ -6,6 +6,7 @@ import {
   MOCK_SUPABASE_ANON_KEY,
   MOCK_SUPABASE_PORT,
   MOCK_SUPABASE_URL,
+  ONLINE_E2E_WORKERS,
 } from "./tests/e2e/support/auth-state";
 
 /**
@@ -33,13 +34,101 @@ const skip = [
   onlineSpec,
   ...(property ? [realPlaySpec] : realPlay ? [propertySpec] : [realPlaySpec, propertySpec]),
 ];
+// Provas de jogo real de carta, regra e bot são viewport-neutras: rodam no desktop
+// uma vez e não se repetem no celular (#1226). No celular continuam os fluxos de
+// toque, layout, preview e overlay (mobile-preview, battlefield-preview,
+// hand-layout, decision-sheet, issue-914, etc.).
+const mobileRealPlayDuplicates =
+  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
+// Specs de smoke sem diferença de layout/interação entre desktop e celular rodam uma vez
+// no desktop (#1226). Ficam de fora os que medem viewports, toque, hover, overlays, PWA
+// e o modal de Trash com os viewports de celular.
+const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
+  "accelerate",
+  "auth-gating-1042",
+  "baron-nashor-780",
+  "bot-focus-749",
+  "bot-naming-759",
+  "bot-naming-785",
+  "card-art",
+  "card-count",
+  "card-library-errors-814",
+  "card-library-keywords-883",
+  "card-main-print-884",
+  "card-set-rftb-888",
+  "cosmetics-1019",
+  "cosmetics-cache-1179",
+  "decision-prompts",
+  "deck-editor-errors-815",
+  "deck-flow",
+  "deck-import",
+  "deck-legend-887",
+  "decks",
+  "decks-same-set",
+  "difficulty",
+  "equip-damage-764",
+  "equipment",
+  "facedown-click-771",
+  "falling-star",
+  "guardian-angel",
+  "guards",
+  "hide-card",
+  "history-timeline",
+  "hot-seat",
+  "irelia-discount",
+  "landing-1043",
+  "leaderboard",
+  "legion",
+  "lifecycle",
+  "log-paid-732",
+  "login-keep-signed-in-1128",
+  "match-persistence",
+  "me-stats-1100",
+  "mobile-polish-499",
+  "move-combat",
+  "mulligan-1030",
+  "offline-cross-account-1180",
+  "offline-deck-snapshot-1122",
+  "offline-intercept-1182",
+  "offline-update-multitab-1181",
+  "play-champion",
+  "play-from-trash",
+  "play-hub-setup-816",
+  "play-hub-thumbs",
+  "play-priority-1026",
+  "practice-error-focus-913",
+  "pwa-root-cache-1121",
+  "radiance",
+  "response-completeness",
+  "rune-payment",
+  "session-expired-1169",
+  "setup-606",
+  "setup-cta-contrast-1067",
+  "shell-819",
+  "smoke",
+  "stats",
+  "stats-seed-1049",
+  "table",
+  "theme",
+  "token-placeholder",
+  "trigger-lines-748",
+  "tutorial",
+  "ui-text-773",
+  "undo-redo",
+  "you-stats",
+];
+const mobileSmokeDuplicates = new RegExp(
+  `[\\\\/]e2e[\\\\/](?:${MOBILE_SMOKE_VIEWPORT_NEUTRAL.join("|")})\\.spec\\.ts$`,
+);
+const mobileSkip = [...skip, mobileRealPlayDuplicates, mobileSmokeDuplicates];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
 // workers instead of serializing (#882).
 const mockSupabasePort = MOCK_SUPABASE_PORT;
 const mockSupabaseUrl = MOCK_SUPABASE_URL;
 const ciWorkers = Number(process.env.E2E_WORKERS ?? 3) || 3;
-const onlineWorkers = 1;
+// Cada worker online sobe o seu servidor (porta 3001+índice) e usa contas próprias (#1226).
+const onlineWorkers = ONLINE_E2E_WORKERS;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -75,7 +164,7 @@ export default defineConfig({
     {
       name: "mobile",
       dependencies: ["auth"],
-      testIgnore: skip,
+      testIgnore: mobileSkip,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },

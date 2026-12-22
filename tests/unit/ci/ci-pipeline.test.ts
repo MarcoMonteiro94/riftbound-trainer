@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,31 @@ function jobBlock(workflow: string, name: string): string {
 describe("CI pipeline (#882/#1074)", () => {
   const workflow = read(".github/workflows/ci.yml");
 
-  it("keeps the fast checks in one short job without build or browser", () => {
+  it("cancels superseded runs only on PRs and lets main runs finish (#1226)", () => {
+    expect(workflow).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
+    expect(workflow).not.toContain("cancel-in-progress: true");
+  });
+
+  it("starts every heavy job only after the fast checks gate (#1226)", () => {
+    for (const job of ["property", "online", "test", "e2e", "e2e-real-play", "red-first"]) {
+      expect(jobBlock(workflow, job), job).toMatch(/^ {4}needs: checks$/m);
+    }
+  });
+
+  it("skips E2E jobs on docs-only PRs without path filters that leave checks pending (#1226)", () => {
+    expect(workflow).not.toMatch(/^ {4}paths:/m);
+    const checks = jobBlock(workflow, "checks");
+    expect(checks).toContain("outputs:");
+    expect(checks).toContain("e2e: ${{ steps.changes.outputs.e2e }}");
+    expect(checks).toContain("scripts/ci/ci-changes.ts");
+    for (const job of ["property", "online", "e2e", "e2e-real-play", "red-first"]) {
+      expect(jobBlock(workflow, job), job).toContain("needs.checks.outputs.e2e == 'true'");
+    }
+    // Unit tests still run on docs-only PRs (they guard CODEMAP and the docs themselves).
+    expect(jobBlock(workflow, "test")).not.toContain("needs.checks.outputs.e2e");
+  });
+
+  it("keeps the fast checks in one short job and builds once for E2E (#1226)", () => {
     expect(jobNames(workflow)).toEqual(
       expect.arrayContaining(["checks", "property", "online", "test", "e2e", "e2e-real-play"]),
     );
@@ -43,31 +67,45 @@ describe("CI pipeline (#882/#1074)", () => {
       "pnpm test:db",
     ])
       expect(checks).toContain(step);
-    expect(checks).not.toContain("pnpm build");
+    // O build fica no checks, condicionado ao PR precisar de E2E, e vai como artefato.
+    expect(checks).toContain("if: steps.changes.outputs.e2e == 'true'");
+    expect(checks).toContain("run: pnpm build");
+    expect(checks).toContain('NEXT_PUBLIC_E2E: "1"');
+    expect(checks).toContain("name: next-build");
+    expect(checks).not.toContain("pnpm exec playwright");
     expect(checks).not.toContain("pnpm test:e2e:online");
     expect(checks).not.toContain("pnpm test:e2e:property");
+  });
+
+  it("reuses the build artifact in every Playwright job instead of rebuilding (#1226)", () => {
+    for (const job of ["property", "online", "e2e", "e2e-real-play"]) {
+      const block = jobBlock(workflow, job);
+      expect(block, job).toContain("actions/download-artifact@v4");
+      expect(block, job).toContain("name: next-build");
+      expect(block, job).toContain("tar -xzf next-build.tgz");
+      expect(block, job).not.toContain("pnpm build");
+    }
   });
 
   it("runs property in its own short job (#1074)", () => {
     const property = jobBlock(workflow, "property");
     expect(property).toContain("timeout-minutes: 10");
     expect(property).toContain("pnpm exec playwright install --with-deps chromium");
-    expect(property).toContain("pnpm build");
     expect(property).toContain("pnpm test:e2e:property");
+    expect(property).toContain('E2E_WORKERS: "4"');
     expect(property).toContain('PROP_SEED: "7"');
     expect(property).toContain("name: property-failures");
   });
 
-  it("shards the serial online E2E in two balanced jobs (#1074)", () => {
+  it("shards the serial online E2E in two balanced jobs (#1074/#1226)", () => {
     const online = jobBlock(workflow, "online");
     expect(online).toContain("timeout-minutes: 15");
-    expect(online.match(/weights: "50:50"/g)).toHaveLength(2);
+    expect(online.match(/weights: "43:57"/g)).toHaveLength(2);
     expect(online).toContain(
       "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2",
     );
     expect(online).toContain("online (${{ matrix.shard }}/2)");
     expect(online).toContain("pnpm db:migrate");
-    expect(online).toContain("pnpm build");
     expect(online).toContain("name: online-report-${{ matrix.shard }}");
     expect(online).toContain("fail-fast: false");
   });
@@ -89,7 +127,7 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards desktop smoke into three balanced shards and keeps the other suites intact (#915)", () => {
+  it("shards desktop smoke into three balanced shards and keeps mobile in one job (#915/#1226)", () => {
     const e2e = jobBlock(workflow, "e2e");
     expect(e2e).toContain("--project=desktop --shard=1/3");
     expect(e2e).toContain("--project=desktop --shard=2/3");
@@ -97,26 +135,28 @@ describe("CI pipeline (#882/#1074)", () => {
     // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
     expect(e2e.match(/weights: "138:195:195"/g)).toHaveLength(3);
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
-    expect(e2e).toContain("--project=mobile --project=no-db --shard=1/2");
-    expect(e2e).toContain("--project=mobile --project=no-db --shard=2/2");
-    expect(e2e.match(/weights: "240:288"/g)).toHaveLength(2);
+    expect(e2e).toContain("args: --project=mobile --project=no-db");
+    expect(e2e).not.toContain("--project=mobile --project=no-db --shard=1/2");
+    expect(e2e).not.toContain("240:288");
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });
 
-  it("shards real play in two per viewport (#915)", () => {
+  it("shards real play in two on desktop and one on mobile (#915/#1226)", () => {
     const real = jobBlock(workflow, "e2e-real-play");
-    for (const project of ["desktop", "mobile"])
-      for (const shard of [1, 2]) {
-        expect(real).toContain(`project: ${project}`);
-        expect(real).toContain(`shard: ${shard}`);
-        expect(real).toContain(`slug: ${project}-${shard}`);
-      }
-    // Pesos medidos no CI: desktop 52:66 (1/2 mais leve) e mobile 42:58.
-    expect(real.match(/weights: "52:66"/g)).toHaveLength(2);
-    expect(real.match(/weights: "42:58"/g)).toHaveLength(2);
+    for (const shard of [1, 2]) {
+      expect(real).toContain("project: desktop");
+      expect(real).toContain(`slug: desktop-${shard}`);
+      expect(real).toContain(`args: --shard=${shard}/2`);
+    }
+    // 66:66 divide o arquivo meta-top-cards entre os dois shards do desktop.
+    expect(real.match(/weights: "66:66"/g)).toHaveLength(2);
+    expect(real).toContain("project: mobile");
+    expect(real).toContain("slug: mobile-1");
+    expect(real).toContain('args: ""');
+    expect(real).not.toContain("--shard=1/2 --project=mobile");
     expect(real).toContain(
-      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2",
+      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} ${{ matrix.args }}",
     );
     expect(real).toContain('E2E_WORKERS: "4"');
     expect(real).toContain("fail-fast: false");
@@ -145,6 +185,12 @@ describe("Playwright CI parallelism (#882)", () => {
     return mod.default;
   }
 
+  function ignores(project: { testIgnore?: string | RegExp | (string | RegExp)[] }): RegExp[] {
+    const raw = project.testIgnore;
+    const list = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    return list.filter((item): item is RegExp => item instanceof RegExp);
+  }
+
   it("runs the smoke, property and real-play suites with parallel workers on CI", async () => {
     const config = await loadConfig({ CI: "1", E2E_REAL_PLAY: "1" });
     expect(config.workers).toBe(3);
@@ -152,9 +198,96 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(config.fullyParallel).toBe(true);
   });
 
-  it("keeps the online suite serial because its fixture owns a fixed port", async () => {
+  it("runs the online suite with two isolated workers (#1226)", async () => {
     const config = await loadConfig({ CI: "1", E2E_ONLINE: "1" });
-    expect(config.workers).toBe(1);
+    expect(config.workers).toBe(2);
+  });
+
+  it("gives each online worker its own server port and disjoint account slice (#1226)", async () => {
+    vi.resetModules();
+    vi.stubEnv("TEST_WORKER_INDEX", "0");
+    const w0 = await import("../../../tests/e2e/online/fixture");
+    expect(w0.fixtureWsUrl()).toBe("ws://127.0.0.1:3001/ws");
+    const account0 = w0.nextTestAuthState();
+
+    vi.resetModules();
+    vi.stubEnv("TEST_WORKER_INDEX", "1");
+    const w1 = await import("../../../tests/e2e/online/fixture");
+    expect(w1.fixtureWsUrl()).toBe("ws://127.0.0.1:3002/ws");
+    const account1 = w1.nextTestAuthState();
+
+    expect(account1).not.toBe(account0);
+    expect(account1).toMatch(/account-\d+\.json$/);
+  });
+
+  it("runs viewport-neutral real-play rule proofs only on desktop (#1226)", async () => {
+    const config = await loadConfig({ CI: "1", E2E_REAL_PLAY: "1" });
+    const projects = config.projects ?? [];
+    const mobile = projects.find((project) => project.name === "mobile")!;
+    const desktop = projects.find((project) => project.name === "desktop")!;
+    const mobileIgnores = ignores(mobile);
+    const desktopIgnores = ignores(desktop);
+    expect(mobileIgnores.some((re) => re.test("tests/e2e/real-play/meta-top-cards.spec.ts"))).toBe(
+      true,
+    );
+    expect(desktopIgnores.some((re) => re.test("tests/e2e/real-play/meta-top-cards.spec.ts"))).toBe(
+      false,
+    );
+    // Phone layout and touch proofs keep running on mobile.
+    for (const file of [
+      "tests/e2e/real-play/mobile-preview-1045.spec.ts",
+      "tests/e2e/real-play/battlefield-preview-981.spec.ts",
+      "tests/e2e/real-play/hand-layout-1073.spec.ts",
+      "tests/e2e/real-play/issue-914-mobile-peek-detail.spec.ts",
+    ]) {
+      expect(
+        mobileIgnores.some((re) => re.test(file)),
+        file,
+      ).toBe(false);
+    }
+  });
+
+  it("skips duplicated viewport-neutral smoke specs on mobile (#1226)", async () => {
+    const config = await loadConfig({ CI: "1" });
+    const projects = config.projects ?? [];
+    const mobile = projects.find((project) => project.name === "mobile")!;
+    const desktop = projects.find((project) => project.name === "desktop")!;
+    const mobileIgnores = ignores(mobile);
+    const desktopIgnores = ignores(desktop);
+    for (const file of ["decks.spec.ts", "hot-seat.spec.ts", "you-stats.spec.ts"]) {
+      const full = `tests/e2e/${file}`;
+      expect(
+        mobileIgnores.some((re) => re.test(full)),
+        file,
+      ).toBe(true);
+      expect(
+        desktopIgnores.some((re) => re.test(full)),
+        file,
+      ).toBe(false);
+    }
+    // Phone layout, overlay matrix and the trash modal's phone viewports stay on mobile.
+    for (const file of [
+      "trash-viewer-1080.spec.ts",
+      "overlay-matrix-practice.spec.ts",
+      "visual-qa.spec.ts",
+      "board-fit.spec.ts",
+      "piles.spec.ts",
+    ]) {
+      const full = `tests/e2e/${file}`;
+      expect(
+        mobileIgnores.some((re) => re.test(full)),
+        file,
+      ).toBe(false);
+    }
+  });
+
+  it("keeps online video, trace and screenshots only on failure (#1226)", () => {
+    const dir = path.join(ROOT, "tests/e2e/online");
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".spec.ts")) continue;
+      const source = readFileSync(path.join(dir, name), "utf8");
+      expect(source, name).not.toMatch(/(?:video|trace|screenshot): "(?:on|off)"/);
+    }
   });
 
   it("lets a job override the worker count (real play uses 4)", async () => {

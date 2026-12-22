@@ -42,9 +42,9 @@ test.afterAll(async () => {
 });
 
 test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
+  video: "on-first-retry",
+  trace: "on-first-retry",
+  screenshot: "only-on-failure",
 });
 
 const VIEWPORTS: ReadonlyArray<{ readonly name: string; readonly options: BrowserContextOptions }> =

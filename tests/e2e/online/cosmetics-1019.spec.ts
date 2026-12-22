@@ -22,6 +22,8 @@ const PREMIUM_DECK_ID = "40494049-4049-4049-8049-404940494049";
 const GUEST_DECK_ID = "50595059-5059-4059-8059-505950595059";
 const SEED = 7;
 
+// Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
+test.describe.configure({ mode: "serial" });
 let fixture: Awaited<ReturnType<typeof startOnlineFixture>>;
 
 test.beforeAll(async () => {
@@ -32,7 +34,7 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
+test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 function signToken(accountId: string): string {
   const encoded = Buffer.from(accountId, "utf8").toString("base64url");

@@ -42,9 +42,9 @@ async function initOnlineContext(context: BrowserContext, token?: string): Promi
 }
 
 test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
+  video: "on-first-retry",
+  trace: "on-first-retry",
+  screenshot: "only-on-failure",
 });
 
 interface FrameRecorder {

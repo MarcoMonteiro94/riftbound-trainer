@@ -11,7 +11,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # PR cancela o run antigo do mesmo PR; na main o run em andamento termina e só o
+  # mais novo fica na espera (#1226).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Checks rápidos sem build nem browser: format/lint/typecheck/test:db.
@@ -19,6 +21,8 @@ jobs:
     name: checks (format, lint, typecheck, test:db)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      e2e: ${{ steps.changes.outputs.e2e }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:17
@@ -33,12 +37,25 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Precisa do histórico da base para classificar PR só de docs.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags --quiet origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+            FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+            E2E=$(printf '%s\n' "$FILES" | pnpm exec tsx scripts/ci/ci-changes.ts)
+            echo "e2e=$E2E" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          fi
       - run: pnpm format:check
       - run: pnpm lint
       # Real-play E2Es (#778) must play through the driver, never with injected state.
@@ -48,14 +65,32 @@ jobs:
       - run: pnpm test:db
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      # Build uma vez para todos os jobs de E2E (sem browser aqui); mídia/build só nos
+      # PRs que precisam de E2E (#1226).
+      - if: steps.changes.outputs.e2e == 'true'
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_E2E: "1"
+      - if: steps.changes.outputs.e2e == 'true'
+        run: tar -czf next-build.tgz --exclude=.next/cache .next
+      - if: steps.changes.outputs.e2e == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: next-build.tgz
+          retention-days: 1
 
   # Property em job próprio: ~2 min de teste, separado do build/online (#1074).
   property:
     name: property (Playwright random matches, seed 7)
+    needs: checks
+    if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       NEXT_PUBLIC_E2E: "1"
+      # 4 viewports em 4 workers (antes 3 workers criavam uma segunda onda para o 4º).
+      E2E_WORKERS: "4"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -64,9 +99,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+      - run: tar -xzf next-build.tgz
       - run: pnpm exec playwright install --with-deps chromium
-      # O build dos E2Es usa NEXT_PUBLIC_E2E=1 (páginas de dev e probe).
-      - run: pnpm build
+      # O build dos E2Es usa NEXT_PUBLIC_E2E=1 e vem do job checks (#1226).
       - run: pnpm test:e2e:property
         env:
           E2E_PROPERTY: "1"
@@ -89,21 +127,23 @@ jobs:
   # checks (18 min no pico). Cada shard tem próprio Postgres e roda em ~5 min (#1074).
   online:
     name: online (${{ matrix.shard }}/2)
+    needs: checks
+    if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # Suite em 1 worker + build/install; o timeout de 12 min ficou no limite com
-    # os specs novos (#1210). 15 min dá folga sem mascarar travamento real.
+    # 2 workers com servidor/contas próprios e build do artefato; 15 min dá folga
+    # para os specs novos (#1210) sem mascarar travamento real (#1226).
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Medido no run 50874783230 (com #1177/#1178/#1163/#1174): 55:45 deixou
-          # 1/2 em 11m55 (perto do teto de 12 min) e 2/2 em 6m28; 50:50 move os
-          # specs replaced-tab/response-modal para 2/2 e equilibra os dois.
+          # Medido no run 50938649375: 50:50 deixou 1/2 em 494s de teste e 2/2 em
+          # 341s (specs multi-contexto no fim do 1/2). 43:57 move reconnect/ranked
+          # para o 2/2 (#1226).
           - shard: 1
-            weights: "50:50"
+            weights: "43:57"
           - shard: 2
-            weights: "50:50"
+            weights: "43:57"
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_ONLINE: "1"
@@ -128,10 +168,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+      - run: tar -xzf next-build.tgz
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
-      # O build dos E2Es usa NEXT_PUBLIC_E2E=1 (páginas de dev e probe).
-      - run: pnpm build
       # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
       # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
       # runs on 127.0.0.1:3001 with workers: 1 and no retries. O shard separa os
@@ -149,6 +191,7 @@ jobs:
 
   test:
     name: test (${{ matrix.shard }}/3)
+    needs: checks
     runs-on: ubuntu-latest
     # 3 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~6 min cada (#1074).
     timeout-minutes: 12
@@ -168,9 +211,11 @@ jobs:
 
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})
+    needs: checks
+    if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # Desktops em 3 shards e mobile em 2 shards (no-db junto), cada um com
-    # seu runner de 4 vCPU (#882/#911/#915/#1074).
+    # Desktops em 3 shards e mobile num só job (no-db junto): depois de cortar os
+    # specs duplicados entre viewports, o mobile cabe em ~6 min (#882/#1074/#1226).
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -190,17 +235,10 @@ jobs:
             slug: desktop-3
             args: --project=desktop --shard=3/3
             weights: "138:195:195"
-          # Mobile era um job só de ~8–10 min; 2 shards (com no-db no mesmo
-          # conjunto) o deixam em ~5 min sem mudar a cobertura (#1074).
-          - name: mobile 1/2
+          - name: mobile 1/1
             slug: mobile-1
-            args: --project=mobile --project=no-db --shard=1/2
-            # O começo da ordem concentra specs mais pesados; 240:288 equilibra.
-            weights: "240:288"
-          - name: mobile 2/2
-            slug: mobile-2
-            args: --project=mobile --project=no-db --shard=2/2
-            weights: "240:288"
+            args: --project=mobile --project=no-db
+            weights: ""
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -226,10 +264,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+      - run: tar -xzf next-build.tgz
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
-      # Playwright serves this production build on port 3100 (playwright.config.ts).
-      - run: pnpm build
+      # Playwright serves the build artifact from checks on port 3100 (playwright.config.ts).
       # 3 workers deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
       - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
@@ -240,33 +281,32 @@ jobs:
           retention-days: 7
 
   e2e-real-play:
-    name: e2e (real play, ${{ matrix.project }} ${{ matrix.shard }}/2)
+    name: e2e (real play, ${{ matrix.name }})
+    needs: checks
+    if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # 2 shards por viewport (long pole ~6 min em vez de 10 min), retries 0
-    # (determinístico) e mídia só em falha (#882/#915).
+    # 2 shards no desktop (regras/cartas/bot; 66:66 divide o meta-top-cards) e 1 no
+    # mobile (layout/toque/preview), retries 0 e mídia só em falha (#882/#915/#1226).
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - project: desktop
-            shard: 1
+          - name: desktop 1/2
+            project: desktop
             slug: desktop-1
-            # Medido no run 50673680639: 1/2 levou 7m34 e 2/2 5m54; 52:66 equilibra.
-            weights: "52:66"
-          - project: desktop
-            shard: 2
+            args: --shard=1/2
+            weights: "66:66"
+          - name: desktop 2/2
+            project: desktop
             slug: desktop-2
-            weights: "52:66"
-          - project: mobile
-            shard: 1
+            args: --shard=2/2
+            weights: "66:66"
+          - name: mobile 1/1
+            project: mobile
             slug: mobile-1
-            # Medido no run 50673680639: 1/2 levou 7m20 e 2/2 5m21; 42:58 equilibra.
-            weights: "42:58"
-          - project: mobile
-            shard: 2
-            slug: mobile-2
-            weights: "42:58"
+            args: ""
+            weights: ""
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
@@ -279,12 +319,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+      - run: tar -xzf next-build.tgz
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm build
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
       # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
       # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
-      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
+      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -297,7 +340,8 @@ jobs:
   # "Red-first: n/a" in its "Prova" section and this job is skipped.
   red-first:
     name: red-first (new real-play specs fail on main)
-    if: "${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, 'Red-first: n/a') }}"
+    needs: checks
+    if: "${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, 'Red-first: n/a') && needs.checks.outputs.e2e == 'true' }}"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

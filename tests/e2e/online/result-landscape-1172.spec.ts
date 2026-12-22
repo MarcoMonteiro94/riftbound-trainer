@@ -24,6 +24,8 @@ import {
   type OnlineFixture,
 } from "./fixture";
 
+// Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
+test.describe.configure({ mode: "serial" });
 let fixture: OnlineFixture;
 
 test.beforeAll(async () => {
@@ -34,7 +36,7 @@ test.afterAll(async () => {
   await fixture.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
+test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 const SEED = 7;
 

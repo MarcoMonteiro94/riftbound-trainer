@@ -18,24 +18,42 @@ import {
   E2E_BETA_CUTOFF,
   MOCK_SUPABASE_ANON_KEY,
   MOCK_SUPABASE_URL,
+  ONLINE_E2E_WORKERS,
 } from "../support/auth-state";
 import { createHmac } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 
 export const ONLINE_E2E_PORT = 3001;
+const workerIndex = (): number => Math.max(0, Number(process.env.TEST_WORKER_INDEX ?? 0) || 0);
 const fixturePort = (): number =>
-  Number(process.env.ONLINE_E2E_PORT ?? ONLINE_E2E_PORT) || ONLINE_E2E_PORT;
+  (Number(process.env.ONLINE_E2E_PORT ?? ONLINE_E2E_PORT) || ONLINE_E2E_PORT) + workerIndex();
 export const ONLINE_E2E_HOST = "127.0.0.1";
+
+/** URL WS do servidor desta worker (cada worker do projeto online tem porta própria, #1226). */
+export function fixtureWsUrl(): string {
+  return `ws://${ONLINE_E2E_HOST}:${fixturePort()}/ws`;
+}
 
 let nextAccountSlot = 1;
 
 /** Um storageState de conta de teste distinto a cada contexto (dois assentos não podem ser a mesma conta). */
 export function nextTestAuthState(): string {
-  const pool = AUTH_STATE_PATHS.length > 1 ? AUTH_STATE_PATHS.slice(1) : AUTH_STATE_PATHS;
+  const all = AUTH_STATE_PATHS.length > 1 ? AUTH_STATE_PATHS.slice(1) : AUTH_STATE_PATHS;
+  // Com 2 workers, cada um usa a sua metade das contas extras (sem colisão no Postgres compartilhado).
+  const worker = workerIndex() % ONLINE_E2E_WORKERS;
+  const size = Math.max(1, Math.ceil(all.length / ONLINE_E2E_WORKERS));
+  const pool = all.slice(worker * size, (worker + 1) * size);
   const statePath = pool[(nextAccountSlot - 1) % pool.length]!;
   nextAccountSlot += 1;
   return statePath;
+}
+
+async function pointContextToFixture(context: BrowserContext): Promise<void> {
+  await context.addInitScript((wsUrl) => {
+    (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
+      wsUrl;
+  }, fixtureWsUrl());
 }
 
 /** Instala o clique automático no "Enter match" para specs que não testam o modal (#1164). */
@@ -63,6 +81,7 @@ export async function newAuthedContext(
   const { autoEnterMatch = true, ...contextOptions } = options;
   const storageState = contextOptions.storageState ?? nextTestAuthState();
   const context = await browser.newContext({ ...contextOptions, storageState });
+  await pointContextToFixture(context);
   if (autoEnterMatch) await installAutoEnterMatch(context);
   return context;
 }
