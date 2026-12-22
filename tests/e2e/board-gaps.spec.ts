@@ -1,4 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 // #594 (audit 3): who starts sits inside the field on desktop, the bands touch the
 // battlefields at 1440, the owner of the top chain item sees Resolve, and the

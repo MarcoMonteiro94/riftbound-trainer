@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { useClassicMainButton } from "./helpers";
 import { closeSetup, expectChainEmpty, openChainList, openSetup } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await useClassicMainButton(page);
+});
 
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const action = (page: Page) => page.getByTestId("chain-action");

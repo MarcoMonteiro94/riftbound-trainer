@@ -358,13 +358,30 @@ test("desktop 1440x900: Setup sheet above header chrome, inert, focus and no scr
     expect(probe.backdrop.y).toBe(0);
     expect(probe.backdrop.width).toBe(1440);
     expect(probe.backdrop.height).toBe(900);
-    expect(probe.headerInert).toBe(true);
-    expect(probe.headerAriaHidden).toBe("true");
-    expect(probe.menuInert).toBe(true);
-    expect(probe.menuKeyboardFocusable).toBe(false);
+    // #1294: on desktop Setup covers only the side panel; the table stays visible.
+    expect(probe.headerInert).toBe(false);
+    expect(probe.headerAriaHidden).toBeNull();
+    expect(probe.menuInert).toBe(false);
     expect(probe.role).toBe("dialog");
-    expect(probe.ariaModal).toBe("true");
+    expect(probe.ariaModal).toBeNull();
     expect(probe.activeIsClose).toBe(true);
+    const boardVisible = await page.evaluate(() => {
+      const table = document.querySelector('[data-testid="table"]')!;
+      const sheet = document.querySelector("#practice-setup")!;
+      const tableBox = table.getBoundingClientRect();
+      const sheetBox = sheet.getBoundingClientRect();
+      const point = {
+        x: tableBox.left + tableBox.width / 2,
+        y: tableBox.top + tableBox.height / 2,
+      };
+      const hit = document.elementFromPoint(point.x, point.y);
+      return {
+        clearOfSheet: sheetBox.left >= tableBox.right - 1,
+        hitInTable: hit !== null && table.contains(hit),
+      };
+    });
+    expect(boardVisible.clearOfSheet, `${theme} Setup clear of the board`).toBe(true);
+    expect(boardVisible.hitInTable, `${theme} board stays visible and hit-testable`).toBe(true);
     expect(probe.scroll.scrollHeight).toBeLessThanOrEqual(probe.scroll.innerHeight + 1);
     expect(probe.scroll.scrollWidth).toBeLessThanOrEqual(probe.scroll.innerWidth + 1);
     expect(probe.scroll.scrollY).toBe(0);

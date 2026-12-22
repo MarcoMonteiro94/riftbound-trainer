@@ -846,6 +846,13 @@
   }
 }
 
+/* Center (#1294): the top Chain card and its action live on the central band;
+   the panel keeps the status and the list. */
+.panel[data-main-button="center"] .stage,
+.panel[data-main-button="center"] .resolve {
+  display: none;
+}
+
 @keyframes spotlightBeaconRing {
   0% {
     opacity: 0.9;
@@ -864,5 +871,109 @@
   }
   .action[data-beacon="true"]::after {
     display: none;
+  }
+}
+
+/* ---- #1294: Center band button (200x48, centered in the middle column) ---- */
+.actionDock[data-place="band"] {
+  width: 100%;
+}
+
+.action[data-place="band"] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
+  color: var(--color-on-success);
+  font-family: var(--font-text);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.action[data-place="band"][data-kind="passPriority"] {
+  border-color: color-mix(in srgb, var(--color-domain-mind) 70%, var(--color-border-hover));
+  background: color-mix(in srgb, var(--color-domain-mind) 78%, var(--color-bg-deep));
+  color: var(--color-on-success);
+}
+
+.action[data-place="band"][data-kind="endTurn"] {
+  border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
+  background: color-mix(in srgb, var(--color-bg-deep) 88%, transparent);
+  color: var(--color-text);
+  font-size: 17px;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.action[data-place="band"][data-gold="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.action[data-place="band"][data-respond="true"] {
+  border-color: var(--color-primary-line);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.action[data-place="band"]:enabled:active {
+  background: color-mix(in srgb, var(--color-success) 68%, var(--color-bg-deep));
+}
+
+.action[data-place="band"][data-kind="passPriority"]:enabled:active {
+  background: color-mix(in srgb, var(--color-domain-mind) 66%, var(--color-bg-deep));
+}
+
+.action[data-place="band"][data-kind="endTurn"]:enabled:active {
+  background: color-mix(in srgb, var(--color-bg-deep) 70%, var(--color-text) 8%);
+}
+
+.action[data-place="band"][data-gold="true"]:enabled:active {
+  border-color: var(--color-primary-pressed);
+  background: var(--color-primary-pressed);
+}
+
+.action[data-place="band"][data-respond="true"]:enabled:active {
+  background: var(--color-tint-pressed);
+}
+
+.action[data-place="band"]:disabled {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-fill-2) 70%, transparent);
+  color: var(--color-text-disabled);
+}
+
+@media (hover: hover) {
+  .action[data-place="band"]:enabled:hover {
+    background: color-mix(in srgb, var(--color-success) 88%, var(--color-bg-deep));
+  }
+
+  .action[data-place="band"][data-kind="passPriority"]:enabled:hover {
+    background: color-mix(in srgb, var(--color-domain-mind) 88%, var(--color-bg-deep));
+  }
+
+  .action[data-place="band"][data-kind="endTurn"]:enabled:hover {
+    border-color: color-mix(in srgb, var(--color-text) 42%, transparent);
+    background: color-mix(in srgb, var(--color-bg-deep) 84%, var(--color-text) 4%);
+  }
+
+  .action[data-place="band"][data-gold="true"]:enabled:hover {
+    border-color: var(--color-primary-hover);
+    background: var(--color-primary-hover);
+  }
+
+  .action[data-place="band"][data-respond="true"]:enabled:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
   }
 }

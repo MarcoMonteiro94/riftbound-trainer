@@ -56,6 +56,8 @@ import { useMarkTargeting, usePick } from "./pick-interaction";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import { useOpponentName } from "./opponent-name";
+import { MainActionBand } from "./MainActionBand";
+import { useMainButtonPosition } from "./use-main-button-position";
 import type { SeatCosmetics } from "@/lib/cosmetics";
 import { deriveSpotlight, showdownBattlefieldName } from "@/lib/sim/client/online/focus-cues";
 import styles from "./play.module.css";
@@ -179,6 +181,8 @@ export function PlayTable({
   const rootRef = useRef<HTMLDivElement>(null);
   const { defs, rules } = controller;
   const me = seat ?? controller.viewer;
+  const mainButtonPosition = useMainButtonPosition();
+  const centerMainAction = mainButtonPosition === "center";
   const view = useView(me);
   const intents = useLegalIntents(me);
   const dispatch = useDispatch();
@@ -975,6 +979,12 @@ export function PlayTable({
                 <Table
                   table={table}
                   turnAction={turnAction}
+                  centerMainAction={centerMainAction}
+                  mainActionBand={
+                    centerMainAction ? (
+                      <MainActionBand seat={me} defs={defs} table={table} />
+                    ) : undefined
+                  }
                   activeSeat={spotlight === null ? undefined : spotlight.actor}
                   taskYou={spotlight?.taskYou}
                   taskOpponent={spotlight?.taskOpponent}

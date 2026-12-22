@@ -4160,3 +4160,34 @@
     margin-left: 0;
   }
 }
+
+/* ---------- #1294: Center main action band ----------
+   The band is its own row between the battlefields and the player's zone, on
+   the middle column. Its 62px (56 + gap) come from the opponent's band only,
+   so the player's row keeps the Classic height and their hand never shrinks;
+   the opponent's hand shows its lower half (count still visible). */
+.mainActionBandSlot {
+  grid-area: band;
+  min-width: 0;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .table[data-main-button="center"] {
+    grid-template-rows:
+      minmax(0, 1fr) auto auto
+      minmax(max-content, calc((100% - var(--bf-h) - 12px) / 2));
+    grid-template-areas:
+      "trackYou opp trackOpp"
+      "trackYou bf trackOpp"
+      "trackYou band trackOpp"
+      "trackYou you trackOpp";
+  }
+
+  .table[data-main-button="center"] .playerOpponent .handZone {
+    justify-content: flex-end;
+    box-sizing: border-box;
+    height: calc(var(--thand-h) * 0.5);
+    padding-top: 0;
+    overflow: hidden;
+  }
+}

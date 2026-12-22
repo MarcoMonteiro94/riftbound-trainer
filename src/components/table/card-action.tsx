@@ -136,6 +136,9 @@ export function obstacleElements(scope: HTMLElement | null, anchor: HTMLElement)
       el !== anchor &&
       !anchor.contains(el) &&
       !el.closest("[data-card-action]") &&
+      // #1294: the Center band is not an obstacle for the transient card action bar;
+      // it keeps the bar in the same free spot the Classic layout uses.
+      el.closest('[data-testid="main-action-band"]') === null &&
       (anchorInHand || el.closest('[data-area="hand"]') === null),
   );
 }

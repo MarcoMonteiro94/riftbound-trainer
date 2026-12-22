@@ -22,7 +22,7 @@
  * Which seat the screen plays comes from outside (the hot-seat of #123); "You" is that seat.
  */
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useResponseWindow } from "./response-window-context";
 import type {
   CardDefinitionMap,
@@ -39,6 +39,7 @@ import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
 import { useOpponentName } from "./opponent-name";
 import { useBeacon, useFocusSpotlight } from "@/components/focus/focus-context";
+import { useMainButtonPosition } from "./use-main-button-position";
 
 export interface ChainPanelProps {
   /** The seat the screen plays now: "You" in the copy. */
@@ -58,8 +59,12 @@ function isMainAction(intent: IntentInput): intent is MainAction {
   return intent.type === "passPriority" || intent.type === "passFocus" || intent.type === "endTurn";
 }
 
-/** Where the primary action sits (#537): the chain, the showdown prompt or the action column. */
-export type ActionPlace = "column" | "chain" | "showdown";
+/**
+ * Where the primary action sits (#537): the chain, the showdown prompt, the
+ * action column, or — in the Center layout (#1294) — the band between the
+ * battlefields and the player's zone.
+ */
+export type ActionPlace = "column" | "chain" | "showdown" | "band";
 
 /**
  * Whether `seat`'s pass of Priority reads "Resolve" rather than "Pass".
@@ -122,19 +127,156 @@ export function ChainAction({
   readonly seat: Seat;
   readonly place?: ActionPlace;
 }) {
+  const position = useMainButtonPosition();
+  const centered = position === "center";
+  const isBand = place === "band";
   const action = useMainAction(seat);
+  const view = useView(seat);
+  const intents = useLegalIntents(seat);
   const dispatch = useDispatch();
   const decision = usePendingDecision(seat);
   const response = useResponseWindow();
   const spotlight = useFocusSpotlight();
-  const beaconActive =
+  const lockRef = useRef(0);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [locked, setLocked] = useState(false);
+  const lock = (ms: number) => {
+    lockRef.current = Date.now() + ms;
+    setLocked(true);
+    if (unlockTimer.current !== null) clearTimeout(unlockTimer.current);
+    unlockTimer.current = setTimeout(() => {
+      unlockTimer.current = null;
+      setLocked(false);
+    }, ms);
+  };
+  useEffect(
+    () => () => {
+      if (unlockTimer.current !== null) clearTimeout(unlockTimer.current);
+    },
+    [],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const window = response?.window ?? null;
+  const ownsAction =
+    view.turn.turnPlayer === seat || view.chain.priority === seat || view.showdown?.focus === seat;
+  const waiting =
+    isBand &&
+    centered &&
+    !action.over &&
+    action.intent === undefined &&
+    (decision === null ? !ownsAction : decision.seat !== seat);
+  const decisionMine = decision !== null && decision.seat === seat;
+  const playableOrMovable = intents.some(
+    (intent) =>
+      intent.type === "playCard" || intent.type === "hide" || intent.type === "standardMove",
+  );
+  const bandGold =
+    isBand &&
+    action.kind === "endTurn" &&
+    action.intent !== undefined &&
+    !playableOrMovable &&
+    !decisionMine;
+  const bandBeaconActive =
+    isBand &&
+    centered &&
+    !action.over &&
+    action.intent !== undefined &&
+    spotlight !== null &&
+    spotlight.yours;
+  const classicBeaconActive =
+    !isBand &&
+    !centered &&
     action.place === place &&
     !action.over &&
     action.intent !== undefined &&
     spotlight !== null &&
     spotlight.yours;
-  const beacon = useBeacon(beaconActive, spotlight?.key ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const beacon = useBeacon(
+    centered ? bandBeaconActive : classicBeaconActive,
+    spotlight?.key ?? null,
+  );
+
+  // Center (#1294): only the band renders the action; the panel, the showdown
+  // prompt and the action column never repeat it. The column keeps its dock so
+  // Switch seat and the phase stay put.
+  if (centered && !isBand) {
+    if (place === "column") {
+      return (
+        <div
+          className={styles.actionDock}
+          data-testid="chain-dock"
+          data-moved={action.place}
+          data-center="true"
+        />
+      );
+    }
+    return null;
+  }
+  if (!centered && isBand) return null;
+
+  if (isBand) {
+    if (action.over) return null;
+    // #992: while the opponent's action awaits our legal response the button
+    // becomes a neutral "Respond…" that only reopens the Respond dialog.
+    if (window !== null) {
+      return (
+        <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
+          <button
+            type="button"
+            className={styles.action}
+            data-testid="chain-action"
+            data-kind="respond"
+            data-place="band"
+            data-respond="true"
+            aria-haspopup="dialog"
+            aria-expanded={response?.open}
+            onClick={() => response?.reopen()}
+          >
+            Respond…
+          </button>
+        </div>
+      );
+    }
+    const { intent } = action;
+    const label = waiting ? "Waiting" : action.label;
+    return (
+      <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
+        <button
+          type="button"
+          className={styles.action}
+          data-testid="chain-action"
+          data-kind={action.kind}
+          data-place="band"
+          data-gold={bandGold ? "true" : undefined}
+          data-waiting={waiting ? "true" : undefined}
+          data-locked={locked ? "true" : undefined}
+          data-cued={bandBeaconActive ? "true" : undefined}
+          data-beacon={beacon ? "true" : undefined}
+          disabled={!intent || locked}
+          onClick={(event) => {
+            if (!intent) return;
+            const now = Date.now();
+            if (now < lockRef.current) {
+              event.preventDefault();
+              return;
+            }
+            const result = dispatch(intent);
+            if (result.ok) lock(500);
+            setError(result.ok ? null : result.error.message);
+          }}
+        >
+          {label}
+        </button>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // Classic (#537, #578): the existing places and rules, unchanged.
   // #578: while this seat's decision is open the chain and the showdown wait on
   // it; their button would only sit there disabled next to the prompt, so it
   // steps aside. A seat waiting on the other's decision keeps it, disabled.
@@ -150,7 +292,7 @@ export function ChainAction({
   // #992: while the opponent's action awaits our legal response, the old
   // Resolve/Pass button becomes a neutral "Respond…" that only reopens the
   // Respond dialog. The only way to pass is inside the dialog.
-  if (response?.window != null && place === "chain") {
+  if (window != null && place === "chain") {
     return (
       <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
         <button
@@ -161,8 +303,8 @@ export function ChainAction({
           data-place={place}
           data-respond="true"
           aria-haspopup="dialog"
-          aria-expanded={response.open}
-          onClick={() => response.reopen()}
+          aria-expanded={response?.open}
+          onClick={() => response?.reopen()}
         >
           Respond…
         </button>
@@ -178,7 +320,7 @@ export function ChainAction({
         data-testid="chain-action"
         data-kind={action.kind}
         data-place={place}
-        data-cued={beaconActive ? "true" : undefined}
+        data-cued={classicBeaconActive ? "true" : undefined}
         data-beacon={beacon ? "true" : undefined}
         disabled={!intent}
         onClick={() => {
@@ -235,6 +377,7 @@ function ItemArt({
 }
 
 export function ChainPanel({ seat, defs }: ChainPanelProps) {
+  const position = useMainButtonPosition();
   const view = useView(seat);
   const items = view.chain.items;
   const count = items.length;
@@ -273,6 +416,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
       data-open={open}
       data-empty={count === 0 ? "true" : undefined}
       data-pending={decisionPending ? "true" : undefined}
+      data-main-button={position}
     >
       <button
         type="button"
