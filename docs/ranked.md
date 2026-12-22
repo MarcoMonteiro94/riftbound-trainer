@@ -229,6 +229,18 @@ quanto falta para o próximo rank e quem é o próximo a passar) e a lista do 4�
 A tela pede `limit=500`. Com mais de 500 jogadores na temporada, a busca e o
 filtro cobrem só os 500 primeiros e o rodapé diz isso.
 
+Onde a tela difere do protótipo aprovado (opção B):
+
+- a medalha do pódio usa a posição real (empate repete o número);
+- temporada passada sem partida sua mostra "You didn’t play Ranked that season";
+- a sessão expirada mantém o redirecionamento automático (#1169);
+- Legends com o mesmo nome curto ganham o epíteto, e há singular ("1 player");
+- `?limit=` da página é ignorado e o link "Your profile" saiu;
+- esqueleto e cabeçalho foram ajustados para a tela não pular (quem ainda não
+  jogou tem um cartão mais baixo, e a lista sobe quando os dados chegam);
+- o título desse cartão quebra equilibrado, e o hover na sua linha clareia o
+  texto apagado para manter o contraste AA.
+
 ## Testes
 
 - `tests/unit/online/ranked.test.ts`: Elo (esperado, K, piso, arredondamento,
