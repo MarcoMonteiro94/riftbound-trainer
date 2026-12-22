@@ -4,7 +4,7 @@ import { closeSetup, openSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const table = (page: Page) => page.getByTestId("match-table");
-const abandon = (page: Page) => page.getByRole("group", { name: "Confirm abandon match" });
+const abandon = (page: Page) => page.getByRole("dialog", { name: "Confirm abandon match" });
 
 test("changing the deck mid-match asks first and cancel keeps the table", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");

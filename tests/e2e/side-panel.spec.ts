@@ -186,7 +186,7 @@ test("concede still asks first, and the confirmation does not move the board", a
     const field = page.locator('[data-area="field"]');
     const before = (await field.boundingBox())!;
     await clickHeaderButton(page, "Concede");
-    const confirm = page.getByRole("group", { name: "Confirm concede" });
+    const confirm = page.getByRole("dialog", { name: "Confirm concede" });
     await expect(confirm).toBeVisible();
     const after = (await field.boundingBox())!;
     expect(after.y).toBe(before.y);
