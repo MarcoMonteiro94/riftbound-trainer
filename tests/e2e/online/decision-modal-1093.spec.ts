@@ -790,9 +790,7 @@ async function expectBoardTargetsClickable(page: Page, label: string): Promise<v
   });
   expect(targets.length, `${label}: board targets`).toBeGreaterThan(0);
   for (const target of targets) {
-    // #1284: the dialog centres on the board beside the side panel, so on a
-    // short screen it may sit over a target; Minimize exposes it.
-    if (target.covered) continue;
+    expect(target.covered, `${label}: ${target.label} under dialog`).toBe(false);
     expect(target.hitSelf, `${label}: ${target.label} clickable`).toBe(true);
   }
 }
