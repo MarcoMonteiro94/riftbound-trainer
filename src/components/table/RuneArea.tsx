@@ -22,7 +22,13 @@ const RUNE_GAP = 4;
  * while it fits, then one regular overlap step, never past the row. Null until measured;
  * the CSS keeps a plain flex row meanwhile.
  */
-function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean, stack: boolean) {
+function useRuneRow(
+  ids: string,
+  exhausted: readonly boolean[],
+  spread: boolean,
+  stack: boolean,
+  paying: boolean,
+) {
   const ref = useRef<HTMLUListElement>(null);
   const [measure, setMeasure] = useState<{ available: number; w: number; h: number } | null>(null);
   const turned = exhausted.map((flag) => (flag ? "1" : "0")).join("");
@@ -38,14 +44,17 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
     const read = () => {
       const card = row.querySelector<HTMLElement>("[data-rune-card]");
       if (!card) return;
+      // A linha de pagamento rola por dentro e cresce sobre a Base; medir o pai evita que
+      // a largura calculada realimente a própria medida.
+      const frame = paying ? (row.parentElement ?? row) : row;
       // clientWidth rounds a fractional width up; floor the computed one so the row never
       // passes its edge by a subpixel.
-      const own = Math.floor(parseFloat(getComputedStyle(row).width));
-      const rowBox = row.getBoundingClientRect();
+      const own = Math.floor(parseFloat(getComputedStyle(frame).width));
+      const rowBox = frame.getBoundingClientRect();
       const baseBox = base?.getBoundingClientRect();
       const lineBox = playerRow?.getBoundingClientRect();
       // The rects are on screen and the board may be scaled (#642): back to layout px.
-      const scale = row.offsetWidth > 0 ? rowBox.width / row.offsetWidth : 1;
+      const scale = frame.offsetWidth > 0 ? rowBox.width / frame.offsetWidth : 1;
       const fromBase = runeReach(
         { start: rowBox.left, end: rowBox.right },
         baseBox ? { start: baseBox.left, end: baseBox.right } : null,
@@ -60,12 +69,15 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
       const w = card.offsetWidth;
       const h = card.offsetHeight;
       // #642: only as far over the Base as a pointer-sized step needs, so the Base stays readable.
-      const extra = runeSpreadReach(own, Math.floor(reach), {
-        cardWidth: w,
-        cardHeight: h,
-        gap: RUNE_GAP,
-        exhausted: [...turned].map((flag) => flag === "1"),
-      });
+      // #1336: while paying, the row uses every pixel beside the runes and scrolls when needed.
+      const extra = paying
+        ? Math.max(0, Math.floor(reach))
+        : runeSpreadReach(own, Math.floor(reach), {
+            cardWidth: w,
+            cardHeight: h,
+            gap: RUNE_GAP,
+            exhausted: [...turned].map((flag) => flag === "1"),
+          });
       const available = own + extra;
       const next = { available, w, h };
       setMeasure((prev) =>
@@ -79,12 +91,13 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
     const observer = new ResizeObserver(read);
     // The card size follows the board's scale, which can change while the row keeps its width.
     observer.observe(row);
+    if (paying && row.parentElement) observer.observe(row.parentElement);
     const card = row.querySelector("[data-rune-card]");
     if (card) observer.observe(card);
     if (base) observer.observe(base);
     if (playerRow) observer.observe(playerRow);
     return () => observer.disconnect();
-  }, [ids, spread, turned]);
+  }, [ids, spread, turned, paying]);
   const layout: RuneRowLayout | null =
     measure && measure.w > 0
       ? runeRowLayout({
@@ -96,7 +109,7 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
           stack,
         })
       : null;
-  return { ref, layout };
+  return { ref, layout, available: measure?.available ?? null };
 }
 
 /** The narrowest strip that still holds a legible domain badge; under it the badges would pile up. */
@@ -154,12 +167,21 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   // (a pick or a payment), when each one keeps a strip of its own to tap.
   const stack =
     !runes.some((rune) => pick?.eligible.has(rune.id) ?? false) && (mine?.picked ?? null) === null;
-  const { ref: rowRef, layout } = useRuneRow(
+  // #1336: choosing the runes for a payment shows Exhaust + Recycle side by side in a
+  // row that scrolls inside its own band instead of floating Recycle over the battlefield.
+  const paying = (mine?.picked ?? null) !== null;
+  const {
+    ref: rowRef,
+    layout,
+    available,
+  } = useRuneRow(
     runes.map((rune) => rune.id).join(" "),
     runes.map((rune) => rune.exhausted),
-    spread,
+    spread || paying,
     stack,
+    paying,
   );
+  const laid = paying ? null : layout;
   // The opponent's row runs from their Rune Deck on the right (the band is turned 180°).
   const edge = player.isViewer ? "left" : "right";
   const power = DOMAINS.filter((domain) => pool.power[domain] > 0).map(
@@ -179,7 +201,8 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
     <section
       aria-label={`${player.title}: Runes`}
       className={`${styles.zone} ${styles.areaRunes}`}
-      data-spread={spread || undefined}
+      data-spread={spread || paying || undefined}
+      data-paying={paying || undefined}
     >
       <Pile
         kind="rune-deck"
@@ -212,29 +235,38 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           <ul
             ref={rowRef}
             className={styles.runes}
-            data-laid={layout ? "true" : undefined}
-            data-step={layout?.step ?? undefined}
-            style={{ "--rune-count": runes.length } as CSSProperties}
+            data-laid={laid ? "true" : undefined}
+            data-step={laid?.step ?? undefined}
+            data-paying={paying || undefined}
+            style={
+              {
+                "--rune-count": runes.length,
+                ...(paying && available !== null
+                  ? { "--rune-paying-width": `${available}px` }
+                  : {}),
+              } as CSSProperties
+            }
           >
             {runes.map((rune, index) => (
               <li
                 key={rune.id}
                 data-rune-id={rune.id}
                 data-exhausted={rune.exhausted || undefined}
-                data-covered={covered(layout, index) || undefined}
-                data-stacked={layout?.stackedWith[index] || undefined}
+                data-covered={(laid && covered(laid, index)) || undefined}
+                data-stacked={laid?.stackedWith[index] || undefined}
                 data-marked={
-                  (covered(layout, index) &&
-                    !layout!.stackedWith[index] &&
-                    layout!.visible[index]! >= MARK_MIN) ||
+                  (laid &&
+                    covered(laid, index) &&
+                    !laid.stackedWith[index] &&
+                    laid.visible[index]! >= MARK_MIN) ||
                   undefined
                 }
                 className={mine ? styles.runeSlot : undefined}
                 style={
-                  layout
+                  laid
                     ? ({
-                        [edge]: `${layout.offsets[index]}px`,
-                        "--rune-visible": `${layout.visible[index]}px`,
+                        [edge]: `${laid.offsets[index]}px`,
+                        "--rune-visible": `${laid.visible[index]}px`,
                       } as CSSProperties)
                     : undefined
                 }
@@ -352,7 +384,7 @@ function RuneButton({
   return (
     <button
       type="button"
-      className={styles.runeButton}
+      className={`${styles.runeButton}${ability === "recycle" ? ` ${styles.recycleButton}` : ""}`}
       aria-label={`${verb} ${rune.label}`}
       aria-pressed={picked ? pressed : undefined}
       title={ability === "exhaust" ? "Exhaust: add 1 Energy" : "Recycle: add 1 Power"}

@@ -20,6 +20,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
 import styles from "./table.module.css";
+import playStyles from "./play.module.css";
 
 const domainColor = (domain: Domain | undefined) =>
   domain === undefined ? "var(--color-fill-2)" : `var(--color-domain-${domain})`;
@@ -402,7 +403,7 @@ function BoardCard({ card, children }: { card: CardView; children: ReactNode }) 
         type="button"
         aria-label={`Select ${card.label}, playable`}
         aria-pressed={selected}
-        className={styles.cardButton}
+        className={`${styles.cardButton} ${playStyles.cardButton}`}
         data-equip-card={card.id}
         onClick={() => play.select(card.id)}
       >
