@@ -19,7 +19,7 @@ import {
   E2E_PLAYER_EMAIL,
   E2E_PLAYER_ID,
 } from "./support/auth-state";
-import { openMenu, waitForBoard } from "./helpers";
+import { waitForBoard } from "./helpers";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -348,7 +348,6 @@ test.describe("bug report on the Practice board", () => {
     await openPractice(page);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
-    await openMenu(page);
     const trigger = page.getByRole("button", { name: "Report a bug" });
     await expect(trigger).toBeVisible();
     const viewport = testInfo.project.use.viewport as { width: number; height: number };

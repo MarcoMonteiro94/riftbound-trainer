@@ -194,8 +194,7 @@
 
 .helpToggle,
 .logToggle,
-.setupToggle,
-.bugToggle {
+.setupToggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -227,16 +226,14 @@
 
 .helpToggle:active,
 .logToggle:active,
-.setupToggle:active,
-.bugToggle:active {
+.setupToggle:active {
   background-color: var(--color-tint-pressed);
 }
 
 @media (hover: hover) {
   .helpToggle:hover,
   .logToggle:hover,
-  .setupToggle:hover,
-  .bugToggle:hover {
+  .setupToggle:hover {
     border-color: var(--color-border-hover);
   }
 }
@@ -324,8 +321,7 @@
   }
   .helpToggle,
   .logToggle,
-  .setupToggle,
-  .bugToggle {
+  .setupToggle {
     padding: 0 2px;
     font-size: 10px;
   }
@@ -2141,9 +2137,6 @@
   }
   .header .headerActions > div {
     gap: 2px;
-  }
-  .header .bugToggle {
-    display: none;
   }
   .header .headerActions > button,
   .header [data-testid="undo-redo"] > button,

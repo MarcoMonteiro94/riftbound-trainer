@@ -806,7 +806,6 @@ export function MatchTable({
                   onToggleLog={() => setLogOpen((open) => !open)}
                   onPlayLinkClick={protectPlayLink}
                   onOpenHelp={openHelp}
-                  onReportBug={openBugReport}
                   concede={coach === undefined}
                   online={online}
                   notice={noticeSpot === "header" ? onlineNotices : undefined}
@@ -1091,6 +1090,17 @@ export function MatchTable({
                     </svg>
                     <span>Setup</span>
                   </button>
+                  <button
+                    type="button"
+                    className={styles.boardIcon}
+                    aria-label="Report a bug"
+                    aria-haspopup="dialog"
+                    data-testid="bug-report-button"
+                    onClick={openBugReport}
+                  >
+                    <Bug aria-hidden="true" size={16} strokeWidth={1.8} />
+                    <span>Bug</span>
+                  </button>
                 </nav>
                 <div className={styles.toasts} data-testid="match-toasts">
                   <MatchNotice notices={feedback.notices} />
@@ -1320,7 +1330,6 @@ function MatchHeader({
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
-  onReportBug,
   concede,
   online,
   spotlight,
@@ -1352,7 +1361,6 @@ function MatchHeader({
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
-  onReportBug?: () => void;
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
   online?: OnlineTableChrome;
@@ -1502,18 +1510,6 @@ function MatchHeader({
         <div className={styles.headerActions}>
           {soundMenu}
           <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
-          {onReportBug !== undefined ? (
-            <button
-              type="button"
-              className={styles.bugToggle}
-              data-testid="bug-report-button"
-              aria-haspopup="dialog"
-              onClick={onReportBug}
-            >
-              <Bug aria-hidden="true" size={15} strokeWidth={1.8} />
-              <span data-label>Report a bug</span>
-            </button>
-          ) : null}
           <button
             type="button"
             className={styles.helpToggle}
