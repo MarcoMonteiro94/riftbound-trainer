@@ -90,6 +90,45 @@ describe("leaderboard client URLs and API contract (#1133)", () => {
     ).toBe(false);
   });
 
+  it("accepts the #1299 legend/lastMatchAt, players and ahead fields", () => {
+    const parsed = leaderboardPayloadSchema.safeParse({
+      ...LEADERBOARD_PAYLOAD,
+      entries: [
+        {
+          ...LEADERBOARD_PAYLOAD.entries[0],
+          legend: null,
+          lastMatchAt: null,
+        },
+      ],
+      me: {
+        ...LEADERBOARD_PAYLOAD.me,
+        legend: "Ahri",
+        lastMatchAt: "2026-12-10T12:00:00Z",
+      },
+      players: 501,
+      ahead: LEADERBOARD_PAYLOAD.entries[0],
+    });
+    expect(parsed.success).toBe(true);
+
+    const badLastMatch = leaderboardPayloadSchema.safeParse({
+      ...LEADERBOARD_PAYLOAD,
+      entries: [{ ...LEADERBOARD_PAYLOAD.entries[0], lastMatchAt: "2026-12-10" }],
+    });
+    expect(badLastMatch.success).toBe(false);
+
+    const badPlayers = leaderboardPayloadSchema.safeParse({
+      ...LEADERBOARD_PAYLOAD,
+      players: -1,
+    });
+    expect(badPlayers.success).toBe(false);
+
+    const badAhead = leaderboardPayloadSchema.safeParse({
+      ...LEADERBOARD_PAYLOAD,
+      ahead: { ...LEADERBOARD_PAYLOAD.entries[0], rank: 0 },
+    });
+    expect(badAhead.success).toBe(false);
+  });
+
   it("recognizes AbortError from DOMException and plain objects", () => {
     expect(isAbortError(new DOMException("aborted", "AbortError"))).toBe(true);
     expect(isAbortError({ name: "AbortError" })).toBe(true);

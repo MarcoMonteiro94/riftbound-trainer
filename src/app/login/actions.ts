@@ -21,7 +21,7 @@ import type {
   GoogleAuthStartResult,
   SignOutResult,
 } from "@/lib/auth/types";
-import { MIN_PASSWORD_LENGTH, validateLoginFields } from "./login-validation";
+import { validateLoginFields } from "./login-validation";
 
 interface AuthInput {
   readonly email: string;
@@ -64,43 +64,6 @@ export async function signInAction(input: unknown): Promise<AuthActionResult> {
       password: parsed.value.password,
     });
     if (error) return { ok: false, error: authErrorMessage(error) };
-    await markSessionPersistence(parsed.value.keepSignedIn);
-    revalidatePath("/", "layout");
-    return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
-  } catch {
-    return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
-  }
-}
-
-export async function signUpAction(input: unknown): Promise<AuthActionResult> {
-  const parsed = parseAuthInput(input);
-  if (!parsed.ok) return parsed;
-  if (parsed.value.password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      ok: false,
-      error: "Check the highlighted fields.",
-      fieldErrors: {
-        password: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
-      },
-    };
-  }
-  if (readSupabasePublicConfig() === null) {
-    return { ok: false, error: ACCOUNTS_UNAVAILABLE_MESSAGE };
-  }
-  try {
-    const supabase = await createServerSupabase({ persistent: parsed.value.keepSignedIn });
-    const { data, error } = await supabase.auth.signUp({
-      email: parsed.value.email,
-      password: parsed.value.password,
-    });
-    if (error) return { ok: false, error: authErrorMessage(error) };
-    if (!data.session) {
-      return {
-        ok: true,
-        status: "confirm_email",
-        message: "Check your email to confirm your account, then sign in.",
-      };
-    }
     await markSessionPersistence(parsed.value.keepSignedIn);
     revalidatePath("/", "layout");
     return { ok: true, status: "signed_in", next: safeLoginNext(parsed.value.next, "/") };
@@ -180,7 +143,10 @@ export async function signOutAction(): Promise<SignOutResult> {
     }
   } finally {
     await clearSupabaseAuthCookies();
-    revalidatePath("/", "layout");
+    // #1307: no revalidatePath here — it would re-render the now-protected
+    // current route and redirect to /login?next=<current page>. The client
+    // does a full navigation to `/` (which lands on `/login`) after clearing
+    // local data and the service worker caches.
   }
   return { ok: true };
 }

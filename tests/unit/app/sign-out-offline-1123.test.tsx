@@ -61,7 +61,7 @@ afterEach(() => {
 describe("SignOutButton offline guard (#1123)", () => {
   it("does not pretend to sign out while offline and explains that a connection is needed", async () => {
     setOnline(false);
-    render(<SignOutButton testId="shell-sign-out" />);
+    render(<SignOutButton testId="shell-sign-out" navigate={mocks.replace} />);
 
     await click(byTestId("shell-sign-out")!);
 
@@ -81,7 +81,7 @@ describe("SignOutButton offline guard (#1123)", () => {
 
   it("stays on the page with a connection error when the server action rejects", async () => {
     mocks.signOutAction.mockRejectedValue(new Error("Failed to fetch"));
-    render(<SignOutButton testId="shell-sign-out" />);
+    render(<SignOutButton testId="shell-sign-out" navigate={mocks.replace} />);
 
     await click(byTestId("shell-sign-out")!);
 
@@ -96,7 +96,7 @@ describe("SignOutButton offline guard (#1123)", () => {
 
   it("treats an unsuccessful sign-out result as a failure and keeps the session", async () => {
     mocks.signOutAction.mockResolvedValue({ ok: false });
-    render(<SignOutButton testId="account-sign-out" redirectTo="/" />);
+    render(<SignOutButton testId="account-sign-out" redirectTo="/" navigate={mocks.replace} />);
 
     await click(byTestId("account-sign-out")!);
 
@@ -107,7 +107,7 @@ describe("SignOutButton offline guard (#1123)", () => {
 
   it("clears the offline error and signs out once a connection is back", async () => {
     setOnline(false);
-    render(<SignOutButton testId="shell-sign-out" />);
+    render(<SignOutButton testId="shell-sign-out" navigate={mocks.replace} />);
     await click(byTestId("shell-sign-out")!);
     expect(byTestId("shell-sign-out-error")).not.toBeNull();
 
@@ -116,7 +116,7 @@ describe("SignOutButton offline guard (#1123)", () => {
 
     expect(mocks.signOutAction).toHaveBeenCalledTimes(1);
     expect(mocks.replace).toHaveBeenCalledWith("/");
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.refresh).not.toHaveBeenCalled();
     expect(byTestId("shell-sign-out-error")).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe("SignOutButton offline guard (#1123)", () => {
       resolveAction = resolve;
     });
     mocks.signOutAction.mockReturnValue(pending);
-    render(<SignOutButton testId="shell-sign-out" redirectTo="/login" />);
+    render(<SignOutButton testId="shell-sign-out" redirectTo="/login" navigate={mocks.replace} />);
     const button = byTestId("shell-sign-out") as HTMLButtonElement;
 
     await click(button);
@@ -140,7 +140,7 @@ describe("SignOutButton offline guard (#1123)", () => {
       await pending;
     });
     expect(mocks.replace).toHaveBeenCalledWith("/login");
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.refresh).not.toHaveBeenCalled();
     expect((byTestId("shell-sign-out") as HTMLButtonElement).disabled).toBe(false);
   });
 });

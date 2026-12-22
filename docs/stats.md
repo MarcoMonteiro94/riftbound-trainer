@@ -242,19 +242,27 @@ winRate, lowSample, notice }` com `winRate` só em n >= 20,
   (`period=season` usa a temporada selecionada; os demais períodos usam o mês
   UTC atual), só com `games >= 1`, buckets de 100 (`Under 1000` …
   `1500–1599`, `1600+`), incluindo zeros.
-- Página `/stats` (`src/app/stats/`): RSC no shell apenas com
-  `requirePageUser`, metadata e validação dos filtros da URL (sem leitura DB no
-  SSR, #1133); a tela cliente (`stats-screen.tsx`, contrato Zod/URLs em
-  `stats-data.ts`) busca a API autenticada `/api/stats/global` com loading
-  skeleton acessível, empty `No matches yet`, erro com retry e estado de filtro
-  inválido. Filtros GET persistidos na URL, cards, split casual/ranked,
-  tabelas no desktop + cards no celular e barras de rating com rótulo e
-  contagem visíveis.
+- Página `/stats` (`src/app/stats/`, tela nova do meta #1290): RSC no shell
+  apenas com `requirePageUser`, gate beta, metadata e validação da URL
+  (`tab/mode/period/season/legend`; sem leitura DB no SSR); `stats-screen.tsx`
+  consome `/api/stats/meta` e `/api/stats/meta/legend` (contrato em
+  `src/lib/stats/meta-contract.ts`, lookup em `meta-math.ts`), com abas Tier
+  list / By Legend / Matchups, barra fixa de filtros Ranked/Casual/All e
+  7d/30d/Season/All time na URL (`popstate` restaura), transição esmaecida sem
+  pular, cache local para offline, link direto com aba/Legend e estados
+  loading/slow/refreshing/empty/few/filter/one/many/long-name/old/mirror/error/
+  partial/offline/expired/badlink. A API antiga `/api/stats/global` continua
+  funcionando (o cliente dela não é mais a tela). Popular decks abrem no deck
+  builder em `/decks/new?list=...` com a lista carregada.
 - Testes: `tests/unit/stats/global.test.ts`,
-  `tests/unit/app/stats-global-route.test.ts`, `stats-page.test.tsx`,
-  `stats-data.test.ts`, `stats-screen.test.tsx`, `stats-view.test.tsx`,
-  `tests/db/global-stats.test.ts`, `tests/db/global-stats-sample.test.ts` e
-  `tests/e2e/stats.spec.ts`. O leaderboard segue o mesmo padrão de cliente
+  `tests/unit/stats/meta-math.test.ts`, `tests/unit/app/stats-global-route.test.ts`,
+  `stats-page.test.tsx`, `stats-data.test.ts`, `stats-screen.test.tsx`,
+  `stats-view.test.tsx`, `tests/db/global-stats.test.ts`,
+  `tests/db/global-stats-sample.test.ts` e
+  `tests/e2e/stats-meta-1290.spec.ts` e
+  `tests/e2e/stats-meta-real-1290.spec.ts` (este sem mock, contra o Postgres
+  semeado por `tests/support/meta-stats-seed.ts`; screenshots em
+  `docs/screenshots/i1290/`). O leaderboard segue o mesmo padrão de cliente
   (`leaderboard-screen.tsx`/`leaderboard-data.ts`, #1133) em
   `tests/unit/app/leaderboard-*.test.*` e `tests/e2e/leaderboard.spec.ts`.
 

@@ -38,7 +38,8 @@ test("unchecked Keep me signed in creates a session cookie that still authentica
   await page.goto("/account");
   await expect(page.getByTestId("account-screen")).toContainText("player@riftbound.gg");
   await page.getByTestId("account-sign-out").click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible();
   const after = await page.context().cookies();
   expect(after.some((cookie) => cookie.name === "rb-session-only")).toBe(false);
 });

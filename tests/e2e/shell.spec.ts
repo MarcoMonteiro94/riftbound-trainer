@@ -185,8 +185,8 @@ test("/login is full-bleed without the workspace shell and has no guest shortcut
   await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   await expect(page.getByTestId("mobile-tab-bar")).toHaveCount(0);
   await expect(page.getByTestId("login-guest")).toHaveCount(0);
-  await page.getByTestId("login-back").click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("login-back")).toHaveCount(0);
+  await expect(page.locator('a[href="/"]')).toHaveCount(0);
 });
 
 test("the theme toggle switches, persists and paints before the first frame", async ({ page }) => {

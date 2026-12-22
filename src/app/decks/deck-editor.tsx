@@ -178,6 +178,8 @@ export interface DeckEditorProps {
   readonly justCreated?: boolean;
   /** A card to add on open (`?add=<name>` from the library's "Add to deck…"). */
   readonly initialAdd?: string;
+  /** Lista pronta para abrir num deck novo (`/decks/new?list=...`, ex.: "Open in deck builder" do /stats). */
+  readonly prefill?: { readonly name: string; readonly list: DeckList };
 }
 
 interface Notice {
@@ -243,16 +245,22 @@ function resolveInitialAdd(
 }
 
 /** The deck builder workspace: setup and validation, the filtered catalog, the deck panel. */
-export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }: DeckEditorProps) {
+export function DeckEditor({
+  initial,
+  catalog,
+  justCreated = false,
+  initialAdd,
+  prefill,
+}: DeckEditorProps) {
   const router = useRouter();
   const summaries = useMemo(() => fromCatalogIndex(catalog), [catalog]);
-  const initialList = initial?.list ?? emptyDeckList();
+  const initialList = initial?.list ?? prefill?.list ?? emptyDeckList();
   const resolved = useMemo(
     () => resolveInitialAdd(initialList, initialAdd, summaries),
     [initialList, initialAdd, summaries],
   );
   const [id, setId] = useState(initial?.id ?? null);
-  const [name, setName] = useState(initial?.name ?? "");
+  const [name, setName] = useState(initial?.name ?? prefill?.name ?? "");
   const [list, setList] = useState<DeckList>(resolved.list);
   const [cardArts, setCardArts] = useState<CardArtMap>(() => ({ ...(initial?.cardArts ?? {}) }));
   const [saved, setSaved] = useState(() =>
@@ -278,7 +286,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
   const [type, setType] = useState<CardType | null>(null);
   const [cost, setCost] = useState<number | null>(null);
   const [domain, setDomain] = useState<DomainFilter | null>(null);
-  const [pane, setPane] = useState<"cards" | "deck">(initial ? "deck" : "cards");
+  const [pane, setPane] = useState<"cards" | "deck">(initial || prefill ? "deck" : "cards");
 
   useEffect(() => {
     if (!initialAdd || cleanedAddQuery.current) return;

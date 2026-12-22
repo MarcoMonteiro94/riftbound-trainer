@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   classifyOAuthCallbackError,
   GOOGLE_OAUTH_MESSAGES,
+  INVITE_ONLY_MESSAGE,
   oauthCallbackErrorCode,
   oauthCallbackErrorMessage,
 } from "@/lib/auth/errors";
@@ -92,6 +93,16 @@ describe("OAuth callback errors", () => {
     expect(classifyOAuthCallbackError({ code: "abc", error: "access_denied" })).toBe("cancelled");
     expect(
       classifyOAuthCallbackError({
+        error: "access_denied",
+        errorCode: "signup_disabled",
+        errorDescription: "Signups not allowed for this instance",
+      }),
+    ).toBe("invite_only");
+    expect(
+      classifyOAuthCallbackError({ errorDescription: "Signups not allowed for this instance" }),
+    ).toBe("invite_only");
+    expect(
+      classifyOAuthCallbackError({
         error: "server_error",
         errorCode: "validation_failed",
         errorDescription: "Unsupported provider: provider is not enabled",
@@ -116,6 +127,10 @@ describe("OAuth callback errors", () => {
   it("maps codes to fixed English messages and rejects unknown query values", () => {
     expect(oauthCallbackErrorMessage("missing_code")).toBe(GOOGLE_OAUTH_MESSAGES.missingCode);
     expect(oauthCallbackErrorMessage("cancelled")).toBe(GOOGLE_OAUTH_MESSAGES.cancelled);
+    expect(oauthCallbackErrorMessage("invite_only")).toBe(INVITE_ONLY_MESSAGE);
+    expect(oauthCallbackErrorMessage("invite_only")).toBe(
+      "This site is invite-only. Ask the owner for an invite, then sign in with the invited Google account.",
+    );
     expect(oauthCallbackErrorMessage("provider_disabled")).toBe(
       GOOGLE_OAUTH_MESSAGES.providerDisabled,
     );

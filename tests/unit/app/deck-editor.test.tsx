@@ -474,4 +474,24 @@ describe("DeckEditor workspace", () => {
     await click(cardsTab);
     expect(editor.dataset.pane).toBe("cards");
   });
+
+  it("opens a prefilled list from /stats in the Deck pane (#1290)", () => {
+    const list = {
+      legend: annie.legend,
+      champion: annie.champion,
+      mainDeck: annie.mainDeck,
+      runes: annie.runes,
+      battlefields: annie.battlefields,
+    };
+    render(<DeckEditor initial={null} catalog={index} prefill={{ name: "", list }} />);
+    expect(byId("deck-editor").dataset.pane).toBe("deck");
+    expect((byId("legend-select") as HTMLSelectElement).value).toBe(annie.legend);
+    expect(byId("champion-select")).toHaveProperty("value", annie.champion);
+    const row = host.querySelector('[data-testid="deck-entry"][data-card-name="Pouty Poro"]')!;
+    expect(row.querySelector('[data-testid="entry-count"]')?.textContent).toBe("3");
+    expect(byId("counter-main").textContent).toContain(
+      String(annie.mainDeck.reduce((sum, e) => sum + e.count, 0)),
+    );
+    expect(byId("unsaved-indicator")).not.toBeNull();
+  });
 });

@@ -35,7 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("/stats page (#1133)", () => {
+describe("/stats meta page (#1290)", () => {
   it("redirects guests to login with next=/stats before reading filters", async () => {
     requirePageUser.mockImplementation(async (nextPath: string) => {
       throw new Error(`NEXT_REDIRECT:/login?next=${encodeURIComponent(nextPath)}`);
@@ -69,11 +69,11 @@ describe("/stats page (#1133)", () => {
     vi.stubGlobal("fetch", fetchSpy);
     const html = await renderPage();
     expect(requirePageUser).toHaveBeenCalledWith("/stats");
-    expect(metadata.title).toBe("Global stats · Riftbound Trainer");
+    expect(metadata.title).toBe("Meta stats · Riftbound Trainer");
     expect(html).toContain('data-testid="stats-page"');
     expect(html).toContain('data-testid="stats-loading"');
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain("Loading global stats");
+    expect(html).toContain("Loading stats");
     expect(html).not.toContain("No matches yet");
     expect(html).not.toContain(USER.email);
     expect(html).not.toContain(USER.id);
@@ -83,9 +83,11 @@ describe("/stats page (#1133)", () => {
   it("accepts valid URL filters and ignores unknown params like accountId", async () => {
     requirePageUser.mockResolvedValue(USER);
     const html = await renderPage({
+      tab: "matchups",
       period: "season",
-      mode: "ranked",
+      mode: "casual",
       season: "2026-11",
+      legend: "Annie",
       accountId: "22222222-2222-4222-8222-222222222222",
     });
     expect(html).toContain('data-testid="stats-loading"');

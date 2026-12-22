@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
-import { ACCOUNTS_UNAVAILABLE_MESSAGE, authErrorMessage } from "@/lib/auth/errors";
+import {
+  ACCOUNTS_UNAVAILABLE_MESSAGE,
+  authErrorMessage,
+  INVITE_ONLY_MESSAGE,
+} from "@/lib/auth/errors";
 import { safeNextPath } from "@/lib/auth/redirect";
 
 describe("safeNextPath", () => {
@@ -51,7 +55,7 @@ describe("authErrorMessage", () => {
     expect(authErrorMessage({ code: "email_address_invalid" })).toContain("valid email");
     expect(authErrorMessage({ status: 429 })).toContain("Too many attempts");
     expect(authErrorMessage({ code: "over_email_send_rate_limit" })).toContain("Too many attempts");
-    expect(authErrorMessage({ code: "signup_disabled" })).toContain("disabled");
+    expect(authErrorMessage({ code: "signup_disabled" })).toBe(INVITE_ONLY_MESSAGE);
   });
 
   it("falls back to a clear unavailable message and never echoes unknown internals", () => {

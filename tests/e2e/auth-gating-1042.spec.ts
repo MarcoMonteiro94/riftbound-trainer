@@ -7,25 +7,30 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const REDIRECTS = [301, 302, 303, 307, 308];
 
-test("public allowlist is reachable without a session and its CTAs point to login", async ({
+test("public allowlist is reachable without a session and / lands on the login wall", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByTestId("public-landing")).toBeVisible();
-  await expect(page.getByTestId("public-landing-sign-in-cta")).toHaveAttribute("href", "/login");
-  await expect(page.getByTestId("public-landing-create-cta")).toHaveAttribute(
-    "href",
-    "/login?mode=create",
-  );
-  await expect(page.getByTestId("public-landing-google-cta")).toBeVisible();
-  await page.goto("/login");
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByTestId("login-screen")).toBeVisible();
+  await expect(page.getByTestId("login-invite-only")).toHaveText("Invite only");
   await expect(page.getByTestId("login-guest")).toHaveCount(0);
+  await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
 
-  for (const path of ["/manifest.webmanifest", "/sw.js", "/api/offline/assets"]) {
+  for (const path of [
+    "/login",
+    "/manifest.webmanifest",
+    "/sw.js",
+    "/robots.txt",
+    "/icon.svg",
+    "/icons/icon-192.png",
+  ]) {
     const response = await page.context().request.get(path);
-    expect(response.status(), path).toBe(200);
+    expect(response.status(), path).not.toBe(401);
+    expect(response.status(), path).toBeLessThan(400);
   }
+  const assets = await page.context().request.get("/api/offline/assets");
+  expect(assets.status()).toBe(401);
 });
 
 test("protected pages redirect guests to /login?next=<path+query> and keep the query", async ({
@@ -117,7 +122,8 @@ test("login returns to the next protected path, logout clears the session and re
   await page.goto("/account");
   await expect(page.getByTestId("account-screen")).toBeVisible();
   await page.getByTestId("account-sign-out").click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible();
   const cookies = await page.context().cookies();
   expect(
     cookies.filter((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("auth-token")),
@@ -153,7 +159,7 @@ test("guest PWA never serves cached protected routes or APIs offline", async ({
   await page.addInitScript(() => {
     (window as Window & { __RIFTBOUND_E2E_SW__?: boolean }).__RIFTBOUND_E2E_SW__ = true;
   });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/login", { waitUntil: "networkidle" });
   await page.waitForFunction(async () => {
     if (!("serviceWorker" in navigator)) return false;
     const registration = await navigator.serviceWorker.ready;
@@ -177,6 +183,10 @@ test("guest PWA never serves cached protected routes or APIs offline", async ({
   await page.goto("/play?seed=1");
   await expect(page).toHaveURL(/\/login\?next=%2Fplay%3Fseed%3D1$/);
   await expect(page.getByTestId("login-screen")).toBeVisible();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login(\?next=%2F)?$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible();
+  await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
   const api = await page.evaluate(async () => {
     const response = await fetch("/api/cards");
     return { status: response.status, body: await response.text() };

@@ -1,10 +1,11 @@
 /**
  * #1169: sessão expirada depois do SSR. O shell da página já renderizou com
  * sessão válida; quando o fetch client-side das APIs (`/api/me/*`,
- * `/api/stats/global`, `/api/leaderboard`) recebe `401`, a tela manda para
- * `/login?next=<path+query atual>` em vez de mostrar erro transitório com um
- * "Try again" que nunca funciona. O cookie é apagado no request da API para
- * simular a expiração/revogação real e o login não devolver o usuário.
+ * `/api/leaderboard`, `/api/stats/meta`) recebe `401`, a tela manda para
+ * `/login?next=<path+query atual>` (ou, em /stats #1290, mostra o estado
+ * "Your session expired" com o mesmo link) em vez de mostrar erro transitório
+ * com um "Try again" que nunca funciona. O cookie é apagado no request da API
+ * para simular a expiração/revogação real e o login não devolver o usuário.
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -72,18 +73,23 @@ test("expired session on /you redirects to login with path and query in next", a
   await expect(page.getByTestId("you-error")).toHaveCount(0);
 });
 
-test("expired session on /stats redirects to login preserving the filters", async ({ page }) => {
+test("expired session on /stats shows Sign in preserving the filters", async ({ page }) => {
   let apiCalls = 0;
-  await page.route("**/api/stats/global**", async (route) => {
+  await page.route("**/api/stats/meta**", async (route) => {
     apiCalls += 1;
     await page.context().clearCookies();
     await fulfillUnauthorized(route);
   });
   const path = "/stats?period=season&mode=ranked&season=2031-03";
-  await page.goto(path).catch(() => undefined);
-  await expectLoginRedirect(page, path);
-  expect(apiCalls).toBe(1);
+  await page.goto(path);
+  await expect(page.getByTestId("stats-session-expired")).toBeVisible();
+  await expect(page.getByTestId("stats-session-expired")).toContainText("Your session expired");
   await expect(page.getByTestId("stats-error")).toHaveCount(0);
+  expect(apiCalls).toBe(1);
+  const signIn = page.getByTestId("stats-sign-in");
+  await expect(signIn).toHaveAttribute("href", `/login?next=${encodeURIComponent(path)}`);
+  await signIn.click();
+  await expectLoginRedirect(page, path);
 });
 
 test("expired session on /leaderboard redirects to login preserving the season", async ({
@@ -151,10 +157,10 @@ test("401 on /you Load more redirects to login instead of keeping the retry erro
   await expect(page.getByTestId("you-error")).toHaveCount(0);
 });
 
-test("401 on /stats Try again redirects to login instead of retrying forever", async ({ page }) => {
+test("401 on /stats Try again shows Sign in instead of retrying forever", async ({ page }) => {
   const path = "/stats?period=season&mode=all&season=2031-03";
   let calls = 0;
-  await page.route("**/api/stats/global**", async (route) => {
+  await page.route("**/api/stats/meta**", async (route) => {
     calls += 1;
     if (calls === 1) {
       await route.fulfill({
@@ -172,8 +178,12 @@ test("401 on /stats Try again redirects to login instead of retrying forever", a
   await page.goto(path);
   await expect(page.getByTestId("stats-error")).toBeVisible();
   await page.getByTestId("stats-retry").click();
-  await expectLoginRedirect(page, path);
+  await expect(page.getByTestId("stats-session-expired")).toBeVisible();
   await expect(page.getByTestId("stats-error")).toHaveCount(0);
+  await expect(page.getByTestId("stats-sign-in")).toHaveAttribute(
+    "href",
+    `/login?next=${encodeURIComponent(path)}`,
+  );
 });
 
 test("401 on /leaderboard Try again redirects to login instead of retrying forever", async ({

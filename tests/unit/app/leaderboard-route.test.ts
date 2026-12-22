@@ -124,13 +124,26 @@ describe("GET /api/leaderboard (#1048)", () => {
     expect((await response.json()).me.rank).toBe(1);
   });
 
+  it("accepts limit=500", async () => {
+    getSessionUser.mockResolvedValue(VIEWER);
+    getRankedLeaderboard.mockResolvedValue(PAYLOAD);
+    const response = await GET(request("/api/leaderboard?limit=500"));
+    expect(response.status).toBe(200);
+    expect(getRankedLeaderboard).toHaveBeenCalledWith(DB, {
+      season: "2026-12",
+      currentSeason: "2026-12",
+      limit: 500,
+      viewerAccountId: VIEWER.id,
+    });
+  });
+
   it.each([
     ["season=2026-13", "YYYY-MM"],
     ["season=0000-01", "YYYY-MM"],
     ["season=", "YYYY-MM"],
-    ["limit=0", "1 to 100"],
-    ["limit=101", "1 to 100"],
-    ["limit=abc", "1 to 100"],
+    ["limit=0", "1 to 500"],
+    ["limit=501", "1 to 500"],
+    ["limit=abc", "1 to 500"],
   ])("returns 400 invalid_request for %s", async (query, expected) => {
     getSessionUser.mockResolvedValue(VIEWER);
     const response = await GET(request(`/api/leaderboard?${query}`));

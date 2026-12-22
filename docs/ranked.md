@@ -182,6 +182,36 @@ profile, error, code, refresh() }`; sem token fica `guest` e não busca.
 - Erros de UI: mostrar `message` do servidor (ex.: `"Sign in to play Ranked"`)
   no alerta existente; `ok:false` do hook mostra `message`/código.
 
+## Leaderboard público (#1048, #1299)
+
+`GET /api/leaderboard?season=YYYY-MM&limit=N` (sessão obrigatória; sem usuário
+=> 401) devolve a classificação pública Ranked de uma temporada UTC:
+
+- `season`, `currentSeason`, `seasons` (seletor), `entries` e `me`.
+- Cada linha (`entries[]` e `me`) tem `rank`, `displayName`, `rating`,
+  `peakRating`, `games`, `wins`, `losses`, `legend` e `lastMatchAt`.
+  - `rank` é derivado só de `rating` (empate de pontos divide a posição:
+    1, 2, 2, 4). A ordem das linhas não muda: rating desc, jogos desc,
+    `account_id` asc (o id só desempata e nunca sai na resposta).
+  - `legend`: Legend mais usada pelo jogador nas partidas **Ranked daquela
+    temporada** em `match_history` (`mode = 'ranked'`, assento p1 ou p2).
+    Empate de usos escolhe a usada mais recentemente; sem registro é `null`.
+  - `lastMatchAt`: `finished_at` da última partida Ranked da temporada em
+    ISO 8601 UTC (`...Z`), ou `null` sem registro.
+- `players`: contas com pelo menos uma partida Ranked na temporada (linhas da
+  temporada com `games > 0` em `ranked_profiles`).
+- `ahead`: linha imediatamente acima de `me` na temporada inteira, mesmo fora
+  do limite pedido; `null` se o viewer é o primeiro ou não tem partidas.
+
+`limit` padrão 50, máximo 500 (a tela busca e filtra por Legend; 0, 501 ou
+inválido => 400). Temporada inválida => 400. Tudo sai de uma única query
+(`getRankedLeaderboard` em `src/lib/db/leaderboard.ts`) dentro de
+`readWithDeadline`, sem migration. A query usa os índices existentes
+(`ranked_profiles_season_rating_idx`, `match_history_season_mode_idx` e os de
+`ranked_matches`); o `EXPLAIN ANALYZE` com 500 jogadores e 10 mil partidas está
+registrado no PR da #1299. A projeção é explícita: nunca saem UUID, e-mail nem
+nome de deck.
+
 ## Testes
 
 - `tests/unit/online/ranked.test.ts`: Elo (esperado, K, piso, arredondamento,
@@ -208,7 +238,6 @@ profile, error, code, refresh() }`; sem token fica `guest` e não busca.
 
 - Sem UI Match Finder (#1005) e sem login real (#1003) nesta entrega; o hub
   atual só ganhou `?mode=ranked` e o token do harness.
-- Sem endpoint público de leaderboard (fica no repositório/servidor).
 - Sem estimativa de tempo de fila (não inventamos números).
 - Sem bloqueio de repetição imediata de oponente, sem placement/carryover e sem
   suporte a empate no engine atual.
