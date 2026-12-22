@@ -26,6 +26,10 @@ const locationSchema = z.union([
     force: z.literal(true).optional(),
   }),
   z.strictObject({
+    boundCardLocation: nameSchema,
+    force: z.literal(true).optional(),
+  }),
+  z.strictObject({
     kind: z.literal("battlefield"),
     controller: z.enum(["friendly", "enemy"]).optional(),
     battlefield: nameSchema.transform(cardInstanceId).optional(),

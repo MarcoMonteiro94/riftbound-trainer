@@ -119,6 +119,8 @@ export interface ExecutorFrame {
   readonly paidAdditional?: readonly string[];
   /** Locations bound by steps (`bindFrom`, `captureLocation`), for move destinations. */
   readonly locations?: Readonly<Record<string, Location>>;
+  /** Location of each banished card, by binding name and card id (`bindLocations`). */
+  readonly cardLocations?: Readonly<Record<string, Readonly<Record<string, Location>>>>;
   /** The source's Location when it triggered or left the board (`here` fallback). */
   readonly sourceLocation?: Location;
   /** The origin and destination of a `unitMoved` event that triggered the effect. */
@@ -164,6 +166,8 @@ export type StepOutcome =
       readonly split?: Readonly<Record<string, number>>;
       /** Locations a step binds (`bindFrom` of a move). */
       readonly locations?: Readonly<Record<string, Location>>;
+      /** Per-card Locations a step binds (`bindLocations`). */
+      readonly cardLocations?: Readonly<Record<string, Readonly<Record<string, Location>>>>;
       /**
        * New targets for the effect's `choose`/`split` steps (820.2: a [Repeat]
        * makes its choices again): they replace `frame.targets`, and what was
@@ -331,6 +335,7 @@ export interface ExecutorRun {
     splits?: Record<string, Record<string, number>>;
     paidAdditional?: string[];
     locations?: Record<string, Location>;
+    cardLocations?: Record<string, Record<string, Location>>;
     sourceLocation?: Location;
     eventFrom?: Location;
     eventTo?: Location;
@@ -366,6 +371,7 @@ const runSchema = z.object({
     splits: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
     paidAdditional: z.array(z.string()).optional(),
     locations: z.record(z.string(), locationSchema).optional(),
+    cardLocations: z.record(z.string(), z.record(z.string(), locationSchema)).optional(),
     sourceLocation: locationSchema.optional(),
     eventFrom: locationSchema.optional(),
     eventTo: locationSchema.optional(),
@@ -564,6 +570,9 @@ function settle(
   }
   if (outcome.locations !== undefined) {
     run.frame.locations = { ...run.frame.locations, ...outcome.locations };
+  }
+  if (outcome.cardLocations !== undefined) {
+    run.frame.cardLocations = { ...run.frame.cardLocations, ...outcome.cardLocations };
   }
   if (step.bind !== undefined) {
     // An impossible or partial step still binds what it did (359.3.e.11).

@@ -112,6 +112,8 @@ export interface BanishStep {
   readonly bind?: string;
   /** Bind the first banished object's Location before it leaves (Temporal Breach). */
   readonly bindLocation?: string;
+  /** Bind each banished object's Location before it leaves, by its new id (`bindLocations`). */
+  readonly bindLocations?: string;
 }
 
 /** Return the selected objects to their owner's hand. With `amount`, the controller chooses. */
@@ -545,6 +547,7 @@ function moveEach(
   cards: readonly CardInstanceId[],
   zone: "banishment" | "hand",
   env: StepEnv,
+  onMove?: (from: CardInstanceId, to: CardInstanceId) => void,
 ): StepOutcome {
   let fromBoard = false;
   const moved: CardInstanceId[] = [];
@@ -592,6 +595,7 @@ function moveEach(
           ),
       },
     );
+    onMove?.(card, id);
     moved.push(id);
   }
   leftBoard(draft, fromBoard, env.ctx.events);
@@ -608,10 +612,36 @@ function banishCards(
     step.bindLocation !== undefined && cards[0] !== undefined
       ? locationOf(draft as GameState, cards[0])
       : null;
-  const outcome = moveEach(draft, cards, "banishment", env);
-  return bound === null || step.bindLocation === undefined
-    ? outcome
-    : { ...outcome, locations: { [step.bindLocation]: bound } };
+  const before =
+    step.bindLocations === undefined
+      ? null
+      : new Map(
+          cards.map((card): [CardInstanceId, Location | null] => [
+            card,
+            locationOf(draft as GameState, card),
+          ]),
+        );
+  const perCard: Record<string, Location> = {};
+  const outcome = moveEach(
+    draft,
+    cards,
+    "banishment",
+    env,
+    before === null
+      ? undefined
+      : (from, to) => {
+          const location = before.get(from);
+          if (location !== null && location !== undefined) perCard[to] = location;
+        },
+  );
+  let next = outcome;
+  if (bound !== null && step.bindLocation !== undefined) {
+    next = { ...next, locations: { [step.bindLocation]: bound } };
+  }
+  if (step.bindLocations !== undefined) {
+    next = { ...next, cardLocations: { [step.bindLocations]: perCard } };
+  }
+  return next;
 }
 
 const banish: StepHandler<BanishStep> = {

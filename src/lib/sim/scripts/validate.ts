@@ -111,7 +111,10 @@ class Checker {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
       } else if (key === "boundPlayer" && typeof child === "string") {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
-      } else if (key === "boundLocation" && typeof child === "string") {
+      } else if (
+        (key === "boundLocation" || key === "boundCardLocation") &&
+        typeof child === "string"
+      ) {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
       } else {
         this.reads(scope, child, `${path}.${key}`);
@@ -320,13 +323,14 @@ class Checker {
 
 /** The names an action defines: `bind`, and the `bindLethal` of a `deal` (#148). */
 function bindsOf(step: Step): (string | undefined)[] {
-  const { bind, bindLethal, bindFrom, bindLocation } = step as {
+  const { bind, bindLethal, bindFrom, bindLocation, bindLocations } = step as {
     bind?: unknown;
     bindLethal?: unknown;
     bindFrom?: unknown;
     bindLocation?: unknown;
+    bindLocations?: unknown;
   };
-  return [bind, bindLethal, bindFrom, bindLocation].map((name) =>
+  return [bind, bindLethal, bindFrom, bindLocation, bindLocations].map((name) =>
     typeof name === "string" ? name : undefined,
   );
 }
@@ -337,17 +341,20 @@ function withoutBind(step: Step): Record<string, unknown> {
     bindLethal: _lethal,
     bindFrom: _from,
     bindLocation: _location,
+    bindLocations: _locations,
     ...rest
   } = step as Step & {
     bind?: unknown;
     bindLethal?: unknown;
     bindFrom?: unknown;
     bindLocation?: unknown;
+    bindLocations?: unknown;
   };
   void _bind;
   void _lethal;
   void _from;
   void _location;
+  void _locations;
   return rest;
 }
 
