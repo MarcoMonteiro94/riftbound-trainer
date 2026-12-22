@@ -24,6 +24,18 @@ const logText = async (page: Page): Promise<string> =>
     .innerText()
     .catch(() => "")) ?? "";
 
+/**
+ * The log collapses earlier turns when a new one starts, and the bot can end its turn right
+ * after your Reaction resolves: open them before reading the proof. The button is clicked
+ * from the DOM because the phone keeps the log in a closed sheet.
+ */
+async function matchLog(page: Page): Promise<string> {
+  const earlier = page.locator("button", { hasText: "Show earlier turns" });
+  if ((await earlier.count()) > 0)
+    await earlier.first().evaluate((button) => (button as HTMLButtonElement).click());
+  return logText(page);
+}
+
 const matchSeq = async (page: Page): Promise<number> =>
   Number(await page.getByTestId("match-table").getAttribute("data-seq"));
 
@@ -389,9 +401,11 @@ async function runCase(
       `deck ${testCase.template} + ${testCase.name} + ${flow?.caster ?? flow?.opponent ?? "?"}, seed ${flow?.seed ?? testCase.seed}`,
     );
     await playCustomFlow(page, testCase);
-    const log = await logText(page);
+    let log = "";
+    await expect
+      .poll(async () => (log = await matchLog(page)))
+      .toContain(`You played ${testCase.name}`);
     proof.note(`${testCase.name} flow log: ${log.replace(/\s+/g, " ").slice(-260)}`);
-    expect(log).toContain(`You played ${testCase.name}`);
     if (testCase.effect !== undefined) await expect(log).toMatch(new RegExp(testCase.effect));
     return;
   }
