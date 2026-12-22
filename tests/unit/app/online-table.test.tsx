@@ -143,6 +143,47 @@ describe("MatchTable online", () => {
     expect(container.querySelector('[data-panel-section="practice"]')).toBeNull();
   });
 
+  it("keeps a long opponent name complete in the scoreboard accessible name (#1275)", () => {
+    const opponentName = "Bartholomew Maximilian";
+    const session = scenarioSession("incinerate");
+    const presence: PresenceView = {
+      seats: {
+        p1: { connected: true, name: "Ana" },
+        p2: { connected: true, name: opponentName },
+      },
+      spectators: 0,
+    };
+    const snapshot = session.snapshotFor("p1", { presence });
+    const controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: snapshot,
+    });
+    act(() =>
+      root.render(
+        <OnlineTable
+          controller={controller}
+          seat="p1"
+          room={ROOM}
+          connection="connected"
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    const score = container.querySelector('[data-testid="match-header"] [aria-label="Score"]');
+    expect(score).not.toBeNull();
+    const group = [...score!.querySelectorAll('[role="group"]')].find((entry) =>
+      entry.getAttribute("aria-label")?.includes(opponentName),
+    );
+    expect(group?.getAttribute("aria-label")).toMatch(
+      new RegExp(`^${opponentName}: \\d+ of \\d+ points$`),
+    );
+    expect(group?.textContent).toContain(opponentName);
+    expect(score?.textContent).toContain("You");
+    expect(score?.textContent).toContain("First to 8");
+  });
+
   it("shows the replaced-seat error in the table and disables Concede and Menu on a closed connection", () => {
     const session = scenarioSession("incinerate");
     const snapshot = session.snapshotFor("p1");
