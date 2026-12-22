@@ -2,18 +2,28 @@ import { expect, test } from "@playwright/test";
 
 const CARD_ART_SOURCE_FALLBACK = "https://cmsassets.rgpub.io/";
 
-test("og:image and twitter:image use the site origin instead of localhost:3000", async ({
+test("no Open Graph or Twitter image is exposed on the workspace or login (#1307)", async ({
   page,
+  browser,
 }) => {
   await page.goto("/");
-  const siteOrigin = new URL(page.url()).origin;
-  const og = await page.locator('meta[property="og:image"]').getAttribute("content");
-  const twitter = await page.locator('meta[name="twitter:image"]').getAttribute("content");
-  expect(og, "og:image meta tag").toBeTruthy();
-  expect(twitter, "twitter:image meta tag").toBeTruthy();
-  expect(new URL(og!).origin).toBe(siteOrigin);
-  expect(new URL(twitter!).origin).toBe(siteOrigin);
-  expect(new URL(og!).origin).not.toBe("http://localhost:3000");
+  await expect(page.locator('meta[property="og:image"], meta[name="twitter:image"]')).toHaveCount(
+    0,
+  );
+  const guest = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    const guestPage = await guest.newPage();
+    await guestPage.goto("/login");
+    await expect(guestPage.getByTestId("login-screen")).toBeVisible();
+    await expect(
+      guestPage.locator('meta[property="og:image"], meta[name="twitter:image"]'),
+    ).toHaveCount(0);
+    const robots = await guestPage.locator('meta[name="robots"]').first().getAttribute("content");
+    expect(robots).toContain("noindex");
+    expect(robots).toContain("nofollow");
+  } finally {
+    await guest.close();
+  }
 });
 
 test("the footer Card art source links to a real external RiftHunt page", async ({
