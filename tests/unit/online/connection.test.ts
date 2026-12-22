@@ -315,6 +315,43 @@ describe("OnlineConnection", () => {
     connection.dispose();
   });
 
+  it("forwards a rehydration welcome at the same seq and keeps dropping older ones", () => {
+    const { handlers, messages } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    const first = welcome({ seq: 1, matchId: "m1", token: "tok" });
+    if (first.type !== "welcome" || first.snapshot === undefined) throw new Error("bad fixture");
+    socket.receive(first);
+    const rematch = {
+      status: "waiting" as const,
+      votes: ["p1" as const],
+    };
+    socket.receive({
+      ...first,
+      room: { ...first.room, rematch },
+      snapshot: { ...first.snapshot, rematch },
+    });
+    socket.receive({
+      ...first,
+      room: { ...first.room, rematch: { status: "idle" as const, votes: [] } },
+      snapshot: { ...first.snapshot, seq: 0, rematch: { status: "idle" as const, votes: [] } },
+    });
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toMatchObject({
+      type: "welcome",
+      room: { rematch },
+      snapshot: { seq: 1, matchId: "m1", rematch },
+    });
+    connection.dispose();
+  });
+
   it("returns false while offline and never queues messages for the next connection", () => {
     const { handlers } = collectHandlers();
     const connection = connectOnline({

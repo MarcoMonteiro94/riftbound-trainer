@@ -83,7 +83,12 @@ function messageSeq(message: ServerMessage, state: SeqState): boolean {
         state.seq = 0;
         return true;
       }
-      return acceptSnapshot(message.snapshot.matchId, message.snapshot.seq, state);
+      // A rehydration welcome at the same seq is not a stale state frame: it
+      // carries current room/rematch/presence fields the client could have
+      // missed while disconnected (#1242).
+      return acceptSnapshot(message.snapshot.matchId, message.snapshot.seq, state, {
+        allowEqual: true,
+      });
     }
     case "matchStart":
       return acceptSnapshot(message.snapshot.matchId, message.snapshot.seq, state);
@@ -96,13 +101,18 @@ function messageSeq(message: ServerMessage, state: SeqState): boolean {
   }
 }
 
-function acceptSnapshot(matchId: string, seq: number, state: SeqState): boolean {
+function acceptSnapshot(
+  matchId: string,
+  seq: number,
+  state: SeqState,
+  options: { readonly allowEqual?: boolean } = {},
+): boolean {
   if (state.matchId !== matchId) {
     state.matchId = matchId;
     state.seq = seq;
     return true;
   }
-  if (seq <= state.seq) return false;
+  if (options.allowEqual === true ? seq < state.seq : seq <= state.seq) return false;
   state.seq = seq;
   return true;
 }

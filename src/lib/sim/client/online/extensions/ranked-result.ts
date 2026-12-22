@@ -19,6 +19,7 @@ export function createRankedResultExtension(): RemoteControllerExtension {
         });
       } else {
         api.patchSnapshot({
+          ...(snapshot.rankedResult === undefined ? {} : { rankedResult: undefined }),
           rankedResultError: message.error ?? "Ranked rating is unavailable.",
         });
       }

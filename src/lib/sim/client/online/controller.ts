@@ -39,6 +39,17 @@ const EMPTY_POOL: DeterminizePool = {
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
+/** A fresh matchStart never inherits the previous match's Ranked result (#1241). */
+function withoutRankedResult(snapshot: MatchSnapshot): MatchSnapshot {
+  if (snapshot.rankedResult === undefined && snapshot.rankedResultError === undefined) {
+    return snapshot;
+  }
+  const { rankedResult: staleResult, rankedResultError: staleError, ...rest } = snapshot;
+  void staleResult;
+  void staleError;
+  return rest;
+}
+
 /** Stable representation of an intent, ignoring the transport-only `expectedSeq`. */
 function normalizeIntent(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalizeIntent);
@@ -162,7 +173,7 @@ export function createRemoteMatchController(
         if (incoming.matchId !== snapshot.matchId) {
           lastRejection = null;
         }
-        setSnapshot(incoming, { clearPending: true });
+        setSnapshot(withoutRankedResult(incoming), { clearPending: true });
         return;
       }
       case "state": {
@@ -437,7 +448,11 @@ export function createRemoteMatchController(
     getRematch: () => snapshot.rematch,
     getCosmetics: () => snapshot.cosmetics ?? DEFAULT_MATCH_COSMETICS,
     getAltArt: () => snapshot.altArt ?? EMPTY_ALT_ART,
-    getRankedResult: () => snapshot.rankedResult ?? null,
+    getRankedResult: () => {
+      const result = snapshot.rankedResult;
+      if (result === undefined || result.matchId !== snapshot.matchId) return null;
+      return result;
+    },
     getRankedResultError: () => snapshot.rankedResultError ?? null,
     requestRematch() {
       if (connection.status !== "connected") return;

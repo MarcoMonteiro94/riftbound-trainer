@@ -274,6 +274,27 @@ describe("OnlineRankedResult (#1177)", () => {
     expect(link?.getAttribute("href")).toBe("/leaderboard");
   });
 
+  it("clears the previous result when a new match result fails", () => {
+    mockMatchMedia(true);
+    const { controller, snapshot } = renderResult();
+    sendResult(controller, snapshot, 1200, 1216);
+    expect(text("ranked-result-previous")).toBe("1200");
+    act(() =>
+      controller.applyServerMessage({
+        type: "rankedResult",
+        v: PROTOCOL_VERSION,
+        matchId: snapshot.matchId,
+        result: null,
+        error: "Ranked rating is unavailable.",
+      }),
+    );
+    expect(
+      container.querySelector('[data-testid="ranked-result"]')?.getAttribute("data-state"),
+    ).toBe("error");
+    expect(container.querySelector('[data-testid="ranked-result-previous"]')).toBeNull();
+    expect(text("ranked-result-error")).toBe("Rating update unavailable");
+  });
+
   it("turns a missing server reply into an error after the timeout", () => {
     vi.useFakeTimers();
     mockMatchMedia(true);

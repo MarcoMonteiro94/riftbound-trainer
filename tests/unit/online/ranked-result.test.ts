@@ -199,6 +199,42 @@ describe("Ranked result after a finished match (#1177)", () => {
     expect(room.session?.state.status.kind).toBe("finished");
   });
 
+  it("does not carry the previous rankedResult into the rematch matchStart snapshot", async () => {
+    const { manager } = furniture();
+    const { alice, bob } = await pair(manager, "ranked");
+    await concedeBy(manager, alice);
+    const firstA = rankedResults(alice).at(-1)!.result as RankedResultView;
+    const firstMatchId = firstA.matchId;
+
+    // Both seats vote for a rematch: the new match starts with seq 0.
+    await manager.handleMessage(alice, { type: "rematch", v: V });
+    await manager.handleMessage(bob, { type: "rematch", v: V });
+    for (const connection of [alice, bob]) {
+      const starts = connection.messages.filter(
+        (message): message is Extract<ServerMessage, { type: "matchStart" }> =>
+          message.type === "matchStart",
+      );
+      expect(starts).toHaveLength(2);
+      const rematchStart = starts.at(-1)!.snapshot;
+      expect(rematchStart.matchId).not.toBe(firstMatchId);
+      expect(rematchStart.seq).toBe(0);
+      expect(rematchStart.rankedResult).toBeUndefined();
+      expect(rematchStart.rankedResultError).toBeUndefined();
+    }
+
+    // Finishing the rematch sends the new result computed from the new rating.
+    await manager.handleMessage(alice, {
+      type: "intent",
+      v: V,
+      intentId: "concede-2",
+      expectedSeq: 0,
+      intent: { type: "concede", seat: "p1" },
+    });
+    const secondA = rankedResults(alice).at(-1)!;
+    expect(secondA.matchId).not.toBe(firstMatchId);
+    expect(secondA.result?.previousRating).toBe(firstA.profile.rating);
+  });
+
   it("rehydrates the own rankedResult in the welcome snapshot after a restart", async () => {
     const { manager, store } = furniture();
     const { alice, code, tokenA } = await pair(manager, "ranked");
