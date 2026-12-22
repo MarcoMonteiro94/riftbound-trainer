@@ -83,9 +83,12 @@ test.describe("board invariants in random matches (#782)", () => {
   });
 
   for (const viewport of VIEWPORTS) {
-    for (const config of configsFor(viewport)) {
+    for (const [index, config] of configsFor(viewport).entries()) {
       const slug = failureSlug(config);
-      test(`${slug}: invariants hold`, async ({ browser }, testInfo) => {
+      // O título não pode carregar o seed sorteado: o Playwright coleta títulos e roda o worker
+      // em processos diferentes, e no nightly (sem PROP_SEED) os dois sorteiam seeds distintos.
+      const title = `${viewport.name} ${config.deck} #${index + 1} ${config.mode}`;
+      test(`${title}: invariants hold`, async ({ browser }, testInfo) => {
         test.setTimeout(30 * 60_000);
         const started = Date.now();
         try {
