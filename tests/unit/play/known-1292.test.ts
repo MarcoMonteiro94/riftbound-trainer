@@ -58,6 +58,8 @@ describe("known violations classification (#1292)", () => {
     for (const detail of [
       "button[Choose Chaos Rune, exhausted] is covered by span[Chaos Rune0 of 1] (0/49 points reach it, at 90,260)",
       "button[Choose Chaos Rune, exhausted] is covered by button[Hide list] (0/49 points reach it, at 90,260)",
+      "button[Choose Doran's Shield, gear, cost 1, ready, Equip, attached to Daring Poro] is covered by p[0 of up to 1 chosen] (0/49 points reach it, at 77,444)",
+      "button[Choose Hand Hammer, gear, cost 2, ready, Equip, attached to Clockwork Keeper] is covered by button[Doran's Shield (at Aspirant's Climb, att] (0/49 points reach it, at 309,510)",
     ]) {
       expect(matchKnown({ kind: "covered", detail }, KNOWN)?.issue).toBe(1309);
     }
@@ -73,7 +75,7 @@ describe("known violations classification (#1292)", () => {
     ).toBeUndefined();
   });
 
-  it("classifies the Equipment click-blocked timeout as #1291 only when attached", () => {
+  it("classifies the Equipment click-blocked timeout and covered equipped View as #1291", () => {
     expect(
       matchKnown(
         {

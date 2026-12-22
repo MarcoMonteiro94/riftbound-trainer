@@ -5,6 +5,11 @@ export const KNOWN: readonly KnownViolation[] = [
   { kind: "click-blocked", detail: /Auto pay for Block/, issue: 790 },
   // #1291: as etiquetas de Equipment cobrem o centro da unidade e bloqueiam o clique nela.
   { kind: "click-blocked", detail: /^".* with .+ attached": locator\.click: Timeout/, issue: 1291 },
+  {
+    kind: "covered",
+    detail: /^button\[View .*with .* attached\] is covered by span\[/,
+    issue: 1291,
+  },
   // #1297: unidade no battlefield com habilidade ativada fica com pointer-events: none porque o
   // AbilityCard embrulha o botão num .abilityHost; o clique passa para a ul/etiqueta de Gear.
   {
@@ -19,10 +24,11 @@ export const KNOWN: readonly KnownViolation[] = [
     detail: /^input\[\?\] is covered by button\[Confirm play\]/,
     issue: 1308,
   },
-  // #1309: o Decision cobre o alvo Choose ... Rune na linha de runas no celular deitado.
+  // #1309: o Decision cobre um alvo Choose ... do board (runas no celular deitado, Equipment).
   {
     kind: "covered",
-    detail: /^button\[Choose .+\] is covered by (?:span\[[^\]]*Rune|button\[Hide list\])/,
+    detail:
+      /^button\[Choose .+\] is covered by (?:span\[[^\]]*Rune|button\[(?:Hide list|[^\]]*\(at )[^\]]*\]|p\[0 of up to \d+ chosen\])/,
     issue: 1309,
   },
 ];

@@ -83,24 +83,32 @@ test.describe("board invariants in random matches (#782)", () => {
   });
 
   for (const viewport of VIEWPORTS) {
-    test(`${viewport.name}: invariants hold`, async ({ browser }, testInfo) => {
-      test.setTimeout(30 * 60_000);
-      const failures: string[] = [];
-      for (const config of configsFor(viewport)) {
+    for (const config of configsFor(viewport)) {
+      const slug = failureSlug(config);
+      test(`${slug}: invariants hold`, async ({ browser }, testInfo) => {
+        test.setTimeout(30 * 60_000);
+        const started = Date.now();
         try {
-          const result = await runOnce(browser, config, undefined, { screenshot: true });
+          let result: RunResult;
+          try {
+            result = await runOnce(browser, config, undefined, { screenshot: true });
+          } catch (error) {
+            throw new Error(
+              `${slug} PROP_SEED=${BASE_SEED}: harness error: ${(error as Error).message}`,
+            );
+          }
           testInfo.annotations.push({
             type: "run",
-            description: `${failureSlug(config)}: ${result.actions.length} actions${result.finished ? ", match finished" : ""}${result.violation ? `, VIOLATION ${result.violation.kind}` : ""}`,
+            description: `${slug}: ${result.actions.length} actions${result.finished ? ", match finished" : ""}${result.violation ? `, VIOLATION ${result.violation.kind}` : ""}`,
           });
-          if (result.violation === null) continue;
+          if (result.violation === null) return;
           const known = matchKnown(result.violation, KNOWN);
           if (known) {
             testInfo.annotations.push({
               type: "known violation",
-              description: `#${known.issue} ${result.violation.kind}: ${result.violation.detail} (${failureSlug(config)})`,
+              description: `#${known.issue} ${result.violation.kind}: ${result.violation.detail} (${slug})`,
             });
-            continue;
+            return;
           }
           // #1292: grava e imprime a violação original ANTES de encolher (seed, ações, detalhe);
           // se o shrink estourar o tempo ou o runner morrer, a falha já está no artefato.
@@ -135,29 +143,33 @@ test.describe("board invariants in random matches (#782)", () => {
               description: (error as Error).message.slice(0, 300),
             });
           }
-          const verify = await runOnce(browser, config, minimal, {
-            deadline: violationDeadline,
-          });
+          let verify: RunResult | null = null;
+          try {
+            verify = await runOnce(browser, config, minimal, { deadline: violationDeadline });
+          } catch (error) {
+            testInfo.annotations.push({
+              type: "replay-error",
+              description: (error as Error).message.slice(0, 300),
+            });
+          }
           const reproducedOnMinimal =
+            verify !== null &&
             verify.violation !== null &&
             verify.violation.kind === result.violation.kind &&
             verify.violation.detail === result.violation.detail;
           await saveFailure(config, result, minimal, reproducedOnMinimal, testInfo);
           console.log(
-            `[property] shrunk ${failureSlug(config)} original=${result.actions.length} minimal=${minimal.length} reproduced=${reproducedOnMinimal} actions=${JSON.stringify(minimal)}`,
+            `[property] shrunk ${slug} original=${result.actions.length} minimal=${minimal.length} reproduced=${reproducedOnMinimal} actions=${JSON.stringify(minimal)}`,
           );
-          failures.push(
-            `${failureSlug(config)} PROP_SEED=${BASE_SEED}: ${result.violation.kind}: ${result.violation.detail}\n` +
+          throw new Error(
+            `Invariant violation: ${slug} PROP_SEED=${BASE_SEED}: ${result.violation.kind}: ${result.violation.detail}
+` +
               `  original ${result.actions.length} actions, minimal ${minimal.length}: ${minimal.join(" > ")}`,
           );
-        } catch (error) {
-          // Uma execução quebrada não pode esconder os decks/viewports seguintes.
-          failures.push(
-            `${failureSlug(config)} PROP_SEED=${BASE_SEED}: harness error: ${(error as Error).message}`,
-          );
+        } finally {
+          console.log(`[property] ${slug} took ${Math.round((Date.now() - started) / 1000)}s`);
         }
-      }
-      if (failures.length > 0) throw new Error(`Invariant violations:\n${failures.join("\n")}`);
-    });
+      });
+    }
   }
 });
