@@ -262,7 +262,10 @@ export function ChainAction({
           data-locked={locked ? "true" : undefined}
           data-cued={bandBeaconActive ? "true" : undefined}
           data-beacon={beacon ? "true" : undefined}
-          disabled={!intent || locked}
+          // The lock is not `disabled`: the button keeps taking focus back when a
+          // decision closes, while clicks are ignored below.
+          disabled={!intent}
+          aria-disabled={locked ? true : undefined}
           onClick={(event) => {
             if (!intent) return;
             const now = Date.now();

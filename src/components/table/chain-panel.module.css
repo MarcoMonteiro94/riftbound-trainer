@@ -947,32 +947,33 @@
   background: var(--color-tint-pressed);
 }
 
-.action[data-place="band"]:disabled {
+.action[data-place="band"]:disabled,
+.action[data-place="band"][aria-disabled="true"] {
   border-color: var(--color-border);
   background: color-mix(in srgb, var(--color-fill-2) 70%, transparent);
   color: var(--color-text-disabled);
 }
 
 @media (hover: hover) {
-  .action[data-place="band"]:enabled:hover {
+  .action[data-place="band"]:enabled:not([aria-disabled="true"]):hover {
     background: color-mix(in srgb, var(--color-success) 88%, var(--color-bg-deep));
   }
 
-  .action[data-place="band"][data-kind="passPriority"]:enabled:hover {
+  .action[data-place="band"][data-kind="passPriority"]:enabled:not([aria-disabled="true"]):hover {
     background: color-mix(in srgb, var(--color-domain-mind) 88%, var(--color-bg-deep));
   }
 
-  .action[data-place="band"][data-kind="endTurn"]:enabled:hover {
+  .action[data-place="band"][data-kind="endTurn"]:enabled:not([aria-disabled="true"]):hover {
     border-color: color-mix(in srgb, var(--color-text) 42%, transparent);
     background: color-mix(in srgb, var(--color-bg-deep) 84%, var(--color-text) 4%);
   }
 
-  .action[data-place="band"][data-gold="true"]:enabled:hover {
+  .action[data-place="band"][data-gold="true"]:enabled:not([aria-disabled="true"]):hover {
     border-color: var(--color-primary-hover);
     background: var(--color-primary-hover);
   }
 
-  .action[data-place="band"][data-respond="true"]:enabled:hover {
+  .action[data-place="band"][data-respond="true"]:enabled:not([aria-disabled="true"]):hover {
     border-color: var(--color-primary);
     background: var(--color-primary-soft);
   }

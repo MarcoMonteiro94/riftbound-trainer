@@ -268,7 +268,8 @@ export async function answerChainWindow(page: Page): Promise<boolean> {
     .evaluate(
       (el) => {
         const button = el as HTMLButtonElement;
-        if (button.disabled || button.textContent === "End Turn") return false;
+        if (button.disabled || button.getAttribute("aria-disabled") === "true") return false;
+        if (button.textContent === "End Turn") return false;
         button.click();
         return true;
       },

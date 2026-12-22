@@ -301,6 +301,11 @@ describe("Center band (#1294)", () => {
       expect(controller.getState().chain.items).toHaveLength(0);
       expect(action().textContent).not.toBe("Resolve");
       expect(action().getAttribute("data-locked")).toBe("true");
+      expect(action().getAttribute("aria-disabled")).toBe("true");
+      // Focusable while locked, so a closing decision can hand the focus back (#961).
+      expect(action().disabled).toBe(false);
+      act(() => action().focus());
+      expect(document.activeElement).toBe(action());
       const seq = controller.getState().seq;
       act(() => action().click());
       expect(controller.getState().seq).toBe(seq);
