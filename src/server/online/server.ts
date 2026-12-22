@@ -41,6 +41,7 @@ import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
 import { RoomManager, type RoomConnection } from "./rooms";
 import { ensureQueueService, type QueueService } from "./queue-service";
 import { SlidingWindowLimiter, resolveClientIp, type ClientIpHeader } from "./security";
+import { onlineBuildVersion } from "./version";
 
 /** Headroom above `MAX_SERVER_MESSAGE_BYTES` so a long-match snapshot never trips backpressure. */
 export const DEFAULT_MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
@@ -91,6 +92,8 @@ export interface OnlineServerOptions {
   readonly httpRequestTimeoutMs?: number;
   /** Readiness probe for `/readyz` (rejects/false -> 503); absent means always ready. */
   readonly readyCheck?: () => Promise<boolean | void>;
+  /** Commit SHA reported by `/version`; defaults to the build-time SHA or `unknown`. */
+  readonly version?: string;
   readonly logger?: OnlineLogger;
   readonly now?: () => number;
   /** Saved-deck lookup used by lobby `saved` choices. */
@@ -330,6 +333,7 @@ export async function startOnlineServer(
   const httpHeadersTimeoutMs = options.httpHeadersTimeoutMs ?? defaults.httpHeadersTimeoutMs;
   const httpRequestTimeoutMs = options.httpRequestTimeoutMs ?? defaults.httpRequestTimeoutMs;
   const readyCheck = options.readyCheck;
+  const version = options.version?.trim() || onlineBuildVersion();
   const host = options.host ?? defaults.host;
 
   const actionLimiter = new SlidingWindowLimiter(actionMax, actionWindow);
@@ -383,6 +387,11 @@ export async function startOnlineServer(
     if (req.method === "GET" && pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.method === "GET" && pathname === "/version") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end(JSON.stringify({ version }));
       return;
     }
     if (req.method === "GET" && pathname === "/readyz") {
