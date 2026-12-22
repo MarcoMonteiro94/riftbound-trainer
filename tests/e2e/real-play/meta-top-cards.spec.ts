@@ -335,6 +335,13 @@ async function playCustomFlow(page: Page, testCase: MetaCardCase): Promise<void>
   if (flow === undefined) throw new Error(`No custom flow for ${testCase.name}.`);
   const template = loadMetaTemplate(testCase.template);
   const deck = withMetaCards(template, testCase.name, testCase.helper, { extra: flow.extra });
+  if (flow.caster !== undefined) {
+    // #1285: Auto resolve passes your own spell's Priority, so the counter must hold the
+    // Chain open like a player who wants to answer their own spell: switch it off first.
+    await page.addInitScript(() =>
+      window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
+    );
+  }
   await startMatch(page, {
     deck,
     seed: flow.seed,

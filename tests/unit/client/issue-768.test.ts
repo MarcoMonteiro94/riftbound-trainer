@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createScenarioController } from "@/lib/sim/client/scenarios";
 import type { IntentInput } from "@/lib/sim/engine";
 
-// #768: Azir's activated ability resolves itself with "Resolve triggers automatically".
+// #768: Azir's activated ability resolves itself with "Auto resolve".
 function activateAzir(auto: boolean) {
   const c = createScenarioController("azir-weaponmaster");
   c.setAutoResolveTriggers(auto);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // #641: your own mandatory trigger (Annie - Dark Child at the end of your turn) no longer
-// waits for a Resolve click against the bot; "Resolve triggers automatically" turns it off.
+// waits for a Resolve click against the bot; "Auto resolve" turns it off.
 const header = (page: Page) => page.locator("header");
 const action = (page: Page) => page.getByTestId("chain-action");
 const toggle = (page: Page) => page.getByTestId("auto-resolve-toggle");

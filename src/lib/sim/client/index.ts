@@ -18,6 +18,7 @@ export * from "./auto-play";
 export * from "./bot-protocol";
 export * from "./bot-runner";
 export * from "./paced-runner";
+export * from "./auto-resolve-pacer";
 export * from "./match-store";
 export * from "./tutorial";
 export * from "./tutorial-store";
