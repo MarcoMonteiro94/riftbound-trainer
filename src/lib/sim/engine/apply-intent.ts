@@ -408,7 +408,9 @@ function performIntent(
         events.push(
           ...settleChain(draft, { defs, rules: runtimeRules, prior: { events, before: initial } }),
         );
-        syncPrintedReplacements(draft, defs, runtimeRules.effectProviders);
+        // No caminho `dry` o estado é descartado depois do veredito: sincronizar
+        // os replacements impressos não muda mais nenhuma checagem (#1313).
+        if (!dry) syncPrintedReplacements(draft, defs, runtimeRules.effectProviders);
       }
       draft.seq = state.seq + 1;
     });
