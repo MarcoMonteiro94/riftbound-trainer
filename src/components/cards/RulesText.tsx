@@ -65,23 +65,37 @@ export function SymbolIcon({ symbol }: { symbol: RulesSymbol }) {
   }
 }
 
+function segments(line: string) {
+  return parseRulesLine(line).map((seg, j) => {
+    if (seg.kind === "text") return seg.text;
+    if (seg.kind === "keyword") {
+      return (
+        <strong key={j} className={styles.term}>
+          {seg.text}
+        </strong>
+      );
+    }
+    return <SymbolIcon key={j} symbol={seg.symbol} />;
+  });
+}
+
+/** The same text run into a single inline flow, for a one-line label that truncates. */
+export function RulesInline({ lines }: { lines: readonly string[] }) {
+  return lines.map((line, i) => (
+    <span key={i}>
+      {i === 0 ? null : " "}
+      {segments(line)}
+    </span>
+  ));
+}
+
 /** The rules text of a card, one paragraph per printed line. */
 export function RulesText({ lines }: { lines: readonly string[] }) {
   return (
     <div className={styles.rules} data-testid="card-text">
       {lines.map((line, i) => (
         <p key={i} className={line.startsWith("• ") ? styles.rulesItem : undefined}>
-          {parseRulesLine(line).map((seg, j) => {
-            if (seg.kind === "text") return seg.text;
-            if (seg.kind === "keyword") {
-              return (
-                <strong key={j} className={styles.term}>
-                  {seg.text}
-                </strong>
-              );
-            }
-            return <SymbolIcon key={j} symbol={seg.symbol} />;
-          })}
+          {segments(line)}
         </p>
       ))}
     </div>

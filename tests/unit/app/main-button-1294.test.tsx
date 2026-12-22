@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RulesInline } from "@/components/cards/RulesText";
 import { MatchTable } from "@/app/practice/match-table";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController } from "@/lib/sim/client";
@@ -95,6 +96,24 @@ function stayOnSeat() {
   )!;
   act(() => p1.click());
 }
+
+describe("Chain rule in the band (#1294)", () => {
+  it("draws the symbols as icons, never as :rb_ codes", () => {
+    act(() =>
+      root.render(
+        <p>
+          <RulesInline
+            lines={["[Hidden] (Hide now for :rb_rune_rainbow:.)", ":rb_exhaust:: go."]}
+          />
+        </p>,
+      ),
+    );
+    expect(container.textContent).not.toContain(":rb_");
+    expect(
+      [...container.querySelectorAll('[role="img"]')].map((el) => el.getAttribute("aria-label")),
+    ).toEqual(["Power of any domain Rune", "Exhaust"]);
+  });
+});
 
 describe("main button position preference (#1294)", () => {
   it("parses known choices, resolves defaults per layout and persists the device choice", () => {

@@ -35,6 +35,7 @@ import { useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/r
 import { findCatalogCard } from "@/lib/sim/cards";
 import { rulesTextToPlain } from "@/lib/sim/cards/rules-text";
 import { CardImage, ViewCardButton } from "@/components/cards";
+import { RulesInline } from "@/components/cards/RulesText";
 import { catalogPreview } from "@/components/cards/catalog-preview";
 import { useOpponentName } from "./opponent-name";
 import { useSeatPlate } from "./player-names";
@@ -301,7 +302,7 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
             <span className={ownerClass}>{owner}</span>
           </p>{" "}
           <p className={styles.detail} title={ruleText}>
-            {ruleText}
+            <RulesInline lines={topPreview?.rulesText ?? []} />
           </p>
         </div>
       );
