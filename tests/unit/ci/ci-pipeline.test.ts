@@ -144,19 +144,19 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });
 
-  it("shards real play in two on desktop and one on mobile (#915/#1226)", () => {
+  it("shards real play in three on desktop and one on mobile (#915/#1226)", () => {
     const real = jobBlock(workflow, "e2e-real-play");
-    for (const shard of [1, 2]) {
+    for (const shard of [1, 2, 3]) {
       expect(real).toContain("project: desktop");
       expect(real).toContain(`slug: desktop-${shard}`);
-      expect(real).toContain(`args: --shard=${shard}/2`);
+      expect(real).toContain(`args: --shard=${shard}/3`);
     }
-    // 60:84 deixa os 60 meta-top-cards no 2/2 e equilibra os shards do desktop.
-    expect(real.match(/weights: "60:84"/g)).toHaveLength(2);
     expect(real).toContain("project: mobile");
     expect(real).toContain("slug: mobile-1");
     expect(real).toContain('args: ""');
-    expect(real).not.toContain("--shard=1/2 --project=mobile");
+    for (const project of ["desktop", "mobile"]) {
+      expect(real).not.toContain(`--shard=1/2 --project=${project}`);
+    }
     expect(real).toContain(
       "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} ${{ matrix.args }}",
     );
@@ -297,10 +297,10 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(config.workers).toBe(4);
   });
 
-  it("records real-play video, trace and screenshots only on failure", async () => {
+  it("keeps proof screenshots on failure without recording video/trace (#1226)", async () => {
     const { realPlayUse } = await import("../../../tests/e2e/real-play/support");
-    expect(realPlayUse.video).toBe("retain-on-failure");
-    expect(realPlayUse.trace).toBe("retain-on-failure");
+    expect(realPlayUse.video).toBe("off");
+    expect(realPlayUse.trace).toBe("off");
     expect(realPlayUse.screenshot).toBe("only-on-failure");
     expect(realPlayUse.deviceScaleFactor).toBe(2);
   });

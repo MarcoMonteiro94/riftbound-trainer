@@ -340,26 +340,29 @@ jobs:
     needs: checks
     if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # 2 shards no desktop (regras/cartas/bot; 66:66 divide o meta-top-cards) e 1 no
-    # mobile (layout/toque/preview), retries 0 e mídia só em falha (#882/#915/#1226).
+    # 3 shards no desktop (metade do trabalho pesado de regras/cartas/bot) e 1 no
+    # mobile (layout/toque/preview), retries 0 e mídia off para cortar job-min
+    # (as provas continuam em screenshots/estado no relatório) (#882/#915/#1226).
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: desktop 1/2
+          - name: desktop 1/3
             project: desktop
             slug: desktop-1
-            args: --shard=1/2
-            # 60:84 deixa todo o meta-top-cards no 2/2; o 1/2 fica com os specs
-            # pesados anteriores a ele (rodado no run 50974819617: 82/65 testes
-            # inclinados em 8,23/5,30 min; com o split 60/84 equilibra ~6,7/6,8) (#1226).
-            weights: "60:84"
-          - name: desktop 2/2
+            args: --shard=1/3
+            weights: ""
+          - name: desktop 2/3
             project: desktop
             slug: desktop-2
-            args: --shard=2/2
-            weights: "60:84"
+            args: --shard=2/3
+            weights: ""
+          - name: desktop 3/3
+            project: desktop
+            slug: desktop-3
+            args: --shard=3/3
+            weights: ""
           - name: mobile 1/1
             project: mobile
             slug: mobile-1
@@ -393,8 +396,8 @@ jobs:
             pnpm exec playwright install --with-deps chromium
           fi
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
-      # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
-      # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
+      # O vídeo/trace fica desligado para cortar tempo; as provas explícitas (Proof.shot/Proof.check,
+      # screenshots e match-state.json em falha) continuam no relatório HTML (#882/#1226).
       - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         if: always()

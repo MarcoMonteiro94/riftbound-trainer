@@ -26,8 +26,10 @@ export const test = base.extend<{ proof: Proof }>({
 });
 
 export const realPlayUse = {
-  video: "retain-on-failure" as const,
-  trace: "retain-on-failure" as const,
+  // A reprodução determinística guarda as provas por screenshot/estado; gravar
+  // vídeo e trace em todo teste passa por `retain-on-failure` e pesa no CI (#1226).
+  video: "off" as const,
+  trace: "off" as const,
   screenshot: "only-on-failure" as const,
   // 2x: o recorte do elemento verificado sai ampliado e legível (carta, Might, Facedown zone).
   deviceScaleFactor: 2,
