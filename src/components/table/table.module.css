@@ -259,6 +259,12 @@
   z-index: 5;
 }
 
+/* #1336: paying with runes spreads the row over the Base like the table rune choice;
+   it sits above the Base's play target so every Recycle button takes the click. */
+.areaRunes[data-paying] {
+  z-index: 10;
+}
+
 .playerOpponent .areaRunes {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -538,20 +544,26 @@
 }
 
 .runeSlot > .runeButton + .runeButton {
-  position: absolute;
-  top: calc(-1 * var(--touch-min) - 2px);
-  left: 50%;
-  z-index: 6;
-  width: var(--touch-min);
+  position: static;
+  transform: none;
+}
+
+.runeButton.recycleButton {
+  flex: none;
+  box-sizing: border-box;
+  width: auto;
   min-width: var(--touch-min);
   height: var(--touch-min);
   min-height: var(--touch-min);
-  transform: translateX(-50%);
+  padding: 0 2px;
   border: 1px solid var(--color-border-hover);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-text);
   font-size: 9px;
   line-height: 1.05;
+  white-space: nowrap;
 }
 
 .runeSlot:hover,
@@ -619,6 +631,7 @@
   border: 0;
   border-radius: var(--radius-card);
   color: var(--color-text);
+  font-family: var(--font-text);
   cursor: pointer;
 }
 
@@ -651,6 +664,112 @@
   font-size: 9px;
   line-height: 1.1;
   padding: 0 2px;
+  white-space: nowrap;
+}
+
+/* #1336: on phones the card is too low for two 44px targets, so Exhaust (the rune
+   card) and Recycle sit side by side in a row that scrolls inside its own band. The
+   row spreads over the Base and uses the full width of the player row. */
+.runes[data-paying-layout="scroll"],
+.areaRunes .runes[data-paying-layout="scroll"] {
+  position: relative;
+  display: flex;
+  flex: 0 0 var(--rune-paying-width, 100%);
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  width: var(--rune-paying-width, 100%);
+  max-width: none;
+  min-width: 0;
+  height: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.runes[data-paying-layout="scroll"] > li,
+.runes[data-paying-layout="scroll"] > li[data-exhausted],
+.runes[data-paying-layout="scroll"]:not([data-laid]) > li:not(:last-child),
+.runes[data-paying-layout="scroll"]:not([data-laid]) > li[data-exhausted]:not(:last-child) {
+  position: static;
+  top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  flex: none;
+  width: auto;
+  height: var(--placed-card-height);
+  margin-inline-end: 0;
+}
+
+.runes[data-paying-layout="scroll"] > li > .runeButton:not(.recycleButton) {
+  position: static;
+  flex: none;
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  transform: none;
+}
+
+.runes[data-paying-layout="scroll"] > li[data-exhausted] > .runeButton:not(.recycleButton) {
+  width: var(--placed-card-height);
+  height: var(--placed-card-height);
+}
+
+.runes[data-paying-layout="scroll"] > li > .runeButton:not(.recycleButton) .rune,
+.runes[data-paying-layout="scroll"] > li[data-exhausted] > .runeButton:not(.recycleButton) .rune {
+  flex: none;
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
+}
+
+.runes[data-paying-layout="scroll"] > li > .recycleButton {
+  position: static;
+  flex: none;
+  width: auto;
+  min-width: var(--touch-min);
+  height: var(--touch-min);
+  min-height: var(--touch-min);
+  transform: none;
+}
+
+/* #1336: on desktop the card is tall enough for two stacked targets: the row keeps
+   the overlapping layout with each rune's strip and domain mark, Exhaust on top and
+   Recycle inside the bottom of the rune's own strip. The row only scrolls if even the
+   minimum step does not fit over the Base. */
+.runes[data-paying-layout="stacked"] {
+  position: relative;
+  display: block;
+  flex: 0 0 var(--rune-paying-width, 100%);
+  width: var(--rune-paying-width, 100%);
+  max-width: none;
+  height: var(--placed-card-height);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.runes[data-paying-layout="stacked"] > li[data-exhausted] {
+  top: 0;
+  height: var(--placed-card-height);
+}
+
+.runes[data-paying-layout="stacked"] > .runeSlot > .recycleButton {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 7;
+  width: var(--rune-visible, var(--touch-min));
+  min-width: var(--touch-min);
+  height: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 2px;
+  box-sizing: border-box;
+  transform: none;
 }
 
 .pool {
@@ -1032,8 +1151,13 @@
   display: block;
   width: auto;
   min-width: 0;
+  min-height: 0;
+  height: auto;
   padding: 0;
   border: 0;
+  outline: none;
+  transform: none;
+  box-shadow: none;
   background: none;
   color: inherit;
   font: inherit;

@@ -16,13 +16,6 @@ export const KNOWN: readonly KnownViolation[] = [
     detail: /^button\[(?:Resolve|Pass|Pass Focus|End Turn)\] is covered by play-action > /,
     issue: 1308,
   },
-  // #1336: no monitor largo os botões Recycle sobem sobre a área do battlefield e a lista de
-  // unidades de lá fica por cima deles ao escolher runas.
-  {
-    kind: "covered",
-    detail: /^button\[Recycle [^\]]*Rune[^\]]*\] is covered by ul\[[^\]]*units at [^\]]*\]/,
-    issue: 1336,
-  },
   // #1341: no celular deitado uma unidade some no leque de 6 do mesmo battlefield e o alvo
   // Choose dela fica 0/49 sob a imagem de outra unidade do mesmo leque.
   {

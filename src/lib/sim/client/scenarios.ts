@@ -33,6 +33,20 @@ import {
 } from "./fixtures/crowded-field";
 import { BASE_UNITS_CONFIG, BASE_UNITS_DEFS } from "./fixtures/base-units";
 import { BASE_FAN_CONFIG, BASE_FAN_DEFS } from "./fixtures/base-fan";
+import {
+  RECYCLE_1336_CONFIG,
+  RECYCLE_1336_DEFS,
+  RECYCLE_1336_IDS,
+  RECYCLE_1336_VIEWER,
+  recycle1336Parts,
+  recycleRunesIntents,
+  type Recycle1336Id,
+} from "./fixtures/recycle-runes-1336";
+import {
+  BASE_GEAR_1337_CONFIG,
+  BASE_GEAR_1337_DEFS,
+  BASE_GEAR_1337_INTENTS,
+} from "./fixtures/base-gear-1337";
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
@@ -613,6 +627,8 @@ export const SCENARIO_IDS = [
   "hidden-astral-heron",
   "hall-discipline-defy",
   "guardian-angel",
+  "base-gear-1337",
+  ...RECYCLE_1336_IDS,
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -743,7 +759,32 @@ const GUARDIAN_ANGEL_INTENTS: readonly IntentInput[] = [
   { type: "passFocus", seat: "p2" },
 ];
 
+const RECYCLE_1336_SCENARIOS = Object.fromEntries(
+  RECYCLE_1336_IDS.map((id) => {
+    const { count, side } = recycle1336Parts(id as Recycle1336Id);
+    return [
+      id,
+      {
+        description: `#1336: ${count} Fury runes, Rune Probe in hand and a Showdown open at the ${side} battlefield.`,
+        config: RECYCLE_1336_CONFIG,
+        defs: RECYCLE_1336_DEFS,
+        viewer: RECYCLE_1336_VIEWER,
+        intents: recycleRunesIntents(count, side),
+      },
+    ];
+  }),
+) as unknown as Readonly<Record<Recycle1336Id, Scenario>>;
+
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
+  ...RECYCLE_1336_SCENARIOS,
+  "base-gear-1337": {
+    description:
+      "#1337: p1's Base holds a selectable Equipment, a read-only Gear and an exhausted Equipment beside a unit.",
+    config: BASE_GEAR_1337_CONFIG,
+    defs: BASE_GEAR_1337_DEFS,
+    viewer: "p1",
+    intents: BASE_GEAR_1337_INTENTS,
+  },
   "spell-on-chain": {
     description: "A spell awaits both players passing Priority.",
     config: duelConfig(SEED),
