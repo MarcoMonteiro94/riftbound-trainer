@@ -12,6 +12,7 @@ import {
   E2E_PLAYER_EMAIL,
   E2E_PLAYER_ID,
 } from "./support/auth-state";
+import { expectFeedbackItemInList } from "./support/feedback-list";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -125,10 +126,13 @@ test.describe("regular player", () => {
     expect(body.page).toBe(body.totalPages);
     expect(body.items.length).toBeGreaterThan(0);
 
-    const lastPage = body.totalPages;
     await page.goto("/feedback?page=99");
-    await expect(page).toHaveURL(new RegExp(`/feedback\\?page=${lastPage}$`));
+    await expect(page).toHaveURL(/\/feedback\?page=\d+$/);
     await expect(page.getByTestId("feedback-loading")).toHaveCount(0);
+    // URL and pagination come from the same response, so they still agree if
+    // another test inserted rows while page 99 was clamped (#1325).
+    const lastPage = Number(new URL(page.url()).searchParams.get("page"));
+    expect(lastPage).toBeGreaterThanOrEqual(2);
     await expect(page.getByTestId("feedback-item").first()).toBeVisible();
     await expect(page.getByTestId("feedback-empty")).toHaveCount(0);
     await expect(page.getByTestId("feedback-pagination")).toContainText(
@@ -148,7 +152,11 @@ test.describe("regular player", () => {
     await openFeedbackDialog(page, closedTitle);
     await expect(page).toHaveURL(/\/feedback$/);
     await expect(page.getByTestId("feedback-sent-notice")).toContainText("It is listed below.");
-    await expect(page.getByTestId("feedback-item").filter({ hasText: closedTitle })).toBeVisible();
+    const closedItem = await expectFeedbackItemInList(page, await db(), {
+      title: closedTitle,
+      scope: { kind: "user", userId: USER.id },
+    });
+    await expect(closedItem).toBeVisible();
 
     const pagedTitle = tag("New from page two");
     await page.goto("/feedback?page=2");
@@ -157,7 +165,11 @@ test.describe("regular player", () => {
     await openFeedbackDialog(page, pagedTitle);
     await expect(page).toHaveURL(/\/feedback$/);
     await expect(page.getByTestId("feedback-sent-notice")).toContainText("It is listed below.");
-    await expect(page.getByTestId("feedback-item").filter({ hasText: pagedTitle })).toBeVisible();
+    const pagedItem = await expectFeedbackItemInList(page, await db(), {
+      title: pagedTitle,
+      scope: { kind: "user", userId: USER.id },
+    });
+    await expect(pagedItem).toBeVisible();
   });
 });
 
