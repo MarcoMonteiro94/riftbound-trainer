@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answerChainWindow } from "../../scripts/play/driver";
 
 // #641: your own mandatory trigger (Annie - Dark Child at the end of your turn) no longer
 // waits for a Resolve click against the bot; "Auto resolve" turns it off.
@@ -24,7 +25,7 @@ async function waitForMyTurn(page: Page) {
       .isVisible();
     const button = action(page);
     if (mine && (await button.isEnabled()) && (await button.textContent()) === "End Turn") return;
-    if (!mine && (await button.isEnabled())) await button.click({ timeout: 1_000 }).catch(() => {});
+    if (!mine) await answerChainWindow(page);
     throw new Error("not my turn yet");
   }).toPass({ timeout: 30_000 });
 }

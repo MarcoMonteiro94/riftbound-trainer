@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import {
+  answerChainWindow,
   chainAction,
   chooseTarget,
   endTurn,
@@ -104,10 +105,7 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   for (let step = 0; step < 50; step++) {
     if ((await cardLabel(page, "Your Base", "Scuttle Crab")).includes("with Cull attached")) break;
     if (await answerDecision(page)) continue;
-    const action = chainAction(page);
-    const text = (await action.textContent().catch(() => "")) ?? "";
-    if (text !== "" && text !== "End Turn" && (await action.isEnabled().catch(() => false))) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(150);
       continue;
     }

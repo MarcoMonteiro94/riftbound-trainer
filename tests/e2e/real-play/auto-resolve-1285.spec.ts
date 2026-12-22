@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   answer,
+  answerChainWindow,
   chainAction,
   endTurn,
   handCard,
@@ -126,12 +127,32 @@ test("a spell with two own triggers resolves its whole Chain without Resolve, st
   await proof.shot("2-hall-decision");
   await answer(page, true);
 
+  // Sem Skip animation, o jogador vê os itens na Chain antes de eles saírem.
+  const chainPanel = page.getByRole("region", { name: "Chain", exact: true });
+  await expect(chainPanel).toBeVisible();
+  await expect(chainPanel.locator("h2")).toContainText("4");
+  await expect(chainPanel).toContainText("Ravenbloom Student");
+  proof.note(
+    "Chain showed 4 items (Dredge Up, Abandoned Hall and both Ravenbloom triggers) before resolving.",
+  );
+
   // The rest of the Chain resolves on its own; no Resolve click ever happens.
   await expect(chainAction(page)).toHaveText("End Turn", { timeout: 20_000 });
   await expect.poll(async () => mightOf(await ravenbloomAt(page, "Your Base"))).toBe(3);
   await expect.poll(async () => mightOf(await ravenbloomAt(page, /Abandoned Hall/))).toBe(4);
   const baseAfter = mightOf(await ravenbloomAt(page, "Your Base"));
   const hallAfter = mightOf(await ravenbloomAt(page, /Abandoned Hall/));
+  // O log continua na ordem: os dois gatilhos dos Students antes do gatilho do Hall.
+  const resolvedLog = (await page.getByTestId("turn-log").innerText()).replace(/\s+/g, " ");
+  const ravenBuffs = [...resolvedLog.matchAll(/Ravenbloom Student gave \+1 Might/g)].map(
+    (match) => match.index ?? -1,
+  );
+  const hallBuff = resolvedLog.indexOf("Abandoned Hall gave +1 Might");
+  expect(ravenBuffs.length).toBeGreaterThanOrEqual(2);
+  expect(hallBuff).toBeGreaterThan(Math.max(...ravenBuffs));
+  proof.note(
+    `Log order: Ravenbloom buffs at ${ravenBuffs.join(", ")}, Hall buff at ${hallBuff}; ${resolvedLog.slice(hallBuff - 80, hallBuff + 80)}`,
+  );
   proof.note(
     `After Dredge Up: Base Ravenbloom ${baseAfter} Might, Hall Ravenbloom ${hallAfter} Might`,
   );
@@ -245,14 +266,10 @@ test("the opponent's item waits when a Reaction is playable in hand", async ({ p
       if (label !== "End Turn" && (await action.isEnabled().catch(() => false))) {
         await page.waitForTimeout(60);
         if (await reaction.isEnabled({ timeout: 300 }).catch(() => false)) continue;
-        await action
-          .evaluate((el) => {
-            const button = el as HTMLButtonElement;
-            if (!button.disabled && button.textContent !== "End Turn") button.click();
-          })
-          .catch(() => {});
-        await page.waitForTimeout(80);
-        continue;
+        if (await answerChainWindow(page)) {
+          await page.waitForTimeout(80);
+          continue;
+        }
       }
       if (label === "End Turn" && (await turnNumber(page)) > before) break;
       await page.waitForTimeout(80);

@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import {
   answer,
+  answerChainWindow,
   chooseTarget,
   endTurn,
   equipPopover,
@@ -191,9 +192,7 @@ test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designat
       await page.waitForTimeout(80);
       continue;
     }
-    const text = (await action.textContent().catch(() => "")) ?? "";
-    if (text !== "" && text !== "End Turn" && (await action.isEnabled().catch(() => false))) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(80);
       continue;
     }

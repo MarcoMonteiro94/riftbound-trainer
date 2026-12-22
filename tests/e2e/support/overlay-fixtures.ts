@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   answer,
+  answerChainWindow,
   chooseTarget,
   endTurn,
   handCard,
@@ -101,7 +102,6 @@ export const ORDER_TRIGGERS_DECK: DeckFile = {
 };
 
 const decision = (page: Page) => page.getByTestId("decision");
-const chainAction = (page: Page) => page.getByTestId("chain-action");
 
 /** Joga a carta da mão pagando automático, como um jogador no desktop. */
 async function playCard(page: Page, name: string): Promise<void> {
@@ -118,7 +118,6 @@ async function playCard(page: Page, name: string): Promise<void> {
 /** Resolve prompts pequenos (Yes/No/Confirm) até abrir o orderItems pedido. */
 async function settleUntilLongOrder(page: Page, minimum: number): Promise<number> {
   const sheet = decision(page);
-  const action = chainAction(page);
   for (let step = 0; step < 60; step += 1) {
     if (await sheet.isVisible().catch(() => false)) {
       const text = (await sheet.innerText().catch(() => "")) ?? "";
@@ -154,14 +153,7 @@ async function settleUntilLongOrder(page: Page, minimum: number): Promise<number
         continue;
       }
     }
-    const label = (await action.textContent().catch(() => "")) ?? "";
-    if (
-      label !== "" &&
-      label !== "End Turn" &&
-      (await action.isVisible().catch(() => false)) &&
-      (await action.isEnabled().catch(() => false))
-    ) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(150);
       continue;
     }
@@ -203,11 +195,6 @@ export async function reachTrashWithFiveCards(page: Page): Promise<void> {
 
 /** Garen - Rugged no Base e pronto para atacar Bandle Scouts' Academy (seed 5). */
 async function reachGarenAttackReady(page: Page): Promise<void> {
-  // #1285: this overlay matrix asks about the target toast/arrow and the combat damage sheet, so
-  // it holds the Chain open like a player who wants to read it instead of auto resolving it.
-  await page.addInitScript(() =>
-    window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
-  );
   await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 5, skipAnimation: true });
   const base = page.getByRole("region", { name: "Your Base" });
   const garenInBase = base.getByRole("img", { name: /^Garen - Rugged/ });
@@ -286,7 +273,6 @@ export async function reachCombatDamageAssignment(page: Page): Promise<void> {
 
   const auto = page.getByRole("button", { name: "Auto-assign", exact: true });
   const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
-  const action = chainAction(page);
   for (let step = 0; step < 80; step += 1) {
     if (await auto.isVisible().catch(() => false)) break;
     if (
@@ -308,14 +294,7 @@ export async function reachCombatDamageAssignment(page: Page): Promise<void> {
       }
     }
     if (answered) continue;
-    const label = (await action.textContent().catch(() => "")) ?? "";
-    if (
-      label !== "" &&
-      label !== "End Turn" &&
-      (await action.isVisible().catch(() => false)) &&
-      (await action.isEnabled().catch(() => false))
-    ) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(150);
       continue;
     }

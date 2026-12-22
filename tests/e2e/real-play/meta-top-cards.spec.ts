@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
+  answerChainWindow,
   chainAction,
   endTurn,
   escapeRe,
@@ -254,12 +255,7 @@ async function interceptReaction(page: Page, name: string, effect: string): Prom
             await page.waitForTimeout(250);
             continue;
           }
-          const action = chainAction(page);
-          if (
-            (await action.isEnabled().catch(() => false)) &&
-            (await action.textContent().catch(() => "")) !== "End Turn"
-          ) {
-            await action.click().catch(() => {});
+          if (await answerChainWindow(page)) {
             await page.waitForTimeout(250);
           }
           if ((await logText(page)).includes(effect)) return;
