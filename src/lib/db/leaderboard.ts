@@ -11,7 +11,7 @@
  * deadline SSR de 4 s do `readWithDeadline` (#1062); a query única segue
  * barata com o pool `pg` max 10 (#1135).
  */
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   toLeaderboardEntry,
@@ -22,6 +22,18 @@ import {
 import { SEASON_PATTERN } from "@/lib/sim/online/ranked";
 
 export type LeaderboardDb = NodePgDatabase<Record<string, unknown>>;
+
+/**
+ * Expressão SQL da posição no ladder, compartilhada entre o leaderboard
+ * (#1299) e o perfil (#1310): empate de pontos divide a posição (`rank()` por
+ * rating desc), então as duas telas nunca divergem. `partition` separa
+ * temporadas quando a consulta lê mais de uma.
+ */
+export function rankedPositionSql(rating: SQL, partition?: SQL): SQL<number> {
+  return partition === undefined
+    ? sql<number>`(rank() over (order by ${rating} desc))::int`
+    : sql<number>`(rank() over (partition by ${partition} order by ${rating} desc))::int`;
+}
 
 export interface LeaderboardQueryInput {
   readonly season: string;
@@ -121,7 +133,7 @@ last_match as materialized (
 board as (
   select
     s.account_id,
-    (rank() over (order by s.rating desc))::int as rank_value,
+    ${rankedPositionSql(sql.raw("s.rating"))} as rank_value,
     row_number() over (order by s.rating desc, s.games desc, s.account_id asc) as ordinal,
     s.rating,
     s.peak_rating,

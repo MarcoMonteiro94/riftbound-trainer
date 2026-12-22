@@ -44,6 +44,7 @@ const M_FALLBACK = "e1100000-0000-4000-8000-000000000005";
 const M_FOREIGN = "e1100000-0000-4000-8000-000000000006";
 
 const DAY = 86_400_000;
+const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const VIEWER_EMAIL = VIEWER.email;
 const OPPONENT_EMAIL = OPPONENT.email;
 
@@ -143,6 +144,10 @@ async function seed(): Promise<void> {
       (${VIEWER.id}, 'E2E Viewer'),
       (${OPPONENT.id}, 'E2E Rival')
     on conflict (id) do update set display_name = excluded.display_name`;
+  await sql`
+    insert into decks (id, owner_id, name, legend, champion)
+    values (${SAVED_DECK_ID}, ${VIEWER.id}, 'Viewer Saved New', 'Annie', 'Annie')
+    on conflict (id) do nothing`;
 
   const matches: SeedMatch[] = [
     {
@@ -262,6 +267,22 @@ async function seed(): Promise<void> {
       'concede', 1400, 1384, 1320, 1336
     )
     on conflict (match_id) do nothing`;
+  await sql`
+    update match_history set
+      first_player = 'p1',
+      turns = 12,
+      p1_score = 4,
+      p2_score = 8,
+      p1_battlefield = 'Zaun Warrens',
+      p2_battlefield = 'Minefield',
+      p1_opening_hand = '["SECRET RIVAL CARD"]'::jsonb,
+      p2_opening_hand = '["Flash", "Soulgorger"]'::jsonb,
+      p1_mulligan_returned = '[]'::jsonb,
+      p2_mulligan_returned = '["Flash"]'::jsonb,
+      p1_hand_kept = '["SECRET RIVAL CARD"]'::jsonb,
+      p2_hand_kept = '["Soulgorger", "Tideturner"]'::jsonb,
+      details_recorded_at = finished_at
+    where match_id = ${M_RANKED}`;
 }
 
 test.beforeAll(async () => {
@@ -322,6 +343,29 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       };
       ranked: unknown;
       topDecks: Record<string, unknown>[];
+      season: string;
+      seasonEndsAt?: string;
+      seasons: string[];
+      totals: { games: number; wins: number; losses: number; winRate: number };
+      last10: string[];
+      legends: {
+        legend: string;
+        games: number;
+        wins: number;
+        losses: number;
+        lastDeckName: string;
+      }[];
+      points: {
+        id: string;
+        season: string;
+        before: number;
+        after: number;
+        result: string;
+        yourLegend: string;
+        opponentLegend: string;
+        opponentName: string | null;
+      }[];
+      previous: unknown;
     };
     expect(stats).toMatchObject({
       games: 5,
@@ -335,6 +379,27 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       ranked: null,
     });
     expect(stats.winRate).toBeCloseTo(0.8);
+    expect(stats).toMatchObject({
+      season,
+      seasons: [season, oldSeason].sort().reverse(),
+      totals: { games: 4, wins: 4, losses: 0, winRate: 1 },
+      last10: ["win", "win", "win", "win"],
+      legends: [{ legend: "Annie", games: 4, wins: 4, losses: 0, lastDeckName: "Viewer Starter" }],
+      previous: null,
+      ranked: null,
+    });
+    expect(stats.points).toHaveLength(1);
+    expect(stats.points[0]).toMatchObject({
+      id: M_RANKED,
+      season,
+      before: 1320,
+      after: 1336,
+      result: "win",
+      yourLegend: "Annie",
+      opponentLegend: "Garen",
+      opponentName: "E2E Rival",
+    });
+    expect(stats.seasonEndsAt).toMatch(ISO_PATTERN);
     expect(stats.byMode.casual.winRate).toBeCloseTo(0.75);
     expect(stats.byMode.ranked.winRate).toBe(1);
     expect(stats.topDecks).toHaveLength(3);
@@ -373,6 +438,16 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
     expect(statsText).not.toContain(OPPONENT_EMAIL);
     expect(statsText).not.toContain("@");
 
+    const pastResponse = await api.get(`/api/me/stats?season=${oldSeason}`);
+    expect(pastResponse.status()).toBe(200);
+    const pastStats = (await pastResponse.json()) as Record<string, unknown>;
+    expect(pastStats).toMatchObject({
+      season: oldSeason,
+      totals: { games: 1, wins: 0, losses: 1 },
+      previous: null,
+    });
+    expect(pastStats).not.toHaveProperty("seasonEndsAt");
+
     // Matches list: newest first, deterministic tie order, compact projections.
     const listResponse = await api.get(`/api/me/matches?accountId=${OPPONENT.id}`);
     expect(listResponse.status()).toBe(200);
@@ -382,9 +457,11 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
         matchId: string;
         mode: string;
         result: string;
-        opponent: { displayName: string };
+        opponent: { displayName: string; legend: string } | null;
         yourDeck: Record<string, unknown>;
         opponentDeck: Record<string, unknown>;
+        score: { you: number; opponent: number } | null;
+        turns: number | null;
         durationMs: number;
         startedAt: string;
         finishedAt: string;
@@ -406,40 +483,41 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       matchId: M_FALLBACK,
       mode: "casual",
       result: "win",
-      opponent: { displayName: "Player" },
+      opponent: null,
       yourDeck: {
         name: "Viewer Starter",
         legend: "Annie",
         champion: "Annie",
         source: "starter",
       },
-      opponentDeck: { name: "No Profile Deck", legend: "Garen", champion: "Garen" },
+      opponentDeck: { legend: "Garen", champion: "Garen" },
+      score: null,
+      turns: null,
       durationMs: 30_000,
       reason: "victory",
       ratingDelta: null,
       season,
     });
-    const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-    expect(list.items[0]?.startedAt).toMatch(isoPattern);
-    expect(list.items[0]?.finishedAt).toMatch(isoPattern);
+    expect(list.items[0]?.startedAt).toMatch(ISO_PATTERN);
+    expect(list.items[0]?.finishedAt).toMatch(ISO_PATTERN);
     expect(Object.keys(list.items[1]!.yourDeck).sort()).toEqual([
       "champion",
       "legend",
       "name",
       "source",
     ]);
-    expect(Object.keys(list.items[1]!.opponentDeck).sort()).toEqual(["champion", "legend", "name"]);
+    expect(Object.keys(list.items[1]!.opponentDeck).sort()).toEqual(["champion", "legend"]);
     expect(list.items[1]).toMatchObject({
       matchId: M_TIE_2,
       result: "win",
-      opponent: { displayName: "E2E Rival" },
+      opponent: { displayName: "E2E Rival", legend: "Garen" },
       yourDeck: {
         name: "Viewer Saved New",
         legend: "Annie",
         champion: "Annie",
         source: "saved",
       },
-      opponentDeck: { name: "Rival Deck", legend: "Garen", champion: "Garen" },
+      opponentDeck: { legend: "Garen", champion: "Garen" },
       durationMs: 50_000,
       reason: "victory",
       ratingDelta: null,
@@ -448,7 +526,7 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
     expect(list.items[2]).toMatchObject({
       matchId: M_TIE_1,
       result: "win",
-      opponent: { displayName: "E2E Rival" },
+      opponent: { displayName: "E2E Rival", legend: "Garen" },
       yourDeck: { name: "Viewer Saved Old", source: "saved" },
       ratingDelta: null,
     });
@@ -458,7 +536,9 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       result: "win",
       reason: "concede",
       ratingDelta: 16,
-      opponent: { displayName: "E2E Rival" },
+      opponent: { displayName: "E2E Rival", legend: "Garen" },
+      score: { you: 8, opponent: 4 },
+      turns: 12,
     });
     expect(list.items[4]).toMatchObject({
       matchId: M_OLD,
@@ -473,6 +553,9 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
     expect(listText).not.toContain(OPPONENT_EMAIL);
     expect(listText).not.toContain(SAVED_DECK_ID);
     expect(listText).not.toContain("accountId");
+    expect(listText).not.toContain("Rival Deck");
+    expect(listText).not.toContain("No Profile Deck");
+    expect(listText).not.toContain("SECRET RIVAL CARD");
 
     // Filters: mode, 30d window, current and explicit past season.
     const ids = async (query: string): Promise<string[]> => {
@@ -488,6 +571,16 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
     expect(await ids("?period=30d")).toEqual([M_FALLBACK, M_TIE_2, M_TIE_1, M_RANKED]);
     expect(await ids("?period=season")).toEqual([M_FALLBACK, M_TIE_2, M_TIE_1, M_RANKED]);
     expect(await ids(`?period=season&season=${oldSeason}`)).toEqual([M_OLD]);
+    expect(await ids(`?season=${oldSeason}`)).toEqual([M_OLD]);
+    expect(await ids("?season=all")).toEqual([M_FALLBACK, M_TIE_2, M_TIE_1, M_RANKED, M_OLD]);
+    expect(await ids("?legend=Annie")).toEqual([M_FALLBACK, M_TIE_2, M_TIE_1, M_RANKED, M_OLD]);
+    expect(await ids("?legend=Garen")).toEqual([]);
+    const badLegend = await api.get("/api/me/matches?legend=%20");
+    expect(badLegend.status()).toBe(400);
+    expect(await badLegend.json()).toEqual({
+      error: "invalid_request",
+      message: "Legend must be a non-empty value.",
+    });
 
     // Cursor pagination with limit 1 crosses a finished_at tie without duplicates or gaps.
     const seen: string[] = [];
@@ -563,14 +656,24 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       matchId: M_RANKED,
       mode: "ranked",
       result: "win",
-      opponent: { displayName: "E2E Rival" },
+      opponent: { displayName: "E2E Rival", legend: "Garen" },
       yourDeck: {
         name: "Viewer Saved New",
         legend: "Annie",
         champion: "Annie",
         source: "saved",
       },
-      opponentDeck: { name: "Rival Deck", legend: "Garen", champion: "Garen" },
+      opponentDeck: { legend: "Garen", champion: "Garen" },
+      score: { you: 8, opponent: 4 },
+      turns: 12,
+      details: {
+        firstPlayer: "opponent",
+        battlefields: ["Minefield", "Zaun Warrens"],
+        openingHand: ["Flash", "Soulgorger"],
+        mulliganCount: 1,
+        points: { before: 1320, after: 1336 },
+        deckExists: true,
+      },
       durationMs: 120_000,
       reason: "concede",
       ratingDelta: 16,
@@ -580,8 +683,8 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
         opponent: { before: 1400, after: 1384 },
       },
     });
-    expect(detail.startedAt).toMatch(isoPattern);
-    expect(detail.finishedAt).toMatch(isoPattern);
+    expect(detail.startedAt).toMatch(ISO_PATTERN);
+    expect(detail.finishedAt).toMatch(ISO_PATTERN);
     const detailText = JSON.stringify(detail);
     for (const account of [VIEWER.id, OPPONENT.id, NO_PROFILE_ID]) {
       expect(detailText).not.toContain(account);
@@ -592,13 +695,18 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
     for (const key of ["intents", "log", "deckLists", "p1DeckId", "accountId", "roomId"]) {
       expect(detailText).not.toContain(key);
     }
+    expect(detailText).not.toContain("SECRET RIVAL CARD");
+    expect(detailText).not.toContain("Rival Deck");
 
     const casualDetail = await api.get(`/api/me/matches/${M_FALLBACK}`);
     expect(casualDetail.status()).toBe(200);
     expect(await casualDetail.json()).toMatchObject({
       matchId: M_FALLBACK,
       mode: "casual",
-      opponent: { displayName: "Player" },
+      opponent: null,
+      score: null,
+      turns: null,
+      details: null,
       ratingDelta: null,
       ratings: null,
     });

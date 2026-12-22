@@ -4,13 +4,14 @@ import {
   ME_TOP_DECKS_LIMIT,
   isMatchId,
   parseUserMatchesQueryParams,
+  parseUserStatsQueryParams,
   playerDisplayName,
   projectUserMatchDetail,
   projectUserMatchItem,
   projectUserStats,
-  type UserStatsRanked,
+  type UserRankedProfileWithPosition,
 } from "@/lib/me-stats";
-import { encodeMatchCursor, type DeckUsage, type StatsMatchRecord } from "@/lib/stats";
+import { encodeMatchCursor, type StatsMatchRecord } from "@/lib/stats";
 import { ALICE, ANNIE_DECK, BOB, GAREN_DECK, match, savedDeck } from "./fixtures";
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
@@ -45,6 +46,7 @@ describe("parseUserMatchesQueryParams (#1100)", () => {
       value: {
         mode: "all",
         range: { period: "all", season: null, startMs: null, endMs: null },
+        legend: null,
         cursor: null,
         limit: 20,
       },
@@ -171,7 +173,7 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
       matchId: MATCH_UUID,
       mode: "casual",
       result: "win",
-      opponent: { displayName: "Rival Two" },
+      opponent: { displayName: "Rival Two", legend: GAREN_DECK.legend },
       yourDeck: {
         name: ANNIE_DECK.name,
         legend: ANNIE_DECK.legend,
@@ -179,7 +181,6 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
         source: "starter",
       },
       opponentDeck: {
-        name: GAREN_DECK.name,
         legend: GAREN_DECK.legend,
         champion: GAREN_DECK.champion,
       },
@@ -189,9 +190,12 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
       reason: "victory",
       ratingDelta: null,
       season: "2026-12",
+      score: null,
+      turns: null,
     });
     expect(Object.keys(item!.yourDeck).sort()).toEqual(["champion", "legend", "name", "source"]);
-    expect(Object.keys(item!.opponentDeck).sort()).toEqual(["champion", "legend", "name"]);
+    expect(Object.keys(item!.opponentDeck).sort()).toEqual(["champion", "legend"]);
+    expect(JSON.stringify(item)).not.toContain(GAREN_DECK.name);
     expect(JSON.stringify(item)).not.toContain(ALICE);
     expect(JSON.stringify(item)).not.toContain(BOB);
   });
@@ -205,9 +209,12 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
     });
     expect(item?.result).toBe("loss");
     expect(item?.reason).toBe("concede");
-    expect(item?.opponent.displayName).toBe("Player");
+    expect(item?.opponent).toBeNull();
     expect(item?.yourDeck.name).toBe(GAREN_DECK.name);
-    expect(item?.opponentDeck.name).toBe(ANNIE_DECK.name);
+    expect(item?.opponentDeck).toEqual({
+      legend: ANNIE_DECK.legend,
+      champion: ANNIE_DECK.champion,
+    });
   });
 
   it("uses the saved-deck snapshot even when the deck was renamed or deleted", () => {
@@ -222,8 +229,8 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
       champion: "Annie",
       source: "saved",
     });
+    expect(item?.opponent).toEqual({ displayName: "Player", legend: "Annie" });
     expect(item?.opponentDeck).toEqual({
-      name: "Custom Rival",
       legend: "Annie",
       champion: "Annie",
     });
@@ -318,6 +325,9 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
       you: { before: 1350, after: 1334 },
       opponent: { before: 1500, after: 1516 },
     });
+    expect(p1Detail?.details).toBeNull();
+    expect(p1Detail?.score).toBeNull();
+    expect(p1Detail?.turns).toBeNull();
 
     const p2Detail = projectUserMatchDetail({
       record: ranked,
@@ -340,89 +350,286 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
   });
 });
 
-describe("projectUserStats (#1100)", () => {
-  const ranked: UserStatsRanked = {
+describe("projectUserStats (#1310)", () => {
+  const savedAnnie = savedDeck({ name: "Annie Burn" });
+  const savedAnnieCasual = savedDeck({ name: "Annie Casual" });
+  const rankedProfile: UserRankedProfileWithPosition = {
     season: "2026-12",
     rating: 1320,
     peakRating: 1340,
     games: 4,
     wins: 3,
     losses: 1,
-    rank: 2,
+    position: 2,
+  };
+  const novemberProfile: UserRankedProfileWithPosition = {
+    season: "2026-11",
+    rating: 1512,
+    peakRating: 1520,
+    games: 3,
+    wins: 2,
+    losses: 1,
+    position: 4,
+  };
+  const matches: StatsMatchRecord[] = [
+    match({
+      matchId: "m-nov",
+      season: "2026-11",
+      finishedAt: 2_000,
+      startedAt: 1_000,
+      p1Deck: savedDeck({ name: "Annie November" }),
+    }),
+    match({
+      matchId: "m-ranked",
+      mode: "ranked",
+      season: "2026-12",
+      finishedAt: 4_000,
+      startedAt: 3_000,
+      p1Deck: savedAnnie,
+    }),
+    match({
+      matchId: "m-casual",
+      season: "2026-12",
+      finishedAt: 5_000,
+      startedAt: 4_000,
+      winnerSeat: "p2",
+      winnerAccountId: BOB,
+      p1Deck: savedAnnieCasual,
+    }),
+  ];
+  const point = {
+    id: "p1",
+    season: "2026-12",
+    date: 4_000,
+    before: 1500,
+    after: 1516,
+    result: "win" as const,
+    yourLegend: "Annie",
+    opponentLegend: "Garen",
+    opponentName: "Bob",
   };
 
-  it("projects totals, streak, ranked standing and top decks without internal keys", () => {
-    const casual = { games: 2, wins: 1, losses: 1, winRate: 0.5 };
-    const rankedTotals = { games: 4, wins: 3, losses: 1, winRate: 0.75 };
-    const deck: DeckUsage = {
-      key: "internal-group-key",
-      source: "saved",
-      deckId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-      name: "Ranked Annie",
-      legend: "Annie",
-      champion: "Annie",
-      games: 4,
-      wins: 3,
-      losses: 1,
-      lowSample: true,
-    };
+  it("projects season totals, last10, legends, ranked, points and legacy fields", () => {
     const payload = projectUserStats({
-      summary: {
-        games: 6,
-        wins: 4,
-        losses: 2,
-        winRate: 4 / 6,
-        byMode: { casual, ranked: rankedTotals },
-      },
-      streak: { kind: "win", length: 2 },
-      topDecks: [deck],
-      ranked,
+      accountId: ALICE,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+      matches,
+      ranked: rankedProfile,
+      previousRanked: novemberProfile,
+      previousSeason: "2026-11",
+      points: [point],
     });
     expect(payload).toEqual({
-      games: 6,
-      wins: 4,
-      losses: 2,
-      winRate: 4 / 6,
-      streak: { kind: "win", length: 2 },
-      byMode: { casual, ranked: rankedTotals },
-      ranked,
+      season: "2026-12",
+      seasonEndsAt: "2026-12-31T23:59:59.999Z",
+      seasons: ["2026-12", "2026-11"],
+      totals: { games: 2, wins: 1, losses: 1, winRate: 0.5 },
+      streak: { kind: "loss", length: 1 },
+      last10: ["loss", "win"],
+      legends: [
+        {
+          legend: "Annie",
+          games: 2,
+          wins: 1,
+          losses: 1,
+          lastDeckName: "Annie Casual",
+        },
+      ],
+      ranked: {
+        season: "2026-12",
+        position: 2,
+        points: 1320,
+        peak: 1340,
+        wins: 3,
+        losses: 1,
+        games: 4,
+        final: false,
+        rating: 1320,
+        peakRating: 1340,
+        rank: 2,
+      },
+      points: [
+        {
+          id: "p1",
+          season: "2026-12",
+          date: new Date(4_000).toISOString(),
+          before: 1500,
+          after: 1516,
+          result: "win",
+          yourLegend: "Annie",
+          opponentLegend: "Garen",
+          opponentName: "Bob",
+        },
+      ],
+      previous: null,
+      games: 3,
+      wins: 2,
+      losses: 1,
+      winRate: 2 / 3,
+      byMode: {
+        casual: { games: 2, wins: 1, losses: 1, winRate: 0.5 },
+        ranked: { games: 1, wins: 1, losses: 0, winRate: 1 },
+      },
       topDecks: [
         {
           deckSource: "saved",
-          deckId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-          deckName: "Ranked Annie",
+          deckId: savedDeck().deckId,
+          deckName: "Annie Casual",
           legend: "Annie",
           champion: "Annie",
-          games: 4,
-          wins: 3,
+          games: 3,
+          wins: 2,
           losses: 1,
           lowSample: true,
         },
       ],
     });
     expect(ME_TOP_DECKS_LIMIT).toBe(5);
-    expect(JSON.stringify(payload)).not.toContain("internal-group-key");
-    expect(Object.keys(payload.topDecks[0]!)).not.toContain("key");
-    expect(Object.keys(payload.topDecks[0]!)).not.toContain("accountId");
+    expect(JSON.stringify(payload)).not.toContain("accountId");
+  });
+
+  it("filters totals by mode and season, keeps ranked independent and empties points in casual", () => {
+    const payload = projectUserStats({
+      accountId: ALICE,
+      mode: "casual",
+      season: "2026-12",
+      currentSeason: "2026-12",
+      matches,
+      ranked: rankedProfile,
+      previousRanked: novemberProfile,
+      previousSeason: "2026-11",
+      points: [point],
+    });
+    expect(payload.totals).toEqual({ games: 1, wins: 0, losses: 1, winRate: 0 });
+    expect(payload.last10).toEqual(["loss"]);
+    expect(payload.streak).toEqual({ kind: "loss", length: 1 });
+    expect(payload.legends).toEqual([
+      { legend: "Annie", games: 1, wins: 0, losses: 1, lastDeckName: "Annie Casual" },
+    ]);
+    expect(payload.points).toEqual([]);
+    expect(payload.ranked).toEqual({
+      season: "2026-12",
+      position: 2,
+      points: 1320,
+      peak: 1340,
+      wins: 3,
+      losses: 1,
+      games: 4,
+      final: false,
+      rating: 1320,
+      peakRating: 1340,
+      rank: 2,
+    });
+    expect(payload.games).toBe(3);
+  });
+
+  it("shows last season's summary when the current season still has no matches", () => {
+    const payload = projectUserStats({
+      accountId: ALICE,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+      matches: [matches[0]!],
+      ranked: null,
+      previousRanked: novemberProfile,
+      previousSeason: "2026-11",
+      points: [],
+    });
+    expect(payload.totals).toEqual({ games: 0, wins: 0, losses: 0, winRate: null });
+    expect(payload.ranked).toBeNull();
+    expect(payload.previous).toEqual({
+      season: "2026-11",
+      position: 4,
+      points: 1512,
+      peak: 1520,
+      totals: { games: 1, wins: 1, losses: 0, winRate: 1 },
+      last10: ["win"],
+    });
+  });
+
+  it("marks ended seasons final, omits seasonEndsAt and never shows previous outside the current season", () => {
+    const payload = projectUserStats({
+      accountId: ALICE,
+      mode: "all",
+      season: "2026-11",
+      currentSeason: "2026-12",
+      matches,
+      ranked: novemberProfile,
+      previousRanked: null,
+      previousSeason: "2026-10",
+      points: [],
+    });
+    expect(payload).not.toHaveProperty("seasonEndsAt");
+    expect(payload.previous).toBeNull();
+    expect(payload.ranked?.final).toBe(true);
+    expect(payload.ranked?.position).toBe(4);
+    expect(payload.totals.games).toBe(1);
   });
 
   it("keeps an honest empty summary for accounts with no matches", () => {
     const empty = { games: 0, wins: 0, losses: 0, winRate: null };
     const payload = projectUserStats({
-      summary: { ...empty, byMode: { casual: empty, ranked: empty } },
-      streak: null,
-      topDecks: [],
+      accountId: ALICE,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+      matches: [],
       ranked: null,
+      previousRanked: null,
+      previousSeason: null,
+      points: [],
     });
     expect(payload).toEqual({
-      games: 0,
-      wins: 0,
-      losses: 0,
-      winRate: null,
+      season: "2026-12",
+      seasonEndsAt: "2026-12-31T23:59:59.999Z",
+      seasons: ["2026-12"],
+      totals: empty,
       streak: null,
-      byMode: { casual: empty, ranked: empty },
+      last10: [],
+      legends: [],
       ranked: null,
+      points: [],
+      previous: null,
+      ...empty,
+      byMode: { casual: empty, ranked: empty },
       topDecks: [],
     });
+  });
+});
+
+describe("parseUserStatsQueryParams (#1310)", () => {
+  it("defaults to mode all and the current UTC season", () => {
+    expect(parseUserStatsQueryParams(params(""), NOW)).toEqual({
+      ok: true,
+      value: { mode: "all", season: "2026-12", currentSeason: "2026-12" },
+    });
+  });
+
+  it("accepts ranked/casual, explicit seasons and season=all", () => {
+    expect(parseUserStatsQueryParams(params("mode=ranked&season=2026-11"), NOW)).toEqual({
+      ok: true,
+      value: { mode: "ranked", season: "2026-11", currentSeason: "2026-12" },
+    });
+    expect(parseUserStatsQueryParams(params("mode=casual&season=all"), NOW)).toEqual({
+      ok: true,
+      value: { mode: "casual", season: "all", currentSeason: "2026-12" },
+    });
+  });
+
+  it.each([
+    ["mode=other", "mode"],
+    ["mode=", "mode"],
+    ["season=2026-13", "season"],
+    ["season=0000-01", "season"],
+    ["season=", "season"],
+  ])("rejects %s with English copy", (query, field) => {
+    const parsed = parseUserStatsQueryParams(params(query), NOW);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.field).toBe(field);
+      expect(parsed.error.length).toBeGreaterThan(0);
+    }
   });
 });

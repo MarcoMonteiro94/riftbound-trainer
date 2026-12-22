@@ -585,10 +585,12 @@ RLS ligada sem policies e grants só de `service_role`, como `match_history`).
   `stats_details_failed` (sem PII/token) e nunca impede o resultado, o rating
   Ranked nem a linha atual de `match_history`/`historyAvailable`.
 - Privacidade: listas e mãos são só persistência e consultas internas de
-  agregação. Nenhuma API (`/api/me/matches`, `/api/me/stats`, `/api/stats/global`,
-  `/api/leaderboard`) nem tela (`/you`, `/stats`, `/leaderboard`) lê essas
-  colunas/tabela; `MatchHistoryRecord` e os projections públicas ficam como
-  estavam.
+  agregação. Desde a #1310, `/api/me/matches/[id]` devolve só a **sua** mão
+  inicial, primeiros turnos/battlefields/placar e `deckExists` (`details`);
+  a mão, as cartas e o nome do deck do oponente nunca saem em nenhuma API
+  (`/api/me/matches`, `/api/me/stats`, `/api/stats/global`,
+  `/api/leaderboard`) nem tela (`/you`, `/stats`, `/leaderboard`). A tabela
+  `match_history_deck_cards` continua sem leitura pública.
 - Testes: `tests/unit/stats/history-details.test.ts` (com/sem mulligan,
   concede no turno 1, `chooseTurnOrder`, setup automático e concede no setup),
   `tests/unit/stats/history-details-ingest.test.ts` (gravação e falha isolada

@@ -81,6 +81,7 @@ describe("GET /api/me/matches (#1100)", () => {
       accountId: VIEWER_ID,
       mode: "all",
       range: { period: "all", season: null, startMs: null, endMs: null },
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -108,6 +109,7 @@ describe("GET /api/me/matches (#1100)", () => {
         startMs: Date.UTC(2027, 0, 1, 0, 0, 0),
         endMs: Date.UTC(2027, 1, 1, 0, 0, 0) - 1,
       },
+      legend: null,
       cursor: { finishedAt: NOW, matchId: MATCH_ID },
       limit: 5,
     });
@@ -128,9 +130,33 @@ describe("GET /api/me/matches (#1100)", () => {
         startMs: NOW - 30 * 86_400_000,
         endMs: NOW,
       },
+      legend: null,
       cursor: null,
       limit: 20,
     });
+  });
+
+  it("passes the legend filter through and rejects an empty legend with 400", async () => {
+    getSessionUser.mockResolvedValue(VIEWER);
+    listUserMatches.mockResolvedValue(PAGE);
+    const ok = await GET(request("/api/me/matches?legend=Annie%20-%20Dark%20Child"));
+    expect(ok.status).toBe(200);
+    expect(listUserMatches).toHaveBeenCalledWith(DB, {
+      accountId: VIEWER_ID,
+      mode: "all",
+      range: { period: "all", season: null, startMs: null, endMs: null },
+      legend: "Annie - Dark Child",
+      cursor: null,
+      limit: 20,
+    });
+    listUserMatches.mockClear();
+    const bad = await GET(request("/api/me/matches?legend=%20%20"));
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({
+      error: "invalid_request",
+      message: "Legend must be a non-empty value.",
+    });
+    expect(listUserMatches).not.toHaveBeenCalled();
   });
 
   it.each([

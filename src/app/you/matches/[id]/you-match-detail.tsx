@@ -32,6 +32,7 @@ export interface YouMatchDetailProps {
 }
 
 function opponentName(detail: UserMatchDetail): string {
+  if (detail.opponent === null) return "Deleted player";
   const name = detail.opponent.displayName.trim();
   return name === "" ? "Player" : name;
 }
@@ -305,7 +306,6 @@ function MatchDetailContent({ detail }: { readonly detail: UserMatchDetail }) {
           </article>
           <article className={styles.detailDeckCard} data-testid="you-match-detail-opponent-deck">
             <h3 className={styles.deckHeading}>Opponent deck</h3>
-            <p className={styles.detailDeckName}>{detail.opponentDeck.name}</p>
             <dl className={styles.deckMeta}>
               <div>
                 <dt>Legend</dt>

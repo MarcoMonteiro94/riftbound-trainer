@@ -319,25 +319,49 @@ function expectNoAccountPii(value: unknown): void {
 
 describe("user stats repository (#1100)", () => {
   it("aggregates totals by mode, streak, top decks by snapshot and ranked standing", async () => {
-    const stats = await getUserStats(db, { accountId: A, season: "2026-12" });
-    expect(stats).toEqual({
+    const stats = await getUserStats(db, {
+      accountId: A,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+    });
+    expect(stats).toMatchObject({
+      season: "2026-12",
+      seasonEndsAt: "2026-12-31T23:59:59.999Z",
+      seasons: ["2026-12", "2026-11"],
+      totals: { games: 4, wins: 3, losses: 1, winRate: 0.75 },
+      streak: { kind: "win", length: 3 },
+      last10: ["win", "win", "win", "loss"],
+      legends: [
+        {
+          legend: "Annie",
+          games: 4,
+          wins: 3,
+          losses: 1,
+          lastDeckName: "Ranked Annie Renamed",
+        },
+      ],
+      ranked: {
+        season: "2026-12",
+        position: 2,
+        points: 1250,
+        peak: 1300,
+        games: 4,
+        wins: 3,
+        losses: 1,
+        final: false,
+        rating: 1250,
+        peakRating: 1300,
+        rank: 2,
+      },
+      previous: null,
       games: 5,
       wins: 4,
       losses: 1,
       winRate: 0.8,
-      streak: { kind: "win", length: 3 },
       byMode: {
         casual: { games: 3, wins: 3, losses: 0, winRate: 1 },
         ranked: { games: 2, wins: 1, losses: 1, winRate: 0.5 },
-      },
-      ranked: {
-        season: "2026-12",
-        rating: 1250,
-        peakRating: 1300,
-        games: 4,
-        wins: 3,
-        losses: 1,
-        rank: 3,
       },
       topDecks: [
         {
@@ -375,43 +399,101 @@ describe("user stats repository (#1100)", () => {
         },
       ],
     });
+    expect(
+      stats.points.map((point) => [point.id, point.result, point.before, point.after]),
+    ).toEqual([
+      [mA1, "loss", 1200, 1184],
+      [mA2, "win", 1184, 1200],
+    ]);
+    expect(stats.points[0]).toMatchObject({
+      season: "2026-12",
+      yourLegend: "Annie",
+      opponentLegend: "Garen",
+      opponentName: "Rival Two",
+    });
     expectNoAccountPii(stats);
   });
 
   it("returns an honest empty summary for new accounts and null for other seasons", async () => {
     const empty = { games: 0, wins: 0, losses: 0, winRate: null };
-    expect(await getUserStats(db, { accountId: Z, season: "2026-12" })).toEqual({
-      ...empty,
+    expect(
+      await getUserStats(db, {
+        accountId: Z,
+        mode: "all",
+        season: "2026-12",
+        currentSeason: "2026-12",
+      }),
+    ).toEqual({
+      season: "2026-12",
+      seasonEndsAt: "2026-12-31T23:59:59.999Z",
+      seasons: ["2026-12"],
+      totals: empty,
       streak: null,
-      byMode: { casual: empty, ranked: empty },
+      last10: [],
+      legends: [],
       ranked: null,
+      points: [],
+      previous: null,
+      ...empty,
+      byMode: { casual: empty, ranked: empty },
       topDecks: [],
     });
 
-    const otherSeason = await getUserStats(db, { accountId: A, season: "2026-11" });
+    const otherSeason = await getUserStats(db, {
+      accountId: A,
+      mode: "all",
+      season: "2026-11",
+      currentSeason: "2026-12",
+    });
     expect(otherSeason.ranked).toBeNull();
     expect(otherSeason.games).toBe(5);
+    expect(otherSeason.totals).toEqual({ games: 1, wins: 1, losses: 0, winRate: 1 });
+    expect(otherSeason.previous).toBeNull();
+    expect(otherSeason).not.toHaveProperty("seasonEndsAt");
 
-    const zeroGames = await getUserStats(db, { accountId: E, season: "2026-12" });
+    const zeroGames = await getUserStats(db, {
+      accountId: E,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+    });
     expect(zeroGames.games).toBe(1);
     expect(zeroGames.losses).toBe(1);
-    expect(zeroGames.ranked).toEqual({
-      season: "2026-12",
-      rating: 1500,
-      peakRating: 1500,
-      games: 0,
-      wins: 0,
-      losses: 0,
-      rank: null,
-    });
+    expect(zeroGames.ranked).toBeNull();
   });
 
-  it("ranks with the leaderboard tie-breaks (rating, games, account id)", async () => {
-    const a = await getUserStats(db, { accountId: A, season: "2026-12" });
-    const c = await getUserStats(db, { accountId: C, season: "2026-12" });
-    const d = await getUserStats(db, { accountId: D, season: "2026-12" });
-    const b = await getUserStats(db, { accountId: B, season: "2026-12" });
-    expect([b.ranked?.rank, d.ranked?.rank, a.ranked?.rank, c.ranked?.rank]).toEqual([1, 2, 3, 4]);
+  it("shares positions with tied points like the leaderboard", async () => {
+    const a = await getUserStats(db, {
+      accountId: A,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+    });
+    const c = await getUserStats(db, {
+      accountId: C,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+    });
+    const d = await getUserStats(db, {
+      accountId: D,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+    });
+    const b = await getUserStats(db, {
+      accountId: B,
+      mode: "all",
+      season: "2026-12",
+      currentSeason: "2026-12",
+    });
+    expect([
+      b.ranked?.position,
+      d.ranked?.position,
+      a.ranked?.position,
+      c.ranked?.position,
+    ]).toEqual([1, 2, 2, 2]);
+    expect([b.ranked?.rank, d.ranked?.rank, a.ranked?.rank, c.ranked?.rank]).toEqual([1, 2, 2, 2]);
   });
 });
 
@@ -421,6 +503,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: A,
       mode: "all",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -430,34 +513,36 @@ describe("user matches keyset list (#1100)", () => {
       matchId: mA4,
       mode: "casual",
       result: "win",
-      opponent: { displayName: "Player" },
+      opponent: { displayName: "Player", legend: "Lux" },
       yourDeck: {
         name: "Ranked Annie Renamed",
         legend: "Annie",
         champion: "Annie",
         source: "saved",
       },
-      opponentDeck: { name: "Blank Rival Deck", legend: "Lux", champion: "Lux" },
+      opponentDeck: { legend: "Lux", champion: "Lux" },
       durationMs: 45_000,
       startedAt: new Date(NOW - 2 * HOUR - 45_000).toISOString(),
       finishedAt: new Date(NOW - 2 * HOUR).toISOString(),
       reason: "victory",
       ratingDelta: null,
       season: "2026-12",
+      score: null,
+      turns: null,
     });
-    expect(page.items[1]?.opponent).toEqual({ displayName: "Player" });
+    expect(page.items[1]?.opponent).toBeNull();
     expect(page.items[2]).toMatchObject({
       matchId: mA2,
       mode: "ranked",
       result: "win",
-      opponent: { displayName: "Rival Two" },
+      opponent: { displayName: "Rival Two", legend: "Garen" },
       ratingDelta: 16,
     });
     expect(page.items[3]).toMatchObject({
       matchId: mA1,
       mode: "ranked",
       result: "loss",
-      opponent: { displayName: "Rival Two" },
+      opponent: { displayName: "Rival Two", legend: "Garen" },
       ratingDelta: -16,
       reason: "concede",
     });
@@ -468,6 +553,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: A,
       mode: "ranked",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -477,6 +563,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: A,
       mode: "casual",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -491,6 +578,7 @@ describe("user matches keyset list (#1100)", () => {
         startMs: Date.UTC(2026, 11, 1, 0, 0, 0),
         endMs: Date.UTC(2027, 0, 1, 0, 0, 0) - 1,
       },
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -505,6 +593,7 @@ describe("user matches keyset list (#1100)", () => {
         startMs: Date.UTC(2026, 10, 1, 0, 0, 0),
         endMs: Date.UTC(2026, 11, 1, 0, 0, 0) - 1,
       },
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -516,6 +605,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: A,
       mode: "all",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 100,
     });
@@ -524,6 +614,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: B,
       mode: "all",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 100,
     });
@@ -548,6 +639,7 @@ describe("user matches keyset list (#1100)", () => {
         accountId: P,
         mode: "all",
         range: ALL_RANGE,
+        legend: null,
         cursor,
         limit: 2,
       });
@@ -567,6 +659,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: P,
       mode: "all",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -578,6 +671,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: P,
       mode: "all",
       range: ALL_RANGE,
+      legend: null,
       cursor: parsed.ok ? parsed.cursor : null,
       limit: 20,
     });
@@ -595,6 +689,7 @@ describe("user matches keyset list (#1100)", () => {
         startMs: NOW - 2_000,
         endMs: NOW - 1_000,
       },
+      legend: null,
       cursor: null,
       limit: 20,
     });
@@ -611,6 +706,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: P,
       mode: "ranked",
       range: ALL_RANGE,
+      legend: null,
       cursor: null,
       limit: 2,
     });
@@ -622,6 +718,7 @@ describe("user matches keyset list (#1100)", () => {
       accountId: P,
       mode: "all",
       range: ALL_RANGE,
+      legend: null,
       cursor: { finishedAt: 253402300799999, matchId: pMatchId(1) },
       limit: 100,
     });
@@ -634,6 +731,7 @@ describe("user matches keyset list (#1100)", () => {
           accountId: P,
           mode: "all",
           range: ALL_RANGE,
+          legend: null,
           cursor: { finishedAt, matchId: pMatchId(1) },
           limit: 20,
         }),
@@ -649,24 +747,27 @@ describe("participant-only match detail (#1100)", () => {
       matchId: mA2,
       mode: "ranked",
       result: "win",
-      opponent: { displayName: "Rival Two" },
+      opponent: { displayName: "Rival Two", legend: "Garen" },
       yourDeck: {
         name: "Ranked Annie Renamed",
         legend: "Annie",
         champion: "Annie",
         source: "saved",
       },
-      opponentDeck: { name: "Garen Starter", legend: "Garen", champion: "Garen" },
+      opponentDeck: { legend: "Garen", champion: "Garen" },
       durationMs: 120_000,
       startedAt: new Date(NOW - DAY - 120_000).toISOString(),
       finishedAt: new Date(NOW - DAY).toISOString(),
       reason: "victory",
       ratingDelta: 16,
       season: "2026-12",
+      score: null,
+      turns: null,
       ratings: {
         you: { before: 1184, after: 1200 },
         opponent: { before: 1216, after: 1200 },
       },
+      details: null,
     });
     const text = JSON.stringify(detail);
     expect(text).not.toContain(SAVED_DECK_ID);
@@ -693,15 +794,16 @@ describe("participant-only match detail (#1100)", () => {
     });
   });
 
-  it("returns casual detail without ratings and with the fallback name", async () => {
+  it("returns casual detail without ratings and null for a deleted opponent account", async () => {
     const detail = await getUserMatchDetail(db, { accountId: A, matchId: mA3 });
     expect(detail).toMatchObject({
       matchId: mA3,
       mode: "casual",
       result: "win",
-      opponent: { displayName: "Player" },
+      opponent: null,
       ratingDelta: null,
       ratings: null,
+      details: null,
       reason: "victory",
     });
     expect(detail?.yourDeck).toEqual({
@@ -726,10 +828,11 @@ describe("participant-only match detail (#1100)", () => {
     expect(bDetail).toMatchObject({
       matchId: mBC,
       result: "loss",
-      opponent: { displayName: "Other Three" },
+      opponent: { displayName: "Other Three", legend: "Lux" },
       yourDeck: { name: "Garen Starter", legend: "Garen", champion: "Garen", source: "starter" },
-      opponentDeck: { name: "Other Deck", legend: "Lux", champion: "Lux" },
+      opponentDeck: { legend: "Lux", champion: "Lux" },
       ratings: null,
+      details: null,
     });
   });
 });

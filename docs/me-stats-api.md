@@ -1,4 +1,4 @@
-# APIs do usuário: `/api/me/stats`, `/api/me/matches`, `/api/me/matches/[id]` (S6, #1100)
+# APIs do usuário: `/api/me/stats`, `/api/me/matches`, `/api/me/matches/[id]` (S6, #1100; #1310)
 
 Contratos, validação e privacidade das rotas server-side do próprio usuário.
 Implementação: `src/lib/me-stats.ts` (puro), `src/lib/db/user-stats.ts`
@@ -7,102 +7,130 @@ inglês; comentários e este documento podem ficar em português.
 
 ## Regras comuns
 
-- **Sessão obrigatória** (`getSessionUser()` via `requireApiUser`, #1042): sem
-  sessão → `401 { "error": "unauthorized", "message": "Sign in to continue." }`.
-  A conta vem sempre da sessão; `accountId`/`userId` na query são ignorados.
-- **Cache**: todas as respostas (200/400/401/404/500) mandam
+- **Sessão obrigatória** (`requireApiBetaUser`, #1042/#1209): sem sessão →
+  `401 { "error": "unauthorized", "message": "Sign in to continue." }`; conta
+  nova fora do beta → `403 beta_required`. A conta vem sempre da sessão;
+  `accountId`/`userId` na query são ignorados.
+- **Cache**: todas as respostas (200/400/401/403/404/500) mandam
   `Cache-Control: no-store`.
 - **Erros**: `400 { "error": "invalid_request", "message": "..." }` (mensagem
   em inglês), `404 { "error": "not_found" }` (inexistente, malformada ou de
   outra conta — sem distinguir os casos), `500 { "error": "internal_error" }`
   genérico (log estruturado só com `name` do erro, sem PII).
-- **Privacidade**: nenhuma resposta traz e-mail, `accountId`, UUID de conta,
-  `roomId`, deck list/cartas, mãos, log ou intents. O nome do oponente vem de
-  `profiles.display_name` com fallback `"Player"` (trim; perfil ausente ou em
-  branco também cai no fallback). Datas saem em ISO UTC.
-- Consultas usam os índices existentes de `match_history`
-  (`(p1_account_id, finished_at, match_id)` / `(p2_account_id, finished_at,
-match_id)`), join `ranked_matches` por `match_id` para delta/ratings e
-  `profiles.display_name` para o oponente. Sem migrations.
+- **Temporada**: `YYYY-MM` é sempre o mês UTC gravado na partida (`season`),
+  nunca calculado pela data local.
+- **Privacidade** (#1310): do oponente saem só `displayName` e a Legend.
+  Mão, cartas do deck e **nome do deck do oponente nunca saem**; o resumo
+  `opponentDeck` tem só `legend`/`champion`. Conta apagada (sem perfil) vira
+  `opponent: null`, nunca um nome inventado. Perfil existente com nome em
+  branco continua caindo no fallback `"Player"`. Nenhuma resposta traz e-mail,
+  UUID de conta, `roomId`, deck list, mão do oponente, log ou intents.
+- **Orçamento de consultas** (#1310): `/api/me/stats` até 3, `/api/me/matches`
+  1 e `/api/me/matches/[id]` até 2, mesmo com 300 partidas na conta.
 
 ## `GET /api/me/stats`
 
-Resumo pessoal **all-time** (sem filtros de query; parâmetros desconhecidos são
-ignorados). A streak é sempre da janela completa da conta. `winRate` é fração
-em `[0, 1]` ou `null` quando `games === 0`.
+Query validada com Zod (`src/lib/me-stats.ts`):
+
+| Parâmetro | Valores                               | Default                | Erro 400                                                   |
+| --------- | ------------------------------------- | ---------------------- | ---------------------------------------------------------- |
+| `mode`    | `all`, `casual`, `ranked`             | `all`                  | `Mode must be one of: all, casual, ranked.`                |
+| `season`  | `YYYY-MM` (ano `0001..9999`) ou `all` | temporada UTC corrente | `Season must be all or use YYYY-MM (for example 2026-12).` |
+
+Parâmetros desconhecidos são ignorados. Resposta:
 
 ```json
 {
-  "games": 6,
-  "wins": 4,
-  "losses": 2,
-  "winRate": 0.6666666666666666,
-  "streak": { "kind": "win", "length": 2 },
-  "byMode": {
-    "casual": { "games": 2, "wins": 1, "losses": 1, "winRate": 0.5 },
-    "ranked": { "games": 4, "wins": 3, "losses": 1, "winRate": 0.75 }
-  },
+  "season": "2026-12",
+  "seasonEndsAt": "2026-12-31T23:59:59.999Z",
+  "seasons": ["2026-12", "2026-11"],
+  "totals": { "games": 3, "wins": 2, "losses": 1, "winRate": 0.6666666666666666 },
+  "streak": { "kind": "loss", "length": 1 },
+  "last10": ["loss", "win", "win"],
+  "legends": [
+    { "legend": "Annie", "games": 2, "wins": 1, "losses": 1, "lastDeckName": "Annie Casual B" }
+  ],
   "ranked": {
     "season": "2026-12",
-    "rating": 1320,
-    "peakRating": 1340,
-    "games": 4,
+    "position": 2,
+    "points": 1500,
+    "peak": 1540,
     "wins": 3,
     "losses": 1,
+    "games": 4,
+    "final": false,
+    "rating": 1500,
+    "peakRating": 1540,
     "rank": 2
   },
-  "topDecks": [
+  "points": [
     {
-      "deckSource": "saved",
-      "deckId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-      "deckName": "Ranked Annie",
-      "legend": "Annie",
-      "champion": "Annie",
-      "games": 4,
-      "wins": 3,
-      "losses": 1,
-      "lowSample": true
+      "id": "13101000-0000-4000-8000-000000000001",
+      "season": "2026-12",
+      "date": "2026-12-10T12:00:00.000Z",
+      "before": 1484,
+      "after": 1500,
+      "result": "win",
+      "yourLegend": "Annie",
+      "opponentLegend": "Garen",
+      "opponentName": "Rival O"
     }
-  ]
+  ],
+  "previous": null,
+  "games": 5,
+  "wins": 3,
+  "losses": 2,
+  "winRate": 0.6,
+  "byMode": {
+    "casual": { "games": 3, "wins": 2, "losses": 1, "winRate": 0.6666666666666666 },
+    "ranked": { "games": 2, "wins": 1, "losses": 1, "winRate": 0.5 }
+  },
+  "topDecks": []
 }
 ```
 
-- `ranked`: `null` quando não há linha em `ranked_profiles` para a temporada
-  UTC corrente (`YYYY-MM`); `rank` usa a mesma ordem do leaderboard (rating
-  desc, jogos desc, account id asc) e é `null` com `games === 0`. O rank
-  visível (Rookie..Master) é derivado dos pontos no cliente via
-  `src/lib/sim/online/ranks.ts`; não existe campo `provisional` desde a #1178.
-- `topDecks`: até 5 decks por snapshot (`topDecksForAccount`): deck salvo
-  agrupa por `deckId` e exibe o snapshot mais recente (rename/delete não
-  quebram); starter/custom agrupam pelo snapshot completo. `lowSample` =
-  `games < 5`. `deckId` é o id do deck **do próprio usuário** (nunca do
-  oponente).
-- Conta sem partidas: `games/wins/losses = 0`, `winRate = null`, `streak = null`,
-  `byMode` zerado, `ranked = null`, `topDecks = []`.
+- `season`: a temporada pedida (`YYYY-MM`) ou `"all"`.
+- `seasonEndsAt`: ISO UTC do último milissegundo da temporada; **presente só
+  quando `season` é a temporada corrente** (omitido em temporada encerrada e
+  em `all`).
+- `seasons`: temporadas em que a conta jogou (qualquer modo) + a corrente,
+  da mais nova para a mais antiga.
+- `totals`/`streak`/`last10`/`legends`: filtrados por `mode` e `season`
+  (`all` = todas as temporadas). `last10` são os até 10 resultados mais
+  recentes primeiro; `legends` agrupa pela Legend do próprio jogador (jogos
+  desc, vitórias desc, nome asc) com `lastDeckName` do snapshot mais recente.
+- `ranked`: standing da temporada pedida (`all` usa a corrente), **não muda
+  com `mode`**. `null` sem partida Ranked (sem perfil ou `games === 0`).
+  `position` usa a mesma função SQL de empate do leaderboard (#1299):
+  `rankedPositionSql` em `src/lib/db/leaderboard.ts` — empate de pontos divide
+  a posição. `final: true` em temporada encerrada. `rating`/`peakRating`/`rank`
+  são aliases legados lidos por `you-view.tsx` (#1101), removidos pela #1311.
+- `points`: um ponto por partida Ranked vinda de `ranked_matches` (vale para
+  partidas antigas), ordenado por data asc; cada temporada começa em 1500 e o
+  primeiro `before` é 1500. `yourLegend`/`opponentLegend` vêm do snapshot de
+  `match_history` (nullable se a linha de histórico não existir);
+  `opponentName` é `null` para conta apagada. Vazio com `mode=casual`. Em
+  `season=all` traz todas as temporadas (o item leva `season`).
+- `previous`: só aparece quando `season` é a corrente e o filtro de modo não
+  tem partida nela; resumo da última temporada jogada nesse modo:
+  `{ season, position, points, peak, totals, last10 }` (`position`/`points`/
+  `peak` são `null` sem partida Ranked nela). Senão `null`.
+- Campos legados `games/wins/losses/winRate/byMode/topDecks` continuam sendo o
+  resumo **all-time** que `you-view.tsx` lê hoje (a #1311 remove o que sobrar).
 
 ## `GET /api/me/matches`
 
-Query validada com Zod (`src/lib/me-stats.ts` + `src/lib/stats`):
+| Parâmetro | Valores                                                                               | Default                                 | Erro 400                                         |
+| --------- | ------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
+| `mode`    | `all`, `casual`, `ranked`                                                             | `all`                                   | `Mode must be one of: all, casual, ranked.`      |
+| `period`  | `7d`, `30d`, `season`, `all` (UTC)                                                    | `all`                                   | `Period must be one of: 7d, 30d, season, all.`   |
+| `season`  | `YYYY-MM` ou `all` (filtra a temporada; `period=season` sem `season` usa o mês atual) | `all` (ou mês atual em `period=season`) | `Season must use YYYY-MM (for example 2026-12).` |
+| `legend`  | a **sua** Legend (nome não vazio, até 120 caracteres)                                 | sem filtro                              | `Legend must be a non-empty value.`              |
+| `limit`   | inteiro `1..100`                                                                      | `20`                                    | `Limit must be a whole number from 1 to 100.`    |
+| `cursor`  | cursor opaco base64url (`{v:1,t,m}`)                                                  | primeira página                         | `Invalid cursor.`                                |
 
-| Parâmetro | Valores                                                                              | Default         | Erro 400                                         |
-| --------- | ------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------ |
-| `mode`    | `all`, `casual`, `ranked`                                                            | `all`           | `Mode must be one of: all, casual, ranked.`      |
-| `period`  | `7d`, `30d`, `season`, `all` (UTC)                                                   | `all`           | `Period must be one of: 7d, 30d, season, all.`   |
-| `season`  | `YYYY-MM`, ano `0001..9999` (ano `0000` é rejeitado; aplicado só em `period=season`) | mês UTC atual   | `Season must use YYYY-MM (for example 2026-12).` |
-| `limit`   | inteiro `1..100`                                                                     | `20`            | `Limit must be a whole number from 1 to 100.`    |
-| `cursor`  | cursor opaco base64url (`{v:1,t,m}`)                                                 | primeira página | `Invalid cursor.`                                |
-
-`period=7d/30d` usa janela móvel terminando em `now`; `period=season` usa
-início/fim do mês UTC, ambos inclusivos (`finished_at >= start AND <= end`).
-Cursor válido com `matchId` fora de UUID ou timestamp fora do intervalo
-representável (ano `0001..9999`, ou seja `finishedAt > 253402300799999`) também
-devolve `400 Invalid cursor.` (a coluna é `uuid` e o Postgres rejeita ano >=
-10000; evita cast/faixa inválida virar 500) sem consultar o banco.
-
-Ordem e paginação keyset: `finished_at DESC, match_id DESC`. O `nextCursor` é
-o cursor do último item da página quando ainda há mais linhas (senão `null`);
-empates de `finished_at` nunca duplicam nem pulam porque `match_id` fecha a
-ordem total.
+`legend` filtra pela Legend do assento da conta na partida (não pela do
+oponente). Ordem e paginação keyset continuam `finished_at DESC, match_id DESC`.
 
 ```json
 {
@@ -111,81 +139,98 @@ ordem total.
       "matchId": "10000000-0000-4000-8000-000000000001",
       "mode": "ranked",
       "result": "win",
-      "opponent": { "displayName": "Rival Two" },
+      "opponent": { "displayName": "Rival Two", "legend": "Garen" },
       "yourDeck": {
         "name": "Ranked Annie",
         "legend": "Annie",
         "champion": "Annie",
         "source": "saved"
       },
-      "opponentDeck": { "name": "Garen Starter", "legend": "Garen", "champion": "Garen" },
+      "opponentDeck": { "legend": "Garen", "champion": "Garen" },
       "durationMs": 120000,
       "startedAt": "2026-12-19T12:00:00.000Z",
       "finishedAt": "2026-12-19T12:02:00.000Z",
       "reason": "victory",
       "ratingDelta": 16,
-      "season": "2026-12"
+      "season": "2026-12",
+      "score": { "you": 8, "opponent": 5 },
+      "turns": 9
     }
   ],
   "nextCursor": null
 }
 ```
 
-- `result`/`yourDeck`/`opponentDeck` são na perspectiva da conta da sessão.
-- `yourDeck` é resumo (`name`, `legend`, `champion`) + `source`
-  (`starter|saved|custom`); `opponentDeck` é só `name`, `legend`, `champion`.
-  Nenhum `deckId` sai na lista/detalhe de partida (o snapshot sobrevive a
-  rename/delete sem consultar o catálogo de decks).
-- `ratingDelta` é `after - before` do assento da conta em `ranked_matches`
-  quando `mode = ranked` (e `null` se casual ou se a linha ranked não existir).
+- `opponent`: `{ displayName, legend }` ou `null` quando a conta do oponente
+  não existe mais (perfil ausente). Nunca traz mão, cartas ou nome do deck.
+- `score`/`turns`: gravados por `match_history` (#1282); `null` em partidas
+  antigas (`details_recorded_at` vazio).
+- `opponentDeck` só tem `legend` e `champion` (o nome do deck do oponente não
+  sai mais, #1310).
 
 ## `GET /api/me/matches/[id]`
 
-Detalhe participante-only: mesmos campos do item da lista + `ratings` quando
-Ranked (antes/depois dos dois jogadores, na perspectiva `you`/`opponent`):
+Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
+`details` (`null` em partidas antigas sem `details_recorded_at`):
 
 ```json
 {
   "matchId": "10000000-0000-4000-8000-000000000001",
   "mode": "ranked",
   "result": "win",
-  "opponent": { "displayName": "Rival Two" },
+  "opponent": { "displayName": "Rival Two", "legend": "Garen" },
   "yourDeck": { "name": "Ranked Annie", "legend": "Annie", "champion": "Annie", "source": "saved" },
-  "opponentDeck": { "name": "Garen Starter", "legend": "Garen", "champion": "Garen" },
+  "opponentDeck": { "legend": "Garen", "champion": "Garen" },
   "durationMs": 120000,
   "startedAt": "2026-12-19T12:00:00.000Z",
   "finishedAt": "2026-12-19T12:02:00.000Z",
   "reason": "victory",
   "ratingDelta": 16,
   "season": "2026-12",
+  "score": { "you": 8, "opponent": 5 },
+  "turns": 9,
   "ratings": {
-    "you": { "before": 1200, "after": 1216 },
-    "opponent": { "before": 1200, "after": 1184 }
+    "you": { "before": 1484, "after": 1500 },
+    "opponent": { "before": 1516, "after": 1500 }
+  },
+  "details": {
+    "firstPlayer": "you",
+    "battlefields": ["Zaun Warrens", "Minefield"],
+    "openingHand": ["Gust", "Rebuke"],
+    "mulliganCount": 1,
+    "points": { "before": 1484, "after": 1500 },
+    "deckExists": true
   }
 }
 ```
 
-- Casual: `ratings: null` e `ratingDelta: null`.
-- ID inexistente, malformado (não UUID) ou partida de outra conta → mesmo
-  `404 { "error": "not_found" }`; a consulta filtra por participante
-  (`p1_account_id`/`p2_account_id = sessão`), então a existência de partida
-  alheia não é revelada.
+- `details.firstPlayer`: `"you"` ou `"opponent"` (perspectiva da sessão).
+- `details.battlefields`: nomes distintos, o seu primeiro.
+- `details.openingHand`: nomes canônicos das cartas da **sua** mão inicial
+  (o snapshot de `match_history` guarda nomes canônicos; o catálogo usa o nome
+  como identificador). A mão do oponente nunca sai.
+- `details.mulliganCount`: quantas cartas você trocou no mulligan.
+- `details.points`: antes/depois dos seus pontos em partidas Ranked; `null`
+  em Casual.
+- `details.deckExists`: para deck `starter`/`custom` é `true`; para `saved` é
+  `false` depois que o deck foi apagado do catálogo.
+- ID inexistente, malformado ou de outra conta → mesmo `404 not_found`.
 
 ## Testes
 
-- `tests/unit/stats/me.test.ts`: parsing Zod/modo/período/temporada/limite/
-  cursor (inclui cursor com `matchId` não-UUID e `accountId` ignorado),
-  projeções (perspectiva p1/p2, delta/ratings, fallback `"Player"`, snapshot
-  salvo renomeado/apagado, sem chaves internas/PII).
+- `tests/unit/stats/me.test.ts`, `tests/unit/stats/me-1310.test.ts`: parsing
+  (modo, temporada, `season=all`, `legend`), projeções de temporada/modo,
+  `last10`, `legends`, `points`, `previous`, detalhes, score/turnos, conta
+  apagada e privacidade do oponente.
 - `tests/unit/app/me-stats-route.test.ts`, `me-matches-route.test.ts`,
-  `me-match-detail-route.test.ts`: 401/400/404/500, `no-store`, conta só da
-  sessão, logs sem segredo/e-mail/id.
-- `tests/db/user-stats.test.ts` (banco efêmero): totais por modo/streak/top
-  decks por snapshot, ranking com desempates, isolamento entre contas,
-  paginação em empates sem duplicar/pular, filtros e limites inclusivos,
-  perfil ausente/em branco → `"Player"`, deck apagado/renomeado, `404` de
-  outra conta/match inexistente, ausência de UUID de conta/e-mail/deck list.
-- `tests/e2e/me-stats-1100.spec.ts`: contrato autenticado contra o build de
-  produção + mock Supabase + Postgres local (nunca produção): 401 guest, 200
-  da sessão, cursor sobre empate, filtros, detalhe/404 e isolamento entre duas
-  contas.
+  `me-match-detail-route.test.ts`: 400/401/403/404/500, `no-store` e conta da
+  sessão.
+- `tests/db/user-stats.test.ts`, `tests/db/user-stats-1310.test.ts`: duas
+  temporadas, dois modos, empate de posição igual ao leaderboard, partida
+  antiga sem detalhes, conta apagada, temporada nova com `previous`, filtro
+  `legend`, `deckExists` e orçamento de consultas com 300 partidas (≤3/rota).
+- `tests/e2e/me-stats-1100.spec.ts`: contrato autenticado contra build +
+  Postgres local com duas contas, filtros/`legend`, score/turnos/detalhes,
+  privacidade e 404 de outra conta.
+- `tests/e2e/you-stats.spec.ts`: tela `/you` mantida (sem nome do deck do
+  oponente e com `Deleted player` para conta apagada).
