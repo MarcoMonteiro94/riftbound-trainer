@@ -47,7 +47,7 @@ import {
   type MatchmakerTicket,
 } from "./matchmaker";
 import { PersonaTables } from "./persona-tables";
-import { applyIntentEnvelope, startMatch } from "./room-match";
+import { startMatch } from "./room-match";
 import { hashToken, messageOf, resolveSeatName } from "./room-support";
 import { SlidingWindowLimiter } from "./security";
 import type { ActiveRoom, RoomConnection, RoomScheduleHandle } from "./room-types";
@@ -164,7 +164,6 @@ export class QueueService {
       busyPersonaIds: () => this.busyPersonaIds(rt),
       restoreTables: () => this.restorePersonaTables(rt),
       createTable: (p1, p2, mode) => this.createPersonaTableRoom(rt, p1, p2, mode),
-      yieldTable: (room) => this.yieldPersonaTable(rt, room),
       isTableRoom: (room) => this.isPersonaTableRoom(room),
     });
     this.unsubscribeFinished = rt.addMatchFinishedListener((room) => {
@@ -601,38 +600,6 @@ export class QueueService {
       mode,
     });
     return room;
-  }
-
-  private async yieldPersonaTable(rt: RoomRuntime, room: ActiveRoom): Promise<void> {
-    await rt.enqueueRoom(room, async () => {
-      const session = room.session;
-      if (
-        room.status !== "playing" ||
-        session === null ||
-        session.state.status.kind === "finished"
-      ) {
-        return;
-      }
-      const outcome = await applyIntentEnvelope(rt, room, "p2", {
-        intentId: `persona-table-yield:${session.matchId}:${session.seq}`,
-        expectedSeq: session.seq,
-        intent: { type: "concede", seat: "p2" },
-      });
-      if (!outcome.ok) {
-        rt.logger.warn("persona_table_yield_failed", {
-          roomCode: room.record.code,
-          matchId: session.matchId,
-          code: outcome.code,
-          message: outcome.message,
-        });
-        return;
-      }
-      rt.logger.info("persona_table_yielded", {
-        roomCode: room.record.code,
-        matchId: session.matchId,
-        mode: room.record.mode,
-      });
-    });
   }
 
   private busyPersonaIds(rt: RoomRuntime): Set<string> {

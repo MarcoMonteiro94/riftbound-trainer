@@ -79,6 +79,7 @@ interface HarnessOptions {
   readonly maxConcurrentMatches?: number;
   readonly waitMinMs?: number;
   readonly waitMaxMs?: number;
+  readonly ticketTtlMs?: number;
   readonly turnTimeScale?: number;
   readonly random?: () => number;
   readonly catalog?: readonly Persona[];
@@ -144,6 +145,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     schedule,
     personaRandom: options.random ?? (() => 0.5),
     ...(options.catalog === undefined ? {} : { personaCatalog: options.catalog }),
+    ...(options.ticketTtlMs === undefined ? {} : { ticketTtlMs: options.ticketTtlMs }),
   });
   return { clock, store, schedules, manager, queue, logs };
 }
@@ -251,50 +253,75 @@ describe("#1317 persona x persona tables scheduler", () => {
     expect(tableRooms(disabled)).toHaveLength(0);
   });
 
-  it("gives a waiting human priority: yields a table and starts none while the person waits", async () => {
+  it("gives a waiting human priority without ending tables already in progress", async () => {
     const harness = makeHarness({
       tables: 2,
-      waitMinMs: 20_000,
-      waitMaxMs: 20_000,
-      turnTimeScale: 1,
+      waitMinMs: 1_000_000,
+      waitMaxMs: 1_000_000,
+      ticketTtlMs: 10_000_000,
+      turnTimeScale: 0.001,
     });
     await advance(harness, 0);
     const initial = tableRooms(harness);
     expect(initial).toHaveLength(2);
     const initialCodes = new Set(initial.map((room) => room.record.code));
-    const senior = initial.find((room) => room.record.mode === "casual")!;
-    const newest = initial.find((room) => room.record.mode === "ranked")!;
+    const initialMatchIds = initial.map((room) => room.session!.matchId).sort();
+    const rankedRoom = initial.find((room) => room.record.mode === "ranked")!;
+    const season = seasonFor(harness.clock.now());
 
     const alice = new TestConnection("alice", "account-alice");
+    const bob = new TestConnection("bob", "account-bob");
     await joinQueue(harness, alice, { name: "Alice", mode: "casual" });
+    await joinQueue(harness, bob, { name: "Bob", mode: "ranked" });
     expect(queueMessages(alice).at(-1)).toMatchObject({ state: "waiting", mode: "casual" });
+    expect(queueMessages(bob).at(-1)).toMatchObject({ state: "waiting", mode: "ranked" });
     await advance(harness, 0);
 
-    // The newest table yielded its slot by conceding; the person still waits.
-    expect(newest.status).toBe("finished");
-    expect(newest.record.rematchVotes).toEqual([]);
-    expect(senior.status).toBe("playing");
-    expect(tableRooms(harness)).toHaveLength(1);
-    expect(queueMessages(alice).some((message) => message.state === "matched")).toBe(false);
-    expect(harness.queue.pendingCount).toBe(1);
-    // The yielded table ended through the normal intent path with history recorded.
+    // Waiting humans neither end the tables in progress nor create history/Elo.
+    expect(tableRooms(harness)).toHaveLength(2);
+    expect(new Set(tableRooms(harness).map((room) => room.record.code))).toEqual(initialCodes);
+    for (const room of tableRooms(harness)) expect(room.status).toBe("playing");
+    expect(harness.queue.pendingCount).toBe(2);
+    expect(await harness.store.listMatchHistory()).toHaveLength(0);
+    expect(await harness.store.listRankedMatches({ season })).toHaveLength(0);
+    for (const seat of ["p1", "p2"] as const) {
+      const personaId = rankedRoom.seats[seat]!.personaId!;
+      expect(
+        await harness.store.getRankedProfile(PERSONA_RANKED_IDS[personaId]!, season),
+      ).toBeNull();
+    }
+
+    // The in-progress tables keep playing while the people wait, still with no
+    // synthetic concede, history or Elo.
+    const beforeSeq = new Map(
+      tableRooms(harness).map((room) => [room.record.code, room.session!.seq]),
+    );
+    await advance(harness, 20);
+    for (const room of tableRooms(harness)) {
+      expect(room.session!.seq).toBeGreaterThan(beforeSeq.get(room.record.code)!);
+      expect(room.session!.reconstructIntents().some((intent) => intent.type === "concede")).toBe(
+        false,
+      );
+    }
+    expect(await harness.store.listMatchHistory()).toHaveLength(0);
+    expect(await harness.store.listRankedMatches({ season })).toHaveLength(0);
+
+    // Let both in-progress tables reach their normal end.
+    let waited = 0;
+    while (tableRooms(harness).length > 0 && waited < 30_000) {
+      await advance(harness, 1_000);
+      waited += 1_000;
+    }
+    expect(tableRooms(harness)).toHaveLength(0);
     const history = await harness.store.listMatchHistory();
-    expect(history).toHaveLength(1);
-    expect(history[0]?.p1PersonaId).toBeTruthy();
-    expect(history[0]?.p2PersonaId).toBeTruthy();
-    expect(history[0]?.winnerSeat).toBe("p1");
+    expect(history.map((row) => row.matchId).sort()).toEqual(initialMatchIds);
+    expect(await harness.store.listRankedMatches({ season })).toHaveLength(1);
 
-    // While the human waits, no new persona table starts (advance past the
-    // yielded match would have been replaced).
-    await advance(harness, 10_000);
-    expect(tableRooms(harness)).toHaveLength(1);
-    expect(
-      [...harness.manager.runtime.roomsByCode.values()].some(
-        (room) => !initialCodes.has(room.record.code) && room.status === "playing",
-      ),
-    ).toBe(false);
+    // The freed slots are not refilled while anyone still waits.
+    await advance(harness, 0);
+    expect(tableRooms(harness)).toHaveLength(0);
 
-    // Cancelling the human ticket gives the slot back: a new table starts.
+    // Alice leaves, Bob still waits: still no new tables.
     await harness.manager.handleMessage(alice, {
       type: "queue",
       v: V,
@@ -302,34 +329,21 @@ describe("#1317 persona x persona tables scheduler", () => {
     });
     expect(queueMessages(alice).at(-1)).toMatchObject({ state: "cancelled" });
     await advance(harness, 0);
-    expect(tableRooms(harness)).toHaveLength(2);
-    const codes = new Set(tableRooms(harness).map((room) => room.record.code));
-    expect(codes.has(senior.record.code)).toBe(true);
-    expect(codes.size).toBe(2);
-    harness.queue.close();
-  });
-
-  it("reserves one slot per waiting human down to zero tables", async () => {
-    const harness = makeHarness({
-      tables: 2,
-      waitMinMs: 30_000,
-      waitMaxMs: 30_000,
-      turnTimeScale: 1,
-    });
-    await advance(harness, 0);
-    expect(tableRooms(harness)).toHaveLength(2);
-    const alice = new TestConnection("alice", "account-alice");
-    const bob = new TestConnection("bob", "account-bob");
-    await joinQueue(harness, alice, { name: "Alice", mode: "casual" });
-    await advance(harness, 0);
-    expect(tableRooms(harness)).toHaveLength(1);
-    // Different modes never pair with each other, so both humans wait at once.
-    await joinQueue(harness, bob, { name: "Bob", mode: "ranked" });
-    await advance(harness, 0);
     expect(tableRooms(harness)).toHaveLength(0);
-    expect(harness.queue.pendingCount).toBe(2);
+    expect(harness.queue.pendingCount).toBe(1);
+
+    // Bob is paired with Carol (human x human): the queue empties and the slots
+    // are refilled.
+    const carol = new TestConnection("carol", "account-carol");
+    await joinQueue(harness, carol, { name: "Carol", mode: "ranked" });
+    expect(queueMessages(bob).at(-1)).toMatchObject({ state: "matched", mode: "ranked" });
+    expect(queueMessages(carol).at(-1)).toMatchObject({ state: "matched", mode: "ranked" });
+    await advance(harness, 0);
+    const refilled = tableRooms(harness);
+    expect(refilled).toHaveLength(2);
+    for (const room of refilled) expect(initialCodes.has(room.record.code)).toBe(false);
     harness.queue.close();
-  });
+  }, 30_000);
 
   it("never pairs a persona with itself or lets one play two matches at once", async () => {
     // Only 3 personas free: a second table cannot start without repeating one.

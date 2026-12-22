@@ -5,11 +5,11 @@
  * na Ranked as duas personas usam o `ranked_id` fixo e ganham/perdem pontos
  * pelo mesmo caminho das partidas humanas.
  *
- * Prioridade para pessoas: cada ticket humano esperando na fila reserva uma
- * vaga das N — as mesas existentes cedem a vaga (encerrando por um `concede`
- * normal, logo com resultado/histórico reais) e nenhuma mesa nova começa
- * enquanto a pessoa espera. A mesa só some do controle quando sai de
- * `playing`; a persona nunca joga duas partidas ao mesmo tempo (a seleção
+ * Prioridade para pessoas: enquanto houver ticket humano esperando na fila,
+ * nenhuma mesa nova começa; as mesas em andamento seguem até o fim normal,
+ * sem concede artificial, sem histórico nem Elo forçados. A vaga de uma mesa
+ * que termina só é reposta quando a fila esvazia (a pessoa saiu da fila ou foi
+ * pareada). A persona nunca joga duas partidas ao mesmo tempo (a seleção
  * exclui quem já está em qualquer sala `playing`, inclusive pessoa x persona).
  *
  * A lógica é determinística com relógio/scheduler injetados; sem rede, DB ou
@@ -44,8 +44,6 @@ export interface PersonaTablesHost {
   /** Playing persona-only rooms to resume after a restart. */
   readonly restoreTables: () => Promise<readonly ActiveRoom[]>;
   readonly createTable: (p1: Persona, p2: Persona, mode: MatchMode) => Promise<ActiveRoom | null>;
-  /** Ends a table through a normal concede intent (result/history still recorded). */
-  readonly yieldTable: (room: ActiveRoom) => Promise<void>;
   /** True only for rooms whose two seats are personas. */
   readonly isTableRoom: (room: ActiveRoom) => boolean;
 }
@@ -180,17 +178,10 @@ export class PersonaTables {
       if (this.closed) return;
       this.tables = this.tables.filter((room) => this.isActive(room));
       const waiting = Math.max(0, Math.trunc(this.host.waitingHumans()));
-      const allowed = Math.max(0, this.maxTables - Math.min(this.maxTables, waiting));
-      if (this.tables.length > allowed) {
-        const victim = this.tables.pop()!;
-        try {
-          await this.host.yieldTable(victim);
-        } catch (error) {
-          this.host.onError(error);
-        }
-        continue;
-      }
-      if (blocked || this.tables.length >= allowed) break;
+      // While any human waits, no new table starts. Tables in progress finish
+      // normally; a freed slot is only refilled after the queue empties.
+      if (waiting > 0) break;
+      if (blocked || this.tables.length >= this.maxTables) break;
       const busy = new Set<string>(this.host.busyPersonaIds());
       for (const table of this.tables) {
         for (const seat of ["p1", "p2"] as const) {

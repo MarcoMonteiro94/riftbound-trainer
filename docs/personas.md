@@ -150,12 +150,12 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   persona em duas partidas ao mesmo tempo (a seleção exclui quem está em
   qualquer sala `playing`, inclusive pessoa × persona). Uma mesa nova só começa
   quando uma termina, respeitando o teto.
-- **Prioridade para pessoas**: cada ticket humano esperando na fila reserva uma
-  vaga. A mesa mais nova cede a vaga encerrando por um `concede` normal via
-  `applyIntentEnvelope` (o resultado, o histórico e, se Ranked, o Elo são
-  gravados como em qualquer partida — nada é inventado). Enquanto houver pessoa
-  esperando, nenhuma mesa nova começa; cancelar/expirar/parear o ticket devolve
-  as vagas e o agendador volta a encher até N. A cota pessoa × persona
+- **Prioridade para pessoas**: enquanto houver qualquer ticket humano esperando
+  na fila, nenhuma mesa nova começa. As mesas em andamento seguem até o fim
+  normal — não há `concede` artificial, histórico nem Elo forçados por causa da
+  fila; os pontos continuam vindo só de partidas jogadas. A vaga de uma mesa que
+  termina só é reposta depois que a fila esvazia (a pessoa cancela, expira ou é
+  pareada), quando o agendador volta a encher até N. A cota pessoa × persona
   (`ONLINE_PERSONA_MAX_MATCHES`) não conta mesas persona × persona.
 - **Ranked**: a identidade de cada persona é o `ranked_id` UUID fixo de
   `personas` na migration 0016 (`PERSONA_RANKED_IDS` em `catalog.ts`, conferido
