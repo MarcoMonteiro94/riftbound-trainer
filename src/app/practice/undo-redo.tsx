@@ -2,11 +2,12 @@
 
 /**
  * Desfazer/refazer do modo prática (#122) e a timeline do histórico (#281): os
- * botões de Undo/Redo, a posição dos passos (`3 / 8`) que abre a lista de
- * passos do histórico, e os atalhos Ctrl/Cmd+Z e Ctrl/Cmd+Shift+Z. O controller
- * decide o que é um passo (volta ao último intent do jogador humano, e leva
- * junto as respostas do bot); aqui só se apresenta. Fora do modo prática
- * (`enabled={false}`, a F7 online) nada aparece e os atalhos ficam soltos.
+ * botões de Undo/Redo e a posição dos passos (`3 / 8`) que abre a lista de
+ * passos do histórico. O controller decide o que é um passo (volta ao último
+ * intent do jogador humano, e leva junto as respostas do bot); aqui só se
+ * apresenta. Os atalhos Z/Shift+Z/Ctrl/Cmd+Z moram no listener único de
+ * `use-match-shortcuts.ts`. Fora do modo prática (`enabled={false}`, a F7
+ * online) nada aparece.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,25 +15,8 @@ import type { Seat } from "@/lib/sim/engine";
 import { useHistory, useMatchController, useUndoRedo, useView } from "@/lib/sim/client/react";
 import { historyTimeline } from "./turn-log-model";
 import styles from "./undo-redo.module.css";
-
-/** Which history action a key press asks for, or `null`. Pure, for tests. */
-export function shortcutAction(event: {
-  readonly key: string;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly altKey: boolean;
-  readonly shiftKey: boolean;
-}): "undo" | "redo" | null {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
-  if (event.key.toLowerCase() !== "z") return null;
-  return event.shiftKey ? "redo" : "undo";
-}
-
-/** A field that has its own undo: the shortcut belongs to the browser there. */
-function isEditable(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
-}
+import { ShortcutKey } from "@/components/table/ShortcutKey";
+import { shortcutAriaKeys } from "@/components/table/shortcuts";
 
 export interface UndoRedoControlsProps {
   /** False outside practice mode: renders nothing and binds no shortcut. */
@@ -75,18 +59,6 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
     },
     [canUndo, canRedo, undo, redo],
   );
-
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const action = shortcutAction(event);
-      if (!action || event.defaultPrevented || isEditable(event.target)) return;
-      event.preventDefault();
-      run(action);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [enabled, run]);
 
   useEffect(() => {
     if (!enabled || !open) return;
@@ -136,8 +108,8 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
         className={styles.button}
         disabled={!canUndo}
         aria-label="Undo"
-        aria-keyshortcuts="Control+Z Meta+Z"
-        title="Undo (Ctrl+Z)"
+        aria-keyshortcuts={shortcutAriaKeys("undo")}
+        title="Undo (Z or Ctrl+Z)"
         onClick={() => run("undo")}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
@@ -149,6 +121,7 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
           />
         </svg>
         <span className={styles.label}>Undo</span>
+        <ShortcutKey shortcut="undo" />
       </button>
       {showHistory ? (
         <button
@@ -173,8 +146,8 @@ export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRed
         className={styles.button}
         disabled={!canRedo}
         aria-label="Redo"
-        aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
-        title="Redo (Ctrl+Shift+Z)"
+        aria-keyshortcuts={shortcutAriaKeys("redo")}
+        title="Redo (Shift+Z or Ctrl+Shift+Z)"
         onClick={() => run("redo")}
       >
         <span className={styles.label}>Redo</span>

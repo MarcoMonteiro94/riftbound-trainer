@@ -19,6 +19,8 @@ import {
 } from "@/lib/sim/client";
 import { useDispatch, usePendingDecision, useView } from "@/lib/sim/client/react";
 import styles from "./combat-damage-panel.module.css";
+import { ShortcutKey } from "./ShortcutKey";
+import { shortcutAriaKeys } from "./shortcuts";
 import { useOpponentName } from "./opponent-name";
 
 export interface CombatDamagePanelProps {
@@ -198,10 +200,13 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
             type="submit"
             className={styles.confirm}
             data-cued="true"
+            data-shortcut="confirm"
+            aria-keyshortcuts={shortcutAriaKeys("confirm")}
             disabled={problem !== null}
             aria-describedby={problemId}
           >
             Confirm damage
+            <ShortcutKey shortcut="confirm" />
           </button>
         </div>
       </div>

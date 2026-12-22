@@ -63,6 +63,10 @@ import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import { PracticeDecisionSection } from "./practice-decision";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { UndoRedoControls } from "./undo-redo";
+import { ShortcutKey } from "@/components/table/ShortcutKey";
+import { shortcutAriaKeys } from "@/components/table/shortcuts";
+import { useMatchShortcuts } from "@/components/table/use-match-shortcuts";
+import { ShortcutsDialog } from "@/components/table/ShortcutsDialog";
 import { ConcedeControl, MatchLifecycle, type OnlineLifecycle } from "./match-lifecycle";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import {
@@ -390,6 +394,7 @@ export function MatchTable({
   // "Setup"; on desktop they stay at the top of the panel (#272).
   const [setupOpen, setSetupOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const setupOverlayRef = useRef<HTMLDivElement>(null);
   const setupDialogRef = useRef<HTMLElement>(null);
@@ -627,6 +632,8 @@ export function MatchTable({
     };
   }, []);
   const closeHelp = useCallback(() => setHelpView(null), []);
+  const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   // Once help is gone (after its dialogs unmount), focus goes back to the control
   // that opened it, or to the menu toggle when that control is folded away.
   useEffect(() => {
@@ -747,6 +754,16 @@ export function MatchTable({
     setMenuOpen(false);
     setSetupOpen((open) => !open);
   };
+  // #1286: the match's one shortcut listener; it acts only on the controls
+  // already on screen (and never behind another modal).
+  useMatchShortcuts({
+    undoEnabled: undoEnabled && !finished,
+    finished,
+    blocked: setupOpen || leave !== null || bugDialogOpen || helpOpen,
+    shortcutsOpen,
+    onOpenShortcuts: openShortcuts,
+    onCloseShortcuts: closeShortcuts,
+  });
   const setupButton = (
     <button
       type="button"
@@ -1221,6 +1238,7 @@ export function MatchTable({
                   context={bugContext}
                   returnFocusFallbackRef={menuToggleRef}
                 />
+                {shortcutsOpen ? <ShortcutsDialog onClose={closeShortcuts} /> : null}
               </main>
             </HighlightContext.Provider>
           </FeedbackContext.Provider>
@@ -1268,15 +1286,18 @@ function RailUndoRedo({ enabled }: { readonly enabled: boolean }) {
         type="button"
         className={styles.boardRailButton}
         aria-label="Board undo"
+        aria-keyshortcuts={shortcutAriaKeys("undo")}
         disabled={!canUndo}
         onClick={() => undo()}
       >
         Undo
+        <ShortcutKey shortcut="undo" />
       </button>
       <button
         type="button"
         className={styles.boardRailButton}
         aria-label="Board redo"
+        aria-keyshortcuts={shortcutAriaKeys("redo")}
         disabled={!canRedo}
         onClick={() => redo()}
       >

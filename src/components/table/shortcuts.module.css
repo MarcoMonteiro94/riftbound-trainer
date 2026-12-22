@@ -1,0 +1,173 @@
+/* #1286: key hint inside a button (kbd rule of the approved design: 1px
+   currentColor border, 4px radius, mono 600 12px, opacity .75). Hints only
+   show with a mouse/keyboard (hover + fine pointer), hidden on touch. The
+   button text stays the only DOM text: the label comes from data-key so
+   button names and text assertions do not change. The "?" list reuses the
+   same key look, always visible. Tokens only. */
+
+.key,
+.listKey {
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  opacity: 0.75;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.key {
+  display: none;
+  margin-left: 6px;
+}
+
+.key::before {
+  content: attr(data-key);
+}
+
+.listKey {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .key {
+    display: inline-flex;
+  }
+}
+
+/* "?" shortcut list (#1286): a centered dialog over the match, above the
+   decision layer, dark and light share the tokens. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--color-overlay);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-strong);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.close:active {
+  background: var(--color-tint-pressed);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .close:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.label {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: var(--leading-small);
+}
+
+@media (max-width: 479.98px) {
+  .row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .keys {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .close {
+    transition: none;
+  }
+}

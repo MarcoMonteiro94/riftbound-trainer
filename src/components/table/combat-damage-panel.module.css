@@ -181,6 +181,9 @@
 }
 
 .confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
   min-height: var(--touch-min);
   padding: 0 var(--space-2);

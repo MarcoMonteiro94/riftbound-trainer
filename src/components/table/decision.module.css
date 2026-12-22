@@ -112,6 +112,9 @@
 .primary,
 .secondary,
 .toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-height: var(--touch-min);
   padding: 0 var(--space-3);
@@ -122,6 +125,10 @@
   transition:
     background-color var(--dur-quick) var(--ease),
     border-color var(--dur-quick) var(--ease);
+}
+
+.toggle {
+  justify-content: flex-start;
 }
 
 /* #474: the confirm is green and names the action, as on the battlefield prompt. */
@@ -515,6 +522,13 @@
 .peekCard:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.peekKey {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  margin-left: 0;
 }
 
 .peekCard:focus-visible {

@@ -286,7 +286,11 @@
 }
 
 .action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  white-space: nowrap;
   /* #597: the board's action column scales it on big desktops. */
   min-height: var(--end-turn-h, 54px);
   border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));

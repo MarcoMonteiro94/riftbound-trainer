@@ -186,6 +186,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         type="button"
         className={styles.reopen}
         data-testid="decision-reopen"
+        data-shortcut-control="reopen"
         aria-label={`Show decision: ${sourceName ?? "Decision"}, ${clock.label}`}
         aria-expanded="false"
         aria-controls={dialogId}
@@ -277,6 +278,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
               type="button"
               className={styles.minimize}
               data-testid="decision-minimize"
+              data-shortcut-control="minimize"
               aria-label="Minimize decision"
               aria-expanded="true"
               aria-controls={dialogId}
