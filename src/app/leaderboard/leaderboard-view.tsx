@@ -41,7 +41,19 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
   const current = data.season === data.currentSeason;
   const me = data.me;
   const meRank = me === null ? null : rankFor(me.rating);
-  const isMe = (entry: LeaderboardEntry) => me !== null && entry.rank === me.rank;
+  const isMe = (entry: LeaderboardEntry) =>
+    me !== null &&
+    entry.rank === me.rank &&
+    entry.displayName === me.displayName &&
+    entry.rating === me.rating &&
+    entry.peakRating === me.peakRating &&
+    entry.games === me.games &&
+    entry.wins === me.wins &&
+    entry.losses === me.losses &&
+    entry.legend === me.legend &&
+    entry.lastMatchAt === me.lastMatchAt;
+  const rowKey = (entry: LeaderboardEntry) =>
+    `${entry.rank}-${entry.displayName}-${entry.rating}-${entry.games}-${entry.peakRating}`;
 
   return (
     <div className={styles.pageInner} data-testid="leaderboard">
@@ -216,7 +228,7 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                     const rank = rankFor(entry.rating);
                     return (
                       <tr
-                        key={`${entry.rank}-${entry.displayName}`}
+                        key={rowKey(entry)}
                         className={mine ? `${styles.row} ${styles.meRow}` : styles.row}
                         data-testid="leaderboard-row"
                         data-rank={entry.rank}
@@ -262,7 +274,7 @@ export function LeaderboardView({ data }: LeaderboardViewProps) {
                 const rank = rankFor(entry.rating);
                 return (
                   <li
-                    key={`${entry.rank}-${entry.displayName}`}
+                    key={rowKey(entry)}
                     className={mine ? `${styles.playerCard} ${styles.meCard}` : styles.playerCard}
                     data-testid="leaderboard-card"
                     data-rank={entry.rank}
