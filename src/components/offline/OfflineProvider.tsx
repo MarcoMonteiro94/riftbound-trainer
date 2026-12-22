@@ -14,12 +14,12 @@ import {
   createContext,
   useContext,
   useEffect,
-  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { hydratePreferencesFromIdb } from "@/lib/offline/store";
+import { createSwUpdate } from "@/lib/offline/sw-update";
 import { hydrateHistoryFromIdb } from "@/lib/sim/client/match-store";
 import { THEME_STORAGE_KEY } from "@/components/shell/theme";
 import styles from "./offline.module.css";
@@ -109,8 +109,13 @@ export function OfflineProvider({
   readonly signedIn?: boolean;
 }) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
-  const waitingRef = useRef<ServiceWorker | null>(null);
-  const reloadingRef = useRef(false);
+  const [swUpdate] = useState(() =>
+    createSwUpdate({
+      hasController: () => navigator.serviceWorker.controller !== null,
+      reload: () => window.location.reload(),
+      onChange: setUpdateAvailable,
+    }),
+  );
   const online = useIsOnline();
 
   useEffect(() => {
@@ -139,9 +144,8 @@ export function OfflineProvider({
     let disposed = false;
 
     const markWaiting = (worker: ServiceWorker | null) => {
-      if (worker === null || navigator.serviceWorker.controller === null) return;
-      waitingRef.current = worker;
-      setUpdateAvailable(true);
+      if (disposed) return;
+      swUpdate.markWaiting(worker);
     };
 
     const watchInstalling = (worker: ServiceWorker | null) => {
@@ -152,11 +156,11 @@ export function OfflineProvider({
       });
     };
 
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (disposed || !reloadingRef.current) return;
-      reloadingRef.current = false;
-      window.location.reload();
-    });
+    const onControllerChange = () => {
+      if (disposed) return;
+      swUpdate.handleControllerChange();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
@@ -172,8 +176,9 @@ export function OfflineProvider({
 
     return () => {
       disposed = true;
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
     };
-  }, []);
+  }, [swUpdate]);
 
   useEffect(() => {
     if (!serviceWorkerEnabled()) return;
@@ -219,10 +224,7 @@ export function OfflineProvider({
   }, [online]);
 
   const applyUpdate = () => {
-    const waiting = waitingRef.current;
-    if (waiting === null) return;
-    reloadingRef.current = true;
-    waiting.postMessage({ type: "SKIP_WAITING" });
+    swUpdate.applyUpdate();
   };
 
   return (
