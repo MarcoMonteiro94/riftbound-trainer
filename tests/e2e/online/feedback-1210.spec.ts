@@ -138,6 +138,12 @@ test("online bug report includes the redacted snapshot/log on desktop and works 
   const contextB: BrowserContext = await newAuthedContext(browser, {
     viewport: { width: 390, height: 844 },
   });
+  for (const context of [contextA, contextB]) {
+    await context.addInitScript((wsUrl: string) => {
+      (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
+        wsUrl;
+    }, fixture.wsUrl);
+  }
   try {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
@@ -251,6 +257,114 @@ test("online bug report includes the redacted snapshot/log on desktop and works 
     await testInfo.attach("online-bug-report-detail", {
       body: await pageA.screenshot(),
       contentType: "image/png",
+    });
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
+
+test("desktop setup: visible Report a bug button is clickable and captures the setup snapshot (#1246)", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  if (fixture === null || sql === null) throw new Error("fixture was not started");
+  const title = `Setup bug ${randomUUID().slice(0, 8)}`;
+  createdTitles.push(title);
+  const contextA: BrowserContext = await newAuthedContext(browser, {
+    storageState: AUTH_STATE_PATH,
+    viewport: { width: 1440, height: 900 },
+  });
+  const contextB: BrowserContext = await newAuthedContext(browser, {
+    viewport: { width: 1440, height: 900 },
+  });
+  for (const context of [contextA, contextB]) {
+    await context.addInitScript((wsUrl: string) => {
+      (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
+        wsUrl;
+    }, fixture.wsUrl);
+  }
+  try {
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+
+    await pageA.goto(`/online?seed=${SEED}`);
+    await openPrivateRoom(pageA);
+    await pageA.getByTestId("online-create-name").fill("Ana");
+    await pageA.getByTestId("online-create").click();
+    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
+    await selectLobbyDeck(pageA, "starter:annie");
+    await pageB.goto(`/online/room/${code}`);
+    await expect(pageB.getByTestId("online-lobby")).toBeVisible();
+    await selectLobbyDeck(pageB, "starter:garen");
+    await pageA.getByTestId("online-ready").click();
+    await pageB.getByTestId("online-ready").click();
+    await expect(pageA.getByTestId("match-table")).toBeVisible();
+    await expect(pageA.getByTestId("battlefield-pick")).toBeVisible();
+    await expect(pageB.getByTestId("battlefield-pick")).toBeVisible();
+
+    const hit = await pageA.evaluate(() => {
+      const button = document.querySelector<HTMLElement>(
+        '[data-testid="bug-report-panel-button"]',
+      )!;
+      const rect = button.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const top = document.elementFromPoint(cx, cy);
+      const stack = document
+        .elementsFromPoint(cx, cy)
+        .slice(0, 6)
+        .map((el) => {
+          const h = el as HTMLElement;
+          return `${h.tagName.toLowerCase()}${h.getAttribute("data-testid") ? `[${h.getAttribute("data-testid")}]` : ""}.${String(h.className).slice(0, 40)}`;
+        });
+      return {
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        inViewport:
+          rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight,
+        centerHitsButton: top === button || button.contains(top),
+        stack,
+      };
+    });
+    expect(hit.width, "Report a bug width").toBeGreaterThanOrEqual(44);
+    expect(hit.height, "Report a bug height").toBeGreaterThanOrEqual(44);
+    expect(hit.inViewport, "Report a bug in viewport").toBe(true);
+    expect(hit.centerHitsButton, `Report a bug center covered: ${hit.stack.join(" > ")}`).toBe(
+      true,
+    );
+
+    await pageA.getByTestId("bug-report-panel-button").click();
+    const dialog = pageA.getByTestId("feedback-dialog");
+    await expect(dialog).toBeVisible();
+    const preview = pageA.getByTestId("bug-context-preview");
+    await expect(preview).toContainText(`Room ${code}`);
+    await expect(preview).toContainText(`Seed ${SEED}`);
+    await expect(preview).toContainText("Turn 0 · Battlefield phase");
+    await expect(preview).toContainText("Online screen");
+    await testInfo.attach("setup-bug-report-dialog", {
+      body: await pageA.screenshot(),
+      contentType: "image/png",
+    });
+
+    await pageA.getByTestId("feedback-title").fill(title);
+    await pageA.getByTestId("feedback-description").fill("Reported during interactive setup.");
+    await pageA.getByTestId("feedback-submit").click();
+    await expect(pageA.getByTestId("feedback-sent")).toBeVisible();
+    const rows = await sql<{ context: Record<string, unknown> | null }[]>`
+      select context from feedback where title = ${title}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.context).toMatchObject({
+      version: 1,
+      screen: "online",
+      roomCode: code,
+      seed: SEED,
+      turn: 0,
+      phase: "Battlefield",
+      activePlayer: "you",
+      status: "setup",
+      mode: "Online Casual",
     });
   } finally {
     await contextA.close();

@@ -4,11 +4,12 @@
  * (waiting/matched/cancelled) com roomCode/seat/token, e limpar tickets em
  * cancel/close/timeout/shutdown.
  *
- * Casual: ausência de `mode` = casual, sem efeito em rating. Ranked: exige
- * `accountId` verificado no servidor (`connection.accountId`, nunca o corpo do
- * cliente). Desde a #1042 o `RoomManager` rejeita conexões sem sessão antes de
- * chegar aqui; a fila não expõe identidade, token nem rating de terceiros: o
- * `rating` enviado é só o do próprio jogador.
+ * Casual: ausência de `mode` = casual, sem efeito nem leitura de rating
+ * (#1245). Ranked: exige `accountId` verificado no servidor
+ * (`connection.accountId`, nunca o corpo do cliente). Desde a #1042 o
+ * `RoomManager` rejeita conexões sem sessão antes de chegar aqui; a fila não
+ * expõe identidade, token nem rating de terceiros: o `rating` enviado é só o
+ * do próprio jogador e só existe em Ranked.
  *
  * Fila por conexão (`connection.id`) e por conta (uma conta por vez, com rate
  * limit de ações por conta), então abrir conexões novas não fura os limites.
@@ -149,7 +150,7 @@ export class QueueService {
 
     let ownRating: RankedProfileView | undefined;
     let ownRatingValue: number | undefined;
-    if (accountId !== undefined && connection.accountBeta !== false) {
+    if (mode === "ranked" && accountId !== undefined && connection.accountBeta !== false) {
       const season = seasonFor(rt.now());
       try {
         const profile =

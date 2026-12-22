@@ -791,6 +791,46 @@
   max-height: 100%;
 }
 
+/* #1246: desktop setup/mulligan overlays cover the whole body, including the
+   side-panel Report a bug button. Lift just that footer above the layer (the
+   panel stops trapping it in a stacking context while a setup prompt is up)
+   so it stays visible and clickable at the same spot; mobile keeps its menu. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .table:has(
+      .lifecycleLayer
+        > :is(
+          [data-testid="battlefield-pick"],
+          [data-testid="setup-waiting"],
+          [data-testid="turn-order-pick"],
+          [data-testid="turn-order-waiting"],
+          [data-testid="mulligan"],
+          [data-testid="bot-mulligan"],
+          [data-testid="remote-mulligan"]
+        )
+    )
+    .panel {
+    z-index: auto;
+  }
+  .table:has(
+      .lifecycleLayer
+        > :is(
+          [data-testid="battlefield-pick"],
+          [data-testid="setup-waiting"],
+          [data-testid="turn-order-pick"],
+          [data-testid="turn-order-waiting"],
+          [data-testid="mulligan"],
+          [data-testid="bot-mulligan"],
+          [data-testid="remote-mulligan"]
+        )
+    )
+    .panel
+    > .bugReportBar {
+    position: relative;
+    z-index: 21;
+    background-color: var(--color-surface);
+  }
+}
+
 .modalSetup {
   position: fixed;
   top: calc(var(--header-height, 95px) + var(--space-1));

@@ -295,6 +295,24 @@ describe("bug report snapshot builder (#1210)", () => {
     expect(capped.text.length).toBeLessThanOrEqual(BUG_REPORT_LOG_MAX_CHARS);
   });
 
+  it("marks setup snapshots with status setup (#1246)", () => {
+    const controller = createScenarioController("opening");
+    const context = buildBugReportContext({
+      screen: "online",
+      view: controller.getView("p1"),
+      log: controller.getLog(),
+      defs: controller.defs,
+      seat: "p1",
+      roomCode: "ABCD",
+      seed: 7,
+      mode: "Online Casual",
+      capturedAt: "2026-12-22T10:00:00.000Z",
+    });
+    expect(context.status).toBe("setup");
+    expect(context.phase).toBe("Mulligan");
+    expect(summarizeBugContext(context)).toContainEqual({ label: "Status", value: "Setup" });
+  });
+
   it("omits undefined optional fields instead of storing nulls", () => {
     const controller = createScenarioController("main-phase");
     const context = buildBugReportContext({
