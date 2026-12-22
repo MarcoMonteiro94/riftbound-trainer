@@ -5,6 +5,7 @@ import {
   chooseFlowAction,
   flowCandidates,
   formatFlowReport,
+  onlineInitScripts,
   serverFrameError,
   summarizeLatencies,
   stateSignature,
@@ -426,5 +427,19 @@ describe("flow report", () => {
       4_200,
     );
     expect(formatFlowReport(report)).toContain("hangs: none");
+  });
+});
+
+describe("onlineInitScripts (#1238)", () => {
+  it("returns plain strings so tsx/esbuild never serializes __name into the browser", () => {
+    const scripts = onlineInitScripts("ws://127.0.0.1:3001/ws");
+    expect(scripts).toHaveLength(2);
+    for (const script of scripts) {
+      expect(typeof script).toBe("string");
+      expect(script).not.toContain("__name");
+    }
+    expect(scripts[0]).toContain('"ws://127.0.0.1:3001/ws"');
+    expect(scripts[1]).toContain("match-found-enter");
+    expect(scripts[1]).toContain("setInterval");
   });
 });

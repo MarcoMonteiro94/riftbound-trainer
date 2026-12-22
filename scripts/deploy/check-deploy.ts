@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { z } from "zod";
-import { databaseUrlFor, inspectDatabaseUrl } from "../../src/lib/db/connection";
+import { databaseUrlFor, pgMigrationPoolOptions } from "../../src/lib/db/connection";
 
 export interface JournalEntry {
   readonly idx: number;
@@ -188,26 +188,11 @@ function isUndefinedTable(error: unknown): boolean {
   );
 }
 
-function isLoopbackHost(host: string): boolean {
-  const normalized = host.toLowerCase().replace(/^\[|\]$/g, "");
-  return (
-    normalized === "localhost" ||
-    normalized === "::1" ||
-    normalized === "127.0.0.1" ||
-    normalized.startsWith("127.")
-  );
-}
-
 /** Reads `drizzle.__drizzle_migrations` without writing (SELECT only). */
 export async function readAppliedMigrationsFromDatabase(rawUrl: string): Promise<number[]> {
-  const info = inspectDatabaseUrl(rawUrl);
   const pool = new Pool({
-    connectionString: rawUrl.trim(),
-    max: 1,
-    connectionTimeoutMillis: 10_000,
+    ...pgMigrationPoolOptions(rawUrl),
     query_timeout: 20_000,
-    idleTimeoutMillis: 10_000,
-    ...(isLoopbackHost(info.host) ? {} : { ssl: { rejectUnauthorized: false } }),
   });
   pool.on("error", () => {});
   try {

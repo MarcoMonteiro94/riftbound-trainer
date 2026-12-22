@@ -23,6 +23,7 @@ import {
   createRng,
   flowActionKey,
   flowCandidates,
+  onlineInitScripts,
   serverFrameError,
   stateSignature,
   summarizeLatencies,
@@ -386,20 +387,9 @@ export async function runFlowMatch(
       baseURL: options.baseUrl,
       storageState: authStatePath(role === "p2" ? "second" : "default"),
     });
-    await context.addInitScript((wsUrl) => {
-      (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
-        wsUrl;
-    }, options.wsUrl);
-    await context.addInitScript(() => {
-      const clickEnter = () => {
-        const enter = document.querySelector<HTMLButtonElement>(
-          '[data-testid="match-found-enter"]',
-        );
-        if (enter !== null && !enter.disabled) enter.click();
-      };
-      window.setInterval(clickEnter, 25);
-      clickEnter();
-    });
+    for (const script of onlineInitScripts(options.wsUrl)) {
+      await context.addInitScript(script);
+    }
     let tracing = false;
     try {
       await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
