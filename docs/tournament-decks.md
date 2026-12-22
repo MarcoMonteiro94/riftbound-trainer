@@ -30,6 +30,26 @@ Irelia) já existiam como fixture da #781; agora vivem só no catálogo, e os te
 leem dele. O E2E de importação monta o texto com `formatDeckText(deck)` em vez
 de guardar outra cópia das listas.
 
+## Lote de referência (2026-12-21)
+
+Rodado com seeds fixas (`--seed 1`): Easy/Normal com 2 jogos por starter e Hard/Master
+com 1 jogo por starter (mais 8 partidas de torneio × torneio por nível). Todos os
+níveis: 0 partidas travadas, 0 intents ilegais, 0 erros; nenhuma decisão perto do
+teto de 5 s do worker.
+
+| Nível             | Vitórias vs starters | p95 / máx por decisão | Budget de busca |
+| ----------------- | -------------------: | --------------------: | --------------: |
+| Easy (`facil`)    |                 7/32 |         2,6 / 46,7 ms |               — |
+| Normal            |                12/32 |        5,9 / 130,5 ms |               — |
+| Hard (`dificil`)  |                 4/16 |    496,6 / 1.845,6 ms |          800 ms |
+| Master (`mestre`) |                 5/16 |    989,8 / 1.979,8 ms |        1.500 ms |
+
+Cartas do Main Deck que nenhum bot jogou no lote (todas de 1 cópia): Blood Rush,
+Not So Fast, Portable Portal, Repulse, Soulgorger e Time Warp. Não é falha de
+script: são cartas situacionais ou não compradas nessas seeds (Portable Portal,
+por exemplo, é jogado quando está na mão inicial). Repita o lote depois de mudar
+listas ou heurística e compare.
+
 ## Como atualizar as listas
 
 1. **Pegue uma lista publicada de um evento recente** (Riftwatch, `deck.txt`, ou
