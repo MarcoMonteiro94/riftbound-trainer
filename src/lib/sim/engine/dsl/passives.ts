@@ -329,6 +329,21 @@ interface PrintedPassive {
 }
 
 const printedPassiveCache = new WeakMap<CardDefinition, Map<string, readonly PrintedPassive[]>>();
+const printedPassivesByDefs = new WeakMap<
+  CardDefinitionMap,
+  Map<EffectOpFilter | undefined, Map<string, readonly PrintedPassive[]>>
+>();
+
+function printedPassivesByDef(
+  defs: CardDefinitionMap,
+  filter: EffectOpFilter | undefined,
+): Map<string, readonly PrintedPassive[]> {
+  let byFilter = printedPassivesByDefs.get(defs);
+  if (byFilter === undefined) printedPassivesByDefs.set(defs, (byFilter = new Map()));
+  let map = byFilter.get(filter);
+  if (map === undefined) byFilter.set(filter, (map = new Map()));
+  return map;
+}
 
 function printedPassivesOf(
   def: CardDefinition,
@@ -455,7 +470,10 @@ function derivePassives(
     return true;
   };
 
+  const passivesByDef = printedPassivesByDef(defs, filter);
+
   const deriveOnce = (granted: GrantedMap): ContinuousEffect[] => {
+    const hasGranted = granted.size > 0;
     let locate: ((id: CardInstanceId) => CardLocation | null) | undefined;
     interface Candidate {
       readonly id: CardInstanceId;
@@ -469,25 +487,34 @@ function derivePassives(
       const instance = state.cards[id]!;
       // A projected state's hidden card (`projectState`): its text is unknown.
       if (instance.defId === HIDDEN_DEF_ID) continue;
-      const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
-      if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
-      const grantedHere = granted.get(id) ?? [];
-      const inactive = equipSource === undefined && isInactive(state, id);
-      const attached =
-        !inactive && instance.attachments?.length ? attachedAbilities(state, defs, id) : undefined;
+      const inactive = equipSource === undefined && instance.attachedTo !== undefined;
+      const hasAttached = !inactive && (instance.attachments?.length ?? 0) > 0;
+      const grantedHere = hasGranted ? granted.get(id) : undefined;
       // Fast path: active card with no attached/granted text and no stored
       // keyword alteration uses only the definition's own passives (#1313).
       if (
         !inactive &&
-        attached === undefined &&
-        grantedHere.length === 0 &&
+        !hasAttached &&
+        (grantedHere === undefined || grantedHere.length === 0) &&
         !keywordAlterations &&
         equipSource === undefined
       ) {
-        const passives = printedPassivesOf(def, filter);
+        let passives = passivesByDef.get(instance.defId);
+        if (passives === undefined) {
+          const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+          if (!def) {
+            throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
+          }
+          passives = printedPassivesOf(def, filter);
+          passivesByDef.set(instance.defId, passives);
+        }
         if (passives.length > 0) candidates.push({ id, instance, passives });
         continue;
       }
+      const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+      if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
+      const grantedPassives = grantedHere ?? [];
+      const attached = hasAttached ? attachedAbilities(state, defs, id) : undefined;
       // Reading passive keyword grants here would recurse into this layer calculation (481.2).
       const grantedKeyword = hasGrantedKeyword(id);
       const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
@@ -496,7 +523,7 @@ function derivePassives(
         : attached
           ? [...(def.abilities ?? []), ...attached]
           : (def.abilities ?? []);
-      if (printed.length === 0 && !mightHaveKeyword && grantedHere.length === 0) continue;
+      if (printed.length === 0 && !mightHaveKeyword && grantedPassives.length === 0) continue;
       // Only dependent keywords (Legion/Level/Empowered/Empower) expand into
       // abilities: skip reading keywords when no printed or stored keyword can
       // be one (#471).
@@ -528,7 +555,7 @@ function derivePassives(
           }
         });
       }
-      for (const { ability, key } of grantedHere) {
+      for (const { ability, key } of grantedPassives) {
         if (keep(ability)) passives.push({ ability, key: `g:${key}` });
       }
       if (passives.length === 0) continue;
