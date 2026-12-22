@@ -89,6 +89,33 @@ export const GUST_BOT_DECK: DeckFile = {
   battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
 };
 
+// #1291/#1297: opponent with only Equipment, >=8-cost units and harmless buff spells;
+// it cannot remove a unit under test in the early turns.
+export const PASSIVE_BOT_DECK: DeckFile = {
+  legend: "Volibear - Relentless Storm",
+  champion: "Volibear - Furious",
+  mainDeck: [
+    { name: "Drakehound Packmaster", count: 3 },
+    { name: "Eclipse Dragon", count: 3 },
+    { name: "Elder Dragon", count: 3 },
+    { name: "Inviolus Vox", count: 3 },
+    { name: "Magma Wurm", count: 3 },
+    { name: "Mountain Drake", count: 3 },
+    { name: "Doran's Blade", count: 3 },
+    { name: "Jagged Cutlass", count: 3 },
+    { name: "Nazuman Ntofo", count: 3 },
+    { name: "Pillaged Armory", count: 3 },
+    { name: "Portable Portal", count: 3 },
+    { name: "Blood Rush", count: 3 },
+    { name: "Punch First", count: 3 },
+  ],
+  runes: [
+    { name: "Fury Rune", count: 6 },
+    { name: "Body Rune", count: 6 },
+  ],
+  battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
+};
+
 // #923: Irelia (calm/chaos) with Tideturner (2 Might) and Back Off (3): seed 1 brings both in
 // the opening hand; on turn 3 the bot's First Mate (3 Might) holds Sunken Temple.
 export const STUNNED_COMBAT_DECK: DeckFile = {

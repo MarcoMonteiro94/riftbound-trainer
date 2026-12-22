@@ -467,3 +467,40 @@ export const feedback = pgTable(
     index("feedback_created_idx").on(t.createdAt.desc()),
   ],
 );
+
+/**
+ * Convites por link (#1320): o admin cria um link de uso único para uma pessoa;
+ * o token só existe em claro na resposta da criação, no banco fica o SHA-256.
+ * Tabela com RLS sem policies e sem grants para anon/authenticated (migration
+ * 0015): só o servidor (service key/postgres) lê e escreve.
+ */
+export const accountInvites = pgTable(
+  "account_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull().unique(),
+    label: text("label"),
+    email: text("email"),
+    userId: uuid("user_id"),
+    createdBy: uuid("created_by").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("account_invites_token_hash_check", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "account_invites_label_check",
+      sql`${t.label} is null or (char_length(btrim(${t.label})) between 1 and 80)`,
+    ),
+    check(
+      "account_invites_email_check",
+      sql`${t.email} is null or (char_length(btrim(${t.email})) between 3 and 254)`,
+    ),
+    check("account_invites_state_check", sql`${t.joinedAt} is null or ${t.canceledAt} is null`),
+    check("account_invites_expiry_check", sql`${t.expiresAt} > ${t.createdAt}`),
+    index("account_invites_created_at_idx").on(t.createdAt.desc()),
+  ],
+);

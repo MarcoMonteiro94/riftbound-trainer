@@ -72,6 +72,7 @@ export function hidesSiteShell(pathname: string, signedIn = true): boolean {
     isActivePath(pathname, "/practice") ||
     isActivePath(pathname, "/tutorial") ||
     isActivePath(pathname, "/login") ||
+    isActivePath(pathname, "/invite") ||
     isActivePath(pathname, "/account") ||
     isActivePath(pathname, "/dev") ||
     isActivePath(pathname, "/online/room") ||

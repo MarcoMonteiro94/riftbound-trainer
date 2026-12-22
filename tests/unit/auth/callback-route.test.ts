@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   exchangeCodeForSession: vi.fn(),
   createServerSupabase: vi.fn(),
   revalidatePath: vi.fn(),
+  completeOAuthLogin: vi.fn(),
   configured: true,
 }));
 
@@ -16,6 +17,9 @@ vi.mock("@/lib/auth/config", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({
   createServerSupabase: (...args: unknown[]) => mocks.createServerSupabase(...args),
+}));
+vi.mock("@/lib/auth/callback-effects", () => ({
+  completeOAuthLogin: (...args: unknown[]) => mocks.completeOAuthLogin(...args),
 }));
 
 const { GET } = await import("@/app/auth/callback/route");
@@ -33,6 +37,8 @@ beforeEach(() => {
     auth: { exchangeCodeForSession: mocks.exchangeCodeForSession },
   });
   mocks.revalidatePath.mockReset();
+  mocks.completeOAuthLogin.mockReset();
+  mocks.completeOAuthLogin.mockResolvedValue(undefined);
   mocks.configured = true;
 });
 
@@ -49,6 +55,7 @@ describe("GET /auth/callback", () => {
       flowId: "flow-12345678",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.completeOAuthLogin).toHaveBeenCalledWith({ id: "u1" });
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("http://localhost:3100/decks?tab=mine");
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -123,5 +130,7 @@ describe("GET /auth/callback", () => {
       "http://localhost:3100/login?authError=accounts_unavailable",
     );
     expect(mocks.exchangeCodeForSession).toHaveBeenCalledTimes(1);
+    expect(mocks.completeOAuthLogin).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

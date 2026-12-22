@@ -51,7 +51,7 @@ type Notice = { readonly kind: "recovery" };
 
 const COPY = {
   title: "Sign in",
-  lead: "Sign in with the email or Google account the owner invited.",
+  lead: "Sign in with your invited email or Google account.",
   submit: "Sign in to the archive",
   loading: "Signing in…",
 } as const;
@@ -191,7 +191,9 @@ export function LoginScreen({
         <h1 id="login-title" className={styles.title}>
           {COPY.title}
         </h1>
-        <p className={styles.lead}>{COPY.lead}</p>
+        <p className={styles.lead} data-testid="login-lead">
+          {COPY.lead}
+        </p>
 
         {authError && (
           <div className={styles.authError} role="alert" data-testid="login-auth-error">
@@ -273,7 +275,7 @@ export function LoginScreen({
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                placeholder="At least 8 characters"
+                placeholder="Your password"
                 className={styles.input}
                 value={password}
                 onChange={(event) => {
@@ -332,10 +334,6 @@ export function LoginScreen({
               </span>
               Keep me signed in
             </label>
-            <span className={styles.chip}>
-              <Lock aria-hidden="true" size={12} strokeWidth={1.8} />
-              Local first
-            </span>
           </div>
 
           <button

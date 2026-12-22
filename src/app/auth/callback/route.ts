@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
+import { completeOAuthLogin } from "@/lib/auth/callback-effects";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { classifyOAuthCallbackError, type OAuthCallbackErrorCode } from "@/lib/auth/errors";
@@ -59,6 +60,11 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 
   let exchangeError: OAuthCallbackErrorCode | null = null;
+  let exchangedUser: {
+    readonly id: string;
+    readonly email?: string | null;
+    readonly user_metadata?: unknown;
+  } | null = null;
   const persistent = !isSessionOnlyHint(request.cookies.get(SESSION_ONLY_COOKIE)?.value);
   try {
     const supabase = await createServerSupabase({ persistent });
@@ -69,12 +75,17 @@ export async function GET(request: NextRequest): Promise<Response> {
     if (error || !data.session) {
       exchangeError =
         classifyOAuthCallbackError({ error: error?.message, errorCode: error?.code }) ?? "failed";
+    } else {
+      exchangedUser = data.user ?? data.session.user ?? null;
     }
   } catch {
     exchangeError = "failed";
   }
   if (exchangeError !== null) {
     return noStoreRedirect(oauthLoginErrorUrl(origin, exchangeError, next));
+  }
+  if (exchangedUser !== null) {
+    await completeOAuthLogin(exchangedUser);
   }
 
   revalidatePath("/", "layout");

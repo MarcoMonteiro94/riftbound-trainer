@@ -948,6 +948,25 @@
   pointer-events: none;
 }
 
+/* #1291: the visible attached tags stay above the card, but the centre of a unit
+   with its own action (Move, Choose, Equip, Abilities) must keep receiving the
+   click. A small transparent hit strip on that control, above the tag band, leaves
+   every Equipment tag clickable outside the unit's centre. */
+.cardSlot[data-equipped] > button:not(.cardViewButton)::after,
+.cardSlot[data-equipped] > div > button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  width: 12px;
+  height: 6px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  pointer-events: auto;
+}
+
 /* #893: a passive gear tag is a real View button (keyboard focus, Enter/Space). */
 .attachedHitButton {
   appearance: none;
@@ -960,6 +979,27 @@
 }
 
 .attachedHitButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* #1291: on touch the tag of a unit with an action is only a picture: the tap
+   belongs to the unit, and the slot reads a long press on it (equipment-touch). */
+.attachedYield .attachedTag {
+  pointer-events: none;
+}
+
+.attachedSrButton {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.attachedSrButton:focus-visible + .attachedYield {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -978,6 +1018,11 @@
 @media (hover: none), (pointer: coarse) {
   .attachedHit[data-passive="true"] .attachedHitArea {
     display: block;
+  }
+  /* #1291: three or more 44px extensions blanket the card and the unit under them
+     could no longer be opened; a click below a tag already went to the unit. */
+  .attached[data-crowded] .attachedHit[data-passive="true"] .attachedHitArea {
+    display: none;
   }
 }
 
@@ -2158,6 +2203,12 @@
 .bfUnits .cardSlot > button,
 .bfUnits .cardSlot > a,
 .bfUnits .cardSlot > .card {
+  pointer-events: auto;
+}
+
+/* #1297: an exhausted battlefield unit with an ability is wrapped in .abilityHost,
+   so its button is not a direct child and inherited pointer-events: none. */
+.bfUnits .cardSlot > div > button {
   pointer-events: auto;
 }
 
