@@ -41,7 +41,11 @@ import type { IntentInput } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
 import { hideCostOptions } from "./hide";
 import { allEffects } from "./layers";
-import { ACTIVATED_ABILITY_EFFECTS, STANDARD_MOVE_EFFECTS } from "./effect-filters";
+import {
+  ACTIVATED_ABILITY_EFFECTS,
+  COST_EFFECTS,
+  STANDARD_MOVE_EFFECTS,
+} from "./effect-filters";
 import { hasRestriction } from "./restrictions";
 import { prospectiveCost } from "./play";
 import { prospectiveAbilityCost } from "./costs";
@@ -53,7 +57,7 @@ import { activeEffects, worksInZone } from "./dsl/passives";
 import { activatedAbilitiesOf, baseCostOptions, mayActivate } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
 import { locationOf } from "./query";
-import { facedownCardsOf, locateCard } from "./zones";
+import { facedownCardsOf, locateCard, locatorOf } from "./zones";
 import { facedownLimitOf } from "./hide";
 import {
   type CardDefinition,
@@ -194,10 +198,7 @@ function priorityCandidates(
   else if (state.turn.turnPlayer === seat) candidates.push({ type: "endTurn", seat });
 
   const providers = rules.effectProviders;
-  // The active effects, computed once for every card's restrictions, timing and Locations (#471).
-  let effects: ContinuousEffect[] | undefined;
-  const active = () => (effects ??= activeEffects(state, defs, rules.effectProviders));
-  const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers, {}, active());
+  const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers);
   const zones = state.players[seat];
   // 811.1.b: a Hidden card in a Facedown Zone of a battlefield the seat controls is played from there.
   const facedown = state.battlefields.flatMap((bf) =>
@@ -210,9 +211,9 @@ function priorityCandidates(
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     if (
       cantPlayCards ||
-      hasRestriction(state, defs, cardId, "playCard", providers, {}, active()) ||
+      hasRestriction(state, defs, cardId, "playCard", providers) ||
       (def.type === "spell" &&
-        hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }, active()))
+        hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }))
     ) {
       continue;
     }
@@ -222,22 +223,22 @@ function priorityCandidates(
         where?.zone === "facedown" ? state.battlefields[where.battlefield]?.card : undefined;
       if (
         battlefield !== undefined &&
-        hasRestriction(state, defs, seat, "revealHidden", providers, { battlefield }, active())
+        hasRestriction(state, defs, seat, "revealHidden", providers, { battlefield })
       ) {
         continue;
       }
     }
     let source: PlaySource | null = null;
     if (outside.includes(cardId)) {
-      source = playSourceOf(state, seat, cardId, def, defs, rules.effectProviders, active());
+      source = playSourceOf(state, seat, cardId, def, defs, rules.effectProviders);
       if (source === null) continue;
     }
-    const timing = timingOf(state, defs, cardId, rules.effectProviders, active());
+    const timing = timingOf(state, defs, cardId, rules.effectProviders);
     // 822.1.b: Ambush gives [Reaction] toward its battlefields only.
     const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
     const ambush = timed
       ? []
-      : ambushLocations(state, seat, cardId, defs, rules.effectProviders, active());
+      : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
     if (!timed && ambush.length === 0) continue;
     const context = spendContext(state, { kind: "playCard", cardType: def.type });
     const priceForLocation = (location?: Location) => {
@@ -268,7 +269,7 @@ function priorityCandidates(
     const unitLike = def.type === "unit" || isPrintedUnitGear(def);
     const locations = (
       timed
-        ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders, active())
+        ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders)
         : ambush
     ).filter(
       (location) =>
@@ -282,13 +283,12 @@ function priorityCandidates(
             "playUnitToBattlefield",
             providers,
             { battlefield: location.id },
-            active(),
           )
         ),
     );
     const locationSensitive =
       (def.type === "unit" || def.type === "gear") &&
-      active().some(
+      activeEffects(state, defs, providers, COST_EFFECTS).some(
         (effect) =>
           effect.op.kind === "modifyCost" &&
           (effect.op.playedHere === true || effect.op.firstPlayedHereThisTurn === true),
@@ -314,7 +314,7 @@ function priorityCandidates(
     }
   }
 
-  candidates.push(...hideCandidates(state, seat, defs, rules, active()));
+  candidates.push(...hideCandidates(state, seat, defs, rules));
   candidates.push(...activateAbilityCandidates(state, seat, defs, rules));
 
   // Own runes first, then the opponent's: `checkIntent` keeps the other
@@ -354,17 +354,16 @@ function hideCandidates(
   seat: Seat,
   defs: CardDefinitionMap,
   rules: EngineRules,
-  effects: readonly ContinuousEffect[],
 ): IntentInput[] {
   if (state.turn.turnPlayer !== seat || state.chain.items.length > 0) return [];
   const targets = state.battlefields.filter(
     (bf) =>
       bf.controller === seat &&
       facedownCardsOf(bf).length <
-        facedownLimitOf(state, defs, rules.effectProviders, bf.card, effects),
+        facedownLimitOf(state, defs, rules.effectProviders, bf.card),
   );
   if (targets.length === 0) return [];
-  const costs = hideCostOptions(state, defs, rules.effectProviders, seat, effects);
+  const costs = hideCostOptions(state, defs, rules.effectProviders, seat);
   const payable = costs.flatMap((cost, index) => {
     const payWith = canonicalPayment(
       state,
@@ -385,7 +384,7 @@ function hideCandidates(
   if (payable.length === 0) return [];
   const zones = state.players[seat];
   return [...zones.hand, ...zones.championZone]
-    .filter((cardId) => hasKeyword(state, defs, cardId, "hidden", rules.effectProviders, effects))
+    .filter((cardId) => hasKeyword(state, defs, cardId, "hidden", rules.effectProviders))
     .flatMap((cardId) =>
       targets.flatMap((bf) =>
         payable.map((option): IntentInput => ({
@@ -432,6 +431,7 @@ function activateAbilityCandidates(
 
   const candidates: IntentInput[] = [];
   let effects: ContinuousEffect[] | undefined;
+  const locate = locatorOf(state);
   for (const sourceId of [...sources].sort(compareIds)) {
     const card = state.cards[sourceId];
     const def = definitionOf(state, defs, sourceId);
@@ -444,7 +444,7 @@ function activateAbilityCandidates(
       (effects ??= allEffects(state, defs, rules.effectProviders, ACTIVATED_ABILITY_EFFECTS)),
     );
     if (abilities.length === 0) continue;
-    const where = locateCard(state, sourceId);
+    const where = locate(sourceId);
     if (where === null) continue;
     for (const ability of abilities) {
       if (!worksInZone(where, ability.zone)) continue;

@@ -17,7 +17,7 @@ import {
   type Seat,
 } from "../types";
 import { tokenDefinitionId } from "./token";
-import { locateCard } from "../zones";
+import { locateCard, locatorOf } from "../zones";
 import { keywordsOf } from "../keywords";
 import { allEffects, type EffectProvider } from "../layers";
 import { LOCAL_REPLACEMENT_EFFECTS } from "../effect-filters";
@@ -153,12 +153,13 @@ export function printedReplacements(
   // Os efeitos contínuos da carta (só armazenados, com os providers) são lidos
   // uma vez por passagem em vez de uma vez por carta: `keywordsOf` abaixo reusa.
   let allContinuous: readonly ContinuousEffect[] | undefined;
+  const locate = locatorOf(state);
   for (const card of Object.values(state.cards)) {
     const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
     if (!def) continue;
     const hasAttachments = (card.attachments?.length ?? 0) > 0;
     if (!mayReplace(def) && !hasAttachments) continue;
-    const where = locateCard(state, card.id);
+    const where = locate(card.id);
     if (where === null || isInactive(state, card.id)) continue;
     // 136, 435.1.c: the attached Effect Text is appended to the Top-Most Card's
     // Rules Text, so the unit is the source and the Equipment is `linkSource`.
