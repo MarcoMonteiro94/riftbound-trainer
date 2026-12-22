@@ -518,3 +518,53 @@ test("desktop real match: switching to Classic mid-match survives a reload and c
   await endTurn(page);
   await expect.poll(() => turnNumber(page)).toBeGreaterThan(1);
 });
+
+test("desktop: the target arrow stays on the Chain card and on the target after a resize", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "Center is desktop only");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
+  await endTurn(page);
+  await page.getByRole("checkbox", { name: "Auto resolve" }).uncheck();
+  await playFromHand(page, "Clockwork Keeper");
+  await answer(page, false);
+  await playFromHand(page, "Block");
+  await page.locator('[data-pick="eligible"]').first().click();
+  await expect(page.getByTestId("target-arrow")).toBeVisible();
+
+  // How far the arc starts from the visible Chain card, and whether its head is on the target.
+  const drift = () =>
+    page.evaluate(() => {
+      const group = document.querySelector('[data-testid="target-arrow"] g')!;
+      const line = group.querySelectorAll("path")[1]!;
+      const from = line.getPointAtLength(0);
+      const to = line.getPointAtLength(line.getTotalLength());
+      const rect = (selector: string) =>
+        [...document.querySelectorAll(selector)]
+          .map((element) => element.getBoundingClientRect())
+          .find((box) => box.width > 1 && box.height > 1)!;
+      const away = (point: DOMPoint, box: DOMRect) =>
+        Math.round(
+          Math.hypot(
+            Math.max(box.left - point.x, 0, point.x - box.right),
+            Math.max(box.top - point.y, 0, point.y - box.bottom),
+          ),
+        );
+      const source = rect("[data-chain-source]");
+      const target = rect(`[data-card-id="${group.getAttribute("data-target-id")}"]`);
+      return { source: away(from, source), target: away(to, target) };
+    });
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+    { width: 1920, height: 1080 },
+    { width: 1366, height: 768 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect.poll(drift, { message: `${size.width}x${size.height}` }).toEqual({
+      source: 0,
+      target: 0,
+    });
+  }
+});
