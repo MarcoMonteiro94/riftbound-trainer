@@ -54,6 +54,8 @@ async function mockYouApis(page: Page) {
         seasons: [season],
         entries: [],
         me: null,
+        players: 0,
+        ahead: null,
       }),
     }),
   );

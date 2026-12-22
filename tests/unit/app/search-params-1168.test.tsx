@@ -161,7 +161,7 @@ describe("page searchParams normalization (#1168)", () => {
 
     const badLimit = await renderLeaderboard({ limit: ["0", "50"] });
     expect(badLimit).toContain('data-testid="invalid-season"');
-    expect(badLimit).toContain("Limit must be a whole number from 1 to 100.");
+    expect(badLimit).toContain("Limit must be a whole number from 1 to 500.");
     expect(badLimit).not.toContain('data-testid="leaderboard-screen-probe"');
   });
 });
