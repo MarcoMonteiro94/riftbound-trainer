@@ -1,9 +1,5 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
-import postgres from "postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getGlobalStats } from "@/lib/db/global-stats";
 import { recordMatchHistory } from "@/lib/db/history";
@@ -14,22 +10,12 @@ import type { DeckMeta } from "@/lib/sim/online/decks";
 import { parseGlobalStatsQueryParams, type GlobalStatsQuery } from "@/lib/stats/global";
 import { STATS_SEASON_ERROR } from "@/lib/stats/period";
 import { NOT_ENOUGH_GAMES_LABEL } from "@/lib/stats/sample";
+import { createTestDatabase, type TestDatabase } from "./support/test-database";
 
 const url = assertStatsTestDatabase(process.env.DATABASE_URL).url;
 
-const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
-const dbName = `rb_global_stats_test_${randomUUID().replaceAll("-", "")}`;
-
-function withDatabase(base: string, name: string): string {
-  const u = new URL(base);
-  u.pathname = `/${name}`;
-  return u.toString();
-}
-
-let admin: postgres.Sql;
-let sql: postgres.Sql;
+let testDb: TestDatabase;
 let db: NodePgDatabase;
-let pool: Pool;
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 const DAY = 86_400_000;
@@ -137,12 +123,8 @@ const MATCHES: MatchHistoryInput[] = [
 ];
 
 beforeAll(async () => {
-  admin = postgres(url, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`create database ${dbName}`);
-  sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
-  db = drizzle(pool);
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  testDb = await createTestDatabase("rb_global_stats_test", { url });
+  db = testDb.db;
 
   for (const input of MATCHES) await recordMatchHistory(db, input);
 
@@ -224,10 +206,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pool?.end();
-  await sql?.end();
-  await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
-  await admin?.end();
+  await testDb?.drop();
 });
 
 function query(params: string, now = NOW): GlobalStatsQuery {

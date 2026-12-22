@@ -1,47 +1,26 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import { eq } from "drizzle-orm";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
-import postgres from "postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deckCards, decks } from "@/lib/db/schema";
+import { createTestDatabase, requireDatabaseUrl, type TestDatabase } from "./support/test-database";
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  throw new Error("DATABASE_URL is not set: `pnpm test:db` needs a Postgres (see .env.example)");
-}
+const url = requireDatabaseUrl();
 
-const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
-const dbName = `rb_test_${randomUUID().replaceAll("-", "")}`;
-
-function withDatabase(base: string, name: string): string {
-  const u = new URL(base);
-  u.pathname = `/${name}`;
-  return u.toString();
-}
-
-let admin: postgres.Sql;
+let testDb: TestDatabase;
 let sql: postgres.Sql;
 let db: NodePgDatabase;
-let pool: Pool;
 
 // Cada execução usa um banco novo e vazio: prova que as migrations aplicam do zero.
 beforeAll(async () => {
-  admin = postgres(url, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`create database ${dbName}`);
-  sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
-  db = drizzle(pool);
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  testDb = await createTestDatabase("rb_test", { url });
+  sql = testDb.sql;
+  db = testDb.db;
 });
 
 afterAll(async () => {
-  await pool?.end();
-  await sql?.end();
-  await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
-  await admin?.end();
+  await testDb?.drop();
 });
 
 async function newDeck() {

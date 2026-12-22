@@ -1,31 +1,16 @@
-import { randomUUID } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
-import postgres from "postgres";
+import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTestDatabase, requireDatabaseUrl, type TestDatabase } from "./support/test-database";
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  throw new Error("DATABASE_URL is not set: `pnpm test:db` needs a Postgres (see .env.example)");
-}
+const url = requireDatabaseUrl();
 
 const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
-const dbName = `rb_migration_1500_${randomUUID().replaceAll("-", "")}`;
 
-function withDatabase(base: string, name: string): string {
-  const u = new URL(base);
-  u.pathname = `/${name}`;
-  return u.toString();
-}
-
-let admin: postgres.Sql;
+let testDb: TestDatabase;
 let sql: postgres.Sql;
-let db: NodePgDatabase;
-let pool: Pool;
 let migrationFolder = "";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -34,12 +19,6 @@ const MATCH = "33333333-3333-4333-8333-333333333333";
 const PAST_MATCH = "44444444-4444-4444-8444-444444444444";
 
 beforeAll(async () => {
-  admin = postgres(url, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`create database ${dbName}`);
-  sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
-  db = drizzle(pool);
-
   // Aplica só até a 0011 para provar o efeito da 0012 sobre linhas existentes.
   migrationFolder = mkdtempSync(path.join(tmpdir(), "rb-migrations-"));
   cpSync(MIGRATIONS, migrationFolder, { recursive: true });
@@ -50,15 +29,16 @@ beforeAll(async () => {
   journal.entries = journal.entries.filter((entry) => entry.tag !== "0012_ranked_1500");
   writeFileSync(journalPath, JSON.stringify(journal));
   rmSync(path.join(migrationFolder, "0012_ranked_1500.sql"));
-  await migrate(db, { migrationsFolder: migrationFolder });
+  testDb = await createTestDatabase("rb_migration_1500", {
+    url,
+    migrationsFolder: migrationFolder,
+  });
+  sql = testDb.sql;
 });
 
 afterAll(async () => {
-  await pool?.end();
-  await sql?.end();
+  await testDb?.drop();
   if (migrationFolder !== "") rmSync(migrationFolder, { recursive: true, force: true });
-  await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
-  await admin?.end();
 });
 
 describe("migration 0012: Ranked base 1500 (#1178)", () => {

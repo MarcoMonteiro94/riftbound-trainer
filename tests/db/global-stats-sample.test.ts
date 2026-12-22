@@ -1,9 +1,5 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
-import postgres from "postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getGlobalStats } from "@/lib/db/global-stats";
 import { recordMatchHistory } from "@/lib/db/history";
@@ -11,22 +7,12 @@ import type { MatchHistoryInput } from "@/lib/sim/online/history";
 import { assertStatsTestDatabase } from "../support/stats-database";
 import type { DeckMeta } from "@/lib/sim/online/decks";
 import { parseGlobalStatsQueryParams } from "@/lib/stats/global";
+import { createTestDatabase, type TestDatabase } from "./support/test-database";
 
 const url = assertStatsTestDatabase(process.env.DATABASE_URL).url;
 
-const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
-const dbName = `rb_global_stats_sample_${randomUUID().replaceAll("-", "")}`;
-
-function withDatabase(base: string, name: string): string {
-  const u = new URL(base);
-  u.pathname = `/${name}`;
-  return u.toString();
-}
-
-let admin: postgres.Sql;
-let sql: postgres.Sql;
+let testDb: TestDatabase;
 let db: NodePgDatabase;
-let pool: Pool;
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -46,12 +32,8 @@ const RIVAL: DeckMeta = {
 };
 
 beforeAll(async () => {
-  admin = postgres(url, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`create database ${dbName}`);
-  sql = postgres(withDatabase(url, dbName), { max: 1, onnotice: () => {} });
-  pool = new Pool({ connectionString: withDatabase(url, dbName), max: 1 });
-  db = drizzle(pool);
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  testDb = await createTestDatabase("rb_global_stats_sample", { url });
+  db = testDb.db;
 
   const finishedAt = Date.UTC(2024, 4, 10, 12, 0, 0);
   for (let index = 0; index < 20; index += 1) {
@@ -78,10 +60,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pool?.end();
-  await sql?.end();
-  await admin?.unsafe(`drop database if exists ${dbName} with (force)`);
-  await admin?.end();
+  await testDb?.drop();
 });
 
 describe("global stats minimum sample over match_history (#1102)", () => {
