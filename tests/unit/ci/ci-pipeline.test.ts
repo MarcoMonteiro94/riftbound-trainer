@@ -144,21 +144,17 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });
 
-  it("shards real play in three on desktop and one on mobile (#915/#1226)", () => {
+  it("shards real play in two jobs combining desktop and mobile (#915/#1226)", () => {
     const real = jobBlock(workflow, "e2e-real-play");
-    for (const shard of [1, 2, 3]) {
-      expect(real).toContain("project: desktop");
-      expect(real).toContain(`slug: desktop-${shard}`);
-      expect(real).toContain(`args: --shard=${shard}/3`);
+    for (const shard of [1, 2]) {
+      expect(real).toContain(`slug: combo-${shard}`);
+      expect(real).toContain(`args: --project=desktop --project=mobile --shard=${shard}/2`);
     }
-    expect(real).toContain("project: mobile");
-    expect(real).toContain("slug: mobile-1");
-    expect(real).toContain('args: ""');
-    for (const project of ["desktop", "mobile"]) {
-      expect(real).not.toContain(`--shard=1/2 --project=${project}`);
-    }
+    expect(real.match(/weights: "33:67"/g)).toHaveLength(2);
+    expect(real).not.toContain("project: mobile");
+    expect(real).not.toContain("--project=${{ matrix.project }}");
     expect(real).toContain(
-      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} ${{ matrix.args }}",
+      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play ${{ matrix.args }}",
     );
     expect(real).toContain('E2E_WORKERS: "4"');
     expect(real).toContain("fail-fast: false");
@@ -256,12 +252,44 @@ describe("Playwright CI parallelism (#882)", () => {
     const desktop = projects.find((project) => project.name === "desktop")!;
     const mobileIgnores = ignores(mobile);
     const desktopIgnores = ignores(desktop);
-    for (const file of ["decks.spec.ts", "hot-seat.spec.ts", "you-stats.spec.ts"]) {
+    for (const file of ["accelerate.spec.ts", "you-stats.spec.ts"]) {
       const full = `tests/e2e/${file}`;
       expect(
         mobileIgnores.some((re) => re.test(full)),
         file,
       ).toBe(true);
+      expect(
+        desktopIgnores.some((re) => re.test(full)),
+        file,
+      ).toBe(false);
+    }
+    // Layout/overflow/position proofs stay in the phone project (#1226 review).
+    for (const file of [
+      "card-art.spec.ts",
+      "card-library-errors-814.spec.ts",
+      "cosmetics-1019.spec.ts",
+      "decks.spec.ts",
+      "facedown-click-771.spec.ts",
+      "guards.spec.ts",
+      "history-timeline.spec.ts",
+      "hot-seat.spec.ts",
+      "lifecycle.spec.ts",
+      "mobile-polish-499.spec.ts",
+      "offline-cross-account-1180.spec.ts",
+      "play-priority-1026.spec.ts",
+      "practice-error-focus-913.spec.ts",
+      "pwa-root-cache-1121.spec.ts",
+      "setup-cta-contrast-1067.spec.ts",
+      "table.spec.ts",
+      "token-placeholder.spec.ts",
+      "tutorial.spec.ts",
+      "undo-redo.spec.ts",
+    ]) {
+      const full = `tests/e2e/${file}`;
+      expect(
+        mobileIgnores.some((re) => re.test(full)),
+        file,
+      ).toBe(false);
       expect(
         desktopIgnores.some((re) => re.test(full)),
         file,

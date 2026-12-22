@@ -81,6 +81,9 @@ const dbUrl = () => {
 
 test.skip(dbUrl() === null, "needs DATABASE_URL for the fixed saved deck (CI online job)");
 
+// As duas metades compartilham o deck semeado e o fixture; serial evita corrida no Postgres.
+test.describe.configure({ mode: "serial" });
+
 test.beforeAll(async () => {
   fixture = await startOnlineFixture();
   expect(validateDeck(P1_DECK)).toEqual([]);
