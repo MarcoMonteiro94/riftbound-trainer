@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// #1244: a Base com 3 cartas (1 unidade pronta + 2 exaustas) em qualquer ordem e nos quatro
-// viewports. O centro de cada carta precisa atingir o próprio botão (o Move da pronta e o View
-// das exaustas), sem a arte da vizinha exausta cobrindo a pronta, e sem scroll no documento.
+// #1244/#1260: a Base com 3 cartas (1 unidade pronta + 2 exaustas) em qualquer ordem e nos
+// cinco viewports. O centro de cada carta precisa atingir o próprio botão (o Move da pronta e o
+// View das exaustas), sem a arte da vizinha cobrindo a pronta, sem scroll; em desktop cada
+// carta mostra nome e Might legíveis (a linha larga "three" com cartas inteiras).
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
   "base64",
@@ -17,6 +18,7 @@ test.beforeEach(async ({ page }) => {
 const TABLE = '[data-testid="match-table"]';
 const VIEWPORTS = [
   { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
   { width: 390, height: 844 },
   { width: 360, height: 740 },
   { width: 844, height: 390 },
@@ -46,6 +48,53 @@ async function centers(page: Page) {
   });
 }
 
+interface DesktopCard {
+  readonly label: string | null;
+  readonly slot: { x: number; y: number; width: number; height: number };
+  readonly caption: { x: number; y: number; width: number; height: number } | null;
+  readonly name: { text: string; scrollWidth: number; clientWidth: number } | null;
+  readonly might: { text: string; x: number; y: number; width: number; height: number } | null;
+}
+
+async function desktopCards(page: Page): Promise<DesktopCard[]> {
+  return page.evaluate(() => {
+    const base = [...document.querySelectorAll("section")].find(
+      (section) => section.getAttribute("aria-label") === "Your Base",
+    );
+    if (base === undefined) return [];
+    const rect = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    return [...base.querySelectorAll("li")].map((li) => {
+      const button = li.querySelector("button");
+      const caption = li.querySelector("[data-exhausted-caption]");
+      const name = caption?.firstElementChild ?? null;
+      const might =
+        caption?.querySelector("[data-caption-might]") ??
+        [...li.querySelectorAll("[data-might]")].find(
+          (el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
+        ) ??
+        null;
+      return {
+        label: button?.getAttribute("aria-label") ?? null,
+        slot: rect(li),
+        caption: caption ? rect(caption) : null,
+        name:
+          name instanceof HTMLElement
+            ? {
+                text: name.textContent ?? "",
+                scrollWidth: name.scrollWidth,
+                clientWidth: name.clientWidth,
+              }
+            : null,
+        might:
+          might instanceof HTMLElement ? { text: might.textContent ?? "", ...rect(might) } : null,
+      };
+    });
+  });
+}
+
 test("the ready Base unit center hits its own Move button with exhausted neighbors in any position", async ({
   page,
 }, testInfo) => {
@@ -67,6 +116,38 @@ test("the ready Base unit center hits its own Move button with exhausted neighbo
           hit.label,
         );
         expect(hit.self, `${at} ${scenario}: center of ${hit.label} hits itself`).toBe(true);
+      }
+      if (viewport.width >= 900 && viewport.height > 501) {
+        const cards = await desktopCards(page);
+        expect(cards, `${at} ${scenario}: cards`).toHaveLength(3);
+        for (let i = 0; i < cards.length; i += 1) {
+          for (let j = i + 1; j < cards.length; j += 1) {
+            const a = cards[i]!.slot;
+            const b = cards[j]!.slot;
+            const apart =
+              a.x + a.width <= b.x + 1 ||
+              b.x + b.width <= a.x + 1 ||
+              a.y + a.height <= b.y + 1 ||
+              b.y + b.height <= a.y + 1;
+            expect(apart, `${at} ${scenario}: cards ${i} and ${j} do not overlap`).toBe(true);
+          }
+        }
+        for (const card of cards) {
+          expect(card.label, `${at} ${scenario}: card label`).toMatch(
+            /Traveling Merchant|Manufactor|Mystic Poro/,
+          );
+          expect(card.might?.text, `${at} ${scenario}: Might visible`).toBe("2");
+          if (card.name !== null && card.caption !== null) {
+            expect(
+              card.name.scrollWidth,
+              `${at} ${scenario}: ${card.name.text} is not truncated`,
+            ).toBeLessThanOrEqual(card.name.clientWidth);
+            expect(
+              card.caption.width,
+              `${at} ${scenario}: caption inside slot`,
+            ).toBeLessThanOrEqual(card.slot.width + 1);
+          }
+        }
       }
       const scroll = await page.evaluate(() => ({
         sh: document.documentElement.scrollHeight,

@@ -2207,8 +2207,12 @@
   }
   .header .headerActions {
     grid-area: actions;
+    /* #1260: span the full row and reserve the Concede slot, so the Undo group,
+       Help and Setup never run under it even with "999 / 999". */
+    grid-column: 1 / -1;
     align-self: center;
     gap: 2px;
+    padding-right: 30px;
   }
   .header .headerActions > div {
     gap: 2px;
@@ -2217,10 +2221,10 @@
   .header [data-testid="undo-redo"] > button,
   .header .concedeArea > button {
     position: relative;
-    min-width: 34px;
+    min-width: 28px;
     min-height: 34px;
     height: 34px;
-    padding: 0 6px;
+    padding: 0 4px;
   }
   /* Online has no Undo/History group: the three controls fit at 44x44. */
   .header[data-online="true"] .headerActions > button,
@@ -2250,6 +2254,7 @@
   .header .concedeArea {
     grid-area: concede;
     position: relative;
+    z-index: 1;
     align-self: center;
     justify-self: end;
     margin-left: 0;

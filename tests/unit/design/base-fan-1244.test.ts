@@ -16,7 +16,10 @@ describe("#1244 Base fan exhausted neighbor", () => {
       /\.baseBand \.fan > \.cardSlot:where\(:has\(\.exhausted\)\), \.areaChampion \.fan > \.cardSlot:where\(:has\(\.exhausted\)\) \{ z-index: 0; \}/,
     );
     expect(tableCss).toMatch(
-      /\.baseBand \.fan > \.cardSlot:where\(:not\(:has\(\.exhausted\)\)\), \.areaChampion \.fan > \.cardSlot:where\(:not\(:has\(\.exhausted\)\)\) \{ z-index: 1; \}/,
+      /\.baseBand \.fan > \.cardSlot:where\(:has\(\.exhausted\):not\(:last-child\)\), \.areaChampion \.fan > \.cardSlot:where\(:has\(\.exhausted\):not\(:last-child\)\) \{ z-index: 1; \}/,
+    );
+    expect(tableCss).toMatch(
+      /\.baseBand \.fan > \.cardSlot:where\(:not\(:has\(\.exhausted\)\)\), \.areaChampion \.fan > \.cardSlot:where\(:not\(:has\(\.exhausted\)\)\) \{ z-index: 2; \}/,
     );
   });
 

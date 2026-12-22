@@ -1140,9 +1140,17 @@
   z-index: 0;
 }
 
+/* #1260: in a short Base fan an earlier exhausted card stays above the next
+   exhausted one (still below a ready card), so the middle card keeps its
+   name and Might visible instead of being painted over by the third card. */
+.baseBand .fan > .cardSlot:where(:has(.exhausted):not(:last-child)),
+.areaChampion .fan > .cardSlot:where(:has(.exhausted):not(:last-child)) {
+  z-index: 1;
+}
+
 .baseBand .fan > .cardSlot:where(:not(:has(.exhausted))),
 .areaChampion .fan > .cardSlot:where(:not(:has(.exhausted))) {
-  z-index: 1;
+  z-index: 2;
 }
 
 .fan > .cardSlot:hover,
@@ -1191,6 +1199,7 @@
 
 /* #893: a card with no action of its own is a View button; the ring follows keyboard focus. */
 .cardViewButton {
+  position: relative;
   display: block;
   width: fit-content;
   min-width: var(--touch-min);
@@ -1291,6 +1300,73 @@
 .stunned {
   outline: 2px dashed var(--color-warn);
   outline-offset: -2px;
+}
+
+/* #1260: stunned reads without color alone: a Warn chip over the card art,
+   upright for ready and rotated (exhausted) cards, kept clear of the name,
+   Might and the action button. The wrapper button is the positioning box. */
+.stunnedBadge {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 15px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-warn-text);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.stunnedBadge svg {
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+
+.stunnedLabel {
+  line-height: 1;
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .stunnedBadge {
+    top: 17px;
+    height: 13px;
+    gap: 1px;
+    padding: 0 1px;
+    font-size: 6.5px;
+  }
+
+  .stunnedBadge svg {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+@media (max-height: 500px) {
+  /* Landscape phones: the 44px card hit box is wider than the 40.9px card, so
+     recentre the chip on the card rather than the hit box. A turned card is
+     shorter on screen, so its chip sits closer to the visual top edge to stay
+     clear of the bottom name/Might caption. */
+  .stunnedBadge {
+    transform: translateX(calc(-50% - 1.5px));
+  }
+
+  button:has(> .card.exhausted) > .stunnedBadge {
+    top: 11px;
+  }
 }
 
 .facedownCard {
@@ -3884,6 +3960,37 @@
 
 .baseBand .fan[data-wide="rows"] > .cardSlot + .cardSlot {
   margin-left: 0;
+}
+
+/* #1260: a 3-card Base with 2+ exhausted units takes the desktop wide row at
+   full card size so every caption name and Might reads whole; phones keep the
+   short fan because `data-wide="three"` has no mobile wide-row rules. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .baseBand .fan[data-wide="three"] {
+    --placed-card-width: var(--card-width);
+    --placed-card-height: calc(var(--card-width) * 1.393);
+    flex-wrap: wrap;
+    gap: 4px var(--base-gap);
+  }
+
+  .baseBand .fan[data-wide="three"] > .cardSlot + .cardSlot,
+  .baseBand .fan[data-wide="rows"][data-three="true"] > .cardSlot + .cardSlot {
+    margin-left: 0;
+  }
+
+  .baseBand .fan[data-wide="rows"][data-three="true"] {
+    --placed-card-width: var(--card-width);
+    --placed-card-height: calc(var(--card-width) * 1.393);
+  }
+
+  .baseBand .fan[data-three="true"] .exhaustedCaption {
+    gap: 2px;
+    padding: 1px 2px;
+  }
+
+  .baseBand .fan[data-three="true"] .exhaustedName {
+    font-size: 9.5px;
+  }
 }
 
 @media (min-width: 900px) and (min-height: 501px) {

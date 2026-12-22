@@ -128,6 +128,21 @@ function AttachIcon() {
   );
 }
 
+/** The stun glyph: a small lightning strike inside the Stunned chip (#1260). */
+function StunIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="9" height="9">
+      <path
+        d="M13.5 2 4.5 13.5H11l-1 8.5 9-11.5h-6.5L13.5 2Z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** One card, read-only. Its accessible name carries every state shown. */
 export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const highlight = useLogHighlight<HTMLDivElement>(card.id);
@@ -330,6 +345,12 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
       ) : null}
     </div>
   );
+  const stunnedBadge = card.stunned ? (
+    <span className={styles.stunnedBadge} data-stunned-badge="" aria-hidden="true">
+      <StunIcon />
+      <span className={styles.stunnedLabel}>Stunned</span>
+    </span>
+  ) : null;
   if (ownView) {
     return (
       <>
@@ -341,6 +362,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
           {...bind}
         >
           {cardNode}
+          {stunnedBadge}
         </button>
         {portal}
       </>
@@ -349,6 +371,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   return (
     <>
       {cardNode}
+      {stunnedBadge}
       {portal}
     </>
   );
@@ -450,7 +473,12 @@ export function CardList({
   const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
   // #761/#977: the Base row of 4+ cards gets a row of its own, wrapping instead of piling.
   // #1250: fewer cards also take the wide row when the narrow band would overlap them too much.
-  const wide = fan && stack === "group" && baseIsWide(cards.length, forceWide ? 1 : 0);
+  // #1260: 3 cards with 2+ exhausted units take the desktop wide row at full size so each
+  // name and Might stay readable; phones keep the short fan (`data-wide="three"`).
+  const exhaustedCount = cards.filter((card) => card.exhausted).length;
+  const pilesWide = fan && stack === "group" && baseIsWide(cards.length, forceWide ? 1 : 0);
+  const threeWide = fan && stack === "group" && cards.length === 3 && exhaustedCount >= 2;
+  const wideMode = pilesWide ? "rows" : threeWide ? "three" : undefined;
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
@@ -472,7 +500,8 @@ export function CardList({
       aria-label={label}
       style={style}
       tabIndex={strip ? 0 : undefined}
-      data-wide={wide ? "rows" : undefined}
+      data-wide={wideMode}
+      data-three={threeWide ? "true" : undefined}
     >
       {cards.map((card, index) => {
         const slot = arc?.[index];

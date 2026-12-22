@@ -10,6 +10,7 @@
 
 /* The card is the toggle: a hairline ring like a playable card, gold when open. No lift, no size change. */
 .abilityToggle {
+  position: relative;
   display: block;
   padding: 0;
   border: 0;
