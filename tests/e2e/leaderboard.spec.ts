@@ -6,12 +6,14 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
+import type { LeaderboardEntry, LeaderboardPayload } from "../../src/lib/leaderboard";
 import {
   board,
   fewPlayers,
   fullSeason,
   json,
   LONG_NAME,
+  ME,
   mockLeaderboard,
   payload,
   PAST_SEASON,
@@ -709,6 +711,192 @@ test("shows a visible focus on every control", async ({ page }) => {
       }
       expect(seen).toBeGreaterThanOrEqual(5);
       expect(unmarked, `${viewport.width}px ${theme} focus`).toEqual([]);
+    }
+  }
+});
+
+/** Larguras em que o cartão "Your position" muda de composição (#1350). */
+const CARD_WIDTHS = [
+  { width: 980, height: 768 },
+  { width: 1024, height: 768 },
+  { width: 1180, height: 820 },
+  { width: 1199, height: 820 },
+] as const;
+const CARD_POSITIONS = [1, 34, 345, 1234] as const;
+/** Platinum (1,700–1,799) é o nome de rank mais longo. */
+const LONGEST_RANK_POINTS = 1735;
+
+function meAt(position: number): LeaderboardEntry {
+  return {
+    rank: position,
+    displayName: ME,
+    rating: LONGEST_RANK_POINTS,
+    peakRating: 1750,
+    games: 20,
+    wins: 11,
+    losses: 9,
+    legend: "Irelia - Blade Dancer",
+    lastMatchAt: new Date().toISOString(),
+  };
+}
+
+function cardPayload(position: number, past: boolean): LeaderboardPayload {
+  const me = meAt(position);
+  const rival = {
+    ...me,
+    rank: position === 1 ? 2 : position - 1,
+    displayName: "Rook",
+    rating: position === 1 ? LONGEST_RANK_POINTS - 10 : LONGEST_RANK_POINTS + 10,
+  };
+  return payload(position === 1 ? [me, rival] : [rival, me], {
+    season: past ? PAST_SEASON : SEASON,
+    players: 2000,
+    me: ME,
+  });
+}
+
+/** Caixas reais do emblema, posição, rank e pontos, e se o texto está inteiro. */
+async function cardBoxes(page: Page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    const card = document.querySelector<HTMLElement>('[data-testid="leaderboard-me"]')!;
+    const row = card.firstElementChild as HTMLElement;
+    const emblem = row.querySelector("svg")!;
+    const middle = row.children[1] as HTMLElement;
+    const lines = middle.querySelectorAll("p");
+    const mpos = lines[1]!;
+    const position = mpos.querySelector("span")!;
+    const rank = mpos.querySelector("b")!;
+    const points = row.children[2] as HTMLElement;
+    const textBox = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect();
+    };
+    const boxes = {
+      emblem: emblem.getBoundingClientRect(),
+      position: textBox(position),
+      rank: textBox(rank),
+      points: textBox(points),
+    };
+    const pairs = Object.entries(boxes);
+    const overlaps: string[] = [];
+    for (let i = 0; i < pairs.length; i += 1) {
+      for (let j = i + 1; j < pairs.length; j += 1) {
+        const [aName, a] = pairs[i]!;
+        const [bName, b] = pairs[j]!;
+        const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (width > 0.5 && height > 0.5) overlaps.push(`${aName}-${bName}`);
+      }
+    }
+    const gap = (a: DOMRect, b: DOMRect) =>
+      Math.round(
+        Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom) * 100,
+      ) / 100;
+    const box = card.getBoundingClientRect();
+    const margins = pairs.map(([, rect]) => ({
+      left: rect.left - box.left,
+      right: box.right - rect.right,
+      top: rect.top - box.top,
+      bottom: box.bottom - rect.bottom,
+    }));
+    return {
+      text: mpos.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      points: points.textContent?.trim() ?? "",
+      note: lines[0]!.textContent?.trim() ?? "",
+      overlaps,
+      rankPoints: gap(boxes.rank, boxes.points),
+      emblemPosition: gap(boxes.emblem, boxes.position),
+      inside: margins.every(
+        (margin) => margin.left >= 8 && margin.right >= 8 && margin.top >= 8 && margin.bottom >= 8,
+      ),
+      cardHeight: Math.round(box.height * 10) / 10,
+    };
+  });
+}
+
+/** Altura do cartão do esqueleto de carregando. */
+async function skeletonCardHeight(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-testid="leaderboard-loading"]')!;
+    const card = root.querySelector("ol")!.parentElement!.children[1]!;
+    return Math.round(card.getBoundingClientRect().height * 10) / 10;
+  });
+}
+
+test("keeps position, rank, emblem and points apart at 980 to 1199 px", async ({ page }) => {
+  test.setTimeout(240_000);
+  let current = cardPayload(CARD_POSITIONS[0], false);
+  await stubCardArt(page);
+  await mockLeaderboard(page, (_season, _call, route) => json(route, current));
+  await openLeaderboard(page);
+
+  const heights = new Map<string, number>();
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
+    for (const past of [false, true]) {
+      for (const position of CARD_POSITIONS) {
+        current = cardPayload(position, past);
+        await page.goto(past ? `/leaderboard?season=${PAST_SEASON}` : "/leaderboard");
+        await expect(screen(page)).toHaveAttribute("data-state", "ready");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(myCard(page)).toContainText(past ? "Your final position" : "Your position");
+        for (const viewport of CARD_WIDTHS) {
+          await page.setViewportSize(viewport);
+          const where = `${theme} ${past ? "past" : "current"} #${position} ${viewport.width}x${viewport.height}`;
+          const boxes = await cardBoxes(page);
+          expect(boxes.text, `${where}: position and rank`).toBe(`#${position} Platinum`);
+          expect(boxes.points, `${where}: points`).toBe("1,735");
+          expect(boxes.note, `${where}: note`).toBe(past ? "Your final position" : "Your position");
+          expect.soft(boxes.overlaps, `${where}: overlaps`).toEqual([]);
+          expect.soft(boxes.rankPoints, `${where}: rank to points`).toBeGreaterThanOrEqual(8);
+          expect
+            .soft(boxes.emblemPosition, `${where}: emblem to position`)
+            .toBeGreaterThanOrEqual(8);
+          expect.soft(boxes.inside, `${where}: margins to the card border`).toBe(true);
+          const key = `${theme} ${past ? "past" : "current"} ${viewport.width}`;
+          const height = heights.get(key) ?? boxes.cardHeight;
+          heights.set(key, height);
+          expect
+            .soft(Math.abs(boxes.cardHeight - height), `${where}: card height`)
+            .toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  }
+});
+
+test("keeps the skeleton card at the loaded card height from 980 to 1199 px", async ({ page }) => {
+  test.setTimeout(240_000);
+  let loaded: LeaderboardPayload | null = null;
+  await stubCardArt(page);
+  await mockLeaderboard(page, (_season, _call, route) =>
+    loaded === null ? new Promise(() => {}) : json(route, loaded),
+  );
+  await page.goto("/leaderboard");
+
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
+    for (const viewport of CARD_WIDTHS) {
+      await page.setViewportSize(viewport);
+      loaded = null;
+      await page.reload();
+      await expect(page.getByTestId("leaderboard-loading")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const skeleton = await skeletonCardHeight(page);
+
+      loaded = payload(fullSeason());
+      await page.reload();
+      await expect(screen(page)).toHaveAttribute("data-state", "ready");
+      await expect(myCard(page)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const ready = (await cardBoxes(page)).cardHeight;
+      expect(
+        Math.abs(ready - skeleton),
+        `${theme} ${viewport.width}px skeleton ${skeleton} vs loaded ${ready}`,
+      ).toBeLessThanOrEqual(1);
     }
   }
 });
