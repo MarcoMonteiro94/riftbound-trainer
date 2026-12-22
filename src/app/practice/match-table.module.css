@@ -218,6 +218,34 @@
   color: var(--color-primary);
 }
 
+/* Bug report (#1210): in the phone menu (portrait) and in the landscape rail;
+   the desktop uses the panel footer. Hidden by default so desktop/landscape
+   fit and the phone overlays keep their measured heights. */
+.bugToggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .bugToggle {
+    display: inline-flex;
+  }
+}
+
 .helpToggle[aria-expanded="true"],
 .logToggle[aria-expanded="true"],
 .setupToggle[aria-expanded="true"] {
@@ -226,14 +254,16 @@
 
 .helpToggle:active,
 .logToggle:active,
-.setupToggle:active {
+.setupToggle:active,
+.bugToggle:active {
   background-color: var(--color-tint-pressed);
 }
 
 @media (hover: hover) {
   .helpToggle:hover,
   .logToggle:hover,
-  .setupToggle:hover {
+  .setupToggle:hover,
+  .bugToggle:hover {
     border-color: var(--color-border-hover);
   }
 }
@@ -321,7 +351,8 @@
   }
   .helpToggle,
   .logToggle,
-  .setupToggle {
+  .setupToggle,
+  .bugToggle {
     padding: 0 2px;
     font-size: 10px;
   }
@@ -1238,6 +1269,10 @@
 
 .boardRailButton[aria-expanded="true"] {
   border-color: var(--color-primary);
+}
+
+.rail .railGroup .bugRailButton {
+  display: none;
 }
 
 .boardRailButton:focus-visible {
@@ -2757,6 +2792,12 @@ a.boardRailButton {
   }
   .rail .railGroup[aria-label="Turn actions"] {
     display: none;
+  }
+  .rail .railGroup[aria-label="Tools"] {
+    flex-direction: column;
+  }
+  .rail .railGroup .bugRailButton {
+    display: inline-flex;
   }
   .rail .boardRailButton {
     box-sizing: border-box;

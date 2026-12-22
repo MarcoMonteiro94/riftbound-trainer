@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { AUTH_STATE_PATH } from "../support/auth-state";
+import { openMenu } from "../helpers";
 import {
   newAuthedContext,
   openPrivateRoom,
@@ -214,7 +215,8 @@ test("online bug report includes the redacted snapshot/log on desktop and works 
       expect(String(saved.context?.log)).not.toContain(hidden);
     }
 
-    // Mobile 390: the same button lives in the icon column and opens the dialog.
+    // Mobile 390: the same button lives in the header menu and opens the dialog.
+    await openMenu(pageB);
     const mobileTrigger = pageB.getByRole("button", { name: "Report a bug" });
     await expect(mobileTrigger).toBeVisible();
     const mobileBox = (await mobileTrigger.boundingBox())!;
