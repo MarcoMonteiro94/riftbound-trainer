@@ -238,9 +238,16 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       continue;
     if (decisionCover && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
     if (decisionCover && /^[^:]+: (?:Trash|Main Deck|Banishment|Rune Deck), /.test(label)) continue;
+    const coveredBy = centerHit ? nameOf(centerHit) : "nothing";
+    // O contêiner da barra flutuante no detalhe permite reconhecer o #1308 sem aceitar
+    // qualquer svg/botão do mesmo rótulo em outro lugar da mesa.
+    const coveredByFull =
+      centerHit?.closest('[data-testid="play-action"]') !== null && centerHit !== null
+        ? `play-action > ${coveredBy}`
+        : coveredBy;
     add(
       "covered",
-      `${nameOf(el)} is covered by ${centerHit ? nameOf(centerHit) : "nothing"} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
+      `${nameOf(el)} is covered by ${coveredByFull} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
     );
   }
 

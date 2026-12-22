@@ -209,7 +209,7 @@ test.describe("property invariants classification (#1292)", () => {
     const found = await violations(page);
     expect(found).toHaveLength(1);
     expect(found[0]!.detail).toContain(
-      "input[?] is covered by button[Choose runes] (0/49 points reach it, at 88,808)",
+      "input[?] is covered by play-action > button[Choose runes] (0/49 points reach it, at 88,808)",
     );
     expect(matchKnown(found[0]!, KNOWN)?.issue).toBe(1308);
   });
