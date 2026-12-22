@@ -20,21 +20,19 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  /* Playable: a 2px teal ring and a slight lift; unplayable has neither (#543).
-     #1291: `top` lifts the button without creating a stacking context, so the
-     unit-centre hit strip can sit above the attached tags. */
+  /* Playable: a 2px teal ring and a slight lift; unplayable has neither (#543). */
   outline: 2px solid var(--color-playable);
   outline-offset: 2px;
-  top: -2px;
+  transform: translateY(-2px);
   transition:
     outline-color var(--dur-quick) var(--ease),
     box-shadow var(--dur-quick) var(--ease),
-    top var(--dur-quick) var(--ease);
+    transform var(--dur-quick) var(--ease);
 }
 /* Short landscape screens have no spare pixel between the hand and the runes. */
 @media (max-height: 450px) {
   .cardButton {
-    top: 0;
+    transform: none;
   }
 }
 .cardButton[aria-pressed="true"] {
@@ -61,9 +59,24 @@
   color: var(--color-text-disabled);
   cursor: help;
   outline: none;
-  top: 0;
+  transform: none;
   filter: brightness(0.85);
 }
+/* #1291: a board action button with attached Equipment must not create a stacking
+   context that traps the unit-centre hit strip under the tag band. `top` keeps the
+   same visual lift as the hand cards without a transform. */
+li[data-equipped] > .cardButton:not(:disabled):not([aria-disabled="true"]),
+li[data-equipped] > * > .cardButton:not(:disabled):not([aria-disabled="true"]) {
+  transform: none;
+  top: -2px;
+}
+@media (max-height: 450px) {
+  li[data-equipped] > .cardButton:not(:disabled):not([aria-disabled="true"]),
+  li[data-equipped] > * > .cardButton:not(:disabled):not([aria-disabled="true"]) {
+    top: 0;
+  }
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

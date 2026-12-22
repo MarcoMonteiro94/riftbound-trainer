@@ -88,8 +88,9 @@ describe("Equipment hit target (#1291)", () => {
       /\.cardSlot\[data-equipped\] > button:not\(\.cardViewButton\)::after, \.cardSlot\[data-equipped\] > div > button::after \{ content: ""; position: absolute; top: 50%; left: 50%; z-index: 4; width: 12px; height: 6px; transform: translate\(-50%, -50%\); border-radius: var\(--radius-sm\); background: transparent; pointer-events: auto; \}/,
     );
     const play = stripCss("src/components/table/play.module.css");
-    expect(play).toMatch(/\.cardButton \{[^}]*\btop: -2px;/);
-    expect(play).not.toMatch(/\.cardButton \{[^}]*\btransform: translateY\(-2px\)/);
+    expect(play).toMatch(
+      /li\[data-equipped\] > \.cardButton:not\(:disabled\):not\(\[aria-disabled="true"\]\), li\[data-equipped\] > \* > \.cardButton:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{ transform: none; top: -2px; \}/,
+    );
     const abilityCss = stripCss("src/components/table/ability.module.css");
     expect(abilityCss).toMatch(/\.abilityHost\[data-equipped="true"\] \{ z-index: auto; \}/);
   });
