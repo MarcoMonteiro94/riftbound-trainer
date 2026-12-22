@@ -41,6 +41,7 @@ import { allEffects, layerOf, type EffectProvider } from "../layers";
 import { HIDDEN_DEF_ID } from "../projection";
 import {
   opponentOf,
+  type CardDefinition,
   type CardDefinitionMap,
   type CardInstance,
   type CardInstanceId,
@@ -319,6 +320,49 @@ export function inactiveEquipCosts(
   return isInactive(state, equipment) ? derivePassives(state, defs, equipment) : [];
 }
 
+/** Passive abilities a definition itself carries (printed and dependent keywords). */
+interface PrintedPassive {
+  readonly ability: PassiveAbility;
+  readonly key: string;
+}
+
+const printedPassiveCache = new WeakMap<CardDefinition, Map<string, readonly PrintedPassive[]>>();
+
+function printedPassivesOf(
+  def: CardDefinition,
+  onlyOp: EffectSpec["op"]["kind"] | undefined,
+): readonly PrintedPassive[] {
+  const cacheKey = onlyOp ?? "*";
+  let byKey = printedPassiveCache.get(def);
+  if (byKey === undefined) printedPassiveCache.set(def, (byKey = new Map()));
+  let cached = byKey.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const keep = (ability: PassiveAbility) =>
+    onlyOp === undefined || ability.effects.some((spec) => spec.op.kind === onlyOp);
+  const passives: PrintedPassive[] = [];
+  const printed = def.abilities ?? [];
+  printed.forEach((ability, index) => {
+    if (ability.kind === "passive" && keep(ability)) {
+      passives.push({ ability, key: pad(index) });
+    }
+  });
+  if (
+    def.keywords?.some(
+      (keyword) => keyword.id === "empower" || KEYWORDS[keyword.id].class === "dependent",
+    ) === true
+  ) {
+    const expanded = dependentKeywordAbilities(def.keywords, def.empowerLimit);
+    expanded.forEach((ability, offset) => {
+      if (ability.kind === "passive" && keep(ability)) {
+        passives.push({ ability, key: pad(printed.length + offset) });
+      }
+    });
+  }
+  cached = passives;
+  byKey.set(cacheKey, cached);
+  return cached;
+}
+
 function derivePassives(
   state: GameState,
   defs: CardDefinitionMap,
@@ -326,6 +370,9 @@ function derivePassives(
   onlyOp?: EffectSpec["op"]["kind"],
 ): ContinuousEffect[] {
   const victoryOnce = victoryScoreOnceFor(state, defs);
+  const keywordAlterations = state.effects.some(
+    (effect) => effect.op.kind === "grantKeyword" || effect.op.kind === "removeKeyword",
+  );
   // Read once per card in this call: the sorts below compare the same ids many times (#126).
   const stamps = new Map<CardInstanceId, number>();
   const timestampOf = (id: CardInstanceId) => {
@@ -420,18 +467,31 @@ function derivePassives(
       if (instance.defId === HIDDEN_DEF_ID) continue;
       const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
       if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
-      // Reading passive keyword grants here would recurse into this layer calculation (481.2).
-      const grantedKeyword = hasGrantedKeyword(id);
-      const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
+      const grantedHere = granted.get(id) ?? [];
       const inactive = equipSource === undefined && isInactive(state, id);
       const attached =
         !inactive && instance.attachments?.length ? attachedAbilities(state, defs, id) : undefined;
+      // Fast path: active card with no attached/granted text and no stored
+      // keyword alteration uses only the definition's own passives (#1313).
+      if (
+        !inactive &&
+        attached === undefined &&
+        grantedHere.length === 0 &&
+        !keywordAlterations &&
+        equipSource === undefined
+      ) {
+        const passives = printedPassivesOf(def, onlyOp);
+        if (passives.length > 0) candidates.push({ id, instance, passives });
+        continue;
+      }
+      // Reading passive keyword grants here would recurse into this layer calculation (481.2).
+      const grantedKeyword = hasGrantedKeyword(id);
+      const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
       const printed = inactive
         ? []
         : attached
           ? [...(def.abilities ?? []), ...attached]
           : (def.abilities ?? []);
-      const grantedHere = granted.get(id) ?? [];
       if (printed.length === 0 && !mightHaveKeyword && grantedHere.length === 0) continue;
       // Only dependent keywords (Legion/Level/Empowered/Empower) expand into
       // abilities: skip reading keywords when no printed or stored keyword can
