@@ -627,4 +627,36 @@ describe("Meta stats screen: states (#1290)", () => {
     expect(text).not.toContain("Secret Deck");
     expect(fetchMock).toHaveBeenCalled();
   });
+
+  it("shows one order note in old Matchups cells and leaves percent and games", async () => {
+    apiForFixture(makeOldMatchesFixture());
+    await renderScreen({ ...DEFAULT_META_FILTERS, tab: "matchups" });
+    await waitUntil(() => query("stats-matchup-grid") !== null);
+    expect(query("stats-matrix-order-note")?.textContent).toBe(
+      "Going 1st / 2nd not tracked yet for these matches.",
+    );
+    const grid = query("stats-matchup-grid")!;
+    expect(grid.textContent).not.toContain("Not tracked yet");
+    const trackedCells = [
+      ...grid.querySelectorAll<HTMLElement>('[data-testid="stats-matrix-cell"]'),
+    ];
+    expect(trackedCells.length).toBeGreaterThan(0);
+    expect(trackedCells.some((cell) => cell.textContent?.includes("%"))).toBe(true);
+  });
+
+  it("shows – / – only in cells without order when just part of the matchups has order", async () => {
+    const base = makeDefaultMetaFixture();
+    const targetIndex = base.overview.cells.findIndex((cell) => cell.games >= 20);
+    const cells = base.overview.cells.map((cell, index) =>
+      index === targetIndex
+        ? { ...cell, first: { games: 0, wins: 0 }, second: { games: 0, wins: 0 } }
+        : cell,
+    );
+    const fixture = { ...base, overview: { ...base.overview, cells } };
+    apiForFixture(fixture);
+    await renderScreen({ ...DEFAULT_META_FILTERS, tab: "matchups" });
+    await waitUntil(() => query("stats-matchup-grid") !== null);
+    expect(query("stats-matrix-order-note")).toBeNull();
+    expect(query("stats-matchup-grid")!.textContent).toContain("– / –");
+  });
 });

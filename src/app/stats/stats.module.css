@@ -758,6 +758,7 @@
 .lhero {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -988,7 +989,7 @@
   font-size: 13.5px;
 }
 
-.b .t > span:last-child {
+.b .t > span:last-child:not(:first-child) {
   margin-left: auto;
 }
 
@@ -1193,6 +1194,10 @@
 /* ---------- matchups grid ---------- */
 .mxNote {
   margin-bottom: var(--space-3);
+}
+
+.mxOrderNote {
+  margin: 0 0 var(--space-2);
 }
 
 .key {

@@ -1003,9 +1003,9 @@ function CardGridCard({ card, lists }: { readonly card: MetaCard; readonly lists
           <b>{formatPercent(lists === 0 ? 0 : card.lists / lists, 0)}</b> of decks
         </span>
       </span>
-      <span className={styles.b}>
+      <span className={styles.b} data-testid="stats-tile-body">
         <span className={styles.t}>
-          <span>{displayCardName(card.card)}</span>
+          <span data-testid="stats-tile-title">{displayCardName(card.card)}</span>
         </span>
         <span
           className={styles.copies}
@@ -1039,9 +1039,9 @@ function BattlefieldCard({ card, lists }: { readonly card: string; readonly list
           <b>{formatPercent(lists, 0)}</b> of decks
         </span>
       </span>
-      <span className={styles.b}>
+      <span className={styles.b} data-testid="stats-tile-body">
         <span className={styles.t}>
-          <span>{displayCardName(card)}</span>
+          <span data-testid="stats-tile-title">{displayCardName(card)}</span>
         </span>
       </span>
     </div>
@@ -1489,9 +1489,9 @@ function MatchupsSection({
                   {formatPercent(mirrorSecond, 0)}
                 </span>
               </span>
-              <span className={styles.b}>
+              <span className={styles.b} data-testid="stats-tile-body">
                 <span className={styles.t}>
-                  <span>Mirror</span>
+                  <span data-testid="stats-tile-title">Mirror</span>
                 </span>
                 <span className={styles.s}>
                   <span>{mirror.medianTurns === null ? "" : `${mirror.medianTurns} turns`}</span>
@@ -1653,7 +1653,7 @@ export function LegendView({
             })}
           </select>
         </label>
-        <div className={styles.lhero}>
+        <div className={styles.lhero} data-testid="stats-legend-hero">
           <Chip name={legend} className={styles.heroFrame} sizes="160px" />
           <div>
             <h2>{name}</h2>
@@ -1797,6 +1797,17 @@ export function MatchupsView({
     <i className={styles.sw} style={{ background: cellHeatBackground(wins, games) }} />
   );
 
+  const matrixCells = top.flatMap((row) =>
+    top
+      .filter((column) => column.legend !== row.legend)
+      .map((column) => findCell(overview.cells, row.legend, column.legend))
+      .filter((cell): cell is NonNullable<typeof cell> => cell !== undefined && cell.games > 0),
+  );
+  const orderMissingCount = matrixCells.filter(
+    (cell) => cell.first.games + cell.second.games === 0,
+  ).length;
+  const allOrderMissing = matrixCells.length > 0 && orderMissingCount === matrixCells.length;
+
   const desk = (
     <>
       <p className={`${styles.note} ${styles.mxNote}`}>
@@ -1816,6 +1827,11 @@ export function MatchupsView({
         </span>
         <span>– Under 20 games</span>
       </div>
+      {allOrderMissing ? (
+        <p className={`${styles.note} ${styles.mxOrderNote}`} data-testid="stats-matrix-order-note">
+          Going 1st / 2nd not tracked yet for these matches.
+        </p>
+      ) : null}
       <div
         className={styles.mx}
         tabIndex={0}
@@ -1861,8 +1877,12 @@ export function MatchupsView({
                         return (
                           <>
                             {mirror.matches >= META_MIN_GAMES ? (
-                              mirrorFirstWinRate(mirror) === null ? (
-                                <span className={styles.o}>Not tracked yet</span>
+                              mirror.first.games === 0 ? (
+                                allOrderMissing ? null : (
+                                  <span className={`${styles.o} ${styles.num}`}>– / –</span>
+                                )
+                              ) : mirrorFirstWinRate(mirror) === null ? (
+                                <span className={`${styles.o} ${styles.num}`}>1st –</span>
                               ) : (
                                 <span className={`${styles.o} ${styles.num}`}>
                                   1st {formatPercent(mirrorFirstWinRate(mirror), 0)}
@@ -1901,7 +1921,9 @@ export function MatchupsView({
                   >
                     <b className={styles.num}>{formatPercent(wins / games, 0)}</b>
                     {!orderTracked || cell === undefined ? (
-                      <span className={styles.o}>Not tracked yet</span>
+                      allOrderMissing ? null : (
+                        <span className={`${styles.o} ${styles.num}`}>– / –</span>
+                      )
                     ) : cell.first.games < META_MIN_GAMES &&
                       cell.second.games < META_MIN_GAMES ? null : (
                       <span className={`${styles.o} ${styles.num}`} title="Going 1st / going 2nd">

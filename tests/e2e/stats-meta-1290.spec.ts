@@ -659,6 +659,24 @@ test.describe("screenshots and viewport matrix", () => {
       await page.setViewportSize(viewport);
       await page.goto("/stats?tab=legend&period=season&season=2031-03&mode=ranked");
       await expect(page.getByTestId("stats-cards-section")).toBeVisible();
+      const heroGap = await page
+        .getByTestId("stats-legend-hero")
+        .evaluate((element) => getComputedStyle(element).gap);
+      expect(heroGap).toBe(viewport.width >= 980 ? "12px" : "16px");
+      for (const itemId of ["stats-card-item", "stats-battlefield-item", "stats-mirror-card"]) {
+        const item = page.getByTestId(itemId).first();
+        await expect(item, itemId).toBeVisible();
+        const delta = await item.evaluate((element) => {
+          const title = element.querySelector<HTMLElement>('[data-testid="stats-tile-title"]')!;
+          const body = element.querySelector<HTMLElement>('[data-testid="stats-tile-body"]')!;
+          const style = getComputedStyle(body);
+          return (
+            title.getBoundingClientRect().left -
+            (body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft))
+          );
+        });
+        expect(Math.abs(delta), `${itemId} title left`).toBeLessThanOrEqual(1);
+      }
       const names = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('[data-testid="stats-matchup-name"]')].map(
           (element) => {
@@ -829,6 +847,14 @@ test.describe("screenshots and viewport matrix", () => {
                 ? page.getByTestId("stats-matchup-phone")
                 : page.getByTestId("stats-matchup-grid"),
             ).toBeVisible();
+            if (state.name === "old" && !mobile) {
+              await expect(page.getByTestId("stats-matrix-order-note")).toHaveText(
+                "Going 1st / 2nd not tracked yet for these matches.",
+              );
+              await expect(page.getByTestId("stats-matchup-grid")).not.toContainText(
+                "Not tracked yet",
+              );
+            }
           }
           await setTheme(page, "dark");
           if (outDir !== undefined) {
