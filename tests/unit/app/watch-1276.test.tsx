@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PlayerPlate } from "@/components/table/PlayerPlate";
 import { PlayerNamesProvider } from "@/components/table/player-names";
@@ -82,5 +84,15 @@ describe("#1276 spectator plate", () => {
     const plate = render(false);
     expect(plate.getAttribute("data-spectator")).toBeNull();
     expect(plate.querySelector('[data-testid="player-name"]')?.textContent).toBe("You");
+  });
+
+  it("keeps plate names LTR so long player names still clip at the end", () => {
+    const css = readFileSync(
+      path.join(process.cwd(), "src/components/table/player-plate.module.css"),
+      "utf8",
+    );
+    expect(css).not.toMatch(/direction:\s*rtl/);
+    expect(css).not.toMatch(/text-align:\s*left/);
+    expect(css).toMatch(/text-overflow:\s*ellipsis/);
   });
 });

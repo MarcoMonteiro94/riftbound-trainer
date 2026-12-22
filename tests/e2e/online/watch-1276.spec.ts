@@ -120,6 +120,8 @@ interface PlateRead {
   readonly clockText: string | null;
   readonly taskClipped: boolean;
   readonly nameClipped: boolean;
+  readonly direction: string;
+  readonly spectator: string | null;
 }
 
 async function readPlates(page: Page): Promise<readonly PlateRead[]> {
@@ -181,6 +183,8 @@ async function readPlates(page: Page): Promise<readonly PlateRead[]> {
         clockText: clock === null ? null : (clock.textContent?.trim() ?? ""),
         taskClipped: task === null ? false : task.scrollWidth > task.clientWidth + 1,
         nameClipped: name.scrollWidth > name.clientWidth + 1,
+        direction: getComputedStyle(name).direction,
+        spectator: plateElement.dataset.spectator ?? null,
       });
     }
     return result;
@@ -213,7 +217,6 @@ function expectPlatesHealthy(
   }
   const you = plates.find((plate) => plate.side === "you")!;
   const opponent = plates.find((plate) => plate.side === "opponent")!;
-  expect(you.visibleName, `${label}: visible names must differ`).not.toBe(opponent.visibleName);
   expect(you.nameText, `${label}: names must differ`).not.toBe(opponent.nameText);
 }
 
@@ -225,6 +228,9 @@ interface DesktopMetrics {
   readonly headerChildren: readonly { readonly name: string; readonly box: BoxRead }[];
   readonly field: BoxRead;
   readonly boardScale: string;
+  readonly opponentPlate: BoxRead;
+  readonly opponentClock: BoxRead | null;
+  readonly opponentTrack: BoxRead;
 }
 
 async function readDesktop(page: Page): Promise<DesktopMetrics> {
@@ -273,6 +279,14 @@ async function readDesktop(page: Page): Promise<DesktopMetrics> {
       headerChildren,
       field: boxOf(field),
       boardScale: getComputedStyle(field).getPropertyValue("--board-scale").trim(),
+      opponentPlate: boxOf(required('[data-testid="player-plate-opponent"]')),
+      opponentClock: (() => {
+        const element = document.querySelector(
+          '[data-testid="player-plate-opponent"] [data-testid="player-clock"]',
+        );
+        return element === null ? null : boxOf(element);
+      })(),
+      opponentTrack: boxOf(required('[data-testid="score-track-opponent"]')),
     };
   });
 }
@@ -393,6 +407,19 @@ test("spectator header stays inside the panel and mobile plates distinguish the 
         );
         expect(metrics.boardScale, `${at}: board-scale unchanged`).toBe(baseline.boardScale);
         expect(metrics.boardScale.length, `${at}: board-scale measured`).toBeGreaterThan(0);
+        expect(metrics.opponentClock, `${at}: Player 2 clock present`).not.toBeNull();
+        expect(
+          inside(metrics.opponentClock!, metrics.opponentPlate),
+          `${at}: Player 2 clock inside the plate`,
+        ).toBe(true);
+        expect(
+          overlaps(metrics.opponentClock!, metrics.opponentTrack),
+          `${at}: score track over the Player 2 clock`,
+        ).toBe(false);
+        expect(
+          overlaps(metrics.opponentPlate, metrics.opponentTrack),
+          `${at}: score track over the Player 2 plate`,
+        ).toBe(false);
         await testInfo.attach(`watch-1276-desktop-${viewport.name}-${theme}`, {
           body: await pageC.screenshot(),
           contentType: "image/png",
@@ -417,6 +444,8 @@ test("spectator header stays inside the panel and mobile plates distinguish the 
         expect(opponent.nameClipped, `${at}: Player 2 clipped`).toBe(false);
         expect(you.visibleName, `${at}: visible Player 1`).toBe("Player 1");
         expect(opponent.visibleName, `${at}: visible Player 2`).toBe("Player 2");
+        expect(you.spectator, `${at}: spectator plate marker`).toBe("true");
+        expect(opponent.spectator, `${at}: spectator plate marker`).toBe("true");
         await testInfo.attach(`watch-1276-mobile-${viewport.name}-${theme}`, {
           body: await pageC.screenshot(),
           contentType: "image/png",
@@ -424,7 +453,7 @@ test("spectator header stays inside the panel and mobile plates distinguish the 
       }
     }
 
-    // Long names with the same prefix keep distinct endings on the compact plate.
+    // Player plates keep LTR: a long name is clipped at the end, not the start.
     await pageC.goto(
       `/dev/table?scenario=main-phase&you=${encodeURIComponent(LONG_PREFIX_A)}&opponent=${encodeURIComponent(LONG_PREFIX_B)}&clock=10:00`,
     );
@@ -440,7 +469,15 @@ test("spectator header stays inside the panel and mobile plates distinguish the 
       const opponent = plates.find((plate) => plate.side === "opponent")!;
       expect(you.nameClipped, `${at}: long name clips`).toBe(true);
       expect(opponent.nameClipped, `${at}: long name clips`).toBe(true);
-      expect(you.visibleName, `${at}: long first visible name`).not.toBe(opponent.visibleName);
+      for (const plate of [you, opponent]) {
+        expect(plate.spectator, `${at} ${plate.side}: not a spectator plate`).toBeNull();
+        expect(plate.direction, `${at} ${plate.side}: LTR name`).toBe("ltr");
+        expect(plate.visibleName.length, `${at} ${plate.side}: visible prefix`).toBeGreaterThan(0);
+        expect(
+          plate.nameText.startsWith(plate.visibleName),
+          `${at} ${plate.side}: long name clips at the end`,
+        ).toBe(true);
+      }
       await testInfo.attach(`watch-1276-long-${viewport.name}`, {
         body: await pageC.screenshot(),
         contentType: "image/png",

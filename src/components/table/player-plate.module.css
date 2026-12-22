@@ -159,10 +159,6 @@
     grid-column: 1;
     grid-row: 1;
     justify-self: center;
-    /* #1276: keep the end of a clipped name, so two names that start the same
-       ("Player 1"/"Player 2") stay distinguishable in the compact plate. */
-    direction: rtl;
-    text-align: left;
   }
 
   /* Spectator plates show "Player 1"/"Player 2": a slimmer clock leaves the
@@ -218,9 +214,6 @@
     grid-column: 1;
     grid-row: 1;
     justify-self: center;
-    /* #1276: keep the end of a clipped name in the 96x22 landscape plate. */
-    direction: rtl;
-    text-align: left;
   }
 
   .plate[data-spectator="true"] {
