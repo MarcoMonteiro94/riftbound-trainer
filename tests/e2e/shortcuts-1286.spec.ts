@@ -508,6 +508,78 @@ test("desktop: Space during the 500ms Center band lock does nothing", async ({
   );
 });
 
+test("desktop: without a decision, programmatic focus on a card button and Enter opens the card", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop shortcuts");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=main-phase");
+  await expect(table(page)).toBeVisible();
+  await waitForBoard(page);
+  const card = page
+    .getByTestId("match-table")
+    .getByRole("button", { name: /^View / })
+    .first();
+  await expect(card).toBeVisible();
+  await card.focus();
+  await expect(card).toBeFocused();
+  await expect(page.getByTestId("card-preview-backdrop")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("card-preview-backdrop")).toBeVisible();
+});
+
+test("desktop: a repeated Enter keydown on a focused End Turn does not end the turn", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop shortcuts");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=main-phase");
+  await expect(table(page)).toBeVisible();
+  await waitForBoard(page);
+  const button = action(page);
+  await expect(button).toHaveText("End Turn");
+  await button.focus();
+  await expect(button).toBeFocused();
+  const turnBefore = await turnNumber(page);
+  const seqBefore = Number(await table(page).getAttribute("data-seq"));
+  const prevented = await button.evaluate((element) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      code: "Enter",
+      bubbles: true,
+      cancelable: true,
+      repeat: true,
+    });
+    element.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented, "held Enter on End Turn is prevented").toBe(true);
+  await page.waitForTimeout(150);
+  expect(await turnNumber(page), "held Enter does not end the turn").toBe(turnBefore);
+  expect(Number(await table(page).getAttribute("data-seq"))).toBe(seqBefore);
+});
+
+test("desktop: a fresh Enter on a focused End Turn ends the turn", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop shortcuts");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=main-phase");
+  await expect(table(page)).toBeVisible();
+  await waitForBoard(page);
+  const button = action(page);
+  await expect(button).toHaveText("End Turn");
+  await button.focus();
+  await expect(button).toBeFocused();
+  const seqBefore = Number(await table(page).getAttribute("data-seq"));
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => Number(await table(page).getAttribute("data-seq")))
+    .toBeGreaterThan(seqBefore);
+  await expect(page.getByTestId("active-seat")).toContainText("Player 2");
+});
+
 test("desktop: Keyboard shortcuts entry fits the panel with 999 / 999 and the ? badges stay inside the dialog", async ({
   page,
 }, testInfo) => {

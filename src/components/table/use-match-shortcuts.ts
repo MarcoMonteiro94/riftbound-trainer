@@ -10,12 +10,15 @@
  *
  * Navigation mode (#1286 review): Tab/Shift+Tab/arrows mean keyboard; a
  * `pointerdown` means mouse (initial value is mouse); shortcut keys and
- * programmatic focus never change it. With the mouse, Space and Enter belong
- * to the listener even when a button has focus and are always prevented so
- * Firefox does not click the focused control on keyup; with the keyboard the
- * focused button activates itself once. Space never takes End Turn through the
- * table shortcut, and it only activates End Turn natively when the player
- * reached that button by Tab.
+ * programmatic focus never change it. With the mouse, Space belongs to the
+ * listener even when a button has focus and is prevented on keyup so Firefox
+ * does not click the focused control; Enter confirms only while a clickable
+ * `[data-shortcut="confirm"]` exists (otherwise it stays the browser's, as in
+ * keyboard mode, and the focused button activates itself in both modes, End
+ * Turn included). A held Enter on a focused End Turn is always prevented. With
+ * the keyboard the focused button activates itself once. Space never takes End
+ * Turn through the table shortcut, and only activates End Turn natively when
+ * the player reached that button by Tab.
  *
  * Guards: held keys, IME, text fields, any other modal (Setup, Leave, bug
  * report, preview, result) and the response window's own Space/M. The 500ms
@@ -182,6 +185,16 @@ export function useMatchShortcuts({
           pendingNavTimerRef.current = null;
         }, 0);
       }
+      if (
+        event.key === "Enter" &&
+        event.repeat &&
+        event.target instanceof Element &&
+        event.target.closest('[data-testid="chain-action"]')?.getAttribute("data-kind") ===
+          "endTurn"
+      ) {
+        event.preventDefault();
+        return;
+      }
       if (event.defaultPrevented) return;
       const command = shortcutForEvent({
         key: event.key,
@@ -246,31 +259,34 @@ export function useMatchShortcuts({
       }
       if (otherModalOpen()) return;
       const activation = isActivationTarget(event.target);
-      const primary = command.id === "main" || command.id === "confirm";
-      if (activation && primary) {
-        if (navigationRef.current === "keyboard") {
-          if (command.id === "main" && !focusViaTabRef.current) {
-            const chainAction =
-              event.target instanceof Element
-                ? event.target.closest('[data-testid="chain-action"]')
-                : null;
-            if (chainAction !== null && chainAction.getAttribute("data-kind") === "endTurn") {
-              event.preventDefault();
-              ownedSpaceRef.current = true;
-              return;
+      if (command.id === "main") {
+        if (activation) {
+          if (navigationRef.current === "keyboard") {
+            if (!focusViaTabRef.current) {
+              const chainAction =
+                event.target instanceof Element
+                  ? event.target.closest('[data-testid="chain-action"]')
+                  : null;
+              if (chainAction !== null && chainAction.getAttribute("data-kind") === "endTurn") {
+                event.preventDefault();
+                ownedSpaceRef.current = true;
+                return;
+              }
             }
+            return;
           }
-          return;
         }
         event.preventDefault();
-        if (command.id === "main") ownedSpaceRef.current = true;
+        ownedSpaceRef.current = true;
         runCommand(command, commandOptions);
         return;
       }
-      if (primary) {
+      if (command.id === "confirm") {
+        const confirm = clickable('[data-shortcut="confirm"]');
+        if (confirm === null) return;
+        if (activation && navigationRef.current === "keyboard") return;
         event.preventDefault();
-        if (command.id === "main") ownedSpaceRef.current = true;
-        runCommand(command, commandOptions);
+        confirm.click();
         return;
       }
       if (runCommand(command, commandOptions)) event.preventDefault();
