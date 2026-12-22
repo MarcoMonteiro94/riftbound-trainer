@@ -152,6 +152,12 @@ describe("feedback contracts (#1210)", () => {
     expect(validateScreenshotFile({ name: "a.txt", size: 10, type: "text/plain" })).toContain(
       "image file",
     );
+    expect(validateScreenshotFile({ name: "a.svg", size: 10, type: "image/svg+xml" })).toContain(
+      "image file",
+    );
+    expect(validateScreenshotFile({ name: "a.jpg", size: 10, type: "image/jpeg" })).toBeNull();
+    expect(validateScreenshotFile({ name: "a.webp", size: 10, type: "image/webp" })).toBeNull();
+    expect(validateScreenshotFile({ name: "a.gif", size: 10, type: "image/gif" })).toBeNull();
     expect(validateScreenshotFile({ name: "a.png", size: 0, type: "image/png" })).toContain(
       "empty",
     );
