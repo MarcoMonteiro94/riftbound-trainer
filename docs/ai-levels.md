@@ -42,3 +42,89 @@ worker não responder, ele é encerrado e a jogada resolve com o melhor
 candidato do `heuristicBot`; a UI mostra "Bot is thinking…" com contagem até o
 prazo (`BotStatus`, `getBotDeadline()`). `tests/unit/ai/real-decks-smoke.test.ts`
 joga 24 decks reais (12 partidas) até o fim com `maxSteps`.
+
+## Planejador de turno (#1329)
+
+`src/lib/sim/ai/turn-planner.ts` (`createTurnPlanner`) é um `Bot` que lê só o
+`BotInput` (projeção e intents legais), determiniza o próprio mundo com o pool
+público e planeja o turno inteiro antes de agir. Nesta issue ele só é ligado
+nas ferramentas de arena (`tools/ai-arena.ts`); os níveis atuais
+(`facil`/`normal`/`dificil`/`mestre`) continuam com as mesmas escolhas.
+
+- **Turno próprio, chain vazia:** feixe os melhores K candidatos do heurístico
+  (3 por padrão, feixe 4), mais `endTurn`/`passFocus`/`passPriority`, até
+  `endTurn`; depois das jogadas de Main, decisões/chain/showdown descem pelo
+  heurístico no estado sorteado. Sequências que chegam ao mesmo estado contam
+  uma vez. A nota de fim de turno usa pontos, campos controlados (próximo
+  Hold), unidades que sobrevivem à melhor resposta visível, cartas na mão e
+  energia não gasta (`DEFAULT_TURN_PLANNER_WEIGHTS`: 5, 4, 0.5, 0.05 e 0.25).
+  Os 2 melhores planos + a linha gulosa do heurístico têm o turno do oponente
+  simulado com o heurístico sobre a mão sorteada; a linha gulosa funciona como
+  piso e a troca da primeira jogada exige `switchMargin` 1.
+- **Fora do turno próprio (com intents legais), chain aberta e showdown:**
+  opções comparadas com a mesma nota enquanto o estado resolve; a opção que
+  falha na simulação é pulada e vale a melhor das outras; empate, nenhuma opção
+  simulável ou falta de orçamento caem no heurístico. Mulligan/setup e toda
+  decisão pendente (`pendingDecision`) ficam sempre com o heurístico, porque a
+  projeção não traz o `resume`; comparar escolhas pendentes com a mesma nota é
+  limite conhecido para a #1318.
+- **Orçamento por jogadas simuladas, não relógio:** `budget` é o limite; cada
+  `applyIntent` é um yield do gerador `search`, então o host online pode
+  pausar entre jogadas. O plano é reaproveitado quando a projeção do estado
+  bate com a prevista (ids de instância novos são traduzidos pelo caminho
+  público); se mudou, replaneja.
+- **Determinismo e segredo:** seed e entrada iguais dão a mesma escolha; trocar
+  a mão/deck ocultos do oponente não muda a escolha (o planejador só lê a
+  projeção). Testes: `tests/unit/ai/turn-planner.test.ts` (tática, replay,
+  pausa, orçamento, informação oculta e trava dos bots atuais).
+
+### Medição na arena (seeds de confirmação, não usadas no ajuste)
+
+`tools/ai-arena.ts --p1=planner:120 --p2=level:<normal|dificil|mestre>
+--deck-pool=tournament --mirror --alternate`: mesmos decks nos dois lados,
+assentos alternados, decks de torneio versionados, seed base `2200000` (48
+partidas contra Normal e Master; 160 contra Hard, seeds `2200000..2200159`).
+Todas as partidas terminaram; 0 intents ilegais, 0 erros.
+
+| Adversário        | Vitórias |  Taxa | IC95% (Wilson) |
+| ----------------- | -------: | ----: | -------------: |
+| Normal            |    35/48 | 72,9% |     59,0–83,4% |
+| Hard (`dificil`)  |  101/160 | 63,1% |     55,4–70,2% |
+| Master (`mestre`) |    35/48 | 72,9% |     59,0–83,4% |
+
+Meta (`Hard` > 55%, IC todo acima de 50%) atingida. O intervalo do Hard fica
+inteiro acima de 55%.
+
+### Tempo e jogadas simuladas nos três orçamentos
+
+Arena contra Normal, 16 partidas por orçamento (seed base `2300000`,
+`--alternate`, mesmo deck dos dois lados), com 3 processos concorrentes na
+máquina compartilhada (tempos inflados pelo compartilhamento):
+
+| Orçamento (`TURN_PLANNER_BUDGETS`) | Jogadas simuladas/decisão (média; p95) | Tempo/decisão (média; p95) | Vitórias |
+| ---------------------------------- | -------------------------------------: | -------------------------: | -------: |
+| 120 (`small`)                      |                               13,0; 96 |       165,9 ms; 1.173,3 ms |    11/16 |
+| 240 (`medium`)                     |                              15,9; 139 |       179,8 ms; 1.258,1 ms |    13/16 |
+| 480 (`large`)                      |                              17,2; 137 |       196,6 ms; 1.213,0 ms |    12/16 |
+
+Escolha para o servidor: **120 jogadas simuladas (`small`)** — menor tempo e
+jogadas por decisão, com força equivalente nas amostras (240/480 não ganharam
+força consistente pelo custo); `p50` de tempo fica ~2 ms porque a maior parte
+das decisões reaproveita o plano ou cai no heurístico sem busca, incluindo
+mulligan/setup e decisões pendentes (`pendingDecision`, limite conhecido para a
+#1318).
+
+### Três turnos de exemplo (confirmação contra Hard, planner venceu)
+
+1. Seed `2200032` (Kennen, planner p1), T4: `move Kennen - Keeper of Balance
+-> bf1`, `passFocus`, `play Tideturner@bf1`, `decide` (alvo/ordem),
+   `play Traveling Merchant@bf1`, `endTurn` — a sequência inteira foi planejada
+   em um turno: contestou bf1, passou o Focus, encheu o campo e pontuou 1.
+2. Seed `2200035` (Azir, planner p2), T7: `play Deathgrip` (duas cópias),
+   `play Brutalizer`, `play Eye of the Herald`, equipou `Brutalizer` e
+   `Soul Sword` no mesmo turno (mais `endTurn`); o plano encadeou compras,
+   equipamentos e equipes que uma busca de 1–2 jogadas não alcança.
+3. Seed `2200036` (Nasus, planner p1), T8: `play Thousand-Tailed Watcher`,
+   `passPriority`, `move Steel Paws->bf0`, `passFocus`, `play Lonely Poro@bf0`,
+   `endTurn` — conjugou a habilidade/carta, o movimento e a unidade extra em
+   bf0 para segurar o campo e pontuar.
