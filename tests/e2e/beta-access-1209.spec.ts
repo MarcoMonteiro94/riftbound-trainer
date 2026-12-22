@@ -60,8 +60,8 @@ async function expectLockedPage(page: Page, path: string, title: string): Promis
     "stats-screen",
     "leaderboard-loading",
     "leaderboard",
-    "you-loading",
-    "you-stats",
+    "you-card-skeleton",
+    "you",
     "you-match-detail",
   ]) {
     await expect(page.getByTestId(testId), `${path} leaks ${testId}`).toHaveCount(0);

@@ -318,7 +318,7 @@ function expectNoAccountPii(value: unknown): void {
 }
 
 describe("user stats repository (#1100)", () => {
-  it("aggregates totals by mode, streak, top decks by snapshot and ranked standing", async () => {
+  it("aggregates totals by season and mode, streak, Legends and ranked standing", async () => {
     const stats = await getUserStats(db, {
       accountId: A,
       mode: "all",
@@ -350,55 +350,16 @@ describe("user stats repository (#1100)", () => {
         wins: 3,
         losses: 1,
         final: false,
-        rating: 1250,
-        peakRating: 1300,
-        rank: 2,
       },
       previous: null,
-      games: 5,
-      wins: 4,
-      losses: 1,
-      winRate: 0.8,
-      byMode: {
-        casual: { games: 3, wins: 3, losses: 0, winRate: 1 },
-        ranked: { games: 2, wins: 1, losses: 1, winRate: 0.5 },
-      },
-      topDecks: [
-        {
-          deckSource: "saved",
-          deckId: SAVED_DECK_ID,
-          deckName: "Ranked Annie Renamed",
-          legend: "Annie",
-          champion: "Annie",
-          games: 3,
-          wins: 2,
-          losses: 1,
-          lowSample: true,
-        },
-        {
-          deckSource: "starter",
-          deckId: null,
-          deckName: "Annie Starter",
-          legend: "Annie",
-          champion: "Annie",
-          games: 1,
-          wins: 1,
-          losses: 0,
-          lowSample: true,
-        },
-        {
-          deckSource: "custom",
-          deckId: null,
-          deckName: "Custom Deck",
-          legend: "Annie",
-          champion: "Annie",
-          games: 1,
-          wins: 1,
-          losses: 0,
-          lowSample: true,
-        },
-      ],
     });
+    // Todas as temporadas, no geral e por modo.
+    const allTime = async (mode: "all" | "casual" | "ranked") =>
+      (await getUserStats(db, { accountId: A, mode, season: "all", currentSeason: "2026-12" }))
+        .totals;
+    expect(await allTime("all")).toEqual({ games: 5, wins: 4, losses: 1, winRate: 0.8 });
+    expect(await allTime("casual")).toEqual({ games: 3, wins: 3, losses: 0, winRate: 1 });
+    expect(await allTime("ranked")).toEqual({ games: 2, wins: 1, losses: 1, winRate: 0.5 });
     expect(
       stats.points.map((point) => [point.id, point.result, point.before, point.after]),
     ).toEqual([
@@ -434,9 +395,6 @@ describe("user stats repository (#1100)", () => {
       ranked: null,
       points: [],
       previous: null,
-      ...empty,
-      byMode: { casual: empty, ranked: empty },
-      topDecks: [],
     });
 
     const otherSeason = await getUserStats(db, {
@@ -446,7 +404,6 @@ describe("user stats repository (#1100)", () => {
       currentSeason: "2026-12",
     });
     expect(otherSeason.ranked).toBeNull();
-    expect(otherSeason.games).toBe(5);
     expect(otherSeason.totals).toEqual({ games: 1, wins: 1, losses: 0, winRate: 1 });
     expect(otherSeason.previous).toBeNull();
     expect(otherSeason).not.toHaveProperty("seasonEndsAt");
@@ -457,8 +414,7 @@ describe("user stats repository (#1100)", () => {
       season: "2026-12",
       currentSeason: "2026-12",
     });
-    expect(zeroGames.games).toBe(1);
-    expect(zeroGames.losses).toBe(1);
+    expect(zeroGames.totals).toMatchObject({ games: 1, losses: 1 });
     expect(zeroGames.ranked).toBeNull();
   });
 
@@ -493,7 +449,6 @@ describe("user stats repository (#1100)", () => {
       a.ranked?.position,
       c.ranked?.position,
     ]).toEqual([1, 2, 2, 2]);
-    expect([b.ranked?.rank, d.ranked?.rank, a.ranked?.rank, c.ranked?.rank]).toEqual([1, 2, 2, 2]);
   });
 });
 

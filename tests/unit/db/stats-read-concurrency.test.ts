@@ -145,7 +145,7 @@ describe("stats repositories stay in budget on the pg pool (#1111/#1135)", () =>
       currentSeason: NOW_SEASON,
     });
     expect(probe.stats()).toEqual({ active: 0, maxActive: 2, executed: 3 });
-    expect(payload.games).toBe(0);
+    expect(payload.totals.games).toBe(0);
     expect(payload.ranked).toBeNull();
     expect(payload.season).toBe(NOW_SEASON);
   });

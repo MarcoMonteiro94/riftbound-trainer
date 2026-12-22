@@ -200,6 +200,20 @@
   padding: 0 2px;
 }
 
+.sideUserLink {
+  min-height: var(--touch-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.sideUserLink:hover,
+.sideUserLink[aria-current="page"] {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
 .avatar {
   display: grid;
   place-items: center;

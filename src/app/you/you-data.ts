@@ -1,36 +1,34 @@
 /**
- * `/you` (S7, #1101): contrato do cliente com as APIs S6 (`/api/me/stats`,
- * `/api/me/matches`, `/api/me/matches/[id]`), validação dos filtros da URL e
- * formatação em inglês/UTC. Puro: sem React, DB ou backend duplicado.
+ * `/you` (#1101, #1311): filtros da URL e contrato do cliente com
+ * `/api/me/stats`, `/api/me/matches` e `/api/me/matches/[id]`. Puro: sem React
+ * nem banco.
  *
- * As respostas passam por Zod com projeção explícita: campos fora do contrato
- * (por exemplo e-mail, accountId ou lista de cartas) são descartados e nunca
- * chegam ao DOM.
+ * As respostas passam por Zod com projeção explícita: campo fora do contrato
+ * (e-mail, accountId, lista de cartas) é descartado e nunca chega ao DOM.
  */
 import { z } from "zod";
-import { formatDuration, formatUtcDateTime, formatWinRate } from "@/lib/stats/format";
-import { isLowSample } from "@/lib/stats/sample";
-import { winRate } from "@/lib/stats/totals";
+import { SEASON_PATTERN } from "@/lib/sim/online/ranked";
 
-export const YOU_MODES = ["all", "casual", "ranked"] as const;
+export const YOU_MODES = ["all", "ranked", "casual"] as const;
 export type YouMode = (typeof YOU_MODES)[number];
+export const YOU_SEASON_ALL = "all";
 
-export const YOU_PERIODS = ["30d", "season", "all"] as const;
-export type YouPeriod = (typeof YOU_PERIODS)[number];
+export const YOU_MODE_ERROR = "Mode must be All, Casual or Ranked.";
+export const YOU_SEASON_ERROR = "Season must be All time or a month like 2026-12.";
 
 export interface YouFilters {
   readonly mode: YouMode;
-  readonly period: YouPeriod;
+  /** `YYYY-MM` ou `all`. */
+  readonly season: string;
+  /** Slug da Legend que filtra as partidas; vazio sem filtro. */
+  readonly legend: string;
 }
 
-export const DEFAULT_YOU_FILTERS: YouFilters = { mode: "all", period: "all" };
-export const YOU_MATCH_PAGE_LIMIT = 20;
-
-export const YOU_MODE_ERROR = "Mode must be All, Casual or Ranked.";
-export const YOU_PERIOD_ERROR = "Period must be Last 30 days, Current season or All time.";
-
-const youModeSchema = z.enum(YOU_MODES, { message: YOU_MODE_ERROR });
-const youPeriodSchema = z.enum(YOU_PERIODS, { message: YOU_PERIOD_ERROR });
+export const defaultFilters = (currentSeason: string): YouFilters => ({
+  mode: "all",
+  season: currentSeason,
+  legend: "",
+});
 
 export interface ParamsReader {
   get(name: string): string | null;
@@ -38,59 +36,49 @@ export interface ParamsReader {
 
 export type YouFiltersParse =
   | { readonly ok: true; readonly value: YouFilters }
-  | {
-      readonly ok: false;
-      readonly field: "mode" | "period";
-      readonly error: string;
-    };
+  | { readonly ok: false; readonly error: string };
 
-/**
- * Lê `mode` (all|casual|ranked) e `period` (30d|season|all) da query string.
- * Parâmetros ausentes usam os defaults; parâmetros desconhecidos são ignorados.
- */
-export function parseYouFilters(params: ParamsReader): YouFiltersParse {
-  const rawMode = params.get("mode");
-  const rawPeriod = params.get("period");
-  let mode: YouMode = DEFAULT_YOU_FILTERS.mode;
-  if (rawMode !== null) {
-    const parsed = youModeSchema.safeParse(rawMode);
-    if (!parsed.success) {
-      return { ok: false, field: "mode", error: parsed.error.issues[0]?.message ?? YOU_MODE_ERROR };
-    }
-    mode = parsed.data;
+const modeSchema = z.enum(YOU_MODES);
+
+/** Lê `mode`, `season` e `legend`; ausentes usam o padrão, o resto é ignorado. */
+export function parseYouFilters(params: ParamsReader, currentSeason: string): YouFiltersParse {
+  const mode = modeSchema.safeParse(params.get("mode") ?? "all");
+  if (!mode.success) return { ok: false, error: YOU_MODE_ERROR };
+  const season = params.get("season") ?? currentSeason;
+  if (season !== YOU_SEASON_ALL && !SEASON_PATTERN.test(season)) {
+    return { ok: false, error: YOU_SEASON_ERROR };
   }
-  let period: YouPeriod = DEFAULT_YOU_FILTERS.period;
-  if (rawPeriod !== null) {
-    const parsed = youPeriodSchema.safeParse(rawPeriod);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        field: "period",
-        error: parsed.error.issues[0]?.message ?? YOU_PERIOD_ERROR,
-      };
-    }
-    period = parsed.data;
-  }
-  return { ok: true, value: { mode, period } };
+  return { ok: true, value: { mode: mode.data, season, legend: params.get("legend") ?? "" } };
 }
 
-/** Href de `/you` com filtros (defaults omitidos) e cursor opcional. */
-export function youMatchesHref(filters: YouFilters, cursor?: string | null): string {
+/** Href de `/you` com os filtros; os padrões ficam fora da URL. */
+export function youHref(filters: YouFilters, currentSeason: string): string {
   const params = new URLSearchParams();
-  if (filters.mode !== DEFAULT_YOU_FILTERS.mode) params.set("mode", filters.mode);
-  if (filters.period !== DEFAULT_YOU_FILTERS.period) params.set("period", filters.period);
-  if (cursor !== undefined && cursor !== null && cursor !== "") params.set("cursor", cursor);
-  const query = params.toString();
-  return query === "" ? "/you" : `/you?${query}`;
+  if (filters.mode !== "all") params.set("mode", filters.mode);
+  if (filters.season !== currentSeason) params.set("season", filters.season);
+  if (filters.legend !== "") params.set("legend", filters.legend);
+  return params.size === 0 ? "/you" : `/you?${params.toString()}`;
 }
 
-/** URL da API S6 de partidas com filtros, limite e cursor opcional. */
-export function buildMatchListUrl(filters: YouFilters, cursor?: string | null): string {
-  const params = new URLSearchParams();
-  params.set("mode", filters.mode);
-  params.set("period", filters.period);
-  params.set("limit", String(YOU_MATCH_PAGE_LIMIT));
-  if (cursor !== undefined && cursor !== null && cursor !== "") params.set("cursor", cursor);
+export function statsApiUrl(filters: Pick<YouFilters, "mode" | "season">): string {
+  return `/api/me/stats?${new URLSearchParams({ mode: filters.mode, season: filters.season })}`;
+}
+
+export interface MatchPageOptions {
+  readonly limit: number;
+  /** Nome canônico da Legend (não o slug). */
+  readonly legend?: string | null;
+  readonly cursor?: string | null;
+}
+
+export function matchesApiUrl(
+  filters: Pick<YouFilters, "mode" | "season">,
+  { limit, legend, cursor }: MatchPageOptions,
+): string {
+  const params = new URLSearchParams({ mode: filters.mode, season: filters.season });
+  if (legend) params.set("legend", legend);
+  params.set("limit", String(limit));
+  if (cursor) params.set("cursor", cursor);
   return `/api/me/matches?${params.toString()}`;
 }
 
@@ -98,88 +86,76 @@ export function matchDetailPath(matchId: string): string {
   return `/you/matches/${encodeURIComponent(matchId)}`;
 }
 
-export function matchDetailApiUrl(matchId: string): string {
-  return `/api/me/matches/${encodeURIComponent(matchId)}`;
-}
+const count = z.number().int().min(0);
+const resultSchema = z.enum(["win", "loss"]);
+const totalsSchema = z.object({ games: count, wins: count, losses: count });
 
-const countSchema = z.number().int().min(0);
-
-const totalsSchema = z.object({
-  games: countSchema,
-  wins: countSchema,
-  losses: countSchema,
-  winRate: z.number().nullable().optional(),
-});
-
-const streakSchema = z.object({
-  kind: z.enum(["win", "loss"]),
-  length: z.number().int().min(1),
-});
-
-const topDeckSchema = z.object({
-  deckSource: z.enum(["starter", "saved", "custom"]),
-  deckName: z.string().min(1),
-  legend: z.string().min(1),
-  champion: z.string().min(1),
-  games: countSchema,
-  wins: countSchema,
-  losses: countSchema,
-});
-
-const userStatsSchema = z.object({
-  games: countSchema,
-  wins: countSchema,
-  losses: countSchema,
-  winRate: z.number().nullable().optional(),
-  streak: streakSchema.nullable(),
-  byMode: z.object({
-    casual: totalsSchema,
-    ranked: totalsSchema,
-  }),
-  ranked: z
-    .object({
-      season: z.string().min(1),
-      rating: z.number(),
-      peakRating: z.number(),
-      games: countSchema,
-      wins: countSchema,
-      losses: countSchema,
-      rank: z.number().int().min(1).nullable(),
+const statsSchema = z.object({
+  season: z.string().min(1),
+  seasonEndsAt: z.string().min(1).optional(),
+  seasons: z.array(z.string()),
+  totals: totalsSchema,
+  streak: z.object({ kind: resultSchema, length: z.number().int().min(1) }).nullable(),
+  last10: z.array(resultSchema),
+  legends: z.array(totalsSchema.extend({ legend: z.string(), lastDeckName: z.string() })),
+  ranked: totalsSchema
+    .extend({
+      season: z.string(),
+      position: z.number().int().min(1),
+      points: z.number(),
+      peak: z.number(),
+      final: z.boolean(),
     })
     .nullable(),
-  topDecks: z.array(topDeckSchema),
+  points: z.array(
+    z.object({
+      id: z.string(),
+      season: z.string(),
+      date: z.string(),
+      before: z.number(),
+      after: z.number(),
+      result: resultSchema,
+      yourLegend: z.string().nullable(),
+      opponentLegend: z.string().nullable(),
+      opponentName: z.string().nullable(),
+    }),
+  ),
+  previous: z
+    .object({
+      season: z.string(),
+      position: z.number().nullable(),
+      points: z.number().nullable(),
+      peak: z.number().nullable(),
+      totals: totalsSchema,
+      last10: z.array(resultSchema),
+    })
+    .nullable(),
 });
 
-export type UserStats = z.infer<typeof userStatsSchema>;
-export type UserTopDeck = z.infer<typeof topDeckSchema>;
-export type UserModeTotals = z.infer<typeof totalsSchema>;
-export type UserRankedSummary = NonNullable<UserStats["ranked"]>;
-
-const deckSummarySchema = z.object({
-  name: z.string().min(1).optional(),
-  legend: z.string().min(1),
-  champion: z.string().min(1),
-  source: z.enum(["starter", "saved", "custom"]).optional(),
-});
-
-const opponentSchema = z.object({
-  displayName: z.string(),
-  legend: z.string().min(1).optional(),
-});
+export type UserStats = z.infer<typeof statsSchema>;
+export type UserSeasonPoint = UserStats["points"][number];
+export type UserRanked = NonNullable<UserStats["ranked"]>;
 
 const matchItemSchema = z.object({
   matchId: z.string().min(1),
   mode: z.enum(["casual", "ranked"]),
-  result: z.enum(["win", "loss"]),
-  opponent: opponentSchema.nullable(),
-  yourDeck: deckSummarySchema,
-  opponentDeck: deckSummarySchema,
+  result: resultSchema,
+  opponent: z.object({ displayName: z.string(), legend: z.string().optional() }).nullable(),
+  yourDeck: z.object({
+    name: z.string(),
+    legend: z.string(),
+    champion: z.string(),
+    source: z.enum(["starter", "saved", "custom"]).optional(),
+  }),
+  opponentDeck: z.object({ legend: z.string(), champion: z.string() }),
   durationMs: z.number().finite().min(0),
   startedAt: z.string().min(1),
   finishedAt: z.string().min(1),
   reason: z.enum(["concede", "victory"]),
   ratingDelta: z.number().nullable(),
   season: z.string().min(1),
+  score: z.object({ you: count, opponent: count }).nullable(),
+  turns: count.nullable(),
 });
 
 const matchPageSchema = z.object({
@@ -187,16 +163,18 @@ const matchPageSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-const ratingSideSchema = z.object({
-  before: z.number(),
-  after: z.number(),
-});
+const pairSchema = z.object({ before: z.number(), after: z.number() });
 
 const matchDetailSchema = matchItemSchema.extend({
-  ratings: z
+  ratings: z.object({ you: pairSchema, opponent: pairSchema }).nullable(),
+  details: z
     .object({
-      you: ratingSideSchema,
-      opponent: ratingSideSchema,
+      firstPlayer: z.enum(["you", "opponent"]),
+      battlefields: z.object({ you: z.string().nullable(), opponent: z.string().nullable() }),
+      openingHand: z.array(z.string()),
+      mulliganCount: count,
+      points: pairSchema.nullable(),
+      deckExists: z.boolean(),
     })
     .nullable(),
 });
@@ -204,66 +182,8 @@ const matchDetailSchema = matchItemSchema.extend({
 export type UserMatchItem = z.infer<typeof matchItemSchema>;
 export type UserMatchPage = z.infer<typeof matchPageSchema>;
 export type UserMatchDetail = z.infer<typeof matchDetailSchema>;
-export type RatingSide = z.infer<typeof ratingSideSchema>;
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
-function finiteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function ratingSideFrom(value: unknown): RatingSide | null {
-  const record = asRecord(value);
-  if (record === null) return null;
-  const before = finiteNumber(record.before);
-  const after = finiteNumber(record.after);
-  return before !== null && after !== null ? { before, after } : null;
-}
-
-function flatRatingSide(raw: Record<string, unknown>, prefix: string): RatingSide | null {
-  const before = finiteNumber(raw[`${prefix}Before`]);
-  const after = finiteNumber(raw[`${prefix}After`]);
-  return before !== null && after !== null ? { before, after } : null;
-}
-
-/**
- * Aceita o shape documentado (`ratings: { you, opponent }`) e aliases comuns
- * de campos planos (`yourRatingBefore/After`, etc.) para facilitar a
- * integração com o PR S6 sem duplicar backend.
- */
-function normalizeDetailRaw(raw: unknown): unknown {
-  const record = asRecord(raw);
-  if (record === null) return raw;
-  const ratingsRecord = asRecord(record.ratings);
-  const fromRatings =
-    ratingsRecord === null
-      ? null
-      : (() => {
-          const you = ratingSideFrom(ratingsRecord.you) ?? ratingSideFrom(ratingsRecord.your);
-          const opponent = ratingSideFrom(ratingsRecord.opponent);
-          return you !== null && opponent !== null ? { you, opponent } : null;
-        })();
-  if (fromRatings !== null) return { ...record, ratings: fromRatings };
-
-  const you =
-    ratingSideFrom(record.yourRating) ??
-    ratingSideFrom(record.youRating) ??
-    flatRatingSide(record, "yourRating") ??
-    flatRatingSide(record, "youRating");
-  const opponent =
-    ratingSideFrom(record.opponentRating) ?? flatRatingSide(record, "opponentRating");
-  if (you !== null && opponent !== null) {
-    return { ...record, ratings: { you, opponent } };
-  }
-  if (record.ratings === undefined) return { ...record, ratings: null };
-  return record;
-}
-
-/** Erro de API com status HTTP opcional (404 do detalhe vira estado próprio). */
+/** Erro de API com o status HTTP (401 é sessão expirada, 404 partida alheia). */
 export class YouApiError extends Error {
   readonly status: number | null;
 
@@ -275,15 +195,15 @@ export class YouApiError extends Error {
 }
 
 export function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException
-    ? error.name === "AbortError"
-    : error !== null &&
-        typeof error === "object" &&
-        "name" in error &&
-        (error as { name?: unknown }).name === "AbortError";
+  return (
+    error !== null &&
+    typeof error === "object" &&
+    "name" in error &&
+    (error as { name?: unknown }).name === "AbortError"
+  );
 }
 
-async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
+async function request<T>(url: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -296,110 +216,42 @@ async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
     if (isAbortError(error)) throw error;
     throw new YouApiError("Could not reach the server.", null);
   }
-  if (!response.ok) {
-    throw new YouApiError("The request failed.", response.status);
-  }
+  if (!response.ok) throw new YouApiError("The request failed.", response.status);
+  let body: unknown;
   try {
-    return await response.json();
-  } catch {
+    body = await response.json();
+  } catch (error) {
+    if (isAbortError(error)) throw error;
     throw new YouApiError("The server returned an invalid response.", response.status);
   }
-}
-
-export async function fetchUserStats(signal?: AbortSignal): Promise<UserStats> {
-  const raw = await fetchJson("/api/me/stats", signal);
-  const parsed = userStatsSchema.safeParse(raw);
-  if (!parsed.success) throw new YouApiError("The stats response didn't match the contract.", 200);
-  return parsed.data;
-}
-
-export async function fetchUserMatches(
-  filters: YouFilters,
-  cursor?: string | null,
-  signal?: AbortSignal,
-): Promise<UserMatchPage> {
-  const raw = await fetchJson(buildMatchListUrl(filters, cursor), signal);
-  const parsed = matchPageSchema.safeParse(raw);
+  const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    throw new YouApiError("The match list response didn't match the contract.", 200);
+    throw new YouApiError("The response didn't match the contract.", response.status);
   }
   return parsed.data;
 }
 
-export async function fetchUserMatchDetail(
+export function fetchUserStats(filters: YouFilters, signal?: AbortSignal): Promise<UserStats> {
+  return request(statsApiUrl(filters), statsSchema, signal);
+}
+
+export function fetchUserMatches(
+  filters: Pick<YouFilters, "mode" | "season">,
+  options: MatchPageOptions,
+  signal?: AbortSignal,
+): Promise<UserMatchPage> {
+  return request(matchesApiUrl(filters, options), matchPageSchema, signal);
+}
+
+/** Última partida de qualquer filtro (Legend do cartão sem partidas no recorte). */
+export async function fetchLastMatch(signal?: AbortSignal): Promise<UserMatchItem | null> {
+  const page = await request("/api/me/matches?limit=1", matchPageSchema, signal);
+  return page.items[0] ?? null;
+}
+
+export function fetchUserMatchDetail(
   matchId: string,
   signal?: AbortSignal,
 ): Promise<UserMatchDetail> {
-  const raw = await fetchJson(matchDetailApiUrl(matchId), signal);
-  const parsed = matchDetailSchema.safeParse(normalizeDetailRaw(raw));
-  if (!parsed.success) {
-    throw new YouApiError("The match detail response didn't match the contract.", 200);
-  }
-  return parsed.data;
-}
-
-export function resultLabel(result: "win" | "loss"): "Won" | "Lost" {
-  return result === "win" ? "Won" : "Lost";
-}
-
-export function modeLabel(mode: "casual" | "ranked"): "Casual" | "Ranked" {
-  return mode === "casual" ? "Casual" : "Ranked";
-}
-
-export function reasonLabel(reason: "concede" | "victory"): "Concede" | "Victory" {
-  return reason === "concede" ? "Concede" : "Victory";
-}
-
-export function deckSourceLabel(source: "starter" | "saved" | "custom"): string {
-  if (source === "starter") return "Starter deck";
-  if (source === "saved") return "Saved deck";
-  return "Custom deck";
-}
-
-/** `+16` / `-16` / `0`; ausente (casual) vira `—`. */
-export function formatRatingDelta(delta: number | null): string {
-  if (delta === null) return "—";
-  if (delta > 0) return `+${delta}`;
-  return String(delta);
-}
-
-/** W-L numérico com en dash (`8–4`). */
-export function formatWinLoss(wins: number, losses: number): string {
-  return `${wins}–${losses}`;
-}
-
-/** Percentual inteiro com denominador calculado de W-L; 0 jogos vira `—`. */
-export function formatWinRateFor(wins: number, games: number): string {
-  return formatWinRate(winRate(wins, games));
-}
-
-export function formatRecordAria(wins: number, losses: number): string {
-  return `${wins} ${wins === 1 ? "win" : "wins"}, ${losses} ${losses === 1 ? "loss" : "losses"}`;
-}
-
-export function formatMatchDuration(durationMs: number): string {
-  return formatDuration(durationMs);
-}
-
-export function formatIsoUtcDateTime(iso: string): string {
-  const ms = Date.parse(iso);
-  return Number.isFinite(ms) ? formatUtcDateTime(ms) : "—";
-}
-
-export function formatIsoUtcDate(iso: string): string {
-  const ms = Date.parse(iso);
-  return Number.isFinite(ms) ? formatUtcDateTime(ms).slice(0, 10) : "—";
-}
-
-/** `Low sample` quando o recorte tem menos de 5 jogos; senão `null`. */
-export function lowSampleLabel(games: number): string | null {
-  return isLowSample(games) ? "Low sample" : null;
-}
-
-export function comparableModeTotals(totals: UserModeTotals): {
-  games: number;
-  wins: number;
-  losses: number;
-} {
-  return { games: totals.games, wins: totals.wins, losses: totals.losses };
+  return request(`/api/me/matches/${encodeURIComponent(matchId)}`, matchDetailSchema, signal);
 }

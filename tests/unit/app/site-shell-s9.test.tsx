@@ -184,7 +184,10 @@ describe("SiteShell global navigation (S9, #1107)", () => {
       expect(account.getAttribute("aria-label")).toBe("Account");
       expect(account.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
-      expect(sidebar.querySelector('[data-testid="shell-account"]')).not.toBeNull();
+      // O desktop não tem o botão do topo: o bloco do usuário leva a Account (#1311).
+      expect(sidebar.querySelector('[data-testid="shell-account"]')?.getAttribute("href")).toBe(
+        "/account",
+      );
       expect(sidebar.querySelector('[data-testid="shell-sign-out"]')).not.toBeNull();
     }
   });

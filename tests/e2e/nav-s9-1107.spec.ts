@@ -5,20 +5,7 @@
  * rotas protegidas e zero overflow em 390/360/paisagem/1440.
  */
 import { expect, test, type Page } from "@playwright/test";
-
-const EMPTY_STATS = {
-  games: 0,
-  wins: 0,
-  losses: 0,
-  winRate: null,
-  streak: null,
-  byMode: {
-    casual: { games: 0, wins: 0, losses: 0, winRate: null },
-    ranked: { games: 0, wins: 0, losses: 0, winRate: null },
-  },
-  ranked: null,
-  topDecks: [],
-};
+import { mockYou, WORLDS } from "./support/you-fixtures";
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 980;
 
@@ -26,22 +13,7 @@ const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 async function mockYouApis(page: Page) {
-  await page.route("**/api/me/stats", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "Cache-Control": "no-store" },
-      body: JSON.stringify(EMPTY_STATS),
-    }),
-  );
-  await page.route("**/api/me/matches**", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "Cache-Control": "no-store" },
-      body: JSON.stringify({ items: [], nextCursor: null }),
-    }),
-  );
+  await mockYou(page, WORLDS.never());
   const season = new Date().toISOString().slice(0, 7);
   await page.route("**/api/leaderboard**", (route) =>
     route.fulfill({
@@ -147,10 +119,19 @@ test("desktop sidebar and mobile You tab reach /you, /stats and /leaderboard wit
       page.getByTestId("mobile-tab-bar").getByRole("link", { name: "You", exact: true }),
     ).toHaveAttribute("aria-current", "page");
   }
+  // Os links ao lado do título são do celular (#1311); no desktop a sidebar já leva lá.
   const youStats = page.getByTestId("you-stats-link");
   await expect(youStats).toHaveAttribute("href", "/stats");
   await expect(page.getByTestId("you-leaderboard-link")).toHaveAttribute("href", "/leaderboard");
-  await youStats.click();
+  if (isMobile(page)) {
+    await youStats.click();
+  } else {
+    await expect(youStats).toBeHidden();
+    await page
+      .getByTestId("site-sidebar")
+      .getByRole("link", { name: "Stats", exact: true })
+      .click();
+  }
 
   await expect(page).toHaveURL(/\/stats$/);
   await expect(page.getByTestId("stats-page")).toBeVisible();

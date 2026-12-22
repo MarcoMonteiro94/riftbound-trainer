@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import type { LeaderboardEntry, LeaderboardPayload } from "@/lib/leaderboard";
 import { RankEmblem } from "@/components/ranks/RankEmblem";
+import type { LegendArt } from "@/lib/sim/cards/legend-art";
 import { layoutBoard, TOP_ROWS, type BoardRow } from "./leaderboard-board";
 import { LeaderboardHeader } from "./leaderboard-header";
 import {
@@ -30,8 +31,7 @@ import {
 } from "./leaderboard-text";
 import styles from "./leaderboard.module.css";
 
-/** Arte das Legends por nome canônico (vem do catálogo, no servidor). */
-export type LegendArt = Readonly<Record<string, string>>;
+export type { LegendArt };
 
 const PLAY_RANKED = "/online?mode=ranked";
 

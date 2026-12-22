@@ -11,7 +11,6 @@
 import { z } from "zod";
 import {
   CURSOR_ERROR,
-  DEFAULT_TOP_DECKS_LIMIT,
   MAX_CURSOR_TIMESTAMP,
   compareMatchKeysNewestFirst,
   compareText,
@@ -28,9 +27,7 @@ import {
   STATS_SEASON_ERROR,
   type StatsPeriod,
   streakForAccount,
-  summarizeAccountMatches,
   summarizeTotals,
-  topDecksForAccount,
   type MatchCursor,
   type PeriodRange,
   type StatsDeckSource,
@@ -43,7 +40,6 @@ import {
 } from "@/lib/stats";
 
 export const ME_PLAYER_FALLBACK = "Player";
-export const ME_TOP_DECKS_LIMIT = DEFAULT_TOP_DECKS_LIMIT;
 export const ME_SEASON_ALL = "all";
 export const ME_STATS_SEASON_ERROR = "Season must be all or use YYYY-MM (for example 2026-12).";
 
@@ -258,29 +254,6 @@ export function parseUserStatsQueryParams(
   return { ok: true, value: { mode, season, currentSeason } };
 }
 
-export interface UserStatsRanked {
-  readonly season: string;
-  readonly rating: number;
-  readonly peakRating: number;
-  readonly games: number;
-  readonly wins: number;
-  readonly losses: number;
-  /** 1-based position in the season ladder; `null` without ranked games. */
-  readonly rank: number | null;
-}
-
-export interface UserTopDeck {
-  readonly deckSource: StatsDeckSource;
-  readonly deckId: string | null;
-  readonly deckName: string;
-  readonly legend: string;
-  readonly champion: string;
-  readonly games: number;
-  readonly wins: number;
-  readonly losses: number;
-  readonly lowSample: boolean;
-}
-
 export interface UserLegendStats {
   readonly legend: string;
   readonly games: number;
@@ -335,10 +308,6 @@ export interface UserStatsRankedSeason {
   readonly games: number;
   /** `true` quando a temporada já encerrou (não é a corrente). */
   readonly final: boolean;
-  /** Aliases mantidos para a tela You atual (#1101); a #1311 remove. */
-  readonly rating: number;
-  readonly peakRating: number;
-  readonly rank: number;
 }
 
 export interface UserStatsPrevious {
@@ -362,16 +331,6 @@ export interface UserStatsResponse {
   readonly ranked: UserStatsRankedSeason | null;
   readonly points: readonly UserSeasonPoint[];
   readonly previous: UserStatsPrevious | null;
-  /** Campos legados lidos por `you-view.tsx` (#1101); a #1311 remove. */
-  readonly games: number;
-  readonly wins: number;
-  readonly losses: number;
-  readonly winRate: number | null;
-  readonly byMode: {
-    readonly casual: Totals;
-    readonly ranked: Totals;
-  };
-  readonly topDecks: readonly UserTopDeck[];
 }
 
 export interface UserStatsProjectionInput {
@@ -420,9 +379,6 @@ function rankSeason(
     losses: row.losses,
     games: row.games,
     final: row.season !== currentSeason,
-    rating: row.rating,
-    peakRating: row.peakRating,
-    rank: row.position,
   };
 }
 
@@ -543,9 +499,6 @@ export function projectUserStats(input: UserStatsProjectionInput): UserStatsResp
     };
   }
 
-  const allTime = summarizeAccountMatches(input.matches, input.accountId);
-  const topDecks = topDecksForAccount(input.matches, input.accountId, ME_TOP_DECKS_LIMIT);
-
   const response: UserStatsResponse = {
     season: input.season,
     seasons,
@@ -556,25 +509,6 @@ export function projectUserStats(input: UserStatsProjectionInput): UserStatsResp
     ranked,
     points,
     previous,
-    games: allTime.games,
-    wins: allTime.wins,
-    losses: allTime.losses,
-    winRate: allTime.winRate,
-    byMode: {
-      casual: allTime.byMode.casual,
-      ranked: allTime.byMode.ranked,
-    },
-    topDecks: topDecks.map((deck) => ({
-      deckSource: deck.source,
-      deckId: deck.deckId,
-      deckName: deck.name,
-      legend: deck.legend,
-      champion: deck.champion,
-      games: deck.games,
-      wins: deck.wins,
-      losses: deck.losses,
-      lowSample: deck.lowSample,
-    })),
   };
   if (input.season === input.currentSeason) {
     return { ...response, seasonEndsAt: new Date(seasonEndMs(input.currentSeason)).toISOString() };

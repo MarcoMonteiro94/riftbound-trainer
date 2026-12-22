@@ -327,22 +327,13 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
   try {
     const api = viewerContext.request;
 
-    // Stats: all-time totals, streak, top decks by snapshot, no ranked profile seeded.
+    // Stats: current season totals, streak and points; no ranked profile seeded.
     const statsResponse = await api.get(`/api/me/stats?accountId=${OPPONENT.id}`);
     expect(statsResponse.status()).toBe(200);
     expect(statsResponse.headers()["cache-control"]).toBe("no-store");
     const stats = (await statsResponse.json()) as {
-      games: number;
-      wins: number;
-      losses: number;
-      winRate: number;
       streak: { kind: string; length: number };
-      byMode: {
-        casual: { games: number; wins: number; losses: number; winRate: number };
-        ranked: { games: number; wins: number; losses: number; winRate: number };
-      };
       ranked: unknown;
-      topDecks: Record<string, unknown>[];
       season: string;
       seasonEndsAt?: string;
       seasons: string[];
@@ -368,23 +359,12 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       previous: unknown;
     };
     expect(stats).toMatchObject({
-      games: 5,
-      wins: 4,
-      losses: 1,
-      streak: { kind: "win", length: 4 },
-      byMode: {
-        casual: { games: 4, wins: 3, losses: 1 },
-        ranked: { games: 1, wins: 1, losses: 0 },
-      },
-      ranked: null,
-    });
-    expect(stats.winRate).toBeCloseTo(0.8);
-    expect(stats).toMatchObject({
       season,
       seasons: [season, oldSeason].sort().reverse(),
       totals: { games: 4, wins: 4, losses: 0, winRate: 1 },
       last10: ["win", "win", "win", "win"],
       legends: [{ legend: "Annie", games: 4, wins: 4, losses: 0, lastDeckName: "Viewer Starter" }],
+      streak: { kind: "win", length: 4 },
       previous: null,
       ranked: null,
     });
@@ -400,36 +380,6 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       opponentName: "E2E Rival",
     });
     expect(stats.seasonEndsAt).toMatch(ISO_PATTERN);
-    expect(stats.byMode.casual.winRate).toBeCloseTo(0.75);
-    expect(stats.byMode.ranked.winRate).toBe(1);
-    expect(stats.topDecks).toHaveLength(3);
-    expect(stats.topDecks[0]).toMatchObject({
-      deckSource: "saved",
-      deckId: SAVED_DECK_ID,
-      deckName: "Viewer Saved New",
-      legend: "Annie",
-      champion: "Annie",
-      games: 3,
-      wins: 3,
-      losses: 0,
-      lowSample: true,
-    });
-    expect(stats.topDecks[1]).toMatchObject({
-      deckSource: "starter",
-      deckName: "Viewer Starter",
-      games: 1,
-      wins: 1,
-      losses: 0,
-      lowSample: true,
-    });
-    expect(stats.topDecks[2]).toMatchObject({
-      deckSource: "custom",
-      deckName: "Viewer Custom",
-      games: 1,
-      wins: 0,
-      losses: 1,
-      lowSample: true,
-    });
     const statsText = JSON.stringify(stats);
     for (const account of [VIEWER.id, OPPONENT.id, NO_PROFILE_ID]) {
       expect(statsText).not.toContain(account);
@@ -447,6 +397,16 @@ test("signed-in viewer gets own stats/matches/detail with cursor ties, filters a
       previous: null,
     });
     expect(pastStats).not.toHaveProperty("seasonEndsAt");
+
+    // All seasons together, overall and per mode.
+    for (const [mode, totals] of [
+      ["all", { games: 5, wins: 4, losses: 1 }],
+      ["casual", { games: 4, wins: 3, losses: 1 }],
+      ["ranked", { games: 1, wins: 1, losses: 0 }],
+    ] as const) {
+      const response = await api.get(`/api/me/stats?season=all&mode=${mode}`);
+      expect(await response.json()).toMatchObject({ season: "all", totals });
+    }
 
     // Matches list: newest first, deterministic tie order, compact projections.
     const listResponse = await api.get(`/api/me/matches?accountId=${OPPONENT.id}`);

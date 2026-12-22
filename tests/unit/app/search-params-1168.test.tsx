@@ -20,16 +20,6 @@ vi.mock("@/lib/auth/profile", () => ({
   getViewer: () => getViewer(),
 }));
 
-vi.mock("@/app/you/you-view", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/app/you/you-view")>();
-  return {
-    ...actual,
-    YouView: ({ filters }: { filters: { mode: string; period: string } }) => (
-      <div data-testid="you-view-probe" data-mode={filters.mode} data-period={filters.period} />
-    ),
-  };
-});
-
 vi.mock("@/app/stats/stats-screen", () => ({
   StatsScreen: ({
     filters,
@@ -46,6 +36,7 @@ vi.mock("@/app/stats/stats-screen", () => ({
 }));
 
 const { firstSearchParam } = await import("@/lib/search-params");
+const { parseYouFilters } = await import("@/app/you/you-data");
 const { default: YouPage } = await import("@/app/you/page");
 const { default: StatsPage } = await import("@/app/stats/page");
 const { default: LeaderboardPage } = await import("@/app/leaderboard/page");
@@ -60,8 +51,13 @@ const USER = {
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const renderYou = async (params: SearchParams = {}) =>
-  renderToStaticMarkup(await YouPage({ searchParams: Promise.resolve(params) }));
+// /you lê o filtro da URL no cliente (#1311).
+const renderYou = async (search: string) => {
+  url.search = search;
+  return renderToStaticMarkup(await YouPage());
+};
+
+const youFilters = (search: string) => parseYouFilters(new URLSearchParams(search), "2026-12");
 
 const renderStats = async (params: SearchParams = {}) =>
   renderToStaticMarkup(await StatsPage({ searchParams: Promise.resolve(params) }));
@@ -98,23 +94,22 @@ describe("firstSearchParam (#1168)", () => {
 });
 
 describe("page searchParams normalization (#1168)", () => {
-  it("/you uses the first repeated mode and period instead of falling back to defaults", async () => {
-    const html = await renderYou({ mode: ["ranked", "all"], period: ["30d", "all"] });
-    expect(html).toContain('data-testid="you-view-probe"');
-    expect(html).toContain('data-mode="ranked"');
-    expect(html).toContain('data-period="30d"');
-    expect(html).not.toContain('data-testid="you-invalid-filters"');
+  it("/you uses the first repeated mode and season instead of falling back to defaults", async () => {
+    const search = "?mode=ranked&mode=all&season=2026-11&season=all";
+    expect(youFilters(search)).toMatchObject({
+      ok: true,
+      value: { mode: "ranked", season: "2026-11" },
+    });
+    expect(await renderYou(search)).not.toContain('data-testid="you-invalid-filters"');
   });
 
   it("/you validates the first repeated value, not a later one", async () => {
-    const firstInvalid = await renderYou({ mode: ["bogus", "ranked"] });
-    expect(firstInvalid).toContain('data-testid="you-invalid-filters"');
-    expect(firstInvalid).not.toContain('data-testid="you-view-probe"');
-
-    const secondInvalid = await renderYou({ mode: ["ranked", "bogus"], period: ["season", "7d"] });
-    expect(secondInvalid).toContain('data-testid="you-view-probe"');
-    expect(secondInvalid).toContain('data-mode="ranked"');
-    expect(secondInvalid).toContain('data-period="season"');
+    expect(await renderYou("?mode=bogus&mode=ranked")).toContain(
+      'data-testid="you-invalid-filters"',
+    );
+    expect(await renderYou("?mode=ranked&mode=bogus")).not.toContain(
+      'data-testid="you-invalid-filters"',
+    );
   });
 
   it("/stats uses the first repeated period, mode and season", async () => {

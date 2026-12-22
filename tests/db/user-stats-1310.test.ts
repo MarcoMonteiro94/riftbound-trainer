@@ -371,14 +371,8 @@ describe("user profile stats API (#1310)", () => {
         losses: 1,
         games: 4,
         final: false,
-        rating: 1500,
-        peakRating: 1540,
-        rank: 2,
       },
       previous: null,
-      games: 5,
-      wins: 3,
-      losses: 2,
     });
     expect(current.legends).toEqual([
       { legend: "Annie", games: 2, wins: 1, losses: 1, lastDeckName: "Annie Casual B" },

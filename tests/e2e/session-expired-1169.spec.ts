@@ -8,6 +8,7 @@
  * para simular a expiração/revogação real e o login não devolver o usuário.
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { mockYou } from "./support/you-fixtures";
 
 function unauthorizedBody(): string {
   return JSON.stringify({ error: "unauthorized", message: "Sign in to continue." });
@@ -30,34 +31,7 @@ async function expectLoginRedirect(page: Page, next: string) {
 
 const CURRENT_SEASON = new Date().toISOString().slice(0, 7);
 
-const STATS_PAYLOAD = {
-  games: 2,
-  wins: 1,
-  losses: 1,
-  winRate: 0.5,
-  streak: null,
-  byMode: {
-    casual: { games: 1, wins: 1, losses: 0, winRate: 1 },
-    ranked: { games: 1, wins: 0, losses: 1, winRate: 0 },
-  },
-  ranked: null,
-  topDecks: [],
-};
-
-const MATCH = {
-  matchId: "20000000-0000-4000-8000-000000000001",
-  mode: "casual",
-  result: "win",
-  opponent: { displayName: "Rival One" },
-  yourDeck: { name: "Annie Starter", legend: "Annie", champion: "Garen", source: "starter" },
-  opponentDeck: { name: "Lux Starter", legend: "Lux", champion: "Garen" },
-  durationMs: 60_000,
-  startedAt: "2026-12-01T10:00:00.000Z",
-  finishedAt: "2026-12-01T10:01:00.000Z",
-  reason: "victory",
-  ratingDelta: null,
-  season: "2026-12",
-};
+const MATCH_ID = "20000000-0000-4000-8000-000000000001";
 
 test("expired session on /you redirects to login with path and query in next", async ({ page }) => {
   let apiCalls = 0;
@@ -111,7 +85,7 @@ test("expired session on /leaderboard redirects to login preserving the season",
 test("expired session on a match detail redirects to login keeping the match path", async ({
   page,
 }) => {
-  const path = `/you/matches/${MATCH.matchId}`;
+  const path = `/you/matches/${MATCH_ID}`;
   await page.route("**/api/me/matches/**", async (route) => {
     await page.context().clearCookies();
     await fulfillUnauthorized(route);
@@ -125,33 +99,15 @@ test("401 on /you Load more redirects to login instead of keeping the retry erro
   page,
 }) => {
   const path = "/you?mode=ranked&period=30d";
-  await page.route("**/api/me/**", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname === "/api/me/stats") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "Cache-Control": "no-store" },
-        body: JSON.stringify(STATS_PAYLOAD),
-      });
-      return;
-    }
-    if (url.searchParams.get("cursor") === "cursor-page-2") {
-      await page.context().clearCookies();
-      await fulfillUnauthorized(route);
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "Cache-Control": "no-store" },
-      body: JSON.stringify({ items: [MATCH], nextCursor: "cursor-page-2" }),
-    });
+  await mockYou(page);
+  await page.route("**/api/me/matches**", async (route) => {
+    if (!new URL(route.request().url()).searchParams.has("cursor")) return route.fallback();
+    await page.context().clearCookies();
+    await fulfillUnauthorized(route);
   });
 
   await page.goto(path);
-  await expect(page.getByTestId("you-load-more")).toBeVisible();
-  await page.getByTestId("you-load-more").click();
+  await page.getByRole("button", { name: /^Show \d+ more$/ }).click();
   await expectLoginRedirect(page, path);
   await expect(page.getByTestId("you-more-error")).toHaveCount(0);
   await expect(page.getByTestId("you-error")).toHaveCount(0);

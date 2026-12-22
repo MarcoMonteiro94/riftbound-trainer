@@ -5,20 +5,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
-
-const EMPTY_STATS = {
-  games: 0,
-  wins: 0,
-  losses: 0,
-  winRate: null,
-  streak: null,
-  byMode: {
-    casual: { games: 0, wins: 0, losses: 0, winRate: null },
-    ranked: { games: 0, wins: 0, losses: 0, winRate: null },
-  },
-  ranked: null,
-  topDecks: [],
-};
+import { mockYou, WORLDS } from "./support/you-fixtures";
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 980;
 
@@ -45,30 +32,11 @@ const ROUTES = [
   ...(COSMETICS_ENABLED ? [{ path: "/cosmetics", active: "Cosmetics" }] : []),
 ] as const;
 
-async function mockYouApis(page: Page) {
-  await page.route("**/api/me/stats", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "Cache-Control": "no-store" },
-      body: JSON.stringify(EMPTY_STATS),
-    }),
-  );
-  await page.route("**/api/me/matches**", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "Cache-Control": "no-store" },
-      body: JSON.stringify({ items: [], nextCursor: null }),
-    }),
-  );
-}
-
 test("desktop sidebar exposes aria-current=page only on the active route, including /cosmetics", async ({
   page,
 }) => {
   test.skip(isMobile(page), "desktop sidebar");
-  await mockYouApis(page);
+  await mockYou(page, WORLDS.never());
   let activeBackground: string | null = null;
 
   for (const route of ROUTES) {
@@ -122,7 +90,7 @@ test("mobile tab bar exposes aria-current=page only on the active tab on every r
   page,
 }) => {
   test.skip(!isMobile(page), "mobile tab bar");
-  await mockYouApis(page);
+  await mockYou(page, WORLDS.never());
   const tabForRoute: Record<string, string | null> = {
     "/": "Home",
     "/play": "Play",
