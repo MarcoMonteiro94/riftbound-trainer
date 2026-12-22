@@ -11,6 +11,7 @@ import type {
 import {
   cardInstanceId,
   type CardInstance,
+  type ContinuousEffect,
   type CardInstanceId,
   type GameState,
   type Seat,
@@ -18,7 +19,7 @@ import {
 import { tokenDefinitionId } from "./token";
 import { locateCard } from "../zones";
 import { keywordsOf } from "../keywords";
-import type { EffectProvider } from "../layers";
+import { allEffects, type EffectProvider } from "../layers";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import { attachedAbilities } from "./equipment";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
@@ -148,6 +149,9 @@ export function printedReplacements(
     );
   if (!defs || !Object.values(defs).some(mayReplace)) return [];
   const effects: ReplacementEffect[] = [];
+  // Os efeitos contínuos da carta (só armazenados, com os providers) são lidos
+  // uma vez por passagem em vez de uma vez por carta: `keywordsOf` abaixo reusa.
+  let allContinuous: readonly ContinuousEffect[] | undefined;
   for (const card of Object.values(state.cards)) {
     const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
     if (!def) continue;
@@ -162,7 +166,13 @@ export function printedReplacements(
       : [];
     if (!mayReplace(def) && attached.length === 0) continue;
     const keywordAbilities = dependentKeywordAbilities(
-      keywordsOf(state, defs, card.id, providers),
+      keywordsOf(
+        state,
+        defs,
+        card.id,
+        providers,
+        (allContinuous ??= allEffects(state, defs, providers)),
+      ),
     ).filter((ability) => ability.kind === "replacement");
     const abilities = [...(def.abilities ?? []), ...attached, ...keywordAbilities];
     if (!abilities.some(isReplacement)) continue;
