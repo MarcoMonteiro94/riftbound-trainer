@@ -83,24 +83,24 @@ function renderModal(options: {
   readonly opponentConnected?: boolean;
   readonly seconds?: number;
   readonly onEnter?: () => void;
-  readonly onOpponentLeft?: () => void;
 }) {
   freshRoot();
   const onEnter = options.onEnter ?? vi.fn();
-  const onOpponentLeft = options.onOpponentLeft ?? vi.fn();
-  act(() =>
-    root.render(
-      <MatchFoundModal
-        room={options.room ?? ROOM}
-        seat={options.seat ?? "p1"}
-        opponentConnected={options.opponentConnected ?? true}
-        seconds={options.seconds ?? 4}
-        onEnter={onEnter}
-        onOpponentLeft={onOpponentLeft}
-      />,
-    ),
-  );
-  return { onEnter, onOpponentLeft };
+  const render = (next?: { readonly opponentConnected?: boolean }) => {
+    act(() =>
+      root.render(
+        <MatchFoundModal
+          room={options.room ?? ROOM}
+          seat={options.seat ?? "p1"}
+          opponentConnected={next?.opponentConnected ?? options.opponentConnected ?? true}
+          seconds={options.seconds ?? 4}
+          onEnter={onEnter}
+        />,
+      ),
+    );
+  };
+  render();
+  return { onEnter, rerender: (next: { readonly opponentConnected?: boolean }) => render(next) };
 }
 
 describe("MatchFoundModal (#1164)", () => {
@@ -155,7 +155,6 @@ describe("MatchFoundModal (#1164)", () => {
     expect(document.activeElement).toBe(byTestId("match-found-enter"));
     act(() => byTestId("match-found-enter")!.click());
     expect(first.onEnter).toHaveBeenCalledTimes(1);
-    expect(first.onOpponentLeft).not.toHaveBeenCalled();
 
     const second = renderModal({});
     act(() =>
@@ -184,9 +183,9 @@ describe("MatchFoundModal (#1164)", () => {
     expect(onEnter).toHaveBeenCalledTimes(1);
   });
 
-  it("does not enter when the opponent is disconnected and reports it at the end", () => {
+  it("waits at zero while the opponent is disconnected and enters when they reconnect", () => {
     vi.useFakeTimers();
-    const { onEnter, onOpponentLeft } = renderModal({
+    const { onEnter, rerender } = renderModal({
       seconds: 2,
       opponentConnected: false,
     });
@@ -194,7 +193,22 @@ describe("MatchFoundModal (#1164)", () => {
     expect(byTestId("match-found-opponent-status")?.textContent).toContain("Opponent disconnected");
     act(() => vi.advanceTimersByTime(2100));
     expect(onEnter).not.toHaveBeenCalled();
-    expect(onOpponentLeft).toHaveBeenCalledTimes(1);
+    expect(byTestId("match-found-dialog")).not.toBeNull();
+    expect(byTestId("match-found-countdown")?.textContent).toContain("0s");
+    expect(byTestId("match-found-enter")?.hasAttribute("disabled")).toBe(true);
+
+    rerender({ opponentConnected: true });
+    expect(onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps waiting at zero while the opponent stays disconnected", () => {
+    vi.useFakeTimers();
+    const { onEnter } = renderModal({ seconds: 2, opponentConnected: false });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onEnter).not.toHaveBeenCalled();
+    expect(byTestId("match-found-dialog")).not.toBeNull();
+    expect(byTestId("match-found-countdown")?.textContent).toContain("0s");
+    expect(byTestId("match-found-opponent-status")?.textContent).toContain("Opponent disconnected");
   });
 
   it("makes the table behind inert and restores it on unmount", () => {
@@ -222,7 +236,7 @@ describe("match found modal CSS contract", () => {
     expect(stripped).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(/i);
     expect(stripped).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
     expect(stripped).toMatch(/animation:\s*none/);
-    expect(stripped).toMatch(/min-height:\s*var\(--touch-min\)/);
+    expect(stripped).toMatch(/min-height:\s*calc\(var\(--touch-min\)\s*\+\s*var\(--space-1\)\)/);
     expect(DEFAULT_SEAT_COSMETICS).toBeDefined();
   });
 });

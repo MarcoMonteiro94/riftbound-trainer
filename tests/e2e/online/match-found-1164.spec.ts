@@ -66,7 +66,15 @@ async function startCasualQueue(page: Page, deck?: "starter:garen"): Promise<voi
     await page.getByTestId("deck-use").click();
   }
   await page.getByTestId("quick-match").click();
-  await expect(page.getByTestId("queue-status")).toBeVisible();
+  await expect
+    .poll(async () => {
+      if (/\/online\/room\/[A-Z2-9]{4,16}$/.test(page.url())) return true;
+      return page
+        .getByTestId("queue-status")
+        .isVisible()
+        .catch(() => false);
+    })
+    .toBe(true);
 }
 
 async function expectModalA11y(page: Page, label: string): Promise<void> {
@@ -123,8 +131,8 @@ async function expectModalA11y(page: Page, label: string): Promise<void> {
     tableInert: true,
     tableAriaHidden: "true",
   });
-  // getBoundingClientRect pode devolver 43.99997 por arredondamento de subpixel.
-  expect(audit.enterHeight, `${label}: Enter match height`).toBeGreaterThanOrEqual(43.99);
+  // O botão precisa de folga sobre 44px: em 360x740 o min-height exato media 43,99997px.
+  expect(audit.enterHeight, `${label}: Enter match height`).toBeGreaterThanOrEqual(47.5);
   expect(audit.enterWidth, `${label}: Enter match width`).toBeGreaterThanOrEqual(44);
   expect(audit.overflow, `${label}: horizontal overflow`).toBeLessThanOrEqual(1);
 }
@@ -354,6 +362,80 @@ test("Match found fits 1440x900, 390x844, 360x740 and 844x390 in dark and light"
     await pageA.emulateMedia({ reducedMotion: null });
   } finally {
     await contextA.close();
+    await contextB.close();
+  }
+});
+
+test("reloading into the zero of the opponent's countdown keeps both in the match", async ({
+  browser,
+}) => {
+  const contextA = await playerContext(browser);
+  const contextB = await playerContext(browser);
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+  try {
+    await startCasualQueue(pageA);
+    await startCasualQueue(pageB);
+    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    const roomUrl = pageA.url();
+    const code = roomUrl.split("/").at(-1)!;
+    await expect(pageA.getByTestId("match-found-dialog")).toBeVisible();
+    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
+
+    // Como na matriz de viewports do modal, A recarrega e volta a ver o Match found.
+    await pageA.evaluate((roomCode) => {
+      window.localStorage.removeItem(`riftbound.online.matchFoundSeen.${roomCode}`);
+    }, code);
+    // A sai enquanto o contador de B ainda tem 2s: a tolerância da sala começa
+    // antes do zero, e o zero de B acontece com A ausente.
+    await expect(pageB.getByTestId("match-found-countdown")).toContainText(/Entering in 2s/);
+    await pageA.goto("about:blank");
+
+    await expect(pageB.getByTestId("match-found-countdown")).toContainText("0s");
+    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
+    await expect(pageB).toHaveURL(/\/online\/room\//);
+
+    // A volta dentro da tolerância: B entra sozinho e os dois chegam ao setup.
+    await pageA.goto(roomUrl);
+    await expect(pageA.getByTestId("match-found-dialog")).toBeVisible();
+    await expect(pageB.getByTestId("match-found-dialog")).toHaveCount(0);
+    await expect(pageB.getByTestId("battlefield-pick")).toBeVisible();
+    await pageA.getByTestId("match-found-enter").click();
+    await expect(pageA.getByTestId("battlefield-pick")).toBeVisible();
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
+
+test("countdown zero with the opponent still away returns to the queue only after the tolerance", async ({
+  browser,
+}) => {
+  const contextA = await playerContext(browser);
+  const contextB = await playerContext(browser);
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+  try {
+    await startCasualQueue(pageA);
+    await startCasualQueue(pageB);
+    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
+
+    await expect(pageB.getByTestId("match-found-countdown")).toContainText(/Entering in 2s/);
+    await pageA.close();
+
+    await expect(pageB.getByTestId("match-found-countdown")).toContainText("0s");
+    const zeroAt = Date.now();
+    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
+    await expect(pageB).toHaveURL(/\/online\?notice=opponent-left&mode=casual$/);
+    expect(Date.now() - zeroAt).toBeGreaterThan(500);
+    await expect(pageB.getByTestId("online-hub-notice")).toContainText(
+      "Your opponent left before the match started.",
+    );
+  } finally {
+    await contextA.close().catch(() => undefined);
     await contextB.close();
   }
 });

@@ -34,7 +34,6 @@ export interface MatchFoundModalProps {
   /** Seconds before entering automatically (default 4). */
   readonly seconds?: number;
   readonly onEnter: () => void;
-  readonly onOpponentLeft: () => void;
 }
 
 function modeLabel(room: RoomView): string {
@@ -126,7 +125,6 @@ export function MatchFoundModal({
   rankedRatings,
   seconds = DEFAULT_SECONDS,
   onEnter,
-  onOpponentLeft,
 }: MatchFoundModalProps) {
   const baseId = useId();
   const titleId = `${baseId}-title`;
@@ -136,26 +134,17 @@ export function MatchFoundModal({
   const [remaining, setRemaining] = useState(Math.max(0, Math.floor(seconds)));
   const finishedRef = useRef(false);
   const onEnterRef = useRef(onEnter);
-  const onOpponentLeftRef = useRef(onOpponentLeft);
   const connectedRef = useRef(opponentConnected);
 
   useEffect(() => {
     onEnterRef.current = onEnter;
-    onOpponentLeftRef.current = onOpponentLeft;
     connectedRef.current = opponentConnected;
-  }, [onEnter, onOpponentLeft, opponentConnected]);
+  }, [onEnter, opponentConnected]);
 
   const opponent = otherSeat(seat);
   const opponentName = room.seats[opponent]?.name?.trim() || "Opponent";
   const mode = modeLabel(room);
   const ratings = room.mode === "ranked" ? (rankedRatings ?? room.ratings) : undefined;
-
-  const finish = useCallback(() => {
-    if (finishedRef.current) return;
-    finishedRef.current = true;
-    if (connectedRef.current) onEnterRef.current();
-    else onOpponentLeftRef.current();
-  }, []);
 
   const enter = useCallback(() => {
     if (finishedRef.current || !connectedRef.current) return;
@@ -164,20 +153,21 @@ export function MatchFoundModal({
   }, []);
 
   useEffect(() => {
-    if (seconds <= 0) {
-      finish();
-      return;
-    }
+    if (seconds <= 0) return;
     const startedAt = Date.now();
     const tick = () => {
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      const next = Math.max(0, Math.floor(seconds) - elapsed);
-      setRemaining(next);
-      if (next <= 0) finish();
+      setRemaining(Math.max(0, Math.floor(seconds) - elapsed));
     };
     const timer = window.setInterval(tick, 200);
     return () => window.clearInterval(timer);
-  }, [seconds, finish]);
+  }, [seconds]);
+
+  // #1265: o zero não derruba a partida com o oponente desconectado. Se ele
+  // voltar dentro da tolerância da sala, entra; se não voltar, a sala aborta.
+  useEffect(() => {
+    if (remaining <= 0 && opponentConnected) enter();
+  }, [remaining, opponentConnected, enter]);
 
   // Focus the primary action; while the opponent reconnects, keep focus on the dialog itself.
   useEffect(() => {
