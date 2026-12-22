@@ -1,8 +1,8 @@
 /**
  * E2E #1316: os dois textos da tela Estatísticas (estado vazio e ajuda do
- * contador) dizem que contam as partidas das filas Casual e Ranked, e que
- * Play vs Bot, prática e hot-seat ficam de fora — sem afirmar que todo
- * adversário é uma pessoa.
+ * contador) dizem que contam partidas online Casual e Ranked, incluindo salas
+ * com amigos, e que Play vs Bot, prática e hot-seat ficam de fora — sem
+ * afirmar que todo adversário é uma pessoa.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { makeDefaultMetaFixture, makeEmptyMetaFixture } from "../support/meta-fixtures";
@@ -13,7 +13,7 @@ const PIXEL = Buffer.from(
 );
 
 const EXPECTED_TEXT =
-  "Stats count online Casual and Ranked queue matches. Play vs Bot, practice and hot-seat games stay out.";
+  "Stats count online Casual and Ranked matches, including rooms with friends. Play vs Bot, practice and hot-seat games stay out.";
 
 async function stubImages(page: Page): Promise<void> {
   await page.route("**/_next/image*", (route) =>
@@ -52,7 +52,7 @@ async function stubMeta(page: Page, empty: boolean): Promise<void> {
   });
 }
 
-test("empty Stats states that Casual and Ranked queue matches count without claiming everyone is a person", async ({
+test("empty Stats states that Casual and Ranked matches including friends rooms count without claiming everyone is a person", async ({
   page,
 }) => {
   await stubMeta(page, true);

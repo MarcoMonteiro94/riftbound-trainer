@@ -388,7 +388,7 @@ export function StatsScreen({ filters: initial }: StatsScreenProps) {
             <MetaMessageState
               testId="stats-empty"
               title={emptyStateTitle(overview.mode, overview.period)}
-              body="Stats count online Casual and Ranked queue matches. Play vs Bot, practice and hot-seat games stay out."
+              body="Stats count online Casual and Ranked matches, including rooms with friends. Play vs Bot, practice and hot-seat games stay out."
             >
               <Link href="/online" className="btn btn-primary" data-testid="stats-empty-cta">
                 Play online

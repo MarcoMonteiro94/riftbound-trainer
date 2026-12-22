@@ -1,14 +1,17 @@
 /**
  * Script de zerar partidas (#1316): `personas` apaga só partidas com persona
- * (p1 ou p2 com marca interna) e `all` apaga todas as partidas; em ambos os
- * casos remove também as partidas Ranked correspondentes e os detalhes por
- * carta em cascata. Não toca contas, perfis, decks, ranked_profiles nem a
- * tabela de personas. Em produção só roda com o OK do Marco: o CLI recusa
- * host não local sem `--allow-production`.
+ * (p1 ou p2 com marca interna), as partidas Ranked ligadas a elas ou em que
+ * um dos assentos é um `personas.ranked_id` e os perfis Ranked das próprias
+ * personas. `all` apaga todas as partidas (`match_history`, `ranked_matches`
+ * e `ranked_profiles`). Os pontos que uma pessoa ganhou ou perdeu contra uma
+ * persona continuam em `ranked_profiles` no modo `personas` — não recalculamos
+ * o Elo/histórico humano. Contas, perfis, decks e a tabela `personas` ficam
+ * intactos. Em produção só roda com o OK do Marco: o CLI recusa host não
+ * local sem `--allow-production`.
  */
 import { inArray, isNotNull, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { matchHistory, rankedMatches } from "./schema";
+import { matchHistory, personas, rankedMatches, rankedProfiles } from "./schema";
 
 export type ResetMatchesMode = "personas" | "all";
 
@@ -16,6 +19,7 @@ export interface ResetMatchesResult {
   readonly mode: ResetMatchesMode;
   readonly matchHistoryDeleted: number;
   readonly rankedMatchesDeleted: number;
+  readonly rankedProfilesDeleted: number;
 }
 
 export async function resetMatches(
@@ -26,32 +30,54 @@ export async function resetMatches(
     if (mode === "all") {
       const history = await tx.delete(matchHistory).returning({ matchId: matchHistory.matchId });
       const ranked = await tx.delete(rankedMatches).returning({ matchId: rankedMatches.matchId });
+      const profiles = await tx
+        .delete(rankedProfiles)
+        .returning({ accountId: rankedProfiles.accountId });
       return {
         mode,
         matchHistoryDeleted: history.length,
         rankedMatchesDeleted: ranked.length,
+        rankedProfilesDeleted: profiles.length,
       };
     }
+    const personaRankedRows = await tx.select({ rankedId: personas.rankedId }).from(personas);
+    const personaRankedIds = personaRankedRows.map((row) => row.rankedId);
     const personaRows = await tx
       .select({ matchId: matchHistory.matchId })
       .from(matchHistory)
       .where(or(isNotNull(matchHistory.p1PersonaId), isNotNull(matchHistory.p2PersonaId)));
-    const personaIds = personaRows.map((row) => row.matchId);
+    const personaMatchIds = personaRows.map((row) => row.matchId);
     const history = await tx
       .delete(matchHistory)
       .where(or(isNotNull(matchHistory.p1PersonaId), isNotNull(matchHistory.p2PersonaId)))
       .returning({ matchId: matchHistory.matchId });
+    const rankedConditions = [];
+    if (personaMatchIds.length > 0) {
+      rankedConditions.push(inArray(rankedMatches.matchId, personaMatchIds));
+    }
+    if (personaRankedIds.length > 0) {
+      rankedConditions.push(inArray(rankedMatches.accountP1, personaRankedIds));
+      rankedConditions.push(inArray(rankedMatches.accountP2, personaRankedIds));
+    }
     const ranked =
-      personaIds.length === 0
+      rankedConditions.length === 0
         ? []
         : await tx
             .delete(rankedMatches)
-            .where(inArray(rankedMatches.matchId, personaIds))
+            .where(or(...rankedConditions))
             .returning({ matchId: rankedMatches.matchId });
+    const profiles =
+      personaRankedIds.length === 0
+        ? []
+        : await tx
+            .delete(rankedProfiles)
+            .where(inArray(rankedProfiles.accountId, personaRankedIds))
+            .returning({ accountId: rankedProfiles.accountId });
     return {
       mode,
       matchHistoryDeleted: history.length,
       rankedMatchesDeleted: ranked.length,
+      rankedProfilesDeleted: profiles.length,
     };
   });
 }

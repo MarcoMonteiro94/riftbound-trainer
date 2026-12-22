@@ -119,14 +119,17 @@ não houver persona livre — o ticket continua na fila e tenta de novo a cada
   nick da persona e as Legends como qualquer oponente. `getGlobalStats`,
   `getMetaOverview`/`getMetaLegendDetail` e a Classificação contam as partidas
   com persona desde o primeiro dia; o filtro `peopleOnly` (só admin, em
-  `/api/stats/*` e `/api/leaderboard`) separa "só pessoas". A tela Estatísticas
-  explica que contam as filas Casual e Ranked e ficam de fora Play vs Bot,
-  prática e hot-seat.
+  `/api/stats` e `/api/leaderboard`) separa "só pessoas". A tela Estatísticas
+  diz: "Stats count online Casual and Ranked matches, including rooms with
+  friends. Play vs Bot, practice and hot-seat games stay out."
 - `resetMatches` (`src/lib/db/reset-matches.ts`, CLI `scripts/ops/reset-matches.ts`
-  via `pnpm reset:matches -- --personas|--all`) apaga só partidas de personas
-  ou todas as partidas (e as partidas Ranked correspondentes), sem tocar
-  contas/decks/perfis. Fora de loopback exige `--allow-production`; em produção
-  só roda com o OK do Marco.
+  via `pnpm reset:matches -- --personas|--all`) zera a Classificação junto:
+  `personas` apaga partidas com persona, `ranked_matches` ligadas a elas ou com
+  `personas.ranked_id` num assento e `ranked_profiles` das personas; os pontos
+  que uma pessoa ganhou ou perdeu contra persona continuam em `ranked_profiles`
+  (não recalculamos). `all` apaga também todas as linhas de `ranked_profiles`.
+  Contas, perfis, decks e a tabela `personas` ficam intactos. Fora de loopback
+  exige `--allow-production`; em produção só roda com o OK do Marco.
 
 ## Configuração (desligado por padrão)
 

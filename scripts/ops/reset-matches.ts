@@ -26,8 +26,13 @@ async function main(): Promise<number> {
   try {
     const result = await resetMatches(drizzle(pool), args.mode);
     console.log(
-      `reset:matches (${result.mode}): removed ${result.matchHistoryDeleted} match_history and ${result.rankedMatchesDeleted} ranked_matches`,
+      `reset:matches (${result.mode}): removed ${result.matchHistoryDeleted} match_history, ${result.rankedMatchesDeleted} ranked_matches and ${result.rankedProfilesDeleted} ranked_profiles`,
     );
+    if (result.mode === "personas") {
+      console.log(
+        "reset:matches (personas): human ranked_profiles were kept; points earned or lost against personas are not recalculated",
+      );
+    }
     return 0;
   } finally {
     await pool.end().catch(() => {});
