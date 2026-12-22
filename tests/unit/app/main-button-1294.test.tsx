@@ -262,6 +262,39 @@ describe("Center band (#1294)", () => {
     }
   });
 
+  it("locks for 500ms when the action changes on its own, so a click aimed at it is ignored", () => {
+    vi.useFakeTimers();
+    try {
+      const controller = render("spell-on-chain");
+      const action = () =>
+        container.querySelector<HTMLButtonElement>('[data-testid="chain-action"]')!;
+      expect(action().textContent).toBe("Resolve");
+      expect(action().disabled).toBe(false);
+      // Not the player's click: the state moves under the button, as when the bot hands back.
+      for (let i = 0; i < 4 && controller.getState().chain.items.length > 0; i++) {
+        act(() => {
+          controller.dispatch({
+            type: "passPriority",
+            seat: controller.getState().chain.priority!,
+          });
+        });
+      }
+      expect(controller.getState().chain.items).toHaveLength(0);
+      expect(action().textContent).not.toBe("Resolve");
+      expect(action().getAttribute("data-locked")).toBe("true");
+      const seq = controller.getState().seq;
+      act(() => action().click());
+      expect(controller.getState().seq).toBe(seq);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(action().getAttribute("data-locked")).toBeNull();
+      expect(action().disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("drops the Chain card into a 36x50 thumbnail when a battlefield card occupies its space", () => {
     render("spell-on-chain");
     const band = () => container.querySelector('[data-testid="main-action-band"]')!;

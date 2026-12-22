@@ -22,7 +22,7 @@
  * Which seat the screen plays comes from outside (the hot-seat of #123); "You" is that seat.
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useResponseWindow } from "./response-window-context";
 import type {
   CardDefinitionMap,
@@ -196,6 +196,17 @@ export function ChainAction({
     spotlight?.key ?? null,
   );
 
+  // #1294: the lock follows the action, not the click. When the bot or the
+  // opponent swaps it under the pointer, a click aimed at the old one is ignored.
+  const bandAction =
+    !isBand || !centered ? null : window !== null ? "Respond…" : waiting ? "Waiting" : action.label;
+  const shownAction = useRef(bandAction);
+  useLayoutEffect(() => {
+    const before = shownAction.current;
+    shownAction.current = bandAction;
+    if (before !== null && bandAction !== null && before !== bandAction) lock(500);
+  }, [bandAction]);
+
   // Center (#1294): only the band renders the action; the panel, the showdown
   // prompt and the action column never repeat it. The column keeps its dock so
   // Switch seat and the phase stay put.
@@ -238,7 +249,6 @@ export function ChainAction({
       );
     }
     const { intent } = action;
-    const label = waiting ? "Waiting" : action.label;
     return (
       <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
         <button
@@ -265,7 +275,7 @@ export function ChainAction({
             setError(result.ok ? null : result.error.message);
           }}
         >
-          {label}
+          {bandAction}
         </button>
         {error && (
           <p role="alert" className={styles.error}>
