@@ -16,6 +16,7 @@ import { CardImage, CardTile, DomainGlyph } from "@/components/cards";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import { CardArtPanel } from "./card-art-panel";
 import { useLeaveGuard } from "@/components/use-leave-guard";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import type { SavedDeck } from "@/lib/db/decks";
 import {
   addBlockReason,
@@ -669,7 +670,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     if (card === undefined) {
       return {
         imageUrl: null,
-        badge: chosenId === undefined ? null : "Alternate art",
+        badge: COSMETICS_ENABLED && chosenId !== undefined ? "Alternate art" : null,
         landscape: false,
       };
     }
@@ -683,12 +684,16 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     if (alt !== undefined)
       return {
         imageUrl: alt.artUrl,
-        badge: "Alternate art",
+        badge: COSMETICS_ENABLED ? "Alternate art" : null,
         landscape: card.type === "battlefield",
       };
     return {
       imageUrl: choices.default.artUrl,
-      badge: choices.alternates.length > 0 ? "Default printing" : "1 printing",
+      badge: COSMETICS_ENABLED
+        ? choices.alternates.length > 0
+          ? "Default printing"
+          : "1 printing"
+        : null,
       landscape: card.type === "battlefield",
     };
   };
@@ -975,7 +980,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
           >
             {notice?.message}
           </p>
-          {artStatus !== null && (
+          {COSMETICS_ENABLED && artStatus !== null && (
             <p role="status" className={styles.saveStatus} data-testid="art-status">
               {artStatus}
             </p>
@@ -1382,30 +1387,32 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
 
         <aside id="deck-panel-pane" className={styles.panel} aria-label="Your deck">
           <div className={styles.panelScroll}>
-            {artCardName !== null ? (
-              <CardArtPanel
-                key={artCardName}
-                cardName={artCardName}
-                card={artDetails[artCardName] ?? null}
-                selectedPrintId={cardArts[artCardName]}
-                deckName={name}
-                altCount={altCount}
-                onSelect={(printId) => selectArt(artCardName, printId)}
-                onResetAll={resetAltArts}
-                onClose={() => setArtCardName(null)}
-              />
-            ) : altCount > 0 ? (
-              <section className={styles.artSummary} data-testid="art-summary">
-                <h2 className={styles.groupHead}>
-                  <span>Card art</span>
-                  <span className={styles.artBadge}>{altCount} alternate art</span>
-                </h2>
-                <p className={styles.groupEmpty}>
-                  {altCount === 1
-                    ? "1 card uses alternate art in this deck."
-                    : `${altCount} cards use alternate art in this deck.`}
-                </p>
-              </section>
+            {COSMETICS_ENABLED ? (
+              artCardName !== null ? (
+                <CardArtPanel
+                  key={artCardName}
+                  cardName={artCardName}
+                  card={artDetails[artCardName] ?? null}
+                  selectedPrintId={cardArts[artCardName]}
+                  deckName={name}
+                  altCount={altCount}
+                  onSelect={(printId) => selectArt(artCardName, printId)}
+                  onResetAll={resetAltArts}
+                  onClose={() => setArtCardName(null)}
+                />
+              ) : altCount > 0 ? (
+                <section className={styles.artSummary} data-testid="art-summary">
+                  <h2 className={styles.groupHead}>
+                    <span>Card art</span>
+                    <span className={styles.artBadge}>{altCount} alternate art</span>
+                  </h2>
+                  <p className={styles.groupEmpty}>
+                    {altCount === 1
+                      ? "1 card uses alternate art in this deck."
+                      : `${altCount} cards use alternate art in this deck.`}
+                  </p>
+                </section>
+              ) : null
             ) : null}
             <section className={styles.slots} aria-label="Deck slots">
               <SlotCard label="Legend" card={legendCard} empty="No Legend selected" />
@@ -1547,8 +1554,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         chip="Chosen Champion"
                         entry={false}
                         art={artInfoFor(list.champion)}
-                        artOpen={artCardName === list.champion}
-                        onArt={() => setArtCardName(list.champion)}
+                        artOpen={COSMETICS_ENABLED && artCardName === list.champion}
+                        onArt={COSMETICS_ENABLED ? () => setArtCardName(list.champion) : undefined}
                       />
                     )}
                     {list.mainDeck.map((e) => (
@@ -1559,8 +1566,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         onAdd={() => addByName(e.name, "main")}
                         onRemove={() => edit(removeCard(list, e.name, "main"))}
                         art={artInfoFor(e.name)}
-                        artOpen={artCardName === e.name}
-                        onArt={() => setArtCardName(e.name)}
+                        artOpen={COSMETICS_ENABLED && artCardName === e.name}
+                        onArt={COSMETICS_ENABLED ? () => setArtCardName(e.name) : undefined}
                       />
                     ))}
                   </ul>
@@ -1583,8 +1590,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         onAdd={() => addByName(e.name, "rune")}
                         onRemove={() => edit(removeCard(list, e.name, "rune"))}
                         art={artInfoFor(e.name)}
-                        artOpen={artCardName === e.name}
-                        onArt={() => setArtCardName(e.name)}
+                        artOpen={COSMETICS_ENABLED && artCardName === e.name}
+                        onArt={COSMETICS_ENABLED ? () => setArtCardName(e.name) : undefined}
                       />
                     ))}
                   </ul>
@@ -1606,8 +1613,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                         count={1}
                         onRemove={() => edit(removeCard(list, n, "battlefield"))}
                         art={artInfoFor(n)}
-                        artOpen={artCardName === n}
-                        onArt={() => setArtCardName(n)}
+                        artOpen={COSMETICS_ENABLED && artCardName === n}
+                        onArt={COSMETICS_ENABLED ? () => setArtCardName(n) : undefined}
                       />
                     ))}
                   </ul>

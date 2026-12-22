@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { saveCosmeticsHandler } from "@/app/cosmetics/handlers";
+
+// Estes testes cobrem a lógica da tela de cosméticos quando a área está ligada;
+// com a flag desligada (#1280) o handler recusa antes de validar (hidden-1280).
+vi.mock("@/lib/cosmetics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/cosmetics")>()),
+  COSMETICS_ENABLED: true,
+}));
+
+const { saveCosmeticsHandler } = await import("@/app/cosmetics/handlers");
 
 const update = () =>
   vi.fn(async (userId: string, cosmetics: { playmat: string; cardback: string }) => ({

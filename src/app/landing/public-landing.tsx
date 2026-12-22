@@ -21,6 +21,7 @@ import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import type { GoogleAuthStartResult, GoogleOAuthStatus } from "@/lib/auth/types";
 import { getCardCatalog, STARTER_DECKS, type CatalogCard } from "@/lib/sim/cards";
 import { DOMAINS } from "@/lib/sim/engine";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import {
   archiveFeatured,
   deckCurve,
@@ -141,11 +142,15 @@ export function PublicLanding({
       body: "Responsive on phone and desktop, installable as a PWA, with an offline practice shell for when the connection drops.",
       icon: Smartphone,
     },
-    {
-      title: "Cosmetics",
-      body: "Playmats, card backs and alternate card art let you make your table yours.",
-      icon: Palette,
-    },
+    ...(COSMETICS_ENABLED
+      ? [
+          {
+            title: "Cosmetics",
+            body: "Playmats, card backs and alternate card art let you make your table yours.",
+            icon: Palette,
+          },
+        ]
+      : []),
   ];
 
   const steps: readonly Step[] = [
@@ -417,7 +422,7 @@ export function PublicLanding({
                 Built for learning the cards, building decks and playing real matches
               </h2>
             </div>
-            <div className={styles.featureGrid}>
+            <div className={styles.featureGrid} data-count={features.length}>
               {features.map((feature) => {
                 const Icon = feature.icon;
                 return (

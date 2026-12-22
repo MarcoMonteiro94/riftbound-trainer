@@ -4,6 +4,7 @@
  * desktop, mantendo o mesmo estado visual e um único item atual.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const EMPTY_STATS = {
   games: 0,
@@ -29,7 +30,7 @@ const SIDEBAR_LABELS = [
   "You",
   "Stats",
   "Leaderboard",
-  "Cosmetics",
+  ...(COSMETICS_ENABLED ? ["Cosmetics"] : []),
 ] as const;
 
 const ROUTES = [
@@ -41,7 +42,7 @@ const ROUTES = [
   { path: "/you", active: "You" },
   { path: "/stats", active: "Stats" },
   { path: "/leaderboard", active: "Leaderboard" },
-  { path: "/cosmetics", active: "Cosmetics" },
+  ...(COSMETICS_ENABLED ? [{ path: "/cosmetics", active: "Cosmetics" }] : []),
 ] as const;
 
 async function mockYouApis(page: Page) {
@@ -82,17 +83,23 @@ test("desktop sidebar exposes aria-current=page only on the active route, includ
     }
     await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(1);
 
-    const cosmetics = sidebar.getByRole("link", { name: "Cosmetics", exact: true });
-    const cosmeticsTestId = sidebar.getByTestId("shell-cosmetics");
-    if (route.active === "Cosmetics") {
-      await expect(cosmeticsTestId).toHaveAttribute("aria-current", "page");
-      await expect(cosmetics).toHaveAttribute("aria-current", "page");
+    if (COSMETICS_ENABLED) {
+      const cosmetics = sidebar.getByRole("link", { name: "Cosmetics", exact: true });
+      const cosmeticsTestId = sidebar.getByTestId("shell-cosmetics");
+      if (route.active === "Cosmetics") {
+        await expect(cosmeticsTestId).toHaveAttribute("aria-current", "page");
+        await expect(cosmetics).toHaveAttribute("aria-current", "page");
+      } else {
+        await expect(cosmeticsTestId).not.toHaveAttribute("aria-current");
+        await expect(cosmetics).not.toHaveAttribute("aria-current");
+      }
+      const cosmeticsBox = (await cosmetics.boundingBox())!;
+      expect(cosmeticsBox.height, `${route.path} Cosmetics target`).toBeGreaterThanOrEqual(44);
     } else {
-      await expect(cosmeticsTestId).not.toHaveAttribute("aria-current");
-      await expect(cosmetics).not.toHaveAttribute("aria-current");
+      await expect(sidebar.getByTestId("shell-cosmetics")).toHaveCount(0);
+      await expect(sidebar.getByRole("link", { name: "Cosmetics", exact: true })).toHaveCount(0);
+      await expect(sidebar).not.toContainText(/cosmetic/i);
     }
-    const cosmeticsBox = (await cosmetics.boundingBox())!;
-    expect(cosmeticsBox.height, `${route.path} Cosmetics target`).toBeGreaterThanOrEqual(44);
 
     const activeLink = sidebar.getByRole("link", { name: route.active, exact: true });
     const background = await activeLink.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -101,12 +108,14 @@ test("desktop sidebar exposes aria-current=page only on the active route, includ
     else expect(background, `${route.path} shares the active look`).toBe(activeBackground);
   }
 
-  await page.goto("/play");
-  const sidebar = page.getByTestId("site-sidebar");
-  await expect(sidebar.getByTestId("shell-cosmetics")).toHaveCSS(
-    "background-color",
-    "rgba(0, 0, 0, 0)",
-  );
+  if (COSMETICS_ENABLED) {
+    await page.goto("/play");
+    const sidebar = page.getByTestId("site-sidebar");
+    await expect(sidebar.getByTestId("shell-cosmetics")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+  }
 });
 
 test("mobile tab bar exposes aria-current=page only on the active tab on every route", async ({
@@ -123,7 +132,7 @@ test("mobile tab bar exposes aria-current=page only on the active tab on every r
     "/you": "You",
     "/stats": null,
     "/leaderboard": null,
-    "/cosmetics": null,
+    ...(COSMETICS_ENABLED ? { "/cosmetics": null } : {}),
   };
   for (const [path, active] of Object.entries(tabForRoute)) {
     await page.goto(path);

@@ -4,6 +4,15 @@ Implementação da **Opção A — Wardrobe na conta** do craft #1015: playmat e
 conta (`profiles.playmat_id` / `credentials.cardback_id`), alt art oficial fica no deck
 (`deck_card_arts`), e a mesa aplica cosméticos por assento em prática, online e espectador.
 
+## Flag (#1280)
+
+A área está escondida por padrão atrás de `COSMETICS_ENABLED = false` em
+`src/lib/cosmetics.ts`. Com a flag desligada, sidebar, conta, landing e editor de deck não
+mostram link nem menção a playmat, verso de carta ou arte alternativa; `/cosmetics` (com ou sem
+`?picker=`) redireciona para `/` já no `src/proxy.ts` e as server actions recusam mudanças.
+Religar a área é mudar só a flag; tabelas, assets, o que cada conta tem equipado, a mesa e o
+protocolo online seguem iguais.
+
 ## Superfícies
 
 - **`/cosmetics`** (`src/app/cosmetics/`): rota protegida (#1042; guest vai para `/login?next=/cosmetics`); conta free vê o aviso “Premium isn't active on this account” com

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { getViewer } from "@/lib/auth/profile";
 import { getDb } from "@/lib/db";
 import { updateCosmetics } from "@/lib/db/profiles";
@@ -8,6 +9,9 @@ import { saveCosmeticsHandler, type CosmeticsSaveResult, type CosmeticsViewer } 
 
 /** Salva playmat/card back do próprio usuário; premium checado aqui no servidor. */
 export async function saveCosmeticsAction(input: unknown): Promise<CosmeticsSaveResult> {
+  if (!COSMETICS_ENABLED) {
+    return { ok: false, error: "Cosmetics are unavailable right now." };
+  }
   let viewer: CosmeticsViewer = null;
   try {
     const current = await getViewer();

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { findCatalogCard } from "../../src/lib/sim/cards";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -97,7 +98,7 @@ test.describe("public landing for guests (#1043)", () => {
       "Card library",
       "Practice & AI",
       "Play anywhere",
-      "Cosmetics",
+      ...(COSMETICS_ENABLED ? ["Cosmetics"] : []),
       "Create your account",
       "Pick or build a deck",
       "Take the board",
@@ -109,6 +110,13 @@ test.describe("public landing for guests (#1043)", () => {
           .filter({ visible: true })
           .first(),
       ).toBeVisible();
+    }
+    if (!COSMETICS_ENABLED) {
+      await expect(page.getByTestId("public-landing")).not.toContainText(/cosmetic/i);
+      await expect(page.getByTestId("public-landing")).not.toContainText(
+        /playmat|card back|alternate art/i,
+      );
+      await expect(page.getByTestId("public-landing-feature")).toHaveCount(5);
     }
     await expect(page.getByTestId("public-landing-step")).toHaveCount(3);
     await expect(page.getByTestId("public-landing-online")).toBeVisible();

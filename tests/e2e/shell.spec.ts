@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
 
 const SHELL_ROUTES = [
   { path: "/", active: "Home" },
@@ -8,7 +9,7 @@ const SHELL_ROUTES = [
   { path: "/you", active: "You" },
   { path: "/stats", active: "Stats" },
   { path: "/leaderboard", active: "Leaderboard" },
-  { path: "/cosmetics", active: "Cosmetics" },
+  ...(COSMETICS_ENABLED ? [{ path: "/cosmetics", active: "Cosmetics" }] : []),
 ] as const;
 
 const MOBILE_TABS = ["Home", "Cards", "Play", "Decks", "You"] as const;
@@ -105,7 +106,7 @@ test("shell appears on every top-level route with the active page marked", async
         "You",
         "Stats",
         "Leaderboard",
-        "Cosmetics",
+        ...(COSMETICS_ENABLED ? ["Cosmetics"] : []),
       ]) {
         const link = sidebar.getByRole("link", { name: label, exact: true });
         await expect(link).toBeVisible();

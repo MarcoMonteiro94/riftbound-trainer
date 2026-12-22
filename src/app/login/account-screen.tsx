@@ -1,6 +1,7 @@
 import { ArrowLeft, BadgeCheck, Crown, History, Mail, User } from "lucide-react";
 import Link from "next/link";
 import { SignOutButton } from "@/components/shell/SignOutButton";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import styles from "./login.module.css";
 
 export interface AccountScreenProps {
@@ -26,7 +27,9 @@ export function AccountScreen({
           <span className={styles.overline}>Your archive</span>
           <p className={styles.artTitle}>Your account is signed in.</p>
           <p className={styles.artText}>
-            Your decks, matches and cosmetics stay with this account on every device.
+            {COSMETICS_ENABLED
+              ? "Your decks, matches and cosmetics stay with this account on every device."
+              : "Your decks and matches stay with this account on every device."}
           </p>
         </div>
       </aside>
@@ -72,10 +75,16 @@ export function AccountScreen({
                 Stats &amp; match history
               </Link>
             ) : null}
-            <Link href="/cosmetics" className={styles.switchAction} data-testid="account-cosmetics">
-              <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
-              Cosmetics
-            </Link>
+            {COSMETICS_ENABLED ? (
+              <Link
+                href="/cosmetics"
+                className={styles.switchAction}
+                data-testid="account-cosmetics"
+              >
+                <Crown aria-hidden="true" size={14} strokeWidth={1.8} />
+                Cosmetics
+              </Link>
+            ) : null}
           </div>
         </div>
       </section>

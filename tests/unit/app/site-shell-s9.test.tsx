@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/login/actions", () => ({ signOutAction: vi.fn() }));
 
 import { SiteShell } from "@/components/shell/SiteShell";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -92,7 +93,18 @@ describe("SiteShell global navigation (S9, #1107)", () => {
     expect(linkByText(sidebar, "Leaderboard").getAttribute("aria-current")).toBe("page");
   });
 
-  it("marks exactly the current route with aria-current=page in the sidebar, including /cosmetics", () => {
+  it("marks exactly the current route with aria-current=page in the sidebar", () => {
+    const labels = [
+      "Home",
+      "Play",
+      "Cards",
+      "Decks",
+      "You",
+      "Stats",
+      "Leaderboard",
+      "Feedback",
+      ...(COSMETICS_ENABLED ? ["Cosmetics"] : []),
+    ];
     const routes = [
       ["/", "Home"],
       ["/play", "Play"],
@@ -103,40 +115,30 @@ describe("SiteShell global navigation (S9, #1107)", () => {
       ["/stats", "Stats"],
       ["/leaderboard", "Leaderboard"],
       ["/feedback", "Feedback"],
-      ["/cosmetics", "Cosmetics"],
+      ...(COSMETICS_ENABLED ? [["/cosmetics", "Cosmetics"]] : []),
     ] as const;
     for (const [route, activeLabel] of routes) {
       pathname = route;
       act(() => root.render(<SiteShell viewer={SIGNED_IN}>content</SiteShell>));
       const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
       const navLinks = links(sidebar).filter((link) =>
-        [
-          "Home",
-          "Play",
-          "Cards",
-          "Decks",
-          "You",
-          "Stats",
-          "Leaderboard",
-          "Feedback",
-          "Cosmetics",
-        ].includes(link.textContent?.trim() ?? ""),
+        labels.includes(link.textContent?.trim() ?? ""),
       );
-      expect(navLinks).toHaveLength(9);
+      expect(navLinks).toHaveLength(labels.length);
       const current = navLinks.filter((link) => link.getAttribute("aria-current") === "page");
       expect(
         current.map((link) => link.textContent?.trim()),
         route,
       ).toEqual([activeLabel]);
-      const cosmetics = sidebar.querySelector<HTMLAnchorElement>(
-        '[data-testid="shell-cosmetics"]',
-      )!;
-      if (activeLabel === "Cosmetics") {
-        expect(cosmetics.getAttribute("aria-current")).toBe("page");
-        expect(cosmetics.className).toContain("sideLinkActive");
+      const cosmetics = sidebar.querySelector<HTMLAnchorElement>('[data-testid="shell-cosmetics"]');
+      if (!COSMETICS_ENABLED) {
+        expect(cosmetics).toBeNull();
+      } else if (activeLabel === "Cosmetics") {
+        expect(cosmetics?.getAttribute("aria-current")).toBe("page");
+        expect(cosmetics?.className).toContain("sideLinkActive");
       } else {
-        expect(cosmetics.hasAttribute("aria-current")).toBe(false);
-        expect(cosmetics.className).not.toContain("sideLinkActive");
+        expect(cosmetics?.hasAttribute("aria-current")).toBe(false);
+        expect(cosmetics?.className).not.toContain("sideLinkActive");
       }
     }
   });

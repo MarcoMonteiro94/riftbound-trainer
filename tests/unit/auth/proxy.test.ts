@@ -44,6 +44,19 @@ describe("proxy auth gating (#1042)", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("redirects /cosmetics to the existing home before auth while the flag is off (#1280)", async () => {
+    for (const path of ["/cosmetics", "/cosmetics?picker=playmat", "/cosmetics?picker=cardback"]) {
+      const response = await proxy(request(path));
+      expect(response.status, path).toBe(307);
+      expect(response.headers.get("location"), path).toBe("http://localhost:3100/");
+      expect(response.headers.get("cache-control"), path).toBe("no-store");
+    }
+    const guest = await proxy(request("/cosmetics", { session: false }));
+    expect(guest.headers.get("location")).toBe("http://localhost:3100/");
+    expect(mocks.createServerClient).not.toHaveBeenCalled();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
   it("works with no cookie or an invalid session cookie", async () => {
     const noCookie = await proxy(request("/online", { session: false }));
     expect(noCookie.headers.get("location")).toBe(

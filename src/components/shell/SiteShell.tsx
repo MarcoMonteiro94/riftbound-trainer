@@ -32,6 +32,7 @@ import {
 } from "./nav";
 import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
 import { MUSIC_ENABLED } from "@/components/audio/music-store";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { OfflineStatusBanner } from "@/components/offline/OfflineStatus";
 import { SignOutButton } from "./SignOutButton";
 import { ThemeToggle } from "./ThemeToggle";
@@ -166,17 +167,19 @@ function Sidebar({
         })}
       </nav>
       <div className={styles.sideFoot}>
-        <Link
-          href={protectedHref("/cosmetics", signedIn)}
-          aria-current={cosmeticsActive ? "page" : undefined}
-          className={
-            cosmeticsActive ? `${styles.sideLink} ${styles.sideLinkActive}` : styles.sideLink
-          }
-          data-testid="shell-cosmetics"
-        >
-          <Palette aria-hidden="true" size={17} strokeWidth={1.8} />
-          <span>Cosmetics</span>
-        </Link>
+        {COSMETICS_ENABLED ? (
+          <Link
+            href={protectedHref("/cosmetics", signedIn)}
+            aria-current={cosmeticsActive ? "page" : undefined}
+            className={
+              cosmeticsActive ? `${styles.sideLink} ${styles.sideLinkActive}` : styles.sideLink
+            }
+            data-testid="shell-cosmetics"
+          >
+            <Palette aria-hidden="true" size={17} strokeWidth={1.8} />
+            <span>Cosmetics</span>
+          </Link>
+        ) : null}
         {MUSIC_ENABLED ? (
           <div className={styles.sideMusic}>
             <MusicControl variant="menu" />
@@ -205,7 +208,11 @@ function Sidebar({
               className={`btn btn-secondary ${styles.sideSignIn}`}
               testId="shell-sign-out"
             />
-            <p className={styles.sideNote}>Decks, matches and cosmetics stay with this account.</p>
+            <p className={styles.sideNote}>
+              {COSMETICS_ENABLED
+                ? "Decks, matches and cosmetics stay with this account."
+                : "Decks and matches stay with this account."}
+            </p>
           </>
         ) : (
           <>

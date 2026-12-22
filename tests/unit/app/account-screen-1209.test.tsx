@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 
 vi.mock("@/components/shell/SignOutButton", () => ({
   SignOutButton: () => <button type="button">Sign out</button>,
@@ -27,7 +28,12 @@ describe("AccountScreen beta access (#1209)", () => {
     );
     expect(html).not.toContain('data-testid="account-you"');
     expect(html).toContain('data-testid="account-continue"');
-    expect(html).toContain('data-testid="account-cosmetics"');
     expect(html).toContain('data-testid="account-screen"');
+    if (COSMETICS_ENABLED) {
+      expect(html).toContain('data-testid="account-cosmetics"');
+    } else {
+      expect(html).not.toContain('data-testid="account-cosmetics"');
+      expect(html).not.toMatch(/cosmetic/i);
+    }
   });
 });

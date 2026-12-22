@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCardCatalog, libraryCardCount } from "@/lib/sim/cards";
 import type { AuthActionResult, GoogleAuthStartResult } from "@/lib/auth/types";
 import { PublicLanding } from "@/app/landing/public-landing";
+import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { LoginScreen } from "@/app/login/login-screen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -78,9 +79,13 @@ describe("public landing for guests (#1043)", () => {
       "Card library",
       "Practice & AI",
       "Play anywhere",
-      "Cosmetics",
+      ...(COSMETICS_ENABLED ? ["Cosmetics"] : []),
     ]) {
       expect(text, feature).toContain(feature);
+    }
+    if (!COSMETICS_ENABLED) {
+      expect(text).not.toContain("Cosmetics");
+      expect(text).not.toMatch(/playmat|card back|alternate art/i);
     }
 
     const steps = host.querySelectorAll('[data-testid="public-landing-step"]');

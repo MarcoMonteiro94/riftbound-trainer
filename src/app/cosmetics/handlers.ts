@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import {
+  COSMETICS_ENABLED,
   cardbackIdSchema,
   playmatIdSchema,
   type CardbackId,
@@ -40,6 +41,7 @@ export async function saveCosmeticsHandler(
   viewer: CosmeticsViewer,
   update: UpdateCosmetics,
 ): Promise<CosmeticsSaveResult> {
+  if (!COSMETICS_ENABLED) return { ok: false, error: "Cosmetics are unavailable right now." };
   const parsed = cosmeticsInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Choose a valid playmat and card back." };
   if (viewer === null) return { ok: false, error: "Sign in to save cosmetics." };
