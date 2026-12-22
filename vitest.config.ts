@@ -13,6 +13,8 @@ export default defineConfig({
     passWithNoTests: true,
     // Shards equilibrados por duração medida em vez do sha1 do caminho (#915).
     sequence: { sequencer: WeightedSequencer },
+    // No CI o job test não tem Next server: usa os 4 vCPUs em vez do default (cpus-1) (#1226).
+    maxWorkers: 4,
   },
   resolve: {
     alias: {

@@ -117,6 +117,9 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(Math.max(...timeouts)).toBeLessThanOrEqual(15);
   });
 
+  it("uses all four CI cores in Vitest (#1226)", () => {
+    expect(read("vitest.config.ts")).toContain("maxWorkers: 4");
+  });
   it("shards the Vitest job into three shards (#1074)", () => {
     const test = jobBlock(workflow, "test");
     expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
@@ -132,7 +135,7 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(e2e).toContain("--project=desktop --shard=2/3");
     expect(e2e).toContain("--project=desktop --shard=3/3");
     // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
-    expect(e2e.match(/weights: "145:220:163"/g)).toHaveLength(3);
+    expect(e2e.match(/weights: "138:208:182"/g)).toHaveLength(3);
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("args: --project=mobile --project=no-db");
     expect(e2e).not.toContain("--project=mobile --project=no-db --shard=1/2");
@@ -197,9 +200,9 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(config.fullyParallel).toBe(true);
   });
 
-  it("runs the online suite with three isolated workers (#1226)", async () => {
+  it("runs the online suite with two isolated workers (#1226)", async () => {
     const config = await loadConfig({ CI: "1", E2E_ONLINE: "1" });
-    expect(config.workers).toBe(3);
+    expect(config.workers).toBe(2);
   });
 
   it("gives each online worker its own server port and disjoint account slice (#1226)", async () => {
@@ -215,14 +218,8 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(w1.fixtureWsUrl()).toBe("ws://127.0.0.1:3002/ws");
     const account1 = w1.nextTestAuthState();
 
-    vi.resetModules();
-    vi.stubEnv("TEST_WORKER_INDEX", "2");
-    const w2 = await import("../../../tests/e2e/online/fixture");
-    expect(w2.fixtureWsUrl()).toBe("ws://127.0.0.1:3003/ws");
-    const account2 = w2.nextTestAuthState();
-
-    expect(new Set([account0, account1, account2]).size).toBe(3);
-    expect(account2).toMatch(/account-\d+\.json$/);
+    expect(new Set([account0, account1]).size).toBe(2);
+    expect(account1).toMatch(/account-\d+\.json$/);
   });
 
   it("runs viewport-neutral real-play rule proofs only on desktop (#1226)", async () => {

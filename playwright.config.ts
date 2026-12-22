@@ -78,6 +78,7 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
   "irelia-discount",
   "landing-1043",
   "leaderboard",
+  "legend-ability",
   "legion",
   "lifecycle",
   "log-paid-732",

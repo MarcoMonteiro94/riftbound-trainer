@@ -129,7 +129,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          if ls -d ~/.cache/ms-playwright/chromium-* >/dev/null 2>&1; then
+            pnpm exec playwright install chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       # O build dos E2Es usa NEXT_PUBLIC_E2E=1 e vem do job checks (#1226).
       - run: pnpm test:e2e:property
         env:
@@ -156,7 +161,7 @@ jobs:
     needs: checks
     if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # 3 workers com servidor/contas próprios e build do artefato; 12 min dá folga
+    # 2 workers com servidor/contas próprios e build do artefato; 12 min dá folga
     # para os specs novos (#1210) sem mascarar travamento real (#1226).
     timeout-minutes: 12
     strategy:
@@ -203,7 +208,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          if ls -d ~/.cache/ms-playwright/chromium-* >/dev/null 2>&1; then
+            pnpm exec playwright install chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       - run: pnpm db:migrate
       # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
       # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
@@ -256,16 +266,16 @@ jobs:
             slug: desktop-1
             args: --project=desktop --shard=1/3
             # Reequilibrado no run 50956307269 (260/299/426s de teste): o 3/3 tinha
-            # overlay-matrix-r2/routes/side-panel e recebe menos testes (#1226).
-            weights: "145:220:163"
+            # overlay-matrix-r2/routes/side-panel; 138:208:182 tira testes do 3/3 (#1226).
+            weights: "138:208:182"
           - name: desktop 2/3
             slug: desktop-2
             args: --project=desktop --shard=2/3
-            weights: "145:220:163"
+            weights: "138:208:182"
           - name: desktop 3/3
             slug: desktop-3
             args: --project=desktop --shard=3/3
-            weights: "145:220:163"
+            weights: "138:208:182"
           - name: mobile 1/1
             slug: mobile-1
             args: --project=mobile --project=no-db
@@ -304,7 +314,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          if ls -d ~/.cache/ms-playwright/chromium-* >/dev/null 2>&1; then
+            pnpm exec playwright install chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       - run: pnpm db:migrate
       # Playwright serves the build artifact from checks on port 3100 (playwright.config.ts).
       # 3 workers deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
@@ -365,7 +380,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-${{ runner.os }}-
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          if ls -d ~/.cache/ms-playwright/chromium-* >/dev/null 2>&1; then
+            pnpm exec playwright install chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
       # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
       # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
