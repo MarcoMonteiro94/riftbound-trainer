@@ -157,7 +157,7 @@ jobs:
   # Online em 2 shards: a suíte serial levava ~10 min e dominava o antigo job
   # checks (18 min no pico). Cada shard tem próprio Postgres e roda em ~5 min (#1074).
   online:
-    name: online (${{ matrix.shard }}/2)
+    name: online (${{ matrix.name }})
     needs: checks
     if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
@@ -169,12 +169,22 @@ jobs:
       matrix:
         include:
           # Medido no run 50938649375: 50:50 deixou 1/2 em 494s de teste e 2/2 em
-          # 341s (specs multi-contexto no fim do 1/2). 43:57 move reconnect/ranked
-          # para o 2/2 (#1226).
-          - shard: 1
+          # 341s; 43:57 move reconnect/ranked para o 2/2 (#1226).
+          # spectator-long-match-978 joga muitas ações reais e ficava perto do
+          # teto de 240s dividindo CPU com outro worker; vai num job próprio sem
+          # retry/timeout maior (#1226).
+          - name: "1/2"
+            slug: "1"
+            args: --shard=1/2 --grep-invert=spectator.joins.a.long.match
             weights: "43:57"
-          - shard: 2
+          - name: "2/2"
+            slug: "2"
+            args: --shard=2/2 --grep-invert=spectator.joins.a.long.match
             weights: "43:57"
+          - name: slow
+            slug: slow
+            args: --grep=spectator.joins.a.long.match
+            weights: ""
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_ONLINE: "1"
@@ -219,11 +229,11 @@ jobs:
       # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
       # runs on 127.0.0.1:3001 with workers: 1 and no retries. O shard separa os
       # specs entre runners, então cada shard mantém workers: 1.
-      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2
+      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: online-report-${{ matrix.shard }}
+          name: online-report-${{ matrix.slug }}
           path: |
             playwright-report/
             test-results/

@@ -101,11 +101,14 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(online).toContain("timeout-minutes: 12");
     expect(online.match(/weights: "43:57"/g)).toHaveLength(2);
     expect(online).toContain(
-      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online --shard=${{ matrix.shard }}/2",
+      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online ${{ matrix.args }}",
     );
-    expect(online).toContain("online (${{ matrix.shard }}/2)");
+    expect(online).toContain("online (${{ matrix.name }})");
+    expect(online).toContain("args: --shard=1/2 --grep-invert=spectator.joins.a.long.match");
+    expect(online).toContain("args: --shard=2/2 --grep-invert=spectator.joins.a.long.match");
+    expect(online).toContain("args: --grep=spectator.joins.a.long.match");
     expect(online).toContain("pnpm db:migrate");
-    expect(online).toContain("name: online-report-${{ matrix.shard }}");
+    expect(online).toContain("name: online-report-${{ matrix.slug }}");
     expect(online).toContain("fail-fast: false");
   });
 
