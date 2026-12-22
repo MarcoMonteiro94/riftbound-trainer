@@ -30,9 +30,9 @@ import {
 import { passSetup } from "./setup";
 
 test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
+  video: "on-first-retry",
+  trace: "on-first-retry",
+  screenshot: "only-on-failure",
 });
 
 const SEED = 7;

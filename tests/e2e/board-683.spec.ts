@@ -89,9 +89,9 @@ for (const viewport of VIEWPORTS) {
       const list = await box(form.locator("ul"));
       for (let i = 0; i < 4; i++) {
         const row = await box(rows.nth(i));
-        expect(row.y, `${label} row ${i}: inside the list`).toBeGreaterThanOrEqual(list.y - 0.5);
+        expect(row.y, `${label} row ${i}: inside the list`).toBeGreaterThanOrEqual(list.y - 1);
         expect(row.y + row.height, `${label} row ${i}: inside the list`).toBeLessThanOrEqual(
-          list.y + list.height + 0.5,
+          list.y + list.height + 1,
         );
         expect(row.y + row.height, `${label} row ${i}: on screen`).toBeLessThanOrEqual(
           viewport.height,

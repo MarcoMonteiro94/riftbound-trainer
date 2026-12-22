@@ -26,9 +26,9 @@ test.afterAll(async () => {
 });
 
 test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
+  video: "on-first-retry",
+  trace: "on-first-retry",
+  screenshot: "only-on-failure",
 });
 
 const SEED = 7;
@@ -244,17 +244,15 @@ for (const viewport of [
         .isVisible()
         .catch(() => false);
       if (turnTwo) break;
-      for (const [page, mobile] of [
-        [pageA, true],
-        [pageB, false],
-      ] as const) {
-        const action = page.getByTestId("chain-action");
-        if (!(await visible(action))) continue;
-        const text = (await action.textContent())?.trim();
-        if (text !== "Resolve" && text !== "Pass" && text !== "Pass Focus") continue;
-        if (!(await action.isEnabled().catch(() => false))) continue;
-        if (mobile) await action.tap();
-        else await action.click();
+      for (const page of [pageA, pageB]) {
+        // Lê o rótulo e clica no mesmo round-trip: sob carga o botão podia virar
+        // End Turn entre a leitura e o clique e encerrar o turno errado (#1226).
+        await page.evaluate(() => {
+          const button = document.querySelector<HTMLButtonElement>('[data-testid="chain-action"]');
+          if (button === null || button.disabled) return;
+          const text = button.textContent?.trim() ?? "";
+          if (text === "Resolve" || text === "Pass" || text === "Pass Focus") button.click();
+        });
       }
       await pageA.waitForTimeout(150);
     }

@@ -32,6 +32,8 @@ import { passSetup } from "./setup";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 import { OVERLAY_THEMES, setOverlayTheme } from "../support/overlay-matrix";
 
+// Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
+test.describe.configure({ mode: "serial" });
 let fixture: OnlineFixture;
 
 const SAVED_DECK_ID = "60316031-6031-4031-8031-603160316031";
@@ -87,7 +89,7 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
+test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 async function seedDeck(sql: postgres.Sql): Promise<void> {
   await sql`delete from decks where id = ${SAVED_DECK_ID}`;
@@ -170,25 +172,44 @@ async function playCardFromHand(page: Page, name: string, mobile: boolean): Prom
   const card = handCard(page, name);
   await expect(card).toBeEnabled();
   await press(card, mobile);
-  await page.waitForTimeout(180);
-  if (mobile) {
-    const here = page.getByRole("button", { name: /^Play here:/ });
-    for (let index = 0; index < (await here.count()); index += 1) {
-      const button = here.nth(index);
-      if ((await visible(button)) && (await button.isEnabled().catch(() => false))) {
-        await press(button, mobile);
-        await page.waitForTimeout(120);
-        break;
-      }
-    }
-  }
   const confirm = page.getByRole("button", { name: "Confirm play" });
-  if ((await visible(confirm)) && (await confirm.isEnabled().catch(() => false))) {
-    await press(confirm, mobile);
+  const autoPay = page.getByRole("button", { name: `Auto pay for ${name}` });
+  const here = page.getByRole("button", { name: /^Play here:/ });
+  const ready = async (locator: ReturnType<Page["getByRole"]>) => {
+    for (let i = 0; i < (await locator.count()); i += 1) {
+      const button = locator.nth(i);
+      if ((await visible(button)) && (await button.isEnabled().catch(() => false))) return true;
+    }
+    return false;
+  };
+  if (mobile) {
+    await expect
+      .poll(async () => (await ready(here)) || (await ready(confirm)) || (await ready(autoPay)))
+      .toBe(true);
+    if (await ready(here)) {
+      for (let index = 0; index < (await here.count()); index += 1) {
+        const button = here.nth(index);
+        if ((await visible(button)) && (await button.isEnabled().catch(() => false))) {
+          await press(button, mobile);
+          break;
+        }
+      }
+      await expect
+        .poll(
+          async () => (await ready(confirm)) || (await ready(autoPay)) || !(await visible(card)),
+        )
+        .toBe(true);
+    }
+  } else {
+    await expect
+      .poll(async () => (await ready(confirm)) || (await ready(autoPay)) || !(await visible(card)))
+      .toBe(true);
+  }
+  if (await ready(confirm)) {
+    await press(confirm.first(), mobile);
     return;
   }
-  const autoPay = page.getByRole("button", { name: `Auto pay for ${name}` });
-  if (await visible(autoPay)) await press(autoPay, mobile);
+  if (await ready(autoPay)) await press(autoPay.first(), mobile);
 }
 
 async function expectNoPageScroll(page: Page, label: string): Promise<void> {
@@ -322,6 +343,8 @@ async function expectDialogModal(
   await expect(dialog).toHaveAttribute("aria-labelledby", /.+/);
   await expect(dialog.getByRole("heading", { name: "Decision" })).toBeVisible();
   await expectNoPageScroll(page, options.label);
+  // A entrada do modal pode animar opacidade/transform: espera a visibilidade efetiva.
+  await expect.poll(async () => (await readModal(page)).visible).toBe(true);
   const metrics = await readModal(page);
   expect(metrics.visible, `${options.label}: dialog visible`).toBe(true);
   expect(metrics.headingFocused, `${options.label}: heading focused`).toBe(true);

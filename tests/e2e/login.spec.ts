@@ -77,6 +77,9 @@ test("account mode tablist follows arrow keys, Home/End and keeps only the activ
   page,
 }) => {
   await page.goto("/login");
+  // O efeito de mount foca o e-mail; esperar por ele garante que a hidratação
+  // terminou antes de exercitar o teclado do tablist (evita flake sob carga, #1226).
+  await expect(page.getByTestId("login-email")).toBeFocused();
   const signin = page.getByTestId("login-mode-signin");
   const create = page.getByTestId("login-mode-create");
 

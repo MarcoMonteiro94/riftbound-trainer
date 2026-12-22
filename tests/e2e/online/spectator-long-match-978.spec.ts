@@ -298,9 +298,9 @@ async function seqOf(page: Page): Promise<number> {
 }
 
 test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
+  video: "on-first-retry",
+  trace: "on-first-retry",
+  screenshot: "only-on-failure",
 });
 
 let fixture: OnlineFixture;

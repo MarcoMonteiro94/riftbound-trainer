@@ -35,6 +35,8 @@ import {
   E2E_PLAYER_ID,
 } from "../support/auth-state";
 
+// Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
+test.describe.configure({ mode: "serial" });
 let fixture: OnlineFixture;
 
 const SAVED_DECK_ID = "60316031-6031-4031-8031-609300010001";

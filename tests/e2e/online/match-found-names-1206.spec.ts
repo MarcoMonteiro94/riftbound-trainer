@@ -19,7 +19,7 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
+test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 async function playerContext(
   browser: Browser,

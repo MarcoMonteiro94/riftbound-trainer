@@ -27,6 +27,8 @@ import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
 import { passSetup } from "./setup";
 
+// Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
+test.describe.configure({ mode: "serial" });
 let fixture: OnlineFixture;
 
 function localDatabaseUrl(): string | null {
@@ -52,7 +54,7 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
+test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 function signedDelta(text: string): number {
   const clean = text

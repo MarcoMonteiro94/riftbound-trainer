@@ -21,9 +21,9 @@ test.afterAll(async () => {
 });
 
 test.use({
-  video: "on",
-  trace: "on",
-  screenshot: "on",
+  video: "on-first-retry",
+  trace: "on-first-retry",
+  screenshot: "only-on-failure",
 });
 
 const DESKTOP = { viewport: { width: 1440, height: 900 } } as const;
