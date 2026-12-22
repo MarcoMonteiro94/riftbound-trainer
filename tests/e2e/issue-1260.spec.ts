@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { waitForBoard } from "./helpers";
 
 // #1260: the side panel controls fit up to "999 / 999" at 1440x900 and 1280x720, and
 // a stunned unit has a readable, not-color-only indicator on the board.
@@ -20,13 +21,6 @@ function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
-async function boxOf(locator: Locator, label: string): Promise<Box> {
-  await expect(locator, label).toBeVisible();
-  const box = await locator.boundingBox();
-  expect(box, `${label} box`).not.toBeNull();
-  return box!;
-}
-
 test('side panel controls fit the widest undo counter "999 / 999" without overlap', async ({
   page,
 }, testInfo) => {
@@ -40,59 +34,84 @@ test('side panel controls fit the widest undo counter "999 / 999" without overla
     const at = `${viewport.width}x${viewport.height}`;
     await page.goto("/practice?scenario=occupied-battlefield");
     await expect(page.getByTestId("match-table")).toBeVisible();
-    const header = page.getByTestId("match-header");
+    await waitForBoard(page);
     // The counter is the only variable-length control; stress its longest value.
-    await page.evaluate(() => {
+    // Writing and measuring in one synchronous evaluate keeps a React re-render
+    // (hydration, tip or canvas measurement) from restoring "0 / 0" mid-check (#1324).
+    const measured = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('[data-testid="match-header"]');
+      const panel = document.querySelector<HTMLElement>('[data-area="panel"]');
       const position = document.querySelector<HTMLElement>('[data-testid="history-position"]');
-      if (position !== null) position.textContent = "999 / 999";
+      if (header === null) throw new Error("missing match header");
+      if (panel === null) throw new Error("missing side panel");
+      if (position === null) throw new Error("missing history counter");
+      const control = (selector: string, label: string): HTMLElement => {
+        const element = header.querySelector<HTMLElement>(selector);
+        if (element === null) throw new Error(`missing ${label}`);
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) throw new Error(`${label} is not visible`);
+        return element;
+      };
+      const boxOf = (element: HTMLElement, label: string): Box => {
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) throw new Error(`${label} has no box`);
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      };
+      position.textContent = "999 / 999";
+      const controls = [
+        boxOf(control('button[aria-label="Undo"]', "Undo"), "Undo"),
+        boxOf(control('[data-testid="history-toggle"]', "History"), "History"),
+        boxOf(control('button[aria-label="Redo"]', "Redo"), "Redo"),
+        boxOf(control('button[aria-label="Help"]', "Help"), "Help"),
+        boxOf(control('[data-testid="setup-toggle"]', "Setup"), "Setup"),
+        boxOf(control('button[aria-label="Concede"]', "Concede"), "Concede"),
+      ];
+      const headerBox = boxOf(header, "header");
+      const panelBox = boxOf(panel, "panel");
+      const counter = {
+        text: position.textContent,
+        scrollWidth: position.scrollWidth,
+        clientWidth: position.clientWidth,
+      };
+      const scroll = {
+        sh: document.documentElement.scrollHeight,
+        sw: document.documentElement.scrollWidth,
+        ih: innerHeight,
+        iw: innerWidth,
+      };
+      return { controls, headerBox, panelBox, counter, scroll };
     });
-    await page.waitForTimeout(150);
 
-    const controls = [
-      await boxOf(header.getByRole("button", { name: "Undo", exact: true }), `${at} Undo`),
-      await boxOf(header.getByRole("button", { name: /^History/ }), `${at} History`),
-      await boxOf(header.getByRole("button", { name: "Redo", exact: true }), `${at} Redo`),
-      await boxOf(header.getByRole("button", { name: "Help", exact: true }), `${at} Help`),
-      await boxOf(header.getByRole("button", { name: "Setup", exact: true }), `${at} Setup`),
-      await boxOf(header.getByRole("button", { name: "Concede", exact: true }), `${at} Concede`),
-    ];
-    for (let i = 0; i < controls.length; i += 1) {
-      for (let j = i + 1; j < controls.length; j += 1) {
+    for (let i = 0; i < measured.controls.length; i += 1) {
+      for (let j = i + 1; j < measured.controls.length; j += 1) {
         expect(
-          overlaps(controls[i]!, controls[j]!),
+          overlaps(measured.controls[i]!, measured.controls[j]!),
           `${at}: controls ${i} and ${j} do not overlap`,
         ).toBe(false);
       }
     }
-    const headerBox = await boxOf(header, `${at} header`);
-    const panelBox = await boxOf(page.locator('[data-area="panel"]'), `${at} panel`);
-    for (const control of controls) {
+    for (const control of measured.controls) {
       expect(control.x, `${at}: control inside header left`).toBeGreaterThanOrEqual(
-        headerBox.x - 1,
+        measured.headerBox.x - 1,
       );
       expect(control.x + control.width, `${at}: control inside header right`).toBeLessThanOrEqual(
-        headerBox.x + headerBox.width + 1,
+        measured.headerBox.x + measured.headerBox.width + 1,
       );
-      expect(control.y, `${at}: control inside panel`).toBeGreaterThanOrEqual(panelBox.y - 1);
-      expect(control.y + control.height).toBeLessThanOrEqual(panelBox.y + panelBox.height + 1);
+      expect(control.y, `${at}: control inside panel`).toBeGreaterThanOrEqual(
+        measured.panelBox.y - 1,
+      );
+      expect(control.y + control.height).toBeLessThanOrEqual(
+        measured.panelBox.y + measured.panelBox.height + 1,
+      );
     }
-    const counter = await page.getByTestId("history-position").evaluate((el) => ({
-      text: el.textContent,
-      scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth,
-    }));
-    expect(counter.text, `${at}: counter text`).toBe("999 / 999");
-    expect(counter.scrollWidth, `${at}: counter not clipped`).toBeLessThanOrEqual(
-      counter.clientWidth,
+    expect(measured.counter.text, `${at}: counter text`).toBe("999 / 999");
+    expect(measured.counter.scrollWidth, `${at}: counter not clipped`).toBeLessThanOrEqual(
+      measured.counter.clientWidth,
     );
-    const scroll = await page.evaluate(() => ({
-      sh: document.documentElement.scrollHeight,
-      sw: document.documentElement.scrollWidth,
-      ih: innerHeight,
-      iw: innerWidth,
-    }));
-    expect(scroll.sh, `${at}: no vertical scroll`).toBeLessThanOrEqual(scroll.ih);
-    expect(scroll.sw, `${at}: no horizontal scroll`).toBeLessThanOrEqual(scroll.iw);
+    expect(measured.scroll.sh, `${at}: no vertical scroll`).toBeLessThanOrEqual(measured.scroll.ih);
+    expect(measured.scroll.sw, `${at}: no horizontal scroll`).toBeLessThanOrEqual(
+      measured.scroll.iw,
+    );
   }
 });
 
