@@ -281,6 +281,7 @@
   gap: var(--space-4);
   min-height: 236px;
   padding: var(--space-4) var(--space-6);
+  container: you-rank / inline-size;
 }
 
 .hb h2 {
@@ -299,20 +300,30 @@
 
 .hr {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
+/* Quando posição e rank não cabem ao lado dos pontos, o rank desce. As duas
+   linhas ocupam a altura do emblema, então o cartão não cresce. */
 .hp {
+  --rank-line: 28px;
   flex: 1;
   font-family: var(--font-display);
   font-size: 24px;
   font-weight: 700;
-  line-height: 30px;
+  line-height: var(--rank-line);
 }
 
 .page .hp :global(.num) {
   font-size: 23px;
+}
+
+/* `.page *` zera a largura mínima: sem isto o rank vaza por baixo dos pontos.
+   Só com o link, para o esqueleto continuar numa linha. */
+.hp:has(.lnk) {
+  min-width: min-content;
 }
 
 .hp small {
@@ -338,10 +349,16 @@
 }
 
 .hp .lnk {
+  flex-wrap: wrap;
+  row-gap: 0;
+  margin-block: calc((var(--rank-line) - var(--touch-min)) / 2);
+  padding-block: calc((var(--touch-min) - var(--rank-line)) / 2);
   text-decoration-color: transparent;
 }
 
 .hpt {
+  flex: none;
+  margin-left: auto;
   font-size: 30px;
   line-height: 36px;
 }
@@ -1033,6 +1050,18 @@
   .page .nork :global(.btn) {
     width: 100%;
   }
+
+  /* Coluna estreita (980 com a barra lateral): o emblema desce um passo. */
+  @container you-rank (max-width: 279.98px) {
+    .page .emblem {
+      width: 44px;
+      height: 44px;
+    }
+
+    .hr {
+      gap: var(--space-2);
+    }
+  }
 }
 
 @media (max-width: 979.98px) {
@@ -1130,8 +1159,8 @@
   }
 
   .hp {
+    --rank-line: 19px;
     font-size: 17px;
-    line-height: 22px;
   }
 
   .page .hp :global(.num) {

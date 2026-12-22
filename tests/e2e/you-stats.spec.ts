@@ -12,6 +12,7 @@ import {
   mockYou,
   PAST_SEASON,
   SEASON,
+  statsOf,
   TEEMO_SLUG,
   WORLDS,
   type World,
@@ -651,6 +652,109 @@ test("fits six sizes in both themes: 44px targets, AA and chart labels apart", a
         Math.abs(loaded!.height - skeleton!.height),
         `${theme} ${viewport.width}x${viewport.height} jump`,
       ).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+/** As larguras em que a coluna do rank muda de tamanho. */
+const RANK_WIDTHS = [360, 390, 768, 844, 980, 1024, 1239, 1440] as const;
+/** Posição e pontos; o nome do rank sai dos pontos. */
+const RANKS = [
+  { label: "#34 Gold", position: 34, points: 1_650 },
+  { label: "#34 Platinum", position: 34, points: 1_735 },
+  { label: "#1,234 Platinum", position: 1_234, points: 1_735 },
+  { label: "#1,234 Diamond", position: 1_234, points: 1_999 },
+] as const;
+
+/** Onde o texto do rank e o dos pontos realmente caem, mesmo vazando da própria caixa. */
+async function rankBoxes(page: Page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    const textBox = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect();
+    };
+    const card = find("you-card");
+    const column = find("you-profile");
+    const link = find("you-position-link");
+    const emblem = find("you-rank").querySelector("svg, img")!.getBoundingClientRect();
+    const position = textBox(link);
+    const points = textBox(find("you-points"));
+    const apart = (a: DOMRect, b: DOMRect) =>
+      Math.round(
+        Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom) * 100,
+      ) / 100;
+    const inside = (box: DOMRect, frame: DOMRect) =>
+      box.left >= frame.left - 0.5 &&
+      box.right <= frame.right + 0.5 &&
+      box.top >= frame.top - 0.5 &&
+      box.bottom <= frame.bottom + 0.5;
+
+    const outside: string[] = [];
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const box = textBox(node);
+      if (box.width > 0 && !inside(box, card.getBoundingClientRect())) {
+        outside.push(node.textContent ?? "");
+      }
+    }
+    const frame = column.getBoundingClientRect();
+    for (const [name, box] of Object.entries({ emblem, position, points })) {
+      if (!inside(box, frame)) outside.push(`${name} leaves its column`);
+    }
+    const cut = [...find("you-rank").querySelectorAll<HTMLElement>("*"), find("you-rank")].filter(
+      (element) => getComputedStyle(element).textOverflow === "ellipsis",
+    ).length;
+    return {
+      height: card.getBoundingClientRect().height,
+      text: link.textContent,
+      gap: apart(position, points),
+      emblemGap: apart(emblem, position),
+      // Numa linha só, "#34" e o nome do rank dividem a mesma altura.
+      oneLine: position.height < parseFloat(getComputedStyle(link).lineHeight) * 1.5,
+      outside,
+      cut,
+    };
+  });
+}
+
+test("never lets the rank touch the points, up to #1,234 Diamond", async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockYou(page);
+  let shown: (typeof RANKS)[number] = RANKS[0];
+  await page.route("**/api/me/stats**", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const stats = statsOf(WORLDS.full(), query.get("mode") ?? "all", query.get("season") ?? SEASON);
+    const { position, points } = shown;
+    return route.fulfill({
+      json: { ...stats, ranked: { ...stats.ranked!, position, points, peak: points } },
+    });
+  });
+
+  const heights = new Map<number, number>();
+  for (const rank of RANKS) {
+    shown = rank;
+    await openYou(page);
+    for (const width of RANK_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const where = `${rank.label} at ${width}px`;
+      const boxes = await rankBoxes(page);
+      test.info().annotations.push({ type: "rank-gap", description: `${where}: ${boxes.gap}` });
+      expect(boxes.text, where).toBe(rank.label);
+      expect.soft(boxes.gap, `${where}: rank to points`).toBeGreaterThanOrEqual(8);
+      expect.soft(boxes.emblemGap, `${where}: emblem to rank`).toBeGreaterThanOrEqual(8);
+      expect.soft(boxes.outside, `${where}: outside`).toEqual([]);
+      expect.soft(boxes.cut, `${where}: ellipsis`).toBe(0);
+      // O rank que desce não pode crescer o cartão (o esqueleto tem uma linha).
+      const height = heights.get(width) ?? boxes.height;
+      heights.set(width, height);
+      expect.soft(Math.abs(boxes.height - height), `${where}: card height`).toBeLessThanOrEqual(1);
+      // Onde já cabia, continua como no protótipo.
+      if (rank.label === "#34 Gold" && (width === 390 || width === 1440)) {
+        expect.soft(boxes.oneLine, `${where}: one line`).toBe(true);
+      }
     }
   }
 });
