@@ -208,7 +208,7 @@ describe("YouView loaded state (#1101)", () => {
       "Annie Burn · Annie - Dark Child · Annie - Fiery",
     );
     expect(matches[0]?.querySelector('[data-testid="you-match-opponent-deck"]')?.textContent).toBe(
-      "Garen Starter · Garen - Commander · Garen - Might of Demacia",
+      "Garen - Commander · Garen - Might of Demacia",
     );
     expect(matches[0]?.querySelector('[data-testid="you-match-date"]')?.textContent).toBe(
       "2026-12-20 14:05 UTC",
@@ -635,7 +635,6 @@ describe("YouMatchDetail states (#1101)", () => {
     expect(yourDeck.textContent).toContain("Annie - Fiery");
     expect(yourDeck.textContent).toContain("Saved deck");
     const opponentDeck = query("you-match-detail-opponent-deck")!;
-    expect(opponentDeck.textContent).toContain("Garen Starter");
     expect(opponentDeck.textContent).toContain("Garen - Commander");
     expect(opponentDeck.textContent).toContain("Garen - Might of Demacia");
     expect(query("you-match-detail")?.textContent).toContain("Only deck summaries");
@@ -644,6 +643,22 @@ describe("YouMatchDetail states (#1101)", () => {
     expect(text).not.toContain("11111111-1111-4111-8111-111111111111");
     expect(text).not.toContain("Incinerate");
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  });
+
+  it("shows Deleted player when the opponent account no longer exists", async () => {
+    stubFetch((url) =>
+      url === "/api/me/stats"
+        ? jsonResponse(STATS_FIXTURE)
+        : jsonResponse({
+            items: [{ ...CASUAL_MATCH, opponent: null }],
+            nextCursor: null,
+          }),
+    );
+    await render(
+      <YouView profile={PROFILE} filters={DEFAULT_YOU_FILTERS} currentSeason={CURRENT_SEASON} />,
+    );
+    expect(query("you-match-opponent")?.textContent).toBe("vs Deleted player");
+    expect(query("you-match-opponent")?.textContent).not.toContain("Player");
   });
 
   it("omits ratings for a casual match", async () => {

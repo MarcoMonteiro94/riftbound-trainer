@@ -69,10 +69,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("GET /api/me/stats (#1100)", () => {
+const request = (path = "/api/me/stats") => new Request(`http://localhost${path}`);
+
+describe("GET /api/me/stats (#1100/#1310)", () => {
   it("returns 401 unauthorized for guests and never touches the repository", async () => {
     getSessionUser.mockResolvedValue(null);
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({
       error: "unauthorized",
@@ -88,7 +90,7 @@ describe("GET /api/me/stats (#1100)", () => {
       ...VIEWER,
       createdAt: "2027-01-01T00:00:00.000Z",
     });
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       error: "beta_required",
@@ -102,11 +104,13 @@ describe("GET /api/me/stats (#1100)", () => {
   it("returns the session user's stats with no-store and the current UTC season", async () => {
     getSessionUser.mockResolvedValue(VIEWER);
     getUserStats.mockResolvedValue(PAYLOAD);
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(200);
     expect(getUserStats).toHaveBeenCalledWith(DB, {
       accountId: VIEWER_ID,
+      mode: "all",
       season: "2026-12",
+      currentSeason: "2026-12",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = await response.json();
@@ -118,11 +122,44 @@ describe("GET /api/me/stats (#1100)", () => {
     expect(text).not.toContain("accountId");
   });
 
+  it("passes mode and season filters through and rejects invalid params with 400", async () => {
+    getSessionUser.mockResolvedValue(VIEWER);
+    getUserStats.mockResolvedValue(PAYLOAD);
+    const filtered = await GET(request("/api/me/stats?mode=ranked&season=2026-11"));
+    expect(filtered.status).toBe(200);
+    expect(getUserStats).toHaveBeenLastCalledWith(DB, {
+      accountId: VIEWER_ID,
+      mode: "ranked",
+      season: "2026-11",
+      currentSeason: "2026-12",
+    });
+    const all = await GET(request("/api/me/stats?season=all&accountId=other"));
+    expect(all.status).toBe(200);
+    expect(getUserStats).toHaveBeenLastCalledWith(DB, {
+      accountId: VIEWER_ID,
+      mode: "all",
+      season: "all",
+      currentSeason: "2026-12",
+    });
+
+    getUserStats.mockClear();
+    for (const [query, message] of [
+      ["mode=other", "Mode must be one of: all, casual, ranked."],
+      ["season=2026-13", "Season must be all or use YYYY-MM (for example 2026-12)."],
+    ] as const) {
+      const bad = await GET(request(`/api/me/stats?${query}`));
+      expect(bad.status).toBe(400);
+      expect(await bad.json()).toEqual({ error: "invalid_request", message });
+      expect(bad.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(getUserStats).not.toHaveBeenCalled();
+  });
+
   it("returns a generic 500 when the repository fails without leaking details", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     getSessionUser.mockResolvedValue(VIEWER);
     getUserStats.mockRejectedValue(new Error("connection refused postgresql://secret@db.internal"));
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "internal_error" });
     expect(response.headers.get("cache-control")).toBe("no-store");

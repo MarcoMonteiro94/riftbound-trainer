@@ -168,9 +168,11 @@ function apiItem(match: MockMatch) {
     matchId: match.matchId,
     mode: match.mode,
     result: match.result,
-    opponent: { displayName: match.opponentName },
+    opponent: { displayName: match.opponentName, legend: match.opponentDeck.legend },
     yourDeck: match.yourDeck,
-    opponentDeck: match.opponentDeck,
+    opponentDeck: { legend: match.opponentDeck.legend, champion: match.opponentDeck.champion },
+    score: null,
+    turns: null,
     durationMs: match.durationMs,
     startedAt: new Date(match.startedAtMs).toISOString(),
     finishedAt: new Date(match.finishedAtMs).toISOString(),
@@ -192,6 +194,7 @@ function apiDetail(match: MockMatch) {
   return {
     ...apiItem(match),
     ratings,
+    details: null,
     opponentEmail: "rival@test.local",
     opponentAccountId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     opponentDeckList: ["Incinerate", "Disintegrate"],
@@ -516,7 +519,12 @@ test("signed-in /you shows loading, profile, summary, top decks, recent matches 
   await expect(first.getByTestId("you-match-opponent")).toHaveText("vs Rival 1");
   await expect(first.getByTestId("you-match-mode")).toHaveText("Ranked");
   await expect(first.getByTestId("you-match-your-deck")).toContainText("Annie Burn");
-  await expect(first.getByTestId("you-match-opponent-deck")).toContainText("Lux Control");
+  const opponentDeckText = await first.getByTestId("you-match-opponent-deck").innerText();
+  await expect(first.getByTestId("you-match-opponent-deck")).toContainText(
+    "Lux - Lady of Luminosity",
+  );
+  await expect(first.getByTestId("you-match-opponent-deck")).toContainText("Lux - Light Mage");
+  expect(opponentDeckText).not.toContain("Lux Control");
   await expect(first.getByTestId("you-match-date")).toHaveText(utcDateTime(FIRST.finishedAtMs));
   await expect(first.getByTestId("you-match-duration")).toHaveText("2m 05s");
   await expect(first.getByTestId("you-match-reason")).toHaveText("Victory");
@@ -542,6 +550,43 @@ test("signed-in /you shows loading, profile, summary, top decks, recent matches 
   expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   expect(state.requests.some((url) => url.pathname === "/api/me/stats")).toBe(true);
   expect(state.requests.some((url) => url.pathname === "/api/me/matches")).toBe(true);
+});
+
+test("shows Deleted player for an opponent account that no longer exists (#1310)", async ({
+  page,
+}) => {
+  const deletedItem = {
+    ...apiItem(FIRST),
+    opponent: null,
+    opponentDeck: { legend: "Garen - Commander", champion: "Garen - Might of Demacia" },
+    score: null,
+    turns: null,
+  };
+  await page.route("**/api/me/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/me/stats") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(STATS_RESPONSE),
+      });
+      return;
+    }
+    if (url.pathname === "/api/me/matches") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [deletedItem], nextCursor: null }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/you");
+  const match = page.getByTestId("you-match").first();
+  await expect(match.getByTestId("you-match-opponent")).toHaveText("vs Deleted player");
+  await expect(match.getByTestId("you-match-opponent-deck")).toContainText("Garen - Commander");
+  await expect(match.getByTestId("you-match-opponent-deck")).not.toContainText("Lux Control");
 });
 
 test("/you stays sequential on the max:1 pool so both initial reads return 200 (#1113)", async ({
@@ -740,7 +785,10 @@ test("filters, cursor pagination, detail, 404 of another account and error retry
   await expect(page.getByTestId("you-match-detail-opponent-rating")).toHaveText("1500 → 1484");
   await expect(page.getByTestId("you-match-detail-your-deck")).toContainText("Annie Burn");
   await expect(page.getByTestId("you-match-detail-your-deck")).toContainText("Saved deck");
-  await expect(page.getByTestId("you-match-detail-opponent-deck")).toContainText("Lux Control");
+  await expect(page.getByTestId("you-match-detail-opponent-deck")).toContainText(
+    "Lux - Lady of Luminosity",
+  );
+  await expect(page.getByTestId("you-match-detail-opponent-deck")).not.toContainText("Lux Control");
   await expect(page.getByTestId("you-match-detail")).toContainText("Only deck summaries");
   await expect(page.getByTestId("you-match-back")).toHaveAttribute("href", "/you");
   const detailShot = await page.screenshot();

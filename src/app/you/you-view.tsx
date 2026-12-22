@@ -76,6 +76,7 @@ const MODE_LABELS: Readonly<Record<YouMode, string>> = {
 };
 
 function opponentName(item: UserMatchItem): string {
+  if (item.opponent === null) return "Deleted player";
   const name = item.opponent.displayName.trim();
   return name === "" ? "Player" : name;
 }
@@ -494,7 +495,7 @@ function MatchCard({ item }: { readonly item: UserMatchItem }) {
           <div>
             <dt>Opponent deck</dt>
             <dd data-testid="you-match-opponent-deck">
-              {item.opponentDeck.name} · {item.opponentDeck.legend} · {item.opponentDeck.champion}
+              {item.opponentDeck.legend} · {item.opponentDeck.champion}
             </dd>
           </div>
         </dl>
