@@ -12,7 +12,13 @@ export interface StoredOnlineSession {
   readonly seat: Seat;
 }
 
+const ONLINE_PREFIX = "riftbound.online.";
 const NAME_KEY = "riftbound.online.name";
+
+/** Nome escolhido no hub, escopado por conta para não vazar na troca de sessão (#1243). */
+export function onlineNameKey(accountId?: string): string {
+  return accountId === undefined ? NAME_KEY : `${NAME_KEY}.${accountId}`;
+}
 
 export function onlineSessionKey(code: string): string {
   return `riftbound.online.session.${code}`;
@@ -58,6 +64,40 @@ export function clearOnlineSession(code: string): void {
   }
 }
 
+/**
+ * Clears every online key (display name, per-room seat tokens, match origin/flags and the
+ * requeue request) from both storages. Used on account sign out so the next account does not
+ * inherit online residues from the previous one.
+ */
+export function clearOnlineAccountData(): void {
+  if (typeof window === "undefined") return;
+  let local: Storage | null = null;
+  let session: Storage | null = null;
+  try {
+    local = window.localStorage;
+  } catch {
+    // Storage blocked.
+  }
+  try {
+    session = window.sessionStorage;
+  } catch {
+    // Storage blocked.
+  }
+  for (const store of [local, session]) {
+    if (!store) continue;
+    try {
+      const keys: string[] = [];
+      for (let index = 0; index < store.length; index += 1) {
+        const key = store.key(index);
+        if (key !== null && key.startsWith(ONLINE_PREFIX)) keys.push(key);
+      }
+      for (const key of keys) store.removeItem(key);
+    } catch {
+      // Storage blocked: nothing to clear.
+    }
+  }
+}
+
 /** Normaliza um nome de assento vindo da conta (trim + limite do protocolo). */
 export function normalizeOnlineName(name: string | undefined): string | undefined {
   const trimmed = name?.trim();
@@ -65,22 +105,25 @@ export function normalizeOnlineName(name: string | undefined): string | undefine
   return trimmed.slice(0, MAX_NAME_LENGTH);
 }
 
-export function readOnlineName(): string | undefined {
+export function readOnlineName(accountId?: string): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    const name = window.sessionStorage.getItem(NAME_KEY);
+    const name = window.sessionStorage.getItem(onlineNameKey(accountId));
     return name !== null && name.trim() !== "" ? name : undefined;
   } catch {
     return undefined;
   }
 }
 
-export function writeOnlineName(name: string): void {
+export function writeOnlineName(name: string, accountId?: string): void {
   if (typeof window === "undefined") return;
   try {
+    const key = onlineNameKey(accountId);
     const trimmed = name.trim();
-    if (trimmed === "") window.sessionStorage.removeItem(NAME_KEY);
-    else window.sessionStorage.setItem(NAME_KEY, trimmed);
+    if (trimmed === "") window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, trimmed);
+    // Signed-in names are scoped by account; drop the legacy unscoped key from older builds.
+    if (accountId !== undefined) window.sessionStorage.removeItem(NAME_KEY);
   } catch {
     // ignore
   }

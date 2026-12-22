@@ -112,3 +112,20 @@ export function clearDraft(deckId: string | null): void {
     // Nothing to clear.
   }
 }
+
+/** Clears every draft (all saved decks plus `new`), e.g. on account sign out. */
+export function clearAllDrafts(): void {
+  const store = storage();
+  if (!store) return;
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < store.length; index += 1) {
+      const key = store.key(index);
+      if (key !== null && key.startsWith(PREFIX)) keys.push(key);
+    }
+    for (const key of keys) store.removeItem(key);
+    if (keys.length > 0) notify();
+  } catch {
+    // Nothing to clear.
+  }
+}

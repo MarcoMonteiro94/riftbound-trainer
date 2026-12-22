@@ -4,9 +4,11 @@ import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { signOutAction } from "@/app/login/actions";
+import { clearAllDrafts } from "@/app/decks/deck-draft";
+import { clearOnlineAccountData } from "@/app/online/online-session";
 import { SIGN_OUT_MESSAGES } from "@/lib/auth/errors";
 import { clearAccountSnapshots } from "@/lib/offline/store";
-import { clearMatchResults } from "@/lib/sim/client/match-store";
+import { clearActiveMatch, clearMatchResults } from "@/lib/sim/client/match-store";
 import styles from "./SignOutButton.module.css";
 
 export interface SignOutButtonProps {
@@ -47,6 +49,9 @@ export function SignOutButton({ className, testId = "sign-out", redirectTo }: Si
       return;
     }
     clearMatchResults();
+    clearActiveMatch();
+    clearAllDrafts();
+    clearOnlineAccountData();
     await clearAccountSnapshots().catch(() => {});
     setPending(false);
     router.replace(redirectTo ?? "/");
