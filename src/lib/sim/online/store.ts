@@ -64,7 +64,20 @@ export interface RoomRecord {
   readonly code: string;
   readonly hostSeat: Seat;
   readonly seats: Partial<
-    Record<Seat, { readonly name: string; readonly tokenHash: string; readonly accountId?: string }>
+    Record<
+      Seat,
+      {
+        readonly name: string;
+        readonly tokenHash: string;
+        readonly accountId?: string;
+        /**
+         * Internal persona marker (#1315): stored only inside the persisted
+         * seat JSON, never sent in RoomView/SeatView/presence or public APIs.
+         * A seat with `personaId` is a simulated online player.
+         */
+        readonly personaId?: string;
+      }
+    >
   >;
   /** Practice room: both seats may Undo/Redo moves from the shared history. */
   readonly practice: boolean;

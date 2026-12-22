@@ -38,6 +38,8 @@ export interface RoomExtension {
     info: MatchFinishedInfo,
   ): void | Promise<void>;
   onStateCommitted?(room: ActiveRoom, info: StateCommittedInfo): void | Promise<void>;
+  /** A room was rehydrated from the store (server restart / resume); extensions resync. */
+  onRoomLoaded?(room: ActiveRoom): void | Promise<void>;
   /** Undo/Redo moved the shared history; resync timers and observer projections. */
   onStateSynced?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
   onSeatConnected?(room: ActiveRoom, seat: Seat): void;
