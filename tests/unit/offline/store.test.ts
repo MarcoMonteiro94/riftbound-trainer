@@ -12,6 +12,7 @@ import {
   DECK_SNAPSHOT_KEY,
   PACK_META_KEY,
   PREFERENCE_KEYS,
+  clearAccountSnapshots,
   clearOfflineData,
   clearPackMeta,
   hydratePreferencesFromIdb,
@@ -282,6 +283,23 @@ async function testStore(backend: () => OfflineBackend) {
       rememberPreference("riftbound.boardTextScale", null, db);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(await readPreference("riftbound.boardTextScale", db)).toBeNull();
+    });
+
+    it("clears account snapshots while keeping preferences and the catalog (#1180)", async () => {
+      const db = backend();
+      await saveDeckSnapshot([DECK], db, 1000);
+      await saveHistorySnapshot([{ id: "m1", winner: "p1" }], db, 2000);
+      await saveCatalogSnapshot([CARD], db, 3000);
+      await savePreference("riftbound.theme", "dark", db);
+
+      await clearAccountSnapshots(db);
+
+      expect(await db.get("decks", DECK_SNAPSHOT_KEY)).toBeUndefined();
+      expect(await db.get("history", "recentMatches.v1")).toBeUndefined();
+      expect(await readDeckSnapshot(db)).toBeNull();
+      expect(await readHistorySnapshot(db)).toEqual([]);
+      expect((await readCatalogSnapshot(db))?.cards).toEqual([CARD]);
+      expect(await readPreference("riftbound.theme", db)).toBe("dark");
     });
 
     it("round-trips pack metadata and clears the catalog and metadata", async () => {

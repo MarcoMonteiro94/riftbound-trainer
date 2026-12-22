@@ -67,7 +67,10 @@ privado. `src/lib/offline/store.ts` valida tudo com Zod na leitura:
   `DeckSnapshotSync` em `/play` e `/decks`; offline o hub usa o snapshot para completar o que
   faltar no HTML cacheado. `DeckSnapshotSync` só grava quando o navegador está online (inclusive
   não grava ao hidratar HTML cacheado offline nem ao reconectar antes do `router.refresh()`), para
-  que a lista antiga do shell cacheado nunca apague um deck salvo do snapshot (#1122);
+  que a lista antiga do shell cacheado nunca apague um deck salvo do snapshot (#1122). No sign out
+  o `SignOutButton` limpa `savedDecks.v1` e o histórico da prática (localStorage + snapshot), para
+  que a conta seguinte no mesmo dispositivo nunca veja decks da conta anterior no `/play` offline
+  (#1180);
 - `preferences`: tema, música (quando ligada), `boardTextScale`, nível do bot, skip animation,
   auto-resolve, deck equipado e rascunhos locais (`riftbound.localDecks`). Cada writer de
   preferência continua usando `localStorage` (fonte síncrona) e espelha no IndexedDB via
@@ -155,6 +158,7 @@ pnpm exec playwright test tests/e2e/pwa-root-cache-1121.spec.ts --project=mobile
 pnpm exec playwright test tests/e2e/pwa-s9-offline-1124.spec.ts --project=desktop
 pnpm exec playwright test tests/e2e/pwa-s9-offline-1124.spec.ts --project=mobile
 pnpm exec playwright test tests/e2e/offline-signout-1123.spec.ts --project=desktop --project=mobile
+pnpm exec playwright test tests/e2e/offline-cross-account-1180.spec.ts --project=desktop --project=mobile
 ```
 
 O E2E sobe o build de produção, baixa o pacote, força `context.setOffline(true)` e verifica
