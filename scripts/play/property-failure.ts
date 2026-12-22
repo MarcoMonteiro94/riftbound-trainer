@@ -8,9 +8,12 @@ import path from "node:path";
 import type { Violation } from "./property";
 import type { RunConfig, RunResult } from "./property-run";
 
+/** Resultado do replay da sequência mínima: tempo esgotado é "unverified", não "não reproduz". */
+export type Verification = "reproduced" | "not-reproduced" | "unverified";
+
 export interface FailureReport {
   readonly violation: Violation | null;
-  readonly reproducedOnMinimal: boolean;
+  readonly verification: Verification;
   readonly config: {
     readonly deck: string;
     readonly seed: number;
@@ -51,11 +54,11 @@ export function failureReport(
   config: RunConfig,
   original: RunResult,
   minimal: readonly string[],
-  reproducedOnMinimal = false,
+  verification: Verification = "unverified",
 ): FailureReport {
   return {
     violation: original.violation,
-    reproducedOnMinimal,
+    verification,
     config: {
       deck: config.deck,
       seed: config.seed,
@@ -69,6 +72,21 @@ export function failureReport(
     step: original.step,
     howToReplay: `PROP_SEED=${baseSeed} E2E_PROPERTY=1 pnpm test:e2e:property`,
   };
+}
+
+/** Classifica o replay do mínimo; um replay que só estourou o tempo não é prova de não reproduzir. */
+export function minimalVerification(original: RunResult, verify: RunResult | null): Verification {
+  if (verify === null || verify.expired) return "unverified";
+  const expected = original.violation;
+  if (
+    expected !== null &&
+    verify.violation !== null &&
+    verify.violation.kind === expected.kind &&
+    verify.violation.detail === expected.detail
+  ) {
+    return "reproduced";
+  }
+  return "not-reproduced";
 }
 
 /** Grava a pasta da falha só com failure.json e (quando há) failure.png. */

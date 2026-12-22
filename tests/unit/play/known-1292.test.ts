@@ -3,12 +3,12 @@ import { matchKnown } from "../../../scripts/play/property";
 import { KNOWN } from "../../e2e/property/known";
 
 describe("known violations classification (#1292)", () => {
-  it("maps the unclickable battlefield ability button to #1297", () => {
+  it("no longer accepts a covered battlefield ability button after #1322", () => {
     for (const detail of [
       "button[Abilities of Azir - Ascendant, unit, cost 6, 8 Might, exhausted, Tank, with Doran's Shield, Brutalizer attached] is covered by span[Brutalizer, gear, cost 2, ready, Equip, attached] (0/49 points reach it, at 780,736)",
       "button[Abilities of Azir - Ascendant, unit, cost 6, 6 Might, exhausted] is covered by ul[You's units at Aspirant's Climb] (0/49 points reach it, at 780,736)",
     ]) {
-      expect(matchKnown({ kind: "covered", detail }, KNOWN)?.issue).toBe(1297);
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
     }
   });
 
@@ -75,17 +75,21 @@ describe("known violations classification (#1292)", () => {
     ).toBeUndefined();
   });
 
-  it("classifies the Equipment click-blocked timeout and covered equipped View as #1291", () => {
-    expect(
-      matchKnown(
-        {
-          kind: "click-blocked",
-          detail:
-            '\"Choose Daring Poro, unit, cost 2, 3 Might, exhausted, Assault 1, with Hand Hammer attached\": locator.click: Timeout 2500ms exceeded.',
-        },
-        KNOWN,
-      )?.issue,
-    ).toBe(1291);
+  it("no longer accepts an attached-gear click timeout or covered equipped View after #1322", () => {
+    for (const violation of [
+      {
+        kind: "click-blocked",
+        detail:
+          '\"Choose Daring Poro, unit, cost 2, 3 Might, exhausted, Assault 1, with Hand Hammer attached\": locator.click: Timeout 2500ms exceeded.',
+      },
+      {
+        kind: "covered",
+        detail:
+          "button[View Daring Poro, unit, cost 2, 3 Might, exhausted, with Hand Hammer attached] is covered by span[Hand Hammer] (0/49 points reach it, at 77,444)",
+      },
+    ]) {
+      expect(matchKnown(violation, KNOWN)).toBeUndefined();
+    }
     expect(
       matchKnown(
         {

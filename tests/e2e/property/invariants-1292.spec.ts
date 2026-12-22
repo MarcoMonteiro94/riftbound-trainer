@@ -205,7 +205,7 @@ test.describe("property invariants classification (#1292)", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("the unclickable battlefield Abilities button is still a violation and maps to #1297", async ({
+  test("the unclickable battlefield Abilities button is still a violation and not masked after #1322", async ({
     page,
   }) => {
     await page.setContent(
@@ -227,7 +227,7 @@ test.describe("property invariants classification (#1292)", () => {
     expect(found).toHaveLength(1);
     expect(found[0]!.kind).toBe("covered");
     expect(found[0]!.detail).toContain("button[Abilities of Azir - Ascendant");
-    expect(matchKnown(found[0]!, KNOWN)?.issue).toBe(1297);
+    expect(matchKnown(found[0]!, KNOWN)).toBeUndefined();
   });
 
   test("a genuinely covered button is still reported", async ({ page }) => {

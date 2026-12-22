@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   failureReport,
   failureSlug,
+  minimalVerification,
   violationLogLine,
   writeFailure,
 } from "../../../scripts/play/property-failure";
@@ -23,6 +24,7 @@ const result: RunResult = {
   actions: ["End Turn", "Resolve", "Pass Focus"],
   finished: false,
   step: 3,
+  expired: false,
 };
 
 describe("property failure artifact (#1292)", () => {
@@ -38,12 +40,12 @@ describe("property failure artifact (#1292)", () => {
   });
 
   it("keeps the original violation and the minimal actions in the report", () => {
-    const report = failureReport(12345, config, result, ["Resolve"], true);
-    expect(failureReport(12345, config, result, ["Resolve"]).reproducedOnMinimal).toBe(false);
+    const report = failureReport(12345, config, result, ["Resolve"], "reproduced");
+    expect(failureReport(12345, config, result, ["Resolve"]).verification).toBe("unverified");
     expect(report.violation).toEqual(result.violation);
     expect(report.originalActions).toEqual(result.actions);
     expect(report.minimalActions).toEqual(["Resolve"]);
-    expect(report.reproducedOnMinimal).toBe(true);
+    expect(report.verification).toBe("reproduced");
     expect(report.config).toEqual({
       deck: "azir",
       seed: 3990,
@@ -61,7 +63,7 @@ describe("property failure artifact (#1292)", () => {
       const slug = failureSlug(config);
       fs.mkdirSync(path.join(dir, slug));
       fs.writeFileSync(path.join(dir, slug, "trace.zip"), "stale trace");
-      const report = failureReport(12345, config, result, ["Resolve"], true);
+      const report = failureReport(12345, config, result, ["Resolve"], "reproduced");
       const artifact = writeFailure(dir, config, report, Buffer.from("png-bytes"));
       expect(artifact.dir).toBe(path.join(dir, slug));
       expect(artifact.files).toEqual(["failure.json", "failure.png"]);
@@ -73,9 +75,26 @@ describe("property failure artifact (#1292)", () => {
       expect(saved.violation).toEqual(result.violation);
       expect(saved.originalActions).toEqual(result.actions);
       expect(saved.minimalActions).toEqual(["Resolve"]);
+      expect(saved.verification).toBe("reproduced");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("reports an expired verification as unverified instead of not reproduced", () => {
+    const same: RunResult = { ...result, actions: ["Resolve"], expired: false };
+    expect(minimalVerification(result, null)).toBe("unverified");
+    expect(minimalVerification(result, { ...same, expired: true, violation: null })).toBe(
+      "unverified",
+    );
+    expect(minimalVerification(result, same)).toBe("reproduced");
+    expect(
+      minimalVerification(result, {
+        ...same,
+        violation: { kind: "covered", detail: "button[Other] is covered" },
+      }),
+    ).toBe("not-reproduced");
+    expect(minimalVerification(result, { ...same, violation: null })).toBe("not-reproduced");
   });
 
   it("writes the original failure before the shrink updates the minimal actions", () => {
@@ -88,7 +107,7 @@ describe("property failure artifact (#1292)", () => {
       ) as ReturnType<typeof failureReport>;
       expect(saved.originalActions).toEqual(result.actions);
       expect(saved.minimalActions).toEqual(result.actions);
-      expect(saved.reproducedOnMinimal).toBe(false);
+      expect(saved.verification).toBe("unverified");
       expect(saved.violation?.detail).toBe(result.violation?.detail);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

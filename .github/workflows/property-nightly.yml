@@ -6,10 +6,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Uma tela por job: 3 decks x 3 partidas x ~5 min não cabem em 30 min num job só.
   property:
-    name: e2e (property, nightly)
+    name: e2e (property, ${{ matrix.viewport }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: ["1440x900", "2560x1300", "390x844", "844x390"]
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_PROPERTY: "1"
@@ -18,6 +23,8 @@ jobs:
       PROP_RUNS: "3"
       PROP_SHRINK_BUDGET: "25"
       PROP_SHRINK_TIME: "60000"
+      PROP_VERIFY_TIME: "60000"
+      PROP_VIEWPORTS: ${{ matrix.viewport }}
       PROP_DECKS: azir,baron,annie
     steps:
       - uses: actions/checkout@v4
@@ -30,11 +37,32 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       # Random seed (printed in the log). Each violation found becomes an issue with seed + steps.
-      - run: pnpm test:e2e:property
+      - run: pnpm exec playwright test tests/e2e/property/property.spec.ts --project=desktop
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: property-failures-nightly
+          name: property-failures-nightly-${{ matrix.viewport }}
           path: test-results/property/
           if-no-files-found: ignore
           retention-days: 30
+
+  # Testes da pasta property que não dependem da tela rodam uma vez, num job só.
+  invariants:
+    name: e2e (property invariants)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_E2E: "1"
+      E2E_PROPERTY: "1"
+      E2E_WORKERS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm exec playwright test tests/e2e/property/invariants-1292.spec.ts tests/e2e/property/harness-1292.spec.ts --project=desktop

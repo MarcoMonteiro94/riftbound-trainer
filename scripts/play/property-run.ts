@@ -31,6 +31,23 @@ export const VIEWPORTS: readonly ViewportSpec[] = [
   { name: "844x390", width: 844, height: 390, mobile: true },
 ];
 
+/** Filtra as telas da suíte por `PROP_VIEWPORTS` ("390x844,844x390"); vazio = todas. */
+export function selectViewports(
+  raw: string | undefined,
+  all: readonly ViewportSpec[] = VIEWPORTS,
+): readonly ViewportSpec[] {
+  const names = (raw ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+  if (names.length === 0) return all;
+  const unknown = names.filter((name) => !all.some((v) => v.name === name));
+  if (unknown.length > 0) {
+    throw new Error(`Unknown PROP_VIEWPORTS: ${unknown.join(", ")}`);
+  }
+  return all.filter((v) => names.includes(v.name));
+}
+
 export interface RunConfig {
   readonly deck: string;
   readonly seed: number;
@@ -49,6 +66,8 @@ export interface RunResult {
   readonly finished: boolean;
   /** Em qual passo a violação apareceu (0 = antes de qualquer clique). */
   readonly step: number;
+  /** O deadline estourou antes de a partida terminar nem achar violação (não é "sem violação"). */
+  readonly expired: boolean;
   /** PNG do estado da violação, quando pedido em `RunOptions.screenshot`. */
   readonly screenshot?: Buffer;
 }
@@ -60,15 +79,23 @@ export interface RunOptions {
   readonly screenshot?: boolean;
 }
 
+export const DEFAULT_TIMEOUT_MS = 5_000;
+
 export async function newPlayContext(browser: Browser, v: ViewportSpec): Promise<BrowserContext> {
-  return browser.newContext({
+  const context = await browser.newContext({
     viewport: { width: v.width, height: v.height },
     isMobile: v.mobile,
     hasTouch: v.mobile,
     deviceScaleFactor: v.mobile ? 2 : 1,
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
+    baseURL:
+      process.env.E2E_BASE_URL ??
+      `http://localhost:${Number(process.env.E2E_APP_PORT ?? 3100) || 3100}`,
     storageState: authStatePath(),
   });
+  // Nenhuma espera do harness pode herdar os 30s padrão do Playwright: o alvo some entre
+  // um instante e outro e uma espera longa trava o worker sem falha visível.
+  context.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
+  return context;
 }
 
 /** Erros de console e de página desde o início (a invariante "nenhum erro de console"). */
@@ -110,10 +137,15 @@ async function candidates(page: Page): Promise<Candidate[]> {
   return out;
 }
 
-const seqOf = (page: Page) => page.getByTestId("match-table").getAttribute("data-seq");
+const seqOf = (page: Page) =>
+  page.getByTestId("match-table").getAttribute("data-seq", { timeout: DEFAULT_TIMEOUT_MS });
 
 async function isFinished(page: Page): Promise<boolean> {
-  return (await page.getByTestId("match-table").getAttribute("data-status")) === "finished";
+  return (
+    (await page
+      .getByTestId("match-table")
+      .getAttribute("data-status", { timeout: DEFAULT_TIMEOUT_MS })) === "finished"
+  );
 }
 
 /** Espera a vez do bot passar até haver algo a clicar; `null` se a partida acabou, `[]` se travou. */
@@ -133,7 +165,7 @@ async function waitForActions(
   }
 }
 
-async function click(page: Page, name: string): Promise<string | null> {
+export async function click(page: Page, name: string): Promise<string | null> {
   const button = page.getByRole("button", { name, exact: true }).first();
   // A prévia grande é só um visualizador (fecha com Esc): não deixa ela bloquear a próxima ação.
   const preview = page.locator('[aria-label*="large preview" i]').first();
@@ -166,11 +198,15 @@ async function click(page: Page, name: string): Promise<string | null> {
     // ele sumir e tenta de novo uma vez em vez de reportar um bloqueio que some sozinho.
     if (stillThere && !setupOpen) {
       const coveredByToast = await button
-        .evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return hit !== null && hit.closest('[data-testid="log-toast"]') !== null;
-        })
+        .evaluate(
+          (el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return hit !== null && hit.closest('[data-testid="log-toast"]') !== null;
+          },
+          undefined,
+          { timeout: 500 },
+        )
         .catch(() => false);
       if (coveredByToast) {
         const toast = page.locator('[data-testid="log-toast"]').first();
@@ -217,6 +253,7 @@ export async function playRun(
     violation: Violation | null,
     finished: boolean,
     step: number,
+    expired = false,
   ): Promise<RunResult> => {
     let screenshot: Buffer | undefined;
     if (violation !== null && options.screenshot) {
@@ -231,6 +268,7 @@ export async function playRun(
       actions: [...actions],
       finished,
       step,
+      expired,
       ...(screenshot === undefined ? {} : { screenshot }),
     };
   };
@@ -239,14 +277,14 @@ export async function playRun(
     if (watch.errors.length > 0) found.push({ kind: "console-error", detail: watch.errors[0]! });
     return found[0] ?? null;
   };
-  if (expired()) return finish(null, false, 0);
+  if (expired()) return finish(null, false, 0, true);
   const first = await check();
   if (first) return finish(first, false, 0);
-  if (expired()) return finish(null, false, 0);
+  if (expired()) return finish(null, false, 0, true);
   for (let step = 1; step <= total; step++) {
-    if (expired()) return finish(null, false, step - 1);
+    if (expired()) return finish(null, false, step - 1, true);
     const found = await waitForActions(page, script ? 4_000 : 15_000, options.deadline);
-    if (expired()) return finish(null, false, step - 1);
+    if (expired()) return finish(null, false, step - 1, true);
     if (found === null) return finish(null, true, step);
     if (found.length === 0) {
       if (script) continue;
@@ -289,7 +327,7 @@ export async function runOnce(
   options: RunOptions = {},
 ): Promise<RunResult> {
   if (options.deadline !== undefined && Date.now() >= options.deadline) {
-    return { violation: null, actions: [], finished: false, step: 0 };
+    return { violation: null, actions: [], finished: false, step: 0, expired: true };
   }
   const context = await newPlayContext(browser, config.viewport);
   try {

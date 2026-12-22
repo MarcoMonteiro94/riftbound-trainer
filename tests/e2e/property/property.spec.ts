@@ -4,12 +4,14 @@ import { createRng, matchKnown, shrink, type PlayMode } from "../../../scripts/p
 import {
   failureReport,
   failureSlug,
+  minimalVerification,
   violationLogLine,
   writeFailure,
+  type Verification,
 } from "../../../scripts/play/property-failure";
 import {
   runOnce,
-  VIEWPORTS,
+  selectViewports,
   type RunConfig,
   type RunResult,
   type ViewportSpec,
@@ -29,6 +31,8 @@ import { KNOWN } from "./known";
  *   PROP_RUNS          partidas por viewport e deck (padrão 1)
  *   PROP_SHRINK_BUDGET reproduções máx. do encolhimento por violação (padrão 10)
  *   PROP_SHRINK_TIME   limite em ms do encolhimento por violação (padrão 60000)
+ *   PROP_VERIFY_TIME   limite próprio do replay de verificação do mínimo (padrão 60000)
+ *   PROP_VIEWPORTS     telas, separadas por vírgula (padrão: as quatro)
  *   PROP_DECKS         decks, separados por vírgula (padrão azir,baron)
  */
 const BASE_SEED = Number(process.env.PROP_SEED ?? Math.floor(Math.random() * 1_000_000));
@@ -36,6 +40,8 @@ const STEPS = Number(process.env.PROP_STEPS ?? 60);
 const RUNS = Number(process.env.PROP_RUNS ?? 1);
 const SHRINK_BUDGET = Number(process.env.PROP_SHRINK_BUDGET ?? 10);
 const SHRINK_TIME_MS = Number(process.env.PROP_SHRINK_TIME ?? 60_000);
+const VERIFY_TIME_MS = Number(process.env.PROP_VERIFY_TIME ?? 60_000);
+const RUN_VIEWPORTS = selectViewports(process.env.PROP_VIEWPORTS);
 const DECKS = (process.env.PROP_DECKS ?? "azir,baron").split(",");
 const OUT = path.join(process.cwd(), "test-results", "property");
 
@@ -63,10 +69,10 @@ async function saveFailure(
   config: RunConfig,
   result: RunResult,
   minimal: readonly string[],
-  reproducedOnMinimal: boolean,
+  verification: Verification,
   testInfo: TestInfo,
 ): Promise<void> {
-  const report = failureReport(BASE_SEED, config, result, minimal, reproducedOnMinimal);
+  const report = failureReport(BASE_SEED, config, result, minimal, verification);
   const artifact = writeFailure(OUT, config, report, result.screenshot);
   for (const file of artifact.files) {
     await testInfo.attach(`${failureSlug(config)}/${file}`, {
@@ -76,13 +82,7 @@ async function saveFailure(
 }
 
 test.describe("board invariants in random matches (#782)", () => {
-  test.beforeAll(() => {
-    console.log(
-      `property suite: PROP_SEED=${BASE_SEED} steps=${STEPS} runs=${RUNS} shrinkTimeMs=${SHRINK_TIME_MS}`,
-    );
-  });
-
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of RUN_VIEWPORTS) {
     for (const [index, config] of configsFor(viewport).entries()) {
       const slug = failureSlug(config);
       // O título não pode carregar o seed sorteado: o Playwright coleta títulos e roda o worker
@@ -91,6 +91,13 @@ test.describe("board invariants in random matches (#782)", () => {
       test(`${title}: invariants hold`, async ({ browser }, testInfo) => {
         test.setTimeout(30 * 60_000);
         const started = Date.now();
+        testInfo.annotations.push({
+          type: "seed",
+          description: `PROP_SEED=${BASE_SEED} viewport=${viewport.name} steps=${STEPS} runs=${RUNS} shrinkTimeMs=${SHRINK_TIME_MS} verifyTimeMs=${VERIFY_TIME_MS}`,
+        });
+        console.log(
+          `property suite: viewport=${viewport.name} PROP_SEED=${BASE_SEED} steps=${STEPS} runs=${RUNS} shrinkTimeMs=${SHRINK_TIME_MS} verifyTimeMs=${VERIFY_TIME_MS}`,
+        );
         try {
           let result: RunResult;
           try {
@@ -146,28 +153,28 @@ test.describe("board invariants in random matches (#782)", () => {
               description: (error as Error).message.slice(0, 300),
             });
           }
+          // O replay do mínimo tem prazo próprio, fora do PROP_SHRINK_TIME; se ele estourar,
+          // o resultado é "unverified" (não "não reproduzido").
           let verify: RunResult | null = null;
           try {
-            verify = await runOnce(browser, config, minimal, { deadline: violationDeadline });
+            verify = await runOnce(browser, config, minimal, {
+              deadline: Date.now() + VERIFY_TIME_MS,
+            });
           } catch (error) {
             testInfo.annotations.push({
               type: "replay-error",
               description: (error as Error).message.slice(0, 300),
             });
           }
-          const reproducedOnMinimal =
-            verify !== null &&
-            verify.violation !== null &&
-            verify.violation.kind === result.violation.kind &&
-            verify.violation.detail === result.violation.detail;
-          await saveFailure(config, result, minimal, reproducedOnMinimal, testInfo);
+          const verification = minimalVerification(result, verify);
+          await saveFailure(config, result, minimal, verification, testInfo);
           console.log(
-            `[property] shrunk ${slug} original=${result.actions.length} minimal=${minimal.length} reproduced=${reproducedOnMinimal} actions=${JSON.stringify(minimal)}`,
+            `[property] shrunk ${slug} original=${result.actions.length} minimal=${minimal.length} verification=${verification} actions=${JSON.stringify(minimal)}`,
           );
           throw new Error(
             `Invariant violation: ${slug} PROP_SEED=${BASE_SEED}: ${result.violation.kind}: ${result.violation.detail}
 ` +
-              `  original ${result.actions.length} actions, minimal ${minimal.length}: ${minimal.join(" > ")}`,
+              `  original ${result.actions.length} actions, minimal ${minimal.length}, verification=${verification}: ${minimal.join(" > ")}`,
           );
         } finally {
           console.log(`[property] ${slug} took ${Math.round((Date.now() - started) / 1000)}s`);

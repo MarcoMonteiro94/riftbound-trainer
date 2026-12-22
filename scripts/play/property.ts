@@ -30,13 +30,20 @@ const MOVE = /^Move /;
 const CHOOSE = /^(Choose |Activate: )/;
 const HAND = /^Select .*, playable/;
 /** Botões que nunca entram no jogo aleatório (saem da partida, mexem em preferências ou só abrem painéis). */
-const IGNORED =
-  /^(Concede|Leave|Setup|Menu|Log|Help|Undo|Redo|History|Close log|Copy log|Show |Dismiss tip|Preview |Key events|Board |Exhaust |Abilities of|Cancel play$)/;
+const CHROME =
+  "Concede|Leave|Setup|Menu|Log|Help|Undo|Redo|History|Close log|Copy log|Dismiss tip|Preview |Key events|Board |Exhaust |Abilities of|Cancel play$";
+const IGNORED = new RegExp(`^(?:${CHROME}|Show )`);
+const DECISION_IGNORED = new RegExp(`^(?:${CHROME})`);
 
 /** Classifica um botão pelo nome acessível; `null` quando o jogo aleatório não o clica. */
 export function classifyButton(name: string, inDecision: boolean): ButtonKind | null {
   if (CHAIN.test(name)) return "chain";
-  if (inDecision) return /^(Close|Cancel)$/.test(name) ? null : "decision";
+  if (inDecision) {
+    // O diálogo do Decision carrega o botão Setup do painel (e controles fixos): abrir a
+    // gaveta travava a partida inteira como se fosse opção de decisão (#1292).
+    if (/^(Close|Cancel)$/.test(name) || DECISION_IGNORED.test(name)) return null;
+    return "decision";
+  }
   if (IGNORED.test(name)) return null;
   if (HAND.test(name)) return "hand";
   if (CONFIRM.test(name)) return "confirm";
