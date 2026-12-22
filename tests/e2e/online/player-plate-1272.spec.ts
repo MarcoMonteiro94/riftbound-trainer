@@ -28,8 +28,6 @@ test.afterAll(async () => {
   await fixture?.stop();
 });
 
-test.use({ video: "on", trace: "on", screenshot: "on" });
-
 const SEED = 7;
 const LONG_NAME_A = "Maria Fernanda Albuquerq";
 const LONG_NAME_B = "Bartholomew Maximilian";
