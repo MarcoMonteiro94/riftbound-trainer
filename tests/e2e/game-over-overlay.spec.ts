@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickHeaderButton } from "./helpers";
+import { clickHeaderButton, closeSetup, openSetup } from "./helpers";
 
 // #502 (spec §9, audit G4): the game ends over the final board. The board stays
 // rendered and frozen, the result is a popover on top with one primary action and
@@ -96,13 +96,10 @@ test("the result opens over the frozen final board, folds away and opens again",
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       }),
     );
-    // #499: under 520px "Replay same shuffle" takes its own row (one line), the other two share the row below.
-    const narrow = viewport.width < 520;
-    const even = narrow ? cells.slice(1) : cells;
-    if (narrow) {
-      expect(cells[0]!.y, label).toBeLessThan(cells[1]!.y);
-      expect(cells[0]!.width, label).toBeGreaterThan(cells[1]!.width * 1.5);
-    }
+    // #499/#1287: "Replay same shuffle" takes its own row at any width, the other two share the row below.
+    const even = cells.slice(1);
+    expect(cells[0]!.y, label).toBeLessThan(cells[1]!.y);
+    expect(cells[0]!.width, label).toBeGreaterThan(cells[1]!.width * 1.5);
     for (const cell of cells) {
       expect(Math.round(cell.height), label).toBeGreaterThanOrEqual(44);
       expect(cell.y, label).toBeGreaterThan(rematch.y);
@@ -155,4 +152,97 @@ test("the result enters in at most 250ms, and not at all with reduced motion", a
     .getByTestId("game-result")
     .evaluate((el) => getComputedStyle(el).animationName);
   expect(reduced).toBe("none");
+});
+
+const RESULT_VIEWPORTS = [
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+] as const;
+
+test("the result buttons keep their text inside, and the card fits, at every width, theme and outcome", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewports are set per case");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?seed=1&vs=hotseat");
+  await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
+  await openSetup(page);
+  const controls = page.getByRole("region", { name: "Practice" });
+  await controls.getByLabel("Switch to the player who acts").uncheck();
+  await controls.getByRole("button", { name: "Player 2" }).click();
+  await closeSetup(page);
+  await clickHeaderButton(page, "Concede");
+  await page.getByRole("button", { name: "Concede game" }).click();
+  const result = page.getByTestId("game-result");
+  await expect(result.getByRole("heading", { name: "Opponent wins" })).toBeVisible();
+
+  const checkResult = async (outcome: "win" | "loss") => {
+    for (const viewport of RESULT_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute("data-theme", value),
+          theme,
+        );
+        const label = `${outcome} ${viewport.width}x${viewport.height} ${theme}`;
+        const card = (await result.boundingBox())!;
+        expect(card.x, label).toBeGreaterThanOrEqual(0);
+        expect(card.y, label).toBeGreaterThanOrEqual(0);
+        expect(card.x + card.width, label).toBeLessThanOrEqual(viewport.width);
+        expect(card.y + card.height, label).toBeLessThanOrEqual(viewport.height);
+        expect(await noScroll(page), label).toEqual({ height: 0, width: 0 });
+
+        const buttons = await result.locator("button, a").evaluateAll((elements) =>
+          elements.map((element) => {
+            const style = getComputedStyle(element);
+            const box = element.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const text = range.getBoundingClientRect();
+            return {
+              text: (element.textContent ?? "").trim(),
+              scrollWidth: element.scrollWidth,
+              clientWidth: element.clientWidth,
+              box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
+              clearanceLeft: text.left - (box.left + parseFloat(style.borderLeftWidth)),
+              clearanceRight: box.right - parseFloat(style.borderRightWidth) - text.right,
+            };
+          }),
+        );
+        expect(
+          buttons.map((button) => button.text),
+          label,
+        ).toEqual(["View board", "New game", "Replay same shuffle", "Change deck", "Back to Play"]);
+        for (const button of buttons) {
+          expect(button.scrollWidth, `${label} ${button.text}`).toBeLessThanOrEqual(
+            button.clientWidth,
+          );
+          expect(button.clearanceLeft, `${label} ${button.text}`).toBeGreaterThanOrEqual(8);
+          expect(button.clearanceRight, `${label} ${button.text}`).toBeGreaterThanOrEqual(8);
+          expect(button.box.left, `${label} ${button.text}`).toBeGreaterThanOrEqual(card.x);
+          expect(button.box.right, `${label} ${button.text}`).toBeLessThanOrEqual(
+            card.x + card.width,
+          );
+          expect(button.box.top, `${label} ${button.text}`).toBeGreaterThanOrEqual(card.y);
+          expect(button.box.bottom, `${label} ${button.text}`).toBeLessThanOrEqual(
+            card.y + card.height,
+          );
+        }
+      }
+    }
+  };
+
+  await checkResult("loss");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await result.getByRole("button", { name: "View board" }).click();
+  await openSetup(page);
+  await controls.getByRole("button", { name: "Player 1" }).click();
+  await closeSetup(page);
+  await page.getByTestId("game-result-chip").click();
+  await expect(result.getByRole("heading", { name: "You win" })).toBeVisible();
+  await checkResult("win");
 });
