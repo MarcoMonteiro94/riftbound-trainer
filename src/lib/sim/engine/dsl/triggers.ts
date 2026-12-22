@@ -63,6 +63,7 @@ import { canonicalPayment } from "../payment";
 import { payCost, spendContext } from "../runes";
 import { recordSpent } from "../turn-counters";
 import {
+  isUnitLike,
   opponentOf,
   type CardDefinition,
   type CardDefinitionMap,
@@ -1436,8 +1437,15 @@ function mightChangedEvents(
   for (const id of (Object.keys(after.cards) as CardInstanceId[]).sort()) {
     const instance = after.cards[id]!;
     const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
-    if (def?.type !== "unit" || !Object.hasOwn(before.cards, id)) continue;
-    if (!isUnitLocation(locateCard(before, id)) || !isUnitLocation(locateCard(after, id))) {
+    if (def === undefined || !Object.hasOwn(before.cards, id)) continue;
+    const beforeDefId = before.cards[id]!.defId;
+    const beforeDef = Object.hasOwn(defs, beforeDefId) ? defs[beforeDefId] : undefined;
+    if (
+      !isUnitLike(before, beforeDef, id) ||
+      !isUnitLike(after, def, id) ||
+      !isUnitLocation(locateCard(before, id)) ||
+      !isUnitLocation(locateCard(after, id))
+    ) {
       continue;
     }
     const from = getMight(before, defs, id, providers, effectsBefore);

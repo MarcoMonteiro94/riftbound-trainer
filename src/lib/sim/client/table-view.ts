@@ -10,7 +10,7 @@ import {
   DEFAULT_RULES,
   HIDDEN_DEF_ID,
   isHandle,
-  isUnitGear,
+  isUnitLike as isUnitLikeInState,
   keywordsOf,
   opponentOf,
   resolveMight,
@@ -295,12 +295,11 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
       label: HIDDEN_CARD_LABEL,
     };
   }
-  const might =
-    def.type === "unit" || isUnitGear(ctx.state, id)
-      ? (({ printed, effective }) => ({ printed, effective }))(
-          resolveMight(ctx.state, ctx.defs, id, ctx.providers),
-        )
-      : null;
+  const might = isUnitLikeInState(ctx.state, def, id)
+    ? (({ printed, effective }) => ({ printed, effective }))(
+        resolveMight(ctx.state, ctx.defs, id, ctx.providers),
+      )
+    : null;
   const keywords = keywordsOf(ctx.state, ctx.defs, id, ctx.providers).map(keywordLabel);
   // A token has no print of its own name; it shows the print of its front face (#642).
   const printed =
@@ -469,10 +468,10 @@ function playerView(
   };
 }
 
-/** Whether `id` is a unit or a gear made a unit (Orianna, Upgrade!!!). */
+/** Whether `id` is a unit or a unit gear (printed, Orianna, Upgrade!!!). */
 function isUnitLike(ctx: Ctx, id: CardInstanceId): boolean {
   const def = ctx.defs[ctx.state.cards[id]?.defId ?? ""];
-  return def?.type === "unit" || (def !== undefined && isUnitGear(ctx.state, id));
+  return isUnitLikeInState(ctx.state, def, id);
 }
 
 /**

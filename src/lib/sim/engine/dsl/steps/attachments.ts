@@ -286,7 +286,9 @@ const copyRulesText: StepHandler<CopyRulesTextStep> = {
     const model = models.length === 1 ? models[0] : undefined;
     if (model === undefined) return { did: false, value: [] };
     const modelDef = env.ctx.defs[state.cards[model]!.defId];
-    if (modelDef?.type !== "unit") return { did: false, value: [] };
+    if (modelDef === undefined || !isUnitLike(state, modelDef, model)) {
+      return { did: false, value: [] };
+    }
     const abilities = modelDef.abilities ?? [];
     const copied: CardInstanceId[] = [];
     const sourceId = env.frame.source ?? undefined;

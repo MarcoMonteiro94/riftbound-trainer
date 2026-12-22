@@ -14,8 +14,12 @@ import type { KeywordId, KeywordInstance } from "./keyword";
 export type EffectOp =
   /** Layer 2 (479.2): the Base Might becomes `value` (fixed or a dynamic amount read now). */
   | { readonly kind: "setBaseMight"; readonly value: FixedAmount }
-  /** A gear becomes a unit gear with this Might until the effect ends (Orianna). */
-  | { readonly kind: "unitGear"; readonly might: number }
+  /**
+   * A gear becomes a unit gear with this Might until the effect ends (Orianna).
+   * `copied` marks the snapshot a `copyTraits` adds so a copy of a unit gear
+   * keeps being a unit gear with the model's Base Might.
+   */
+  | { readonly kind: "unitGear"; readonly might: number; readonly copied?: true }
   /** A legend borrowed from the side legends into the Legend Zone while the source is on the board (Neeko). */
   | { readonly kind: "borrowedLegend" }
   /**

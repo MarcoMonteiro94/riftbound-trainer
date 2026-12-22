@@ -24,6 +24,7 @@ import { playCardFromEffect, type EffectPlayOptions, type PlayTiming } from "../
 import { playSourceOf } from "../../play-from";
 import {
   cardInstanceId,
+  isUnitLike,
   opponentOf,
   type CardDefinition,
   type CardDefinitionMap,
@@ -265,7 +266,7 @@ function locationOptionList(
   const valid = validPlayLocations(state, controller, cardId, env.ctx.defs, providers);
   const allowed = valid.filter((location) => {
     if (
-      def.type === "unit" &&
+      isUnitLike(state, def, cardId) &&
       location.kind === "battlefield" &&
       hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers, {
         battlefield: location.id,
@@ -284,7 +285,7 @@ function locationOptionList(
       // battlefield joins the legal Locations for a unit (it need not be one
       // it controls), unless a restriction keeps units in the Base.
       const canAdd =
-        def.type === "unit" &&
+        isUnitLike(state, def, cardId) &&
         here?.kind === "battlefield" &&
         !hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers, {
           battlefield: here.id,

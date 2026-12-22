@@ -71,6 +71,7 @@ import { spendContext } from "./runes";
 import { perform } from "./replacement";
 import { canSpendXp } from "./dsl/steps/status";
 import {
+  isUnitLike,
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -146,7 +147,7 @@ function keywordChoicesOf(
     const index = seen.get(keyword.id) ?? 0;
     seen.set(keyword.id, index + 1);
     if (keyword.id === "accelerate") {
-      if (def.type === "unit") {
+      if (isUnitLike(state, def, cardId)) {
         out.push({ id: "kw:accelerate", keyword: "accelerate", cost: ACCELERATE_COST });
       }
     } else if (keyword.id === "repeat") {
