@@ -42,6 +42,40 @@ async function mockYouApis(page: Page) {
       body: JSON.stringify({ items: [], nextCursor: null }),
     }),
   );
+  const season = new Date().toISOString().slice(0, 7);
+  await page.route("**/api/leaderboard**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Cache-Control": "no-store" },
+      body: JSON.stringify({
+        season,
+        currentSeason: season,
+        seasons: [season],
+        entries: [],
+        me: null,
+      }),
+    }),
+  );
+  await page.route("**/api/stats/meta**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Cache-Control": "no-store" },
+      body: JSON.stringify({
+        period: "season",
+        season,
+        mode: "ranked",
+        periodLabel: "This season",
+        updatedAt: new Date().toISOString(),
+        matches: 0,
+        players: 0,
+        legends: [],
+        cells: [],
+        mirrors: [],
+      }),
+    }),
+  );
 }
 
 async function expectSidebarLinks(page: Page) {
@@ -124,11 +158,9 @@ test("desktop sidebar and mobile You tab reach /you, /stats and /leaderboard wit
       page.getByTestId("site-sidebar").getByRole("link", { name: "Stats", exact: true }),
     ).toHaveAttribute("aria-current", "page");
   }
-  const leaderboard = page.getByTestId("stats-leaderboard-link");
-  await expect(leaderboard).toHaveAttribute("href", "/leaderboard");
-  const leaderboardBox = (await leaderboard.boundingBox())!;
-  expect(leaderboardBox.height).toBeGreaterThanOrEqual(44);
-  await leaderboard.click();
+  // A tela nova de /stats (#1290) não traz link para o leaderboard; a navegação
+  // global continua disponível pela sidebar (desktop) e pela rota direta.
+  await page.goto("/leaderboard");
 
   await expect(page).toHaveURL(/\/leaderboard$/);
   await expect(page.getByTestId("leaderboard-page")).toBeVisible();
