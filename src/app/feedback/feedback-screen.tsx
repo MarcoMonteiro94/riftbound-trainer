@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FEEDBACK_STATUS_FILTERS,
@@ -19,6 +20,7 @@ import {
   FEEDBACK_STATUS_LABELS,
   FEEDBACK_TYPE_LABELS,
   FEEDBACK_TYPE_SHORT_LABELS,
+  feedbackLandingHref,
   feedbackListHref,
   formatFeedbackDate,
   summarizeBugContext,
@@ -84,7 +86,11 @@ type ListState =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
   | { readonly kind: "unauthorized" }
-  | { readonly kind: "ready"; readonly data: FeedbackListPayload };
+  | {
+      readonly kind: "ready";
+      readonly data: FeedbackListPayload;
+      readonly requestedPage: number;
+    };
 
 export interface FeedbackScreenProps {
   readonly initialStatus: FeedbackStatusFilter;
@@ -93,12 +99,15 @@ export interface FeedbackScreenProps {
 }
 
 export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackScreenProps) {
+  const router = useRouter();
   const status = initialStatus;
   const page = initialPage;
-  const [state, setState] = useState<ListState>({ kind: "loading" });
+  const [rawState, setState] = useState<ListState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sentNotice, setSentNotice] = useState(false);
+  const state: ListState =
+    rawState.kind === "ready" && rawState.requestedPage !== page ? { kind: "loading" } : rawState;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,7 +115,10 @@ export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackSc
     fetchFeedbackList({ status, page }, controller.signal)
       .then((data) => {
         if (!active) return;
-        setState({ kind: "ready", data });
+        setState({ kind: "ready", data, requestedPage: page });
+        if (data.page !== page) {
+          window.history.replaceState(null, "", feedbackListHref(status, data.page));
+        }
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -220,6 +232,7 @@ export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackSc
                   aria-current={active ? "page" : undefined}
                   data-active={active ? "true" : undefined}
                   data-testid={`feedback-filter-${filter}`}
+                  onClick={() => setSentNotice(false)}
                 >
                   <span>{FEEDBACK_STATUS_FILTER_LABELS[filter]}</span>
                   <span className={styles.filterCount} data-testid={`feedback-count-${filter}`}>
@@ -264,6 +277,7 @@ export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackSc
                     href="/feedback"
                     className="btn btn-secondary"
                     data-testid="feedback-show-all"
+                    onClick={() => setSentNotice(false)}
                   >
                     Show all
                   </Link>
@@ -336,6 +350,7 @@ export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackSc
                     href={feedbackListHref(status, state.data.page - 1)}
                     className="btn btn-secondary"
                     data-testid="feedback-prev"
+                    onClick={() => setSentNotice(false)}
                   >
                     Previous
                   </Link>
@@ -352,6 +367,7 @@ export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackSc
                     href={feedbackListHref(status, state.data.page + 1)}
                     className="btn btn-secondary"
                     data-testid="feedback-next"
+                    onClick={() => setSentNotice(false)}
                   >
                     Next
                   </Link>
@@ -372,7 +388,11 @@ export function FeedbackScreen({ initialStatus, initialPage, admin }: FeedbackSc
         defaultType="feedback"
         onSubmitted={() => {
           setSentNotice(true);
-          setAttempt((value) => value + 1);
+          if ((status === "all" || status === "open") && page === 1) {
+            setAttempt((value) => value + 1);
+          } else {
+            router.replace(feedbackLandingHref(status));
+          }
         }}
       />
     </>
@@ -515,11 +535,21 @@ function FeedbackDetailContent({
 }) {
   const [issueDialogOpen, setIssueDialogOpen] = useState(false);
   const [issueNotice, setIssueNotice] = useState<string | null>(null);
+  const [focusIssueLink, setFocusIssueLink] = useState(false);
+  const issueLinkRef = useRef<HTMLAnchorElement>(null);
   const context = item.context;
   const rows = context === null ? [] : summarizeBugContext(context);
   const submittedBy = item.submittedBy?.trim() || "Player";
   const logLines =
     context === null || context.log.trim() === "" ? 0 : context.log.split("\n").length;
+
+  useEffect(() => {
+    if (!focusIssueLink) return;
+    const link = issueLinkRef.current;
+    if (link === null) return;
+    link.focus({ preventScroll: true });
+    setFocusIssueLink(false);
+  }, [focusIssueLink, item.githubIssueUrl]);
 
   return (
     <>
@@ -673,6 +703,7 @@ function FeedbackDetailContent({
               </div>
               {item.githubIssueUrl !== null && item.githubIssueNumber !== null ? (
                 <a
+                  ref={issueLinkRef}
                   href={item.githubIssueUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -731,6 +762,7 @@ function FeedbackDetailContent({
             });
             setIssueNotice(`Created GitHub issue #${issue.number}.`);
             setIssueDialogOpen(false);
+            setFocusIssueLink(true);
           }}
         />
       ) : null}

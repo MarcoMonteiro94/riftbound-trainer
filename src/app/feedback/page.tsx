@@ -29,7 +29,6 @@ export default async function FeedbackPage({
   return (
     <main className={styles.page} data-testid="feedback-page">
       <FeedbackScreen
-        key={`${filters.status}:${filters.page}`}
         initialStatus={filters.status}
         initialPage={filters.page}
         admin={isAdminEmail(user.email)}

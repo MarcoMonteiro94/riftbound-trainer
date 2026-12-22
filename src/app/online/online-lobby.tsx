@@ -221,7 +221,11 @@ export function OnlineLobby({
                   <DeckArt option={selected} size="row" />
                   <span className={styles.deckInfo}>
                     <span className={styles.eyebrow}>Your deck</span>
-                    <span className={styles.deckName} data-testid="selected-deck-name">
+                    <span
+                      className={styles.deckName}
+                      data-testid="selected-deck-name"
+                      title={selected.name}
+                    >
                       {selected.name}
                     </span>
                     <span className={styles.deckMeta}>{deckMeta(selected)}</span>

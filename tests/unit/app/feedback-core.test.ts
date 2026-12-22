@@ -4,7 +4,9 @@ import {
   BUG_REPORT_LOG_MAX_CHARS,
   FEEDBACK_SCREENSHOT_MAX_BYTES,
   bugReportContextSchema,
+  clampFeedbackPage,
   defaultGithubIssueDraft,
+  feedbackLandingHref,
   feedbackListHref,
   feedbackStatusCounts,
   formatBugContextMarkdown,
@@ -131,6 +133,17 @@ describe("feedback contracts (#1210)", () => {
     expect(parseFeedbackListParams({})).toEqual({ status: "all", page: 1 });
     expect(feedbackListHref("all", 1)).toBe("/feedback");
     expect(feedbackListHref("open", 2)).toBe("/feedback?status=open&page=2");
+  });
+
+  it("clamps out-of-range pages and picks where a new feedback lands", () => {
+    expect(clampFeedbackPage(99, 2)).toBe(2);
+    expect(clampFeedbackPage(99, 0)).toBe(1);
+    expect(clampFeedbackPage(1, 2)).toBe(1);
+    expect(clampFeedbackPage(2, 2)).toBe(2);
+    expect(feedbackLandingHref("all")).toBe("/feedback");
+    expect(feedbackLandingHref("open")).toBe("/feedback?status=open");
+    expect(feedbackLandingHref("resolved")).toBe("/feedback");
+    expect(feedbackLandingHref("closed")).toBe("/feedback");
   });
 
   it("counts statuses with a sum in all", () => {

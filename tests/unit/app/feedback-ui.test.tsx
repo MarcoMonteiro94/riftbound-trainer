@@ -11,6 +11,11 @@ const api = vi.hoisted(() => ({
   updateFeedbackStatusRequest: vi.fn(),
   createGithubIssueRequest: vi.fn(),
   uploadFeedbackScreenshot: vi.fn(),
+  replace: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: api.replace }),
 }));
 
 vi.mock("next/link", () => ({
@@ -50,6 +55,7 @@ let root: Root;
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
+  window.history.replaceState(null, "", "/");
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -58,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
 });
 
@@ -330,6 +337,85 @@ describe("FeedbackScreen (#1210)", () => {
     expect(byTestId("feedback-list")).not.toBeNull();
     expect(api.fetchFeedbackList).toHaveBeenCalledTimes(2);
   });
+
+  async function submitFromList(title: string) {
+    act(() => byTestId<HTMLButtonElement>("new-feedback-button")!.click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    act(() => {
+      setValue(byTestId<HTMLInputElement>("feedback-title")!, title);
+      setValue(byTestId<HTMLTextAreaElement>("feedback-description")!, "It should show below.");
+    });
+    await act(async () => {
+      byTestId<HTMLButtonElement>("feedback-submit")!.click();
+    });
+    await flush();
+    act(() => byTestId<HTMLButtonElement>("feedback-sent-close")!.click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  }
+
+  it("moves a closed-filter submit to the All list where the item is listed", async () => {
+    api.fetchFeedbackList.mockResolvedValue({
+      ...listPayload(false),
+      status: "closed",
+      total: 0,
+      totalPages: 0,
+      items: [],
+    });
+    api.submitFeedbackRequest.mockResolvedValue({ id: DETAIL.id });
+    act(() => root.render(<FeedbackScreen initialStatus="closed" initialPage={1} admin={false} />));
+    await flush();
+    expect(byTestId("feedback-empty")).not.toBeNull();
+
+    await submitFromList("New from closed filter");
+    expect(api.replace).toHaveBeenCalledWith("/feedback");
+    expect(byTestId("feedback-sent-notice")?.textContent).toContain("It is listed below.");
+  });
+
+  it("moves a page-2 submit to page 1 and keeps the open filter", async () => {
+    api.fetchFeedbackList.mockResolvedValue({
+      ...listPayload(false),
+      status: "open",
+      page: 2,
+      total: 21,
+      totalPages: 2,
+    });
+    api.submitFeedbackRequest.mockResolvedValue({ id: DETAIL.id });
+    act(() => root.render(<FeedbackScreen initialStatus="open" initialPage={2} admin={false} />));
+    await flush();
+
+    await submitFromList("New from page two");
+    expect(api.replace).toHaveBeenCalledWith("/feedback?status=open");
+  });
+
+  it("refreshes in place when the new feedback already lands on this view", async () => {
+    api.fetchFeedbackList.mockResolvedValue(listPayload(false));
+    api.submitFeedbackRequest.mockResolvedValue({ id: DETAIL.id });
+    act(() => root.render(<FeedbackScreen initialStatus="all" initialPage={1} admin={false} />));
+    await flush();
+    expect(api.fetchFeedbackList).toHaveBeenCalledTimes(1);
+
+    await submitFromList("New on all page one");
+    expect(api.replace).not.toHaveBeenCalled();
+    expect(api.fetchFeedbackList).toHaveBeenCalledTimes(2);
+    expect(byTestId("feedback-sent-notice")?.textContent).toContain("It is listed below.");
+  });
+
+  it("rewrites an out-of-range URL to the page the API landed on", async () => {
+    api.fetchFeedbackList.mockResolvedValue({
+      ...listPayload(false),
+      page: 2,
+      total: 21,
+      totalPages: 2,
+    });
+    act(() => root.render(<FeedbackScreen initialStatus="all" initialPage={99} admin={false} />));
+    await flush();
+    expect(api.fetchFeedbackList).toHaveBeenCalledWith(
+      { status: "all", page: 99 },
+      expect.anything(),
+    );
+    expect(`${window.location.pathname}${window.location.search}`).toBe("/feedback?page=2");
+    expect(byTestId("feedback-list")).not.toBeNull();
+  });
 });
 
 describe("FeedbackDetailScreen (#1210)", () => {
@@ -425,6 +511,7 @@ describe("FeedbackDetailScreen (#1210)", () => {
     const link = byTestId<HTMLAnchorElement>("github-issue-link")!;
     expect(link.getAttribute("href")).toBe("https://github.com/owner/repo/issues/7");
     expect(link.textContent).toContain("View GitHub issue #7");
+    expect(document.activeElement).toBe(link);
     expect(byTestId("github-issue-create")).toBeNull();
     expect(byTestId("github-issue-notice")?.textContent).toContain("#7");
   });
