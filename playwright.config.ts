@@ -39,7 +39,7 @@ const skip = [
 // toque, layout, preview e overlay (mobile-preview, battlefield-preview,
 // hand-layout, decision-sheet, issue-914, etc.).
 const mobileRealPlayDuplicates =
-  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
+  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|issue-1247-unit-gear|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
 // Specs de smoke sem diferença de layout/interação entre desktop e celular rodam uma vez
 // no desktop (#1226). Ficam de fora os que medem viewports, toque, hover, overlays, PWA
 // e o modal de Trash com os viewports de celular.
@@ -70,6 +70,7 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
   "equipment",
   "facedown-click-771",
   "falling-star",
+  "feedback-1263",
   "guardian-angel",
   "guards",
   "hide-card",

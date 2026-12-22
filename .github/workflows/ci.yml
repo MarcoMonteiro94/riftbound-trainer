@@ -265,8 +265,8 @@ jobs:
     needs: checks
     if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # Desktops em 3 shards e mobile num só job (no-db junto): depois de cortar os
-    # specs duplicados entre viewports, o mobile cabe em ~6 min (#882/#1074/#1226).
+    # Desktops em 3 shards com 4 workers (o build vem pronto do checks, sobrou
+    # núcleo) e mobile em 2 shards com 3 workers + no-db junto (#882/#1074/#1226).
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -278,25 +278,31 @@ jobs:
             # Reequilibrado no run 50956307269 (260/299/426s de teste): o 3/3 tinha
             # overlay-matrix-r2/routes/side-panel; 138:208:182 tira testes do 3/3 (#1226).
             weights: "138:208:182"
+            workers: "4"
           - name: desktop 2/3
             slug: desktop-2
             args: --project=desktop --shard=2/3
             weights: "138:208:182"
+            workers: "4"
           - name: desktop 3/3
             slug: desktop-3
             args: --project=desktop --shard=3/3
             weights: "138:208:182"
+            workers: "4"
           - name: mobile 1/2
             slug: mobile-1
             args: --project=mobile --project=no-db --shard=1/2
             weights: ""
+            workers: "3"
           - name: mobile 2/2
             slug: mobile-2
             args: --project=mobile --project=no-db --shard=2/2
             weights: ""
+            workers: "3"
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
+      E2E_WORKERS: ${{ matrix.workers }}
       # The deck editor specs save to this Postgres.
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
     services:
