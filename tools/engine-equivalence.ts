@@ -1,20 +1,25 @@
 /**
  * Equivalência do engine contra a main (#1313): joga partidas deterministas
- * (seed fixa, randomBot nos dois assentos, decks de torneio e starters nos
- * dois assentos) e faz um hash por passo da lista de jogadas legais e do
- * estado. O hash corrente de cada partida é o SHA-256 de todos os hashes de
- * passo; comparar os digests prova que cada passo foi idêntico.
+ * (seed fixa, randomBot nos dois assentos; 180 partidas de torneio × starter
+ * e 20 de catalogDeck/catalogMatch) e faz um hash por passo da lista de
+ * jogadas legais e do estado. O hash corrente de cada partida é o SHA-256 de
+ * todos os hashes de passo; comparar os digests prova que cada passo foi
+ * idêntico.
  *
- * Uso:
- *   # grava/confere 200 partidas (padrão)
- *   pnpm exec tsx --tsconfig tsconfig.json tools/engine-equivalence.ts --check
- *   pnpm exec tsx --tsconfig tsconfig.json tools/engine-equivalence.ts --write
- *   # lote parcial (para caber em janelas de alguns minutos)
+ * Uso (não há baseline nem fixture padrão: grave na main e confira na branch):
+ *   # na main, grava a linha de base das 200 partidas
+ *   pnpm exec tsx --tsconfig tsconfig.json tools/engine-equivalence.ts \
+ *     --out=/tmp/engine-equivalence-main.json
+ *   # na branch, confere contra esse arquivo
+ *   pnpm exec tsx --tsconfig tsconfig.json tools/engine-equivalence.ts \
+ *     --check --baseline=/tmp/engine-equivalence-main.json
+ *   # lote parcial (mescla no --out quando o índice não começa em 0 ou count < 200)
  *   pnpm exec tsx --tsconfig tsconfig.json tools/engine-equivalence.ts \
  *     --start=0 --count=100 --out=/tmp/eq-0.json
+ *   # sem --out/--check: imprime o JSON das partidas no stdout
  *
- * O teste do CI (`tests/unit/engine/engine-equivalence-1313.test.ts`) roda uma
- * amostra pequena contra o fixture gravado na main.
+ * O teste de invariantes do CI (`tests/unit/engine/effect-filters-1313.test.ts`)
+ * não depende deste arquivo; esta ferramenta é a prova pontual contra a main.
  */
 
 import { createHash } from "node:crypto";
@@ -24,6 +29,9 @@ import { botInput, botRng, randomBot } from "@/lib/sim/ai";
 import {
   STARTER_DECKS,
   TOURNAMENT_DECKS,
+  catalogDeck,
+  catalogMatch,
+  deckableLegendNames,
   starterDeckConfig,
   starterDefinitions,
   tournamentDeckConfig,
@@ -49,6 +57,9 @@ import {
 const TRUSTED = { trusted: true } as const;
 export const EQUIVALENCE_BASE_SEED = 90000;
 export const EQUIVALENCE_GAMES = 200;
+/** As últimas partidas usam decks legais sorteados do catálogo (`catalogDeck`/`catalogMatch`). */
+export const EQUIVALENCE_CATALOG_GAMES = 20;
+const CATALOG_START = EQUIVALENCE_GAMES - EQUIVALENCE_CATALOG_GAMES;
 
 export interface EquivalenceGame {
   readonly index: number;
@@ -67,6 +78,14 @@ export function equivalenceConfig(index: number): {
   readonly config: GameConfigInput;
   readonly defs: CardDefinitionMap;
 } {
+  const seed = EQUIVALENCE_BASE_SEED + index;
+  if (index >= CATALOG_START) {
+    const position = index - CATALOG_START;
+    const legends = deckableLegendNames();
+    const firstLegend = legends[position % legends.length]!;
+    const secondLegend = legends[(position + 1) % legends.length]!;
+    return catalogMatch(seed, catalogDeck(firstLegend, seed), catalogDeck(secondLegend, seed + 1));
+  }
   const tournament = TOURNAMENT_DECKS[
     index % TOURNAMENT_DECKS.length
   ]! as unknown as TournamentDeck;
@@ -75,7 +94,6 @@ export function equivalenceConfig(index: number): {
     ...starterDefinitions(),
     ...tournamentDeckDefinitions(tournament),
   } as CardDefinitionMap;
-  const seed = EQUIVALENCE_BASE_SEED + index;
   const players =
     index % 2 === 0
       ? { p1: tournamentDeckConfig(tournament), p2: starterDeckConfig(starter) }
@@ -178,11 +196,7 @@ if (isMain) {
       count: { type: "string", default: String(EQUIVALENCE_GAMES) },
       out: { type: "string" },
       check: { type: "boolean", default: false },
-      write: { type: "boolean", default: false },
-      baseline: {
-        type: "string",
-        default: "tests/unit/engine/fixtures/engine-equivalence-1313.json",
-      },
+      baseline: { type: "string" },
     },
   });
   const start = Number(args.start);
@@ -190,11 +204,14 @@ if (isMain) {
   if (!Number.isInteger(start) || start < 0 || !Number.isInteger(count) || count < 1) {
     throw new Error("--start and --count must be integers (start >= 0, count >= 1).");
   }
+  if (args.check && args.baseline === undefined) {
+    throw new Error("--check requires --baseline=<file> (gravado na main com --out=<file>).");
+  }
   const startedAt = Date.now();
   const games = equivalenceGames(start, count);
   const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
-  if (args.write || args.out !== undefined) {
-    const path = args.out ?? "tests/unit/engine/fixtures/engine-equivalence-1313.json";
+  if (args.out !== undefined) {
+    const path = args.out;
     // Lotes parciais são mesclados por índice; o arquivo final fica ordenado.
     let merged = games;
     if (args.start !== "0" || args.count !== String(EQUIVALENCE_GAMES)) {
@@ -217,16 +234,17 @@ if (isMain) {
     console.log(`wrote ${games.length} games (${elapsed}s) to ${path}`);
   }
   if (args.check) {
-    const baseline = readBaseline(args.baseline);
+    const baselinePath = args.baseline!;
+    const baseline = readBaseline(baselinePath);
     const result = compare(baseline, games);
     if (!result.ok) {
       console.error(result.mismatches.join("\n"));
       process.exitCode = 1;
     } else {
-      console.log(`ok: ${games.length} games (${elapsed}s) match ${args.baseline}`);
+      console.log(`ok: ${games.length} games (${elapsed}s) match ${baselinePath}`);
     }
   }
-  if (!args.write && args.out === undefined && !args.check) {
+  if (args.out === undefined && !args.check) {
     console.log(
       `${JSON.stringify({ baseSeed: EQUIVALENCE_BASE_SEED, games }, null, 2)}\n` + `(${elapsed}s)`,
     );

@@ -192,7 +192,14 @@ function computeEffects(
   providers: readonly EffectProvider[],
   filter?: EffectOpFilter,
 ): ContinuousEffect[] {
-  return [...plain.effects, ...providers.flatMap((provide) => provide(plain, defs, filter))];
+  const stored =
+    filter === undefined
+      ? plain.effects
+      : plain.effects.filter((effect) => filter.accepts(effect.op.kind));
+  const provided = providers.flatMap((provide) => provide(plain, defs, filter));
+  const accepted =
+    filter === undefined ? provided : provided.filter((effect) => filter.accepts(effect.op.kind));
+  return [...stored, ...accepted];
 }
 
 interface EffectsCacheEntry {
