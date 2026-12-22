@@ -40,6 +40,7 @@ import { InternalEngineError } from "./errors";
 import { matchesFilter } from "./dsl/evaluate";
 import { currentCardOf } from "./dsl/passives";
 import { allEffects, type EffectProvider } from "./layers";
+import { BONUS_DAMAGE_EFFECTS } from "./effect-filters";
 import {
   hasScriptReplacement,
   perform,
@@ -231,7 +232,7 @@ export function bonusDamageOf(
 ): number {
   const resolving = resolvingSource(state);
   const card = currentCardOf(state);
-  const total = allEffects(state, defs, providers)
+  const total = allEffects(state, defs, providers, BONUS_DAMAGE_EFFECTS)
     .filter(
       (effect) =>
         effect.target === seat &&
@@ -284,7 +285,7 @@ export function bonusDamageOnUnit(
   const resolving = resolvingSource(state);
   const card = currentCardOf(state);
   const controller = state.cards[unit]?.controller ?? state.turn.turnPlayer;
-  return allEffects(state, defs, providers)
+  return allEffects(state, defs, providers, BONUS_DAMAGE_EFFECTS)
     .filter(
       (effect) =>
         effect.target === unit &&

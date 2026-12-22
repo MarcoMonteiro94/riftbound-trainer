@@ -18,6 +18,7 @@
 
 import { matchesFilter } from "./dsl/evaluate";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
+import { PAID_LOCATION_EFFECTS } from "./effect-filters";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { isOpen, locationOf } from "./query";
@@ -273,7 +274,7 @@ export function forcedPaidDestination(
   if (cardId === undefined) return null;
   const paid = optionalCostIdsOf(item as ChainItem);
   if (paid.length === 0) return null;
-  const effects = activeEffects(state, defs, providers);
+  const effects = activeEffects(state, defs, providers, PAID_LOCATION_EFFECTS);
   for (const candidate of paidDestinationEffects(
     state,
     item.controller,
@@ -367,7 +368,7 @@ export function validPlayLocations(
   if (def === undefined || (def.type !== "unit" && def.type !== "gear")) return [];
   const unitLike = def.type === "unit" || isPrintedUnitGear(def);
   // `effects`: os `activeEffects` já calculados (quem consulta várias cartas os reusa).
-  effects ??= activeEffects(state, defs, providers);
+  effects ??= activeEffects(state, defs, providers, PAID_LOCATION_EFFECTS);
   const permissions = permissionEffects(seat, cardId, def, effects);
   const exclusive = permissions.filter(({ op }) => op.only === true);
   const found: Location[] = [];

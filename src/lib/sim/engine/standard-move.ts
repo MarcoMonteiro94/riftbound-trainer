@@ -13,6 +13,7 @@
 import type { Draft } from "immer";
 import { assertPriority } from "./chain";
 import { activeEffects } from "./dsl/passives";
+import { STANDARD_MOVE_COST_EFFECTS } from "./effect-filters";
 import { isIllegalIntentError } from "./errors";
 import type { Reject } from "./errors";
 import { hasKeyword } from "./keywords";
@@ -120,7 +121,8 @@ export function standardMoveCost(
   unitCount: number,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
-  effects: readonly ContinuousEffect[] = activeEffects(state, defs, providers),
+  effects: readonly ContinuousEffect[] =
+    activeEffects(state, defs, providers, STANDARD_MOVE_COST_EFFECTS),
 ): Cost {
   if (unitCount <= 0 || destination.kind !== "battlefield") return { energy: 0, power: [] };
   const extra = unitCount - 1;

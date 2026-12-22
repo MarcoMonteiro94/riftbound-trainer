@@ -20,6 +20,7 @@ import { tokenDefinitionId } from "./token";
 import { locateCard } from "../zones";
 import { keywordsOf } from "../keywords";
 import { allEffects, type EffectProvider } from "../layers";
+import { LOCAL_REPLACEMENT_EFFECTS } from "../effect-filters";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import { attachedAbilities } from "./equipment";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
@@ -171,7 +172,7 @@ export function printedReplacements(
         defs,
         card.id,
         providers,
-        (allContinuous ??= allEffects(state, defs, providers)),
+        (allContinuous ??= allEffects(state, defs, providers, LOCAL_REPLACEMENT_EFFECTS)),
       ),
     ).filter((ability) => ability.kind === "replacement");
     const abilities = [...(def.abilities ?? []), ...attached, ...keywordAbilities];

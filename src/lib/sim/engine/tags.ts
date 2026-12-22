@@ -10,7 +10,8 @@
  */
 
 import { InternalEngineError } from "./errors";
-import { collectEffects, effectsOn, type EffectProvider } from "./layers";
+import { allEffects, effectsOn, type EffectProvider } from "./layers";
+import { TAG_EFFECTS } from "./effect-filters";
 import type { CardDefinitionMap, CardInstanceId, ContinuousEffect, GameState } from "./types";
 
 function byTimestamp(a: ContinuousEffect, b: ContinuousEffect): number {
@@ -39,7 +40,9 @@ export function tagsOf(
   };
   for (const tag of instance.addedTags ?? []) add(tag);
   const altering = (
-    effects === undefined ? collectEffects(state, defs, id, providers) : effectsOn(effects, id)
+    effects === undefined
+      ? effectsOn(allEffects(state, defs, providers, TAG_EFFECTS), id)
+      : effectsOn(effects, id)
   )
     .filter((effect) => effect.layer === 2)
     .sort(byTimestamp);

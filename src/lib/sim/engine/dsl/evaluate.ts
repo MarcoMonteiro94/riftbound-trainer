@@ -18,6 +18,7 @@ import { costOfCard } from "../card-cost";
 import { InternalEngineError } from "../errors";
 import { hasKeyword, keywordValue } from "../keywords";
 import { allEffects, mightForReference } from "../layers";
+import { EVALUATE_EFFECTS, UNTARGETABLE_EFFECTS } from "../effect-filters";
 import { victoryScoreOf } from "../points";
 import { locationOf } from "../query";
 import { HIDDEN_DEF_ID } from "../projection";
@@ -1182,7 +1183,10 @@ export function isUntargetable(
   if (!instance) return false;
   const at = where === undefined ? locateCard(state, objectId) : where;
   const controller = controllerOfObject(state, instance, at);
-  return (effects ?? allEffects(state, ctx.defs, ctx.rules.effectProviders)).some(
+  return (
+    effects ??
+    allEffects(state, ctx.defs, ctx.rules.effectProviders, UNTARGETABLE_EFFECTS)
+  ).some(
     (effect) =>
       effect.target === objectId &&
       effect.op.kind === "untargetable" &&
@@ -1211,7 +1215,8 @@ export function objectsMatching(
 ): CardInstanceId[] {
   // Os efeitos contínuos são derivados uma vez por chamada, não por objeto (#599).
   let derived: readonly ContinuousEffect[] | undefined;
-  const effects = () => (derived ??= allEffects(state, ctx.defs, ctx.rules.effectProviders));
+  const effects = () =>
+    (derived ??= allEffects(state, ctx.defs, ctx.rules.effectProviders, EVALUATE_EFFECTS));
   const scan: MatchOptions = { locate: locatorOf(state), effects };
   const untargetable = (id: CardInstanceId) =>
     isUntargetable(state, id, ctx, effects(), scan.locate!(id));

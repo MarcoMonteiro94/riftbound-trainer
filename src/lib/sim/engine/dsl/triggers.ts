@@ -59,6 +59,7 @@ import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from ".
 import type { FinalizationEnv } from "../finalize";
 import { keywordsOf } from "../keywords";
 import { allEffects, getMight } from "../layers";
+import { MIGHT_EFFECTS, TRIGGER_EFFECTS } from "../effect-filters";
 import { canonicalPayment } from "../payment";
 import { payCost, spendContext } from "../runes";
 import { recordSpent } from "../turn-counters";
@@ -1055,7 +1056,12 @@ export function collectTriggers(
   const effectsFor = (state: GameState): ContinuousEffect[] => {
     let ofState = memo.get(state);
     if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
-    return (ofState.effects ??= allEffects(state, defs, rules.effectProviders));
+    return (ofState.effects ??= allEffects(
+      state,
+      defs,
+      rules.effectProviders,
+      TRIGGER_EFFECTS,
+    ));
   };
   const keywordsFor = (state: GameState, id: CardInstanceId): readonly KeywordInstance[] => {
     let ofState = memo.get(state);
@@ -1453,8 +1459,8 @@ function mightChangedEvents(
 ): GameEvent[] {
   const events: GameEvent[] = [];
   // Os efeitos de cada estado são derivados uma vez, não uma vez por unidade (#599).
-  const effectsBefore = allEffects(before, defs, providers);
-  const effectsAfter = allEffects(after, defs, providers);
+  const effectsBefore = allEffects(before, defs, providers, MIGHT_EFFECTS);
+  const effectsAfter = allEffects(after, defs, providers, MIGHT_EFFECTS);
   const isUnitLocation = (where: CardLocation | null): boolean =>
     where?.zone === "base" || where?.zone === "battlefield";
   for (const id of (Object.keys(after.cards) as CardInstanceId[]).sort()) {

@@ -41,6 +41,7 @@ import type { IntentInput } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
 import { hideCostOptions } from "./hide";
 import { allEffects } from "./layers";
+import { ACTIVATED_ABILITY_EFFECTS, STANDARD_MOVE_EFFECTS } from "./effect-filters";
 import { hasRestriction } from "./restrictions";
 import { prospectiveCost } from "./play";
 import { prospectiveAbilityCost } from "./costs";
@@ -440,7 +441,7 @@ function activateAbilityCandidates(
       defs,
       sourceId,
       rules.effectProviders,
-      (effects ??= allEffects(state, defs, rules.effectProviders)),
+      (effects ??= allEffects(state, defs, rules.effectProviders, ACTIVATED_ABILITY_EFFECTS)),
     );
     if (abilities.length === 0) continue;
     const where = locateCard(state, sourceId);
@@ -540,7 +541,7 @@ function standardMoveCandidates(
   );
 
   const providers = rules.effectProviders;
-  const effects = activeEffects(state, defs, providers);
+  const effects = activeEffects(state, defs, providers, STANDARD_MOVE_EFFECTS);
   const canMoveTo = (unit: CardInstanceId, destination: Location) => {
     if (hasRestriction(state, defs, unit, "move", providers, {}, effects)) return false;
     return !(

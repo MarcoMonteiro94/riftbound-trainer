@@ -17,6 +17,7 @@
 
 import { assertPriority, turnState } from "./chain";
 import { activeEffects, definitionsMayHavePassiveOp } from "./dsl/passives";
+import { HIDE_COST_EFFECTS, HIDE_LIMIT_EFFECTS } from "./effect-filters";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { playTiming } from "./play";
@@ -61,7 +62,7 @@ export function hideCostOptions(
   }
   let ignore = false;
   const alternatives: Cost[] = [];
-  for (const effect of effects ?? activeEffects(state, defs, providers)) {
+  for (const effect of effects ?? activeEffects(state, defs, providers, HIDE_COST_EFFECTS)) {
     if (effect.target !== seat || effect.op.kind !== "hideCost") continue;
     if (effect.op.ignore === true) ignore = true;
     const alternative = effect.op.alternative;
@@ -97,7 +98,7 @@ export function facedownLimitOf(
     return 1;
   }
   let limit = 1;
-  for (const effect of effects ?? activeEffects(state, defs, providers)) {
+  for (const effect of effects ?? activeEffects(state, defs, providers, HIDE_LIMIT_EFFECTS)) {
     if (effect.op.kind === "hideLimit" && effect.target === battlefield) {
       limit += effect.op.amount;
     }

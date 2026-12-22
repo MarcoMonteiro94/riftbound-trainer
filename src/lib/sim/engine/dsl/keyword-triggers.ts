@@ -49,6 +49,7 @@ import type { StepHandler } from "./interpreter";
 import type { KeywordId, KeywordInstance } from "./keyword";
 import { evaluateCondition, type EvalContext } from "./evaluate";
 import { activeEffects, isInactive } from "./passives";
+import { ADDITIONAL_TRIGGER_EFFECTS } from "../effect-filters";
 import { locationOf } from "../query";
 import { isKeywordTriggerSuppressed } from "../restrictions";
 
@@ -309,7 +310,12 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
   const dyingField = sourceLocation?.kind === "battlefield" ? sourceLocation.id : undefined;
   let extraOccurrences = 0;
   if (abilities.length > 0) {
-    for (const effect of activeEffects(state, ctx.defs, ctx.rules.effectProviders)) {
+    for (const effect of activeEffects(
+      state,
+      ctx.defs,
+      ctx.rules.effectProviders,
+      ADDITIONAL_TRIGGER_EFFECTS,
+    )) {
       if (
         effect.op.kind !== "additionalTrigger" ||
         effect.op.keyword !== "deathknell" ||

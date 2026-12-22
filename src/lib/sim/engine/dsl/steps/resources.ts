@@ -38,6 +38,7 @@ import { isIllegalIntentError } from "../../errors";
 import { payCost, spendContext, usablePool } from "../../runes";
 import { recordSpent } from "../../turn-counters";
 import { activeEffects, definitionsMayHavePassiveOp } from "../passives";
+import { BONUS_ADD_EFFECTS } from "../../effect-filters";
 import { matchesFilter } from "../evaluate";
 import type { CostExpr } from "../cost";
 import type { CostPayer, StepEnv, StepHandler } from "../interpreter";
@@ -237,7 +238,12 @@ const add: StepHandler<AddStep> = {
       state.effects.some((effect) => effect.op.kind === "bonusAdd") ||
       state.delayed.length > 0;
     if (env.frame.source !== null && mayBonusAdd) {
-      for (const effect of activeEffects(state, env.ctx.defs, env.ctx.rules.effectProviders)) {
+      for (const effect of activeEffects(
+        state,
+        env.ctx.defs,
+        env.ctx.rules.effectProviders,
+        BONUS_ADD_EFFECTS,
+      )) {
         if (effect.op.kind !== "bonusAdd" || effect.target !== env.frame.controller) continue;
         if (!sourceMatches(state, env.frame.source, effect.op.source, env)) {
           continue;
