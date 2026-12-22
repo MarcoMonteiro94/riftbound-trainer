@@ -442,7 +442,12 @@ function derivePassives(
         }
       });
       if (dependentKeywords) {
-        const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id), def.empowerLimit);
+        // Sem providers, `keywordsOf` lê só os efeitos armazenados: passa o array
+        // direto em vez de refazer `allEffects(state, defs, [])` por carta.
+        const expanded = dependentKeywordAbilities(
+          keywordsOf(state, defs, id, [], state.effects),
+          def.empowerLimit,
+        );
         expanded.forEach((ability, offset) => {
           if (ability.kind === "passive" && keep(ability)) {
             passives.push({ ability, key: pad(printed.length + offset) });
