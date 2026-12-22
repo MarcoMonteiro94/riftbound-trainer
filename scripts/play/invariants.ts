@@ -130,17 +130,27 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     const isRune = /^(Exhaust|Recycle) .*Rune/.test(label) || /^Select .*playable/.test(label);
     if (isRune ? hits > 0 : hits / (N * N) >= 0.15) continue;
     const coverer = centerHit as HTMLElement | null;
-    // Um diálogo modal (decisão, resultado, preview, lista de pilha) cobre o que fica fora dele
-    // por desenho: o controle precisa continuar alcançável dentro do diálogo.
-    const modalRoot = coverer?.closest('[data-testid="decision"], [role="dialog"]') ?? null;
+    const decisionCover = coverer !== null && coverer.closest('[data-testid="decision"]') !== null;
+    // Um diálogo realmente modal (aria-modal, resultado, preview, lista de pilha) cobre o que
+    // fica fora dele por desenho: o controle precisa continuar alcançável dentro do diálogo.
+    // O Decision fica de fora: a #1284 exige Undo e painel lateral acessíveis com ele aberto, e
+    // os alvos da própria decisão ("Choose ...") têm de continuar clicáveis.
+    const modalRoot =
+      coverer !== null && !decisionCover
+        ? coverer.closest(
+            '[aria-modal="true"], [data-testid="game-result"], [aria-label*="large preview" i], [data-testid="pile-viewer"]',
+          )
+        : null;
     if (modalRoot !== null && !modalRoot.contains(el)) continue;
     // Com um destino aberto ("Play here", "Move here") ou uma decisão no ar, a mesa está em modo
     // modal: o overlay do destino/decisão cobre o que não é alvo dele (mover outra unidade,
     // prévia da battlefield, outra carta da mão) e isso é o desenho, não um bug.
-    const covererLabel = (coverer?.closest("button")?.getAttribute("aria-label") ?? "").trim();
+    const covererLabel =
+      coverer === null ? "" : (coverer.closest("button")?.getAttribute("aria-label") ?? "").trim();
     const targetOverlay =
-      /^(Play here|Move here|Choose )/.test(covererLabel) ||
-      (coverer?.closest('[data-testid="play-action"]') !== null && targetMode);
+      coverer !== null &&
+      (/^(Play here|Move here|Choose )/.test(covererLabel) ||
+        (coverer.closest('[data-testid="play-action"]') !== null && targetMode));
     // Título "Turn N · Você" fixo do log cobre entradas roladas por baixo dele; checkbox cru fica
     // sob o próprio rótulo (ele é quem recebe o clique).
     if (
@@ -162,6 +172,21 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     // propósito enquanto o jogador escolhe as runas na própria linha.
     if (coverer?.closest("[data-spread]")) continue;
     if (/^(Exhaust|Recycle) .*Rune/.test(covererLabel)) continue;
+    // O leque de unidades do battlefield sobrepõe as cartas vizinhas de propósito (#540/#683):
+    // um "View <unidade>" coberto só por outra carta/controle do mesmo leque mantém a faixa à
+    // mostra. Se o hit for a própria ul (ex.: botão com pointer-events: none), continua violação.
+    const unitsList = el.closest("ul[aria-label*='units' i]");
+    if (
+      unitsList !== null &&
+      /^View /.test(label) &&
+      !missingHit &&
+      outsideHits.every(
+        (hit) =>
+          hit.closest('[data-card-id][data-card-type="unit"]') !== null ||
+          (hit !== unitsList && unitsList.contains(hit) && hit.closest("button, a") !== null),
+      )
+    )
+      continue;
     // #541: a prévia da battlefield fica atrás das unidades (dos dois lados) e do Facedown,
     // que são clicáveis; o botão de prévia continua válido na faixa que sobra.
     if (
@@ -176,11 +201,16 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       continue;
     // #893: board cards without an own action are "View <carta>" buttons; como os
     // "Select/Preview", ficam cobertos de propósito pelo overlay modal de destino.
+    // Para o Decision mantém-se só essa lista de rótulos de carta (+ as pilhas passivas, que
+    // não são alvo nem controle do painel): Undo, painel lateral e "Choose ..." continuam
+    // obrigatórios à vista (#1284).
     if (
       targetOverlay &&
       /^(Move |Preview |Select |View |Exhaust |Recycle |Abilities of )/.test(label)
     )
       continue;
+    if (decisionCover && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
+    if (decisionCover && /^[^:]+: (?:Trash|Main Deck|Banishment|Rune Deck), /.test(label)) continue;
     add(
       "covered",
       `${nameOf(el)} is covered by ${centerHit ? nameOf(centerHit) : "nothing"} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,

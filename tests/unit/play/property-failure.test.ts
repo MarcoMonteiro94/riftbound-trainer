@@ -38,7 +38,8 @@ describe("property failure artifact (#1292)", () => {
   });
 
   it("keeps the original violation and the minimal actions in the report", () => {
-    const report = failureReport(12345, config, result, ["Resolve"]);
+    const report = failureReport(12345, config, result, ["Resolve"], true);
+    expect(failureReport(12345, config, result, ["Resolve"]).reproducedOnMinimal).toBe(false);
     expect(report.violation).toEqual(result.violation);
     expect(report.originalActions).toEqual(result.actions);
     expect(report.minimalActions).toEqual(["Resolve"]);
@@ -60,7 +61,7 @@ describe("property failure artifact (#1292)", () => {
       const slug = failureSlug(config);
       fs.mkdirSync(path.join(dir, slug));
       fs.writeFileSync(path.join(dir, slug, "trace.zip"), "stale trace");
-      const report = failureReport(12345, config, result, ["Resolve"]);
+      const report = failureReport(12345, config, result, ["Resolve"], true);
       const artifact = writeFailure(dir, config, report, Buffer.from("png-bytes"));
       expect(artifact.dir).toBe(path.join(dir, slug));
       expect(artifact.files).toEqual(["failure.json", "failure.png"]);
@@ -87,6 +88,7 @@ describe("property failure artifact (#1292)", () => {
       ) as ReturnType<typeof failureReport>;
       expect(saved.originalActions).toEqual(result.actions);
       expect(saved.minimalActions).toEqual(result.actions);
+      expect(saved.reproducedOnMinimal).toBe(false);
       expect(saved.violation?.detail).toBe(result.violation?.detail);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

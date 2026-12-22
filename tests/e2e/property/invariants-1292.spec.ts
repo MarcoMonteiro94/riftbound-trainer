@@ -48,12 +48,11 @@ test.describe("property invariants classification (#1292)", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("open decision dialog may cover board controls outside it", async ({ page }) => {
+  test("open decision dialog may cover the bot Trash pile", async ({ page }) => {
     await page.setContent(
       html(`
         <div data-testid="match-table" data-seat="p1" data-decision="pending">
           <button style="left:100px;top:100px" aria-label="Bot: Trash, 1 card. Show the cards">Bot trash</button>
-          <button style="left:100px;top:200px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>
           <section role="dialog" aria-modal="true" data-testid="decision"
             style="position:fixed;left:300px;top:40px;width:500px;height:300px;z-index:10;background:#111">
             <span>Chaos Rune 0 of 1</span>
@@ -63,6 +62,43 @@ test.describe("property invariants classification (#1292)", () => {
       `),
     );
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("a Choose target covered by the open Decision is a violation", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-decision="pending">
+          <button style="left:100px;top:200px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>
+          <section role="dialog" aria-modal="true" data-testid="decision"
+            style="position:fixed;left:80px;top:180px;width:500px;height:200px;z-index:10;background:#111">
+            <span>Chaos Rune 0 of 1</span>
+            <button style="left:300px;top:150px">Confirm</button>
+          </section>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Choose Chaos Rune, exhausted]");
+  });
+
+  test("Undo covered by the open Decision is a violation", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-decision="pending">
+          <button style="left:100px;top:200px" aria-label="Undo">Undo</button>
+          <section role="dialog" aria-modal="true" data-testid="decision"
+            style="position:fixed;left:80px;top:180px;width:500px;height:200px;z-index:10;background:#111">
+            <button style="left:300px;top:150px">Confirm</button>
+          </section>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Undo]");
   });
 
   test("a move-targeting action popover may cover a board View button", async ({ page }) => {
@@ -92,6 +128,59 @@ test.describe("property invariants classification (#1292)", () => {
       `),
     );
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("a unit View button under a sibling card in the battlefield fan is accepted", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <section aria-label="Battlefield Aspirant's Climb" data-area="battlefield">
+            <ul style="position:absolute;left:100px;top:100px;width:100px;height:100px;margin:0;padding:0;list-style:none"
+              aria-label="Bot's units at Aspirant's Climb">
+              <li>
+                <button style="left:100px;top:100px;width:44px;height:57px"
+                  aria-label="View Faithful Manufactor, unit, cost 3, 2 Might, ready">Faithful</button>
+              </li>
+              <li>
+                <button style="left:106px;top:100px;width:44px;height:57px;z-index:2"
+                  aria-label="View Recruit, unit, cost 0, 1 Might, ready">
+                  <span data-card-id="c2" data-card-type="unit"
+                    style="display:block;width:44px;height:57px;background:#234">
+                    <img style="display:block;width:44px;height:57px" alt=""
+                      src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a View button covered by the units list itself is still a violation", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <section aria-label="Battlefield Aspirant's Climb" data-area="battlefield">
+            <ul style="position:absolute;left:100px;top:100px;width:100px;height:100px;margin:0;padding:0;list-style:none;background:#111"
+              aria-label="Bot's units at Aspirant's Climb">
+              <li>
+                <button style="left:100px;top:100px;width:44px;height:57px;pointer-events:none"
+                  aria-label="View Faithful Manufactor, unit, cost 3, 2 Might, ready">Faithful</button>
+              </li>
+            </ul>
+          </section>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[View Faithful Manufactor");
   });
 
   test("battlefield preview stays allowed under the units of that battlefield", async ({
@@ -126,7 +215,7 @@ test.describe("property invariants classification (#1292)", () => {
             <ul style="position:absolute;left:100px;top:100px;width:100px;height:100px;margin:0;padding:0;list-style:none;z-index:2"
               aria-label="You's units at Aspirant's Climb">
               <li>
-                <button style="left:100px;top:100px;pointer-events:none"
+                <button style="left:0;top:0;pointer-events:none"
                   aria-label="Abilities of Azir - Ascendant, unit, cost 6, 6 Might, exhausted">Azir</button>
               </li>
             </ul>

@@ -51,10 +51,11 @@ export function failureReport(
   config: RunConfig,
   original: RunResult,
   minimal: readonly string[],
+  reproducedOnMinimal = false,
 ): FailureReport {
   return {
     violation: original.violation,
-    reproducedOnMinimal: true,
+    reproducedOnMinimal,
     config: {
       deck: config.deck,
       seed: config.seed,

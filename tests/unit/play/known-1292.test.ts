@@ -12,6 +12,15 @@ describe("known violations classification (#1292)", () => {
     }
   });
 
+  it("does not mask another coverer for an Abilities button", () => {
+    for (const detail of [
+      "button[Abilities of Azir - Ascendant, unit, cost 6, 6 Might, exhausted] is covered by div[Overlay] (0/49 points reach it)",
+      "button[Abilities of Azir - Ascendant, unit, cost 6, 6 Might, exhausted] is covered by button[Play here: Your Base] (0/49 points reach it)",
+    ]) {
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
+    }
+  });
+
   it("does not mask a different covered control behind a target overlay", () => {
     const detail =
       "button[Abilities of Gold, gear, cost 0, ready] is covered by button[Play here: Your Base] (0/49 points reach it, at 279,261)";
@@ -19,6 +28,69 @@ describe("known violations classification (#1292)", () => {
     expect(
       matchKnown(
         { kind: "covered", detail: "button[View Brutalizer, gear] is covered by img[?] (0/49)" },
+        KNOWN,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("classifies the Play bar covering the auto-resolve toggle as #1308", () => {
+    expect(
+      matchKnown(
+        {
+          kind: "covered",
+          detail: "input[?] is covered by button[Confirm play] (0/49 points reach it, at 88,808)",
+        },
+        KNOWN,
+      )?.issue,
+    ).toBe(1308);
+    expect(
+      matchKnown(
+        {
+          kind: "covered",
+          detail: "input[?] is covered by div[Scrim] (0/49 points reach it, at 88,808)",
+        },
+        KNOWN,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("classifies a Choose rune target under the Decision as #1309", () => {
+    for (const detail of [
+      "button[Choose Chaos Rune, exhausted] is covered by span[Chaos Rune0 of 1] (0/49 points reach it, at 90,260)",
+      "button[Choose Chaos Rune, exhausted] is covered by button[Hide list] (0/49 points reach it, at 90,260)",
+    ]) {
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)?.issue).toBe(1309);
+    }
+    expect(
+      matchKnown(
+        {
+          kind: "covered",
+          detail:
+            "button[Choose Daring Poro, unit] is covered by button[Play here: Your Base] (0/49)",
+        },
+        KNOWN,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("classifies the Equipment click-blocked timeout as #1291 only when attached", () => {
+    expect(
+      matchKnown(
+        {
+          kind: "click-blocked",
+          detail:
+            '\"Choose Daring Poro, unit, cost 2, 3 Might, exhausted, Assault 1, with Hand Hammer attached\": locator.click: Timeout 2500ms exceeded.',
+        },
+        KNOWN,
+      )?.issue,
+    ).toBe(1291);
+    expect(
+      matchKnown(
+        {
+          kind: "click-blocked",
+          detail:
+            '\"Choose Petty Officer, unit, cost 5, 5 Might, exhausted\": locator.click: Timeout 2500ms exceeded.',
+        },
         KNOWN,
       ),
     ).toBeUndefined();

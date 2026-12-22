@@ -63,9 +63,10 @@ async function saveFailure(
   config: RunConfig,
   result: RunResult,
   minimal: readonly string[],
+  reproducedOnMinimal: boolean,
   testInfo: TestInfo,
 ): Promise<void> {
-  const report = failureReport(BASE_SEED, config, result, minimal);
+  const report = failureReport(BASE_SEED, config, result, minimal, reproducedOnMinimal);
   const artifact = writeFailure(OUT, config, report, result.screenshot);
   for (const file of artifact.files) {
     await testInfo.attach(`${failureSlug(config)}/${file}`, {
@@ -111,6 +112,7 @@ test.describe("board invariants in random matches (#782)", () => {
           );
           console.log(violationLogLine(BASE_SEED, config, result));
           const kind = result.violation.kind;
+          const violationDeadline = Date.now() + SHRINK_TIME_MS;
           let minimal = result.actions;
           try {
             // Mesma classe de violação na sequência encolhida (outra seria outro bug).
@@ -122,7 +124,10 @@ test.describe("board invariants in random matches (#782)", () => {
                 const again = await runOnce(browser, config, candidate, { deadline });
                 return again.violation?.kind === kind;
               },
-              { budget: SHRINK_BUDGET, timeMs: SHRINK_TIME_MS },
+              {
+                budget: SHRINK_BUDGET,
+                timeMs: Math.max(0, violationDeadline - Date.now()),
+              },
             );
           } catch (error) {
             testInfo.annotations.push({
@@ -130,9 +135,16 @@ test.describe("board invariants in random matches (#782)", () => {
               description: (error as Error).message.slice(0, 300),
             });
           }
-          await saveFailure(config, result, minimal, testInfo);
+          const verify = await runOnce(browser, config, minimal, {
+            deadline: violationDeadline,
+          });
+          const reproducedOnMinimal =
+            verify.violation !== null &&
+            verify.violation.kind === result.violation.kind &&
+            verify.violation.detail === result.violation.detail;
+          await saveFailure(config, result, minimal, reproducedOnMinimal, testInfo);
           console.log(
-            `[property] shrunk ${failureSlug(config)} original=${result.actions.length} minimal=${minimal.length} actions=${JSON.stringify(minimal)}`,
+            `[property] shrunk ${failureSlug(config)} original=${result.actions.length} minimal=${minimal.length} reproduced=${reproducedOnMinimal} actions=${JSON.stringify(minimal)}`,
           );
           failures.push(
             `${failureSlug(config)} PROP_SEED=${BASE_SEED}: ${result.violation.kind}: ${result.violation.detail}\n` +
