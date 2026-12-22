@@ -12,6 +12,7 @@ import postgres from "postgres";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
+import { OVERLAY_THEMES, setOverlayTheme } from "../support/overlay-matrix";
 import {
   newAuthedContext,
   openPrivateRoom,
@@ -244,42 +245,47 @@ for (const shape of SHAPES) {
       await expect(pageA.getByTestId("deck-option-starter-annie")).toBeVisible();
 
       const strict = shape.width === 844 && shape.height === 390;
-      const metrics = await measurePicker(pageA);
-      await testInfo.attach(`${shape.name}-picker-metrics`, {
-        body: JSON.stringify(metrics, null, 2),
-        contentType: "application/json",
-      });
-      await testInfo.attach(`${shape.name}-picker`, {
-        body: await pageA.screenshot(),
-        contentType: "image/png",
-      });
+      for (const theme of OVERLAY_THEMES) {
+        await setOverlayTheme(pageA, theme);
+        const metrics = await measurePicker(pageA);
+        const at = `${shape.name} ${theme}`;
+        await testInfo.attach(`${shape.name}-${theme}-picker-metrics`, {
+          body: JSON.stringify(metrics, null, 2),
+          contentType: "application/json",
+        });
+        await testInfo.attach(`${shape.name}-${theme}-picker`, {
+          body: await pageA.screenshot(),
+          contentType: "image/png",
+        });
 
-      expect(metrics.viewport.width, `${shape.name}: viewport width`).toBe(shape.width);
-      expect(metrics.scrollWidth, `${shape.name}: horizontal overflow`).toBeLessThanOrEqual(
-        metrics.viewport.width,
-      );
-      expect(metrics.scrollY, `${shape.name}: opening the picker does not scroll`).toBe(0);
-      expect(metrics.options.length, `${shape.name}: options listed`).toBeGreaterThanOrEqual(2);
-      for (const option of metrics.options) {
-        expect(option.height, `${shape.name}: ${option.testId} height`).toBeGreaterThanOrEqual(44);
-        expect(option.width, `${shape.name}: ${option.testId} width`).toBeGreaterThanOrEqual(200);
-        if (strict) {
-          expect(option.height, `${shape.name}: ${option.testId} height`).toBeLessThanOrEqual(90);
-          expect(option.width, `${shape.name}: ${option.testId} width`).toBeGreaterThanOrEqual(220);
-          expect(option.inViewport, `${shape.name}: ${option.testId} in viewport`).toBe(true);
+        expect(metrics.viewport.width, `${at}: viewport width`).toBe(shape.width);
+        expect(metrics.scrollWidth, `${at}: horizontal overflow`).toBeLessThanOrEqual(
+          metrics.viewport.width,
+        );
+        expect(metrics.scrollY, `${at}: opening the picker does not scroll`).toBe(0);
+        expect(metrics.options.length, `${at}: options listed`).toBeGreaterThanOrEqual(2);
+        for (const option of metrics.options) {
+          expect(option.height, `${at}: ${option.testId} height`).toBeGreaterThanOrEqual(44);
+          expect(option.width, `${at}: ${option.testId} width`).toBeGreaterThanOrEqual(200);
+          if (strict) {
+            expect(option.height, `${at}: ${option.testId} height`).toBeLessThanOrEqual(90);
+            expect(option.width, `${at}: ${option.testId} width`).toBeGreaterThanOrEqual(220);
+            expect(option.inViewport, `${at}: ${option.testId} in viewport`).toBe(true);
+          }
+        }
+        for (const [label, action] of [
+          ["deck-use", metrics.use],
+          ["deck-cancel", metrics.cancel],
+        ] as const) {
+          expect(action, `${at}: ${label} present`).not.toBeNull();
+          if (strict) {
+            expect(action!.inViewport, `${at}: ${label} in viewport`).toBe(true);
+            expect(action!.hit, `${at}: ${label} clickable`).toBe(true);
+          }
+          expect(action!.height, `${at}: ${label} touch height`).toBeGreaterThanOrEqual(44);
         }
       }
-      for (const [label, action] of [
-        ["deck-use", metrics.use],
-        ["deck-cancel", metrics.cancel],
-      ] as const) {
-        expect(action, `${shape.name}: ${label} present`).not.toBeNull();
-        if (strict) {
-          expect(action!.inViewport, `${shape.name}: ${label} in viewport`).toBe(true);
-          expect(action!.hit, `${shape.name}: ${label} clickable`).toBe(true);
-        }
-        expect(action!.height, `${shape.name}: ${label} touch height`).toBeGreaterThanOrEqual(44);
-      }
+      await setOverlayTheme(pageA, "dark");
 
       // Starter: select and use without scrolling.
       await pageA.getByTestId("deck-option-starter-garen").click();
@@ -298,24 +304,33 @@ for (const shape of SHAPES) {
         await expect(pageA.getByTestId("deck-picker")).toBeVisible();
         const saved = pageA.getByTestId(`deck-option-saved-${SAVED_DECK_ID}`);
         await expect(saved).toBeVisible();
-        const savedMetrics = await measurePicker(pageA);
-        const savedOption = savedMetrics.options.find(
-          (option) => option.testId === `deck-option-saved-${SAVED_DECK_ID}`,
-        );
-        expect(savedOption, `${shape.name}: saved deck measured`).toBeDefined();
-        expect(savedOption!.height, `${shape.name}: saved deck height`).toBeGreaterThanOrEqual(44);
-        expect(savedOption!.width, `${shape.name}: saved deck width`).toBeGreaterThanOrEqual(200);
-        if (strict) {
-          expect(savedOption!.height, `${shape.name}: saved deck height`).toBeLessThanOrEqual(90);
-          expect(savedOption!.width, `${shape.name}: saved deck width`).toBeGreaterThanOrEqual(220);
-          expect(savedOption!.inViewport, `${shape.name}: saved deck in viewport`).toBe(true);
-          const savedUse = await pageA.getByTestId("deck-use").boundingBox();
-          expect(savedUse, `${shape.name}: saved deck Use deck box`).not.toBeNull();
-          expect(
-            savedUse!.y + savedUse!.height,
-            `${shape.name}: saved deck Use in viewport`,
-          ).toBeLessThanOrEqual(shape.height);
+        for (const theme of OVERLAY_THEMES) {
+          await setOverlayTheme(pageA, theme);
+          const savedMetrics = await measurePicker(pageA);
+          const at = `${shape.name} saved ${theme}`;
+          const savedOption = savedMetrics.options.find(
+            (option) => option.testId === `deck-option-saved-${SAVED_DECK_ID}`,
+          );
+          expect(savedOption, `${at}: saved deck measured`).toBeDefined();
+          expect(savedOption!.height, `${at}: saved deck height`).toBeGreaterThanOrEqual(44);
+          expect(savedOption!.width, `${at}: saved deck width`).toBeGreaterThanOrEqual(200);
+          if (strict) {
+            expect(savedOption!.height, `${at}: saved deck height`).toBeLessThanOrEqual(90);
+            expect(savedOption!.width, `${at}: saved deck width`).toBeGreaterThanOrEqual(220);
+            expect(savedOption!.inViewport, `${at}: saved deck in viewport`).toBe(true);
+            const savedUse = await pageA.getByTestId("deck-use").boundingBox();
+            expect(savedUse, `${at}: saved deck Use deck box`).not.toBeNull();
+            expect(
+              savedUse!.y + savedUse!.height,
+              `${at}: saved deck Use in viewport`,
+            ).toBeLessThanOrEqual(shape.height);
+          }
+          await testInfo.attach(`${shape.name}-saved-${theme}-picker-metrics`, {
+            body: JSON.stringify(savedMetrics, null, 2),
+            contentType: "application/json",
+          });
         }
+        await setOverlayTheme(pageA, "dark");
         await saved.click();
         await expect(saved).toHaveAttribute("aria-checked", "true");
         await pageA.getByTestId("deck-use").click();

@@ -30,6 +30,7 @@ import {
   openRoomOptions,
   selectLobbyDeck,
 } from "./fixture";
+import { OVERLAY_THEMES, assertOverlay, setOverlayTheme } from "../support/overlay-matrix";
 import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
@@ -62,6 +63,7 @@ type Shape = {
 const SHAPES: readonly Shape[] = [
   { name: "desktop-1440x900", width: 1440, height: 900, mobile: false },
   { name: "mobile-390x844", width: 390, height: 844, mobile: true },
+  { name: "mobile-360x740", width: 360, height: 740, mobile: true },
   { name: "landscape-844x390", width: 844, height: 390, mobile: true },
 ];
 
@@ -113,8 +115,9 @@ async function expectDialogLayout(page: Page, shape: Shape): Promise<void> {
     `${shape.name}: dialog horizontally centered`,
   ).toBeLessThanOrEqual(1);
   if (shape.width <= 390) {
-    expect(box.width, `${shape.name}: phone width`).toBeGreaterThanOrEqual(370);
-    expect(box.width, `${shape.name}: phone width`).toBeLessThanOrEqual(390);
+    const expected = Math.min(620, shape.width - 24);
+    expect(box.width, `${shape.name}: phone width`).toBeGreaterThanOrEqual(expected - 2);
+    expect(box.width, `${shape.name}: phone width`).toBeLessThanOrEqual(shape.width);
   } else {
     expect(box.width, `${shape.name}: desktop/landscape width`).toBeGreaterThanOrEqual(600);
     expect(box.width, `${shape.name}: desktop/landscape width`).toBeLessThanOrEqual(620);
@@ -536,7 +539,7 @@ const shot = async (page: Page, name: string): Promise<void> => {
 for (const shape of SHAPES) {
   test(`${shape.name}: Respond dialog shows legal Flash, zooms, minimizes to a pill and resolves by Respond/Pass`, async ({
     browser,
-  }) => {
+  }, testInfo) => {
     test.setTimeout(180_000);
     const practice = shape.name === "desktop-1440x900";
     const {
@@ -561,13 +564,32 @@ for (const shape of SHAPES) {
         await expect(pageA.getByTestId("focus-status")).toHaveAttribute("data-response", "true");
       }
       await shot(pageA, `${shape.name}-response-before`);
-      if (shape.name === "desktop-1440x900") {
-        await pageA.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-        await expectDialogTextAudit(pageA, "desktop-1440x900 light");
-        await expectNoPageScroll(pageA, "desktop light");
-        await shot(pageA, "desktop-1440x900-response-light");
-        await pageA.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+      for (const theme of OVERLAY_THEMES) {
+        await setOverlayTheme(pageA, theme);
+        const audit = await assertOverlay(pageA, {
+          name: `Respond dialog ${shape.name} ${theme}`,
+          root: '[data-testid="response-dialog"]',
+          panel: '[data-testid="response-dialog"]',
+          dialog: '[data-testid="response-dialog"]',
+          actions: [
+            "View the board without passing",
+            "Respond with Flash",
+            "Pass — let Confront resolve",
+          ],
+          modal: true,
+          requireDialogRole: true,
+          requireInert: true,
+        });
+        await testInfo.attach(`response-modal-${shape.name}-${theme}.json`, {
+          body: JSON.stringify(audit, null, 2),
+          contentType: "application/json",
+        });
+        await expectDialogLayout(pageA, shape);
+        await expectDialogTextAudit(pageA, `${shape.name} ${theme}`);
+        await expectNoPageScroll(pageA, `${shape.name} ${theme}`);
+        await shot(pageA, `${shape.name}-${theme}`);
       }
+      await setOverlayTheme(pageA, "dark");
 
       // Zoom: opponent card and Flash response, via the shared large preview.
       const topArtWidth = (await pageA
