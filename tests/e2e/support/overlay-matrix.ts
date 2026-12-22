@@ -844,3 +844,799 @@ export async function resizeAndTheme(
   await setOverlayTheme(page, theme);
   await page.waitForTimeout(60);
 }
+
+/** Projetos do Playwright: desktop mede 1440x900; mobile (coarse) mede 390/360/844. */
+export function overlayViewportsFor(testInfo: {
+  readonly project: { readonly name: string };
+}): readonly (typeof OVERLAY_VIEWPORTS)[number][] {
+  return testInfo.project.name === "mobile"
+    ? OVERLAY_VIEWPORTS.filter((entry) => entry.width < 900)
+    : OVERLAY_VIEWPORTS.filter((entry) => entry.width >= 900);
+}
+
+/** Formas online da matriz (#1188): desktop, 390, 360 e paisagem, em dark/light. */
+export const ONLINE_OVERLAY_SHAPES = [
+  { name: "desktop-1440x900", width: 1440, height: 900, mobile: false },
+  { name: "mobile-390x844", width: 390, height: 844, mobile: true },
+  { name: "mobile-360x740", width: 360, height: 740, mobile: true },
+  { name: "landscape-844x390", width: 844, height: 390, mobile: true },
+] as const;
+
+export interface FloatingToastOptions {
+  readonly name: string;
+  /** Padrão: `[data-testid="target-toast"]`. */
+  readonly root?: string;
+  readonly actions: readonly string[];
+  /** Linhas máximas do texto (2 no toast simples, 3 no aviso só-amigos). */
+  readonly lineClamp?: number;
+}
+
+export interface FloatingToastAudit {
+  readonly name: string;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly box: OverlayBox;
+  readonly maxWidth: string;
+  readonly inset: number;
+  readonly text: string;
+  readonly lineClamp: string;
+  readonly textBox: OverlayBox;
+  readonly textHeight: number;
+  readonly textLineHeight: number;
+  readonly textOverflow: number;
+  readonly points: readonly {
+    readonly label: string;
+    readonly x: number;
+    readonly y: number;
+    readonly hit: string;
+    readonly insideRoot: boolean;
+    readonly chrome: string | null;
+  }[];
+  readonly buttons: readonly {
+    readonly label: string;
+    readonly box: OverlayBox;
+    readonly insideRoot: boolean;
+    readonly inViewport: boolean;
+    readonly hitSelf: boolean;
+    readonly minWidth: boolean;
+    readonly minHeight: boolean;
+  }[];
+  readonly chromeViolations: readonly string[];
+  readonly documentScroll: {
+    readonly width: number;
+    readonly height: number;
+    readonly innerWidth: number;
+    readonly innerHeight: number;
+  };
+}
+
+/**
+ * #1188: audita o toast flutuante (target toast e aviso só-amigos) sem depender
+ * de leitura de PNG: contained no viewport e no max-width, texto em até 3 linhas,
+ * botões >=44px e hit-testáveis, chrome (header/score/toasts) nunca acima dele e
+ * página sem scroll.
+ */
+export async function assertFloatingToast(
+  page: Page,
+  options: FloatingToastOptions,
+): Promise<FloatingToastAudit> {
+  const rootSelector = options.root ?? '[data-testid="target-toast"]';
+  const audit = await page.evaluate(
+    ({ name: auditName, root: selector, chrome }) => {
+      const norm = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
+      const round = (value: number) => Math.round(value * 10) / 10;
+      const boxOf = (el: Element): OverlayBox => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: round(r.x),
+          y: round(r.y),
+          width: round(r.width),
+          height: round(r.height),
+          right: round(r.right),
+          bottom: round(r.bottom),
+        };
+      };
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          style.visibility !== "hidden" &&
+          style.display !== "none" &&
+          style.opacity !== "0"
+        );
+      };
+      const root = document.querySelector<HTMLElement>(selector);
+      if (root === null) throw new Error(`toast root not found: ${selector}`);
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const rootBox = boxOf(root);
+      const style = getComputedStyle(root);
+      const inset = parseFloat(style.getPropertyValue("--toast-inset")) || 0;
+      const p = root.querySelector<HTMLElement>("p");
+      const pStyle = p !== null ? getComputedStyle(p) : null;
+      const pBox = p !== null ? boxOf(p) : { x: 0, y: 0, width: 0, height: 0, right: 0, bottom: 0 };
+      const lineClampStyle = pStyle as
+        (CSSStyleDeclaration & { lineClamp?: string; webkitLineClamp?: string }) | null;
+      const lineClamp = lineClampStyle
+        ? lineClampStyle.lineClamp || lineClampStyle.webkitLineClamp || ""
+        : "";
+      const lineHeight = pStyle ? parseFloat(pStyle.lineHeight) || 0 : 0;
+      const labelOf = (el: Element) => {
+        const aria = el.getAttribute("aria-label");
+        const text = norm(el.textContent);
+        return aria ? norm(aria) : text;
+      };
+      const describeHit = (el: Element | null) => {
+        if (el === null) return "none";
+        if (el === root || root.contains(el)) return `toast:${labelOf(el)}`;
+        return `${el.tagName.toLowerCase()}${el.getAttribute("aria-label") ? `[${norm(el.getAttribute("aria-label"))}]` : ""}`;
+      };
+      const chromeMatch = (el: Element | null): string | null => {
+        if (el === null) return null;
+        for (const chromeSelector of chrome) {
+          const hit = el.closest(chromeSelector);
+          if (hit !== null && !root.contains(hit)) return labelOf(hit);
+        }
+        return null;
+      };
+      const sample = (label: string, x: number, y: number) => {
+        const cx = Math.max(0, Math.min(viewport.width - 1, x));
+        const cy = Math.max(0, Math.min(viewport.height - 1, y));
+        const hit = document.elementFromPoint(cx, cy);
+        return {
+          label,
+          x: round(cx),
+          y: round(cy),
+          hit: describeHit(hit),
+          insideRoot: hit !== null && (hit === root || root.contains(hit)),
+          chrome: hit !== null && !(hit === root || root.contains(hit)) ? chromeMatch(hit) : null,
+        };
+      };
+      const fractions: Array<[string, number, number]> = [
+        ["center", 0.5, 0.5],
+        ["left", 0.15, 0.5],
+        ["right", 0.85, 0.5],
+        ["top", 0.5, 0.25],
+        ["bottom", 0.5, 0.75],
+      ];
+      const points = fractions.map(([label, fx, fy]) =>
+        sample(label, rootBox.x + rootBox.width * fx, rootBox.y + rootBox.height * fy),
+      );
+      const buttons = [
+        ...root.querySelectorAll<HTMLElement>("button, a[href], [role='button'], summary"),
+      ]
+        .filter(visible)
+        .map((button) => {
+          const box = boxOf(button);
+          const cx = Math.max(0, Math.min(viewport.width - 1, box.x + box.width / 2));
+          const cy = Math.max(0, Math.min(viewport.height - 1, box.y + box.height / 2));
+          const hit = document.elementFromPoint(cx, cy);
+          points.push(sample(`button:${labelOf(button)}`, cx, cy));
+          return {
+            label: labelOf(button),
+            box,
+            insideRoot:
+              box.x >= rootBox.x - 1 &&
+              box.y >= rootBox.y - 1 &&
+              box.right <= rootBox.right + 1 &&
+              box.bottom <= rootBox.bottom + 1,
+            inViewport:
+              box.x >= -1 &&
+              box.y >= -1 &&
+              box.right <= viewport.width + 1 &&
+              box.bottom <= viewport.height + 1,
+            hitSelf: hit !== null && (hit === button || button.contains(hit)),
+            minWidth: box.width >= 43.5,
+            minHeight: box.height >= 43.5,
+          };
+        });
+      const chromeViolations: string[] = [];
+      for (const chromeSelector of chrome) {
+        for (const el of document.querySelectorAll<HTMLElement>(chromeSelector)) {
+          if (root.contains(el) || !visible(el)) continue;
+          const cb = boxOf(el);
+          const intersects = !(
+            cb.right <= rootBox.x ||
+            cb.x >= rootBox.right ||
+            cb.bottom <= rootBox.y ||
+            cb.y >= rootBox.bottom
+          );
+          if (!intersects) continue;
+          const left = Math.max(cb.x, rootBox.x);
+          const right = Math.min(cb.right, rootBox.right);
+          const top = Math.max(cb.y, rootBox.y);
+          const bottom = Math.min(cb.bottom, rootBox.bottom);
+          for (const [pointName, x, y] of [
+            ["center", cb.x + cb.width / 2, cb.y + cb.height / 2],
+            ["overlap-center", (left + right) / 2, (top + bottom) / 2],
+            ["overlap-left", left + 1, (top + bottom) / 2],
+            ["overlap-right", right - 1, (top + bottom) / 2],
+            ["overlap-top", (left + right) / 2, top + 1],
+            ["overlap-bottom", (left + right) / 2, bottom - 1],
+          ] as Array<[string, number, number]>) {
+            if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) continue;
+            const hit = document.elementFromPoint(x, y);
+            if (hit === null || hit === root || root.contains(hit)) continue;
+            const above = chromeMatch(hit);
+            if (above !== null) {
+              chromeViolations.push(
+                `${labelOf(el)} ${pointName} (${round(x)},${round(y)}) hit ${above}`,
+              );
+              break;
+            }
+          }
+        }
+      }
+      const doc = document.scrollingElement as HTMLElement;
+      return {
+        name: auditName,
+        viewport,
+        box: rootBox,
+        maxWidth: style.maxWidth,
+        inset,
+        text: p !== null ? norm(p.textContent) : "",
+        lineClamp,
+        textBox: pBox,
+        textHeight: p !== null ? p.clientHeight : 0,
+        textLineHeight: lineHeight,
+        textOverflow: p !== null ? p.scrollHeight - p.clientHeight : 0,
+        points,
+        buttons,
+        chromeViolations,
+        documentScroll: {
+          width: doc.scrollWidth,
+          height: doc.scrollHeight,
+          innerWidth: viewport.width,
+          innerHeight: viewport.height,
+        },
+      };
+    },
+    { name: options.name, root: rootSelector, chrome: BOARD_CHROME_SELECTORS },
+  );
+
+  expect(
+    boxInsideViewport(audit.box, audit.viewport),
+    `${options.name}: toast inside viewport`,
+  ).toBe(true);
+  expect(audit.maxWidth, `${options.name}: toast has max-width`).not.toBe("none");
+  expect(audit.box.width, `${options.name}: toast width <= 360`).toBeLessThanOrEqual(360.5);
+  expect(audit.inset, `${options.name}: toast inset`).toBeGreaterThan(0);
+  expect(audit.box.x, `${options.name}: toast left inset`).toBeGreaterThanOrEqual(audit.inset - 1);
+  expect(audit.box.right, `${options.name}: toast right inset`).toBeLessThanOrEqual(
+    audit.viewport.width - audit.inset + 1,
+  );
+  if (options.lineClamp !== undefined) {
+    expect(audit.lineClamp, `${options.name}: text line clamp`).toBe(String(options.lineClamp));
+    expect(
+      audit.textHeight,
+      `${options.name}: text height fits ${options.lineClamp} lines`,
+    ).toBeLessThanOrEqual(audit.textLineHeight * options.lineClamp + 2);
+  }
+  expect(
+    audit.documentScroll.width,
+    `${options.name}: document horizontal overflow`,
+  ).toBeLessThanOrEqual(audit.documentScroll.innerWidth + 1);
+  expect(audit.documentScroll.height, `${options.name}: page scroll`).toBeLessThanOrEqual(
+    audit.documentScroll.innerHeight + 1,
+  );
+  for (const point of audit.points) {
+    expect(point.insideRoot, `${options.name}: ${point.label} topmost (hit ${point.hit})`).toBe(
+      true,
+    );
+    expect(
+      point.chrome,
+      `${options.name}: ${point.label} covered by chrome (${point.chrome})`,
+    ).toBeNull();
+  }
+  expect(audit.chromeViolations, `${options.name}: chrome above toast`).toEqual([]);
+  for (const action of options.actions) {
+    const button = audit.buttons.find(
+      (entry) => entry.label === action || entry.label.startsWith(action),
+    );
+    expect(button, `${options.name}: action "${action}" exists`).toBeDefined();
+    if (button === undefined) continue;
+    expect(button.insideRoot, `${options.name}: "${action}" inside toast`).toBe(true);
+    expect(button.inViewport, `${options.name}: "${action}" inside viewport`).toBe(true);
+    expect(button.hitSelf, `${options.name}: "${action}" hit-testable`).toBe(true);
+    expect(button.minWidth, `${options.name}: "${action}" width >= 44`).toBe(true);
+    expect(button.minHeight, `${options.name}: "${action}" height >= 44`).toBe(true);
+  }
+  return audit;
+}
+
+export interface AutoPayChipAudit {
+  readonly found: boolean;
+  readonly display: string;
+  readonly visibility: string;
+  readonly opacity: string;
+  readonly box: OverlayBox | null;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly centerHitSelf: boolean;
+  readonly label: {
+    readonly text: string;
+    readonly box: OverlayBox;
+    readonly textTransform: string;
+    readonly inViewport: boolean;
+    readonly hitSelf: boolean;
+  } | null;
+  readonly covering: readonly string[];
+  readonly allChipsDisplay: readonly string[];
+  readonly documentScroll: {
+    readonly width: number;
+    readonly height: number;
+    readonly innerWidth: number;
+    readonly innerHeight: number;
+  };
+}
+
+/** Mede o chip de Auto pay do desktop e, no mobile/coarse, confirma que ele some. */
+export async function auditAutoPayChip(page: Page, cardName: string): Promise<AutoPayChipAudit> {
+  const labelWanted = `Auto pay for ${cardName}`;
+  return page.evaluate((wanted) => {
+    const round = (value: number) => Math.round(value * 10) / 10;
+    const boxOf = (el: Element): OverlayBox => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: round(r.x),
+        y: round(r.y),
+        width: round(r.width),
+        height: round(r.height),
+        right: round(r.right),
+        bottom: round(r.bottom),
+      };
+    };
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const chips = [...document.querySelectorAll<HTMLElement>('[data-testid="auto-pay"]')];
+    const chip = chips.find((entry) => entry.getAttribute("aria-label") === wanted) ?? null;
+    const doc = document.scrollingElement as HTMLElement;
+    const documentScroll = {
+      width: doc.scrollWidth,
+      height: doc.scrollHeight,
+      innerWidth: viewport.width,
+      innerHeight: viewport.height,
+    };
+    if (chip === null) {
+      return {
+        found: false,
+        display: "none",
+        visibility: "hidden",
+        opacity: "0",
+        box: null,
+        viewport,
+        centerHitSelf: false,
+        label: null,
+        covering: [],
+        allChipsDisplay: chips.map((entry) => getComputedStyle(entry).display),
+        documentScroll,
+      };
+    }
+    const style = getComputedStyle(chip);
+    const box = boxOf(chip);
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    const centerHit = document.elementFromPoint(cx, cy);
+    const labelEl =
+      [...chip.querySelectorAll<HTMLElement>("span")].find((entry) =>
+        /^auto\s*pay$/i.test((entry.textContent ?? "").trim()),
+      ) ?? null;
+    const labelStyle = labelEl !== null ? getComputedStyle(labelEl) : null;
+    const labelBox = labelEl !== null ? boxOf(labelEl) : null;
+    const labelHit =
+      labelBox !== null
+        ? document.elementFromPoint(
+            labelBox.x + labelBox.width / 2,
+            labelBox.y + labelBox.height / 2,
+          )
+        : null;
+    const covering: string[] = [];
+    for (const [pointName, point] of [
+      ["chip-center", { x: cx, y: cy }],
+      ...(labelBox !== null
+        ? [
+            [
+              "label-center",
+              {
+                x: labelBox.x + labelBox.width / 2,
+                y: labelBox.y + labelBox.height / 2,
+              },
+            ] as const,
+          ]
+        : []),
+    ] as const) {
+      const hit = document.elementFromPoint(point.x, point.y);
+      if (hit === null || hit === chip || chip.contains(hit)) continue;
+      const chrome = hit.closest(
+        '[data-testid="play-action"], [data-testid="match-header"], [data-testid="board-rail"], [data-testid="board-icons"], [data-testid="match-toasts"], [data-testid^="score-track-"]',
+      );
+      if (chrome !== null) {
+        covering.push(`${pointName}:${chrome.getAttribute("data-testid") ?? chrome.tagName}`);
+      }
+    }
+    return {
+      found: true,
+      display: style.display,
+      visibility: style.visibility,
+      opacity: style.opacity,
+      box,
+      viewport,
+      centerHitSelf: centerHit !== null && (centerHit === chip || chip.contains(centerHit)),
+      label:
+        labelEl !== null && labelBox !== null && labelStyle !== null
+          ? {
+              text: (labelEl.textContent ?? "").trim(),
+              box: labelBox,
+              textTransform: labelStyle.textTransform,
+              inViewport:
+                labelBox.x >= -1 &&
+                labelBox.y >= -1 &&
+                labelBox.right <= viewport.width + 1 &&
+                labelBox.bottom <= viewport.height + 1,
+              hitSelf: labelHit !== null && (labelHit === chip || chip.contains(labelHit)),
+            }
+          : null,
+      covering,
+      allChipsDisplay: chips.map((entry) => getComputedStyle(entry).display),
+      documentScroll,
+    };
+  }, labelWanted);
+}
+
+/** Desktop: chip visível no hover/seleção, 44x44, rótulo AUTO PAY no viewport e clicável. */
+export async function assertAutoPayChip(
+  page: Page,
+  cardName: string,
+  name: string,
+): Promise<AutoPayChipAudit> {
+  const audit = await auditAutoPayChip(page, cardName);
+  expect(audit.found, `${name}: Auto pay chip rendered`).toBe(true);
+  expect(audit.display, `${name}: chip display`).not.toBe("none");
+  expect(audit.visibility, `${name}: chip visibility`).toBe("visible");
+  expect(Number(audit.opacity), `${name}: chip opacity`).toBeGreaterThanOrEqual(0.9);
+  expect(audit.box, `${name}: chip box`).not.toBeNull();
+  expect(audit.box!.width, `${name}: chip width >= 44`).toBeGreaterThanOrEqual(43.5);
+  expect(audit.box!.height, `${name}: chip height >= 44`).toBeGreaterThanOrEqual(43.5);
+  expect(audit.centerHitSelf, `${name}: chip center hit-testable`).toBe(true);
+  expect(audit.label, `${name}: AUTO PAY label`).not.toBeNull();
+  expect(audit.label!.text, `${name}: label text`).toBe("Auto pay");
+  expect(audit.label!.textTransform, `${name}: label uppercase`).toBe("uppercase");
+  expect(audit.label!.inViewport, `${name}: label inside viewport`).toBe(true);
+  expect(audit.covering, `${name}: chip covered by chrome/action bar`).toEqual([]);
+  expect(audit.documentScroll.width, `${name}: horizontal overflow`).toBeLessThanOrEqual(
+    audit.documentScroll.innerWidth + 1,
+  );
+  expect(audit.documentScroll.height, `${name}: page scroll`).toBeLessThanOrEqual(
+    audit.documentScroll.innerHeight + 1,
+  );
+  return audit;
+}
+
+/** Mobile (`hover: none`) ou viewport <900: o chip some e a ação é o Confirm play. */
+export async function assertAutoPayHidden(page: Page, cardName: string): Promise<AutoPayChipAudit> {
+  const audit = await auditAutoPayChip(page, cardName);
+  expect(audit.found, `${cardName}: Auto pay chip stays in DOM`).toBe(true);
+  expect(audit.display, `${cardName}: Auto pay chip display:none`).toBe("none");
+  expect(
+    audit.allChipsDisplay.every((display) => display === "none"),
+    `${cardName}: every Auto pay chip hidden`,
+  ).toBe(true);
+  return audit;
+}
+
+export interface SetupStepAudit {
+  readonly name: string;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly rootBox: OverlayBox;
+  readonly rootOverflowX: number;
+  readonly documentScroll: {
+    readonly width: number;
+    readonly height: number;
+    readonly innerWidth: number;
+    readonly innerHeight: number;
+  };
+  readonly controls: readonly {
+    readonly label: string;
+    readonly box: OverlayBox;
+    readonly inRoot: boolean;
+    readonly inViewport: boolean;
+    readonly hitSelf: boolean;
+    readonly minWidth: boolean;
+    readonly minHeight: boolean;
+    readonly clipped: boolean;
+  }[];
+  readonly overflowingChildren: readonly { readonly label: string; readonly box: OverlayBox }[];
+}
+
+/** #1188/#1185: auditoria das etapas do setup interativo (4 viewports × dark/light). */
+export async function assertSetupStep(
+  page: Page,
+  options: {
+    readonly name: string;
+    readonly root: string;
+    readonly actions?: readonly string[];
+  },
+): Promise<SetupStepAudit> {
+  const audit = await page.evaluate(
+    ({ name: auditName, rootSelector }) => {
+      const norm = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
+      const round = (value: number) => Math.round(value * 10) / 10;
+      const boxOf = (el: Element): OverlayBox => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: round(r.x),
+          y: round(r.y),
+          width: round(r.width),
+          height: round(r.height),
+          right: round(r.right),
+          bottom: round(r.bottom),
+        };
+      };
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          style.visibility !== "hidden" &&
+          style.display !== "none" &&
+          style.opacity !== "0"
+        );
+      };
+      const root = document.querySelector<HTMLElement>(rootSelector);
+      if (root === null) throw new Error(`setup step not found: ${rootSelector}`);
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const box = boxOf(root);
+      const controls = [
+        ...root.querySelectorAll<HTMLElement>(
+          "button, a[href], [role='button'], summary, input[type='button'], input[type='submit']",
+        ),
+      ]
+        .filter(visible)
+        .map((control) => {
+          const controlBox = boxOf(control);
+          const hit = document.elementFromPoint(
+            Math.max(0, Math.min(viewport.width - 1, controlBox.x + controlBox.width / 2)),
+            Math.max(0, Math.min(viewport.height - 1, controlBox.y + controlBox.height / 2)),
+          );
+          return {
+            label:
+              norm(control.getAttribute("aria-label")) ||
+              norm(control.textContent) ||
+              control.tagName.toLowerCase(),
+            box: controlBox,
+            inRoot:
+              controlBox.x >= box.x - 1 &&
+              controlBox.y >= box.y - 1 &&
+              controlBox.right <= box.right + 1 &&
+              controlBox.bottom <= box.bottom + 1,
+            inViewport:
+              controlBox.x >= -1 &&
+              controlBox.y >= -1 &&
+              controlBox.right <= viewport.width + 1 &&
+              controlBox.bottom <= viewport.height + 1,
+            hitSelf: hit !== null && (hit === control || control.contains(hit)),
+            minWidth: controlBox.width >= 43.5,
+            minHeight: controlBox.height >= 43.5,
+            clipped:
+              control.scrollWidth > control.clientWidth + 1 ||
+              control.scrollHeight > control.clientHeight + 1,
+          };
+        });
+      const overflowingChildren: Array<{ label: string; box: OverlayBox }> = [];
+      for (const child of root.querySelectorAll<HTMLElement>("*")) {
+        if (!visible(child)) continue;
+        const childBox = boxOf(child);
+        if (childBox.width <= 0 || childBox.height <= 0) continue;
+        if (childBox.x >= box.x - 1 && childBox.right <= box.right + 1) continue;
+        overflowingChildren.push({
+          label:
+            norm(child.getAttribute("aria-label")) ||
+            norm(child.textContent).slice(0, 36) ||
+            child.tagName.toLowerCase(),
+          box: childBox,
+        });
+      }
+      const doc = document.scrollingElement as HTMLElement;
+      return {
+        name: auditName,
+        viewport,
+        rootBox: box,
+        rootOverflowX: root.scrollWidth - root.clientWidth,
+        documentScroll: {
+          width: doc.scrollWidth,
+          height: doc.scrollHeight,
+          innerWidth: viewport.width,
+          innerHeight: viewport.height,
+        },
+        controls,
+        overflowingChildren,
+      };
+    },
+    { name: options.name, rootSelector: options.root },
+  );
+
+  expect(
+    boxInsideViewport(audit.rootBox, audit.viewport),
+    `${options.name}: step inside viewport`,
+  ).toBe(true);
+  expect(audit.rootOverflowX, `${options.name}: root horizontal overflow`).toBeLessThanOrEqual(1);
+  expect(
+    audit.overflowingChildren.map((child) => `${child.label} [${child.box.x}..${child.box.right}]`),
+    `${options.name}: children inside step rect`,
+  ).toEqual([]);
+  expect(
+    audit.documentScroll.width,
+    `${options.name}: document horizontal overflow`,
+  ).toBeLessThanOrEqual(audit.documentScroll.innerWidth + 1);
+  expect(audit.documentScroll.height, `${options.name}: page scroll`).toBeLessThanOrEqual(
+    audit.documentScroll.innerHeight + 1,
+  );
+  for (const action of options.actions ?? []) {
+    expect(
+      audit.controls.some(
+        (control) => control.label === action || control.label.startsWith(action),
+      ),
+      `${options.name}: action "${action}" exists`,
+    ).toBe(true);
+  }
+  for (const control of audit.controls) {
+    expect(control.inRoot, `${options.name}: ${control.label} inside step`).toBe(true);
+    expect(control.inViewport, `${options.name}: ${control.label} inside viewport`).toBe(true);
+    expect(control.hitSelf, `${options.name}: ${control.label} hit-testable`).toBe(true);
+    expect(control.minWidth, `${options.name}: ${control.label} width >= 44`).toBe(true);
+    expect(control.minHeight, `${options.name}: ${control.label} height >= 44`).toBe(true);
+  }
+  return audit;
+}
+
+export interface ConfirmSurfaceAudit {
+  readonly mode: "modal" | "inline";
+  readonly role: string | null;
+  readonly ariaModal: string | null;
+  readonly box: OverlayBox;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly clippedBy: readonly string[];
+  readonly activeLabel: string;
+  readonly detail: OverlayAudit | null;
+}
+
+/**
+ * #1188: confirmações de sair/abandonar e conceder. Quando a confirmação tem
+ * semântica de diálogo (#1186) exige modal completo via `assertOverlay`; enquanto
+ * for inline, verifica containment/hit/44px/foco e que não é cortada por scroll.
+ */
+export async function assertConfirmSurface(
+  page: Page,
+  options: {
+    readonly name: string;
+    readonly root: string;
+    readonly actions: readonly string[];
+    readonly initialFocus?: string;
+  },
+): Promise<ConfirmSurfaceAudit> {
+  const probe = await page.evaluate(
+    ({ selector }) => {
+      const root = document.querySelector<HTMLElement>(selector);
+      if (root === null) return null;
+      const rect = root.getBoundingClientRect();
+      const clipped: string[] = [];
+      let ancestor = root.parentElement;
+      while (ancestor !== null) {
+        const style = getComputedStyle(ancestor);
+        if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+          const box = ancestor.getBoundingClientRect();
+          if (
+            rect.top < box.top - 1 ||
+            rect.bottom > box.bottom + 1 ||
+            rect.left < box.left - 1 ||
+            rect.right > box.right + 1
+          ) {
+            clipped.push(ancestor.id || ancestor.className || ancestor.tagName);
+          }
+        }
+        ancestor = ancestor.parentElement;
+      }
+      const active = document.activeElement;
+      const labelOf = (el: Element | null) =>
+        el === null
+          ? "none"
+          : (el.getAttribute("aria-label") ?? el.textContent ?? el.tagName)
+              .replace(/\s+/g, " ")
+              .trim();
+      return {
+        role: root.getAttribute("role"),
+        ariaModal: root.getAttribute("aria-modal"),
+        box: {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+          right: rect.right,
+          bottom: rect.bottom,
+        },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        clippedBy: clipped,
+        activeLabel: labelOf(active),
+      };
+    },
+    { selector: options.root },
+  );
+  expect(probe, `${options.name}: confirm surface exists`).not.toBeNull();
+  const modal =
+    probe!.role === "dialog" || probe!.role === "alertdialog" || probe!.ariaModal === "true";
+  if (modal) {
+    const detail = await assertOverlay(page, {
+      name: options.name,
+      root: options.root,
+      panel: options.root,
+      dialog: options.root,
+      actions: options.actions,
+      modal: true,
+      requireDialogRole: true,
+      requireInert: true,
+    });
+    if (options.initialFocus !== undefined) {
+      expect(detail.activeLabel, `${options.name}: initial focus on safe action`).toContain(
+        options.initialFocus,
+      );
+    }
+    return {
+      mode: "modal",
+      role: probe!.role,
+      ariaModal: probe!.ariaModal,
+      box: probe!.box,
+      viewport: probe!.viewport,
+      clippedBy: probe!.clippedBy,
+      activeLabel: detail.activeLabel,
+      detail,
+    };
+  }
+  const root = page.locator(options.root);
+  await expect(root, `${options.name}: visible`).toBeVisible();
+  expect(boxInsideViewport(probe!.box, probe!.viewport), `${options.name}: inside viewport`).toBe(
+    true,
+  );
+  expect(probe!.clippedBy, `${options.name}: clipped by scroll container`).toEqual([]);
+  const overflow = await page.evaluate(() => {
+    const doc = document.scrollingElement as HTMLElement;
+    return {
+      width: doc.scrollWidth,
+      height: doc.scrollHeight,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+    };
+  });
+  expect(overflow.width, `${options.name}: horizontal overflow`).toBeLessThanOrEqual(
+    overflow.innerWidth + 1,
+  );
+  expect(overflow.height, `${options.name}: page scroll`).toBeLessThanOrEqual(
+    overflow.innerHeight + 1,
+  );
+  const rootOverflowX = await root.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(rootOverflowX, `${options.name}: root horizontal overflow`).toBeLessThanOrEqual(1);
+  for (const action of options.actions) {
+    const button = root.getByRole("button", { name: action, exact: true });
+    await expect(button, `${options.name}: action "${action}"`).toBeVisible();
+    const box = (await button.boundingBox())!;
+    expect(box.width, `${options.name}: "${action}" width >= 44`).toBeGreaterThanOrEqual(43.5);
+    expect(box.height, `${options.name}: "${action}" height >= 44`).toBeGreaterThanOrEqual(43.5);
+    const hit = await button.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return top !== null && (top === node || node.contains(top));
+    });
+    expect(hit, `${options.name}: "${action}" hit-testable`).toBe(true);
+  }
+  expect(probe!.activeLabel, `${options.name}: initial focus inside confirm`).toContain(
+    options.initialFocus ?? "Keep playing",
+  );
+  return {
+    mode: "inline",
+    role: probe!.role,
+    ariaModal: probe!.ariaModal,
+    box: probe!.box,
+    viewport: probe!.viewport,
+    clippedBy: probe!.clippedBy,
+    activeLabel: probe!.activeLabel,
+    detail: null,
+  };
+}

@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickHeaderButton } from "./helpers";
+import {
+  OVERLAY_THEMES,
+  assertOverlay,
+  overlayViewportsFor,
+  resizeAndTheme,
+} from "./support/overlay-matrix";
 
 // #684: on a landscape phone (844x390, 780x412, 667x375) a discard from the hand
 // keeps the hand in sight: the decision bar hangs from the top, the cards are
@@ -96,6 +102,54 @@ test("a discard from the hand on a landscape phone: bar on top, tap in the hand,
     }
     await decision.getByRole("button", { name: "Confirm" }).click();
     await expect(decision).not.toHaveAttribute("data-layout", /./);
+  }
+});
+
+test("discard da mão (#684) passa pelo helper de overlay em 4 viewports × dark/light", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  for (const viewport of overlayViewportsFor(testInfo)) {
+    for (const theme of OVERLAY_THEMES) {
+      const at = `${viewport.name} ${theme}`;
+      await page.goto("/practice?scenario=decision-fallback");
+      await resizeAndTheme(page, viewport, theme);
+      await expect(page.locator(TABLE), at).toBeVisible();
+      const decision = page.locator(DECISION);
+      await expect(decision, `${at}: decision`).toBeVisible();
+      await expect(decision, `${at}: from hand`).toHaveAttribute("data-from-hand", "true");
+      const audit = await assertOverlay(page, {
+        name: `Hand discard ${at}`,
+        root: '[data-testid="decision"]',
+        panel: '[data-testid="decision"]',
+        dialog: '[data-testid="decision"]',
+        actions: ["Confirm"],
+        modal: true,
+        requireDialogRole: true,
+        requireInert: true,
+        allowBackground: ['[data-area="field"]'],
+      });
+      await testInfo.attach(`hand-discard-${viewport.name}-${theme}.json`, {
+        body: JSON.stringify(audit, null, 2),
+        contentType: "application/json",
+      });
+
+      const hand = page.locator('[data-area="hand"] li');
+      expect(await hand.count(), `${at}: hand cards`).toBeGreaterThan(0);
+      const first = hand.first();
+      const hit = await first.evaluate((element) => {
+        const r = element.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return top !== null && (top === element || element.contains(top));
+      });
+      expect(hit, `${at}: hand card hit-testable`).toBe(true);
+      await first.click();
+      await expect(page.getByTestId("objects-counter"), `${at}: chosen counter`).toHaveText(
+        "1 of 1 chosen",
+      );
+      await expect(decision.getByRole("button", { name: "Confirm" }), at).toBeEnabled();
+      await noScroll(page);
+    }
   }
 });
 

@@ -30,6 +30,7 @@ import {
 } from "./fixture";
 import { passSetup } from "./setup";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
+import { OVERLAY_THEMES, setOverlayTheme } from "../support/overlay-matrix";
 
 let fixture: OnlineFixture;
 
@@ -430,30 +431,34 @@ test("desktop: a board-target decision is an in-screen modal, unlocks on the boa
     );
     await press(pageA.getByTestId("chain-action"), false);
 
-    const metrics = await expectDialogModal(pageA, {
-      kind: "chooseObjects",
-      passthrough: true,
-      label: "desktop rune choice",
-    });
-    expect(metrics.offBoard).toBe(false);
-    expect(metrics.placement).toBe("center");
-    expect(metrics.fieldInert, "board field stays live").toBe(false);
-    expect(metrics.scrim, "dimmed scrim").not.toBe("rgba(0, 0, 0, 0)");
-    await expect(pageA.getByTestId("decision")).toContainText(
-      "Annie - Dark Child: ready up to 2 runes",
-    );
-    await expect(pageA.getByTestId("decision").getByTestId("objects-counter")).toHaveText(
-      "0 of up to 2 chosen",
-    );
-    expect(await expectTargetsClickable(pageA, "desktop runes")).toBeGreaterThan(0);
+    for (const theme of OVERLAY_THEMES) {
+      await setOverlayTheme(pageA, theme);
+      const metrics = await expectDialogModal(pageA, {
+        kind: "chooseObjects",
+        passthrough: true,
+        label: `desktop rune choice ${theme}`,
+      });
+      expect(metrics.offBoard).toBe(false);
+      expect(metrics.placement).toBe("center");
+      expect(metrics.fieldInert, "board field stays live").toBe(false);
+      expect(metrics.scrim, "dimmed scrim").not.toBe("rgba(0, 0, 0, 0)");
+      await expect(pageA.getByTestId("decision")).toContainText(
+        "Annie - Dark Child: ready up to 2 runes",
+      );
+      await expect(pageA.getByTestId("decision").getByTestId("objects-counter")).toHaveText(
+        "0 of up to 2 chosen",
+      );
+      expect(await expectTargetsClickable(pageA, `desktop runes ${theme}`)).toBeGreaterThan(0);
+      await testInfo.attach(`desktop-decision-modal-${theme}`, {
+        body: await pageA.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await setOverlayTheme(pageA, "dark");
     await expectOpponentWaiting(pageB);
     await expect(pageB.getByTestId("online-priority-notice")).toContainText(
       "Ana has a decision to make.",
     );
-    await testInfo.attach("desktop-decision-modal", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
     await testInfo.attach("desktop-opponent-waiting", {
       body: await pageB.screenshot(),
       contentType: "image/png",
@@ -498,20 +503,26 @@ test("mobile: the decision is a visible modal/sheet at 390, 360 and landscape, t
     );
     await press(pageA.getByTestId("chain-action"), true);
 
-    await expectDialogModal(pageA, {
-      kind: "chooseObjects",
-      passthrough: true,
-      label: "mobile rune choice 390x844",
-    });
-    await expect(pageA.getByTestId("decision")).toContainText(
-      "Annie - Dark Child: ready up to 2 runes",
-    );
-    expect(await expectTargetsClickable(pageA, "mobile runes 390x844")).toBeGreaterThan(0);
+    for (const theme of OVERLAY_THEMES) {
+      await setOverlayTheme(pageA, theme);
+      await expectDialogModal(pageA, {
+        kind: "chooseObjects",
+        passthrough: true,
+        label: `mobile rune choice 390x844 ${theme}`,
+      });
+      await expect(pageA.getByTestId("decision")).toContainText(
+        "Annie - Dark Child: ready up to 2 runes",
+      );
+      expect(await expectTargetsClickable(pageA, `mobile runes 390x844 ${theme}`)).toBeGreaterThan(
+        0,
+      );
+      await testInfo.attach(`mobile-decision-modal-390x844-${theme}`, {
+        body: await pageA.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await setOverlayTheme(pageA, "dark");
     await expectOpponentWaiting(pageB);
-    await testInfo.attach("mobile-decision-modal-390x844", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
 
     for (const shape of [
       { name: "mobile-360x740", width: 360, height: 740 },
@@ -520,17 +531,21 @@ test("mobile: the decision is a visible modal/sheet at 390, 360 and landscape, t
       await pageA.setViewportSize({ width: shape.width, height: shape.height });
       await pageB.setViewportSize({ width: shape.width, height: shape.height });
       await pageA.waitForTimeout(250);
-      const metrics = await expectDialogModal(pageA, {
-        kind: "chooseObjects",
-        passthrough: true,
-        label: `${shape.name} rune choice`,
-      });
-      expect(metrics.rect.width).toBeGreaterThan(200);
-      await expectTargetsClickable(pageA, `${shape.name} runes`);
-      await testInfo.attach(shape.name, {
-        body: await pageA.screenshot(),
-        contentType: "image/png",
-      });
+      for (const theme of OVERLAY_THEMES) {
+        await setOverlayTheme(pageA, theme);
+        const metrics = await expectDialogModal(pageA, {
+          kind: "chooseObjects",
+          passthrough: true,
+          label: `${shape.name} rune choice ${theme}`,
+        });
+        expect(metrics.rect.width).toBeGreaterThan(200);
+        await expectTargetsClickable(pageA, `${shape.name} runes ${theme}`);
+        await testInfo.attach(`${shape.name}-${theme}`, {
+          body: await pageA.screenshot(),
+          contentType: "image/png",
+        });
+      }
+      await setOverlayTheme(pageA, "dark");
     }
 
     await pageA.setViewportSize({ width: 390, height: 844 });
@@ -588,20 +603,26 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
 
     // yesNo: Clockwork Keeper's optional additional cost from the hand to the board.
     await playCardFromHand(pageA, "Clockwork Keeper", false);
-    const yesNo = await expectDialogModal(pageA, {
-      kind: "yesNo",
-      passthrough: false,
-      label: "Clockwork Keeper yesNo",
-    });
-    expect(yesNo.rect.left + yesNo.rect.width / 2).toBeCloseTo(yesNo.viewport.width / 2, 0);
-    await expect(pageA.getByTestId("decision")).toContainText(
-      "Pay 2 Energy and 1 Calm Power to use this optional effect?",
-    );
+    let yesNo: ModalMetrics | null = null;
+    for (const theme of OVERLAY_THEMES) {
+      await setOverlayTheme(pageA, theme);
+      yesNo = await expectDialogModal(pageA, {
+        kind: "yesNo",
+        passthrough: false,
+        label: `Clockwork Keeper yesNo ${theme}`,
+      });
+      expect(yesNo.rect.left + yesNo.rect.width / 2).toBeCloseTo(yesNo.viewport.width / 2, 0);
+      await expect(pageA.getByTestId("decision")).toContainText(
+        "Pay 2 Energy and 1 Calm Power to use this optional effect?",
+      );
+      await testInfo.attach(`saved-desktop-yesno-${theme}`, {
+        body: await pageA.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await setOverlayTheme(pageA, "dark");
+    expect(yesNo).not.toBeNull();
     await expectOpponentWaiting(pageB);
-    await testInfo.attach("saved-desktop-yesno", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
     await pageA.getByTestId("decision").getByRole("button", { name: "No", exact: true }).click();
     await expect(pageA.getByTestId("decision")).toHaveCount(0);
     await expect(pageA.getByTestId("match-table")).not.toHaveAttribute("inert", "");
@@ -626,23 +647,29 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
       .click();
     await resolveUntilDecision(pageA, pageB, "chooseObjects");
 
-    const peek = await expectDialogModal(pageA, {
-      kind: "chooseObjects",
-      passthrough: false,
-      label: "Predict chooseObjects off-board",
-    });
-    expect(peek.offBoard).toBe(true);
-    expect(peek.placement).toBe("center");
-    expect(peek.fieldInert).toBe(true);
-    expect(peek.scrim).not.toBe("rgba(0, 0, 0, 0)");
-    await expect(pageA.getByTestId("decision")).toContainText(
-      "Recycle any of the top 2 cards of your Main Deck.",
-    );
+    let peek: ModalMetrics | null = null;
+    for (const theme of OVERLAY_THEMES) {
+      await setOverlayTheme(pageA, theme);
+      peek = await expectDialogModal(pageA, {
+        kind: "chooseObjects",
+        passthrough: false,
+        label: `Predict chooseObjects off-board ${theme}`,
+      });
+      expect(peek.offBoard).toBe(true);
+      expect(peek.placement).toBe("center");
+      expect(peek.fieldInert).toBe(true);
+      expect(peek.scrim).not.toBe("rgba(0, 0, 0, 0)");
+      await expect(pageA.getByTestId("decision")).toContainText(
+        "Recycle any of the top 2 cards of your Main Deck.",
+      );
+      await testInfo.attach(`saved-desktop-chooseObjects-offboard-${theme}`, {
+        body: await pageA.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await setOverlayTheme(pageA, "dark");
+    expect(peek).not.toBeNull();
     await expectOpponentWaiting(pageB);
-    await testInfo.attach("saved-desktop-chooseObjects-offboard", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
 
     const peekCards = pageA
       .getByTestId("decision")
@@ -659,13 +686,23 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
       .click();
 
     await expect(pageA.getByTestId("decision")).toHaveAttribute("data-decision-kind", "orderItems");
-    const order = await expectDialogModal(pageA, {
-      kind: "orderItems",
-      passthrough: false,
-      label: "Predict orderItems",
-    });
-    expect(order.mainInert).toBe(true);
-    await expect(pageA.getByTestId("decision")).toContainText("Put the items in order.");
+    let order: ModalMetrics | null = null;
+    for (const theme of OVERLAY_THEMES) {
+      await setOverlayTheme(pageA, theme);
+      order = await expectDialogModal(pageA, {
+        kind: "orderItems",
+        passthrough: false,
+        label: `Predict orderItems ${theme}`,
+      });
+      expect(order.mainInert).toBe(true);
+      await expect(pageA.getByTestId("decision")).toContainText("Put the items in order.");
+      await testInfo.attach(`saved-desktop-orderItems-${theme}`, {
+        body: await pageA.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await setOverlayTheme(pageA, "dark");
+    expect(order).not.toBeNull();
     const rows = pageA.getByTestId("decision").locator("ol li");
     await expect(rows).toHaveCount(2);
     const before = await rows.allTextContents();
@@ -677,10 +714,6 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
     const after = await rows.allTextContents();
     expect(after).not.toEqual(before);
     await expectOpponentWaiting(pageB);
-    await testInfo.attach("saved-desktop-orderItems", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
     await pageA.getByTestId("decision").getByRole("button", { name: "Confirm order" }).click();
     await expect(pageA.getByTestId("decision")).toHaveCount(0);
     await expect(pageA.getByTestId("match-table")).not.toHaveAttribute("inert", "");

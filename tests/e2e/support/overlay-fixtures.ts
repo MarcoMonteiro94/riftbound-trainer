@@ -201,8 +201,8 @@ export async function reachTrashWithFiveCards(page: Page): Promise<void> {
     .toContain("5 cards");
 }
 
-/** Chega ao Assign 12 damage em Bandle Scouts' Academy (Garen + Punch First, seed 5). */
-export async function reachCombatDamageAssignment(page: Page): Promise<void> {
+/** Garen - Rugged no Base e pronto para atacar Bandle Scouts' Academy (seed 5). */
+async function reachGarenAttackReady(page: Page): Promise<void> {
   await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 5, skipAnimation: true });
   const base = page.getByRole("region", { name: "Your Base" });
   const garenInBase = base.getByRole("img", { name: /^Garen - Rugged/ });
@@ -252,6 +252,22 @@ export async function reachCombatDamageAssignment(page: Page): Promise<void> {
     .first()
     .click();
   await page.getByRole("button", { name: "Move here: Bandle Scouts' Academy" }).click();
+}
+
+/**
+ * #1188: chega ao target toast real do Punch First (Garen em Bandle Scouts'
+ * Academy, seed 5), com o toast aberto e o alvo ainda não escolhido.
+ */
+export async function reachGarenTargetToast(page: Page): Promise<void> {
+  await reachGarenAttackReady(page);
+  await playFromHand(page, "Punch First");
+  await expect(page.getByTestId("target-toast")).toBeVisible();
+  await expect(page.getByTestId("target-toast")).toContainText("Choose target from Punch First");
+}
+
+/** Chega ao Assign 12 damage em Bandle Scouts' Academy (Garen + Punch First, seed 5). */
+export async function reachCombatDamageAssignment(page: Page): Promise<void> {
+  await reachGarenAttackReady(page);
   await playFromHand(page, "Punch First");
   await expect(decision(page)).toContainText(/choose a target/i);
   await chooseTarget(page, "Garen - Rugged");
@@ -304,6 +320,57 @@ export async function reachCombatDamageAssignment(page: Page): Promise<void> {
   await expect(decision(page)).toContainText(
     "Assign 12 damage among the enemy units at Bandle Scouts' Academy.",
   );
+}
+
+// #1188: Irelia (calm/chaos), seed 4: Scryer's Bloom na mão do turno 1; no turno 2
+// a habilidade (Predict 2) abre chooseObjects off-board e depois orderItems.
+export const IRELIA_PREDICT_DECK: DeckFile = {
+  legend: "Irelia - Blade Dancer",
+  champion: "Irelia - Fervent",
+  mainDeck: [
+    { name: "Irelia - Fervent", count: 1 },
+    { name: "Clockwork Keeper", count: 3 },
+    { name: "Scryer's Bloom", count: 3 },
+    { name: "Tideturner", count: 3 },
+    { name: "Discipline", count: 3 },
+    { name: "Defiant Dance", count: 3 },
+    { name: "Back Off", count: 3 },
+    { name: "Hunker Down", count: 3 },
+    { name: "Meditation", count: 3 },
+    { name: "Boots of Swiftness", count: 3 },
+    { name: "Find Your Center", count: 3 },
+    { name: "Guardian Angel", count: 3 },
+    { name: "Star-Crossed", count: 3 },
+    { name: "The Good Stuff", count: 3 },
+  ],
+  runes: [{ name: "Calm Rune", count: 12 }],
+  battlefields: ["Void Gate", "Sunken Temple", "Ruined Monastery"],
+};
+
+/**
+ * #1188: receita real do chooseObjects off-board em prática: Irelia seed 4,
+ * Scryer's Bloom no turno 1, endTurn, turno 2 ativa "Kill predict draw xp" e
+ * para no Predict 2 ("Recycle any of the top 2 cards of your Main Deck.").
+ */
+export async function reachPredictChooseObjects(page: Page): Promise<void> {
+  await startMatch(page, { deck: IRELIA_PREDICT_DECK, seed: 4, skipAnimation: true });
+  await playFromHand(page, "Scryer's Bloom");
+  await expect
+    .poll(async () => (await regionCards(page, "Your Base")).join(" | "))
+    .toContain("Scryer's Bloom");
+  await endTurn(page);
+  expect(await turnNumber(page)).toBe(2);
+  await page
+    .getByRole("button", { name: /^Abilities of Scryer's Bloom/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /^Activate:/ })
+    .first()
+    .click();
+  await expect(decision(page)).toHaveAttribute("data-decision-kind", "chooseObjects");
+  await expect(decision(page)).toContainText("Recycle any of the top 2 cards of your Main Deck.");
+  await expect(decision(page)).toHaveAttribute("data-off-board", "true");
 }
 
 /** Chega ao orderItems com 5 itens simultâneos (First Mate no turno 4, seed 300). */
