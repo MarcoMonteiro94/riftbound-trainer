@@ -29,7 +29,7 @@ interface RouteCase {
 
 const ROUTES: readonly RouteCase[] = [
   { path: "/", ready: '[data-testid="landing"]', h1: /Riftbound Trainer/ },
-  { path: "/play", ready: '[data-testid="play-hub"]', h1: /Choose your mode/ },
+  { path: "/play", ready: '[data-testid="play-hub"]', h1: /^Play$/ },
   { path: "/cards", ready: '[data-testid="card-grid"]', h1: /Card library/ },
   { path: "/decks", ready: "main", h1: /Decks/ },
   { path: "/decks/new", ready: '[data-testid="deck-editor"]', h1: /New deck/ },

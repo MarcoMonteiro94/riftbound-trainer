@@ -13,7 +13,7 @@ standalone`, `start_url: /play`, `scope: /`, cores dos tokens (`#0f171c`), ícon
 - `src/app/layout.tsx` liga o manifest, `apple-touch-icon`, `appleWebApp` e `theme-color`
   (dark/light via `viewport`).
 - `src/components/offline/PwaInstall.tsx` escuta `beforeinstallprompt`, oferece **Install app**
-  no bloco Offline do hub `/play` e mostra **Installed as an app.** quando roda em standalone.
+  no bloco Offline de `/account` e mostra **Installed as an app.** quando roda em standalone.
 - O service worker só é registrado em produção (`NODE_ENV === "production"`), em
   `src/components/offline/OfflineProvider.tsx`; dev e os testes que não usam o fluxo offline não
   têm SW ativo. No build de E2E (`NEXT_PUBLIC_E2E=1`) o registro exige o opt-in explícito
@@ -97,8 +97,9 @@ salvo enquanto offline cria uma cópia local (rascunho) em vez de perder a ediç
 
 ## Pacote offline
 
-`src/lib/offline/pack.ts` + `src/components/offline/OfflinePack.tsx` no bloco **Match setup** de
-`/play`:
+`src/lib/offline/pack.ts` + `src/components/offline/OfflinePack.tsx`, em `/account`
+(`src/app/account/account-offline-pack.tsx`, #1301): o pacote leva o deck equipado e o deck do Bot
+escolhido em `/play`:
 
 1. `navigator.storage.persist()` é pedido quando disponível (best-effort);
 2. o cliente busca `/api/offline/catalog` (catálogo completo) e `/api/offline/pack?p1=&p2=&cards=`

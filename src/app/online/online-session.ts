@@ -334,3 +334,38 @@ export function takeRequeueRequest(): OnlineRequeueRequest | null {
     return null;
   }
 }
+
+const ROOM_REQUEST_KEY = "riftbound.online.createRoom";
+
+/** "Create a room" pedido no `/play`: o hub cria a sala ao chegar (#1301). */
+export interface OnlineRoomRequest {
+  readonly deckKey: string;
+  /** "Both players can undo". */
+  readonly undo: boolean;
+}
+
+export function writeRoomRequest(request: OnlineRoomRequest): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(ROOM_REQUEST_KEY, JSON.stringify(request));
+  } catch {
+    // Storage blocked: the hub opens without creating a room.
+  }
+}
+
+/** Reads and removes the pending room request; invalid payloads are discarded. */
+export function takeRoomRequest(): OnlineRoomRequest | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(ROOM_REQUEST_KEY);
+    if (raw === null) return null;
+    window.sessionStorage.removeItem(ROOM_REQUEST_KEY);
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { deckKey, undo } = parsed as { deckKey?: unknown; undo?: unknown };
+    if (typeof deckKey !== "string" || deckKey === "") return null;
+    return { deckKey, undo: undo === true };
+  } catch {
+    return null;
+  }
+}

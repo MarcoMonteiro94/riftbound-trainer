@@ -12,7 +12,9 @@ import {
   getCardCatalog,
   STARTER_DECKS,
   unsupportedCardCount,
+  unsupportedCards,
   type DeckList,
+  type UnsupportedCard,
 } from "@/lib/sim/cards";
 import type { SavedDeck } from "@/lib/db/decks";
 import type { Domain } from "@/lib/sim/engine";
@@ -42,6 +44,8 @@ export interface PlayDeckView {
   readonly runeCount: number;
   readonly battlefieldCount: number;
   readonly unscriptedCount: number;
+  /** The cards behind `unscriptedCount`, so the player can see which. */
+  readonly unscriptedCards?: readonly UnsupportedCard[];
   /** A Draft (not legal) deck is listed but cannot be equipped or played. */
   readonly isLegal: boolean;
   /** English validation messages for an illegal deck (empty when legal). */
@@ -61,6 +65,7 @@ export interface SavedPlayDeckInput {
   readonly champion: string;
   readonly list: DeckList;
   readonly unscriptedCount: number;
+  readonly unscriptedCards?: readonly UnsupportedCard[];
   readonly isLegal?: boolean;
   readonly issues?: readonly string[];
   readonly unsupportedCount?: number;
@@ -134,10 +139,12 @@ export function savedPlayDeck(input: SavedPlayDeckInput): PlayDeckView {
     legendName: input.legend,
     domains: domainsOf(input.legend),
     artUrls: [artOf(input.legend), artOf(input.champion)],
-    mainCount: sumCounts(input.list.mainDeck) + 1,
+    // A draft may not have its Chosen Champion yet.
+    mainCount: sumCounts(input.list.mainDeck) + (input.list.champion === "" ? 0 : 1),
     runeCount: sumCounts(input.list.runes),
     battlefieldCount: input.list.battlefields.length,
     unscriptedCount: input.unscriptedCount,
+    ...(input.unscriptedCards?.length ? { unscriptedCards: input.unscriptedCards } : {}),
     isLegal: input.isLegal ?? true,
     issues: input.issues ?? [],
     unsupportedCount: input.unsupportedCount ?? 0,
@@ -174,6 +181,7 @@ export function savedDeckViews(
       champion,
       list,
       unscriptedCount,
+      unscriptedCards: unscriptedCount > 0 ? unsupportedCards(list, catalog) : [],
       isLegal,
       issues,
       unsupportedCount,
@@ -190,30 +198,34 @@ export interface LocalPlayDeckInput {
 }
 
 /**
- * The legal local drafts as playable decks. Illegal drafts are left out: the
- * hub only lists what a match can start with.
+ * The local drafts, the illegal ones included: like saved decks, they are listed
+ * with what is missing and cannot start a match.
  */
 export function localPlayDecks(records: readonly LocalPlayDeckInput[]): readonly PlayDeckView[] {
   const catalog = getCardCatalog();
-  const views: PlayDeckView[] = [];
-  for (const { id, name, list } of records) {
+  return records.map(({ id, name, list }) => {
+    let unscriptedCount = 0;
+    let issues: readonly string[] = [];
     try {
-      const { unscriptedCount } = deckListToConfig(list, catalog);
-      views.push({
-        ...savedPlayDeck({
-          id,
-          name,
-          legend: list.legend,
-          champion: list.champion,
-          list,
-          unscriptedCount,
-        }),
-        kind: "local",
-        editHref: `/decks/local/${id}`,
-      });
+      unscriptedCount = deckListToConfig(list, catalog).unscriptedCount;
     } catch (error) {
       if (!(error instanceof DeckLegalityError)) throw error;
+      issues = error.issues.map((issue) => issue.message);
     }
-  }
-  return views;
+    return {
+      ...savedPlayDeck({
+        id,
+        name,
+        legend: list.legend,
+        champion: list.champion,
+        list,
+        unscriptedCount,
+        unscriptedCards: unscriptedCount > 0 ? unsupportedCards(list, catalog) : [],
+        isLegal: issues.length === 0,
+        issues,
+      }),
+      kind: "local" as const,
+      editHref: `/decks/local/${id}`,
+    };
+  });
 }

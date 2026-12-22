@@ -8,7 +8,10 @@ import { getViewer } from "@/lib/auth/profile";
 import { isAdminEmail } from "@/lib/admin";
 import { getDb } from "@/lib/db";
 import { readWithDeadline } from "@/lib/db/read";
+import { getOwnerId } from "@/lib/auth/server";
 import { AccountScreen } from "@/app/login/account-screen";
+import { loadDeckCatalog } from "@/app/play/deck-catalog";
+import { AccountOfflinePack } from "./account-offline-pack";
 
 export const metadata: Metadata = { title: "Account · Riftbound Trainer" };
 export const dynamic = "force-dynamic";
@@ -38,6 +41,7 @@ export default async function AccountPage() {
       });
     }
   }
+  const { decks } = await loadDeckCatalog(await getOwnerId());
   return (
     <AccountScreen
       email={viewer?.user.email ?? null}
@@ -47,6 +51,7 @@ export default async function AccountPage() {
       admin={admin}
       invitesConfigured={configured}
       initialInvites={initialInvites}
+      offlinePack={<AccountOfflinePack decks={decks} />}
     />
   );
 }

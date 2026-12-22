@@ -2,13 +2,13 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PlayHub } from "@/app/play/play-hub";
+import { PlayScreen } from "@/app/play/play-screen";
 import { playStarterDecks, playTournamentDecks } from "@/app/play/play-decks";
 import { EQUIPPED_DECK_STORAGE_KEY } from "@/app/play/equipped-deck";
 import { TOURNAMENT_DECKS } from "@/lib/sim/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -26,8 +26,20 @@ afterEach(() => {
 });
 
 const allDecks = () => [...playStarterDecks(), ...playTournamentDecks()];
-const render = (decks = allDecks()) =>
-  act(() => root.render(<PlayHub decks={decks} savedDecksUnavailable={false} />));
+const render = (decks = allDecks()) => {
+  window.localStorage.setItem("riftbound.play.mode", "bot");
+  act(() => root.render(<PlayScreen decks={decks} />));
+};
+const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const click = (element: Element) => act(() => (element as HTMLElement).click());
+const press = (label: string, side: string) => {
+  const found = [...byTestId(side)!.querySelectorAll("button")].find(
+    (b) => b.textContent === label,
+  );
+  expect(found, label).toBeDefined();
+  click(found!);
+};
+const openBotDecks = () => press("Change bot’s deck", "play-opponent");
 const botLink = () =>
   new URL(
     [...container.querySelectorAll<HTMLAnchorElement>("a")].find(
@@ -61,41 +73,28 @@ describe("/play tournament decks (#1231)", () => {
     }
   });
 
-  it("groups the Opponent deck selector into Starters, Tournament decks and Your decks", () => {
+  it("lists the eight tournament decks under Tournament with their placing", () => {
     render();
-    const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
-    expect(
-      [...select.querySelectorAll("optgroup")].map((group) => group.getAttribute("label")),
-    ).toEqual(["Starters", "Tournament decks", "Your decks"]);
-    const tournamentGroup = select.querySelector('optgroup[label="Tournament decks"]')!;
-    expect(tournamentGroup.querySelectorAll("option")).toHaveLength(8);
-    const kennen = tournamentGroup.querySelector<HTMLOptionElement>(
-      'option[value="kennen-heart-of-the-tempest"]',
-    )!;
-    expect(kennen.textContent).toBe(
-      "Kennen – Heart of the Tempest · 1st · Las Vegas Regional Championship 2026",
+    openBotDecks();
+    press("Tournament", "deck-window");
+    const tiles = [...byTestId("deck-window")!.querySelectorAll('[data-testid^="deck-tile-"]')];
+    expect(tiles.map((tile) => tile.getAttribute("data-testid"))).toEqual(
+      TOURNAMENT_DECKS.map((deck) => `deck-tile-${deck.id}`),
     );
-    const diana = tournamentGroup.querySelector<HTMLOptionElement>(
-      'option[value="diana-scorn-of-the-moon"]',
-    )!;
-    expect(diana.textContent).toBe("Diana – Scorn of the Moon · 2nd · Qingdao Regional Open 2026");
-    expect(select.querySelector('optgroup[label="Your decks"]')?.textContent).toContain(
-      "No saved decks yet",
+    expect(byTestId("deck-tile-kennen-heart-of-the-tempest")!.textContent).toContain(
+      "1st, Las Vegas Regional",
+    );
+    expect(byTestId("deck-tile-diana-scorn-of-the-moon")!.textContent).toContain(
+      "2nd, Qingdao Regional",
     );
   });
 
-  it("keeps Garen as the Default opponent and carries a chosen tournament deck into the bot match", () => {
+  it("keeps Garen as the default opponent and carries a chosen tournament deck into the bot match", () => {
     render();
-    const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
-    expect(select.options[0]!.textContent).toBe("Default (Garen – Might of Demacia)");
-    act(() => {
-      select.value = "azir-emperor-of-the-sands";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    const detail = container.querySelector('[data-testid="setup-opponent-tournament"]');
-    expect(detail?.textContent).toContain("Azir - Emperor of the Sands");
-    expect(detail?.textContent).toContain("4th");
-    expect(detail?.textContent).toContain("Las Vegas Regional Championship 2026");
+    expect(botLink().searchParams.get("p2")).toBe("garen");
+    openBotDecks();
+    click(byTestId("deck-tile-azir-emperor-of-the-sands")!);
+    expect(byTestId("play-opponent")!.textContent).toContain("Bot with Azir");
     const url = botLink();
     expect(url.searchParams.get("p1")).toBe("annie");
     expect(url.searchParams.get("p2")).toBe("azir-emperor-of-the-sands");
@@ -106,37 +105,23 @@ describe("/play tournament decks (#1231)", () => {
     const random = vi.spyOn(Math, "random").mockReturnValue(0.999);
     try {
       render();
-      const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
-      act(() => {
-        select.value = "surprise";
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      });
+      openBotDecks();
+      click(byTestId("deck-tile-surprise")!);
       const p2 = botLink().searchParams.get("p2")!;
       expect(TOURNAMENT_DECKS.map((deck) => deck.id)).toContain(p2);
-      expect(container.textContent).toContain("Today's pick:");
     } finally {
       random.mockRestore();
     }
   });
 
-  it("lets the player equip and play a tournament deck as their own", () => {
+  it("lets the player pick a tournament deck as their own", () => {
     render();
-    const row = container.querySelector('[data-testid="deck-fiora-grand-duelist"]')!;
-    expect(row.textContent).toContain("Tournament deck");
-    expect(row.textContent).toContain("8th");
-    expect(row.textContent).toContain("Las Vegas Regional Championship 2026");
-    const equip = row.querySelector<HTMLButtonElement>(
-      'button[aria-label="Equip Fiora – Grand Duelist"]',
-    )!;
-    act(() => equip.click());
+    press("Change deck", "play-you");
+    click(byTestId("deck-tile-fiora-grand-duelist")!);
     expect(window.localStorage.getItem(EQUIPPED_DECK_STORAGE_KEY)).toBe("fiora-grand-duelist");
+    expect(byTestId("play-you")!.textContent).toContain("8th, Las Vegas Regional");
     const url = botLink();
     expect(url.searchParams.get("p1")).toBe("fiora-grand-duelist");
     expect(url.searchParams.get("p2")).toBe("garen");
-    const play = row.querySelector<HTMLAnchorElement>(
-      'a[aria-label="Play Fiora – Grand Duelist"]',
-    )!;
-    const playUrl = new URL(play.href, "http://x");
-    expect(playUrl.searchParams.get("p1")).toBe("fiora-grand-duelist");
   });
 });

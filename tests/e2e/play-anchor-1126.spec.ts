@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPlay } from "./support/play";
 
-// #1126: on phones the /play "Change deck" link (#saved-decks) jumped so the
-// "Saved decks" heading sat behind the 54px sticky topbar. The destination
-// heading and the "New deck" CTA must land fully below the topbar, hit-testable,
-// both from the click, the keyboard and a directly opened URL hash.
+// #1126: on phones the /play#saved-decks target sat behind the 54px sticky topbar. Since
+// #1301 the link ("Change deck" on the game result, or a typed URL) opens the "Choose your
+// deck" window: its heading and the "New deck" CTA must be on screen and hit-testable,
+// above the topbar, from the URL hash, the button and the keyboard.
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -41,164 +42,100 @@ async function setTheme(page: Page, theme: "dark" | "light") {
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 }
 
-async function waitForScrollToSettle(page: Page) {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        let last = window.scrollY;
-        let stable = 0;
-        const tick = () => {
-          if (window.scrollY === last) stable += 1;
-          else {
-            last = window.scrollY;
-            stable = 0;
-          }
-          if (stable >= 20) resolve();
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-  );
-}
-
-async function measureSavedDecks(page: Page) {
-  return page.evaluate(() => {
-    const header = document.querySelector<HTMLElement>('[data-testid="site-header"]');
-    const section = document.querySelector<HTMLElement>("#saved-decks");
-    const heading = document.querySelector<HTMLElement>("#saved-title");
-    const newDeck =
-      section?.querySelector<HTMLAnchorElement>('a[href="/decks/new"]:not([aria-label])') ?? null;
-    if (header === null || section === null || heading === null || newDeck === null) {
-      throw new Error("Missing saved decks anchor elements");
-    }
-    const box = (element: Element) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        top: rect.top,
-        bottom: rect.bottom,
-        left: rect.left,
-        right: rect.right,
-        width: rect.width,
-        height: rect.height,
-      };
-    };
-    const hits = (element: Element, rect: ReturnType<typeof box>) => {
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      const hit = document.elementFromPoint(x, y);
-      return hit !== null && (hit === element || element.contains(hit));
-    };
-    const headerRect = box(header);
-    const sectionRect = box(section);
-    const headingRect = box(heading);
-    const newDeckRect = box(newDeck);
+async function measureDeckWindow(page: Page) {
+  const deckWindow = page.getByTestId("deck-window");
+  await expect(deckWindow).toBeVisible();
+  const newDeck = deckWindow.getByRole("link", { name: "New deck", exact: true });
+  await newDeck.scrollIntoViewIfNeeded();
+  const measure = (element: Element) => {
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return {
-      hash: location.hash,
-      scrollY: window.scrollY,
-      viewportHeight: window.innerHeight,
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      headerPosition: getComputedStyle(header).position,
-      headerTop: headerRect.top,
-      headerBottom: headerRect.bottom,
-      sectionTop: sectionRect.top,
-      headingText: heading.textContent?.trim() ?? "",
-      headingTop: headingRect.top,
-      headingBottom: headingRect.bottom,
-      headingHeight: headingRect.height,
-      headingHit: hits(heading, headingRect),
-      newDeckText: newDeck.textContent?.trim() ?? "",
-      newDeckTop: newDeckRect.top,
-      newDeckBottom: newDeckRect.bottom,
-      newDeckHeight: newDeckRect.height,
-      newDeckHit: hits(newDeck, newDeckRect),
+      top: rect.top,
+      bottom: rect.bottom,
+      height: rect.height,
+      hit: hit !== null && (hit === element || element.contains(hit)),
+      viewport: innerHeight,
     };
-  });
+  };
+  return {
+    heading: await deckWindow.getByRole("heading", { level: 2 }).evaluate(measure),
+    newDeck: await newDeck.evaluate(measure),
+    overflow: await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  };
 }
 
-async function expectSavedDecksBelowTopbar(page: Page) {
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#saved-decks");
-  await expect(page.getByTestId("play-hub")).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => window.scrollY), { timeout: 10_000 })
-    .toBeGreaterThan(0);
-  await waitForScrollToSettle(page);
-  const metrics = await measureSavedDecks(page);
-  expect(metrics.overflow, "no horizontal overflow").toBeLessThanOrEqual(0);
-  expect(metrics.headerPosition).toBe("sticky");
-  expect(metrics.headerTop).toBe(0);
-  expect(metrics.headerBottom).toBeGreaterThan(0);
-  expect(metrics.headingText).toBe("Saved decks");
-  expect(metrics.newDeckText).toBe("New deck");
-  expect(
-    metrics.headingTop,
-    `Saved decks heading top ${metrics.headingTop} is below the sticky topbar bottom ${metrics.headerBottom}`,
-  ).toBeGreaterThanOrEqual(metrics.headerBottom);
-  expect(
-    metrics.newDeckTop,
-    `New deck link top ${metrics.newDeckTop} is below the sticky topbar bottom ${metrics.headerBottom}`,
-  ).toBeGreaterThanOrEqual(metrics.headerBottom);
-  expect(metrics.headingBottom, "heading inside the viewport").toBeLessThanOrEqual(
-    metrics.viewportHeight,
-  );
-  expect(metrics.newDeckBottom, "New deck inside the viewport").toBeLessThanOrEqual(
-    metrics.viewportHeight,
-  );
-  expect(metrics.headingHit, "elementFromPoint at heading center hits the heading").toBe(true);
-  expect(metrics.newDeckHit, "elementFromPoint at New deck center hits the link").toBe(true);
-  expect(metrics.headingHeight, "heading has a rendered height").toBeGreaterThan(20);
-  expect(metrics.newDeckHeight, "New deck link keeps a 44px touch target").toBeGreaterThanOrEqual(
-    44,
-  );
+async function expectDeckWindowOnScreen(page: Page) {
+  await expect(page.getByTestId("deck-window")).toBeVisible();
+  // The sheet slides in: measure once it stopped moving.
+  await page.waitForTimeout(250);
+  const { heading, newDeck, overflow } = await measureDeckWindow(page);
+  expect(overflow, "no horizontal overflow").toBeLessThanOrEqual(0);
+  await expect(page.getByRole("dialog", { name: "Choose your deck" })).toBeVisible();
+  for (const [name, box] of [
+    ["heading", heading],
+    ["New deck", newDeck],
+  ] as const) {
+    expect(box.top, `${name} top on screen`).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, `${name} bottom on screen`).toBeLessThanOrEqual(box.viewport);
+    expect(box.hit, `elementFromPoint at ${name} center hits it`).toBe(true);
+  }
+  expect(newDeck.height, "New deck link keeps a 44px touch target").toBeGreaterThanOrEqual(44);
 }
 
-test("Change deck lands Saved decks and New deck below the sticky topbar", async ({ page }) => {
+test("Change deck opens the deck window with New deck on screen", async ({ page }) => {
   for (const viewport of casesForProject()) {
     for (const theme of ["dark", "light"] as const) {
       await test.step(`${viewport.width}x${viewport.height} ${theme}`, async () => {
         await page.setViewportSize(viewport);
         await page.goto("about:blank");
-        await page.goto("/play");
-        await expect(page.getByTestId("play-hub")).toBeVisible();
+        await openPlay(page);
         await setTheme(page, theme);
 
-        const changeDeck = page.locator('a[href="#saved-decks"]');
-        await expect(changeDeck).toHaveText("Change deck");
-        await expect(changeDeck).toBeVisible();
+        const changeDeck = page
+          .getByTestId("play-you")
+          .getByRole("button", { name: "Change deck", exact: true });
         const target = await changeDeck.boundingBox();
         expect(target, "Change deck bounding box").not.toBeNull();
         expect(target!.height, "Change deck keeps a 44px touch target").toBeGreaterThanOrEqual(44);
 
         await changeDeck.click();
-        await expectSavedDecksBelowTopbar(page);
+        await expectDeckWindowOnScreen(page);
       });
     }
   }
 });
 
-test("Change deck hash link stays focusable and works from the keyboard", async ({ page }) => {
+test("Change deck works from the keyboard and Escape gives the focus back", async ({ page }) => {
   for (const viewport of casesForProject()) {
     await test.step(`${viewport.width}x${viewport.height}`, async () => {
       await page.setViewportSize(viewport);
       await page.goto("about:blank");
-      await page.goto("/play");
-      await expect(page.getByTestId("play-hub")).toBeVisible();
+      await openPlay(page);
 
-      const changeDeck = page.locator('a[href="#saved-decks"]');
-      await expect(changeDeck).toHaveAttribute("href", "#saved-decks");
+      const changeDeck = page
+        .getByTestId("play-you")
+        .getByRole("button", { name: "Change deck", exact: true });
       await changeDeck.focus();
       await expect(changeDeck).toBeFocused();
       await page.keyboard.press("Enter");
-      await expectSavedDecksBelowTopbar(page);
+      await expectDeckWindowOnScreen(page);
 
       const newDeck = page.getByRole("link", { name: "New deck", exact: true });
       await expect(newDeck).toHaveAttribute("href", "/decks/new");
       await newDeck.focus();
       await expect(newDeck).toBeFocused();
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("deck-window")).toHaveCount(0);
+      await expect(changeDeck).toBeFocused();
     });
   }
 });
 
-test("Direct /play#saved-decks opens with Saved decks below the sticky topbar", async ({
+test("Direct /play#saved-decks opens the deck window and closing drops the hash", async ({
   page,
 }) => {
   for (const viewport of casesForProject()) {
@@ -206,7 +143,13 @@ test("Direct /play#saved-decks opens with Saved decks below the sticky topbar", 
       await page.setViewportSize(viewport);
       await page.goto("about:blank");
       await page.goto("/play#saved-decks");
-      await expectSavedDecksBelowTopbar(page);
+      await expectDeckWindowOnScreen(page);
+      await page
+        .getByTestId("deck-window")
+        .getByRole("button", { name: "Close", exact: true })
+        .click();
+      await expect(page.getByTestId("deck-window")).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
     });
   }
 });

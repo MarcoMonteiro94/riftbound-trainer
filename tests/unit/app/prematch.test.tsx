@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PlayHub } from "@/app/play/play-hub";
+import { PlayScreen } from "@/app/play/play-screen";
 import { localPlayDecks, playStarterDecks } from "@/app/play/play-decks";
 import { playPracticeHref } from "@/app/play/equipped-deck";
 import { LOCAL_DECKS_STORAGE_KEY } from "@/app/decks/local-deck";
@@ -16,7 +16,7 @@ import { practiceMatchSetup } from "@/lib/sim/client";
 import { formatDeckText, STARTER_DECKS, deckListSchema } from "@/lib/sim/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const annie = STARTER_DECKS[0]!;
 // A legal list in the shape the editor stores (champion not repeated in the Main Deck).
@@ -56,15 +56,24 @@ const botLink = () =>
     )!.href,
     "http://x",
   );
-const press = (label: string) => {
-  const b = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const click = (element: Element) => act(() => (element as HTMLElement).click());
+/** A button of one side of the table: "Bot" is also the name of a mode tab. */
+const press = (label: string, side = "play-opponent") => {
+  const found = [...byTestId(side)!.querySelectorAll<HTMLButtonElement>("button")].find(
     (x) => x.textContent === label,
   );
-  expect(b, label).toBeDefined();
-  act(() => b!.click());
+  expect(found, label).toBeDefined();
+  click(found!);
 };
-const render = () =>
-  act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+const pickDeck = (side: string, open: string, id: string) => {
+  press(open, side);
+  click(byTestId(`deck-tile-${id}`)!);
+};
+const render = (decks = playStarterDecks()) => {
+  window.localStorage.setItem("riftbound.play.mode", "bot");
+  act(() => root.render(<PlayScreen decks={decks} />));
+};
 
 describe("first player override", () => {
   it("forces the First Player and still deals the opening hands", () => {
@@ -91,41 +100,31 @@ describe("practice params: first", () => {
   });
 });
 
-describe("hub pre-match", () => {
-  it("lists legal local drafts as playable and hides illegal ones", () => {
+describe("/play pre-match", () => {
+  it("lists local drafts, the illegal ones too, which cannot start a match", () => {
     seedLocal(
       { id: "local-a", name: "Local Annie", list: legalList },
       { id: "local-b", name: "Broken", list: illegalList },
     );
     render();
-    expect(container.textContent).toContain("Local Annie");
-    expect(container.textContent).not.toContain("Broken");
-    expect(container.textContent).toContain("3 decks ready to play");
-    const play = [...container.querySelectorAll<HTMLAnchorElement>("a")].find(
-      (a) => a.getAttribute("aria-label") === "Play Local Annie",
-    );
-    expect(new URL(play!.href, "http://x").searchParams.get("p1")).toBe("local-a");
+    press("Change deck", "play-you");
+    expect(byTestId("deck-tile-local-a")!.textContent).toContain("Local draft");
+    expect(byTestId("deck-tile-local-b")!.textContent).toContain("Not legal yet");
+    click(byTestId("deck-tile-local-b")!);
+    expect(byTestId("play-go")!.hasAttribute("disabled")).toBe(true);
   });
 
-  it("equips a local draft and Play vs Bot uses it", () => {
+  it("uses a local draft as your deck in Play vs Bot", () => {
     seedLocal({ id: "local-a", name: "Local Annie", list: legalList });
     render();
-    press("Equip");
-    const equip = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Equip Local Annie"]',
-    );
-    act(() => equip!.click());
+    pickDeck("play-you", "Change deck", "local-a");
     expect(botLink().searchParams.get("p1")).toBe("local-a");
   });
 
   it("carries opponent deck, bot level and First Player into the link", () => {
     seedLocal({ id: "local-a", name: "Local Annie", list: legalList });
     render();
-    const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
-    act(() => {
-      select.value = "local-a";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDeck("play-opponent", "Change bot’s deck", "local-a");
     press("Hard");
     press("Me");
     const url = botLink();
@@ -138,77 +137,41 @@ describe("hub pre-match", () => {
     expect(botLink().searchParams.has("first")).toBe(false);
   });
 
-  it("starter and saved deck shortcuts carry opponent, level and First Player from Match setup", () => {
-    seedLocal({ id: "local-a", name: "Local Annie", list: legalList });
+  it("keeps the other starter as the default opponent", () => {
     render();
-    const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
-    act(() => {
-      select.value = "local-a";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    press("Master");
-    press("Me");
-    const links = [...container.querySelectorAll<HTMLAnchorElement>("a")];
-    const byLabel = (label: string) => {
-      const link = links.find((a) => a.getAttribute("aria-label") === label);
-      expect(link, label).toBeDefined();
-      return new URL(link!.href, "http://x");
-    };
-    for (const label of ["Play Annie – Dark Child", "Play Garen – Might of Demacia"]) {
-      const url = byLabel(label);
-      expect(url.searchParams.get("p2")).toBe("local-a");
-      expect(url.searchParams.get("level")).toBe("mestre");
-      expect(url.searchParams.get("first")).toBe("p1");
-    }
-    const saved = byLabel("Play Local Annie");
-    expect(saved.searchParams.get("p1")).toBe("local-a");
-    expect(saved.searchParams.get("p2")).toBe("local-a");
-    expect(saved.searchParams.get("level")).toBe("mestre");
-    expect(saved.searchParams.get("first")).toBe("p1");
-    const bot = botLink();
-    expect(bot.searchParams.get("p2")).toBe("local-a");
-    expect(bot.searchParams.get("level")).toBe("mestre");
-    expect(bot.searchParams.get("first")).toBe("p1");
-  });
-
-  it("starter shortcuts keep the other starter as the default opponent", () => {
-    render();
-    const garen = [...container.querySelectorAll<HTMLAnchorElement>("a")].find(
-      (a) => a.getAttribute("aria-label") === "Play Garen – Might of Demacia",
-    )!;
-    const url = new URL(garen.href, "http://x");
-    expect(url.searchParams.get("p1")).toBe("garen");
-    expect(url.searchParams.get("p2")).toBe("annie");
+    pickDeck("play-you", "Change deck", "garen");
+    expect(botLink().searchParams.get("p1")).toBe("garen");
+    expect(botLink().searchParams.get("p2")).toBe("annie");
   });
 
   it("starts from the remembered level and offers Surprise me over any playable deck", () => {
     window.localStorage.setItem(BOT_LEVEL_STORAGE_KEY, "mestre");
     render();
     expect(botLink().searchParams.get("level")).toBe("mestre");
-    const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
-    act(() => {
-      select.value = "surprise";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    pickDeck("play-opponent", "Change bot’s deck", "surprise");
     expect(["annie", "garen"]).toContain(botLink().searchParams.get("p2"));
   });
 
   it("warns about cards without scripts on either deck", () => {
     const decks = playStarterDecks().map((d, i) => (i === 1 ? { ...d, unscriptedCount: 2 } : d));
-    act(() => root.render(<PlayHub decks={decks} savedDecksUnavailable={false} />));
-    expect(
-      container.querySelector('[data-testid="setup-warning-opponent"]')?.textContent,
-    ).toContain("2 cards have no rules scripts");
-    expect(container.querySelector('[data-testid="setup-warning-you"]')).toBeNull();
+    render(decks);
+    expect(byTestId("play-opponent")!.textContent).toContain(
+      "2 cards have no effect in the game yet.",
+    );
+    expect(byTestId("play-you")!.textContent).not.toContain("no effect");
   });
 
-  it("localPlayDecks reports the unscripted count and skips illegal lists", () => {
+  it("localPlayDecks reports the unscripted count and marks illegal lists", () => {
     const views = localPlayDecks([
       { id: "local-a", name: "A", list: legalList },
       { id: "local-b", name: "B", list: illegalList },
     ]);
-    expect(views.map((v) => v.id)).toEqual(["local-a"]);
+    expect(views.map((v) => [v.id, v.isLegal])).toEqual([
+      ["local-a", true],
+      ["local-b", false],
+    ]);
     expect(views[0]!.kind).toBe("local");
+    expect(views[0]!.unscriptedCount).toBe(0);
     expect(views[0]!.editHref).toBe("/decks/local/local-a");
     expect(formatDeckText(annie)).toBeTruthy();
   });

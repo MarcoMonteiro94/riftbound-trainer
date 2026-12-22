@@ -85,12 +85,12 @@ test("desktop sidebar and mobile You tab reach /you, /stats and /leaderboard wit
   await mockYouApis(page);
   await page.goto("/play");
   const hubLinks = page.getByTestId("play-record-links");
-  await expect(hubLinks.getByTestId("play-you-link")).toHaveAttribute("href", "/you");
-  await expect(hubLinks.getByTestId("play-stats-link")).toHaveAttribute("href", "/stats");
   await expect(hubLinks.getByTestId("play-leaderboard-link")).toHaveAttribute(
     "href",
     "/leaderboard",
   );
+  // #1301: your record is one step away, inside the History window.
+  await expect(hubLinks.getByRole("button", { name: "History" })).toBeVisible();
 
   if (isMobile(page)) {
     await expectMobileTabs(page);

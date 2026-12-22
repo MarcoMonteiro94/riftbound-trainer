@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { dismissFirstTimeNotice, openDeckWindow } from "./support/play";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const PIXEL = Buffer.from(
@@ -189,8 +190,11 @@ test("offline /play after an account switch shows only the new account's decks (
   await page.goto("/play", { waitUntil: "domcontentloaded" });
   await settlePage(page);
   await expect(page.getByTestId("play-hub")).toBeVisible();
+  // A first-time player sees the tutorial notice first; without it, the offline one.
+  await dismissFirstTimeNotice(page);
   await expect(page.getByTestId("offline-banner")).toBeVisible();
-  await expect(page.locator("#saved-decks")).toContainText(playerDeck);
+  const deckWindow = await openDeckWindow(page);
+  await expect(deckWindow).toContainText(playerDeck);
   await expect(page.locator("body")).not.toContainText(premiumDeck);
   const offlineSnapshot = (await readSnapshot(page))?.map((deck) => deck.name) ?? [];
   expect(offlineSnapshot).toContain(playerDeck);
@@ -199,8 +203,8 @@ test("offline /play after an account switch shows only the new account's decks (
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  const savedTargetHeights = await page
-    .locator("#saved-decks button, #saved-decks a[href]")
+  const savedTargetHeights = await deckWindow
+    .locator("button, a[href]")
     .evaluateAll((elements) =>
       elements
         .map((element) => Math.round(element.getBoundingClientRect().height))

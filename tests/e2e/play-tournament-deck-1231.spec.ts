@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { TOURNAMENT_DECKS } from "../../src/lib/sim/cards";
 import { endTurn } from "../../scripts/play/driver";
 import { passSetup } from "./helpers";
+import { chooseMode, deckTile, openOpponentDeckWindow, openPlay } from "./support/play";
 
 // #1231: choosing a tournament deck as the Opponent deck on /play starts a real
 // bot match with that legend and the bot plays cards from the chosen list,
@@ -73,28 +74,20 @@ test("a tournament deck chosen on /play is the bot's legend and the bot plays it
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
-  await page.goto("/play");
-  const setup = page.getByTestId("prematch");
-  await expect(setup).toBeVisible();
+  await openPlay(page);
+  await chooseMode(page, "Bot");
+  const deckWindow = await openOpponentDeckWindow(page);
 
-  const groups = await setup
-    .locator("#setup-opponent optgroup")
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("label")));
-  expect(groups).toEqual(["Starters", "Tournament decks", "Your decks"]);
+  for (const name of ["All", "Yours", "Starter", "Tournament"]) {
+    await expect(deckWindow.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await deckWindow.getByRole("button", { name: "Tournament", exact: true }).click();
+  const tile = deckTile(page, DECK.id);
+  await expect(tile).toContainText("Kennen – Heart of the Tempest");
+  await expect(tile).toContainText("1st, Las Vegas Regional");
+  await tile.click();
 
-  const select = setup.locator("#setup-opponent");
-  const option = await select
-    .locator(`option[value="${DECK.id}"]`)
-    .evaluate((node) => node.textContent ?? "");
-  expect(option).toContain("Kennen – Heart of the Tempest");
-  expect(option).toContain("1st");
-  expect(option).toContain("Las Vegas Regional Championship 2026");
-
-  await select.selectOption(DECK.id);
-  const detail = setup.getByTestId("setup-opponent-tournament");
-  await expect(detail).toContainText("Kennen - Heart of the Tempest");
-  await expect(detail).toContainText("1st");
-  await expect(detail).toContainText("Las Vegas Regional Championship 2026");
+  await expect(page.getByTestId("play-opponent")).toContainText("Bot with Kennen");
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
