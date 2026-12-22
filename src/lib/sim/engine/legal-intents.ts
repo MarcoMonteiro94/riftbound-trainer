@@ -321,9 +321,21 @@ function priorityCandidates(
   const runeSeats: readonly Seat[] = seat === "p1" ? ["p1", "p2"] : ["p2", "p1"];
   for (const owner of runeSeats) {
     for (const rune of runesOf(state, owner, defs)) {
-      if (!rune.exhausted)
+      // An opponent's rune is only legal through an ability any player may use
+      // (378.2). A printed exhaust/recycle is what findAbility picks; when it
+      // is not anyPlayer, the candidate is rejected, so skip it before the check.
+      const printedAnyPlayer = (ability: "exhaust" | "recycle") => {
+        if (owner === seat) return true;
+        const def = definitionOf(state, defs, rune.id);
+        const printed = def?.abilities?.find((candidate) => candidate.id === ability);
+        return printed === undefined || ("anyPlayer" in printed && printed.anyPlayer === true);
+      };
+      if (!rune.exhausted && printedAnyPlayer("exhaust")) {
         candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "exhaust" });
-      candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "recycle" });
+      }
+      if (printedAnyPlayer("recycle")) {
+        candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "recycle" });
+      }
     }
   }
   candidates.push(...standardMoveCandidates(state, seat, defs, rules));
