@@ -3,6 +3,7 @@ import { requirePageUser } from "@/lib/auth/guard";
 import Link from "next/link";
 import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId } from "@/lib/auth/server";
+import { placementLabel, tournamentDateLabel } from "@/lib/sim/cards";
 import type { PlayDeckView } from "@/app/play/play-decks";
 import { DeckSnapshotSync } from "@/components/offline/DeckSnapshotSync";
 import { DeckCover, DomainGlyphs, domainList } from "./deck-art";
@@ -22,6 +23,7 @@ const counts = (deck: PlayDeckView) =>
 
 function DeckRow({ deck }: { readonly deck: PlayDeckView }) {
   const isStarter = deck.kind === "starter";
+  const tournament = deck.kind === "tournament" ? deck.tournament : undefined;
   const body = (
     <>
       <DeckCover artUrls={deck.artUrls} size="large" />
@@ -36,13 +38,19 @@ function DeckRow({ deck }: { readonly deck: PlayDeckView }) {
         <span className={styles.meta}>
           {isStarter
             ? `Starter · ${counts(deck)}`
-            : `Updated ${dateFormat.format(deck.updatedAt ?? 0)} · ${counts(deck)}`}
+            : tournament !== undefined
+              ? `${placementLabel(tournament.placement)} · ${tournament.event} · ${tournamentDateLabel(tournament)} · ${counts(deck)}`
+              : `Updated ${dateFormat.format(deck.updatedAt ?? 0)} · ${counts(deck)}`}
         </span>
       </span>
       <span className={styles.badges}>
         {isStarter ? (
           <span className={styles.legal} data-testid="deck-status">
             Starter
+          </span>
+        ) : tournament !== undefined ? (
+          <span className={styles.legal} data-testid="deck-status">
+            Tournament
           </span>
         ) : (
           <>
@@ -67,7 +75,10 @@ function DeckRow({ deck }: { readonly deck: PlayDeckView }) {
           {body}
         </Link>
       ) : (
-        <div className={styles.row} data-testid="starter-row">
+        <div
+          className={styles.row}
+          data-testid={tournament !== undefined ? "tournament-row" : "starter-row"}
+        >
           {body}
         </div>
       )}
@@ -114,7 +125,8 @@ export default async function DecksPage() {
         <div className={styles.empty} data-testid="decks-empty">
           <p className={styles.emptyTitle}>No saved decks yet.</p>
           <p className={styles.muted}>
-            The starters above are ready to play. Build your own or bring a list from elsewhere.
+            The starter and tournament decks above are ready to play. Build your own or bring a list
+            from elsewhere.
           </p>
           <div className={styles.emptyActions}>
             <Link href="/decks/new" className={styles.primary}>

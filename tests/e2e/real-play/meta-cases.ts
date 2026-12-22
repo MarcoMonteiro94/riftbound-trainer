@@ -1,7 +1,7 @@
 /**
  * Cartas do top 60 do meta de Riftbound (#781), com deck e seed fixos para virem na mão inicial.
  * A lista vem de https://riftbound.org/meta/cards (formato Radiance after the bans, 2.666 decklists,
- * 18 dez 2026). Cada variante usa um dos 6 decks do meta importados em `tests/unit/cards/fixtures/meta-decks/`
+ * 18 dez 2026). Cada variante usa um dos 6 decks do meta do catálogo versionado em `src/lib/sim/cards/decks/tournament-decks.ts`
  * e troca cópias por 3 da carta + 3 de uma unidade auxiliar barata; nada de estado injetado.
  */
 export interface MetaCardCase {

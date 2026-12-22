@@ -78,16 +78,16 @@ Cartas de Battlefield no top 60 (Seat of Power, Rockfall Path, Abandoned Hall, B
 
 ## Decks do meta importados
 
-Todos os seis importam completos pelo Import (`/decks/import`) a partir de listas reais com `Rune Pool:`: `Legal deck`, Main Deck 40/40, Runes 12/12, Battlefields 3/3, sem linhas ignoradas, avisos ou cartas sem script. Confirmação: `tests/unit/cards/meta-decks-781.test.ts` e o E2E `tests/e2e/real-play/import-rune-pool.spec.ts` ("All six meta decks import complete and legal"). As mesmas listas em JSON estão em `tests/e2e/real-play/meta-decks/` para o spec E2E.
+Todos os oito decks de torneio (os seis de Las Vegas abaixo mais Fiora e Diana; ver `docs/tournament-decks.md`) vivem em `TOURNAMENT_DECKS` (`src/lib/sim/cards/decks/tournament-decks.ts`), sem listas duplicadas, e importam completos pelo Import (`/decks/import`): `Legal deck`, Main Deck 40/40, Runes 12/12, Battlefields 3/3, sem linhas ignoradas, avisos ou cartas sem script. Confirmação: `tests/unit/cards/tournament-decks.test.ts` e o E2E `tests/e2e/real-play/import-rune-pool.spec.ts` ("All eight tournament decks import complete and legal"). Os templates do real-play derivam do mesmo catálogo.
 
-| Arquivo (`tests/unit/cards/fixtures/meta-decks/`)  | Evento / colocação                           | Lista (Riftwatch)                                            | Legend                        |
-| -------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ----------------------------- |
-| `01-kennen-heart-of-the-tempest-las-vegas-1st.txt` | Las Vegas Regional 2026 — 1º, ASC A Turtle   | https://riftwatch.gg/decks/rc-las-vegas-2026-asc-a-turtle/   | Kennen - Heart of the Tempest |
-| `02-sett-the-boss-las-vegas-2nd.txt`               | Las Vegas Regional 2026 — 2º, 100T Collin K  | https://riftwatch.gg/decks/rc-las-vegas-2026-argan/          | Sett - The Boss               |
-| `03-reksai-void-burrower-las-vegas-3rd.txt`        | Las Vegas Regional 2026 — 3º, DSS Ddragon999 | https://riftwatch.gg/decks/rc-las-vegas-2026-dss-ddragon999/ | Rek'sai - Void Burrower       |
-| `04-azir-emperor-of-the-sands-las-vegas-4th.txt`   | Las Vegas Regional 2026 — 4º, pieisgood15    | https://riftwatch.gg/decks/rc-las-vegas-2026-pieisgood15/    | Azir - Emperor of the Sands   |
-| `05-nasus-curator-of-the-sands-las-vegas-6th.txt`  | Las Vegas Regional 2026 — 6º, ASC weiseguy   | https://riftwatch.gg/decks/rc-las-vegas-2026-asc-weiseguy/   | Nasus - Curator of the Sands  |
-| `06-irelia-blade-dancer-las-vegas-9th.txt`         | Las Vegas Regional 2026 — 9º, lets see lol   | https://riftwatch.gg/decks/rc-las-vegas-2026-lets-see-lol/   | Irelia - Blade Dancer         |
+| Id (`TOURNAMENT_DECKS`)       | Evento / colocação                           | Lista (Riftwatch)                                            | Legend                        |
+| ----------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ----------------------------- |
+| `kennen-heart-of-the-tempest` | Las Vegas Regional 2026 — 1º, ASC A Turtle   | https://riftwatch.gg/decks/rc-las-vegas-2026-asc-a-turtle/   | Kennen - Heart of the Tempest |
+| `sett-the-boss`               | Las Vegas Regional 2026 — 2º, 100T Collin K  | https://riftwatch.gg/decks/rc-las-vegas-2026-argan/          | Sett - The Boss               |
+| `reksai-void-burrower`        | Las Vegas Regional 2026 — 3º, DSS Ddragon999 | https://riftwatch.gg/decks/rc-las-vegas-2026-dss-ddragon999/ | Rek'sai - Void Burrower       |
+| `azir-emperor-of-the-sands`   | Las Vegas Regional 2026 — 4º, pieisgood15    | https://riftwatch.gg/decks/rc-las-vegas-2026-pieisgood15/    | Azir - Emperor of the Sands   |
+| `nasus-curator-of-the-sands`  | Las Vegas Regional 2026 — 6º, ASC weiseguy   | https://riftwatch.gg/decks/rc-las-vegas-2026-asc-weiseguy/   | Nasus - Curator of the Sands  |
+| `irelia-blade-dancer`         | Las Vegas Regional 2026 — 9º, lets see lol   | https://riftwatch.gg/decks/rc-las-vegas-2026-lets-see-lol/   | Irelia - Blade Dancer         |
 
 ## Reproduzir
 

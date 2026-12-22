@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+import { formatDeckText, STARTER_DECKS, TOURNAMENT_DECKS } from "../../src/lib/sim/cards";
 import { closeSetup, openSetup, passSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
@@ -22,6 +22,7 @@ test("/decks and /decks/[id] show the unavailable state with Retry and README li
   await expect(page.getByRole("link", { name: ".env.example" })).toBeVisible();
   // A warning, not an error: the built-in starters are still listed and playable.
   await expect(page.getByTestId("starter-row")).toHaveCount(STARTER_DECKS.length);
+  await expect(page.getByTestId("tournament-row")).toHaveCount(TOURNAMENT_DECKS.length);
   await expect(page.getByRole("link", { name: `Play ${annie.name}` })).toBeVisible();
   await expect(page.getByTestId("decks-empty")).toHaveCount(0);
   await noGenericRetry(page);
@@ -91,7 +92,9 @@ test("pasted list → local draft → equipped on /play → bot match on Hard", 
   const localId = new URL(page.url()).pathname.split("/").at(-1)!;
 
   await page.goto("/play");
-  await expect(page.getByText("3 decks ready to play")).toBeVisible();
+  await expect(
+    page.getByText(`${STARTER_DECKS.length + TOURNAMENT_DECKS.length + 1} decks ready to play`),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Equip Local Annie" }).click();
   const setup = page.getByTestId("prematch");
   await expect(setup.getByTestId("setup-your-deck")).toHaveText("Local Annie");

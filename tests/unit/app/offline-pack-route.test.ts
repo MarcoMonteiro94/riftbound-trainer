@@ -86,6 +86,35 @@ describe("GET /api/offline/pack (#1118)", () => {
     );
   });
 
+  it("resolves tournament deck cards into the pack without touching the database", async () => {
+    const response = await getPack(
+      request("/api/offline/pack?p1=azir-emperor-of-the-sands&p2=diana-scorn-of-the-moon"),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      deckIds: string[];
+      cardNames: string[];
+      imageUrls: string[];
+    };
+    expect(body.deckIds).toEqual(["azir-emperor-of-the-sands", "diana-scorn-of-the-moon"]);
+    expect(body.cardNames).toEqual(
+      expect.arrayContaining([
+        "Azir - Emperor of the Sands",
+        "Azir - Sovereign",
+        "Doran's Shield",
+        "Calm Rune",
+        "Seat of Power",
+        "Diana - Scorn of the Moon",
+        "Diana - Lunari",
+        "Hwei - Brooding Painter",
+        "Sandswept Tomb",
+      ]),
+    );
+    expect(body.imageUrls.length).toBeGreaterThan(10);
+    expect(listSavedDecks).not.toHaveBeenCalled();
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
   it("keeps the public catalog cacheable", async () => {
     const response = await getCatalog();
     expect(response.status).toBe(200);

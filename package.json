@@ -37,7 +37,8 @@
     "online:build": "tsx scripts/deploy/build-online.ts",
     "deploy:validate": "tsx scripts/deploy/validate-target.ts",
     "test:e2e:online": "E2E_ONLINE=1 playwright test tests/e2e/online --project=online",
-    "deploy:check": "tsx scripts/deploy/check-deploy.ts"
+    "deploy:check": "tsx scripts/deploy/check-deploy.ts",
+    "ai:tournament": "tsx tools/tournament-arena.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

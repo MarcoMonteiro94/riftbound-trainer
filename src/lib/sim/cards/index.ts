@@ -8,6 +8,7 @@ export * from "./to-card-definition";
 export * from "./deck-list";
 export * from "./deck-list-to-config";
 export * from "./decks/starters";
+export * from "./decks/tournament-decks";
 export * from "./decks/starter-defs";
 export * from "./decks/catalog-decks";
 

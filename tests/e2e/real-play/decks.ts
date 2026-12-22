@@ -1,5 +1,8 @@
-import fs from "node:fs";
-import path from "node:path";
+import {
+  TOURNAMENT_DECKS,
+  findTournamentDeck,
+  type TournamentDeck,
+} from "../../../src/lib/sim/cards";
 import type { DeckFile } from "../../../scripts/play/driver";
 
 /**
@@ -124,10 +127,36 @@ export const STUNNED_COMBAT_DECK: DeckFile = {
   battlefields: ["Targon's Peak", "Sunken Temple", "Abandoned Hall"],
 };
 
-export const META_DECKS_DIR = path.join(process.cwd(), "tests", "e2e", "real-play", "meta-decks");
+/** Os templates do meta (#781/#1231) vêm do catálogo versionado em `src/`, sem listas duplicadas. */
+const META_TEMPLATE_IDS: Readonly<Record<string, string>> = {
+  "meta-kennen": "kennen-heart-of-the-tempest",
+  "meta-sett": "sett-the-boss",
+  "meta-reksai": "reksai-void-burrower",
+  "meta-azir": "azir-emperor-of-the-sands",
+  "meta-nasus": "nasus-curator-of-the-sands",
+  "meta-irelia": "irelia-blade-dancer",
+  "meta-fiora": "fiora-grand-duelist",
+  "meta-diana": "diana-scorn-of-the-moon",
+};
 
-export const loadMetaTemplate = (name: string): DeckFile =>
-  JSON.parse(fs.readFileSync(path.join(META_DECKS_DIR, `${name}.json`), "utf8")) as DeckFile;
+export function tournamentDeckFile(deck: TournamentDeck): DeckFile {
+  return {
+    legend: deck.legend,
+    champion: deck.champion,
+    mainDeck: deck.mainDeck,
+    runes: deck.runes,
+    battlefields: deck.battlefields,
+  };
+}
+
+export const TOURNAMENT_DECK_FILES: readonly DeckFile[] = TOURNAMENT_DECKS.map(tournamentDeckFile);
+
+export const loadMetaTemplate = (name: string): DeckFile => {
+  const id = META_TEMPLATE_IDS[name];
+  const deck = id === undefined ? undefined : findTournamentDeck(id);
+  if (deck === undefined) throw new Error(`Unknown meta deck template "${name}".`);
+  return tournamentDeckFile(deck);
+};
 
 // #1050: Garen (body/order) with Garen - Rugged (5 Might, Assault 2) and Punch First (+5):
 // seed 5 draws both in the opening hand; on turn 6 Garen attacks Bandle Scouts' Academy

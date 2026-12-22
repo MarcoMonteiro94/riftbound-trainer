@@ -13,6 +13,7 @@ import type { Seat } from "@/lib/sim/engine";
 import {
   isPracticeDeckId,
   PRACTICE_DECKS,
+  TOURNAMENT_PRACTICE_DECKS,
   type SavedPracticeDeck,
   type PracticeDecks,
 } from "@/lib/sim/client";
@@ -237,8 +238,15 @@ export function PracticeControls({
                     onDecksChange({ ...seeded.decks, [side]: event.target.value })
                   }
                 >
-                  <optgroup label="Built-in decks">
+                  <optgroup label="Starters">
                     {PRACTICE_DECKS.map((deck) => (
+                      <option key={deck.id} value={deck.id}>
+                        {deck.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Tournament decks">
+                    {TOURNAMENT_PRACTICE_DECKS.map((deck) => (
                       <option key={deck.id} value={deck.id}>
                         {deck.name}
                       </option>
