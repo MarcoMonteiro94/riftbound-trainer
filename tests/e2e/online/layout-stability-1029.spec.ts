@@ -287,7 +287,7 @@ async function onlineAction(pageA: Page, pageB: Page): Promise<string> {
     for (const page of pages) {
       const candidate = page
         .getByRole("button", {
-          name: /^(End Turn|Pass Focus|Confirm|Pass|Resolve)/,
+          name: /^(End Turn|Pass Focus|Confirm|Pass|Resolve|Waiting)/,
         })
         .filter({ visible: true })
         .first();
