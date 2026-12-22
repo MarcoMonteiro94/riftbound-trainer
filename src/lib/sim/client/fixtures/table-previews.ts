@@ -137,7 +137,7 @@ export function fullBoardPreview(): TablePreview {
     // Bases: units, one exhausted; p2 has a stunned unit.
     draft.players.p1.base.push(
       enter(take(draft, defs, "p1", "Tibbers")),
-      enter(take(draft, defs, "p1", "Traveling Merchant"), { exhausted: true }),
+      enter(take(draft, defs, "p1", "Traveling Merchant"), { exhausted: true, stunned: true }),
     );
     const drake = enter(take(draft, defs, "p2", "Dune Drake"));
     const weaken = draft.nextTimestamp++;

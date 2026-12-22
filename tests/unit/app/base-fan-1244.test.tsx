@@ -61,12 +61,13 @@ describe("#1244 Base fan with a ready unit beside exhausted units", () => {
       expect(view.you.base.map((card) => card.exhausted)).toEqual(testCase.exhausted);
     });
 
-    it(`${testCase.id}: keeps the short Base fan (not the wide row) with one slot per card`, () => {
+    it(`${testCase.id}: marks the 3-card exhausted Base for the readable desktop row`, () => {
       const controller = createScenario(testCase.id);
       const view = buildTableView(projectState(controller.getState(), "p1"), controller.defs, "p1");
       act(() => root.render(<CardList cards={view.you.base} size="board" fan stack="group" />));
       const list = container.querySelector("ul");
-      expect(list?.hasAttribute("data-wide")).toBe(false);
+      expect(list?.getAttribute("data-wide")).toBe("three");
+      expect(list?.getAttribute("data-three")).toBe("true");
       expect(container.querySelectorAll("li")).toHaveLength(3);
       expect(container.querySelectorAll("[data-unit-stack]")).toHaveLength(0);
     });

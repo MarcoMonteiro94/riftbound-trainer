@@ -16,6 +16,7 @@ test.use(realPlayUse);
 const ISSUE_1247 = "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/1247";
 const ISSUE_1248 = "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/1248";
 const ISSUE_1249 = "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/1249";
+const ISSUE_1260 = "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/1260";
 
 async function waitEnabled(page: Page, name: string, maxTurns = 8): Promise<boolean> {
   for (let i = 0; i < maxTurns; i++) {
@@ -204,6 +205,7 @@ test("Back Off stuns a unit gear when Gangplank - Naval is in the match", async 
 }, testInfo) => {
   test.setTimeout(120_000);
   test.info().annotations.push({ type: "issue", description: ISSUE_1249 });
+  test.info().annotations.push({ type: "issue", description: ISSUE_1260 });
   proof.seed = 1;
   await page.addInitScript(() => window.localStorage.setItem("riftbound.skipBotAnimation", "true"));
   await startMatch(page, {
@@ -253,5 +255,53 @@ test("Back Off stuns a unit gear when Gangplank - Naval is in the match", async 
       pad: 24,
     },
   );
+  const stunnedCard = page
+    .getByRole("region", { name: /Bot's Base/i })
+    .getByRole("img", { name: /^Patched Porobot.*stunned/ })
+    .first();
+  const stunBadge = stunnedCard.locator("[data-stunned-badge]");
+  await expect(stunBadge, "stunned badge is visible on the board").toBeVisible();
+  await expect(stunBadge).toContainText("Stunned");
+  await expect(stunBadge.locator("svg")).toHaveCount(1);
+  const geometry = await stunnedCard.evaluate((cardEl) => {
+    const rect = (el: Element | null) => {
+      if (el === null) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const badge = cardEl.querySelector("[data-stunned-badge]")!;
+    const caption = cardEl.querySelector("[data-exhausted-caption]")!;
+    const name = caption.firstElementChild!;
+    const might = caption.querySelector("[data-caption-might]")!;
+    return {
+      badge: rect(badge)!,
+      card: rect(cardEl)!,
+      caption: rect(caption)!,
+      name: rect(name)!,
+      might: rect(might)!,
+    };
+  });
+  const overlaps = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  expect(overlaps(geometry.badge, geometry.caption), "badge clear of the caption").toBe(false);
+  expect(overlaps(geometry.badge, geometry.name), "badge clear of the name").toBe(false);
+  expect(overlaps(geometry.badge, geometry.might), "badge clear of Might").toBe(false);
+  const inside =
+    geometry.badge.x >= geometry.card.x &&
+    geometry.badge.y >= geometry.card.y &&
+    geometry.badge.x + geometry.badge.width <= geometry.card.x + geometry.card.width &&
+    geometry.badge.y + geometry.badge.height <= geometry.card.y + geometry.card.height;
+  expect(inside, "badge inside the turned card").toBe(true);
+  proof.note(`Stunned badge on Patched Porobot: ${JSON.stringify(geometry)}`);
   await proof.shot("2-after-back-off-stun");
+
+  // The Ending Cleanup removes Stunned; its badge disappears with it.
+  await endTurn(page);
+  await expect(
+    page.locator('[data-area="opponent"] [data-stunned-badge]'),
+    "no Stunned badge after cleanup",
+  ).toHaveCount(0);
+  await proof.shot("3-stun-expired");
 });
