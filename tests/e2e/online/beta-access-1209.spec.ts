@@ -183,6 +183,22 @@ test("server rejects ranked queue for non-beta and keeps casual; beta keeps rank
   });
   expect(betaProfile.status).toBe(200);
   expect(await betaProfile.json()).toMatchObject({ rating: 1500 });
+
+  const casualBeta = await sendWsMessage({
+    type: "queue",
+    v: 1,
+    action: "join",
+    mode: "casual",
+    name: "Player One",
+    authToken: betaToken,
+  });
+  const betaCasualWaiting = casualBeta.find(
+    (frame) => frame.type === "queue" && frame.state === "waiting",
+  );
+  expect(betaCasualWaiting, "beta casual waiting").toMatchObject({ mode: "casual" });
+  expect(betaCasualWaiting, "beta casual waiting leaked ranked rating").not.toHaveProperty(
+    "rating",
+  );
 });
 
 test("beta account still sees Ranked in the hub and enters the ranked queue", async ({

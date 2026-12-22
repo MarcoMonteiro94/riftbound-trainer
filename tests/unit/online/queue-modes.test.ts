@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   MemoryOnlineStore,
   PROTOCOL_VERSION,
@@ -140,7 +140,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       mode: "casual",
       position: 1,
     });
-    expect(queueMessages(alice).at(-1)?.rating).toMatchObject({ rating: 1500, games: 0 });
+    expect(queueMessages(alice).at(-1)).not.toHaveProperty("rating");
 
     await manager.handleMessage(bob, queueMessage({ name: "Bob" }));
     const matchedA = queueMessages(alice).at(-1);
@@ -159,18 +159,21 @@ describe("QueueService Casual/Ranked (#1008)", () => {
 
   it("casual accepts an authenticated account but never touches ranked rating", async () => {
     const { manager, store, clock } = furniture();
+    const profileLookup = vi.spyOn(store, "getRankedProfile");
     const alice = new TestConnection("alice");
     const bob = new TestConnection("bob");
     await manager.handleMessage(
       alice,
       queueMessage({ mode: "casual", name: "Alice", authToken: "tok-a" }),
     );
-    expect(queueMessages(alice).at(-1)).toMatchObject({
+    const waiting = queueMessages(alice).at(-1);
+    expect(waiting).toMatchObject({
       state: "waiting",
       mode: "casual",
       position: 1,
-      rating: { rating: 1500, games: 0 },
     });
+    expect(waiting, "casual waiting frame leaked ranked rating").not.toHaveProperty("rating");
+    expect(profileLookup, "casual join must not read the ranked profile").not.toHaveBeenCalled();
     await manager.handleMessage(
       bob,
       queueMessage({ mode: "casual", name: "Bob", authToken: "tok-b" }),
@@ -186,6 +189,7 @@ describe("QueueService Casual/Ranked (#1008)", () => {
       intent: { type: "concede", seat: "p1" },
     });
     expect(room.status).toBe("finished");
+    expect(profileLookup).not.toHaveBeenCalled();
     expect(await store.getRankedProfile(ACCOUNTS.a, "1970-01")).toBeNull();
     expect(await store.getRankedProfile(ACCOUNTS.b, "1970-01")).toBeNull();
     expect(await store.listRankedMatches({ season: "1970-01" })).toEqual([]);
