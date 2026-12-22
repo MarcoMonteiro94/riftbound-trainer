@@ -1,0 +1,1312 @@
+/**
+ * Planejador de turno (#1329): escolhe a sequência inteira do turno próprio
+ * (ou uma opção isolada fora dele) com uma nota única, sem ler nada oculto.
+ *
+ * ## Contrato
+ *
+ * É um `Bot`: lê só o `BotInput` (a projeção do assento, os intents legais e
+ * as definições visíveis). Para simular ele determiniza a própria projeção
+ * (`determinize`) com um pool público: nunca olha a mão ou o deck real do
+ * oponente, e trocar o conteúdo escondido não muda a escolha. Toda a
+ * aleatoriedade vem de `input.rng`, então mesma seed + mesma entrada dão a
+ * mesma escolha.
+ *
+ * ## Turno próprio, chain vazia
+ *
+ * Busca em feixe sobre sequências de intents nossos até `endTurn`. Em cada
+ * nó os candidatos são os melhores K do heurístico que já existe (mais
+ * `endTurn`, `passFocus` e `passPriority`); entre nossas jogadas o oponente
+ * (ou o passo forçado de chain/showdown) responde pelo heurístico. Sequências
+ * que chegam ao mesmo estado contam uma vez. A nota é a do fim do turno:
+ * pontos, campos que vão pontuar no próximo Hold, unidades que sobrevivem à
+ * melhor resposta visível, cartas na mão e runas gastas à toa (energia não
+ * usada no fim do turno). Para os melhores planos, o turno do oponente é
+ * simulado com o heurístico sobre a mão sorteada e a nota é confirmada.
+ *
+ * ## Fora do turno próprio, chain aberta, mulligan e escolhas
+ *
+ * Mulligan/setup ficam com o heurístico atual. Demais decisões comparam as
+ * opções (as melhores K do heurístico) com a mesma nota, resolvendo a
+ * pendência com o heurístico até um estado estável; em caso de empate, falha
+ * de simulação ou falta de orçamento, vale a escolha do heurístico.
+ *
+ * ## Orçamento e pausa
+ *
+ * O limite é um número de jogadas simuladas (`budget`), não um relógio:
+ * cada `applyIntent` simulado consome uma unidade e é um ponto de pausa do
+ * gerador (`search`). O host online pode pausar entre jogadas e não travar a
+ * CPU dividida do servidor. `choose` apenas drena o gerador.
+ *
+ * ## Reaproveitar o plano
+ *
+ * Depois de escolher, o plano continua guardado com o hash da projeção
+ * prevista antes de cada ação seguinte. Se a próxima chamada chegar naquele
+ * estado e a ação ainda for legal, ela é seguida sem buscar de novo; se algo
+ * mudou, o plano é descartado e o turno é replanejado.
+ */
+
+import {
+  applyIntent,
+  getMight,
+  hashState,
+  hashValue,
+  InternalEngineError,
+  isIllegalIntentError,
+  legalIntents,
+  nextUint32,
+  opponentOf,
+  projectState,
+  seedRng,
+  SEATS,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type EngineRules,
+  type GameState,
+  type IntentInput,
+  type RngState,
+  type Seat,
+} from "@/lib/sim/engine";
+import { botInput, botRng, type Bot, type BotInput } from "./bot";
+import { determinize, DeterminizeError, type DeterminizePool } from "./determinize";
+import { heuristicBot } from "./heuristic";
+
+const TRUSTED = { trusted: true } as const;
+const MAX_AUTO_STEPS = 400;
+const MAX_RESPONSE_STEPS = 600;
+
+/** Pesos da nota do fim do turno; #1318 ajusta por persona. */
+export interface TurnPlannerWeights {
+  /** Por ponto de diferença no placar. */
+  readonly point: number;
+  /** Por campo controlado (diferença nossa − do oponente: o que pontua no próximo Hold). */
+  readonly hold: number;
+  /** Por Might de unidade nossa que sobrevive à melhor resposta visível (menos o inimigo). */
+  readonly unit: number;
+  /** Por carta na nossa mão no fim do turno. */
+  readonly hand: number;
+  /** Penalidade por recurso gerado e não gasto no fim do turno. */
+  readonly unusedEnergy: number;
+  /** Vitória/derrota encerrada no turno (valor grande). */
+  readonly win: number;
+  /** Peso da mudança causada pelo turno simulado do oponente. */
+  readonly response: number;
+}
+
+export const DEFAULT_TURN_PLANNER_WEIGHTS: TurnPlannerWeights = Object.freeze({
+  point: 5,
+  hold: 4,
+  unit: 0.5,
+  hand: 0.05,
+  unusedEnergy: 0.25,
+  win: 1000,
+  response: 1,
+});
+
+export interface TurnPlannerOptions {
+  /** Cartas que podem estar nas zonas ocultas de cada assento (público/hipóteses). */
+  readonly pool: DeterminizePool;
+  /** Definições de toda carta do pool e das visíveis. */
+  readonly defs: CardDefinitionMap;
+  /** Limite de jogadas simuladas por decisão (orçamento, não relógio). */
+  readonly budget: number;
+  /** Pesos parciais sobre `DEFAULT_TURN_PLANNER_WEIGHTS`. */
+  readonly weights?: Partial<TurnPlannerWeights>;
+  /** Candidatos por passo (K, os melhores do heurístico). Padrão 3. */
+  readonly candidates?: number;
+  /** Largura do feixe. Padrão `candidates + 1`. */
+  readonly beamWidth?: number;
+  /** Planos que têm o turno do oponente simulado. Padrão 2 (mais o guloso). */
+  readonly responsePlans?: number;
+  /** Vantagem mínima para trocar a 1ª jogada do plano guloso do heurístico. Padrão 1. */
+  readonly switchMargin?: number;
+  /** Jogadas nossas no máximo por turno. Padrão 24. */
+  readonly maxOwnPlays?: number;
+  /** Nome do bot. Padrão "planner". */
+  readonly name?: string;
+  /** Heurístico de candidatos, respostas simuladas e fallback. Padrão `heuristicBot`. */
+  readonly heuristic?: Bot;
+}
+
+/** Três orçamentos medidos na arena para escolher o do servidor. */
+export const TURN_PLANNER_BUDGETS = Object.freeze({
+  small: 120,
+  medium: 240,
+  large: 480,
+});
+
+export interface TurnPlannerPause {
+  readonly simulatedPlays: number;
+  readonly budget: number;
+}
+
+export interface TurnPlannerDecision {
+  readonly intent: IntentInput;
+  readonly source: "plan" | "reuse" | "heuristic";
+  readonly simulatedPlays: number;
+  readonly plannedActions: readonly IntentInput[];
+  readonly score: number | null;
+  readonly budgetExhausted: boolean;
+}
+
+export interface TurnPlanner extends Bot {
+  /** Gerador da decisão: um yield por jogada simulada (ponto de pausa). */
+  search(input: BotInput): Generator<TurnPlannerPause, TurnPlannerDecision, void>;
+  /** Última decisão tomada (métricas para arena/relatório). */
+  lastDecision(): TurnPlannerDecision | null;
+}
+
+interface NormalizedOptions {
+  readonly pool: DeterminizePool;
+  readonly defs: CardDefinitionMap;
+  readonly budget: number;
+  readonly weights: TurnPlannerWeights;
+  readonly candidates: number;
+  readonly beamWidth: number;
+  readonly responsePlans: number;
+  readonly switchMargin: number;
+  readonly maxOwnPlays: number;
+  readonly name: string;
+  readonly base: Bot;
+}
+
+function normalize(options: TurnPlannerOptions): NormalizedOptions {
+  if (!Number.isInteger(options.budget) || options.budget < 1) {
+    throw new Error("createTurnPlanner: budget must be a positive integer");
+  }
+  const candidates = options.candidates ?? 3;
+  if (!Number.isInteger(candidates) || candidates < 1) {
+    throw new Error("createTurnPlanner: candidates must be a positive integer");
+  }
+  const beamWidth = options.beamWidth ?? Math.max(2, candidates + 1);
+  if (!Number.isInteger(beamWidth) || beamWidth < 1) {
+    throw new Error("createTurnPlanner: beamWidth must be a positive integer");
+  }
+  const responsePlans = options.responsePlans ?? 2;
+  if (!Number.isInteger(responsePlans) || responsePlans < 0) {
+    throw new Error("createTurnPlanner: responsePlans must be a non-negative integer");
+  }
+  const switchMargin = options.switchMargin ?? 1;
+  if (typeof switchMargin !== "number" || !Number.isFinite(switchMargin) || switchMargin < 0) {
+    throw new Error("createTurnPlanner: switchMargin must be a finite number >= 0");
+  }
+  const maxOwnPlays = options.maxOwnPlays ?? 24;
+  if (!Number.isInteger(maxOwnPlays) || maxOwnPlays < 1) {
+    throw new Error("createTurnPlanner: maxOwnPlays must be a positive integer");
+  }
+  const weights: TurnPlannerWeights = { ...DEFAULT_TURN_PLANNER_WEIGHTS, ...options.weights };
+  for (const [key, value] of Object.entries(weights)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`createTurnPlanner: weight ${key} must be a finite number`);
+    }
+  }
+  return {
+    pool: options.pool,
+    defs: options.defs,
+    budget: options.budget,
+    weights,
+    candidates,
+    beamWidth,
+    responsePlans,
+    switchMargin,
+    maxOwnPlays,
+    name: options.name ?? "planner",
+    base: options.heuristic ?? heuristicBot,
+  };
+}
+
+/** Chave estável de um intent (ordem das propriedades não importa). */
+function intentKey(intent: IntentInput): string {
+  const sorted = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sorted);
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, item]) => [key, sorted(item)]),
+    );
+  };
+  return JSON.stringify(sorted(intent));
+}
+
+interface Budget {
+  used: number;
+  limit: number;
+}
+
+type SimApply =
+  | { readonly ok: true; readonly state: GameState }
+  | { readonly ok: false; readonly reason: "budget" | "illegal" };
+
+function* applySim(
+  state: GameState,
+  intent: IntentInput,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+  budget: Budget,
+): Generator<TurnPlannerPause, SimApply, void> {
+  if (budget.used >= budget.limit) return { ok: false, reason: "budget" };
+  budget.used += 1;
+  yield { simulatedPlays: budget.used, budget: budget.limit };
+  try {
+    return {
+      ok: true,
+      state: applyIntent(state, intent, defs, rules, TRUSTED).state,
+    };
+  } catch (error) {
+    if (isIllegalIntentError(error) || error instanceof InternalEngineError) {
+      return { ok: false, reason: "illegal" };
+    }
+    throw error;
+  }
+}
+
+interface ActingTurn {
+  readonly seat: Seat;
+  readonly legal: IntentInput[];
+}
+
+function actingSeatOf(
+  state: GameState,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): ActingTurn | null {
+  const legal = {
+    p1: legalIntents(state, "p1", defs, rules, TRUSTED),
+    p2: legalIntents(state, "p2", defs, rules, TRUSTED),
+  };
+  const acting = SEATS.filter((seat) => legal[seat].some((intent) => intent.type !== "concede"));
+  if (
+    acting.length === 2 &&
+    (state.turn.phase === "battlefield" || state.turn.phase === "mulligan")
+  ) {
+    return { seat: "p1", legal: legal.p1 };
+  }
+  if (acting.length !== 1) return null;
+  const seat = acting[0]!;
+  return { seat, legal: legal[seat] };
+}
+
+/** Quem age agora pela máquina de estados, sem calcular intents legais. */
+function nextActor(state: GameState): Seat | null {
+  if (state.status.kind !== "playing") return null;
+  if (state.pendingDecision !== null) return state.pendingDecision.seat;
+  if (state.chain.items.length > 0) return state.chain.priority;
+  if (state.showdown !== null) return state.showdown.focus;
+  return state.turn.turnPlayer;
+}
+
+/** Intents legais do provável ator; cai no teste dos dois assentos se preciso. */
+function actingTurn(
+  state: GameState,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+): ActingTurn | null {
+  const guess = nextActor(state);
+  if (guess !== null) {
+    const legal = legalIntents(state, guess, opts.defs, rules, TRUSTED);
+    if (legal.some((intent) => intent.type !== "concede")) return { seat: guess, legal };
+  }
+  return actingSeatOf(state, opts.defs, rules);
+}
+
+/** Joga um assento com o heurístico (sobre a projeção dele no estado sorteado). */
+function heuristicIntent(
+  state: GameState,
+  acting: ActingTurn,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+  cursor: { rng: RngState },
+): { readonly intent: IntentInput; readonly view: GameState } | null {
+  const drawn = nextUint32(cursor.rng);
+  cursor.rng = drawn.rng;
+  const input = botInput(state, acting.seat, opts.defs, {
+    rng: botRng(drawn.value, acting.seat, state.seq),
+    rules,
+    legal: acting.legal,
+  });
+  try {
+    const intent = opts.base.choose(input);
+    if (intent.type === "concede" || intent.seat !== acting.seat) return null;
+    return { intent, view: input.view };
+  } catch {
+    return null;
+  }
+}
+
+interface AutoResult {
+  readonly status: "ourDecision" | "finished" | "dead" | "budget";
+  readonly state: GameState;
+}
+
+/**
+ * Avança o turno com o heurístico (nós inclusive em decisões, chain e
+ * showdown) até voltar ao nosso Main com a mesa aberta. As ações nossas
+ * automáticas entram no plano (`autoSteps`) para o reaproveitar.
+ */
+function* advanceToOurMain(
+  state: GameState,
+  seat: Seat,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+  budget: Budget,
+  cursor: { rng: RngState },
+  autoSteps: PlanStep[],
+): Generator<TurnPlannerPause, AutoResult, void> {
+  let current = state;
+  for (let step = 0; step < MAX_AUTO_STEPS; step++) {
+    if (current.status.kind === "finished") return { status: "finished", state: current };
+    if (
+      current.turn.turnPlayer === seat &&
+      current.turn.phase === "main" &&
+      current.chain.items.length === 0 &&
+      !current.resolving &&
+      current.showdown === null &&
+      current.pendingDecision === null
+    ) {
+      return { status: "ourDecision", state: current };
+    }
+    const acting = actingTurn(current, opts, rules);
+    if (acting === null) return { status: "dead", state: current };
+    const picked = heuristicIntent(current, acting, opts, rules, cursor);
+    if (picked === null) return { status: "dead", state: current };
+    const applied = yield* applySim(current, picked.intent, opts.defs, rules, budget);
+    if (!applied.ok) {
+      return { status: applied.reason === "budget" ? "budget" : "dead", state: current };
+    }
+    if (acting.seat === seat) {
+      autoSteps.push({ action: picked.intent, expectedView: picked.view });
+    }
+    current = applied.state;
+  }
+  return { status: "dead", state: current };
+}
+
+/** Resolve a decisão/chain/showdown com o heurístico até um estado estável. */
+interface StableResult {
+  readonly status: "stable" | "finished" | "dead" | "budget";
+  readonly state: GameState;
+}
+
+function* resolveToStable(
+  state: GameState,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+  budget: Budget,
+  cursor: { rng: RngState },
+): Generator<TurnPlannerPause, StableResult, void> {
+  let current = state;
+  for (let step = 0; step < MAX_RESPONSE_STEPS; step++) {
+    if (current.status.kind === "finished") return { status: "finished", state: current };
+    if (
+      current.pendingDecision === null &&
+      current.chain.items.length === 0 &&
+      !current.resolving &&
+      current.showdown === null
+    ) {
+      return { status: "stable", state: current };
+    }
+    const acting = actingTurn(current, opts, rules);
+    if (acting === null) return { status: "dead", state: current };
+    const picked = heuristicIntent(current, acting, opts, rules, cursor);
+    if (picked === null) return { status: "dead", state: current };
+    const applied = yield* applySim(current, picked.intent, opts.defs, rules, budget);
+    if (!applied.ok) {
+      return { status: applied.reason === "budget" ? "budget" : "dead", state: current };
+    }
+    current = applied.state;
+  }
+  return { status: "dead", state: current };
+}
+
+/** Melhores K pelo heurístico, mais os intents que fecham turno/chain/showdown. */
+function rankedCandidates(
+  baseInput: BotInput,
+  legal: readonly IntentInput[],
+  opts: NormalizedOptions,
+): readonly IntentInput[] {
+  const actionable = legal.filter((intent) => intent.type !== "concede");
+  const withoutRunes = actionable.filter((intent) => intent.type !== "activateRune");
+  const pool = withoutRunes.length > 0 ? withoutRunes : actionable;
+  if (pool.length <= 1) return pool;
+  const ranked: IntentInput[] = [];
+  const taken = new Set<string>();
+  let remaining = [...pool];
+  let rng = baseInput.rng;
+  while (ranked.length < opts.candidates && remaining.length > 0) {
+    let chosen: IntentInput | null = null;
+    try {
+      const pick = opts.base.choose({ ...baseInput, legal: remaining, rng });
+      const key = intentKey(pick);
+      chosen = remaining.find((intent) => intentKey(intent) === key) ?? null;
+    } catch {
+      chosen = null;
+    }
+    if (chosen === null) chosen = remaining[0]!;
+    const key = intentKey(chosen);
+    ranked.push(chosen);
+    taken.add(key);
+    remaining = remaining.filter((intent) => intentKey(intent) !== key);
+    rng = nextUint32(rng).rng;
+  }
+  for (const intent of pool) {
+    if (
+      intent.type !== "endTurn" &&
+      intent.type !== "passFocus" &&
+      intent.type !== "passPriority"
+    ) {
+      continue;
+    }
+    const key = intentKey(intent);
+    if (!taken.has(key)) {
+      ranked.push(intent);
+      taken.add(key);
+    }
+  }
+  return ranked;
+}
+
+/** Valor de Might de unidades nossas que sobrevivem à melhor resposta visível. */
+function survivingValue(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): number {
+  const foe = opponentOf(seat);
+  const isUnit = (id: CardInstanceId, controller: Seat): boolean => {
+    const card = state.cards[id];
+    if (!card || card.controller !== controller) return false;
+    const def = defs[card.defId];
+    return def?.type === "unit" || card.token === true;
+  };
+  const mightOf = (id: CardInstanceId): number =>
+    Math.max(0, getMight(state, defs, id, rules.effectProviders));
+  const lethalOf = (id: CardInstanceId): number => {
+    const card = state.cards[id]!;
+    return Math.max(1, mightOf(id) - card.damage);
+  };
+  const side = (owner: Seat) => {
+    const base = state.players[owner].base.filter((id) => isUnit(id, owner));
+    const fields = state.battlefields.map((bf) => ({
+      field: bf,
+      units: bf.units.filter((id) => isUnit(id, owner)),
+    }));
+    // Unidades exaustas ainda lutam no campo; só não se movem. Stunned não
+    // causa dano de combate. Unidades na Base só ameaçam depois de se moverem,
+    // então a melhor resposta visível é o que já está no mesmo campo (o turno
+    // simulado do oponente mede o resto).
+    const hits = (id: CardInstanceId): number => (state.cards[id]!.stunned ? 0 : mightOf(id));
+    return {
+      base,
+      fields,
+      powerAt: new Map(
+        fields.map(
+          ({ field, units }) => [field.card, units.reduce((sum, id) => sum + hits(id), 0)] as const,
+        ),
+      ),
+    };
+  };
+  const ours = side(seat);
+  const theirs = side(foe);
+  const threatOn = (_owner: typeof ours, enemy: typeof theirs, fieldId: CardInstanceId): number =>
+    enemy.powerAt.get(fieldId) ?? 0;
+  const survivors = (owner: typeof ours, enemy: typeof theirs): number => {
+    let total = owner.base.reduce((sum, id) => sum + mightOf(id), 0);
+    for (const { field, units } of owner.fields) {
+      let threat = threatOn(owner, enemy, field.card);
+      const sorted = [...units]
+        .map((id) => ({ id, lethal: lethalOf(id), might: mightOf(id) }))
+        .sort((a, b) => a.lethal - b.lethal);
+      for (const unit of sorted) {
+        if (threat >= unit.lethal) {
+          threat -= unit.lethal;
+          continue;
+        }
+        total += unit.might;
+      }
+    }
+    return total;
+  };
+  return survivors(ours, theirs) - survivors(theirs, ours);
+}
+
+/** Nota de posição para `seat` (sem a penalidade de energia não usada). */
+function evaluatePosition(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+  weights: TurnPlannerWeights,
+): number {
+  if (state.status.kind === "finished") {
+    return state.status.winner === seat ? weights.win : -weights.win;
+  }
+  const foe = opponentOf(seat);
+  const points = state.players[seat].points - state.players[foe].points;
+  const ours = state.battlefields.filter((field) => field.controller === seat).length;
+  const theirs = state.battlefields.filter((field) => field.controller === foe).length;
+  const hand = state.players[seat].hand.length;
+  return (
+    weights.point * points +
+    weights.hold * (ours - theirs) +
+    weights.unit * survivingValue(state, seat, defs, rules) +
+    weights.hand * hand
+  );
+}
+
+function unusedResources(state: GameState, seat: Seat): number {
+  const pool = state.runePools[seat];
+  if (!pool) return 0;
+  const power = Object.values(pool.power ?? {}).reduce((sum, value) => sum + (value ?? 0), 0);
+  return (pool.energy ?? 0) + (pool.universal ?? 0) + power;
+}
+
+const ID_TOKEN = /(?<![A-Za-z0-9])(?:c|ch|tr|dl|dc|pv)\d+(?!\d)/g;
+const ID_TOKEN_TEST = /(?<![A-Za-z0-9])(?:c|ch|tr|dl|dc|pv)\d+(?!\d)/;
+const ID_SHAPE = /^(?:c|ch|tr|dl|dc|pv)\d+$/;
+
+/** Caminho estável (sem id de instância) de cada carta visível na projeção. */
+function cardPaths(view: GameState): Map<string, string> {
+  const paths = new Map<string, string>();
+  const visible = (id: CardInstanceId): boolean => {
+    const card = view.cards[id];
+    return card !== undefined && card.defId !== "__hidden__" && !id.startsWith("?");
+  };
+  const addArray = (ids: readonly CardInstanceId[] | undefined, prefix: string) => {
+    if (!ids) return;
+    ids.forEach((id, index) => {
+      if (visible(id)) paths.set(id, `${prefix}[${index}]`);
+    });
+  };
+  for (const seat of SEATS) {
+    const player = view.players[seat];
+    const zones = [
+      "legendZone",
+      "sideLegends",
+      "collection",
+      "championZone",
+      "hand",
+      "mainDeck",
+      "base",
+      "runeDeck",
+      "trash",
+      "banishment",
+    ] as const;
+    for (const zone of zones) {
+      const ids = player[zone] as readonly CardInstanceId[] | undefined;
+      addArray(ids, `${seat}.${zone}`);
+    }
+  }
+  view.battlefields.forEach((bf, index) => {
+    if (visible(bf.card)) paths.set(bf.card, `bf[${index}].card`);
+    addArray(bf.units, `bf[${index}].units`);
+    addArray(bf.gear, `bf[${index}].gear`);
+    if (bf.facedown !== null && visible(bf.facedown)) {
+      paths.set(bf.facedown, `bf[${index}].facedown`);
+    }
+    addArray(bf.facedownExtra, `bf[${index}].facedownExtra`);
+    if (bf.replacedCard !== undefined && visible(bf.replacedCard)) {
+      paths.set(bf.replacedCard, `bf[${index}].replacedCard`);
+    }
+  });
+  // Cartas visíveis fora das zonas (chain, efeitos): caminho por assinatura pública.
+  const rest = Object.values(view.cards)
+    .filter((card) => card.defId !== "__hidden__" && !paths.has(card.id))
+    .map((card) => ({
+      id: card.id,
+      sig: [card.defId, card.owner, card.controller, card.exhausted ? 1 : 0, card.damage ?? 0].join(
+        ":",
+      ),
+    }))
+    .sort((a, b) => a.sig.localeCompare(b.sig));
+  const counts = new Map<string, number>();
+  for (const { id, sig } of rest) {
+    const index = counts.get(sig) ?? 0;
+    counts.set(sig, index + 1);
+    paths.set(id, `extra:${sig}#${index}`);
+  }
+  return paths;
+}
+
+function normalizeString(value: string, paths: ReadonlyMap<string, string>): string {
+  const mapped = paths.get(value);
+  if (mapped !== undefined) return mapped;
+  if (ID_SHAPE.test(value)) return "#";
+  return ID_TOKEN_TEST.test(value) ? value.replace(ID_TOKEN, "#") : value;
+}
+
+function semanticize(value: unknown, paths: ReadonlyMap<string, string>): unknown {
+  if (typeof value === "string") return normalizeString(value, paths);
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((item) => semanticize(item, paths));
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    out[normalizeString(key, paths)] = semanticize(child, paths);
+  }
+  return out;
+}
+
+/** Impressão da projeção sem os ids de instância (o que reaproveitar compara). */
+function semanticKey(view: GameState): string {
+  return hashValue(semanticize(view, cardPaths(view)));
+}
+
+function mapStringIds(value: unknown, idMap: ReadonlyMap<string, string>): unknown {
+  if (typeof value === "string") return idMap.get(value) ?? value;
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((item) => mapStringIds(item, idMap));
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    const mappedKey = idMap.get(key) ?? key;
+    out[mappedKey] = mapStringIds(child, idMap);
+  }
+  return out;
+}
+
+/** Traduz a ação do mundo sorteado para os ids reais do estado atual. */
+function translateAction(
+  action: IntentInput,
+  expectedView: GameState,
+  actualView: GameState,
+): IntentInput {
+  const expectedPaths = cardPaths(expectedView);
+  const actualByPath = new Map<string, string>();
+  for (const [id, path] of cardPaths(actualView)) actualByPath.set(path, id);
+  const idMap = new Map<string, string>();
+  for (const [id, path] of expectedPaths) {
+    const actualId = actualByPath.get(path);
+    if (actualId !== undefined) idMap.set(id, actualId);
+  }
+  const expectedDecision = expectedView.pendingDecision;
+  const actualDecision = actualView.pendingDecision;
+  if (
+    expectedDecision !== null &&
+    actualDecision !== null &&
+    expectedDecision.kind === actualDecision.kind &&
+    expectedDecision.options.length === actualDecision.options.length
+  ) {
+    expectedDecision.options.forEach((option, index) => {
+      const actualOption = actualDecision.options[index];
+      if (
+        typeof option === "string" &&
+        typeof actualOption === "string" &&
+        ID_SHAPE.test(option) &&
+        !idMap.has(option)
+      ) {
+        idMap.set(option, actualOption);
+      }
+    });
+  }
+  const mapped = mapStringIds(action, idMap) as IntentInput;
+  if (
+    mapped.type === "decide" &&
+    actualDecision !== null &&
+    actualDecision.kind === expectedDecision?.kind
+  ) {
+    return { ...mapped, decisionId: actualDecision.id };
+  }
+  return mapped;
+}
+
+interface PlanStep {
+  readonly action: IntentInput;
+  /** Projeção prevista antes desta ação (para reaproveitar o plano). */
+  readonly expectedView: GameState;
+}
+
+interface Plan {
+  readonly steps: readonly PlanStep[];
+  readonly ownEndState: GameState | null;
+  readonly postEndState: GameState;
+  readonly ownScore: number;
+  readonly baselineEval: number;
+  finalScore: number;
+  readonly respondable: boolean;
+  readonly rng: RngState;
+  readonly order: number;
+}
+
+interface Node {
+  readonly state: GameState;
+  readonly steps: readonly PlanStep[];
+  readonly rng: RngState;
+  readonly order: number;
+}
+
+interface PendingPlan {
+  readonly seat: Seat;
+  readonly steps: readonly PlanStep[];
+}
+
+/** Compara opções fora do turno próprio/chain/decisions com a mesma nota. */
+function* compareOptions(
+  input: BotInput,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+  budget: Budget,
+  cursor: { rng: RngState },
+): Generator<TurnPlannerPause, TurnPlannerDecision, void> {
+  const legal = input.legal.filter((intent) => intent.type !== "concede");
+  const candidates = rankedCandidates(input, legal, opts);
+  const detDraw = nextUint32(cursor.rng);
+  cursor.rng = detDraw.rng;
+  let world: GameState;
+  try {
+    world = determinize(input.view, input.seat, opts.defs, opts.pool, seedRng(detDraw.value));
+  } catch (error) {
+    if (error instanceof DeterminizeError || error instanceof InternalEngineError) {
+      return heuristicChoice(input, opts, budget);
+    }
+    throw error;
+  }
+  const fallback = input.legal.find(
+    (intent) => intent.type !== "concede" && intent.seat === input.seat,
+  );
+  if (fallback === undefined) return heuristicChoice(input, opts, budget);
+  let best: { intent: IntentInput; score: number; order: number } | null = null;
+  let order = 0;
+  for (const candidate of candidates) {
+    const applied = yield* applySim(world, candidate, opts.defs, rules, budget);
+    if (!applied.ok) {
+      if (applied.reason === "budget") return heuristicChoice(input, opts, budget);
+      order += 1;
+      continue;
+    }
+    const resolved = yield* resolveToStable(applied.state, opts, rules, budget, {
+      rng: cursor.rng,
+    });
+    if (resolved.status === "budget") return heuristicChoice(input, opts, budget);
+    if (resolved.status === "dead") {
+      order += 1;
+      continue;
+    }
+    const score = evaluatePosition(resolved.state, input.seat, opts.defs, rules, opts.weights);
+    if (best === null || score > best.score) best = { intent: candidate, score, order };
+    order += 1;
+  }
+  if (best === null) return heuristicChoice(input, opts, budget);
+  return {
+    intent: best.intent,
+    source: "plan",
+    simulatedPlays: budget.used,
+    plannedActions: [best.intent],
+    score: best.score,
+    budgetExhausted: budget.used >= budget.limit,
+  };
+}
+
+function heuristicChoice(
+  input: BotInput,
+  opts: NormalizedOptions,
+  budget: Budget,
+): TurnPlannerDecision {
+  return {
+    intent: opts.base.choose(input),
+    source: "heuristic",
+    simulatedPlays: budget.used,
+    plannedActions: [],
+    score: null,
+    budgetExhausted: budget.used >= budget.limit,
+  };
+}
+
+export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
+  const opts = normalize(options);
+  let pending: PendingPlan | null = null;
+  let last: TurnPlannerDecision | null = null;
+
+  function reuse(input: BotInput): TurnPlannerDecision | null {
+    if (pending === null || pending.seat !== input.seat || pending.steps.length === 0) return null;
+    const step = pending.steps[0]!;
+    if (semanticKey(step.expectedView) !== semanticKey(input.view)) {
+      pending = null;
+      return null;
+    }
+    const translated = translateAction(step.action, step.expectedView, input.view);
+    const key = intentKey(translated);
+    const legal = input.legal.find((intent) => intentKey(intent) === key);
+    if (legal === undefined) {
+      pending = null;
+      return null;
+    }
+    pending =
+      pending.steps.length > 1 ? { seat: pending.seat, steps: pending.steps.slice(1) } : null;
+    return {
+      intent: legal,
+      source: "reuse",
+      simulatedPlays: 0,
+      plannedActions: [legal],
+      score: last?.score ?? null,
+      budgetExhausted: false,
+    };
+  }
+
+  function* searchImpl(
+    input: BotInput,
+    reuseResult: TurnPlannerDecision | null,
+  ): Generator<TurnPlannerPause, TurnPlannerDecision, void> {
+    if (reuseResult !== null) return reuseResult;
+    const legalOptions = input.legal.filter((intent) => intent.type !== "concede");
+    if (legalOptions.length === 0) {
+      const only = input.legal[0];
+      if (only === undefined) throw new Error("turnPlanner: no legal intent to choose from");
+      return {
+        intent: only,
+        source: "heuristic",
+        simulatedPlays: 0,
+        plannedActions: [],
+        score: null,
+        budgetExhausted: false,
+      };
+    }
+    if (legalOptions.length === 1) {
+      return {
+        intent: legalOptions[0]!,
+        source: "heuristic",
+        simulatedPlays: 0,
+        plannedActions: [legalOptions[0]!],
+        score: null,
+        budgetExhausted: false,
+      };
+    }
+    const totalLimit = opts.budget;
+    const beamLimit = Math.max(1, Math.floor(totalLimit * 0.6));
+    const budget: Budget = { used: 0, limit: beamLimit };
+    const setup = input.legal.some(
+      (intent) =>
+        intent.type === "mulligan" ||
+        intent.type === "chooseBattlefield" ||
+        intent.type === "chooseTurnOrder" ||
+        intent.type === "startGame",
+    );
+    if (setup) {
+      pending = null;
+      return heuristicChoice(input, opts, budget);
+    }
+    if (input.view.pendingDecision !== null) {
+      // A projeção esvazia o `resume` da decisão pendente: não dá para
+      // determinizar e stepar o `decide` a partir daqui. Fica a heurística.
+      pending = null;
+      return heuristicChoice(input, opts, budget);
+    }
+
+    const view = input.view;
+    const rules = input.rules;
+    const seat = input.seat;
+    const ownTurnOpen =
+      view.status.kind === "playing" &&
+      view.turn.turnPlayer === seat &&
+      view.turn.phase === "main" &&
+      view.chain.items.length === 0 &&
+      view.resolving !== true &&
+      view.showdown === null &&
+      view.pendingDecision === null &&
+      input.legal.some((intent) => intent.type === "endTurn");
+    const firstDraw = nextUint32(input.rng);
+    const cursor = { rng: firstDraw.rng };
+    if (!ownTurnOpen) {
+      pending = null;
+      return yield* compareOptions(input, opts, rules, budget, cursor);
+    }
+
+    let world: GameState;
+    try {
+      world = determinize(view, seat, opts.defs, opts.pool, seedRng(firstDraw.value));
+    } catch (error) {
+      if (error instanceof DeterminizeError || error instanceof InternalEngineError) {
+        pending = null;
+        return heuristicChoice(input, opts, budget);
+      }
+      throw error;
+    }
+
+    const root: Node = {
+      state: world,
+      steps: [],
+      rng: cursor.rng,
+      order: 0,
+    };
+    let orderCounter = 1;
+    const seen = new Set<string>([hashState(world)]);
+    const seenTerminals = new Set<string>();
+    const terminals: Plan[] = [];
+    let active: Node[] = [root];
+    let exhausted = false;
+    let baselinePlan: Plan | null = null;
+
+    const pushTerminal = (plan: Plan) => {
+      const key = hashState(plan.postEndState);
+      if (seenTerminals.has(key)) return;
+      seenTerminals.add(key);
+      terminals.push(plan);
+    };
+
+    // Linha gulosa completa do heurístico (garante um plano que nunca termina o
+    // turno antes do que o heurístico jogaria; a busca em feixe procura melhor).
+    {
+      const steps: PlanStep[] = [];
+      const rolloutCursor = { rng: root.rng };
+      let current = world;
+      let done = false;
+      for (let count = 0; count < MAX_RESPONSE_STEPS && !done; count++) {
+        if (budget.used >= budget.limit) break;
+        if (current.status.kind === "finished") {
+          const score = evaluatePosition(current, seat, opts.defs, rules, opts.weights);
+          const plan: Plan = {
+            steps,
+            ownEndState: null,
+            postEndState: current,
+            ownScore: score,
+            baselineEval: score,
+            finalScore: score,
+            respondable: false,
+            rng: rolloutCursor.rng,
+            order: 0,
+          };
+          baselinePlan = plan;
+          pushTerminal(plan);
+          break;
+        }
+        const acting = actingTurn(current, opts, rules);
+        if (acting === null) break;
+        const picked = heuristicIntent(current, acting, opts, rules, rolloutCursor);
+        if (picked === null) break;
+        let intent = picked.intent;
+        if (steps.length === 0 && acting.seat === seat) {
+          const key = intentKey(intent);
+          const actual = input.legal.find((candidate) => intentKey(candidate) === key);
+          if (actual === undefined) break;
+          intent = actual;
+        }
+        const isOwn = acting.seat === seat;
+        const preState = current;
+        const step: PlanStep | null = isOwn
+          ? {
+              action: intent,
+              expectedView: steps.length === 0 ? view : picked.view,
+            }
+          : null;
+        const applied = yield* applySim(current, intent, opts.defs, rules, budget);
+        if (!applied.ok) break;
+        if (step !== null) steps.push(step);
+        if (applied.state.status.kind === "finished") {
+          const score = evaluatePosition(applied.state, seat, opts.defs, rules, opts.weights);
+          const plan: Plan = {
+            steps,
+            ownEndState: null,
+            postEndState: applied.state,
+            ownScore: score,
+            baselineEval: score,
+            finalScore: score,
+            respondable: false,
+            rng: rolloutCursor.rng,
+            order: 0,
+          };
+          baselinePlan = plan;
+          pushTerminal(plan);
+          done = true;
+          break;
+        }
+        if (intent.type === "endTurn") {
+          const baseline = evaluatePosition(preState, seat, opts.defs, rules, opts.weights);
+          const wasted = opts.weights.unusedEnergy * unusedResources(preState, seat);
+          const ownScore = baseline - wasted;
+          const plan: Plan = {
+            steps,
+            ownEndState: preState,
+            postEndState: applied.state,
+            ownScore,
+            baselineEval: baseline,
+            finalScore: ownScore,
+            respondable: true,
+            rng: rolloutCursor.rng,
+            order: 0,
+          };
+          baselinePlan = plan;
+          pushTerminal(plan);
+          done = true;
+          break;
+        }
+        current = applied.state;
+      }
+    }
+
+    for (let depth = 0; depth < opts.maxOwnPlays && active.length > 0; depth++) {
+      if (budget.used >= budget.limit) {
+        exhausted = true;
+        break;
+      }
+      const nextNodes: Node[] = [];
+      for (const node of active) {
+        if (budget.used >= budget.limit) {
+          exhausted = true;
+          break;
+        }
+        const isRoot = node === root;
+        const nodeView = isRoot ? view : projectState(node.state, seat);
+        const legalAtNode = isRoot
+          ? input.legal
+          : legalIntents(node.state, seat, opts.defs, rules, TRUSTED);
+        const baseInput: BotInput = isRoot
+          ? input
+          : botInput(node.state, seat, opts.defs, {
+              rng: node.rng,
+              rules,
+              legal: legalAtNode,
+            });
+        const candidates = rankedCandidates(baseInput, legalAtNode, opts);
+        for (const candidate of candidates) {
+          if (budget.used >= budget.limit) {
+            exhausted = true;
+            break;
+          }
+          const applied = yield* applySim(node.state, candidate, opts.defs, rules, budget);
+          if (!applied.ok) {
+            if (applied.reason === "budget") {
+              exhausted = true;
+              break;
+            }
+            continue;
+          }
+          const step: PlanStep = { action: candidate, expectedView: nodeView };
+          const steps = [...node.steps, step];
+          const childRng = node.rng;
+          if (applied.state.status.kind === "finished") {
+            const score = evaluatePosition(applied.state, seat, opts.defs, rules, opts.weights);
+            pushTerminal({
+              steps,
+              ownEndState: null,
+              postEndState: applied.state,
+              ownScore: score,
+              baselineEval: score,
+              finalScore: score,
+              respondable: false,
+              rng: childRng,
+              order: orderCounter++,
+            });
+            continue;
+          }
+          if (candidate.type === "endTurn") {
+            const ownEnd = node.state;
+            const postEnd = applied.state;
+            const baseline = evaluatePosition(ownEnd, seat, opts.defs, rules, opts.weights);
+            const wasted = opts.weights.unusedEnergy * unusedResources(ownEnd, seat);
+            const ownScore = baseline - wasted;
+            const finished = postEnd.status.kind === "finished";
+            const finalScore = finished
+              ? evaluatePosition(postEnd, seat, opts.defs, rules, opts.weights)
+              : ownScore;
+            pushTerminal({
+              steps,
+              ownEndState: ownEnd,
+              postEndState: postEnd,
+              ownScore,
+              baselineEval: baseline,
+              finalScore,
+              respondable: !finished,
+              rng: childRng,
+              order: orderCounter++,
+            });
+            continue;
+          }
+          const childCursor = { rng: childRng };
+          const autoSteps: PlanStep[] = [];
+          const advanced = yield* advanceToOurMain(
+            applied.state,
+            seat,
+            opts,
+            rules,
+            budget,
+            childCursor,
+            autoSteps,
+          );
+          if (advanced.status === "budget") {
+            exhausted = true;
+            break;
+          }
+          if (advanced.status === "dead") continue;
+          const fullSteps = [...steps, ...autoSteps];
+          if (advanced.status === "finished") {
+            const score = evaluatePosition(advanced.state, seat, opts.defs, rules, opts.weights);
+            pushTerminal({
+              steps: fullSteps,
+              ownEndState: null,
+              postEndState: advanced.state,
+              ownScore: score,
+              baselineEval: score,
+              finalScore: score,
+              respondable: false,
+              rng: childCursor.rng,
+              order: orderCounter++,
+            });
+            continue;
+          }
+          const stateKey = hashState(advanced.state);
+          if (seen.has(stateKey)) continue;
+          seen.add(stateKey);
+          nextNodes.push({
+            state: advanced.state,
+            steps: fullSteps,
+            rng: childCursor.rng,
+            order: orderCounter++,
+          });
+        }
+        if (exhausted) break;
+      }
+      if (nextNodes.length === 0) {
+        active = [];
+        continue;
+      }
+      nextNodes.sort((a, b) => {
+        const ea = evaluatePosition(a.state, seat, opts.defs, rules, opts.weights);
+        const eb = evaluatePosition(b.state, seat, opts.defs, rules, opts.weights);
+        return eb - ea || a.order - b.order;
+      });
+      active = nextNodes.slice(0, opts.beamWidth);
+    }
+
+    if (terminals.length === 0) {
+      pending = null;
+      return heuristicChoice(input, opts, budget);
+    }
+
+    terminals.sort((a, b) => b.ownScore - a.ownScore || a.order - b.order);
+    const responseCount = Math.max(0, Math.min(opts.responsePlans, terminals.length));
+    const top = terminals.slice(0, responseCount);
+    if (opts.responsePlans > 0 && baselinePlan !== null && !top.includes(baselinePlan)) {
+      top.push(baselinePlan);
+    }
+    if (top.length === 0) top.push(terminals[0]!);
+    budget.limit = totalLimit;
+    interface Track {
+      readonly plan: Plan;
+      state: GameState;
+      readonly cursor: { rng: RngState };
+      steps: number;
+      readonly totalSteps: number;
+      done: boolean;
+    }
+    const tracks: Track[] = top
+      .filter((plan) => plan.respondable && opts.responsePlans > 0)
+      .map((plan) => ({
+        plan,
+        state: plan.postEndState,
+        cursor: { rng: plan.rng },
+        steps: 0,
+        totalSteps: MAX_RESPONSE_STEPS,
+        done: false,
+      }));
+    // Os planos avançam juntos: se o orçamento acabar, todos têm a mesma
+    // quantidade de jogadas do oponente simulada (nenhum fica sem resposta).
+    let anyProgress = true;
+    while (anyProgress && budget.used < budget.limit) {
+      anyProgress = false;
+      for (const track of tracks) {
+        if (track.done) continue;
+        if (budget.used >= budget.limit) break;
+        const current = track.state;
+        if (current.status.kind === "finished") {
+          track.done = true;
+          continue;
+        }
+        if (
+          current.turn.turnPlayer === seat &&
+          current.turn.phase === "main" &&
+          current.chain.items.length === 0 &&
+          !current.resolving &&
+          current.showdown === null &&
+          current.pendingDecision === null
+        ) {
+          track.done = true;
+          continue;
+        }
+        if (track.steps >= track.totalSteps) {
+          track.done = true;
+          continue;
+        }
+        const acting = actingTurn(current, opts, rules);
+        if (acting === null) {
+          track.done = true;
+          continue;
+        }
+        const picked = heuristicIntent(current, acting, opts, rules, track.cursor);
+        if (picked === null) {
+          track.done = true;
+          continue;
+        }
+        const applied = yield* applySim(current, picked.intent, opts.defs, rules, budget);
+        if (!applied.ok) {
+          if (applied.reason === "budget") break;
+          track.done = true;
+          continue;
+        }
+        track.state = applied.state;
+        track.steps += 1;
+        anyProgress = true;
+      }
+    }
+    for (const track of tracks) {
+      const endEval = evaluatePosition(track.state, seat, opts.defs, rules, opts.weights);
+      track.plan.finalScore =
+        track.plan.ownScore + opts.weights.response * (endEval - track.plan.baselineEval);
+    }
+
+    let chosen = top[0]!;
+    for (const plan of top) {
+      const better =
+        plan.finalScore > chosen.finalScore ||
+        (plan.finalScore === chosen.finalScore &&
+          (plan.ownScore > chosen.ownScore ||
+            (plan.ownScore === chosen.ownScore &&
+              (plan.steps.length > chosen.steps.length ||
+                (plan.steps.length === chosen.steps.length && plan.order < chosen.order)))));
+      if (better) chosen = plan;
+    }
+
+    if (baselinePlan !== null && chosen !== baselinePlan) {
+      const baselineFirst = baselinePlan.steps[0]?.action;
+      const chosenFirst = chosen.steps[0]?.action;
+      const differentFirst =
+        baselineFirst !== undefined &&
+        chosenFirst !== undefined &&
+        intentKey(baselineFirst) !== intentKey(chosenFirst);
+      if (differentFirst && chosen.finalScore <= baselinePlan.finalScore + opts.switchMargin) {
+        chosen = baselinePlan;
+      }
+    }
+    const first = chosen.steps[0];
+    if (first === undefined) {
+      pending = null;
+      return heuristicChoice(input, opts, budget);
+    }
+    pending = chosen.steps.length > 1 ? { seat, steps: chosen.steps.slice(1) } : null;
+    return {
+      intent: first.action,
+      source: "plan",
+      simulatedPlays: budget.used,
+      plannedActions: chosen.steps.map((step) => step.action),
+      score: chosen.finalScore,
+      budgetExhausted: exhausted || budget.used >= totalLimit,
+    };
+  }
+
+  const planner: TurnPlanner = {
+    name: opts.name,
+    *search(input) {
+      const reused = reuse(input);
+      const decision = yield* searchImpl(input, reused);
+      last = decision;
+      return decision;
+    },
+    choose(input) {
+      const generator = planner.search(input);
+      let next = generator.next();
+      while (!next.done) next = generator.next();
+      return next.value.intent;
+    },
+    lastDecision() {
+      return last;
+    },
+  };
+  return planner;
+}

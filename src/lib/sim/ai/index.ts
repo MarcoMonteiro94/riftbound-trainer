@@ -39,3 +39,13 @@ export {
   mctsBot,
   type MctsBotOptions,
 } from "./mcts";
+export {
+  createTurnPlanner,
+  DEFAULT_TURN_PLANNER_WEIGHTS,
+  TURN_PLANNER_BUDGETS,
+  type TurnPlanner,
+  type TurnPlannerDecision,
+  type TurnPlannerOptions,
+  type TurnPlannerPause,
+  type TurnPlannerWeights,
+} from "./turn-planner";
