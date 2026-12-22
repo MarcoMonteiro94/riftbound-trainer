@@ -41,21 +41,6 @@ export async function cancelRematchVotesOnDeparture(
   return true;
 }
 
-/** Clears votes without a departure (e.g. a persona declining the rematch). */
-export async function clearRematchVotes(rt: RoomRuntime, room: ActiveRoom): Promise<void> {
-  if (room.rematch.votes.length === 0 && room.rematch.status === "idle") return;
-  const nextRecord = { ...room.record, rematchVotes: [] };
-  try {
-    await rt.store.updateRoom(nextRecord);
-    room.record = nextRecord;
-  } catch (error) {
-    rt.onError(error);
-  }
-  room.rematch = idleRematch();
-  rt.broadcastRematch(room);
-  rt.broadcastRoom(room);
-}
-
 /**
  * Records `seat`'s rematch vote (idempotent), persists it and starts the new
  * match when both seats voted. Shared by the human handler and the persona

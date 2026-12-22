@@ -27,7 +27,10 @@ import type { Persona } from "./catalog";
 
 /** Amplitude máxima do ruído da heurística (a mesma da escala dos níveis). */
 const MAX_PERSONA_NOISE = 20;
-const SURRENDER_DEFICIT = 3;
+/** Cada decisão difícil (7+ opções) tem ~8% de chance de pensar 2x a 3x o teto normal. */
+export const PERSONA_LONG_DECISION_CHANCE = 0.08;
+/** A partir de quantas opções legais uma decisão conta como difícil. */
+export const PERSONA_DIFFICULT_OPTIONS = 7;
 
 export interface PersonaSettings {
   /** Desligado por padrão: sem a flag nenhuma persona entra na fila. */
@@ -60,6 +63,11 @@ export function stableHash32(text: string): number {
     hash = Math.imul(hash, 0x01000193);
   }
   return hash >>> 0;
+}
+
+/** Deterministic uniform [0, 1) draw derived from a key and salt. */
+function deterministicDraw(key: string, salt: string): number {
+  return stableHash32(`${key}:${salt}`) / 0x1_0000_0000;
 }
 
 export function personaNoise(persona: Persona): number {
@@ -105,26 +113,49 @@ export function buildPersonaInput(
   });
 }
 
+/** Deterministic per-persona + match draw for giving up a lost game. */
+export function personaSurrenders(persona: Persona, matchId: string): boolean {
+  const rate = Number.isFinite(persona.surrenderChance)
+    ? Math.min(1, Math.max(0, persona.surrenderChance))
+    : 0;
+  if (rate <= 0) return false;
+  if (rate >= 1) return true;
+  return deterministicDraw(`surrender:${persona.id}:${matchId}`, "draw") < rate;
+}
+
 /**
- * A persona gives up a clearly lost match based only on what it can see:
- * the opponent is close to the winning score and ahead by `SURRENDER_DEFICIT`.
+ * A persona gives up only on its own turn, when the opponent is one point
+ * from winning and leads by at least 4, and only when its personal draw says
+ * so (never always). Uses only what the seat's projection shows.
  */
-export function shouldPersonaConcede(view: GameState, seat: Seat): boolean {
-  if (view.status.kind === "finished") return false;
+export function shouldPersonaConcede(
+  view: GameState,
+  seat: Seat,
+  persona: Persona,
+  matchId: string,
+): boolean {
+  if (view.status.kind !== "playing") return false;
+  if (view.turn.turnPlayer !== seat) return false;
   const opponent = seat === "p1" ? "p2" : "p1";
   const ownPoints = view.players[seat].points;
   const opponentPoints = view.players[opponent].points;
-  return opponentPoints >= view.victoryScore - 2 && opponentPoints - ownPoints >= SURRENDER_DEFICIT;
+  if (opponentPoints < view.victoryScore - 1) return false;
+  if (opponentPoints - ownPoints < 4) return false;
+  return personaSurrenders(persona, matchId);
 }
 
 /** Picks a legal intent for the persona from its own projected input. */
-export function choosePersonaIntent(input: BotInput, persona: Persona): IntentInput {
+export function choosePersonaIntent(
+  input: BotInput,
+  persona: Persona,
+  matchId = "match",
+): IntentInput {
   const legal = input.legal.filter((intent) => intent.type !== "concede");
   if (legal.length === 0) {
     const concede = input.legal.find((intent) => intent.type === "concede");
     if (concede !== undefined) return concede;
   }
-  if (shouldPersonaConcede(input.view, input.seat)) {
+  if (shouldPersonaConcede(input.view, input.seat, persona, matchId)) {
     const concede = input.legal.find((intent) => intent.type === "concede");
     if (concede !== undefined) return concede;
   }
@@ -142,33 +173,52 @@ export interface PersonaDelayOptions {
   readonly optionCount: number;
   readonly actionTimeoutMs: number;
   readonly scale?: number;
-  /** Deterministic 0..1 sample for the small variance inside the range. */
-  readonly sample?: number;
+  /** Deterministic source for the draw (persona + matchId + seq). */
+  readonly matchId?: string;
+  readonly seq?: number;
+  /** True when this action continues the persona's previous action in the same own turn. */
+  readonly continuesTurn?: boolean;
+}
+
+/** Triangular inverse CDF over [0, 1] with mode at 0.5 (more weight near the middle). */
+function middleWeighted(u: number): number {
+  const clamped = Math.min(1, Math.max(0, u));
+  if (clamped <= 0.5) return Math.sqrt(clamped / 2);
+  return 1 - Math.sqrt((1 - clamped) / 2);
 }
 
 /**
- * Human-like pacing: forced moves (one option) land at the range minimum,
- * decisions with more options take longer (up to the range maximum) and the
- * result is clamped under the server action clock so it never times out.
+ * Human-like pacing: forced moves (one option) land at the range minimum;
+ * common decisions draw anywhere in [min, max] with more weight near the
+ * middle; difficult decisions (7+ options) have ~8% long "think" draws of
+ * 2x-3x the maximum; an action continuing the previous action in the same
+ * own turn takes 40%-60% of the maximum. Everything is deterministic from
+ * persona + matchId + seq and clamped under the server action clock.
  */
 export function personaTurnDelayMs(options: PersonaDelayOptions): number {
   const { persona, actionTimeoutMs } = options;
   const min = Math.max(0, persona.turnTimeMs.minMs);
   const max = Math.max(min, persona.turnTimeMs.maxMs);
-  const span = max - min;
   const optionCount = Math.max(1, options.optionCount);
-  const sample = Math.min(1, Math.max(0, options.sample ?? 0.5));
-  let delay = min;
-  if (optionCount > 1) {
-    const difficulty = Math.min(1, (optionCount - 1) / 6);
-    const variance = 0.9 + 0.1 * sample;
-    delay = min + span * Math.min(1, difficulty * variance);
+  const key = `delay:${persona.id}:${options.matchId ?? "match"}:${options.seq ?? 0}`;
+  let raw: number;
+  if (options.continuesTurn === true) {
+    raw = max * (0.4 + 0.2 * deterministicDraw(key, "continues"));
+  } else if (optionCount <= 1) {
+    raw = min;
+  } else if (
+    optionCount >= PERSONA_DIFFICULT_OPTIONS &&
+    deterministicDraw(key, "long") < PERSONA_LONG_DECISION_CHANCE
+  ) {
+    raw = max * (2 + deterministicDraw(key, "long-factor"));
+  } else {
+    raw = min + (max - min) * middleWeighted(deterministicDraw(key, "common"));
   }
   const scale =
     options.scale !== undefined && Number.isFinite(options.scale) && options.scale >= 0
       ? options.scale
       : 1;
-  const scaled = delay * scale;
+  const scaled = raw * scale;
   const cap =
     actionTimeoutMs > 0 ? Math.max(0, actionTimeoutMs - Math.min(250, actionTimeoutMs * 0.2)) : 0;
   return Math.max(0, Math.min(Math.round(scaled), Math.round(cap)));
@@ -184,7 +234,7 @@ export function personaAcceptsRematch(
   const rate = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0;
   if (rate <= 0) return true;
   if (rate >= 1) return false;
-  const fraction = stableHash32(`rematch:${persona.id}:${matchId}`) / 0x1_0000_0000;
+  const fraction = deterministicDraw(`rematch:${persona.id}:${matchId}`, "draw");
   return fraction >= rate;
 }
 
@@ -205,23 +255,46 @@ export interface PersonaPickOptions {
   readonly personas: readonly Persona[];
   readonly now: number;
   readonly lastPersonaId?: string;
+  /** Personas already in a playing room (must not appear twice at once). */
+  readonly busyPersonaIds?: ReadonlySet<string> | readonly string[];
   /** Deterministic 0..1 source (default Math.random; server only). */
   readonly random?: () => number;
 }
 
+function isBusyPersona(
+  busy: ReadonlySet<string> | readonly string[] | undefined,
+  id: string,
+): boolean {
+  if (busy === undefined) return false;
+  return Array.isArray(busy)
+    ? (busy as readonly string[]).includes(id)
+    : (busy as ReadonlySet<string>).has(id);
+}
+
 /**
- * Chooses an active persona, never the last one the player faced. If every
- * active candidate is the last one, falls back to any active persona; if none
- * are active at this hour (should not happen with the catalog), uses all.
+ * Chooses an active free persona. Busy personas (already in a playing room)
+ * are always excluded. The last faced persona is avoided whenever another
+ * available persona remains; only if it is the sole free choice does it
+ * return as a fallback.
  */
 export function pickPersona(options: PersonaPickOptions): Persona | null {
   const all = options.personas;
   if (all.length === 0) return null;
   const random = options.random ?? Math.random;
-  const active = all.filter((persona) => isPersonaActiveAt(persona, options.now));
-  const poolBase = active.length > 0 ? active : all;
-  const withoutLast = poolBase.filter((persona) => persona.id !== options.lastPersonaId);
-  const pool = withoutLast.length > 0 ? withoutLast : all;
+  const free = all.filter((persona) => !isBusyPersona(options.busyPersonaIds, persona.id));
+  if (free.length === 0) return null;
+  const activeFree = free.filter((persona) => isPersonaActiveAt(persona, options.now));
+  let pool = activeFree.length > 0 ? activeFree : free;
+  if (options.lastPersonaId !== undefined) {
+    const withoutLast = pool.filter((persona) => persona.id !== options.lastPersonaId);
+    if (withoutLast.length > 0) {
+      pool = withoutLast;
+    } else if (free.length > 1) {
+      // Fallback: the last persona only comes back if it is the sole free one.
+      const fallback = free.filter((persona) => persona.id !== options.lastPersonaId);
+      if (fallback.length > 0) pool = fallback;
+    }
+  }
   const index = Math.min(pool.length - 1, Math.max(0, Math.floor(random() * pool.length)));
   return pool[index] ?? null;
 }

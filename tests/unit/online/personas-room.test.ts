@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { MemoryOnlineStore, type ServerMessage } from "@/lib/sim/online";
+import { describe, expect, it, vi } from "vitest";
+import { MemoryOnlineStore, chooseTimeoutIntent, type ServerMessage } from "@/lib/sim/online";
 import { DEFAULT_PERSONA_SETTINGS, type PersonaSettings } from "@/server/online/personas";
 import type { PersonaActionSample } from "@/server/online/room-types";
 import { QueueService } from "@/server/online/queue-service";
@@ -145,8 +145,8 @@ function makeHarness(
       : { disconnectGraceMs: options.disconnectGraceMs }),
     logger: {
       info: (event, fields) => logs.push({ event, fields: fields ?? {} }),
-      warn: () => {},
-      error: () => {},
+      warn: (event, fields) => logs.push({ event, fields: fields ?? {} }),
+      error: (event, fields) => logs.push({ event, fields: fields ?? {} }),
     },
   });
   const queue = new QueueService(manager.runtime, {
@@ -295,9 +295,9 @@ describe("#1315 persona room behavior", () => {
     expect(JSON.stringify(connection.messages)).not.toContain("personaId");
   });
 
-  it("sometimes declines the rematch without starting a new match", async () => {
+  it("declines a rematch by leaving the room and rejects a new request", async () => {
     const harness = makeHarness({ persona: { rematchRefuseRate: 1 } });
-    const { connection, room } = await createPersonaMatch(harness);
+    const { connection, room, code } = await createPersonaMatch(harness);
     const oldMatchId = room.session!.matchId;
     await harness.manager.handleMessage(connection, {
       type: "intent",
@@ -312,7 +312,63 @@ describe("#1315 persona room behavior", () => {
     expect(room.status).toBe("finished");
     expect(room.session!.matchId).toBe(oldMatchId);
     expect(room.rematch).toMatchObject({ status: "idle", votes: [] });
+    expect(room.record.rematchVotes).toEqual([]);
+    // The persona left: no internal marker, seat shown disconnected.
+    expect(room.seats.p2?.personaId).toBeUndefined();
+    expect(room.record.seats.p2?.personaId).toBeUndefined();
+    expect(harness.manager.runtime.presenceFor(room).seats.p2.connected).toBe(false);
+    expect(harness.manager.runtime.roomView(room).seats.p2?.connected).toBe(false);
+    const stored = await harness.store.findRoomByCode(code);
+    expect(stored?.seats.p2?.personaId).toBeUndefined();
+    expect(stored?.rematchVotes).toEqual([]);
     expect(queueMatchedCount(connection)).toBe(1);
+
+    // A new request now takes the opponent-left path and starts nothing.
+    await harness.manager.handleMessage(connection, { type: "rematch", v: V });
+    expect(connection.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+      message: "Your opponent is not connected, so a rematch is not available",
+    });
+    expect(room.status).toBe("finished");
+    expect(room.session!.matchId).toBe(oldMatchId);
+    expect(queueMatchedCount(connection)).toBe(1);
+    expect(connection.messages.filter((message) => message.type === "matchStart")).toHaveLength(1);
+  });
+
+  it("retries once on a rejected intent, then takes a safe move and logs it", async () => {
+    const harness = makeHarness({ persona: { turnTimeScale: 0.01 } });
+    const { connection, room } = await createPersonaMatch(harness);
+    const safeIntent = chooseTimeoutIntent(room.session!.state, "p2", room.session!.defs);
+    expect(safeIntent).not.toBeNull();
+    const original = harness.store.appendIntent.bind(harness.store);
+    let remainingFailures = 2;
+    const spy = vi.spyOn(harness.store, "appendIntent").mockImplementation(async (...args) => {
+      if (remainingFailures > 0) {
+        remainingFailures -= 1;
+        return false;
+      }
+      return original(...args);
+    });
+
+    await advance(harness.clock, harness.schedules, harness.manager, 1_000);
+
+    const rejections = harness.logs.filter((entry) => entry.event === "persona_intent_rejected");
+    expect(rejections.map((entry) => entry.fields.attempt)).toEqual([1, 2]);
+    const safeLog = harness.logs.find((entry) => entry.event === "persona_safe_move");
+    expect(safeLog, "safe fallback is logged").toBeTruthy();
+    expect(safeLog!.fields.intentType).toBe(safeIntent!.type);
+
+    const appended = spy.mock.calls.map((call) => call[2]);
+    expect(appended.length).toBeGreaterThanOrEqual(3);
+    expect(appended[0]).toEqual(appended[1]);
+    expect(appended[2]).toMatchObject(safeIntent!);
+    expect(room.session!.seq).toBe(1);
+    expect(room.session!.reconstructIntents()[0]).toMatchObject(safeIntent!);
+    expect(
+      connection.messages.some((message) => message.type === "state" && message.seq === 1),
+    ).toBe(true);
+    spy.mockRestore();
   });
 
   it("lets a spectator watch the persona match and lets the human leave", async () => {
@@ -347,20 +403,29 @@ describe("#1315 persona room behavior", () => {
     // Unit-level guard: the persona intent chooser picks concede on a lost projection.
     const { buildPersonaInput, choosePersonaIntent, findPersona } =
       await import("@/server/online/personas");
-    const persona = findPersona(room.seats.p2!.personaId!)!;
+    const persona = {
+      ...findPersona(room.seats.p2!.personaId!)!,
+      surrenderChance: 1,
+    };
     const state = session.state;
+    const baseView = session.snapshotFor("p2").view;
     const lostView = {
-      ...session.snapshotFor("p2").view,
+      ...baseView,
+      status: { kind: "playing" as const },
+      turn: { ...baseView.turn, turnPlayer: "p2" as const },
       players: {
-        ...session.snapshotFor("p2").view.players,
-        p1: { ...session.snapshotFor("p2").view.players.p1, points: 7 },
-        p2: { ...session.snapshotFor("p2").view.players.p2, points: 2 },
+        ...baseView.players,
+        p1: { ...baseView.players.p1, points: 7 },
+        p2: { ...baseView.players.p2, points: 3 },
       },
     };
     const input = {
       ...buildPersonaInput(state, "p2", session.defs, persona, { matchId: session.matchId }),
       view: lostView,
     };
-    expect(choosePersonaIntent(input, persona)).toEqual({ type: "concede", seat: "p2" });
+    expect(choosePersonaIntent(input, persona, session.matchId)).toEqual({
+      type: "concede",
+      seat: "p2",
+    });
   });
 });

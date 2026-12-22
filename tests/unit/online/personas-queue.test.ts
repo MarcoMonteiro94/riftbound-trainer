@@ -6,7 +6,7 @@ import {
   type ServerMessage,
 } from "@/lib/sim/online";
 import { PERSONAS, type Persona } from "@/server/online/personas";
-import { QueueService } from "@/server/online/queue-service";
+import { PERSONA_RETRY_INTERVAL_MS, QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
 const V = 1 as const;
@@ -303,5 +303,128 @@ describe("#1315 persona Casual queue", () => {
     const secondPersona = f.manager.runtime.roomsByCode.get(secondCode)!.seats.p2!.personaId!;
     expect(secondPersona).toBeTruthy();
     expect(secondPersona).not.toBe(firstPersona);
+  });
+
+  it("excludes personas already playing from a second queue", async () => {
+    const f = furniture({ random: () => 0 });
+    const alice = new TestConnection("alice", "account-a");
+    const bob = new TestConnection("bob", "account-b");
+    await f.manager.handleMessage(alice, queueMessage("join", { name: "Alice", deck: ANNIE }));
+    await advance(f, 20_000);
+    const firstCode = queueMessages(alice).find(
+      (message) => message.state === "matched",
+    )!.roomCode!;
+    const firstRoom = f.manager.runtime.roomsByCode.get(firstCode)!;
+    expect(firstRoom.status).toBe("playing");
+    const firstPersona = firstRoom.seats.p2!.personaId!;
+
+    await f.manager.handleMessage(bob, queueMessage("join", { name: "Bob", deck: ANNIE }));
+    await advance(f, 20_000);
+    const secondCode = queueMessages(bob).find((message) => message.state === "matched")!.roomCode!;
+    const secondRoom = f.manager.runtime.roomsByCode.get(secondCode)!;
+    const secondPersona = secondRoom.seats.p2!.personaId!;
+    expect(secondPersona).toBeTruthy();
+    expect(secondPersona).not.toBe(firstPersona);
+    const livePersonas = new Set(
+      [...f.manager.runtime.roomsByCode.values()]
+        .filter((room) => room.status === "playing")
+        .map((room) => room.seats.p2?.personaId)
+        .filter((id): id is string => id !== undefined),
+    );
+    expect(livePersonas.size).toBe(2);
+  });
+
+  it("retries every 10 s while the persona quota is full, then matches when it frees", async () => {
+    const f = furniture({ random: () => 0, maxConcurrentMatches: 1 });
+    const alice = new TestConnection("alice", "account-a");
+    const bob = new TestConnection("bob", "account-b");
+    await f.manager.handleMessage(alice, queueMessage("join", { name: "Alice", deck: ANNIE }));
+    await advance(f, 20_000);
+    const aliceCode = queueMessages(alice).find(
+      (message) => message.state === "matched",
+    )!.roomCode!;
+    const aliceRoom = f.manager.runtime.roomsByCode.get(aliceCode)!;
+    expect(aliceRoom.status).toBe("playing");
+
+    await f.manager.handleMessage(bob, queueMessage("join", { name: "Bob", deck: ANNIE }));
+    await advance(f, 20_000);
+    expect(queueMessages(bob).some((message) => message.state === "matched")).toBe(false);
+    const retry = f.schedules.find(
+      (item) => !item.cancelled && item.ms === PERSONA_RETRY_INTERVAL_MS,
+    );
+    expect(retry, "quota-full ticket scheduled a 10 s retry").toBeTruthy();
+    expect(f.queue.pendingCount).toBe(1);
+
+    // Still full on the first retry: no match, another 10 s retry is armed.
+    await advance(f, PERSONA_RETRY_INTERVAL_MS);
+    expect(queueMessages(bob).some((message) => message.state === "matched")).toBe(false);
+    expect(f.queue.pendingCount).toBe(1);
+    const retriesAfter = f.schedules.filter((item) => item.ms === PERSONA_RETRY_INTERVAL_MS);
+    expect(retriesAfter.length).toBeGreaterThanOrEqual(2);
+
+    // Free the quota: the next retry lets the persona in.
+    await f.manager.handleMessage(alice, {
+      type: "intent",
+      v: V,
+      intentId: "alice-concede",
+      expectedSeq: aliceRoom.session!.seq,
+      intent: { type: "concede", seat: "p1" },
+    });
+    expect(aliceRoom.status).toBe("finished");
+    await advance(f, PERSONA_RETRY_INTERVAL_MS);
+    expect(queueMessages(bob).at(-1)).toMatchObject({ state: "matched", seat: "p1" });
+    const bobCode = queueMessages(bob).find((message) => message.state === "matched")!.roomCode!;
+    const bobRoom = f.manager.runtime.roomsByCode.get(bobCode)!;
+    expect(bobRoom.status).toBe("playing");
+    expect(bobRoom.seats.p2?.personaId).toBeTruthy();
+  });
+
+  it("cancelling a quota-full ticket stops its retries", async () => {
+    const f = furniture({ random: () => 0, maxConcurrentMatches: 1 });
+    const alice = new TestConnection("alice", "account-a");
+    const bob = new TestConnection("bob", "account-b");
+    await f.manager.handleMessage(alice, queueMessage("join", { name: "Alice", deck: ANNIE }));
+    await advance(f, 20_000);
+    await f.manager.handleMessage(bob, queueMessage("join", { name: "Bob", deck: ANNIE }));
+    await advance(f, 20_000);
+    expect(
+      f.schedules.some((item) => !item.cancelled && item.ms === PERSONA_RETRY_INTERVAL_MS),
+    ).toBe(true);
+
+    await f.manager.handleMessage(bob, queueMessage("cancel"));
+    expect(queueMessages(bob).at(-1)).toMatchObject({ state: "cancelled" });
+    expect(f.queue.pendingCount).toBe(0);
+    expect(
+      f.schedules.some((item) => !item.cancelled && item.ms === PERSONA_RETRY_INTERVAL_MS),
+    ).toBe(false);
+    await advance(f, 30_000);
+    expect(f.manager.runtime.roomsByCode.size).toBe(1);
+    expect(queueMessages(bob).some((message) => message.state === "matched")).toBe(false);
+  });
+
+  it("pairing a quota-full ticket with a human cancels its retries", async () => {
+    const f = furniture({ random: () => 0, maxConcurrentMatches: 1 });
+    const alice = new TestConnection("alice", "account-a");
+    const bob = new TestConnection("bob", "account-b");
+    const carol = new TestConnection("carol", "account-c");
+    await f.manager.handleMessage(alice, queueMessage("join", { name: "Alice", deck: ANNIE }));
+    await advance(f, 20_000);
+    await f.manager.handleMessage(bob, queueMessage("join", { name: "Bob", deck: ANNIE }));
+    await advance(f, 20_000);
+    expect(
+      f.schedules.some((item) => !item.cancelled && item.ms === PERSONA_RETRY_INTERVAL_MS),
+    ).toBe(true);
+
+    await f.manager.handleMessage(carol, queueMessage("join", { name: "Carol", deck: ANNIE }));
+    expect(queueMessages(bob).at(-1)).toMatchObject({ state: "matched", seat: "p1" });
+    expect(queueMessages(carol).at(-1)).toMatchObject({ state: "matched", seat: "p2" });
+    const humanRoom = f.manager.runtime.roomsByCode.get(queueMessages(bob).at(-1)!.roomCode!)!;
+    expect(humanRoom.seats.p2?.personaId).toBeUndefined();
+    expect(
+      f.schedules.some((item) => !item.cancelled && item.ms === PERSONA_RETRY_INTERVAL_MS),
+    ).toBe(false);
+    await advance(f, 30_000);
+    expect(f.manager.runtime.roomsByCode.size).toBe(2);
+    expect(queueMessages(bob).filter((message) => message.state === "matched")).toHaveLength(1);
   });
 });

@@ -38,10 +38,12 @@ export interface Persona {
   readonly skill: number;
   /** Faixa de tempo por jogada (antes das decisões difíceis e do teto do relógio). */
   readonly turnTimeMs: PersonaTimeRange;
-  /** Horas UTC em que costuma estar na fila. */
+  /** Horas UTC em que costuma estar na fila (janela de 10 a 14 h, pode cruzar a meia-noite). */
   readonly activeHours: PersonaActiveHours;
   /** Chance (0..1) de recusar um pedido de Rematch. */
   readonly rematchRefuseRate: number;
+  /** Chance (0..1) de desistir quando o oponente está a 1 ponto e 4+ à frente, no próprio turno. */
+  readonly surrenderChance: number;
 }
 
 const style = (overrides: Partial<HeuristicWeights> = {}): HeuristicWeights => ({
@@ -57,9 +59,10 @@ const style = (overrides: Partial<HeuristicWeights> = {}): HeuristicWeights => (
   ...overrides,
 });
 
-const WIN = { startHour: 0, endHour: 8 } as const;
-const DAY = { startHour: 8, endHour: 16 } as const;
-const NIGHT = { startHour: 16, endHour: 24 } as const;
+const hours = (startHour: number, endHour: number): PersonaActiveHours => ({
+  startHour,
+  endHour,
+});
 
 export const PERSONAS: readonly Persona[] = [
   // Kennen – Heart of the Tempest
@@ -71,8 +74,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ point: 5.4, conquer: 5.2, unit: 1.05, reaction: 2.2 }),
     skill: 82,
     turnTimeMs: { minMs: 900, maxMs: 2400 },
-    activeHours: WIN,
+    activeHours: hours(0, 12),
     rematchRefuseRate: 0.18,
+    surrenderChance: 0.12,
   },
   {
     id: "flickerfox",
@@ -82,8 +86,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ point: 4.4, conquer: 4.6, unit: 1.25, energy: 0.45, reaction: 1.7 }),
     skill: 64,
     turnTimeMs: { minMs: 1100, maxMs: 2800 },
-    activeHours: DAY,
+    activeHours: hours(1, 14),
     rematchRefuseRate: 0.24,
+    surrenderChance: 0.18,
   },
   {
     id: "RuneRush99",
@@ -93,8 +98,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ point: 5.8, conquer: 5.5, damageTrade: 1.15, unit: 0.95 }),
     skill: 48,
     turnTimeMs: { minMs: 1200, maxMs: 3600 },
-    activeHours: NIGHT,
+    activeHours: hours(2, 13),
     rematchRefuseRate: 0.3,
+    surrenderChance: 0.28,
   },
   // Sett – The Boss
   {
@@ -105,8 +111,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ hold: 5.6, unit: 1.25, damageTrade: 1.3, energy: 0.3 }),
     skill: 78,
     turnTimeMs: { minMs: 1000, maxMs: 2600 },
-    activeHours: WIN,
+    activeHours: hours(3, 13),
     rematchRefuseRate: 0.16,
+    surrenderChance: 0.1,
   },
   {
     id: "BrassBrawler",
@@ -116,8 +123,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ hold: 6, unit: 1.4, damageTrade: 1.45, power: 0.5, reaction: 1.5 }),
     skill: 56,
     turnTimeMs: { minMs: 1300, maxMs: 3200 },
-    activeHours: DAY,
+    activeHours: hours(4, 15),
     rematchRefuseRate: 0.22,
+    surrenderChance: 0.22,
   },
   {
     id: "stack4ever",
@@ -127,8 +135,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ hold: 5.8, conquer: 4.4, unit: 1.3, damageTrade: 1.2, unusedEnergy: 0.05 }),
     skill: 41,
     turnTimeMs: { minMs: 1400, maxMs: 4000 },
-    activeHours: NIGHT,
+    activeHours: hours(5, 19),
     rematchRefuseRate: 0.28,
+    surrenderChance: 0.34,
   },
   // Rek'sai – Void Burrower
   {
@@ -139,8 +148,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ conquer: 5.8, point: 5.5, unit: 1.1, damageTrade: 1.15 }),
     skill: 75,
     turnTimeMs: { minMs: 950, maxMs: 2300 },
-    activeHours: WIN,
+    activeHours: hours(6, 20),
     rematchRefuseRate: 0.2,
+    surrenderChance: 0.14,
   },
   {
     id: "GloomKnight",
@@ -150,8 +160,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ conquer: 6.2, hold: 4.6, unit: 1.3, energy: 0.28 }),
     skill: 60,
     turnTimeMs: { minMs: 1150, maxMs: 3000 },
-    activeHours: DAY,
+    activeHours: hours(7, 17),
     rematchRefuseRate: 0.25,
+    surrenderChance: 0.17,
   },
   {
     id: "BorrowedTide",
@@ -161,8 +172,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ conquer: 5.2, point: 4.8, unit: 1.15, damageTrade: 1.35, reaction: 1.6 }),
     skill: 44,
     turnTimeMs: { minMs: 1300, maxMs: 3700 },
-    activeHours: NIGHT,
+    activeHours: hours(8, 20),
     rematchRefuseRate: 0.32,
+    surrenderChance: 0.26,
   },
   // Azir – Emperor of the Sands
   {
@@ -173,8 +185,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ unit: 1.35, hold: 5.4, energy: 0.3, reaction: 2.1 }),
     skill: 80,
     turnTimeMs: { minMs: 900, maxMs: 2500 },
-    activeHours: WIN,
+    activeHours: hours(9, 20),
     rematchRefuseRate: 0.17,
+    surrenderChance: 0.11,
   },
   {
     id: "Sunspire",
@@ -184,8 +197,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ unit: 1.5, point: 5.3, conquer: 5.2, power: 0.6 }),
     skill: 57,
     turnTimeMs: { minMs: 1200, maxMs: 3100 },
-    activeHours: DAY,
+    activeHours: hours(10, 0),
     rematchRefuseRate: 0.23,
+    surrenderChance: 0.2,
   },
   {
     id: "gildedpawn",
@@ -195,8 +209,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ unit: 1.55, hold: 5.8, energy: 0.25, unusedEnergy: 0.04 }),
     skill: 39,
     turnTimeMs: { minMs: 1400, maxMs: 3800 },
-    activeHours: NIGHT,
+    activeHours: hours(11, 21),
     rematchRefuseRate: 0.26,
+    surrenderChance: 0.32,
   },
   // Nasus – Curator of the Sands
   {
@@ -207,8 +222,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ hold: 5.7, power: 0.9, damageTrade: 1.2, energy: 0.32 }),
     skill: 84,
     turnTimeMs: { minMs: 900, maxMs: 2400 },
-    activeHours: WIN,
+    activeHours: hours(12, 1),
     rematchRefuseRate: 0.15,
+    surrenderChance: 0.09,
   },
   {
     id: "CuratorKid",
@@ -218,8 +234,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ hold: 5.4, unit: 1.2, point: 5.2, damageTrade: 1.1 }),
     skill: 62,
     turnTimeMs: { minMs: 1100, maxMs: 2900 },
-    activeHours: DAY,
+    activeHours: hours(13, 1),
     rematchRefuseRate: 0.21,
+    surrenderChance: 0.19,
   },
   {
     id: "DustJackal",
@@ -229,8 +246,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ hold: 6.1, unit: 1.35, power: 1, reaction: 1.5 }),
     skill: 46,
     turnTimeMs: { minMs: 1350, maxMs: 3600 },
-    activeHours: NIGHT,
+    activeHours: hours(14, 3),
     rematchRefuseRate: 0.3,
+    surrenderChance: 0.3,
   },
   // Fiora – Grand Duelist
   {
@@ -241,8 +259,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ damageTrade: 1.45, unit: 1.2, hold: 5.3, reaction: 2.3 }),
     skill: 86,
     turnTimeMs: { minMs: 850, maxMs: 2200 },
-    activeHours: WIN,
+    activeHours: hours(15, 1),
     rematchRefuseRate: 0.14,
+    surrenderChance: 0.08,
   },
   {
     id: "riposte_gg",
@@ -252,8 +271,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ damageTrade: 1.6, unit: 1.3, hold: 5, reaction: 2.2, energy: 0.3 }),
     skill: 66,
     turnTimeMs: { minMs: 1050, maxMs: 2700 },
-    activeHours: DAY,
+    activeHours: hours(16, 3),
     rematchRefuseRate: 0.2,
+    surrenderChance: 0.16,
   },
   {
     id: "SilverParry",
@@ -263,8 +283,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ damageTrade: 1.5, unit: 1.25, reaction: 1.9, conquer: 4.6 }),
     skill: 50,
     turnTimeMs: { minMs: 1250, maxMs: 3400 },
-    activeHours: NIGHT,
+    activeHours: hours(17, 4),
     rematchRefuseRate: 0.29,
+    surrenderChance: 0.25,
   },
   // Irelia – Blade Dancer
   {
@@ -275,8 +296,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ conquer: 5.6, unit: 1.3, power: 0.7, damageTrade: 1.1 }),
     skill: 81,
     turnTimeMs: { minMs: 900, maxMs: 2500 },
-    activeHours: WIN,
+    activeHours: hours(18, 8),
     rematchRefuseRate: 0.19,
+    surrenderChance: 0.13,
   },
   {
     id: "dancinblades",
@@ -286,8 +308,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ conquer: 5.9, point: 5.4, unit: 1.4, energy: 0.4 }),
     skill: 59,
     turnTimeMs: { minMs: 1150, maxMs: 3000 },
-    activeHours: DAY,
+    activeHours: hours(19, 8),
     rematchRefuseRate: 0.27,
+    surrenderChance: 0.21,
   },
   {
     id: "IoniaOrBust",
@@ -297,8 +320,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ conquer: 5.1, unit: 1.45, hold: 5.3, reaction: 1.7 }),
     skill: 43,
     turnTimeMs: { minMs: 1300, maxMs: 3900 },
-    activeHours: NIGHT,
+    activeHours: hours(20, 6),
     rematchRefuseRate: 0.31,
+    surrenderChance: 0.36,
   },
   // Diana – Scorn of the Moon
   {
@@ -309,8 +333,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ point: 5.6, conquer: 5.4, damageTrade: 1.25, reaction: 2.1 }),
     skill: 79,
     turnTimeMs: { minMs: 950, maxMs: 2400 },
-    activeHours: WIN,
+    activeHours: hours(21, 9),
     rematchRefuseRate: 0.18,
+    surrenderChance: 0.12,
   },
   {
     id: "lunar_lynx",
@@ -320,8 +345,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ point: 5.1, conquer: 5.7, unit: 1.15, power: 0.85 }),
     skill: 61,
     turnTimeMs: { minMs: 1100, maxMs: 2900 },
-    activeHours: DAY,
+    activeHours: hours(22, 8),
     rematchRefuseRate: 0.24,
+    surrenderChance: 0.18,
   },
   {
     id: "EclipseMain",
@@ -331,8 +357,9 @@ export const PERSONAS: readonly Persona[] = [
     style: style({ point: 5.3, conquer: 5, hold: 5.5, damageTrade: 1.15, reaction: 1.8 }),
     skill: 47,
     turnTimeMs: { minMs: 1300, maxMs: 3700 },
-    activeHours: NIGHT,
+    activeHours: hours(23, 13),
     rematchRefuseRate: 0.28,
+    surrenderChance: 0.31,
   },
 ];
 

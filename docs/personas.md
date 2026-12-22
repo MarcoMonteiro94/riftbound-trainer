@@ -10,11 +10,17 @@ continuam fixos e intocados; aqui os nomes são sempre `persona`.
 `src/server/online/personas/catalog.ts` versiona 24 personas (3 para cada um dos
 8 decks de torneio de `TOURNAMENT_DECKS`): nick inventado, card back, deck de
 torneio, estilo (pesos da heurística), habilidade (0–100, vira ruído), faixa de
-tempo por jogada, horário (UTC) em que costuma jogar e chance de recusar
-Rematch. Os nicks foram conferidos contra os nomes publicados dos eventos das
-fontes em `docs/tournament-decks.md` (lista no teste
-`tests/unit/online/personas-data.test.ts`). O nome de deck mostrado é o nick da
-persona, nunca o nome do deck de torneio.
+tempo por jogada, horário (UTC) em que costuma jogar, chance de recusar Rematch
+e chance de desistir de partida perdida. Os nicks foram conferidos contra os
+nomes publicados dos eventos das fontes em `docs/tournament-decks.md` (lista no
+teste `tests/unit/online/personas-data.test.ts`). O nome de deck mostrado é o
+nick da persona, nunca o nome do deck de torneio.
+
+Habilidades e horários são distribuídos de propósito: cada deck tem uma persona
+forte (70+), uma média (55–69) e uma fraca (<55), e as janelas UTC de 10–14 h
+têm inícios diferentes (0–23) e se sobrepõem. Em qualquer hora do dia há 10+
+personas ativas e ao menos duas de cada nível, então nenhum horário entrega só
+personas fortes ou só fracas (ver a tabela no fim).
 
 ## Comportamento
 
@@ -22,14 +28,23 @@ persona, nunca o nome do deck de torneio.
   `legal` do host, `defs` visíveis e `rng` com seed própria). O teste
   `tests/unit/online/personas-hidden.test.ts` falha se uma carta oculta do
   oponente chegar à persona.
-- Ritmo de gente (`personaTurnDelayMs`): jogada obrigatória (uma opção legal)
-  cai no mínimo da faixa; decisão com mais opções escala até o máximo; o valor
-  é limitado pelo relógio de ação do servidor (`ONLINE_ACTION_TIMEOUT_MS`).
-- Desiste de partida perdida (oponente a até 2 pontos da vitória e vantagem de
-  pelo menos 3), apenas pelo que a própria projeção mostra.
-- Responde ao pedido de Rematch depois de um tempinho; às vezes recusa
-  (zera os votos, a partida continua encerrada). A recusa é determinística por
-  `persona + matchId` e pode ser sobrescrita para testes locais.
+- Ritmo de gente (`personaTurnDelayMs`), determinístico por persona + matchId +
+  seq: jogada obrigatória (uma opção legal) cai no mínimo da faixa; decisão
+  comum sorteia qualquer ponto da faixa com mais peso perto do meio (triangular);
+  decisão difícil (7+ opções) tem ~8% de chance de pensar 2x a 3x o máximo;
+  ação que continua a anterior no mesmo turno da própria persona leva 40%–60%
+  do máximo. Tudo é limitado abaixo do relógio de ação do servidor
+  (`ONLINE_ACTION_TIMEOUT_MS`).
+- Desiste só no turno da própria persona, com o oponente a 1 ponto da vitória
+  (7 de 8) e 4+ pontos de vantagem (ex.: 7 x 3), e nem sempre: a chance é por
+  persona (`surrenderChance`) com sorteio determinístico por persona + matchId.
+  6 x 3 continua jogando; usa só o que a projeção mostra.
+- Responde ao pedido de Rematch depois de um tempinho; às vezes recusa. Quem
+  recusa sai da sala de verdade: a marca interna é removida, presença e sala
+  mostram o assento desconectado, os votos são limpos e um novo pedido cai no
+  caminho de oponente ausente (`Your opponent is not connected...`). A recusa
+  é determinística por `persona + matchId` e pode ser sobrescrita para testes
+  locais.
 - Se o servidor reiniciar ou a sala for reidratada, a persona continua: o
   assento guarda a marca interna no JSON de `online_rooms.seats` (sem
   migration; nunca sai em `RoomView`/`SeatView`/presence/`MatchSnapshot`), o
@@ -38,17 +53,52 @@ persona, nunca o nome do deck de torneio.
   humanas. Presença do assento aparece conectada e nenhum texto da UI afirma
   que é uma pessoa.
 - A partida só avança por `applyIntentEnvelope` (strict, persistida); o replay
-  e o hash continuam valendo.
+  e o hash continuam valendo. Se uma jogada for recusada, a persona tenta de
+  novo a mesma jogada (mesma seed) uma vez; na segunda recusa no mesmo seq usa
+  `chooseTimeoutIntent` (jogada segura) e registra `persona_intent_rejected` /
+  `persona_safe_move` no log, sem laço infinito.
 
 ## Fila
 
 `QueueService` agenda a entrada da persona no prazo sorteado de 20–30 s para
 tickets **Casual** (Ranked não recebe persona nesta parte). Dois humanos sempre
 pareiam primeiro (o pareamento normal do `Matchmaker`), cancelar/expirar fecha o
-timer sem criar sala e a cota de partidas simultâneas com persona
-(`ONLINE_PERSONA_MAX_MATCHES`) cheia deixa o ticket esperando como hoje. A
-última persona que o jogador enfrentou não se repete (por conta verificada ou
-nome de convidado no processo).
+timer sem criar sala e a última persona que o jogador enfrentou não se repete
+enquanto houver outra disponível (por conta verificada ou nome de convidado no
+processo). Personas que já estão numa sala em `playing` ficam fora da escolha,
+então a mesma persona não joga duas partidas ao mesmo tempo. Com a cota de
+partidas simultâneas com persona (`ONLINE_PERSONA_MAX_MATCHES`) cheia — ou se
+não houver persona livre — o ticket continua na fila e tenta de novo a cada
+10 s; cancelar, expirar ou parear com humano encerra as tentativas.
+
+## Catálogo atual (24 personas)
+
+| Nick         | Deck                          | Habilidade | Horário UTC | Chance de desistir |
+| ------------ | ----------------------------- | ---------: | ----------: | -----------------: |
+| kuroz7       | Kennen – Heart of the Tempest |         82 |       00–12 |               0.12 |
+| flickerfox   | Kennen – Heart of the Tempest |         64 |       01–14 |               0.18 |
+| RuneRush99   | Kennen – Heart of the Tempest |         48 |       02–13 |               0.28 |
+| VoidMuncher  | Sett – The Boss               |         78 |       03–13 |               0.10 |
+| BrassBrawler | Sett – The Boss               |         56 |       04–15 |               0.22 |
+| stack4ever   | Sett – The Boss               |         41 |       05–19 |               0.34 |
+| SandCastle   | Rek'sai – Void Burrower       |         75 |       06–20 |               0.14 |
+| GloomKnight  | Rek'sai – Void Burrower       |         60 |       07–17 |               0.17 |
+| BorrowedTide | Rek'sai – Void Burrower       |         44 |       08–20 |               0.26 |
+| Zapz1n       | Azir – Emperor of the Sands   |         80 |       09–20 |               0.11 |
+| Sunspire     | Azir – Emperor of the Sands   |         57 |       10–24 |               0.20 |
+| gildedpawn   | Azir – Emperor of the Sands   |         39 |       11–21 |               0.32 |
+| Nyxtral      | Nasus – Curator of the Sands  |         84 |       12–01 |               0.09 |
+| CuratorKid   | Nasus – Curator of the Sands  |         62 |       13–01 |               0.19 |
+| DustJackal   | Nasus – Curator of the Sands  |         46 |       14–03 |               0.30 |
+| TempoBlade   | Fiora – Grand Duelist         |         86 |       15–01 |               0.08 |
+| riposte_gg   | Fiora – Grand Duelist         |         66 |       16–03 |               0.16 |
+| SilverParry  | Fiora – Grand Duelist         |         50 |       17–04 |               0.25 |
+| BladeCadence | Irelia – Blade Dancer         |         81 |       18–08 |               0.13 |
+| dancinblades | Irelia – Blade Dancer         |         59 |       19–08 |               0.21 |
+| IoniaOrBust  | Irelia – Blade Dancer         |         43 |       20–06 |               0.36 |
+| MoonlitTilt  | Diana – Scorn of the Moon     |         79 |       21–09 |               0.12 |
+| lunar_lynx   | Diana – Scorn of the Moon     |         61 |       22–08 |               0.18 |
+| EclipseMain  | Diana – Scorn of the Moon     |         47 |       23–13 |               0.31 |
 
 ## Configuração (desligado por padrão)
 

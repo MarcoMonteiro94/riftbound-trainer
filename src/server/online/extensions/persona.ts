@@ -11,6 +11,7 @@
  */
 
 import type { Seat } from "@/lib/sim/engine";
+import { chooseTimeoutIntent, type RoomRecord } from "@/lib/sim/online";
 import {
   buildPersonaInput,
   choosePersonaIntent,
@@ -21,7 +22,7 @@ import {
   personaTurnDelayMs,
 } from "../personas";
 import { applyIntentEnvelope } from "../room-match";
-import { castRematchVote, clearRematchVotes } from "../handlers/rematch";
+import { castRematchVote } from "../handlers/rematch";
 import { SEATS } from "../room-support";
 import type { RoomRuntime } from "../room-runtime";
 import type { ActiveRoom, RoomScheduleHandle } from "../room-types";
@@ -40,9 +41,16 @@ interface PendingRematch {
   readonly handle: RoomScheduleHandle;
 }
 
+interface RejectionState {
+  readonly matchId: string;
+  readonly seq: number;
+  readonly count: number;
+}
+
 interface PersonaRoomState {
   readonly moves: Map<Seat, PendingMove>;
   readonly rematches: Map<Seat, PendingRematch>;
+  readonly rejections: Map<Seat, RejectionState>;
   loggedMatchId: string | null;
 }
 
@@ -59,7 +67,12 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
   const stateOf = (room: ActiveRoom): PersonaRoomState => {
     let state = states.get(room);
     if (state === undefined) {
-      state = { moves: new Map(), rematches: new Map(), loggedMatchId: null };
+      state = {
+        moves: new Map(),
+        rematches: new Map(),
+        rejections: new Map(),
+        loggedMatchId: null,
+      };
       states.set(room, state);
     }
     return state;
@@ -85,6 +98,57 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
 
   const clearRematches = (state: PersonaRoomState): void => {
     for (const seat of SEATS) clearRematch(state, seat);
+  };
+
+  const clearRejections = (state: PersonaRoomState): void => {
+    state.rejections.clear();
+  };
+
+  /**
+   * A persona declining a rematch leaves the room like a player who walked
+   * away: its internal marker is dropped (so presence/room view show the seat
+   * disconnected and handleRematch uses the opponent-gone path), votes are
+   * cleared and the room record is persisted without the marker.
+   */
+  const personaLeavesRoom = async (room: ActiveRoom, seat: Seat): Promise<void> => {
+    const state = stateOf(room);
+    clearMove(state, seat);
+    clearRematch(state, seat);
+    const strip = (value: {
+      readonly name: string;
+      readonly tokenHash: string;
+      readonly accountId?: string;
+    }): {
+      readonly name: string;
+      readonly tokenHash: string;
+      readonly accountId?: string;
+    } => ({
+      name: value.name,
+      tokenHash: value.tokenHash,
+      ...(value.accountId === undefined ? {} : { accountId: value.accountId }),
+    });
+    const runtimeSeat = room.seats[seat];
+    if (runtimeSeat !== undefined) {
+      room.seats = { ...room.seats, [seat]: strip(runtimeSeat) };
+    }
+    const recordSeat = room.record.seats[seat];
+    if (recordSeat !== undefined) {
+      room.record = {
+        ...room.record,
+        seats: { ...room.record.seats, [seat]: strip(recordSeat) },
+      };
+    }
+    const nextRecord: RoomRecord = { ...room.record, rematchVotes: [] };
+    room.record = nextRecord;
+    room.rematch = { status: "idle", votes: [] };
+    try {
+      await rt.store.updateRoom(nextRecord);
+    } catch (error) {
+      rt.onError(error);
+    }
+    rt.broadcastPresence(room);
+    rt.broadcastRematch(room);
+    rt.broadcastRoom(room);
   };
 
   const logPersonaMatch = (room: ActiveRoom, state: PersonaRoomState): void => {
@@ -173,7 +237,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                     seat,
                     personaId: persona.id,
                   });
-                  await clearRematchVotes(rt, room);
+                  await personaLeavesRoom(room, seat);
                   return;
                 }
                 const result = await castRematchVote(rt, room, seat);
@@ -229,7 +293,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         return;
       }
       const thinkStartedAt = performance.now();
-      const intent = choosePersonaIntent(input, persona);
+      const intent = choosePersonaIntent(input, persona, pending.matchId);
       thinkMs = Math.max(0, performance.now() - thinkStartedAt);
       const outcome = await applyIntentEnvelope(rt, room, seat, {
         intentId: `persona:${session.matchId}:${pending.seq}:${seat}:${persona.id}`,
@@ -238,10 +302,92 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       });
       ok = outcome.ok;
       if (!outcome.ok) {
+        const previous = state.rejections.get(seat);
+        const attempt =
+          previous !== undefined &&
+          previous.matchId === pending.matchId &&
+          previous.seq === pending.seq
+            ? previous.count + 1
+            : 1;
+        state.rejections.set(seat, {
+          matchId: pending.matchId,
+          seq: pending.seq,
+          count: attempt,
+        });
         rt.onError(new Error(`Persona intent was rejected (${outcome.code}): ${outcome.message}`));
-        sync(room);
-      } else if (outcome.duplicate) {
-        sync(room);
+        rt.logger.warn("persona_intent_rejected", {
+          roomCode: room.record.code,
+          matchId: pending.matchId,
+          seat,
+          personaId: persona.id,
+          seq: pending.seq,
+          attempt,
+          code: outcome.code,
+          message: outcome.message,
+        });
+        if (attempt < 2) {
+          sync(room);
+          return;
+        }
+        // Second refusal on the same seq: one safe legal move instead of
+        // looping the same deterministic choice forever. Read the authoritative
+        // session (rollback replaced it after the rejected storage write).
+        const safeSession = room.session;
+        if (
+          safeSession === null ||
+          safeSession.matchId !== pending.matchId ||
+          safeSession.seq !== pending.seq
+        ) {
+          return;
+        }
+        const safeIntent = chooseTimeoutIntent(safeSession.state, seat, safeSession.defs);
+        if (safeIntent === null) {
+          rt.logger.warn("persona_safe_move_unavailable", {
+            roomCode: room.record.code,
+            matchId: pending.matchId,
+            seat,
+            personaId: persona.id,
+            seq: pending.seq,
+          });
+          return;
+        }
+        rt.logger.warn("persona_safe_move", {
+          roomCode: room.record.code,
+          matchId: pending.matchId,
+          seat,
+          personaId: persona.id,
+          seq: pending.seq,
+          attempt,
+          intentType: safeIntent.type,
+        });
+        const safeOutcome = await applyIntentEnvelope(rt, room, seat, {
+          intentId: `persona-safe:${pending.matchId}:${pending.seq}:${seat}:${persona.id}`,
+          expectedSeq: pending.seq,
+          intent: safeIntent,
+        });
+        if (!safeOutcome.ok) {
+          rt.onError(
+            new Error(
+              `Persona safe intent was rejected (${safeOutcome.code}): ${safeOutcome.message}`,
+            ),
+          );
+          rt.logger.warn("persona_safe_move_rejected", {
+            roomCode: room.record.code,
+            matchId: pending.matchId,
+            seat,
+            personaId: persona.id,
+            seq: pending.seq,
+            code: safeOutcome.code,
+            message: safeOutcome.message,
+          });
+          return;
+        }
+        state.rejections.delete(seat);
+        ok = safeOutcome.ok;
+        if (safeOutcome.duplicate) sync(room);
+      } else {
+        state.rejections.delete(seat);
+        if (outcome.duplicate) sync(room);
       }
     } catch (error) {
       rt.onError(error);
@@ -301,18 +447,21 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       const legal = session.legalFor(seat);
       const optionCount = personaActionableCount(legal);
       if (optionCount === 0) continue;
-      const sample =
-        Math.abs(
-          Math.sin(
-            (seq + 1) * 12.9898 + (seat === "p1" ? 1 : 2) * 78.233 + persona.id.length * 3.7,
-          ),
-        ) % 1;
+      const lastIntent = session.lastIntent();
+      const continuesTurn =
+        session.state.status.kind === "playing" &&
+        session.state.turn.turnPlayer === seat &&
+        lastIntent !== undefined &&
+        lastIntent.seat === seat &&
+        lastIntent.type !== "endTurn";
       const delayMs = personaTurnDelayMs({
         persona,
         optionCount,
         actionTimeoutMs: rt.actionTimeoutMs,
         scale: rt.personaSettings.turnTimeScale,
-        sample,
+        matchId,
+        seq,
+        continuesTurn,
       });
       const next: PendingMove = {
         matchId,
@@ -361,6 +510,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       const state = stateOf(room);
       clearMoves(state);
       clearRematches(state);
+      clearRejections(state);
       state.loggedMatchId = null;
       logPersonaMatch(room, state);
       sync(room);
@@ -399,6 +549,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       if (state === undefined) return;
       clearMoves(state);
       clearRematches(state);
+      clearRejections(state);
       states.delete(room);
     },
   };

@@ -86,6 +86,8 @@ const services = new WeakMap<RoomRuntime, QueueService>();
 const DEFAULT_DECK: DeckChoice = { kind: "starter", id: "annie" };
 const STUB_NOT_ALLOWED = "This action is not available yet";
 export const RANKED_UNAVAILABLE_MESSAGE = "Ranked isn't available yet.";
+/** How often a waiting Casual ticket retries after a full persona quota. */
+export const PERSONA_RETRY_INTERVAL_MS = 10_000;
 const DEFAULT_ACCOUNT_ACTION_LIMIT: RateLimitConfig = { maxActions: 60, windowMs: 10_000 };
 
 /** Existing queue service for a runtime, if any (used by cleanup/shutdown). */
@@ -374,6 +376,25 @@ export class QueueService {
     this.personaTimers.set(ticket.id, handle);
   }
 
+  private schedulePersonaRetry(rt: RoomRuntime, ticket: MatchmakerTicket): void {
+    if (!this.personaSettings.enabled) return;
+    if (ticket.mode !== "casual") return;
+    if (this.personaTimers.has(ticket.id)) return;
+    const handle = this.schedule(() => {
+      this.personaTimers.delete(ticket.id);
+      if (this.closed) return;
+      void rt
+        .enqueue(async () => {
+          if (this.closed) return;
+          await this.handlePersonaDeadline(rt, ticket);
+        })
+        .catch((error: unknown) => {
+          rt.onError(error);
+        });
+    }, PERSONA_RETRY_INTERVAL_MS);
+    this.personaTimers.set(ticket.id, handle);
+  }
+
   private activePersonaMatches(rt: RoomRuntime): number {
     let active = 0;
     for (const room of rt.roomsByCode.values()) {
@@ -381,6 +402,18 @@ export class QueueService {
       if (rt.personaSeats(room).length > 0) active += 1;
     }
     return active;
+  }
+
+  private busyPersonaIds(rt: RoomRuntime): Set<string> {
+    const busy = new Set<string>();
+    for (const room of rt.roomsByCode.values()) {
+      if (room.status !== "playing") continue;
+      for (const seat of rt.personaSeats(room)) {
+        const personaId = room.seats[seat]?.personaId;
+        if (personaId !== undefined) busy.add(personaId);
+      }
+    }
+    return busy;
   }
 
   private personaPlayerKey(ticket: MatchmakerTicket): string {
@@ -409,12 +442,15 @@ export class QueueService {
       if (match !== null) {
         await this.startMatchedRoom(rt, match);
         await this.drainMatches(rt);
+        return;
       }
+      this.schedulePersonaRetry(rt, ticket);
       return;
     }
 
     if (this.activePersonaMatches(rt) >= this.personaSettings.maxConcurrentMatches) {
-      // Quota full: the ticket simply keeps waiting (or expires) as it does today.
+      // Quota full: the ticket keeps waiting and retries every 10 s.
+      this.schedulePersonaRetry(rt, ticket);
       return;
     }
 
@@ -424,9 +460,13 @@ export class QueueService {
       personas: this.personaCatalog,
       now,
       ...(lastPersonaId === undefined ? {} : { lastPersonaId }),
+      busyPersonaIds: this.busyPersonaIds(rt),
       random: this.personaRandom,
     });
-    if (persona === null) return;
+    if (persona === null) {
+      this.schedulePersonaRetry(rt, ticket);
+      return;
+    }
 
     let personaDeck: ResolvedDeck;
     try {
@@ -440,6 +480,7 @@ export class QueueService {
       );
     } catch (error) {
       rt.onError(error);
+      this.schedulePersonaRetry(rt, ticket);
       return;
     }
 
