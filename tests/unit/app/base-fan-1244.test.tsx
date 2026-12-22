@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardList } from "@/components/table/Card";
 import { baseIsWide } from "@/components/table/unit-stack";
 import { buildTableView } from "@/lib/sim/client";
-import { createScenarioController, type ScenarioId } from "@/lib/sim/client/scenarios";
+import { createScenarioController } from "@/lib/sim/client/scenarios";
 import { projectState } from "@/lib/sim/engine";
 
 // #1244: a Base com 3 cartas (1 pronta + 2 exaustas) mantém o leque curto (sem data-wide)
@@ -23,8 +23,15 @@ afterEach(() => {
   container.remove();
 });
 
+// O job red-first compila os testes contra o src do main: os ids e o 2º argumento
+// de baseIsWide são desta mudança, então o teste os chama por assinatura mais larga.
+const createScenario = createScenarioController as unknown as (
+  id: string,
+) => ReturnType<typeof createScenarioController>;
+const isBaseWide = baseIsWide as unknown as (slots: number, thirdPile?: number) => boolean;
+
 const CASES: readonly {
-  readonly id: ScenarioId;
+  readonly id: string;
   readonly order: readonly string[];
   readonly exhausted: readonly boolean[];
 }[] = [
@@ -48,14 +55,14 @@ const CASES: readonly {
 describe("#1244 Base fan with a ready unit beside exhausted units", () => {
   for (const testCase of CASES) {
     it(`${testCase.id}: renders the three cards in order with the expected exhaustion`, () => {
-      const controller = createScenarioController(testCase.id);
+      const controller = createScenario(testCase.id);
       const view = buildTableView(projectState(controller.getState(), "p1"), controller.defs, "p1");
       expect(view.you.base.map((card) => card.name)).toEqual(testCase.order);
       expect(view.you.base.map((card) => card.exhausted)).toEqual(testCase.exhausted);
     });
 
     it(`${testCase.id}: keeps the short Base fan (not the wide row) with one slot per card`, () => {
-      const controller = createScenarioController(testCase.id);
+      const controller = createScenario(testCase.id);
       const view = buildTableView(projectState(controller.getState(), "p1"), controller.defs, "p1");
       act(() => root.render(<CardList cards={view.you.base} size="board" fan stack="group" />));
       const list = container.querySelector("ul");
@@ -68,9 +75,9 @@ describe("#1244 Base fan with a ready unit beside exhausted units", () => {
 
 describe("#1250 third pile widens the Base row", () => {
   it("takes the wide row for 3 cards with Banishment, keeping 2 cards and 3 without short", () => {
-    expect(baseIsWide(3, 1)).toBe(true);
-    expect(baseIsWide(4, 0)).toBe(true);
-    expect(baseIsWide(3, 0)).toBe(false);
-    expect(baseIsWide(2, 1)).toBe(false);
+    expect(isBaseWide(3, 1)).toBe(true);
+    expect(isBaseWide(4, 0)).toBe(true);
+    expect(isBaseWide(3, 0)).toBe(false);
+    expect(isBaseWide(2, 1)).toBe(false);
   });
 });
