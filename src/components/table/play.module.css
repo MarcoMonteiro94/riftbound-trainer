@@ -62,6 +62,21 @@
   transform: none;
   filter: brightness(0.85);
 }
+/* #1291: a board action button with attached Equipment must not create a stacking
+   context that traps the unit-centre hit strip under the tag band. `top` keeps the
+   same visual lift as the hand cards without a transform. */
+li[data-equipped] > .cardButton:not(:disabled):not([aria-disabled="true"]),
+li[data-equipped] > * > .cardButton:not(:disabled):not([aria-disabled="true"]) {
+  transform: none;
+  top: -2px;
+}
+@media (max-height: 450px) {
+  li[data-equipped] > .cardButton:not(:disabled):not([aria-disabled="true"]),
+  li[data-equipped] > * > .cardButton:not(:disabled):not([aria-disabled="true"]) {
+    top: 0;
+  }
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

@@ -45,5 +45,6 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Board card keyboard preview](./board-keyboard.md) covers Tab reaching a `View <card>` control for the Legend, an exhausted unit and an attached gear tag, Enter/Space opening the large preview and Esc returning focus without scrolling the board.
 - [Gear adds Might](./gear-might.md) covers playing Gear from the hand, equipping it and reading the unit's Might.
 - [Attached gear preview](./attached-gear-preview.md) covers clicking, tapping or long-pressing an attached gear tag to read its large preview without triggering Move.
+- [Equipment hit target and battlefield Abilities](./equipment-hit-1291.md) covers the unit centre reaching Move/Choose/Abilities with 1–3 attached Equipment, the labels still opening their previews with a 44px touch target, and `Abilities of <card>` on an exhausted battlefield unit.
 - [Hidden](./hidden.md) covers hiding a Hidden card at a controlled battlefield and playing it from Facedown on a later turn.
 - [Kato the Arm](./kato-the-arm.md) covers Kato playing without a Weaponmaster prompt and granting only Deflect and +Might on a move.

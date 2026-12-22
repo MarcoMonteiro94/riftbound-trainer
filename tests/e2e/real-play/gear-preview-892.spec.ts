@@ -79,15 +79,15 @@ test("attached gear tag opens its large preview without triggering Move", async 
 
   const move = page.getByRole("button", { name: /^Move Clockwork Keeper/ }).first();
   await expect(move).toBeVisible();
-  expect(await tag.evaluate((el) => getComputedStyle(el).pointerEvents)).not.toBe("none");
-  proof.note("Doran's Shield attached to Clockwork Keeper; tag pointer-events is not none");
+  const pointerEvents = () => tag.evaluate((el) => getComputedStyle(el).pointerEvents);
+  // #1291: on the phone a unit that can Move takes the tap, tag included; a long press
+  // on the tag still reaches the gear.
+  if (isMobile) expect(await pointerEvents()).toBe("none");
+  else expect(await pointerEvents()).not.toBe("none");
+  proof.note(`Doran's Shield attached to Clockwork Keeper; tag pointer-events checked`);
   await proof.shot("1-shield-attached-ready");
 
   if (isMobile) {
-    const hit = page.locator("[data-attached-hit]").first();
-    const hitBox = (await hit.boundingBox())!;
-    proof.note(`Mobile gear tag touch target: ${hitBox.width}x${hitBox.height}px`);
-    expect(hitBox.height).toBeGreaterThanOrEqual(44);
     await longPress(tag);
     await expectGearDialog(page, proof);
     await expect(move).toHaveAttribute("aria-pressed", "false");
@@ -111,6 +111,10 @@ test("attached gear tag opens its large preview without triggering Move", async 
 
   // After the move the unit is exhausted (plain card): the tag still opens the preview.
   if (isMobile) {
+    const hit = page.locator("[data-attached-hit]").first();
+    const hitBox = (await hit.boundingBox())!;
+    proof.note(`Mobile gear tag touch target: ${hitBox.width}x${hitBox.height}px`);
+    expect(hitBox.height).toBeGreaterThanOrEqual(44);
     await longPress(tag);
   } else {
     const box = (await tag.boundingBox())!;
