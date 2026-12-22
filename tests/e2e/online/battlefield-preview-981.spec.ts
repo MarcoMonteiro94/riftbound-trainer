@@ -22,6 +22,7 @@ import {
   openPrivateRoom,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -54,58 +55,7 @@ const SHAPES: readonly Shape[] = [
   { name: "landscape-844x390", width: 844, height: 390, mobile: true },
 ];
 
-const visible = (locator: Locator) => locator.isVisible().catch(() => false);
 const press = (locator: Locator, mobile: boolean) => (mobile ? locator.tap() : locator.click());
-
-async function passInteractiveSetup(pageA: Page, pageB: Page, mobile: boolean): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    const settled = (page: Page) =>
-      page.evaluate(
-        () =>
-          document.querySelector('[data-testid="battlefield-pick"]') === null &&
-          document.querySelector('[data-testid="turn-order-pick"]') === null &&
-          document.querySelector('[data-testid="mulligan"]') === null &&
-          document.querySelector('[data-testid="ready-to-start"]') === null,
-      );
-    if (
-      (await inPlay(pageA)) &&
-      (await inPlay(pageB)) &&
-      (await settled(pageA)) &&
-      (await settled(pageB))
-    )
-      return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await press(pick.locator("[data-battlefield-index]").first(), mobile);
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await press(
-          toss.getByRole("button", { name: page === pageA ? "Go first" : "Go second" }),
-          mobile,
-        );
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await press(mulligan.getByRole("button", { name: "Keep hand" }), mobile);
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await press(start, mobile);
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
 
 async function expectNoPageScroll(page: Page, label: string) {
   const size = await page.evaluate(() => ({
@@ -153,7 +103,13 @@ async function startRoom(browser: Browser, shape: Shape) {
   await press(pageB.getByTestId("online-ready"), shape.mobile);
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passInteractiveSetup(pageA, pageB, shape.mobile);
+  await passSetup(
+    [
+      { page: pageA, mobile: shape.mobile },
+      { page: pageB, mobile: shape.mobile },
+    ],
+    { steps: 80 },
+  );
   await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
   return { contextA, contextB, pageA, pageB, code };
 }

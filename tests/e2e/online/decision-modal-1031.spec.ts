@@ -28,6 +28,7 @@ import {
   type OnlineFixture,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 
 let fixture: OnlineFixture;
@@ -156,54 +157,6 @@ async function createRoom(
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
-}
-
-/** Interactive setup over the real table, always making p1 the first player. */
-async function passSetup(pageA: Page, pageB: Page, mobile: boolean): Promise<void> {
-  for (let step = 0; step < 120; step += 1) {
-    const inPlay = (page: Page) => visible(page.getByTestId("match-header").getByText(/^Turn \d/));
-    const settled = async (page: Page) =>
-      !(await visible(page.getByTestId("battlefield-pick"))) &&
-      !(await visible(page.getByTestId("turn-order-pick"))) &&
-      !(await visible(page.getByTestId("mulligan"))) &&
-      !(await visible(page.getByTestId("ready-to-start")));
-    if (
-      (await inPlay(pageA)) &&
-      (await inPlay(pageB)) &&
-      (await settled(pageA)) &&
-      (await settled(pageB))
-    ) {
-      return;
-    }
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await press(pick.locator("[data-battlefield-index]").first(), mobile);
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        const first = toss.getByRole("button", { name: "Go first" });
-        const second = toss.getByRole("button", { name: "Go second" });
-        if (page === pageA && (await visible(first))) await press(first, mobile);
-        else if (page === pageB && (await visible(second))) await press(second, mobile);
-        else if (await visible(first)) await press(first, mobile);
-        else if (await visible(second)) await press(second, mobile);
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await press(mulligan.getByRole("button", { name: "Keep hand" }), mobile);
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if ((await visible(start)) && (await start.isEnabled().catch(() => false))) {
-          await press(start, mobile);
-        }
-      }
-    }
-    await pageA.waitForTimeout(100);
-  }
-  throw new Error("Interactive setup did not finish");
 }
 
 const handCard = (page: Page, name: string) =>
@@ -455,7 +408,13 @@ async function startStarterMatch(
   await press(pageB.getByTestId("online-ready"), shape.mobile);
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passSetup(pageA, pageB, shape.mobile);
+  await passSetup(
+    [
+      { page: pageA, mobile: shape.mobile, toss: "prefer-first" },
+      { page: pageB, mobile: shape.mobile, toss: "prefer-second" },
+    ],
+    { steps: 120 },
+  );
   return { pageA, pageB, contexts: [contextA, contextB] };
 }
 
@@ -618,7 +577,13 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
     await press(pageB.getByTestId("online-ready"), false);
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
-    await passSetup(pageA, pageB, false);
+    await passSetup(
+      [
+        { page: pageA, mobile: false, toss: "prefer-first" },
+        { page: pageB, mobile: false, toss: "prefer-second" },
+      ],
+      { steps: 120 },
+    );
     await expect(pageA.getByTestId("match-header")).toContainText("Your turn");
 
     // yesNo: Clockwork Keeper's optional additional cost from the hand to the board.

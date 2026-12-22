@@ -13,6 +13,7 @@ import {
   openPrivateRoom,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -34,39 +35,6 @@ const SEED = 7;
 const MOBILE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().tap();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: "Go second" }).tap();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).tap();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.tap();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
 
 const handCard = (page: Page, name: string) =>
   page
@@ -131,7 +99,13 @@ test("a phone in an online match answers a decision on the table, not on the tab
   await pageB.getByTestId("online-ready").tap();
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passInteractiveSetup(pageA, pageB);
+  await passSetup(
+    [
+      { page: pageA, mobile: true, toss: "second" },
+      { page: pageB, mobile: true, toss: "second" },
+    ],
+    { steps: 60 },
+  );
 
   // The match table owns the viewport: the workspace chrome is out of the way.
   await expect(pageA.getByTestId("mobile-tab-bar")).toBeHidden();
@@ -179,54 +153,6 @@ test("a phone in an online match answers a decision on the table, not on the tab
   await contextA.close();
   await contextB.close();
 });
-
-/** #959: seed 9, Annie × Annie. Both pick the first battlefield; p1 goes first. */
-async function passSeed9Setup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const [page, mobile] of [
-      [pageA, true],
-      [pageB, false],
-    ] as const) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        const first = pick.locator("[data-battlefield-index]").first();
-        if (mobile) await first.tap();
-        else await first.click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        const choice = toss.getByRole("button", {
-          name: page === pageA ? "Go first" : "Go second",
-        });
-        if (mobile) await choice.tap();
-        else await choice.click();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        const keep = mulligan.getByRole("button", { name: "Keep hand" });
-        if (mobile) await keep.tap();
-        else await keep.click();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) {
-          if (mobile) await start.tap();
-          else await start.click();
-        }
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Seed 9 interactive setup did not finish");
-}
 
 /** The first enabled "+" rune stepper in the open decision (mobile). */
 async function pickRune(decision: Locator): Promise<void> {
@@ -283,7 +209,13 @@ for (const viewport of [
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
-    await passSeed9Setup(pageA, pageB);
+    await passSetup(
+      [
+        { page: pageA, mobile: true, toss: "first" },
+        { page: pageB, mobile: false, toss: "second" },
+      ],
+      { steps: 80, message: "Seed 9 interactive setup did not finish" },
+    );
 
     // Turn 1: p1 plays Traveling Merchant and ends the turn; Annie asks to ready runes.
     await playCardFromHand(pageA, "Traveling Merchant");

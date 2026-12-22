@@ -14,6 +14,7 @@ import {
   openPrivateRoom,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -46,54 +47,6 @@ const VIEWPORTS = [
 ] as const;
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-/** Plays the whole interactive setup over the real table; p1 wins the toss and goes first. */
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    const settled = (page: Page) =>
-      page.evaluate(
-        () =>
-          document.querySelector('[data-testid="battlefield-pick"]') === null &&
-          document.querySelector('[data-testid="turn-order-pick"]') === null &&
-          document.querySelector('[data-testid="mulligan"]') === null &&
-          document.querySelector('[data-testid="ready-to-start"]') === null,
-      );
-    if (
-      (await inPlay(pageA)) &&
-      (await inPlay(pageB)) &&
-      (await settled(pageA)) &&
-      (await settled(pageB))
-    )
-      return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().tap();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: "Go first" }).tap();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).tap();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.tap();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
-}
 
 const handCard = (page: Page, name: string) =>
   page
@@ -226,7 +179,13 @@ test("online mobile and spectator touch targets are at least 44x44 on turn 1 and
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
     await expect(pageC.getByTestId("spectator-table")).toBeVisible();
-    await passInteractiveSetup(pageA, pageB);
+    await passSetup(
+      [
+        { page: pageA, mobile: true, toss: "first" },
+        { page: pageB, mobile: true, toss: "first" },
+      ],
+      { steps: 60 },
+    );
 
     // Seed 9: p1 went first, so Turn 1 is p1's turn.
     await expect(pageA.getByTestId("match-header")).toHaveAttribute("data-turn", "self");

@@ -27,6 +27,7 @@ import {
   type OnlineFixture,
   selectLobbyDeck,
 } from "./fixture";
+import { passSetup } from "./setup";
 import {
   AUTH_STATE_PATH,
   AUTH_STATE_PATHS,
@@ -172,58 +173,6 @@ async function createRoom(page: Page, seed: number): Promise<string> {
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
 }
 
-async function passSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 120; step += 1) {
-    const inPlay = (page: Page) => visible(page.getByTestId("match-header").getByText(/^Turn \d/));
-    const settled = async (page: Page) =>
-      !(await visible(page.getByTestId("battlefield-pick"))) &&
-      !(await visible(page.getByTestId("turn-order-pick"))) &&
-      !(await visible(page.getByTestId("mulligan"))) &&
-      !(await visible(page.getByTestId("ready-to-start")));
-    if (
-      (await inPlay(pageA)) &&
-      (await inPlay(pageB)) &&
-      (await settled(pageA)) &&
-      (await settled(pageB))
-    ) {
-      return;
-    }
-    for (const [page, isA] of [
-      [pageA, true],
-      [pageB, false],
-    ] as const) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-        await expect(pick).toBeHidden();
-        continue;
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: isA ? "Go first" : "Go second" }).click();
-        await expect(toss).toBeHidden();
-        continue;
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-        await expect(mulligan).toBeHidden();
-        continue;
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) {
-          await start.click();
-          await expect(ready).toBeHidden();
-        }
-      }
-    }
-    await pageA.waitForTimeout(100);
-  }
-  throw new Error("Interactive setup did not finish");
-}
-
 async function startRoom(
   browser: Browser,
   seed: number,
@@ -245,7 +194,7 @@ async function startRoom(
   await pageB.getByTestId("online-ready").click();
   await expect(pageA.getByTestId("match-table")).toBeVisible();
   await expect(pageB.getByTestId("match-table")).toBeVisible();
-  await passSetup(pageA, pageB);
+  await passSetup([{ page: pageA }, { page: pageB }], { steps: 120 });
   return { pageA, pageB, contexts: [contextA, contextB] };
 }
 

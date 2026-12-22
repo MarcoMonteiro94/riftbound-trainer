@@ -14,6 +14,7 @@ import postgres from "postgres";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 import { cardArtChoices, getCardCatalog, validateDeck, type DeckList } from "@/lib/sim/cards";
 import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { passSetup } from "./setup";
 
 const E2E_AUTH_SECRET = "e2e-cosmetics-local-secret";
 const PREMIUM_ID = "22222222-2222-4222-8222-222222222222";
@@ -115,36 +116,6 @@ async function seed(
       insert into deck_card_arts (deck_id, card_name, print_id)
       values (${id}, ${cardName}, ${printId})`;
   }
-}
-
-const visible = (locator: { isVisible(): Promise<boolean> }) =>
-  locator.isVisible().catch(() => false);
-
-async function passSetup(pages: readonly Page[]): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const done = await Promise.all(
-      pages.map((page) => visible(page.getByTestId("match-header").getByText(/^Turn \d/))),
-    );
-    if (done.every(Boolean)) return;
-    for (const page of pages) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) await pick.locator("[data-battlefield-index]").first().click();
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) await toss.getByRole("button", { name: "Go first" }).click();
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan))
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if ((await visible(start)) && (await start.isEnabled().catch(() => false))) {
-          await start.click();
-        }
-      }
-    }
-    await pages[0]!.waitForTimeout(120);
-  }
-  throw new Error("interactive setup did not finish");
 }
 
 interface FrameRecorder {
@@ -277,7 +248,13 @@ test("online board and spectator show seat playmats/card backs and only visible 
     await expect(pageA.getByTestId("match-table")).toBeVisible();
     await expect(pageB.getByTestId("match-table")).toBeVisible();
     await expect(pageC.getByTestId("spectator-table")).toBeVisible();
-    await passSetup([pageA, pageB]);
+    await passSetup(
+      [
+        { page: pageA, toss: "first" },
+        { page: pageB, toss: "first" },
+      ],
+      { steps: 80 },
+    );
     await expect(pageA.getByTestId("match-header").getByText(/^Turn \d/)).toBeVisible();
 
     // p1 board: own Fury/Chaos cosmetics, opponent defaults, visible hand alt art.

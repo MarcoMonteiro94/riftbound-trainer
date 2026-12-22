@@ -10,7 +10,6 @@ import {
   test,
   type BrowserContext,
   type BrowserContextOptions,
-  type Locator,
   type Page,
 } from "@playwright/test";
 import {
@@ -19,6 +18,7 @@ import {
   type OnlineFixture,
   openPrivateRoom,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -62,41 +62,6 @@ async function switchAccountTo(target: BrowserContext, source: BrowserContext): 
   expect(cookies.length, "source account cookies").toBeGreaterThan(0);
   await target.clearCookies();
   await target.addCookies(cookies);
-}
-
-const visible = (locator: Locator) => locator.isVisible().catch(() => false);
-
-async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    const inPlay = (page: Page) =>
-      page
-        .getByTestId("match-header")
-        .getByText(/^Turn \d/)
-        .isVisible()
-        .catch(() => false);
-    if ((await inPlay(pageA)) && (await inPlay(pageB))) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: page === pageA ? "Go first" : "Go second" }).click();
-      }
-      const mulligan = page.getByTestId("mulligan");
-      if (await visible(mulligan)) {
-        await mulligan.getByRole("button", { name: "Keep hand" }).click();
-      }
-      const ready = page.getByTestId("ready-to-start");
-      if (await visible(ready)) {
-        const start = ready.getByRole("button", { name: "Start game" });
-        if (await visible(start)) await start.click();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Interactive setup did not finish");
 }
 
 test("another account's seat token is rejected without replacing the live player (#1174)", async ({
@@ -161,7 +126,7 @@ test("another account's seat token is rejected without replacing the live player
     });
 
     // A keeps playing the same match to the first turn.
-    await passInteractiveSetup(tabA, tabB);
+    await passSetup([{ page: tabA }, { page: tabB }], { steps: 80 });
     await expect(tabA.getByTestId("match-header")).toContainText("Turn 1");
     await expect(tabB.getByTestId("match-table")).toHaveAttribute("data-seq", /^[1-9]\d*$/);
     await expect(tabA.getByTestId("online-room-error")).toHaveCount(0);

@@ -21,6 +21,7 @@ import {
   startOnlineFixture,
   type OnlineFixture,
 } from "./fixture";
+import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -62,25 +63,18 @@ async function openingIds(page: Page): Promise<string[]> {
   );
 }
 
-async function reachMulligan(pageA: Page, pageB: Page): Promise<void> {
-  for (let step = 0; step < 60; step += 1) {
-    const bothReady =
-      (await visible(pageA.getByTestId("mulligan"))) &&
-      (await visible(pageB.getByTestId("mulligan")));
-    if (bothReady) return;
-    for (const page of [pageA, pageB]) {
-      const pick = page.getByTestId("battlefield-pick");
-      if (await visible(pick)) {
-        await pick.locator("[data-battlefield-index]").first().click();
-      }
-      const toss = page.getByTestId("turn-order-pick");
-      if (await visible(toss)) {
-        await toss.getByRole("button", { name: "Go second" }).click();
-      }
-    }
-    await pageA.waitForTimeout(120);
-  }
-  throw new Error("Setup did not reach the simultaneous mulligan");
+function reachMulligan(pageA: Page, pageB: Page): Promise<void> {
+  return passSetup(
+    [
+      { page: pageA, toss: "second" },
+      { page: pageB, toss: "second" },
+    ],
+    {
+      target: "mulligan",
+      steps: 60,
+      message: "Setup did not reach the simultaneous mulligan",
+    },
+  );
 }
 
 async function createAndJoin(
