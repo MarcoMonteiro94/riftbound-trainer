@@ -66,6 +66,11 @@ test("board: target toast real do Punch First fica contido, 44px, hit e Cancel r
 }, testInfo) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // #1285: this test reads the target arrow and the held Punch First on the Chain; turn Auto
+  // resolve off only here so the interface under test stays open.
+  await page.addInitScript(() =>
+    window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
+  );
   await reachGarenTargetToast(page);
   const hand = page.getByRole("list", { name: "Cards in your hand" });
   const boardBefore = await regionCards(page, "Battlefield Bandle Scouts' Academy");

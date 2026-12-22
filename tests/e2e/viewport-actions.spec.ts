@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answerChainWindow } from "../../scripts/play/driver";
 import { openMenu } from "./helpers";
 
 // #272: the play prompt, legal destination, actions and engine errors stay in
@@ -159,7 +160,7 @@ test("mobile: play, move and finish the turn with no scroll and 44px targets", a
   for (let i = 0; i < 5; i++) {
     const label = (await chainAction(page).textContent())?.trim();
     if (label === "End Turn") break;
-    if (await chainAction(page).isEnabled()) await chainAction(page).click();
+    await answerChainWindow(page);
     await page.waitForTimeout(100);
   }
   await expect(chainAction(page)).toHaveText("End Turn");

@@ -52,7 +52,12 @@ it("against the bot the screen stays on Player 1 and has no hot-seat controls", 
   expect(table.dataset.seat).toBe("p1");
   expect(container.querySelector('[aria-label="Playing as"]')).toBeNull();
   expect(container.textContent).not.toContain("Reveal the opponent");
-  expect(container.querySelector('[data-testid="bot-status"]')).not.toBeNull();
+  const status = container.querySelector<HTMLElement>('[data-testid="bot-status"]')!;
+  expect(status).not.toBeNull();
+  expect(status.textContent).toContain("Auto resolve");
+  expect(
+    status.querySelector('[data-testid="auto-resolve-toggle"]')?.closest("label")?.textContent,
+  ).toContain("Auto resolve");
   expect(container.textContent).toContain("Skip animation");
 });
 

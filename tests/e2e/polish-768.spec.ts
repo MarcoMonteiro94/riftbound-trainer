@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // #768: the Weaponmaster prompt is not cut by the bottom bar on phones, and
-// Azir's ability resolves itself with "Resolve triggers automatically".
+// Azir's ability resolves itself with "Auto resolve".
 test("Weaponmaster prompt is fully visible and Azir's ability passes by itself", async ({
   page,
 }, testInfo) => {

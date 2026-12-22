@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import {
+  answerChainWindow,
   chooseTarget,
   endTurn,
   handCard,
@@ -21,7 +22,6 @@ import { realPlayUse, test } from "./support";
 test.use(realPlayUse);
 
 const decision = (page: Page) => page.getByTestId("decision");
-const chainAction = (page: Page) => page.getByTestId("chain-action");
 
 /** Clicks a control at the centre of its box, like a finger on the real screen. */
 async function clickCentre(page: Page, locator: ReturnType<Page["locator"]>): Promise<void> {
@@ -41,7 +41,6 @@ async function isHit(locator: ReturnType<Page["locator"]>): Promise<boolean> {
 /** Resolves the small Chain/decision steps until the requested long orderItems list opens. */
 async function settleUntilLongOrder(page: Page, minimum: number): Promise<number> {
   const sheet = decision(page);
-  const action = chainAction(page);
   for (let step = 0; step < 60; step++) {
     if (await sheet.isVisible().catch(() => false)) {
       const text = (await sheet.innerText().catch(() => "")) ?? "";
@@ -77,14 +76,7 @@ async function settleUntilLongOrder(page: Page, minimum: number): Promise<number
         continue;
       }
     }
-    const label = (await action.textContent().catch(() => "")) ?? "";
-    if (
-      label !== "" &&
-      label !== "End Turn" &&
-      (await action.isVisible().catch(() => false)) &&
-      (await action.isEnabled().catch(() => false))
-    ) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(150);
       continue;
     }
@@ -97,7 +89,6 @@ async function passToCombatDamage(page: Page): Promise<void> {
   const auto = page.getByRole("button", { name: "Auto-assign", exact: true });
   const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
   const sheet = decision(page);
-  const action = chainAction(page);
   for (let step = 0; step < 80; step++) {
     if (await auto.isVisible().catch(() => false)) return;
     if (
@@ -119,14 +110,7 @@ async function passToCombatDamage(page: Page): Promise<void> {
       }
     }
     if (answered) continue;
-    const label = (await action.textContent().catch(() => "")) ?? "";
-    if (
-      label !== "" &&
-      label !== "End Turn" &&
-      (await action.isVisible().catch(() => false)) &&
-      (await action.isEnabled().catch(() => false))
-    ) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(150);
       continue;
     }

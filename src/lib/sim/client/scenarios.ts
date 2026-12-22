@@ -44,7 +44,7 @@ export interface Scenario {
   readonly defs: CardDefinitionMap;
   readonly viewer: Seat;
   readonly intents: readonly IntentInput[];
-  /** #768: starts with "Resolve triggers automatically" on (the toggle's default in a match). */
+  /** #768: starts with "Auto resolve" on (the toggle's default in a match). */
   readonly autoResolveTriggers?: true;
 }
 
@@ -848,7 +848,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   "azir-auto-768": {
     description:
-      "The azir-weaponmaster board with Resolve triggers automatically on: Azir's ability passes by itself (#768).",
+      "The azir-weaponmaster board with Auto resolve on: Azir's ability passes by itself (#768).",
     config: duelConfig(SEED),
     defs: withTokenDefinitions({ ...EQUIPMENT_DEFS, "a-legend": AZIR_LEGEND_DEF }),
     viewer: "p1",

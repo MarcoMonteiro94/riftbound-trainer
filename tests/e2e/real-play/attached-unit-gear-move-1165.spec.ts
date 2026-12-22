@@ -19,28 +19,13 @@ const HALL = "Abandoned Hall";
 const cardLabel = async (page: Page, region: string | RegExp, prefix: string): Promise<string> =>
   (await regionCards(page, region)).find((label) => label.startsWith(prefix)) ?? "";
 
-/** Settle the Equip chain, end the turn, and wait for Orianna's start-of-Main-Phase prompt. */
+/** Settle the Equip chain (Auto resolve), end the turn, and wait for Orianna's prompt. */
 async function endTurnToOriannaPrompt(page: Page): Promise<void> {
   const action = chainAction(page);
-  for (let step = 0; step < 30; step++) {
-    if ((await action.textContent().catch(() => "")) === "End Turn") break;
-    if (await action.isEnabled().catch(() => false)) await action.click();
-    await page.waitForTimeout(150);
-  }
-  await expect(action).toHaveText("End Turn");
+  await expect(action).toHaveText("End Turn", { timeout: 20_000 });
   await action.click();
   const decision = page.getByTestId("decision");
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    const text = ((await decision.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ");
-    if (text.includes("Orianna - Lady of Clockwork")) return;
-    const label = (await action.textContent().catch(() => "")) ?? "";
-    if (label !== "End Turn" && (await action.isEnabled().catch(() => false))) {
-      await action.click();
-    }
-    await page.waitForTimeout(120);
-  }
-  throw new Error("timeout waiting for turn 2 Orianna prompt");
+  await expect(decision).toContainText("Orianna - Lady of Clockwork", { timeout: 60_000 });
 }
 
 // #1165: 718.5.c/459.1 - cards Attached to a Top-Most Card share its Location and cannot Move on

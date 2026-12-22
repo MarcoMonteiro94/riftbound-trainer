@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import {
   answer,
+  answerChainWindow,
   chooseTarget,
   endTurn,
   equipPopover,
@@ -109,10 +110,10 @@ test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designat
   await expect(decision).toContainText("choose a target");
   await chooseTarget(page, "Clockwork Keeper");
 
-  // Passing Priority resolves the swap; the effect pauses on the may-attach prompt. On main
-  // this step threw ConservationError (orphan designation) and the screen went to the error
-  // boundary; here the decision renders and the board already shows the swapped locations.
-  await page.getByTestId("chain-action").click();
+  // Auto resolve (#1285) passes Priority for the player and resolves the swap; the effect
+  // pauses on the may-attach prompt. On main this step threw ConservationError (orphan
+  // designation) and the screen went to the error boundary; here the decision renders and the
+  // board already shows the swapped locations.
   await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeVisible({
     timeout: 15_000,
   });
@@ -191,9 +192,7 @@ test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designat
       await page.waitForTimeout(80);
       continue;
     }
-    const text = (await action.textContent().catch(() => "")) ?? "";
-    if (text !== "" && text !== "End Turn" && (await action.isEnabled().catch(() => false))) {
-      await action.click();
+    if (await answerChainWindow(page)) {
       await page.waitForTimeout(80);
       continue;
     }

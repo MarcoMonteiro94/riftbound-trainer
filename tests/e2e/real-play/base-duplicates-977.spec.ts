@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import {
+  answerChainWindow,
   chainAction,
   playFromHand,
   regionCards,
@@ -39,16 +40,15 @@ async function endTurnWithRunePrompt(page: Page): Promise<void> {
       .getByText(/Your turn · Main/)
       .isVisible()
       .catch(() => false);
-    const action = chainAction(page);
-    const text = (await action.textContent().catch(() => "")) ?? "";
+    const text = (
+      (await chainAction(page)
+        .textContent()
+        .catch(() => "")) ?? ""
+    ).trim();
     if (mine && (await turnNumber(page)) > before && text === "End Turn") return;
-    if (
-      !mine &&
-      text !== "" &&
-      text !== "End Turn" &&
-      (await action.isEnabled().catch(() => false))
-    ) {
-      await action.click().catch(() => {});
+    if (!mine && (await answerChainWindow(page))) {
+      await page.waitForTimeout(100);
+      continue;
     }
     await page.waitForTimeout(100);
   }

@@ -209,6 +209,7 @@ export function createSpectatorMatchController(
     retryBot: () => undefined,
     setAutoResolveTriggers: () => undefined,
     getAutoResolveTriggers: () => false,
+    setAutoResolvePacer: () => undefined,
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);
