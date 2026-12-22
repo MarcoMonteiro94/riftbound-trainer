@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { signOutAction } from "@/app/login/actions";
 import { SIGN_OUT_MESSAGES } from "@/lib/auth/errors";
+import { clearAccountSnapshots } from "@/lib/offline/store";
+import { clearMatchResults } from "@/lib/sim/client/match-store";
 import styles from "./SignOutButton.module.css";
 
 export interface SignOutButtonProps {
@@ -39,11 +41,14 @@ export function SignOutButton({ className, testId = "sign-out", redirectTo }: Si
     } catch {
       // The server action never reached the server (offline or network down).
     }
-    setPending(false);
     if (!ok) {
+      setPending(false);
       setError(SIGN_OUT_MESSAGES.failed);
       return;
     }
+    clearMatchResults();
+    await clearAccountSnapshots().catch(() => {});
+    setPending(false);
     router.replace(redirectTo ?? "/");
     router.refresh();
   }

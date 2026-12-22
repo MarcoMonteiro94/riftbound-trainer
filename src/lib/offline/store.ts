@@ -264,6 +264,21 @@ export async function clearPackMeta(
   }
 }
 
+/**
+ * Removes the snapshots that mirror server data of the signed-in account on
+ * sign-out (#1180): saved decks and recent match history must never be merged
+ * into another account's cached shell. Device preferences, local deck drafts,
+ * the card catalog and the offline pack stay.
+ */
+export async function clearAccountSnapshots(
+  backend: OfflineBackend = defaultOfflineBackend(),
+): Promise<void> {
+  await Promise.all([
+    backend.delete("decks", DECK_SNAPSHOT_KEY).catch(() => {}),
+    backend.delete("history", HISTORY_SNAPSHOT_KEY).catch(() => {}),
+  ]);
+}
+
 /** Removes the offline pack data (catalog, pack metadata) while keeping preferences/decks. */
 export async function clearOfflineData(
   backend: OfflineBackend = defaultOfflineBackend(),
