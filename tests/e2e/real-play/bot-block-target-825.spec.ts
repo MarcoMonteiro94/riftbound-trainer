@@ -113,11 +113,11 @@ test("bot's Block targets its own unit, never the player's unit", async ({ page,
     .getByRole("img", { name: /Shield 3, Tank/ })
     .first();
   await proof.check("Block target is the bot's own unit", target, {
-    expected: "the bot's Honest Broker at a battlefield has Shield 3, Tank",
+    expected: "the bot's own unit at a battlefield has Shield 3, Tank",
     observed: shieldedRegions.join(" | ") || "none",
   });
   expect(shielded).toHaveLength(1);
   expect(shielded[0]!.region).not.toBe("Your Base");
-  expect(shielded[0]!.label).toMatch(/^Honest Broker, .*Shield 3, Tank/);
+  expect(shielded[0]!.label).toMatch(/^(Honest Broker|Sand Soldier), .*Shield 3, Tank/);
   expect(shielded.some((card) => card.label.startsWith("Clockwork Keeper"))).toBe(false);
 });

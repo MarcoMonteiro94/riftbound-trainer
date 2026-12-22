@@ -276,6 +276,15 @@ function fieldDelta(
   const friends = after.filter((unit) => unit.friendly);
   const enemies = after.filter((unit) => !unit.friendly);
   const beforeFriends = before.filter((unit) => unit.friendly);
+  const hold = (units: readonly Unit[]) =>
+    units.length
+      ? weights.hold +
+        Math.min(
+          units.reduce((total, unit) => total + unit.might, 0),
+          10,
+        ) *
+          0.2
+      : 0;
   if (field.controller === ctx.seat) {
     if (enemies.length === 0) {
       // Control is lost when the last unit leaves: abandoning a held field
@@ -283,7 +292,7 @@ function fieldDelta(
       if (beforeFriends.length > 0 && friends.length === 0) {
         return -(weights.conquer + weights.point);
       }
-      return 0;
+      return hold(friends) - hold(beforeFriends);
     }
     if (friends.length === 0) {
       return -(captureValue(ctx, field, weights) + weights.hold);
@@ -2672,9 +2681,7 @@ export function createHeuristicBot(
               const cardId = cardInstanceId(id);
               if (!def) return total + 1;
               const intrinsic = intrinsicCardValue(ctx, def, cardId);
-              const keep =
-                (isUnitDef(def) && def.energyCost <= 3 && intrinsic > 0.8) ||
-                (def.energyCost <= 2 && intrinsic > 0.3);
+              const keep = isUnitDef(def) && def.energyCost <= 3 && intrinsic > 0.8;
               return total + (keep ? -1 : 1);
             }, 0);
           case "chooseBattlefield":

@@ -19,8 +19,9 @@ async function drawLines(page: import("@playwright/test").Page): Promise<number>
 /**
  * Seed 47 + the Vi deck: the opening hand holds Pouty Poro (2 Might) and Hextech Gauntlets.
  * Turn 1 plays Pouty Poro; turn 2 plays Hextech Gauntlets; turn 3 equips it (+3 Might → 5) and
- * moves Pouty Poro onto the bot's Daring Poro (2 Might) at Kinkou Temple. 5 into a 2-Might
- * defender is 3 excess damage, so conquering draws 1: hand +1 and a new "You drew …" line.
+ * moves Pouty Poro onto the bot's Daring Poro at Trifarian War Camp (the battlefield gives +1
+ * Might to both: 6 into 3). 3 excess damage, so conquering draws 1: hand +1 and a new "You drew
+ * …" line.
  */
 test("Hextech Gauntlets draws 1 when the equipped unit conquers with 3+ excess damage", async ({
   page,
@@ -60,9 +61,9 @@ test("Hextech Gauntlets draws 1 when the equipped unit conquers with 3+ excess d
     .getByRole("button", { name: /^Move Pouty Poro/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Move here: Kinkou Temple" }).click();
+  await page.getByRole("button", { name: "Move here: Trifarian War Camp" }).click();
   await page.getByRole("button", { name: "Pass Focus" }).click();
-  await expect(page.getByText(/You conquered Kinkou Temple/).first()).toBeAttached();
+  await expect(page.getByText(/You conquered Trifarian War Camp/).first()).toBeAttached();
   // Both Vi (optional ready) and Hextech Gauntlets trigger on 3+ excess damage: order them,
   // then decline Vi's optional ability; the mandatory draw resolves.
   const confirmOrder = page.getByRole("button", { name: "Confirm order" });
