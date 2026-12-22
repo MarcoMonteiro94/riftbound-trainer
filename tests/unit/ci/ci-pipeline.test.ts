@@ -137,8 +137,8 @@ describe("CI pipeline (#882/#1074)", () => {
     // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
     expect(e2e.match(/weights: "138:208:182"/g)).toHaveLength(3);
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
-    expect(e2e).toContain("args: --project=mobile --project=no-db");
-    expect(e2e).not.toContain("--project=mobile --project=no-db --shard=1/2");
+    expect(e2e).toContain("args: --project=mobile --project=no-db --shard=1/2");
+    expect(e2e).toContain("args: --project=mobile --project=no-db --shard=2/2");
     expect(e2e).not.toContain("240:288");
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");

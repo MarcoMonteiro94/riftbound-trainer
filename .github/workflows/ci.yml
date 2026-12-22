@@ -276,9 +276,13 @@ jobs:
             slug: desktop-3
             args: --project=desktop --shard=3/3
             weights: "138:208:182"
-          - name: mobile 1/1
+          - name: mobile 1/2
             slug: mobile-1
-            args: --project=mobile --project=no-db
+            args: --project=mobile --project=no-db --shard=1/2
+            weights: ""
+          - name: mobile 2/2
+            slug: mobile-2
+            args: --project=mobile --project=no-db --shard=2/2
             weights: ""
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
