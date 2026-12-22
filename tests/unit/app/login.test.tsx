@@ -43,7 +43,6 @@ const googleUrl = "http://auth.local/authorize?provider=google";
 
 function screen(overrides: Partial<LoginScreenProps> = {}) {
   const signInAction = vi.fn(async () => signedIn);
-  const signUpAction = vi.fn(async () => signedIn);
   const startGoogleAuthAction = vi.fn(async (): Promise<GoogleAuthStartResult> => ({
     ok: true,
     url: googleUrl,
@@ -51,24 +50,14 @@ function screen(overrides: Partial<LoginScreenProps> = {}) {
   const navigateTo = vi.fn();
   render(
     <LoginScreen
-      artCards={[
-        { name: "Annie - Dark Child", imageUrl: null },
-        { name: "Incinerate", imageUrl: null },
-        { name: "Pouty Poro", imageUrl: null },
-        { name: "Flash", imageUrl: null },
-        { name: "Firestorm", imageUrl: null },
-      ]}
-      cardCount={927}
-      starterDeckCount={2}
       nextPath="/decks"
       signInAction={signInAction}
-      signUpAction={signUpAction}
       startGoogleAuthAction={startGoogleAuthAction}
       navigateTo={navigateTo}
       {...overrides}
     />,
   );
-  return { signInAction, signUpAction, startGoogleAuthAction, navigateTo };
+  return { signInAction, startGoogleAuthAction, navigateTo };
 }
 
 beforeEach(() => {
@@ -105,19 +94,21 @@ describe("login validation", () => {
 });
 
 describe("LoginScreen", () => {
-  it("renders the split screen with real facts and the shell off", () => {
+  it("renders one centered column with the brand, Invite only and the fan notice (#1307)", () => {
     screen();
     expect(byTestId("login-screen")).not.toBeNull();
-    expect(byTestId("login-art")!.querySelectorAll('[data-testid="login-art-card"]')).toHaveLength(
-      5,
-    );
-    expect(host.textContent).toContain("927");
-    expect(host.textContent).toContain("cards indexed");
-    expect(host.textContent).toContain("2");
-    expect(host.textContent).toContain("starter decks");
-    expect(host.textContent).toContain("One account for every mode");
+    expect(byTestId("login-brand")!.textContent).toContain("RIFTBOUND");
+    expect(byTestId("login-invite-only")!.textContent).toBe("Invite only");
+    expect(byTestId("login-fan-notice")!.textContent).toContain("fan-made");
+    expect(byTestId("login-fan-notice")!.textContent).toContain("not affiliated");
     expect(host.querySelector("h1")!.textContent).toBe("Sign in");
-    expect(byTestId("login-back")!.getAttribute("href")).toBe("/");
+    expect(byTestId("login-art")).toBeNull();
+    expect(byTestId("login-back")).toBeNull();
+    expect(host.querySelectorAll("img")).toHaveLength(0);
+    const text = host.textContent ?? "";
+    expect(text).not.toMatch(/cards indexed|starter decks|One account for every mode/);
+    expect(text).not.toContain("Back to home");
+    expect(text).not.toMatch(/Create account|Create free account|Sign up|Sign up/);
   });
 
   it("starts with the empty form disabled and the email focused", () => {
@@ -258,100 +249,16 @@ describe("LoginScreen", () => {
     expect(byTestId("login-auth-error")!.textContent).toContain("Check the highlighted fields.");
   });
 
-  it("switches to create account and calls sign up; confirmation shows the notice", async () => {
-    const signUpAction = vi.fn(async (): Promise<AuthActionResult> => ({
-      ok: true,
-      status: "confirm_email",
-      message: "Check your email to confirm your account, then sign in.",
-    }));
-    screen({ signUpAction });
-    await click(byTestId("login-mode-create")!);
-    expect(host.querySelector("h1")!.textContent).toBe("Create account");
-    expect(byTestId("login-mode-create")!.getAttribute("aria-selected")).toBe("true");
-    expect(byTestId("login-submit")!.textContent).toContain("Create account");
-
-    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
-    type(byId("login-password") as HTMLInputElement, "correcthorse");
-    await click(byTestId("login-submit")!);
-    expect(signUpAction).toHaveBeenCalledWith({
-      email: "marco@riftbound.gg",
-      password: "correcthorse",
-      next: "/decks",
-      keepSignedIn: true,
-    });
-    expect(byTestId("login-notice")!.textContent).toContain(
-      "Check your email to confirm your account",
-    );
-    expect(byTestId("login-notice-cta")!.getAttribute("href")).toBe("/");
-    expect(replace).not.toHaveBeenCalled();
-  });
-
-  it("redirects after a successful sign up with a session", async () => {
+  it("offers only sign-in with no signup tab, link or form", () => {
     screen();
-    await click(byTestId("login-mode-create")!);
-    type(byId("login-email") as HTMLInputElement, "marco@riftbound.gg");
-    type(byId("login-password") as HTMLInputElement, "correcthorse");
-    await click(byTestId("login-submit")!);
-    expect(replace).toHaveBeenCalledWith("/decks");
-    expect(refresh).toHaveBeenCalled();
-  });
-
-  it("moves focus and selection between tabs with arrows, Home and End", async () => {
-    screen();
-    const signin = byTestId("login-mode-signin")!;
-    const create = byTestId("login-mode-create")!;
-    signin.focus();
-
-    await act(async () => {
-      signin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(create);
-    expect(create.getAttribute("aria-selected")).toBe("true");
-    expect(signin.getAttribute("aria-selected")).toBe("false");
-    expect(create.getAttribute("tabindex")).toBe("0");
-    expect(signin.getAttribute("tabindex")).toBe("-1");
-    expect(host.querySelector("h1")!.textContent).toBe("Create account");
-
-    await act(async () => {
-      create.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(signin);
-    expect(signin.getAttribute("aria-selected")).toBe("true");
     expect(host.querySelector("h1")!.textContent).toBe("Sign in");
-
-    await act(async () => {
-      signin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(create);
-    expect(create.getAttribute("aria-selected")).toBe("true");
-
-    await act(async () => {
-      create.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(signin);
-    expect(signin.getAttribute("aria-selected")).toBe("true");
-
-    await act(async () => {
-      signin.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(create);
-    expect(create.getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("activates a tab when clicked and keeps focus on it", async () => {
-    screen();
-    const signin = byTestId("login-mode-signin")!;
-    const create = byTestId("login-mode-create")!;
-
-    create.focus();
-    await click(create);
-    expect(create.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(create);
-
-    signin.focus();
-    await click(signin);
-    expect(signin.getAttribute("aria-selected")).toBe("true");
-    expect(host.querySelector("h1")!.textContent).toBe("Sign in");
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(byTestId("login-mode-signin")).toBeNull();
+    expect(byTestId("login-mode-create")).toBeNull();
+    expect(byTestId("login-switch")).toBeNull();
+    const text = host.textContent ?? "";
+    expect(text).not.toMatch(/create (an )?account|sign up|creating account/i);
+    expect(byTestId("login-submit")!.textContent).toContain("Sign in to the archive");
   });
 
   it("starts Google OAuth with loading state and navigates to the returned URL", async () => {

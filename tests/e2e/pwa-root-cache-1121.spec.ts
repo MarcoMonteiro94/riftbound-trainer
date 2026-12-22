@@ -120,7 +120,8 @@ test("sign out clears the signed-in root cache and offline / shows the public la
     await expect(page.getByTestId("account-screen")).toBeVisible();
     await page.getByTestId("account-sign-out").click();
   }
-  await expect(page.getByTestId("public-landing")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible({ timeout: 15_000 });
   await waitForProtectedShellCleared(page);
   await expect(page.getByTestId("shell-account")).toHaveCount(0);
   expect(await shellLeaksSignedInRoot(page)).toEqual([]);
@@ -128,8 +129,8 @@ test("sign out clears the signed-in root cache and offline / shows the public la
   await context.setOffline(true);
   await page.goto("/", { waitUntil: "domcontentloaded", timeout: 15_000 });
   await settlePage(page);
-  await expect(page.getByTestId("public-landing")).toBeVisible();
-  await expect(page.getByTestId("public-landing-hero")).toBeVisible();
+  await expect(page.getByTestId("login-screen")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   await expect(page.getByTestId("shell-account")).toHaveCount(0);
   await expect(page.getByTestId("landing-hero")).toHaveCount(0);
   await expect(page.getByTestId("shell-sign-out")).toHaveCount(0);
@@ -147,24 +148,23 @@ test.describe("guest install", () => {
     test.setTimeout(120_000);
     await mockArtOrigin(context);
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByTestId("public-landing")).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
     await waitForServiceWorker(page);
 
-    await page.getByTestId("landing-header-sign-in").click();
-    await expect(page).toHaveURL(/\/login$/);
     await page.getByTestId("login-email").fill(PLAYER_EMAIL);
     await page.getByTestId("login-password").fill("correcthorse");
     await page.getByTestId("login-submit").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId("landing-hero")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("public-landing")).toHaveCount(0);
+    await expect(page.getByTestId("login-screen")).toHaveCount(0);
     await waitForProtectedShell(page);
 
     await context.setOffline(true);
     await page.goto("/", { waitUntil: "domcontentloaded", timeout: 15_000 });
     await settlePage(page);
     await expect(page.getByTestId("landing-hero")).toBeVisible();
-    await expect(page.getByTestId("public-landing")).toHaveCount(0);
+    await expect(page.getByTestId("login-screen")).toHaveCount(0);
     await expect(page.getByTestId("shell-account")).toContainText(PLAYER_EMAIL);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });

@@ -44,6 +44,58 @@ describe("proxy auth gating (#1042)", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("redirects a guest from / to the plain login (#1307)", async () => {
+    const response = await proxy(request("/"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost:3100/login");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("denies extension, traversal, // and percent-encoded guest paths (#1307)", async () => {
+    for (const path of [
+      "/decks/a.png",
+      "/cards/x.png",
+      "/online/room/X.png",
+      "/you/matches/x.png",
+      "/decks/a.jpg",
+      "/online/room/X.mp3",
+      "/LOGIN.PNG",
+    ]) {
+      const response = await proxy(request(path));
+      expect(response.status, path).toBe(401);
+      expect(response.headers.get("cache-control"), path).toBe("no-store");
+      expect(await response.json(), path).toMatchObject({ error: "unauthorized" });
+    }
+    for (const path of ["/", "/decks/", "/LOGIN", "//decks", "/login/%2e%2e/decks"]) {
+      const response = await proxy(request(path));
+      expect(response.status, path).toBe(307);
+      const location = response.headers.get("location") ?? "";
+      expect(location.startsWith("http://localhost:3100/login"), `${path} -> ${location}`).toBe(
+        true,
+      );
+      expect(location, path).not.toContain("next=%2Flogin");
+    }
+  });
+
+  it("requires a session for /audio and /cosmetics files with 401 (no redirect) (#1307)", async () => {
+    for (const path of [
+      "/audio/theme.ogg",
+      "/AUDIO/theme.ogg",
+      "/cosmetics/playmats/playmat-fury.svg",
+      "/cosmetics/cardbacks/cardback-body.svg",
+      "/COSMETICS/playmats/playmat-fury.svg",
+    ]) {
+      const response = await proxy(request(path));
+      expect(response.status, path).toBe(401);
+      expect(response.headers.get("location"), path).toBeNull();
+      expect(response.headers.get("cache-control"), path).toBe("no-store");
+    }
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    const allowed = await proxy(request("/audio/theme.ogg"));
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("location")).toBeNull();
+  });
+
   it("redirects /cosmetics to the existing home before auth while the flag is off (#1280)", async () => {
     for (const path of ["/cosmetics", "/cosmetics?picker=playmat", "/cosmetics?picker=cardback"]) {
       const response = await proxy(request(path));
@@ -69,37 +121,77 @@ describe("proxy auth gating (#1042)", () => {
     );
   });
 
-  it("returns 401 JSON from protected APIs without a session and leaves public APIs open", async () => {
+  it("returns 401 JSON from every API without a session, including offline assets", async () => {
     for (const path of [
       "/api/cards",
       "/api/cards/details",
       "/api/decks/catalog",
       "/api/offline/catalog",
       "/api/offline/pack",
+      "/api/offline/assets",
+      "/api/auth/session",
+      "/api/health",
     ]) {
       const response = await proxy(request(path));
       expect(response.status, path).toBe(401);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(await response.json()).toMatchObject({ error: "unauthorized" });
+      expect(response.headers.get("cache-control"), path).toBe("no-store");
+      expect(await response.json(), path).toMatchObject({ error: "unauthorized" });
     }
-    const assets = await proxy(request("/api/offline/assets"));
-    expect(assets.status).toBe(200);
   });
 
-  it("keeps the landing, login and auth callback public for guests", async () => {
-    for (const path of ["/", "/login", "/auth/callback", "/manifest.webmanifest"]) {
+  it("keeps only the minimal public allowlist open for guests (#1307)", async () => {
+    for (const path of [
+      "/login",
+      "/auth/callback",
+      "/readyz",
+      "/sw.js",
+      "/manifest.webmanifest",
+      "/robots.txt",
+      "/favicon.ico",
+      "/icon.svg",
+      "/apple-icon",
+      "/icons/icon-192.png",
+      "/icons/apple-touch-icon.png",
+    ]) {
       const response = await proxy(request(path));
       expect(response.headers.get("location"), path).toBeNull();
       expect(response.status, path).toBe(200);
     }
   });
 
-  it("lets a validated session through to protected pages and APIs", async () => {
+  it("closes old public metadata and broad auth prefixes for guests (#1307)", async () => {
+    for (const path of [
+      "/opengraph-image",
+      "/twitter-image",
+      "/health",
+      "/auth/other",
+      "/auth/settings",
+    ]) {
+      const response = await proxy(request(path));
+      expect(response.status, path).toBe(307);
+      expect(response.headers.get("location"), path).toContain("http://localhost:3100/login");
+    }
+    // Any path with an extension is a file resource: 401, never a 200.
+    const sitemap = await proxy(request("/sitemap.xml"));
+    expect(sitemap.status).toBe(401);
+  });
+
+  it("lets a validated session through to protected pages, files and APIs", async () => {
     mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
-    const page = await proxy(request("/decks"));
-    expect(page.headers.get("location")).toBeNull();
-    const api = await proxy(request("/api/cards"));
-    expect(api.status).toBe(200);
+    for (const path of [
+      "/",
+      "/decks",
+      "/decks/a.png",
+      "/audio/theme.ogg",
+      "/cosmetics/playmats/playmat-fury.svg",
+      "/api/cards",
+      "/api/offline/assets",
+      "/opengraph-image",
+    ]) {
+      const response = await proxy(request(path));
+      expect(response.headers.get("location"), path).toBeNull();
+      expect(response.status, path).toBe(200);
+    }
   });
 
   it("returns 403 beta_required from beta APIs for new accounts and lets beta accounts through (#1209)", async () => {

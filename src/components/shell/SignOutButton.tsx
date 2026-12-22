@@ -1,13 +1,13 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { signOutAction } from "@/app/login/actions";
 import { clearAllDrafts } from "@/app/decks/deck-draft";
 import { clearOnlineAccountData } from "@/app/online/online-session";
 import { SIGN_OUT_MESSAGES } from "@/lib/auth/errors";
 import { clearAccountSnapshots } from "@/lib/offline/store";
+import { sendAuthStateToServiceWorker } from "@/lib/offline/sw-auth";
 import { clearActiveMatch, clearMatchResults } from "@/lib/sim/client/match-store";
 import styles from "./SignOutButton.module.css";
 
@@ -15,6 +15,8 @@ export interface SignOutButtonProps {
   readonly className?: string | undefined;
   readonly testId?: string | undefined;
   readonly redirectTo?: string | undefined;
+  /** Full-document navigation (injetável nos unitários). */
+  readonly navigate?: ((url: string) => void) | undefined;
 }
 
 /**
@@ -22,8 +24,12 @@ export interface SignOutButtonProps {
  * navega depois de confirmado. Sem rede, o cookie httpOnly não pode ser apagado:
  * mostra o aviso e mantém a sessão, em vez de fingir logout na home cacheada (#1123).
  */
-export function SignOutButton({ className, testId = "sign-out", redirectTo }: SignOutButtonProps) {
-  const router = useRouter();
+export function SignOutButton({
+  className,
+  testId = "sign-out",
+  redirectTo,
+  navigate,
+}: SignOutButtonProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
@@ -53,9 +59,16 @@ export function SignOutButton({ className, testId = "sign-out", redirectTo }: Si
     clearAllDrafts();
     clearOnlineAccountData();
     await clearAccountSnapshots().catch(() => {});
+    // #1307: the worker drops protected shells, offline pack and API caches
+    // before navigating, so a guest offline sees only the login/neutral notice.
+    await sendAuthStateToServiceWorker(false).catch(() => {});
     setPending(false);
-    router.replace(redirectTo ?? "/");
-    router.refresh();
+    // Full navigation after the server cleared the cookies and the worker
+    // cleared its caches: discards the router cache and `/` is protected now
+    // and lands on `/login` (#1307).
+    const destination = redirectTo ?? "/";
+    if (navigate) navigate(destination);
+    else window.location.replace(destination);
   }
 
   return (

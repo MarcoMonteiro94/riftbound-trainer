@@ -142,7 +142,8 @@ test("sign out clears the active practice match, deck drafts and online residues
     await expect(page.getByTestId("play-hub")).toBeVisible();
     await page.getByTestId("shell-sign-out").click();
   }
-  await expect(page.getByTestId("public-landing")).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("login-screen")).toBeVisible({ timeout: 20_000 });
   await expect
     .poll(() => storedAccountData(page))
     .toEqual({

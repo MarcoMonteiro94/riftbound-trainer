@@ -189,33 +189,17 @@ describe("SiteShell global navigation (S9, #1107)", () => {
     }
   });
 
-  it("does not show the mobile account link to guests", () => {
-    pathname = "/play";
-    act(() => root.render(<SiteShell viewer={null}>content</SiteShell>));
-    expect(container.querySelector('[data-testid="shell-account-mobile"]')).toBeNull();
-  });
-
-  it("redirects guests through login and never exposes protected hrefs", () => {
-    pathname = "/play";
-    act(() => root.render(<SiteShell viewer={null}>content</SiteShell>));
-    const sidebar = container.querySelector('[data-testid="site-sidebar"]')!;
-    for (const [label, next] of [
-      ["You", "/you"],
-      ["Stats", "/stats"],
-      ["Leaderboard", "/leaderboard"],
-    ] as const) {
-      const link = linkByText(sidebar, label);
-      expect(link.getAttribute("href")).toBe(`/login?next=${encodeURIComponent(next)}`);
-    }
-    const tabs = container.querySelector('[data-testid="mobile-tab-bar"]')!;
-    expect(linkByText(tabs, "You").getAttribute("href")).toBe(
-      `/login?next=${encodeURIComponent("/you")}`,
-    );
-    for (const link of links()) {
-      const href = link.getAttribute("href") ?? "";
-      expect(href === "/you" || href.startsWith("/you/")).toBe(false);
-      expect(href === "/stats").toBe(false);
-      expect(href === "/leaderboard").toBe(false);
+  it("never renders the workspace shell/menu for guests (#1307)", () => {
+    for (const path of ["/", "/play", "/login", "/missing-page"]) {
+      pathname = path;
+      act(() => root.render(<SiteShell viewer={null}>guest content</SiteShell>));
+      expect(container.textContent, path).toContain("guest content");
+      expect(container.querySelector('[data-testid="site-sidebar"]'), path).toBeNull();
+      expect(container.querySelector('[data-testid="site-header"]'), path).toBeNull();
+      expect(container.querySelector('[data-testid="mobile-tab-bar"]'), path).toBeNull();
+      expect(container.querySelector('[data-testid="site-footer"]'), path).toBeNull();
+      expect(container.querySelector('[data-testid="shell-account-mobile"]'), path).toBeNull();
+      expect(links(), path).toEqual([]);
     }
   });
 });

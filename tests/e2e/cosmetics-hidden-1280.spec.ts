@@ -127,52 +127,6 @@ test.describe("signed-in workspace hides cosmetics (#1280)", () => {
   });
 });
 
-test.describe("guest landing hides cosmetics (#1280)", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-
-  test("no feature card or promise of playmat/card back/alt art at the three viewports and themes", async ({
-    page,
-  }) => {
-    await stubImages(page);
-    for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
-      for (const theme of THEMES) {
-        await page.goto("/");
-        await applyTheme(page, theme);
-        const landing = page.getByTestId("public-landing");
-        await expect(landing).toBeVisible();
-        await expectNoCosmeticsLink(page);
-        const text = await landing.evaluate((el) => (el as HTMLElement).innerText);
-        expect(text, `landing ${viewport.name} ${theme}`).not.toMatch(FORBIDDEN);
-        expect(text).not.toContain("Cosmetics");
-
-        const features = landing.getByTestId("public-landing-feature");
-        await expect(features).toHaveCount(5);
-        await expect(landing.getByRole("heading", { name: "Cosmetics", exact: true })).toHaveCount(
-          0,
-        );
-        await expectNoHorizontalOverflow(page, `/ ${viewport.name} ${theme}`);
-
-        const boxes = await features.evaluateAll((els) =>
-          els.map((el) => {
-            const rect = el.getBoundingClientRect();
-            return { x: rect.x, y: rect.y, width: rect.width };
-          }),
-        );
-        if (viewport.width > 980) {
-          expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
-        } else if (viewport.width > 560) {
-          expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(3);
-          expect(boxes[4]!.width).toBeGreaterThan(boxes[0]!.width * 1.5);
-        } else {
-          expect(new Set(boxes.map((box) => Math.round(box.x))).size).toBe(1);
-          expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(5);
-        }
-      }
-    }
-  });
-});
-
 test("cosmetics route redirects to home for guests and signed-in, with and without picker", async ({
   page,
   browser,
@@ -188,10 +142,10 @@ test("cosmetics route redirects to home for guests and signed-in, with and witho
     for (const path of paths) {
       const response = await guest.goto(path);
       expect(response?.status(), path).toBeLessThan(400);
-      await expect(guest, path).toHaveURL((url) => url.pathname === "/" && url.search === "");
-      await expect(guest.getByTestId("public-landing")).toBeVisible();
-      await expect(guest.getByTestId("login-screen")).toHaveCount(0);
+      await expect(guest, path).toHaveURL((url) => url.pathname === "/login" && url.search === "");
+      await expect(guest.getByTestId("login-screen")).toBeVisible();
       await expect(guest.getByTestId("cosmetics-screen")).toHaveCount(0);
+      await expect(guest.getByTestId("site-sidebar")).toHaveCount(0);
     }
   } finally {
     await guestContext.close();

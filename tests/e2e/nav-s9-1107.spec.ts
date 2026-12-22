@@ -230,7 +230,8 @@ test("guests get no link to protected stats routes", async ({ browser }) => {
   try {
     const page = await guest.newPage();
     await page.goto("/");
-    await expect(page.getByTestId("public-landing")).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId("login-screen")).toBeVisible();
     await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
     await expect(page.getByTestId("mobile-tab-bar")).toHaveCount(0);
     for (const href of ["/you", "/stats", "/leaderboard"]) {

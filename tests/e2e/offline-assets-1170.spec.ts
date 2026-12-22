@@ -2,8 +2,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { MOCK_SUPABASE_ANON_KEY, MOCK_SUPABASE_URL } from "./support/auth-state";
+import { expect, request, test } from "@playwright/test";
+import { AUTH_STATE_PATH, MOCK_SUPABASE_ANON_KEY, MOCK_SUPABASE_URL } from "./support/auth-state";
 
 const REPO_ROOT = process.cwd();
 const ASSET_EXT = /\.(?:js|css|woff2?|png|webp|svg|json|wasm)$/;
@@ -78,7 +78,7 @@ async function startVercelLikeServer(): Promise<{ url: string; stop: () => Promi
   child.stdout.on("data", (chunk) => (output += String(chunk)));
   child.stderr.on("data", (chunk) => (output += String(chunk)));
 
-  const url = `http://127.0.0.1:${port}`;
+  const url = `http://localhost:${port}`;
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
@@ -86,7 +86,7 @@ async function startVercelLikeServer(): Promise<{ url: string; stop: () => Promi
       throw new Error(`next start exited early (${child.exitCode}):\n${output}`);
     }
     try {
-      const response = await fetch(`${url}/api/offline/assets`);
+      const response = await fetch(`${url}/login`);
       if (response.ok) {
         return {
           url,
@@ -135,12 +135,25 @@ test("#1170 /api/offline/assets serves the build manifest without .next/static a
   );
   const server = await startVercelLikeServer();
   try {
-    const response = await fetch(`${server.url}/api/offline/assets`);
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    const list = (await response.json()) as string[];
-    expect(list.length).toBeGreaterThan(0);
-    expect(list).toEqual(await diskStaticAssets());
+    // #1307: the endpoint is protected by the proxy even though it stays prerendered.
+    const guest = await fetch(`${server.url}/api/offline/assets`);
+    expect(guest.status).toBe(401);
+    expect(await guest.text()).toContain("unauthorized");
+
+    const api = await request.newContext({
+      baseURL: server.url,
+      storageState: AUTH_STATE_PATH,
+    });
+    try {
+      const response = await api.get("/api/offline/assets");
+      expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toBe("no-store");
+      const list = (await response.json()) as string[];
+      expect(list.length).toBeGreaterThan(0);
+      expect(list).toEqual(await diskStaticAssets());
+    } finally {
+      await api.dispose();
+    }
   } finally {
     await server.stop();
   }

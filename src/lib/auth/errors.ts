@@ -5,6 +5,9 @@
 
 export const ACCOUNTS_UNAVAILABLE_MESSAGE = "Accounts are unavailable right now. Try again later.";
 
+export const INVITE_ONLY_MESSAGE =
+  "This site is invite-only. Ask the owner for an invite, then sign in with the invited Google account.";
+
 export const AUTH_ERROR_MESSAGES = {
   invalidCredentials: "Incorrect email or password.",
   emailNotConfirmed: "Confirm your email address before signing in.",
@@ -12,7 +15,7 @@ export const AUTH_ERROR_MESSAGES = {
   weakPassword: "Choose a stronger password (at least 8 characters).",
   invalidEmail: "Enter a valid email address.",
   rateLimited: "Too many attempts. Wait a moment and try again.",
-  signupDisabled: "Creating new accounts is disabled right now.",
+  signupDisabled: INVITE_ONLY_MESSAGE,
   network: ACCOUNTS_UNAVAILABLE_MESSAGE,
 } as const;
 
@@ -22,6 +25,7 @@ export const GOOGLE_OAUTH_MESSAGES = {
   unavailable: "Google sign-in is unavailable right now — use email and password.",
   missingCode: "Google sign-in didn't complete. Try again or use email and password.",
   cancelled: "Google sign-in was cancelled. You can try again or use email and password.",
+  inviteOnly: INVITE_ONLY_MESSAGE,
   expired: "Google sign-in expired. Try again or use email and password.",
   failed: "Google sign-in couldn't be completed. Try again or use email and password.",
 } as const;
@@ -35,6 +39,7 @@ export const SIGN_OUT_MESSAGES = {
 export const OAUTH_CALLBACK_ERROR_CODES = [
   "missing_code",
   "cancelled",
+  "invite_only",
   "provider_disabled",
   "expired",
   "failed",
@@ -57,6 +62,8 @@ export function oauthCallbackErrorMessage(code: OAuthCallbackErrorCode): string 
       return GOOGLE_OAUTH_MESSAGES.missingCode;
     case "cancelled":
       return GOOGLE_OAUTH_MESSAGES.cancelled;
+    case "invite_only":
+      return GOOGLE_OAUTH_MESSAGES.inviteOnly;
     case "provider_disabled":
       return GOOGLE_OAUTH_MESSAGES.providerDisabled;
     case "expired":
@@ -90,6 +97,9 @@ export function classifyOAuthCallbackError(
   const hasError = error !== "" || errorCode !== "" || description !== "";
   if (hasError) {
     const combined = `${error} ${errorCode} ${description}`.toLowerCase();
+    if (/signup_disabled|signups? not allowed|signup is disabled/.test(combined)) {
+      return "invite_only";
+    }
     if (/access_denied|cancel(l)?ed|user denied|denied/.test(combined)) return "cancelled";
     const providerIssue = /provider/.test(combined) || /unsupported/.test(combined);
     if (

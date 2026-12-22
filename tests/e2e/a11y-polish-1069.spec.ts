@@ -177,11 +177,9 @@ test.describe("login disabled contrast (guest)", () => {
       await setTheme(page, theme);
       const submit = page.getByTestId("login-submit");
       await expect(submit).toBeDisabled();
+      await expect(submit).toContainText("Sign in to the archive");
       await expectDisabledContrast(submit, `${theme} login Sign in`);
-      await page.getByTestId("login-mode-create").click();
-      await expect(submit).toBeDisabled();
-      await expect(submit).toContainText("Create account");
-      await expectDisabledContrast(submit, `${theme} login Create account`);
+      await expect(page.getByTestId("login-mode-create")).toHaveCount(0);
     }
   });
 });

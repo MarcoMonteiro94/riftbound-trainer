@@ -1,61 +1,43 @@
-/* /login: full-bleed split screen from Proposta C ("The Archive Workspace").
-   Roles from tokens.css only. */
+/* /login (#1307): a single centered column with the brand, "Invite only", the
+   sign-in form, Google and the fan notice. Roles from tokens.css only. */
 
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  place-items: center;
   min-height: 100dvh;
   max-width: none;
   margin: 0;
-  padding: 0;
+  padding: 24px 16px;
   box-sizing: border-box;
-  background-color: var(--color-bg);
+  background:
+    radial-gradient(
+      120% 90% at 50% 0%,
+      color-mix(in srgb, var(--color-primary) 8%, transparent) 0%,
+      transparent 55%
+    ),
+    var(--color-bg);
   color: var(--color-text);
 }
 
-/* ---------- art panel ---------- */
-
-.art {
-  position: relative;
+.card {
   display: flex;
   flex-direction: column;
+  width: min(100%, 400px);
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  padding: 26px 30px;
+  padding: 28px 24px 22px;
   box-sizing: border-box;
-  border-right: 1px solid var(--color-border);
-  background: radial-gradient(
-    120% 90% at 20% 10%,
-    var(--color-surface-2) 0%,
-    var(--color-bg) 60%,
-    var(--color-bg-deep) 100%
-  );
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
 }
 
-.art::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--color-primary) 12%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 24px 24px;
-  mask-image: radial-gradient(80% 70% at 50% 45%, black, transparent);
-  pointer-events: none;
-}
-
-.artBrand {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
+.brand {
+  display: flex;
   align-items: center;
+  align-self: center;
   gap: var(--space-2);
-  align-self: flex-start;
-  min-height: var(--touch-min);
+  margin-bottom: 22px;
   color: var(--color-text);
-  text-decoration: none;
 }
 
 .brandMark {
@@ -97,229 +79,65 @@
   text-transform: uppercase;
 }
 
-.cardsStage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 380px;
-}
-
-.artCard {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  aspect-ratio: 5 / 7;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
-  border-radius: var(--radius-card);
-  background-color: var(--color-fill-1);
-  box-shadow: var(--shadow-strong);
-}
-
-.cardArt {
-  width: 100%;
-  border-radius: var(--radius-card);
-}
-
-.artCard1 {
-  width: 200px;
-  transform: translate(-64%, -54%) rotate(-7deg);
-  z-index: 2;
-}
-
-.artCard2 {
-  width: 150px;
-  transform: translate(6%, -66%) rotate(7deg);
-  z-index: 3;
-}
-
-.artCard3 {
-  width: 132px;
-  transform: translate(-126%, -30%) rotate(-15deg);
-  z-index: 1;
-}
-
-.artCard4 {
-  width: 118px;
-  transform: translate(62%, -24%) rotate(15deg);
-  z-index: 2;
-}
-
-.artCard5 {
-  width: 100px;
-  transform: translate(-28%, -8%) rotate(3deg);
-  z-index: 4;
-}
-
-.artCopy {
-  position: relative;
-  z-index: 2;
-  max-width: 400px;
-}
-
 .overline {
-  display: inline-block;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-soft);
   color: var(--color-primary-pressed);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  line-height: 1.2;
+  letter-spacing: 0.14em;
+  line-height: 1;
   text-transform: uppercase;
 }
 
-.artTitle {
-  margin: 10px 0 8px;
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
-}
-
-.artText {
-  color: var(--color-text-muted);
-  font-size: 14.5px;
-  line-height: 1.55;
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.facts li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.facts svg {
-  flex: none;
-  color: var(--color-primary);
-}
-
-.factNumber {
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-/* ---------- form panel ---------- */
-
-.formPanel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 18px 30px 20px;
-  box-sizing: border-box;
-}
-
-.top {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--touch-min);
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color var(--dur-quick) var(--ease);
-}
-
-@media (hover: hover) {
-  .back:hover {
-    color: var(--color-primary-hover);
-  }
-}
-
-.box {
-  width: 100%;
-  max-width: 384px;
-  margin: auto;
-  padding: 12px 0 4px;
-}
-
 .title {
-  margin: 10px 0 8px;
+  margin: 12px 0 6px;
   color: var(--color-text);
 }
 
 .lead {
   color: var(--color-text-muted);
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
-.seg {
+.authError {
   display: flex;
-  gap: 0;
-  margin-top: 20px;
-  padding: 3px;
-  border: 1px solid var(--color-border);
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg-deep);
+  background-color: var(--color-danger-surface);
+  color: var(--color-danger-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
 }
 
-.segButton {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-2);
-  box-sizing: border-box;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background-color: transparent;
-  color: var(--color-text-muted);
-  font-family: var(--font-text);
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-quick) var(--ease),
-    border-color var(--dur-quick) var(--ease),
-    color var(--dur-quick) var(--ease);
+.authError svg {
+  flex: none;
+  margin-top: 2px;
 }
 
-@media (hover: hover) {
-  .segButton:hover:not(:disabled) {
-    color: var(--color-text);
-  }
-}
-
-.segButton:disabled {
-  color: var(--color-text-disabled);
-  cursor: not-allowed;
-}
-
-.segButtonOn {
-  border-color: var(--color-border);
-  background-color: var(--color-surface-2);
-  color: var(--color-text);
+.authError p {
+  margin: 0;
 }
 
 .form {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .field {
@@ -594,6 +412,7 @@
   color: var(--color-text-disabled);
   cursor: not-allowed;
 }
+
 /* Loading keeps the primary look and the exact button size. */
 .primaryButton[aria-busy="true"] {
   border-color: var(--color-primary);
@@ -643,36 +462,11 @@
   color: var(--color-primary-hover);
 }
 
-.noticeBody {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
 .noticeText {
   color: var(--color-text);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.45;
-}
-
-.noticeCta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: var(--touch-min);
-  color: var(--color-primary-pressed);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-@media (hover: hover) {
-  .noticeCta:hover {
-    text-decoration: underline;
-  }
 }
 
 .divider {
@@ -743,51 +537,8 @@
   text-align: center;
 }
 
-.switch,
-.guest {
-  margin-top: 8px;
-  color: var(--color-text-muted);
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.guest {
-  margin-top: 2px;
-}
-
-.switchAction,
-.guestLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: var(--touch-min);
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  color: var(--color-primary-pressed);
-  font-family: var(--font-text);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .switchAction:hover:not(:disabled),
-  .guestLink:hover {
-    text-decoration: underline;
-  }
-}
-
-.switchAction:disabled {
-  color: var(--color-text-disabled);
-  cursor: not-allowed;
-}
-
-.legal {
-  margin-top: 10px;
+.fanNotice {
+  margin-top: 14px;
   color: var(--color-text-muted);
   font-size: 11.5px;
   font-weight: 500;
@@ -795,57 +546,13 @@
   text-align: center;
 }
 
-/* ---------- phone: compact art band + full-width form ---------- */
-
-@media (max-width: 979.98px) {
+@media (max-width: 479.98px) {
   .page {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
+    padding: 12px;
   }
 
-  .art {
-    flex: none;
-    min-height: 0;
-    padding: 16px 16px 18px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .cardsStage {
-    display: none;
-  }
-
-  .artCopy {
-    max-width: none;
-    margin-top: 14px;
-  }
-
-  .artTitle {
-    margin: 4px 0;
-    font-size: 23px;
-  }
-
-  .artText {
-    font-size: 13.5px;
-  }
-
-  .facts {
-    margin-top: 10px;
-    gap: 6px 14px;
-  }
-
-  .formPanel {
-    padding: 6px 16px 24px;
-  }
-
-  .box {
-    max-width: none;
-    margin: 0;
-    padding: 6px 0 0;
-  }
-
-  .seg {
-    margin-top: 16px;
+  .card {
+    padding: 20px 16px 16px;
   }
 
   .labelRow {
@@ -865,76 +572,103 @@
   .googleButton {
     min-height: 48px;
   }
+}
 
-  .switch,
-  .guest {
-    margin-top: 8px;
+/* Landscape phone (844x390): the single centered card compacts and puts the
+   two fields side by side so the sign-in CTA stays visible without scrolling. */
+@media (max-height: 560px) and (min-width: 680px) {
+  .page {
+    padding: 2px 16px;
   }
 
-  .noticeCta {
-    min-height: var(--touch-min);
+  .card {
+    position: relative;
+    width: min(100%, 560px);
+    padding: 6px 16px;
   }
-}
 
-/* ---------- real auth states (#1003) ---------- */
+  .brand {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    margin: 0;
+  }
 
-.authError {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  background-color: var(--color-danger-surface);
-  color: var(--color-danger-text);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.45;
-}
+  .brandMark {
+    width: 24px;
+    height: 24px;
+  }
 
-.authError svg {
-  flex: none;
-  margin-top: 2px;
-}
+  .brandWord i {
+    display: none;
+  }
 
-.authError p {
-  margin: 0;
-}
+  .brandWord b {
+    font-size: 12px;
+  }
 
-.accountBadge,
-.accountChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: 8px;
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  vertical-align: middle;
-}
+  .overline {
+    min-height: 18px;
+    padding: 0 6px;
+  }
 
-.accountBadge {
-  border: 1px solid var(--color-primary-line);
-  background-color: var(--color-primary-soft);
-  color: var(--color-primary-pressed);
-}
+  .title {
+    margin: 0;
+    font-size: 22px;
+  }
 
-.accountChip {
-  border: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-}
+  .authError {
+    margin-top: 4px;
+    padding: 5px 10px;
+  }
 
-.accountActions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  margin-top: 24px;
-}
+  .form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 12px;
+    margin-top: 4px;
+  }
 
-.accountActions .switchAction {
-  justify-content: center;
+  .field {
+    gap: 0;
+  }
+
+  .inputWrap {
+    min-height: 44px;
+  }
+
+  .input {
+    min-height: 44px;
+  }
+
+  .optionsRow,
+  .primaryButton {
+    grid-column: 1 / -1;
+  }
+
+  .optionsRow {
+    min-height: 44px;
+  }
+
+  .check {
+    min-height: 44px;
+  }
+
+  .primaryButton {
+    min-height: 44px;
+  }
+
+  .divider {
+    margin: 2px 0;
+  }
+
+  .googleButton {
+    min-height: 44px;
+  }
+
+  .fanNotice {
+    margin-top: 2px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
 }
