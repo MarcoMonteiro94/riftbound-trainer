@@ -10,12 +10,12 @@ import { z } from "zod";
 import { SEASON_PATTERN, seasonFor } from "@/lib/sim/online/ranked";
 
 export const LEADERBOARD_DEFAULT_LIMIT = 50;
-export const LEADERBOARD_MAX_LIMIT = 100;
+export const LEADERBOARD_MAX_LIMIT = 500;
 export const LEADERBOARD_PLAYER_FALLBACK = "Player";
 export const LEADERBOARD_CACHE_CONTROL = "private, max-age=30, must-revalidate";
 
 export const LEADERBOARD_SEASON_ERROR = "Season must use YYYY-MM (for example 2026-12).";
-export const LEADERBOARD_LIMIT_ERROR = "Limit must be a whole number from 1 to 100.";
+export const LEADERBOARD_LIMIT_ERROR = "Limit must be a whole number from 1 to 500.";
 
 export interface LeaderboardEntry {
   readonly rank: number;
@@ -25,6 +25,8 @@ export interface LeaderboardEntry {
   readonly games: number;
   readonly wins: number;
   readonly losses: number;
+  readonly legend: string | null;
+  readonly lastMatchAt: string | null;
 }
 
 export interface LeaderboardPayload {
@@ -33,6 +35,8 @@ export interface LeaderboardPayload {
   readonly seasons: readonly string[];
   readonly entries: readonly LeaderboardEntry[];
   readonly me: LeaderboardEntry | null;
+  readonly players: number;
+  readonly ahead: LeaderboardEntry | null;
 }
 
 /** Linha interna da query: `accountId` é usado só para desempate/linha própria. */
@@ -44,6 +48,8 @@ export interface LeaderboardRow {
   readonly games: number;
   readonly wins: number;
   readonly losses: number;
+  readonly legend: string | null;
+  readonly lastMatchAt: string | null;
 }
 
 export const leaderboardSeasonSchema = z.string().regex(SEASON_PATTERN, LEADERBOARD_SEASON_ERROR);
@@ -73,7 +79,7 @@ interface ParamsReader {
   get(name: string): string | null;
 }
 
-/** Reads `season` (default: current UTC month) and `limit` (default 50, 1..100). */
+/** Reads `season` (default: current UTC month) and `limit` (default 50, 1..500). */
 export function parseLeaderboardQueryParams(
   params: ParamsReader,
   now: number = Date.now(),
@@ -171,5 +177,7 @@ export function toLeaderboardEntry(row: LeaderboardRow, rank: number): Leaderboa
     games: row.games,
     wins: row.wins,
     losses: row.losses,
+    legend: row.legend,
+    lastMatchAt: row.lastMatchAt,
   };
 }

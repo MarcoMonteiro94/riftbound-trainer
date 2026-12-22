@@ -98,6 +98,8 @@ export const LEADERBOARD_PAYLOAD: LeaderboardPayload = {
       games: 15,
       wins: 10,
       losses: 5,
+      legend: "Ahri",
+      lastMatchAt: "2026-12-10T12:00:00.000Z",
     },
     {
       rank: 2,
@@ -107,6 +109,8 @@ export const LEADERBOARD_PAYLOAD: LeaderboardPayload = {
       games: 12,
       wins: 8,
       losses: 4,
+      legend: "Jinx",
+      lastMatchAt: "2026-12-09T18:30:00.000Z",
     },
   ],
   me: {
@@ -117,5 +121,9 @@ export const LEADERBOARD_PAYLOAD: LeaderboardPayload = {
     games: 12,
     wins: 8,
     losses: 4,
+    legend: "Jinx",
+    lastMatchAt: "2026-12-09T18:30:00.000Z",
   },
+  players: 2,
+  ahead: null,
 };

@@ -31,6 +31,8 @@ const entry = (overrides: Partial<LeaderboardEntry> = {}): LeaderboardEntry => (
   games: 12,
   wins: 8,
   losses: 4,
+  legend: null,
+  lastMatchAt: null,
   ...overrides,
 });
 
@@ -60,6 +62,16 @@ const payload = (overrides: Partial<LeaderboardPayload> = {}): LeaderboardPayloa
     }),
   ],
   me: entry({ rank: 2, displayName: "Player One", rating: 1350, peakRating: 1380 }),
+  players: 3,
+  ahead: entry({
+    rank: 1,
+    displayName: "Rival Two",
+    rating: 1500,
+    peakRating: 1520,
+    games: 15,
+    wins: 10,
+    losses: 5,
+  }),
   ...overrides,
 });
 
@@ -175,6 +187,32 @@ describe("LeaderboardView (#1048)", () => {
     expect(cards[2]?.textContent).toContain("Rookie");
     expect(cards[1]?.getAttribute("data-me")).toBe("true");
     expect(cards[1]?.textContent).toContain("You");
+  });
+
+  it("marks only the viewer's row as You when players share a tied rank", () => {
+    const tieMate = entry({
+      rank: 2,
+      displayName: "Tied Rival",
+      rating: 1350,
+      peakRating: 1350,
+      games: 12,
+      wins: 6,
+      losses: 6,
+    });
+    const leader = entry({ rank: 1, displayName: "Leader", rating: 1500, peakRating: 1500 });
+    render(
+      <LeaderboardView
+        data={payload({
+          entries: [leader, entry({ rank: 2, displayName: "Player One" }), tieMate],
+          me: entry({ rank: 2, displayName: "Player One" }),
+          ahead: leader,
+        })}
+      />,
+    );
+    const rows = queryAll("leaderboard-row");
+    expect(rows.map((row) => row.getAttribute("data-rank"))).toEqual(["1", "2", "2"]);
+    expect(rows.map((row) => row.getAttribute("data-me"))).toEqual([null, "true", null]);
+    expect(rows.filter((row) => row.textContent?.includes("You"))).toHaveLength(1);
   });
 
   it("shows the viewer rank outside the top page when the viewer is not listed", () => {
