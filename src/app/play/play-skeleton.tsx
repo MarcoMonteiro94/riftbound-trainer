@@ -1,5 +1,6 @@
-/** A mesa antes de os decks e as escolhas guardadas chegarem (#1301). Mesmo desenho, sem texto. */
+/** A mesa antes de os decks e as escolhas guardadas chegarem (#1301): o título é o de verdade. */
 
+import { BookOpen, History, Trophy } from "lucide-react";
 import { cardbackAssetUrl, DEFAULT_SEAT_COSMETICS } from "@/lib/cosmetics";
 import styles from "./play-screen.module.css";
 
@@ -15,7 +16,7 @@ function Bar({
   return <span className={`${styles.bar} ${className}`} style={{ width, height }} />;
 }
 
-export function PlaySkeleton() {
+export function PlaySkeleton({ leaderboard = true }: { readonly leaderboard?: boolean }) {
   const back = (
     <div className={`${styles.art} ${styles.cardBack}`}>
       <span
@@ -28,11 +29,20 @@ export function PlaySkeleton() {
       <p role="status" className={styles.sr}>
         Loading your decks
       </p>
-      <div className={styles.screen} aria-hidden="true">
+      <div className={styles.screen}>
         <div className={styles.head}>
-          <Bar width="520px" height={44} />
+          <h1>Play</h1>
+          <span
+            className={`${styles.bar} ${styles.tabs} ${styles.tabsBar}`}
+            aria-hidden="true"
+            data-testid="play-skeleton-tabs"
+          />
         </div>
-        <div className={`panel ${styles.table}`}>
+        <div
+          className={`panel ${styles.table}`}
+          aria-hidden="true"
+          data-testid="play-skeleton-table"
+        >
           <div className={`${styles.side} ${styles.me}`}>
             <div className={styles.text}>
               <Bar width="60px" height={14} />
@@ -43,9 +53,11 @@ export function PlaySkeleton() {
             <div className={`${styles.art} ${styles.blank}`} />
           </div>
           <div className={styles.mid}>
-            <Bar width="80px" height={44} className={styles.deskOnly} />
-            <Bar width="240px" height={56} className={styles.goBar} />
-            <Bar width="150px" height={14} className={styles.deskOnly} />
+            <Bar width="80px" height={48} className={styles.deskOnly} />
+            <span className={`btn btn-secondary ${styles.go}`} data-testid="play-skeleton-go">
+              <Bar width="55%" height={14} />
+            </span>
+            <Bar width="150px" height={18} className={styles.deskOnly} />
           </div>
           <div className={`${styles.side} ${styles.op}`}>
             {back}
@@ -56,7 +68,20 @@ export function PlaySkeleton() {
             </div>
           </div>
         </div>
-        <div className={styles.links} />
+        {/* Invisíveis, mas com a largura dos links: deitado, as abas dividem a linha com eles. */}
+        <div className={`${styles.links} ${styles.ghost}`} aria-hidden="true">
+          {[
+            { label: "Tutorial", Icon: BookOpen, Tag: "span" as const },
+            // Botão como o de verdade: o texto dele mede uns 2px a mais que num span.
+            { label: "History", Icon: History, Tag: "button" as const },
+            ...(leaderboard ? [{ label: "Leaderboard", Icon: Trophy, Tag: "span" as const }] : []),
+          ].map(({ label, Icon, Tag }) => (
+            <Tag key={label} className={styles.lnk2}>
+              <Icon size={16} />
+              {label}
+            </Tag>
+          ))}
+        </div>
       </div>
     </main>
   );

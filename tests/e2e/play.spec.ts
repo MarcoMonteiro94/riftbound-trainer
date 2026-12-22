@@ -74,8 +74,8 @@ test("starter decks use the real deck names and start a valid practice match", a
   await chooseMode(page, "Bot");
   const deckWindow = await openDeckWindow(page);
   await deckWindow.getByRole("button", { name: "Starter", exact: true }).click();
-  await expect(deckTile(page, "annie")).toContainText("Annie – Dark Child");
-  await expect(deckTile(page, "garen")).toContainText("Garen – Might of Demacia");
+  await expect(deckTile(page, "annie")).toContainText("Annie, Dark Child");
+  await expect(deckTile(page, "garen")).toContainText("Garen, Might of Demacia");
   await deckTile(page, "annie").click();
   await chooseOpponentDeck(page, "garen");
   await playVsBot(page).click();

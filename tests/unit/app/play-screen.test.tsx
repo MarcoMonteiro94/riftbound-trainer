@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayScreen } from "@/app/play/play-screen";
+import { PlaySkeleton } from "@/app/play/play-skeleton";
 import { playStarterDecks, playTournamentDecks, savedPlayDeck } from "@/app/play/play-decks";
 import { FIRST_MATCH_DONE_KEY } from "@/app/play/tutorial";
 import { takeRequeueRequest, takeRoomRequest } from "@/app/online/online-session";
@@ -75,6 +77,14 @@ const pressed = (scope: ParentNode) =>
   scope.querySelector('[aria-pressed="true"]')?.textContent?.trim();
 const goHref = () => byTestId("play-go")!.getAttribute("href");
 
+describe("loading", () => {
+  it("keeps the title and the main button where the table will have them", () => {
+    const html = renderToStaticMarkup(<PlaySkeleton />);
+    expect(html).toContain("<h1>Play</h1>");
+    expect(html).toContain('data-testid="play-skeleton-go"');
+  });
+});
+
 describe("the table", () => {
   it("opens on Online with your deck, the four modes and one gold button", () => {
     render();
@@ -89,7 +99,7 @@ describe("the table", () => {
     expect(document.querySelector('[aria-label="Match setup"]')).not.toBeNull();
 
     const you = byTestId("play-you")!;
-    expect(you.querySelector("h2")?.textContent).toBe(STARTER_DECKS[0]!.name);
+    expect(you.querySelector("h2")?.textContent).toBe("Annie, Dark Child");
     expect(you.textContent).toContain("Starter deck");
     button("Change deck", you);
 
@@ -150,6 +160,26 @@ describe("the table", () => {
 });
 
 describe("decks", () => {
+  it("reads the catalog decks as name, epithet, and leaves your deck names alone", () => {
+    const list = { legend: "", champion: "", mainDeck: [], runes: [], battlefields: [] };
+    const mine = savedPlayDeck({
+      id: "mine",
+      name: "Burn – test",
+      legend: STARTER_DECKS[0]!.legend,
+      champion: STARTER_DECKS[0]!.champion,
+      list,
+      unscriptedCount: 0,
+      isLegal: false,
+    });
+    render({ decks: [...catalog, mine] });
+    click(button("Change deck", byTestId("play-you")!));
+    expect(byTestId("deck-tile-annie")!.textContent).toContain("Annie, Dark Child");
+    expect(byTestId(`deck-tile-${tournament[0]!.id}`)!.textContent).toContain(
+      "Kennen, Heart of the Tempest",
+    );
+    expect(byTestId("deck-tile-mine")!.textContent).toContain("Burn – test");
+  });
+
   it("switches your deck in the window and brings it back next visit", () => {
     render();
     const trigger = button("Change deck", byTestId("play-you")!);
@@ -162,11 +192,11 @@ describe("decks", () => {
     click(byTestId(`deck-tile-${tournament[1]!.id}`)!);
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(trigger);
-    expect(byTestId("play-you")!.querySelector("h2")?.textContent).toBe(tournament[1]!.name);
+    expect(byTestId("play-you")!.querySelector("h2")?.textContent).toBe("Sett, The Boss");
     expect(byTestId("play-you")!.textContent).toContain("2nd, Las Vegas Regional");
 
     revisit();
-    expect(byTestId("play-you")!.querySelector("h2")?.textContent).toBe(tournament[1]!.name);
+    expect(byTestId("play-you")!.querySelector("h2")?.textContent).toBe("Sett, The Boss");
   });
 
   it("searches and filters the deck window, with a way out of an empty result", () => {
@@ -398,6 +428,7 @@ describe("offline", () => {
     const banner = byTestId("offline-banner")!;
     expect(banner.getAttribute("role")).toBe("status");
     expect(banner.textContent).toBe("You’re offline. Bot and Same device still work.");
+    expect(banner.querySelector("svg.lucide-wifi-off")).not.toBeNull();
     expect(byTestId("play-go")!.hasAttribute("disabled")).toBe(true);
     expect(byTestId("play-opponent")!.textContent).toContain("Needs a connection");
     tab("Friend");

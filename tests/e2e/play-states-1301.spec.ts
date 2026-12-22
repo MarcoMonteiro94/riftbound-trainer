@@ -136,6 +136,54 @@ test("a session that expired while the table was open asks to sign in", async ({
   );
 });
 
+test.describe("loading", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("the skeleton holds the title, the table and the button in place", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own viewports");
+    await page.addInitScript(() =>
+      window.localStorage.setItem("riftbound.play.tutorialDismissed", "1"),
+    );
+    const scripts = "**/_next/static/**/*.js";
+    const boxes = async (loading: boolean) => {
+      const parts = {
+        title: page.getByRole("heading", { level: 1, name: "Play" }),
+        tabs: loading
+          ? page.getByTestId("play-skeleton-tabs")
+          : page.getByRole("group", { name: "Play against" }),
+        table: page.getByTestId(loading ? "play-skeleton-table" : "prematch"),
+        button: page.getByTestId(loading ? "play-skeleton-go" : "play-go"),
+      };
+      // Com a fonte de reserva os links medem outra largura.
+      await page.evaluate(() => document.fonts.ready);
+      const found: Record<string, number[]> = {};
+      for (const [name, part] of Object.entries(parts)) {
+        const box = (await part.boundingBox())!;
+        found[name] = [box.x, box.y, box.width, box.height].map(Math.round);
+      }
+      return found;
+    };
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport);
+      // Sem o JavaScript da página, o que fica na tela é o esqueleto do servidor.
+      await page.route(scripts, (route) => route.abort());
+      await page.goto("/play");
+      await expect(page.getByTestId("play-loading")).toBeVisible();
+      const before = await boxes(true);
+      await page.unroute(scripts);
+      await openPlay(page);
+      expect(await boxes(false), `${viewport.width}x${viewport.height}`).toEqual(before);
+    }
+  });
+});
+
 test("no sideways scroll and no clipped name at any size, in both themes", async ({
   page,
 }, testInfo) => {

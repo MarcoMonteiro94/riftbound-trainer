@@ -34,8 +34,8 @@ import {
   Trophy,
   UserRound,
   Users,
+  WifiOff,
   X,
-  Zap,
 } from "lucide-react";
 import { CardImage } from "@/components/cards/CardImage";
 import { DeckSnapshotSync, useOfflineDeckSnapshot } from "@/components/offline/DeckSnapshotSync";
@@ -75,6 +75,7 @@ import { localPlayDecks, type PlayDeckView } from "./play-decks";
 import {
   botDeck,
   deckOrigin,
+  playDeckName,
   deckProblem,
   matchHref,
   onlineDeckKey,
@@ -211,7 +212,7 @@ function useSessionExpired(): boolean {
 export function PlayScreen(props: PlayScreenProps) {
   // Os rascunhos e as escolhas vivem neste navegador: até lê-los, o esqueleto.
   const localRecords = useLocalDecks();
-  if (localRecords === null) return <PlaySkeleton />;
+  if (localRecords === null) return <PlaySkeleton leaderboard={props.betaAccess} />;
   return <PlayBoard {...props} localRecords={localRecords} />;
 }
 
@@ -232,7 +233,10 @@ function PlayBoard({
   const decks = useMemo(() => {
     const known = new Set(serverDecks.map((deck) => deck.id));
     const extra = online ? [] : (snapshot ?? []).filter((deck) => !known.has(deck.id));
-    return [...serverDecks, ...extra, ...localPlayDecks(localRecords)];
+    return [...serverDecks, ...extra, ...localPlayDecks(localRecords)].map((deck) => ({
+      ...deck,
+      name: playDeckName(deck),
+    }));
   }, [online, serverDecks, snapshot, localRecords]);
   const deckIds = useMemo(() => decks.map((deck) => deck.id), [decks]);
   const equippedId = useSyncExternalStore(
@@ -401,7 +405,9 @@ function PlayBoard({
     ) : (
       <>
         {deckOrigin(you)}
-        <DomainGlyphs domains={you.domains} />
+        <span className={styles.domains}>
+          <DomainGlyphs domains={you.domains} />
+        </span>
       </>
     );
 
@@ -418,7 +424,7 @@ function PlayBoard({
   );
   const opponentLine: ReactNode = offline ? (
     <span className={styles.wn}>
-      <Zap aria-hidden="true" size={15} />
+      <WifiOff aria-hidden="true" size={15} />
       Needs a connection
     </span>
   ) : (
@@ -710,7 +716,7 @@ function PlayBoard({
             role="status"
             data-testid="offline-banner"
           >
-            <Zap aria-hidden="true" size={18} />
+            <WifiOff aria-hidden="true" size={18} />
             <p>You’re offline. Bot and Same device still work.</p>
           </div>
         ) : null}

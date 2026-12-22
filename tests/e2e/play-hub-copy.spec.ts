@@ -17,7 +17,7 @@ for (const viewport of [
 
     const you = page.getByTestId("play-you");
     await expect(you).toBeVisible();
-    await expect(you.getByRole("heading", { level: 2 })).toHaveText("Annie – Dark Child");
+    await expect(you.getByRole("heading", { level: 2 })).toHaveText("Annie, Dark Child");
     await expect(you).toContainText("Starter deck");
     for (const line of (await you.innerText()).split("\n")) {
       expect(line.trim()).not.toMatch(/(^·|·$)/);

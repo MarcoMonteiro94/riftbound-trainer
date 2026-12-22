@@ -83,7 +83,7 @@ test("a tournament deck chosen on /play is the bot's legend and the bot plays it
   }
   await deckWindow.getByRole("button", { name: "Tournament", exact: true }).click();
   const tile = deckTile(page, DECK.id);
-  await expect(tile).toContainText("Kennen – Heart of the Tempest");
+  await expect(tile).toContainText("Kennen, Heart of the Tempest");
   await expect(tile).toContainText("1st, Las Vegas Regional");
   await tile.click();
 

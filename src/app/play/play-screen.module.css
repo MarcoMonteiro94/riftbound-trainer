@@ -213,9 +213,14 @@
   vertical-align: -3px;
 }
 
-.note [aria-label] {
-  margin-left: 6px;
+.note .domains {
+  display: inline-flex;
+  margin-left: 4px;
   vertical-align: middle;
+}
+
+.note .domains svg {
+  margin: 0;
 }
 
 .down {
@@ -451,6 +456,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-6);
+  min-height: 44px;
   margin-top: var(--space-3);
 }
 
@@ -559,6 +565,14 @@
 
 .me .text .bar {
   justify-self: end;
+}
+
+.tabsBar {
+  height: 44px;
+}
+
+.ghost {
+  visibility: hidden;
 }
 
 @keyframes pulse {
@@ -889,14 +903,6 @@
     flex: none;
   }
 
-  .mid .goBar {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    translate: -50% -50%;
-    max-width: min(270px, 78%);
-  }
-
   .me .blank {
     background: none;
     animation: none;
@@ -949,6 +955,24 @@
 
   .screen[data-notice] .op .text {
     padding-top: var(--space-1);
+  }
+
+  /* Folga de uns 8px acima da barra de abas: a fonte do CI quebra linhas em outro ponto. */
+  .screen[data-notice] .me .text {
+    padding-bottom: var(--space-1);
+  }
+
+  .screen[data-notice] .text > :global(.btn),
+  .screen[data-notice] .controls > :global(.btn) {
+    margin-top: 0;
+  }
+
+  .screen[data-notice] .me .text > :global(.btn) {
+    margin-top: 2px;
+  }
+
+  .screen[data-notice] .controls {
+    gap: var(--space-1);
   }
 
   .screen[data-notice] .text .note:not(:has(button, a)) {
@@ -1088,8 +1112,7 @@
     line-clamp: 1;
   }
 
-  .mid .go,
-  .mid .goBar {
+  .mid .go {
     top: auto;
     bottom: 12px;
     translate: -50% 0;

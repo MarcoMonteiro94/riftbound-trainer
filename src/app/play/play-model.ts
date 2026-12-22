@@ -49,6 +49,13 @@ function shortEvent(event: string): string {
   return event.replace(/(\s+(Championship|Open))?(\s+\d{4})?$/, "");
 }
 
+/** No /play os decks do catálogo se leem "nome, epíteto", como na Classificação. */
+export function playDeckName(deck: Pick<PlayDeckView, "kind" | "name">): string {
+  return deck.kind === "starter" || deck.kind === "tournament"
+    ? deck.name.replace(" – ", ", ")
+    : deck.name;
+}
+
 export function deckOrigin(deck: PlayDeckView): string {
   if (deck.tournament !== undefined) {
     const { placement, event } = deck.tournament;
