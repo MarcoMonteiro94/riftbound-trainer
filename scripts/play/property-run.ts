@@ -4,6 +4,7 @@
  * com as ações jogadas. `replay` repete uma sequência de ações (para encolher e para reproduzir).
  */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import type { Buffer } from "node:buffer";
 import { authStatePath } from "./auth-state";
 import { startMatch } from "./driver";
 import { checkInvariants } from "./invariants";
@@ -48,6 +49,15 @@ export interface RunResult {
   readonly finished: boolean;
   /** Em qual passo a violação apareceu (0 = antes de qualquer clique). */
   readonly step: number;
+  /** PNG do estado da violação, quando pedido em `RunOptions.screenshot`. */
+  readonly screenshot?: Buffer;
+}
+
+export interface RunOptions {
+  /** Relógio limite (ms epoch): ao estourar, a execução para e não reporta violação. */
+  readonly deadline?: number;
+  /** Tira um screenshot no primeiro estado de violação (para o artefato da falha). */
+  readonly screenshot?: boolean;
 }
 
 export async function newPlayContext(browser: Browser, v: ViewportSpec): Promise<BrowserContext> {
@@ -107,13 +117,18 @@ async function isFinished(page: Page): Promise<boolean> {
 }
 
 /** Espera a vez do bot passar até haver algo a clicar; `null` se a partida acabou, `[]` se travou. */
-async function waitForActions(page: Page, timeoutMs: number): Promise<Candidate[] | null> {
-  const deadline = Date.now() + timeoutMs;
+async function waitForActions(
+  page: Page,
+  timeoutMs: number,
+  deadline?: number,
+): Promise<Candidate[] | null> {
+  const until =
+    deadline === undefined ? Date.now() + timeoutMs : Math.min(Date.now() + timeoutMs, deadline);
   for (;;) {
     if (await isFinished(page)) return null;
     const found = await candidates(page);
     if (found.length > 0) return found;
-    if (Date.now() > deadline) return [];
+    if (Date.now() >= until) return [];
     await page.waitForTimeout(80);
   }
 }
@@ -163,6 +178,7 @@ export async function playRun(
   page: Page,
   config: RunConfig,
   script?: readonly string[],
+  options: RunOptions = {},
 ): Promise<RunResult> {
   const watch = watchConsole(page);
   await startMatch(page, {
@@ -174,28 +190,53 @@ export async function playRun(
   const rng = createRng(config.playSeed);
   const actions: string[] = [];
   const total = script?.length ?? config.steps;
+  const expired = () => options.deadline !== undefined && Date.now() >= options.deadline;
+  const finish = async (
+    violation: Violation | null,
+    finished: boolean,
+    step: number,
+  ): Promise<RunResult> => {
+    let screenshot: Buffer | undefined;
+    if (violation !== null && options.screenshot) {
+      try {
+        screenshot = await page.screenshot({ type: "png" });
+      } catch {
+        screenshot = undefined;
+      }
+    }
+    return {
+      violation,
+      actions: [...actions],
+      finished,
+      step,
+      ...(screenshot === undefined ? {} : { screenshot }),
+    };
+  };
   const check = async (): Promise<Violation | null> => {
     const found = await checkInvariants(page);
     if (watch.errors.length > 0) found.push({ kind: "console-error", detail: watch.errors[0]! });
     return found[0] ?? null;
   };
+  if (expired()) return finish(null, false, 0);
   const first = await check();
-  if (first) return { violation: first, actions, finished: false, step: 0 };
+  if (first) return finish(first, false, 0);
+  if (expired()) return finish(null, false, 0);
   for (let step = 1; step <= total; step++) {
-    const found = await waitForActions(page, script ? 4_000 : 15_000);
-    if (found === null) return { violation: null, actions, finished: true, step };
+    if (expired()) return finish(null, false, step - 1);
+    const found = await waitForActions(page, script ? 4_000 : 15_000, options.deadline);
+    if (expired()) return finish(null, false, step - 1);
+    if (found === null) return finish(null, true, step);
     if (found.length === 0) {
       if (script) continue;
       const stuck = await check();
-      return {
-        violation: stuck ?? {
+      return finish(
+        stuck ?? {
           kind: "no-action",
           detail: "no button to click for 15s on a match that has not finished",
         },
-        actions,
-        finished: false,
+        false,
         step,
-      };
+      );
     }
     let name: string | undefined;
     if (script) {
@@ -209,18 +250,13 @@ export async function playRun(
     actions.push(name);
     const blocked = await click(page, name);
     if (blocked !== null) {
-      return {
-        violation: { kind: "click-blocked", detail: `"${name}": ${blocked}` },
-        actions,
-        finished: false,
-        step,
-      };
+      return finish({ kind: "click-blocked", detail: `"${name}": ${blocked}` }, false, step);
     }
     await afterClick(page, before);
     const violation = await check();
-    if (violation) return { violation, actions, finished: false, step };
+    if (violation) return finish(violation, false, step);
   }
-  return { violation: null, actions, finished: await isFinished(page), step: total };
+  return finish(null, await isFinished(page), total);
 }
 
 /** Joga `config` numa janela nova e devolve o resultado; fecha o contexto no fim. */
@@ -228,11 +264,15 @@ export async function runOnce(
   browser: Browser,
   config: RunConfig,
   script?: readonly string[],
+  options: RunOptions = {},
 ): Promise<RunResult> {
+  if (options.deadline !== undefined && Date.now() >= options.deadline) {
+    return { violation: null, actions: [], finished: false, step: 0 };
+  }
   const context = await newPlayContext(browser, config.viewport);
   try {
-    return await playRun(await context.newPage(), config, script);
+    return await playRun(await context.newPage(), config, script, options);
   } finally {
-    await context.close();
+    await context.close().catch(() => {});
   }
 }

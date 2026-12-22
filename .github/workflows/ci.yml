@@ -143,14 +143,12 @@ jobs:
           PROP_SEED: "7"
           PROP_STEPS: "40"
           PROP_SHRINK_BUDGET: "6"
-      # On failure: seed + minimal actions + screenshot + trace per case.
+      # On failure: failure.json (seed + config + original/minimal actions) and failure.png per case.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: property-failures
-          path: |
-            test-results/property/
-            playwright-report/
+          path: test-results/property/
           if-no-files-found: ignore
           retention-days: 14
 

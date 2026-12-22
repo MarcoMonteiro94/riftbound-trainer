@@ -82,6 +82,36 @@ describe("shrink", () => {
   it("returns the input when nothing can be removed", async () => {
     expect(await shrink([1, 2], async (c) => c.length === 2, 10)).toEqual([1, 2]);
   });
+  it("stops at the wall-clock limit and keeps a failing sequence", async () => {
+    let clock = 0;
+    let calls = 0;
+    const items = Array.from({ length: 30 }, (_, i) => i);
+    const out = await shrink(
+      items,
+      async (candidate, deadline) => {
+        calls++;
+        expect(deadline).toBe(250);
+        clock += 100;
+        return candidate.includes(10);
+      },
+      { budget: 100, timeMs: 250, now: () => clock },
+    );
+    expect(calls).toBeLessThanOrEqual(3);
+    expect(out).toContain(10);
+  });
+  it("does not call fails after the time is already up", async () => {
+    let calls = 0;
+    const out = await shrink(
+      [1, 2, 3],
+      async () => {
+        calls++;
+        return true;
+      },
+      { budget: 10, timeMs: 0, now: () => 5 },
+    );
+    expect(calls).toBe(0);
+    expect(out).toEqual([1, 2, 3]);
+  });
 });
 
 describe("RAW_TEXT and matchKnown", () => {

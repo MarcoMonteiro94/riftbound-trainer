@@ -83,29 +83,47 @@ export function pickAction(
   return usable[usable.length - 1]!;
 }
 
+export interface ShrinkLimits {
+  /** Max calls of `fails` (each one is a match replayed in the browser). */
+  readonly budget: number;
+  /** Wall-clock cap for this shrink, in ms. Default: no time limit. */
+  readonly timeMs?: number;
+  /** Injectable clock for tests. */
+  readonly now?: () => number;
+}
+
 /**
  * Encolhe `items` (ddmin simplificado): tenta tirar blocos cada vez menores e fica com o que
  * ainda faz `fails` dar true. `budget` limita as chamadas de `fails` (cada uma é uma partida
- * reproduzida no navegador). A ordem dos itens que ficam é a original.
+ * reproduzida no navegador) e `timeMs` limita o tempo total por violação, para a suíte terminar
+ * todos os decks e viewports; ao estourar um dos dois, devolve a última sequência que falha.
+ * A ordem dos itens que ficam é a original.
  */
 export async function shrink<T>(
   items: readonly T[],
-  fails: (candidate: readonly T[]) => Promise<boolean>,
-  budget: number,
+  fails: (candidate: readonly T[], deadline: number) => Promise<boolean>,
+  limits: number | ShrinkLimits,
 ): Promise<T[]> {
+  const {
+    budget,
+    timeMs = Number.POSITIVE_INFINITY,
+    now = Date.now,
+  } = typeof limits === "number" ? { budget: limits } : limits;
+  const deadline = Number.isFinite(timeMs) ? now() + timeMs : Number.POSITIVE_INFINITY;
+  const expired = () => now() >= deadline;
   let current = [...items];
   let calls = 0;
   let chunk = Math.max(1, Math.floor(current.length / 2));
-  while (chunk >= 1 && current.length > 1 && calls < budget) {
+  while (chunk >= 1 && current.length > 1 && calls < budget && !expired()) {
     let removed = false;
-    for (let start = 0; start < current.length && calls < budget;) {
+    for (let start = 0; start < current.length && calls < budget && !expired();) {
       const candidate = [...current.slice(0, start), ...current.slice(start + chunk)];
       if (candidate.length === 0) {
         start += chunk;
         continue;
       }
       calls++;
-      if (await fails(candidate)) {
+      if (await fails(candidate, deadline)) {
         current = candidate;
         removed = true;
       } else start += chunk;

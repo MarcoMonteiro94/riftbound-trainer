@@ -1,0 +1,158 @@
+import { expect, test } from "@playwright/test";
+import { collectViolations } from "../../../scripts/play/invariants";
+import { RAW_TEXT, matchKnown } from "../../../scripts/play/property";
+import { KNOWN } from "./known";
+
+const html = (body: string, style = "") => `<!doctype html>
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+      [data-testid="match-table"] { position: relative; width: 100%; height: 100%; }
+      button { position: absolute; width: 80px; height: 40px; }
+      ${style}
+    </style>
+  </head>
+  <body>${body}</body>
+</html>`;
+
+async function violations(page: import("@playwright/test").Page) {
+  return page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
+}
+
+test.describe("property invariants classification (#1292)", () => {
+  test("game result modal may cover log controls", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-status="finished">
+          <aside><button style="left:10px;top:10px" aria-label="Show earlier turns">Show earlier turns</button></aside>
+          <section role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:10;background:#000">
+            <button style="left:400px;top:300px">New game</button>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a decision waiting for the bot does not need a visible player panel", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-decision="pending">
+          <section aria-label="Decision" data-testid="decision" style="display:none">
+            <p role="status" data-testid="decision-waiting">Waiting for Bot to decide.</p>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("open decision dialog may cover board controls outside it", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-decision="pending">
+          <button style="left:100px;top:100px" aria-label="Bot: Trash, 1 card. Show the cards">Bot trash</button>
+          <button style="left:100px;top:200px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>
+          <section role="dialog" aria-modal="true" data-testid="decision"
+            style="position:fixed;left:300px;top:40px;width:500px;height:300px;z-index:10;background:#111">
+            <span>Chaos Rune 0 of 1</span>
+            <button style="left:500px;top:250px">Confirm</button>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a move-targeting action popover may cover a board View button", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:300px;top:400px" aria-label="View Brutalizer, gear, cost 2, ready, Equip, attached">View</button>
+          <button style="left:600px;top:100px;z-index:2" aria-label="Move here: Aspirant's Climb">Move here</button>
+          <div data-testid="play-action" style="position:absolute;left:280px;top:330px;z-index:5">
+            <span style="display:block;width:160px;height:120px;background:#222">Tap where to move</span>
+          </div>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("rune choice spread may cover Base cards", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:100px;top:500px" aria-label="View Annie - Fiery, unit, cost 5, 4 Might, exhausted">View</button>
+          <section data-spread="true" style="position:absolute;left:80px;top:480px;z-index:5">
+            <ul><li data-rune-id="r1"><img style="display:block;width:140px;height:120px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""></li></ul>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("battlefield preview stays allowed under the units of that battlefield", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <section aria-label="Battlefield Altar to Unity" data-area="battlefield">
+            <button style="left:100px;top:100px;width:100px;height:100px" aria-label="Preview Altar to Unity">
+              <img style="display:block;width:100px;height:100px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">
+            </button>
+            <ul style="position:absolute;left:100px;top:100px;width:100px;height:100px;margin:0;padding:0;list-style:none;z-index:2"
+              aria-label="You's units at Altar to Unity">
+              <li><button style="left:0;top:0;width:100px;height:45px">Unit A</button></li>
+              <li><button style="left:0;top:55px;width:100px;height:45px">Unit B</button></li>
+            </ul>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("the unclickable battlefield Abilities button is still a violation and maps to #1297", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <section aria-label="Battlefield Aspirant's Climb" data-area="battlefield">
+            <ul style="position:absolute;left:100px;top:100px;width:100px;height:100px;margin:0;padding:0;list-style:none;z-index:2"
+              aria-label="You's units at Aspirant's Climb">
+              <li>
+                <button style="left:100px;top:100px;pointer-events:none"
+                  aria-label="Abilities of Azir - Ascendant, unit, cost 6, 6 Might, exhausted">Azir</button>
+              </li>
+            </ul>
+          </section>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Abilities of Azir - Ascendant");
+    expect(matchKnown(found[0]!, KNOWN)?.issue).toBe(1297);
+  });
+
+  test("a genuinely covered button is still reported", async ({ page }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:100px;top:100px" aria-label="Confirm">Confirm</button>
+          <div style="position:absolute;left:90px;top:90px;width:120px;height:60px;z-index:5;background:#222"></div>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Confirm]");
+  });
+});

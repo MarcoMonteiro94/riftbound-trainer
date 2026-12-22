@@ -84,6 +84,11 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   }
 
   // 2 + 3. Nada interativo fora da janela nem coberto por outro elemento.
+  const targetMode = [...document.querySelectorAll<HTMLElement>("button")].some(
+    (b) =>
+      shown(b) &&
+      /^(Play here|Move here)(?::|\s|$)/.test((b.getAttribute("aria-label") ?? "").trim()),
+  );
   const interactive = document.querySelectorAll(
     'button, a[href], input, select, textarea, [role="button"], [role="checkbox"], [role="menuitem"]',
   );
@@ -106,6 +111,8 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     const N = 7;
     let hits = 0;
     let centerHit: Element | null = null;
+    const outsideHits: Element[] = [];
+    let missingHit = false;
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < N; j++) {
         const x = c.left + ((i + 0.5) / N) * visibleW;
@@ -113,6 +120,8 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
         const hit = document.elementFromPoint(x, y);
         if (i === 3 && j === 3) centerHit = hit;
         if (hit !== null && (el.contains(hit) || el.closest("label")?.contains(hit))) hits++;
+        else if (hit === null) missingHit = true;
+        else outsideHits.push(hit);
       }
     }
     const label = el.getAttribute("aria-label") ?? "";
@@ -120,20 +129,18 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     // A mão em leque também se sobrepõe por desenho (#747): basta uma faixa à mostra.
     const isRune = /^(Exhaust|Recycle) .*Rune/.test(label) || /^Select .*playable/.test(label);
     if (isRune ? hits > 0 : hits / (N * N) >= 0.15) continue;
+    const coverer = centerHit as HTMLElement | null;
+    // Um diálogo modal (decisão, resultado, preview, lista de pilha) cobre o que fica fora dele
+    // por desenho: o controle precisa continuar alcançável dentro do diálogo.
+    const modalRoot = coverer?.closest('[data-testid="decision"], [role="dialog"]') ?? null;
+    if (modalRoot !== null && !modalRoot.contains(el)) continue;
     // Com um destino aberto ("Play here", "Move here") ou uma decisão no ar, a mesa está em modo
     // modal: o overlay do destino/decisão cobre o que não é alvo dele (mover outra unidade,
     // prévia da battlefield, outra carta da mão) e isso é o desenho, não um bug.
-    const coverer = centerHit as HTMLElement | null;
-    const modal =
-      coverer !== null &&
-      (coverer.closest('[data-testid="decision"], [role="dialog"]') !== null ||
-        /^(Play here|Move here|Choose )/.test(
-          (
-            coverer.closest("button")?.getAttribute("aria-label") ??
-            coverer.textContent ??
-            ""
-          ).trim(),
-        ));
+    const covererLabel = (coverer?.closest("button")?.getAttribute("aria-label") ?? "").trim();
+    const targetOverlay =
+      /^(Play here|Move here|Choose )/.test(covererLabel) ||
+      (coverer?.closest('[data-testid="play-action"]') !== null && targetMode);
     // Título "Turn N · Você" fixo do log cobre entradas roladas por baixo dele; checkbox cru fica
     // sob o próprio rótulo (ele é quem recebe o clique).
     if (
@@ -149,16 +156,31 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       continue;
     // Gaveta de Setup aberta é modal e cobre o resto da tela por desenho.
     if (setupOpen) continue;
-    // Runas e a faixa de unidades se sobrepõem a prévia da battlefield e a mão por desenho
-    // (#539/#683/#747): quem fica por cima é a runa/unidade, que é clicável.
     // A prévia grande de uma carta é modal e cobre o resto da tela.
     if (coverer?.closest('[aria-label*="large preview" i]')) continue;
-    const cl = (coverer?.closest("button")?.getAttribute("aria-label") ?? "").trim();
-    if (/^(Exhaust|Recycle) .*Rune/.test(cl)) continue;
-    if (/^Preview /.test(label) && coverer?.closest("ul[aria-label*='units' i]")) continue;
+    // A escolha de runas espalha a linha de runas sobre a Base (#640): a Base fica coberta de
+    // propósito enquanto o jogador escolhe as runas na própria linha.
+    if (coverer?.closest("[data-spread]")) continue;
+    if (/^(Exhaust|Recycle) .*Rune/.test(covererLabel)) continue;
+    // #541: a prévia da battlefield fica atrás das unidades (dos dois lados) e do Facedown,
+    // que são clicáveis; o botão de prévia continua válido na faixa que sobra.
+    if (
+      /^Preview /.test(label) &&
+      !missingHit &&
+      outsideHits.every(
+        (hit) =>
+          hit.closest("ul[aria-label*='units' i]") !== null ||
+          hit.closest('[aria-label^="Facedown Zone"]') !== null,
+      )
+    )
+      continue;
     // #893: board cards without an own action are "View <carta>" buttons; como os
     // "Select/Preview", ficam cobertos de propósito pelo overlay modal de destino.
-    if (modal && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
+    if (
+      targetOverlay &&
+      /^(Move |Preview |Select |View |Exhaust |Recycle |Abilities of )/.test(label)
+    )
+      continue;
     add(
       "covered",
       `${nameOf(el)} is covered by ${centerHit ? nameOf(centerHit) : "nothing"} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
@@ -215,7 +237,10 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   }
 
   // 6. A decisão aberta está à vista e tem algo clicável dentro da janela.
-  if (table.dataset.decision === "pending") {
+  // Enquanto é o bot/oponente quem decide, a mesa mostra só o aviso de espera (mesmo escondido
+  // na gaveta do painel no celular): não há painel do jogador para exigir à vista.
+  const waitingForOpponent = document.querySelector('[data-testid="decision-waiting"]') !== null;
+  if (table.dataset.decision === "pending" && !waitingForOpponent) {
     const decision = document.querySelector<HTMLElement>('[data-testid="decision"]');
     const banner = [...document.querySelectorAll<HTMLElement>("body *")].some((e) => {
       const own = [...e.childNodes]
