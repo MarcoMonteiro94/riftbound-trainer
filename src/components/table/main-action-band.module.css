@@ -1,8 +1,7 @@
 /* Center main action band (#1294): a 56px row between the battlefields and the
    player's zone, on the middle column of the board. Context left, the 200x48
-   button at the exact center, what comes next right. The top Chain card sits
-   104x146 above the button and drops into the band as a 36x50 thumbnail when
-   a battlefield card occupies that space. Tokens only; desktop only. */
+   button at the exact center, what comes next right. The top Chain card is a
+   36x50 thumbnail in the band (#1445). Tokens only; desktop only. */
 
 .band {
   position: relative;
@@ -157,8 +156,7 @@
 }
 
 .mini img,
-.thumb img,
-.stageCard img {
+.thumb img {
   display: block;
   width: 100%;
   height: 100%;
@@ -199,97 +197,7 @@
   min-width: 0;
 }
 
-/* A carta do topo acima do botão: 104x146 no centro da coluna, até 2 atrás. */
-.stageProbe {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  width: 104px;
-  height: 146px;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-.stageLayer {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  z-index: 2;
-  width: 104px;
-  height: 146px;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-button.stageButton {
-  display: block;
-  box-sizing: border-box;
-  width: 104px;
-  height: 146px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  cursor: zoom-in;
-  pointer-events: auto;
-}
-
-button.stageButton:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
-}
-
-.stageCards {
-  position: relative;
-  display: block;
-  width: 104px;
-  height: 146px;
-}
-
-.stageCard {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--color-surface-2);
-}
-
-.stageTop {
-  z-index: 3;
-}
-
-.stageUnder {
-  z-index: 1;
-  outline: 1px solid var(--color-text-muted);
-  filter: brightness(0.7);
-}
-
-.stageUnder[data-depth="1"] {
-  transform: translate(-8px, -6px);
-  filter: brightness(0.8);
-}
-
-.stageUnder[data-depth="2"] {
-  transform: translate(-16px, -12px);
-}
-
-.stageCards.mine .stageTop {
-  box-shadow:
-    0 0 0 2px var(--color-playable),
-    var(--shadow);
-}
-
-.stageCards.theirs .stageTop {
-  box-shadow:
-    0 0 0 2px var(--color-primary),
-    var(--shadow);
-}
-
-/* Mesa cheia: a carta desce para a faixa como miniatura 36x50, sem cobrir nada. */
+/* A carta do topo na faixa: miniatura 36x50, sem cobrir a mesa. */
 .thumbWrap {
   display: flex;
   flex: none;
@@ -340,8 +248,7 @@ button.thumbButton:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .mini,
-  .thumb,
-  .stageCard {
+  .thumb {
     transition: none;
   }
 }

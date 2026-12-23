@@ -204,9 +204,11 @@ describe("Center band (#1294)", () => {
     expect(band.querySelector('[data-testid="band-context-right"]')?.textContent).toContain(
       "on the Chain",
     );
-    const stage = band.querySelector('[data-testid="band-chain-stage"]');
-    expect(stage?.getAttribute("data-mode")).toBe("card");
-    expect(stage?.querySelector("[data-chain-source]")).not.toBeNull();
+    // #1445: nothing over the middle of the table; the arrow starts from the thumbnail.
+    expect(band.querySelector('[data-testid="band-chain-stage"]')).toBeNull();
+    const thumb = band.querySelector('[data-testid="band-chain-thumb"]');
+    expect(thumb?.querySelector("[data-chain-source]")).not.toBeNull();
+    expect(thumb?.textContent ?? "").toContain("a-spell");
     // The side panel and the action column keep no duplicate action.
     expect(
       container.querySelectorAll('[data-testid="chain-action"][data-place="chain"]'),
@@ -333,65 +335,6 @@ describe("Center band (#1294)", () => {
     }
   });
 
-  it("drops the Chain card into a 36x50 thumbnail when a battlefield card occupies its space", () => {
-    render("spell-on-chain");
-    const band = () => container.querySelector('[data-testid="main-action-band"]')!;
-    expect(band().getAttribute("data-crowded")).toBeNull();
-    expect(band().querySelector('[data-testid="band-chain-stage"]')).not.toBeNull();
-
-    const fakeRect = (left: number, top: number, width: number, height: number) => ({
-      x: left,
-      y: top,
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-      toJSON() {
-        return this;
-      },
-    });
-    const battlefield = container.querySelector('[data-area="battlefield"]')!;
-    const fakeCard = document.createElement("div");
-    fakeCard.setAttribute("data-card-id", "fake-unit");
-    fakeCard.setAttribute("aria-label", "Fake unit");
-    battlefield.append(fakeCard);
-    const originalRect = Element.prototype.getBoundingClientRect;
-    const originalRects = Element.prototype.getClientRects;
-    try {
-      Element.prototype.getBoundingClientRect = function (this: Element) {
-        if (this.hasAttribute("data-band-probe")) return fakeRect(542, 391, 104, 146) as DOMRect;
-        if (this === fakeCard) return fakeRect(550, 400, 80, 110) as DOMRect;
-        return originalRect.call(this);
-      } as typeof Element.prototype.getBoundingClientRect;
-      Element.prototype.getClientRects = function (this: Element) {
-        if (this === fakeCard) return [fakeRect(550, 400, 80, 110)] as unknown as DOMRectList;
-        return originalRects.call(this);
-      } as typeof Element.prototype.getClientRects;
-      act(() => {
-        window.dispatchEvent(new Event("resize"));
-      });
-      expect(band().getAttribute("data-crowded")).toBe("true");
-      expect(band().querySelector('[data-testid="band-chain-stage"]')).toBeNull();
-      const thumb = band().querySelector('[data-testid="band-chain-thumb"]');
-      expect(thumb).not.toBeNull();
-      expect(thumb?.querySelector("[data-chain-source]")).not.toBeNull();
-      expect(thumb?.textContent ?? "").toContain("a-spell");
-
-      fakeCard.remove();
-      act(() => {
-        window.dispatchEvent(new Event("resize"));
-      });
-      expect(band().getAttribute("data-crowded")).toBeNull();
-      expect(band().querySelector('[data-testid="band-chain-stage"]')).not.toBeNull();
-    } finally {
-      Element.prototype.getBoundingClientRect = originalRect;
-      Element.prototype.getClientRects = originalRects;
-      fakeCard.remove();
-    }
-  });
-
   it("keeps the same label in a disabled button while a decision is open and names the question", () => {
     render("decision-yes-no");
     const band = container.querySelector('[data-testid="main-action-band"]')!;
@@ -412,5 +355,76 @@ describe("Center band (#1294)", () => {
     const band = container.querySelector('[data-testid="main-action-band"]')!;
     expect(band.getAttribute("data-state")).toBe("waiting");
     expect(band.querySelector('[data-testid="chain-action"]')?.textContent).toBe("Waiting");
+  });
+});
+
+describe("Large Chain card in the side panel (#1445)", () => {
+  const panel = () => container.querySelector<HTMLElement>('section[aria-label="Chain"]')!;
+  const rows = () => [...panel().querySelectorAll<HTMLElement>('[aria-label="Chain items"] > li')];
+
+  it("shows the top item large with its owner, then one row per item in resolve order", () => {
+    const controller = render("chain-stack");
+    expect(panel().getAttribute("data-large")).toBe("true");
+    const items = controller.getState().chain.items;
+    expect(rows()).toHaveLength(items.length);
+    expect(rows()[0]!.textContent).toContain("Resolves next You");
+    expect(panel().textContent!.match(/Resolves next/g)).toHaveLength(1);
+    // Every row opens the card preview.
+    for (const row of rows()) expect(row.querySelector("button")).not.toBeNull();
+  });
+
+  it("keeps the list as before in Classic and on phones", () => {
+    window.localStorage.setItem(MAIN_BUTTON_STORAGE_KEY, "classic");
+    render("chain-stack");
+    expect(panel().getAttribute("data-large")).toBeNull();
+    expect(panel().textContent).not.toContain("Resolves next");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    setDesktop(false);
+    window.localStorage.setItem(MAIN_BUTTON_STORAGE_KEY, "center");
+    render("chain-stack");
+    expect(panel().getAttribute("data-large")).toBeNull();
+    expect(panel().textContent).not.toContain("Resolves next");
+  });
+
+  function countingPacer(controller: ReturnType<typeof render>) {
+    let run: (() => void) | null = null;
+    act(() =>
+      controller.setAutoResolvePacer({
+        schedule(next) {
+          run = next;
+          return () => {
+            run = null;
+          };
+        },
+      }),
+    );
+    return () => act(() => run?.());
+  }
+
+  it("never shows your own item while Auto resolve passes it, nor after it", () => {
+    const controller = render("spell-on-chain");
+    const elapse = countingPacer(controller);
+    act(() => controller.setAutoResolveMode("on"));
+    expect(controller.getAutoPass()?.kind).toBe("resolving");
+    expect(panel().getAttribute("data-large")).toBeNull();
+    stayOnSeat();
+    elapse();
+    expect(controller.getState().chain.items).toHaveLength(1);
+    expect(controller.getState().chain.priority).toBe("p2");
+    expect(panel().getAttribute("data-large")).toBeNull();
+  });
+
+  it("shows your own item during Hold and keeps it after the pass", () => {
+    const controller = render("spell-on-chain");
+    const elapse = countingPacer(controller);
+    act(() => controller.setAutoResolveMode("hold"));
+    expect(controller.getAutoPass()?.kind).toBe("hold");
+    expect(panel().getAttribute("data-large")).toBe("true");
+    stayOnSeat();
+    elapse();
+    expect(controller.getState().chain.priority).toBe("p2");
+    expect(panel().getAttribute("data-large")).toBe("true");
   });
 });

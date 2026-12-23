@@ -337,7 +337,8 @@ test("desktop Center: same card/unit/rune/hand sizes as Classic, AA contrast, re
   }
   await closeSetup(page);
 
-  // Protected cards/units/gear/runes/hand never intersect the band or the chain card.
+  // Protected cards/units/gear/runes/hand never intersect the band; #1445: nothing sits
+  // above it in the middle of the table.
   for (const scenario of [
     "occupied-battlefield",
     "crowded-field-1078",
@@ -357,9 +358,6 @@ test("desktop Center: same card/unit/rune/hand sizes as Classic, AA contrast, re
         const band = document
           .querySelector('[data-testid="main-action-band"]')!
           .getBoundingClientRect();
-        const stage = document
-          .querySelector('[data-testid="band-chain-stage"]')
-          ?.getBoundingClientRect();
         const violations: string[] = [];
         for (const element of document.querySelectorAll<HTMLElement>(
           '[data-testid="table"] [data-card-id]',
@@ -374,8 +372,6 @@ test("desktop Center: same card/unit/rune/hand sizes as Classic, AA contrast, re
             element.textContent?.trim().slice(0, 30) ??
             "card";
           if (overlaps(band, rect)) violations.push(`band over ${label}`);
-          if (stage !== undefined && overlaps(stage, rect))
-            violations.push(`chain card over ${label}`);
         }
         return violations;
       });

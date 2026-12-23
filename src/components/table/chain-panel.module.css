@@ -861,8 +861,8 @@
   }
 }
 
-/* Center (#1294): the top Chain card and its action live on the central band;
-   the panel keeps the status and the list. */
+/* Center (#1294): the action lives on the central band and the fanned stage
+   stays hidden; the list itself shows the large top card (#1445). */
 .panel[data-main-button="center"] .stage,
 .panel[data-main-button="center"] .resolve {
   display: none;
@@ -1309,5 +1309,248 @@
   .action.action:not([data-place="table"])[data-kind="resolving"]:enabled:hover {
     border-color: var(--color-border-hover);
     background: var(--color-surface);
+  }
+}
+
+/* ---- #1445: Center on desktop. The list carries the large card: the top item
+   at the panel's width (it shrinks on a short screen), then one row per item
+   left, in resolve order. ---- */
+@media (min-width: 900px) and (min-height: 501px) {
+  .panel[data-large="true"] {
+    flex: 0 1000 auto;
+    min-height: 0;
+  }
+
+  .panel[data-large="true"] > * {
+    flex: none;
+  }
+
+  .panel[data-large="true"] > .sheet {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .panel[data-large="true"] .items {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .panel[data-large="true"] .item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .panel[data-large="true"] .item + .item::before {
+    content: none;
+  }
+
+  .panel[data-large="true"] .item:first-child {
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+    /* Never shorter than the smallest art plus "Resolves next". */
+    min-height: calc(72px + var(--space-1) + var(--leading-small));
+  }
+
+  .largeArt {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: center;
+    width: 100%;
+    min-height: 72px;
+    aspect-ratio: 744 / 1039;
+  }
+
+  .largeArt > * {
+    height: 100%;
+    min-height: 0;
+    max-width: 100%;
+    aspect-ratio: 744 / 1039;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .largeArt > :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  .panel[data-large="true"] .largeArt .thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-width: 2px;
+    border-radius: var(--radius-card);
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) .thumb {
+    width: 30px;
+    height: 42px;
+  }
+
+  .panel[data-large="true"] .item:has(.itemText[data-you="true"]) .thumb {
+    border-color: var(--color-playable);
+  }
+
+  .panel[data-large="true"] .item:not(:has(.itemText[data-you="true"])) .thumb {
+    border-color: var(--color-primary);
+  }
+
+  /* The arrow toggle sits on the "Resolves next" line, off the card's art. */
+  .panel[data-large="true"] .item:first-child .targetButton {
+    top: auto;
+    right: 0;
+    bottom: -8px;
+  }
+
+  .next {
+    flex: none;
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .next strong,
+  .panel[data-large="true"] .item:not(:first-child) .controller {
+    margin-left: var(--space-1);
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .next strong[data-you="true"],
+  .panel[data-large="true"] .item:not(:first-child) [data-you="true"] .controller {
+    color: var(--color-playable);
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) .itemText {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    clip-path: none;
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) .source {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) .controller {
+    margin-left: 0;
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) :is(.top, .targets) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Short desktop (and 125% zoom): tighter status lines and rows, so the card keeps its height. */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  .panel[data-large="true"] {
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+  }
+
+  .panel[data-large="true"] :is(.summary, .states) {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  /* One line per item still: a smaller thumbnail, name and owner side by side. */
+  .panel[data-large="true"] .items {
+    gap: 2px;
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) .thumb {
+    width: 22px;
+    height: 30px;
+  }
+
+  .panel[data-large="true"] .item:not(:first-child) .itemText {
+    flex-flow: row nowrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+}
+
+/* Too many items for one line each: the ones left become the thumbnail strip,
+   their text kept for screen readers. 4 or more up to 900px tall, 7 or more
+   at any height. */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 900px) {
+  .panel[data-large="true"] .items:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 32px);
+    grid-template-rows: minmax(calc(72px + var(--space-1) + var(--leading-small)), max-content);
+    align-content: start;
+    gap: var(--space-1);
+  }
+
+  .panel[data-large="true"] .items:has(> :nth-child(4)) > .item:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .panel[data-large="true"] .items:has(> :nth-child(4)) > .item:not(:first-child) .thumb {
+    width: 30px;
+    height: 42px;
+  }
+
+  .panel[data-large="true"] .items:has(> :nth-child(4)) > .item:not(:first-child) .itemText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 901px) {
+  .panel[data-large="true"] .items:has(> :nth-child(7)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 32px);
+    grid-template-rows: minmax(calc(72px + var(--space-1) + var(--leading-small)), max-content);
+    align-content: start;
+    gap: var(--space-1);
+  }
+
+  .panel[data-large="true"] .items:has(> :nth-child(7)) > .item:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .panel[data-large="true"] .items:has(> :nth-child(7)) > .item:not(:first-child) .thumb {
+    width: 30px;
+    height: 42px;
+  }
+
+  .panel[data-large="true"] .items:has(> :nth-child(7)) > .item:not(:first-child) .itemText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

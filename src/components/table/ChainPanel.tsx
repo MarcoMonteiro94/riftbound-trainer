@@ -11,7 +11,9 @@
  *
  * Desktop: it sits in the side column. The status lines come first, then the
  * Resolve/Pass button, the large top card with the cards under it fanned
- * behind, then a strip of 36x50 thumbnails in chain order.
+ * behind, then a strip of 36x50 thumbnails in chain order. In the Center
+ * position (#1445) the list itself shows the top card at the panel's width,
+ * "Resolves next" and its owner, then one row per item left.
  *
  * Phones: a compact floating card over the table (never a modal), with its
  * own Resolve/Pass button. It only appears while the chain holds something.
@@ -44,6 +46,7 @@ import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
 import { TargetArrow } from "./TargetArrow";
+import { decisionLayout } from "./decision-layout";
 import styles from "./chain-panel.module.css";
 import { useOpponentName } from "./opponent-name";
 import { useBeacon, useFocusSpotlight } from "@/components/focus/focus-context";
@@ -994,6 +997,16 @@ function ItemArt({
   );
 }
 
+/** #1445: below this height the panel has no room for the large card (1280x600). */
+const LARGE_CARD_MIN_HEIGHT = 640;
+
+function subscribeResize(listener: () => void): () => void {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
+
+const hasRoomForCard = () => window.innerHeight >= LARGE_CARD_MIN_HEIGHT;
+
 export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const position = useMainButtonPosition();
   const desktop = useMainButtonDesktop();
@@ -1033,6 +1046,29 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const topName = top === undefined ? null : itemLabel(top);
   const priorityHolder = over ? null : view.chain.priority;
   const youAct = priorityHolder === seat || (view.showdown?.focus === seat && !over);
+  // #1445: your item that Auto resolve is passing alone never pops in, neither while it
+  // counts down, nor while the pass is on its way to the server (online, the view is
+  // still the one counted), nor while the opponent holds Priority afterwards.
+  const autoPass = useAutoPass();
+  const passing = autoPass?.kind === "resolving" ? autoPass.itemId : null;
+  const [passedAlone, setPassedAlone] = useState<{ id: string; view: typeof view } | null>(null);
+  if (passing !== null && (passedAlone?.id !== passing || passedAlone.view !== view)) {
+    setPassedAlone({ id: passing, view });
+  }
+  const passed =
+    passedAlone !== null &&
+    passedAlone.id === top?.id &&
+    (passedAlone.view === view || priorityHolder !== seat);
+  const roomForCard = useSyncExternalStore(subscribeResize, hasRoomForCard, () => true);
+  // A decision answered in the rail takes the card's room, as the stage does (#642),
+  // and a very low window has no room for even the smallest art.
+  const large =
+    position === "center" &&
+    desktop &&
+    roomForCard &&
+    top !== undefined &&
+    decisionLayout(view, pendingDecision) !== "objects" &&
+    (top.controller !== seat || (passing !== top.id && !passed));
 
   return (
     <section
@@ -1042,6 +1078,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
       data-empty={count === 0 ? "true" : undefined}
       data-pending={decisionPending ? "true" : undefined}
       data-main-button={position}
+      data-large={large ? "true" : undefined}
     >
       <button
         type="button"
@@ -1178,6 +1215,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           <ol aria-label="Chain items" className={styles.items}>
             {newestFirst.map((item, index) => {
               const targets = targetsOf(item);
+              const big = large && index === 0;
               return (
                 <li
                   key={item.id}
@@ -1186,14 +1224,37 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
                   data-chain-source={item.kind === "card" ? item.id : undefined}
                 >
                   {/* #725: the thumbnail is the View action of the item's card. */}
-                  <ViewCardButton card={catalogPreview(sourceName(item))}>
-                    <ItemArt name={sourceName(item)} sizes="36px" className={styles.thumb} />
-                  </ViewCardButton>
-                  <span className={styles.itemText}>
+                  {big ? (
+                    <div className={styles.largeArt}>
+                      <ViewCardButton card={catalogPreview(sourceName(item))}>
+                        <ItemArt name={sourceName(item)} sizes="320px" className={styles.thumb} />
+                      </ViewCardButton>
+                    </div>
+                  ) : (
+                    <ViewCardButton card={catalogPreview(sourceName(item))}>
+                      <ItemArt name={sourceName(item)} sizes="36px" className={styles.thumb} />
+                    </ViewCardButton>
+                  )}
+                  {big ? (
+                    <p className={styles.next}>
+                      Resolves next{" "}
+                      <strong data-you={item.controller === seat ? "true" : undefined}>
+                        {who(item.controller)}
+                      </strong>
+                    </p>
+                  ) : null}
+                  <span
+                    className={styles.itemText}
+                    data-you={item.controller === seat ? "true" : undefined}
+                  >
                     {index === 0 && <span className={styles.top}>Top</span>}
                     <strong className={styles.source}>{itemLabel(item)}</strong>
-                    <span>Controller: {who(item.controller)}</span>
+                    <span className={styles.controller}>
+                      {large ? <span className={styles.srOnly}>Controller: </span> : "Controller: "}
+                      {who(item.controller)}
+                    </span>
                     <span
+                      className={styles.targets}
                       data-repeated={
                         Object.keys(item.frame?.targets ?? {}).some((key) => key.includes("#"))
                           ? "true"

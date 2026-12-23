@@ -4,16 +4,15 @@
  * Onde a ação principal fica no desktop (#1294): na posição Center, uma faixa
  * de 56px entre os battlefields e a zona do jogador, na largura da coluna do
  * meio. Três colunas: contexto à esquerda, o botão de 200x48 no centro exato
- * da coluna, o que vem depois à direita. A carta do topo da Chain sobe acima do
- * botão (104x146, até 2 atrás) e desce para a faixa como miniatura 36x50
- * quando uma unidade, equipamento ou carta dos battlefields ocupa o vão medido.
+ * da coluna, o que vem depois à direita. A carta do topo da Chain é sempre a
+ * miniatura 36x50 da faixa; a carta grande fica no painel lateral (#1445).
  *
  * O botão é o mesmo `ChainAction` (place="band") e não há regra nova: os
  * textos e estados vêm de `useMainAction`, dos intents legais e da decisão
  * pendente. Tudo em inglês, com o vocabulário do jogo.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import type { CardDefinitionMap, GameState, PendingDecision, Seat } from "@/lib/sim/engine";
 import {
   askingChainItem,
@@ -190,23 +189,16 @@ function CardArt({
   name,
   sizes,
   className,
-  depth,
   chainSource,
 }: {
   readonly name: string;
   readonly sizes: string;
   readonly className: string;
-  readonly depth?: number;
   readonly chainSource?: string;
 }) {
   const art = findCatalogCard(name)?.imageUrl ?? null;
   return (
-    <span
-      className={className}
-      data-depth={depth}
-      data-chain-source={chainSource}
-      aria-hidden="true"
-    >
+    <span className={className} data-chain-source={chainSource} aria-hidden="true">
       <CardImage
         src={art}
         sizes={sizes}
@@ -242,7 +234,6 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
   const items = view.chain.items;
   const newestFirst = useMemo(() => [...items].reverse(), [items]);
   const top = newestFirst[0];
-  const under = newestFirst.slice(1, 3);
   const count = items.length;
   const over = view.status.kind === "finished";
   const decisionMine = decision !== null && decision.seat === seat;
@@ -295,54 +286,6 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
   const showdownTable =
     showdown === null ? undefined : table.battlefields.find((bf) => bf.id === showdown.battlefield);
   const showdownPlace = showdownBf === undefined ? "Battlefield" : nameOf(showdownBf.card);
-
-  // Mede se o vão da carta (104x146 acima da faixa) é ocupado por uma unidade,
-  // equipamento ou carta dos battlefields: sem número fixo de unidades.
-  const probeRef = useRef<HTMLDivElement>(null);
-  const [crowdedMeasure, setCrowdedMeasure] = useState<{
-    readonly id: string;
-    readonly crowded: boolean;
-  } | null>(null);
-  const topId = top?.id ?? null;
-  const crowded = topId !== null && crowdedMeasure?.id === topId && crowdedMeasure.crowded;
-  useLayoutEffect(() => {
-    if (topId === null) return;
-    const probe = probeRef.current;
-    if (probe === null) return;
-    const tableEl = probe.closest<HTMLElement>('[data-testid="table"]');
-    const measure = () => {
-      const p = probe.getBoundingClientRect();
-      if (p.width < 1 || p.height < 1) return;
-      const cards = (tableEl ?? document).querySelectorAll<HTMLElement>(
-        '[data-area="battlefield"] [data-card-id]',
-      );
-      let hit = false;
-      for (const el of cards) {
-        if (el.getClientRects().length === 0) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width < 1 || r.height < 1) continue;
-        const overlapX = Math.min(p.right, r.right) - Math.max(p.left, r.left);
-        const overlapY = Math.min(p.bottom, r.bottom) - Math.max(p.top, r.top);
-        if (overlapX > 1 && overlapY > 1) {
-          hit = true;
-          break;
-        }
-      }
-      setCrowdedMeasure((previous) =>
-        previous?.id === topId && previous.crowded === hit ? previous : { id: topId, crowded: hit },
-      );
-    };
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    if (tableEl !== null) observer?.observe(tableEl);
-    window.addEventListener("resize", measure);
-    const frame = requestAnimationFrame(measure);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-      observer?.disconnect();
-    };
-  }, [topId, view.seq]);
 
   const owner = top === undefined ? null : who(top.controller);
   const ownerClass = top?.controller === seat ? styles.you : styles.opponent;
@@ -520,46 +463,8 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
     );
   })();
 
-  const underRev = under.slice().reverse();
-  const stage = top !== undefined && (
-    <>
-      <div ref={probeRef} className={styles.stageProbe} aria-hidden="true" data-band-probe="" />
-      {!crowded ? (
-        <div className={styles.stageLayer} data-testid="band-chain-stage" data-mode="card">
-          <ViewCardButton card={topPreview} className={styles.stageButton}>
-            <span
-              className={`${styles.stageCards} ${
-                top.controller === seat ? styles.mine : styles.theirs
-              }`}
-            >
-              {underRev.map((item, index) => {
-                const depth = underRev.length - index;
-                return (
-                  <CardArt
-                    key={item.id}
-                    name={sourceName(item)}
-                    sizes="104px"
-                    className={`${styles.stageCard} ${styles.stageUnder}`}
-                    depth={depth}
-                  />
-                );
-              })}
-              <CardArt
-                name={sourceName(top)}
-                sizes="104px"
-                className={`${styles.stageCard} ${styles.stageTop}`}
-                depth={0}
-                chainSource={top.kind === "card" ? top.id : undefined}
-              />
-            </span>
-          </ViewCardButton>
-        </div>
-      ) : null}
-    </>
-  );
-
   const thumb =
-    crowded && top !== undefined ? (
+    top !== undefined ? (
       <span className={styles.thumbWrap} data-testid="band-chain-thumb">
         <ViewCardButton card={topPreview} className={styles.thumbButton}>
           <span
@@ -582,13 +487,11 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
       aria-label="Main action"
       data-testid="main-action-band"
       data-state={state}
-      data-crowded={crowded ? "true" : undefined}
       data-gold={state === "turn" && !hasPlayOrMove ? "true" : undefined}
     >
-      {stage}
       <div className={styles.left} data-testid="band-context-left">
-        {thumb}
         {left}
+        {thumb}
       </div>
       <div className={styles.center}>
         <ChainAction seat={seat} place="band" />
