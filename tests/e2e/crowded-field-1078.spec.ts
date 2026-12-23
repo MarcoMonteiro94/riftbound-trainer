@@ -179,8 +179,9 @@ async function expectAfterPlayAndInspectable(page: Page, mobile: boolean, label:
 
   const art = field.getByRole("button", { name: `Preview ${BATTLEFIELD}` });
   await expect(art).toBeVisible();
-  if (mobile) await art.tap();
-  else await art.click();
+  // Timeout curto: arte coberta por unidades falha em segundos, não no limite do teste.
+  if (mobile) await art.tap({ timeout: 5_000 });
+  else await art.click({ timeout: 5_000 });
   const dialog = page.getByRole("dialog", { name: `${BATTLEFIELD}, large preview` });
   await expect(dialog).toBeVisible();
   await page.getByRole("button", { name: "Close preview" }).click();

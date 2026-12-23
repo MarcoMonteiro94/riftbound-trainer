@@ -31,11 +31,15 @@ async function measure(page: Page) {
         const r = el.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       };
-      const rows = [...zone.querySelectorAll('[class*="bfUnits"]')].map((row) => ({
-        row: box(row.querySelector("ul") ?? row),
-        slots: [...row.querySelectorAll('[class*="cardSlot"]')].map(box),
-        cards: [...row.querySelectorAll('[role="img"]')].map(box),
-      }));
+      const rows = [...zone.querySelectorAll('[class*="bfUnits"]')].map((row) => {
+        const list = row.querySelector("ul");
+        return {
+          row: box(list ?? row),
+          slots: [...row.querySelectorAll('[class*="cardSlot"]')].map(box),
+          cards: [...row.querySelectorAll('[role="img"]')].map(box),
+          laid: list?.hasAttribute("data-fan-laid") ?? false,
+        };
+      });
       return { zone: box(zone), rows };
     }),
   );
@@ -69,20 +73,30 @@ for (const { viewport, card } of PHONES) {
       const zones = await measure(page);
       let seen = 0;
       for (const { zone, rows } of zones) {
-        for (const { row, slots, cards } of rows) {
+        for (const { row, slots, cards, laid } of rows) {
           for (const c of cards) {
             seen += 1;
             // An exhausted unit is the same card turned 90°.
             const w = Math.min(c.width, c.height);
             const h = Math.max(c.width, c.height);
             const where = `${label} ${url}: unit ${w.toFixed(1)}x${h.toFixed(1)}`;
-            // Both sides at one zone may shrink a little to share it (360: 43x60 → 42.7x59.5).
-            expect(w, where).toBeGreaterThanOrEqual(card.w * 0.97);
-            expect(w, where).toBeLessThanOrEqual(card.w + 1);
-            expect(h, where).toBeGreaterThanOrEqual(card.h * 0.97);
-            expect(h, where).toBeLessThanOrEqual(card.h + 1);
+            if (laid) {
+              // #1341: when the CSS fan cannot keep a 24px strip the measured fan
+              // shrinks cards (and may use two rows) so every unit stays reachable.
+              expect(w, where).toBeGreaterThanOrEqual(24);
+              expect(h, where).toBeGreaterThanOrEqual(24);
+              expect(w, where).toBeLessThanOrEqual(card.w + 1);
+              expect(h, where).toBeLessThanOrEqual(card.h + 1);
+            } else {
+              // Both sides at one zone may shrink a little to share it (360: 43x60 → 42.7x59.5).
+              expect(w, where).toBeGreaterThanOrEqual(card.w * 0.97);
+              expect(w, where).toBeLessThanOrEqual(card.w + 1);
+              expect(h, where).toBeGreaterThanOrEqual(card.h * 0.97);
+              expect(h, where).toBeLessThanOrEqual(card.h + 1);
+            }
             expect(inside(c, zone), `${where} inside its battlefield`).toBe(true);
           }
+          if (laid) continue;
           // One row, never wrapped: every slot shares the row's top, and a row wider than
           // its room overlaps its cards instead of growing.
           for (const s of slots) {

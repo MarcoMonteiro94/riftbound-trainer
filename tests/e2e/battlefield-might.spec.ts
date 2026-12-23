@@ -52,10 +52,16 @@ async function expectBadge(bf: Locator, side: "you" | "opponent", value: number,
   expect(fontSize, `${at}: font`).toBeGreaterThanOrEqual(10);
   const zone = (await bf.boundingBox())!;
   const box = (await el.boundingBox())!;
-  const edge = side === "you" ? zone.y + zone.height - (box.y + box.height) : box.y - zone.y;
-  expect(Math.abs(edge), `${at}: on the ${side === "you" ? "bottom" : "top"} edge`).toBeLessThan(3);
   expect(box.x, `${at}: inside`).toBeGreaterThanOrEqual(zone.x);
   expect(box.x + box.width, `${at}: inside`).toBeLessThanOrEqual(zone.x + zone.width + 0.5);
+  // #1341: when the measured fan is active your total moves into the header so it
+  // never covers the Might of the units in the corner.
+  const inHead =
+    side === "you" &&
+    (await bf.locator('header [data-testid="battlefield-might"][data-side="you"]').count()) > 0;
+  if (inHead) return;
+  const edge = side === "you" ? zone.y + zone.height - (box.y + box.height) : box.y - zone.y;
+  expect(Math.abs(edge), `${at}: on the ${side === "you" ? "bottom" : "top"} edge`).toBeLessThan(3);
 }
 
 for (const viewport of VIEWPORTS) {

@@ -72,37 +72,19 @@ describe("known violations classification (#1292)", () => {
     }
   });
 
-  it("classifies the remaining nightly findings in narrow #1341/#1342 entries", () => {
-    // #1341: Choose de unidade sob a imagem de outra carta do mesmo leque, 0/49.
-    expect(
-      matchKnown(
-        {
-          kind: "covered",
-          detail:
-            "button[Choose Dune Drake, unit, cost 5, 6 Might, ready, buffed] is covered by img[?] (0/49 points reach it, at 394,146)",
-        },
-        KNOWN,
-      )?.issue,
-    ).toBe(1341);
+  it("no longer masks the #1341/#1342 findings and keeps #1343 narrow", () => {
+    // #1341 resolvido: Choose de unidade sob a imagem de outra carta do mesmo leque deixa de ser conhecido.
     for (const detail of [
+      "button[Choose Dune Drake, unit, cost 5, 6 Might, ready, buffed] is covered by img[?] (0/49 points reach it, at 394,146)",
       "button[Choose Dune Drake, unit, cost 5, 6 Might] is covered by img[?] (7/49 points reach it, at 394,146)",
       "button[Move Dune Drake, unit, cost 5, 6 Might] is covered by img[?] (0/49 points reach it, at 394,146)",
       "button[Choose Dune Drake, unit, cost 5, 6 Might] is covered by div[Scrim] (0/49 points reach it, at 394,146)",
     ]) {
       expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
     }
-    // #1342: View de unidade com 3+ Equipment inteira (0/49) sob as próprias etiquetas.
-    expect(
-      matchKnown(
-        {
-          kind: "covered",
-          detail:
-            "button[View Apprentice Smith, unit, cost 2, 13 Might, exhausted, Deathknell, with Hand Hammer, Brutalizer, B.F. Sword, B.F. Sword, Sacred Shears attached] is covered by span[B.F. Sword] (0/49 points reach it, at 204,570)",
-        },
-        KNOWN,
-      )?.issue,
-    ).toBe(1342);
+    // #1342 resolvido: View de unidade com 3+ Equipment sob as próprias etiquetas deixa de ser conhecido.
     for (const detail of [
+      "button[View Apprentice Smith, unit, cost 2, 13 Might, exhausted, Deathknell, with Hand Hammer, Brutalizer, B.F. Sword, B.F. Sword, Sacred Shears attached] is covered by span[B.F. Sword] (0/49 points reach it, at 204,570)",
       "button[View Daring Poro, unit, cost 2, 4 Might, exhausted, with Sacred Shears, Soul Sword attached] is covered by span[Soul Sword] (0/49 points reach it, at 204,570)",
       "button[Move Apprentice Smith, unit, cost 2, 13 Might, with Hand Hammer, Brutalizer, B.F. Sword attached] is covered by span[B.F. Sword] (0/49 points reach it, at 204,570)",
       "button[View Apprentice Smith, unit, cost 2, 13 Might, with Hand Hammer, Brutalizer, B.F. Sword attached] is covered by span[B.F. Sword] (7/49 points reach it, at 204,570)",
