@@ -171,10 +171,12 @@ const handCard = (page: Page, name: string) =>
 async function playCardFromHand(page: Page, name: string, location?: string): Promise<void> {
   const card = handCard(page, name);
   await expect(card).toBeEnabled();
-  await card.click();
+  await card.click({ timeout: 10_000 });
   await page.waitForTimeout(150);
   if (location !== undefined) {
-    await page.getByRole("button", { name: `Play here: ${location}`, exact: true }).click();
+    await page
+      .getByRole("button", { name: `Play here: ${location}`, exact: true })
+      .click({ timeout: 10_000 });
     await page.waitForTimeout(150);
   }
   const here = page.getByRole("button", { name: /^Play here:/ });
@@ -182,7 +184,7 @@ async function playCardFromHand(page: Page, name: string, location?: string): Pr
     for (let i = 0; i < (await here.count()); i += 1) {
       const button = here.nth(i);
       if ((await visible(button)) && (await button.isEnabled().catch(() => false))) {
-        await button.click();
+        await button.click({ timeout: 10_000 });
         await page.waitForTimeout(120);
         break;
       }
@@ -190,11 +192,11 @@ async function playCardFromHand(page: Page, name: string, location?: string): Pr
   }
   const confirm = page.getByRole("button", { name: "Confirm play" });
   if ((await visible(confirm)) && (await confirm.isEnabled().catch(() => false))) {
-    await confirm.click();
+    await confirm.click({ timeout: 10_000 });
     return;
   }
   const autoPay = page.getByRole("button", { name: `Auto pay for ${name}` });
-  if (await visible(autoPay)) await autoPay.click();
+  if (await visible(autoPay)) await autoPay.click({ timeout: 10_000 });
 }
 
 async function chooseTargetOnline(page: Page, name: string): Promise<void> {
@@ -204,10 +206,10 @@ async function chooseTargetOnline(page: Page, name: string): Promise<void> {
   await decision
     .getByRole("button", { name: new RegExp(`^${label}$`) })
     .first()
-    .click();
+    .click({ timeout: 10_000 });
   const confirm = decision.getByRole("button", { name: "Confirm", exact: true });
   if ((await visible(confirm)) && (await confirm.isEnabled().catch(() => false))) {
-    await confirm.click();
+    await confirm.click({ timeout: 10_000 });
   }
   await expect(decision).toHaveCount(0, { timeout: 8_000 });
 }
@@ -220,48 +222,31 @@ async function yourTurn(page: Page): Promise<void> {
 }
 
 async function endTurn(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^End Turn/ }).click();
+  await page.getByRole("button", { name: /^End Turn/ }).click({ timeout: 10_000 });
 }
 
 async function passFocusBoth(p1: Page, p2: Page): Promise<void> {
-  for (let round = 0; round < 12; round += 1) {
-    let clicked = false;
+  // O Showdown só existe depois da resposta do servidor: espera abrir nas duas telas e só sai
+  // quando fechar nas duas (o aviso "You score" usa o mesmo data-testid, daí o data-mode).
+  const prompts = [p1, p2].map((page) =>
+    page.locator('[data-testid="battlefield-prompt"][data-mode="showdown"]'),
+  );
+  for (const prompt of prompts) await expect(prompt).toBeAttached({ timeout: 10_000 });
+  await expect(async () => {
     for (const page of [p1, p2]) {
-      const done = await page.evaluate(() => {
+      await page.evaluate(() => {
         const prompt = document.querySelector('[data-testid="battlefield-prompt"]');
-        if (prompt === null) return false;
+        if (prompt === null) return;
         const focus =
           document.querySelector('[data-testid="battlefield-prompt-focus"]')?.textContent ?? "";
-        if (!focus.includes("Focus: You")) return false;
+        if (!focus.includes("Focus: You")) return;
         const button = document.querySelector<HTMLButtonElement>('[data-testid="chain-action"]');
-        if (button === null || button.disabled || button.dataset.locked === "true") return false;
-        if (!(button.textContent ?? "").includes("Pass Focus")) return false;
-        button.click();
-        return true;
+        if (button === null || button.disabled || button.dataset.locked === "true") return;
+        if ((button.textContent ?? "").includes("Pass Focus")) button.click();
       });
-      if (done) {
-        clicked = true;
-        await page.waitForTimeout(180);
-        break;
-      }
     }
-    if (!clicked) {
-      const focused = await Promise.all(
-        [p1, p2].map((page) =>
-          page.evaluate(() => {
-            const prompt = document.querySelector('[data-testid="battlefield-prompt"]');
-            if (prompt === null) return false;
-            const focus =
-              document.querySelector('[data-testid="battlefield-prompt-focus"]')?.textContent ?? "";
-            return focus.includes("Focus: You");
-          }),
-        ),
-      );
-      if (!focused.some(Boolean)) return;
-      await p1.waitForTimeout(150);
-    }
-  }
-  throw new Error("Showdown Focus did not close");
+    for (const prompt of prompts) expect(await prompt.count()).toBe(0);
+  }).toPass({ timeout: 30_000, intervals: [150] });
 }
 
 /** Clica no Pass/Resolve de quem tem Priority até o alvo aparecer (ou a vez voltar). */
@@ -274,7 +259,7 @@ async function passPriorityUntil(p1: Page, p2: Page, done: () => Promise<boolean
       if (await visible(dialog)) {
         const pass = page.getByTestId("response-pass");
         if ((await visible(pass)) && (await pass.isEnabled().catch(() => false))) {
-          await pass.click();
+          await pass.click({ timeout: 10_000 });
           clicked = true;
           await page.waitForTimeout(150);
           break;
@@ -336,8 +321,8 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
 
     await selectLobbyDeck(p1, `saved:${P1_DECK_ID}`);
     await selectLobbyDeck(p2, `saved:${P2_DECK_ID}`);
-    await p1.getByTestId("online-ready").click();
-    await p2.getByTestId("online-ready").click();
+    await p1.getByTestId("online-ready").click({ timeout: 10_000 });
+    await p2.getByTestId("online-ready").click({ timeout: 10_000 });
     await expect(p1.getByTestId("match-table")).toBeVisible();
     await expect(p2.getByTestId("match-table")).toBeVisible();
     await passSetup(
@@ -369,8 +354,10 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
     await p2
       .getByRole("button", { name: /^Move Daring Poro/ })
       .first()
-      .click();
-    await p2.getByRole("button", { name: "Move here: Forbidding Waste", exact: true }).click();
+      .click({ timeout: 10_000 });
+    await p2
+      .getByRole("button", { name: "Move here: Forbidding Waste", exact: true })
+      .click({ timeout: 10_000 });
     await passFocusBoth(p1, p2);
     await endTurn(p2);
 
@@ -379,8 +366,10 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
     await p1
       .getByRole("button", { name: /^Move Vex - Apathetic/ })
       .first()
-      .click();
-    await p1.getByRole("button", { name: "Move here: Aspirant's Climb", exact: true }).click();
+      .click({ timeout: 10_000 });
+    await p1
+      .getByRole("button", { name: "Move here: Aspirant's Climb", exact: true })
+      .click({ timeout: 10_000 });
     await passFocusBoth(p1, p2);
 
     // p1 joga Discipline na Vex e passa Priority; p2 responde com Inferna (Ambush) no battlefield 1.
@@ -395,7 +384,7 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
     });
     const respondInferna = p2.getByTestId("response-primary");
     await expect(respondInferna).toHaveText("Respond with Inferna", { timeout: 10_000 });
-    await respondInferna.click();
+    await respondInferna.click({ timeout: 10_000 });
     await expect(respondInferna).toHaveCount(0);
     await passPriorityUntil(p1, p2, async () => {
       const notice = p1.getByTestId("online-priority-notice");
@@ -421,13 +410,13 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
     await decision
       .getByRole("button", { name: /^Inferna$/ })
       .first()
-      .click();
+      .click({ timeout: 10_000 });
     const confirmTarget = decision.getByRole("button", { name: "Confirm", exact: true });
-    if (await visible(confirmTarget)) await confirmTarget.click();
+    if (await visible(confirmTarget)) await confirmTarget.click({ timeout: 10_000 });
     // O painel do destino começa recolhido; a Base do oponente recebe "Move here".
     await expect(p1.getByTestId("decision-reopen")).toBeVisible();
     await expectMoveHereUncovered(p1, "online-opponent-unit", 2);
-    await p1.getByRole("button", { name: "Move here: Bia's Base" }).click();
+    await p1.getByRole("button", { name: "Move here: Bia's Base" }).click({ timeout: 10_000 });
     await expect(p1.getByTestId("decision-reopen")).toHaveCount(0);
     // O oponente vê o destino na Chain antes de responder.
     await expect(p2.getByRole("list", { name: "Chain items", includeHidden: true })).toContainText(
