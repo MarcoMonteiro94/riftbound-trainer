@@ -331,6 +331,8 @@ export const RESTRICTION_ACTIONS = [
   "dealCombatDamage",
   /** The player cannot Score battlefields. */
   "score",
+  /** The player cannot gain points, from Scoring or anything else (194, 470.1). */
+  "gainPoints",
   /** The card cannot be healed (419). */
   "heal",
   /** The card cannot be dealt damage. */

@@ -117,7 +117,9 @@ export function score(
       { kind: "wouldScore", seat, amount: 1, source: method, battlefield },
       { rules: ctx.rules, defs: ctx.defs, events: ctx.events },
     );
-  } else {
+  } else if (
+    !hasRestriction(draft as GameState, ctx.defs, seat, "gainPoints", ctx.rules.effectProviders)
+  ) {
     ctx.events.push(...gainPoints(draft, seat, 1, method));
   }
 

@@ -70,6 +70,7 @@ import type { EngineRules } from "./chain";
 import { executeKill, executeRecall, isOnBoard, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { executeMove, type MoveCause } from "./movement";
+import { hasRestriction } from "./restrictions";
 import { gainPoints, victoryScoreOf, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
 import { channel } from "./runes";
@@ -652,6 +653,21 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
   }
 }
 
+/** 194: gain the points of `event`, unless the player cannot gain points. */
+function gainPointsIfAllowed(
+  draft: Draft<GameState>,
+  event: { readonly seat: Seat; readonly amount: number; readonly source: PointSource },
+  ctx: PerformContext,
+): GameEvent[] {
+  if (
+    ctx.defs !== undefined &&
+    hasRestriction(draft as GameState, ctx.defs, event.seat, "gainPoints", ctx.rules.effectProviders)
+  ) {
+    return [];
+  }
+  return gainPoints(draft, event.seat, event.amount, event.source);
+}
+
 /** Whether applying `effect` uses it up, because its instructions kill its own source. */
 function consumesItself(effect: ReplacementEffect): boolean {
   const steps = effect.script?.ability.replaceWith;
@@ -874,7 +890,7 @@ function execute(
     case "recall":
       return { event, cards: executeRecall(draft, event.card, ctx.events) };
     case "gainPoints":
-      ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
+      ctx.events?.push(...gainPointsIfAllowed(draft, event, ctx));
       return { event, cards: [] };
     case "move": {
       const result = executeMove(draft, event.unit, event.destination, ctx.events, event.by);
@@ -946,7 +962,7 @@ function execute(
       // replacement (mode "instead") skips that execution.
       return { event, cards: [] };
     case "wouldScore": {
-      ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
+      ctx.events?.push(...gainPointsIfAllowed(draft, event, ctx));
       return { event, cards: [] };
     }
     case "wouldDraw": {
