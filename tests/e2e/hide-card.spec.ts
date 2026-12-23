@@ -59,9 +59,13 @@ test("hides a Hidden card, keeps it secret from the opponent and plays it on a l
   const facedown = facedownZone(page).getByRole("button", { name: /^Select a-unit-2/ });
   await expect(facedown).toBeEnabled();
   await facedown.click();
-  await page.getByRole("button", { name: "Play here: Your Base" }).click();
+  // CR 811.1.d: played from face down, it only goes to the battlefield where it was hidden.
+  await expect(page.getByRole("button", { name: "Play here: Your Base" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Play here: b-bf-3" }).click();
   await expect(facedownZone(page).getByRole("img")).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Your Base" }).getByRole("img", { name: /^a-unit-2/ }),
-  ).toHaveCount(1);
+    page.getByRole("list", { name: "You's units at b-bf-3" }).getByRole("img", {
+      name: /^a-unit-2/,
+    }),
+  ).toHaveCount(2);
 });

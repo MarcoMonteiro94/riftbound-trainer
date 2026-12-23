@@ -1348,6 +1348,12 @@ export function collectTriggers(
             ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
             ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
             ...(named === null ? {} : { eventBattlefield: named }),
+            ...(event.kind === "cardPlayed" &&
+            event.card === source.id &&
+            event.origin === "facedown" &&
+            named !== null
+              ? { hiddenAt: named }
+              : {}),
             ...((ability.actor === "eventPlayer" || readsEventPlayer(ability.effect)) &&
             actor !== null
               ? { eventPlayer: actor }
@@ -1711,6 +1717,7 @@ function putTriggerOnChain(
     ...(trigger.ability?.linkSource === undefined
       ? {}
       : { linkSource: trigger.ability.linkSource }),
+    ...(trigger.hiddenAt === undefined ? {} : { hiddenAt: trigger.hiddenAt }),
   };
   const id = pushPending(draft, {
     kind: "ability",
