@@ -1,1 +1,364 @@
-{"portal":{"v":1,"config":{"seed":1,"mode":"duel","players":{"p1":{"legend":"diana-scorn-of-the-moon","champion":"vanguard-sergeant","mainDeck":["portable-portal","portable-portal","portable-portal","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant"],"runeDeck":["body-rune","body-rune","body-rune","body-rune","body-rune","body-rune","body-rune","body-rune","body-rune","body-rune","body-rune","body-rune"],"battlefields":["seat-of-power","seat-of-power","seat-of-power"]},"p2":{"legend":"diana-scorn-of-the-moon","champion":"vanguard-sergeant","mainDeck":["vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant"],"runeDeck":["order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune"],"battlefields":["seat-of-power","seat-of-power","seat-of-power"]}},"firstPlayer":"p1"},"players":{"p1":"Ana","p2":"Bo"},"deckLists":{"p1":{},"p2":{}},"cosmetics":null,"cardArts":null,"intents":[{"seat":"p1","type":"mulligan","cardIds":[]},{"seat":"p2","type":"mulligan","cardIds":[]},{"seat":"p1","type":"startGame"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"playCard","cardId":"c90","location":{"kind":"base","seat":"p1"},"payWith":[{"runeId":"c98","ability":"exhaust"},{"runeId":"c99","ability":"exhaust"},{"runeId":"c105","ability":"exhaust"},{"runeId":"c106","ability":"exhaust"}]},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"standardMove","unitIds":["c128"],"destination":{"kind":"battlefield","id":"c85"}},{"seat":"p1","type":"passFocus"},{"seat":"p2","type":"passFocus"},{"seat":"p1","type":"passPriority"},{"seat":"p2","type":"passPriority"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"playCard","cardId":"c91","location":{"kind":"battlefield","id":"c85"},"payWith":[{"runeId":"c98","ability":"exhaust"},{"runeId":"c99","ability":"exhaust"},{"runeId":"c105","ability":"exhaust"},{"runeId":"c106","ability":"exhaust"}]},{"seat":"p1","type":"playCard","cardId":"c92","location":{"kind":"battlefield","id":"c85"},"payWith":[{"runeId":"c111","ability":"exhaust"},{"runeId":"c112","ability":"exhaust"}]},{"seat":"p1","type":"decide","decisionId":"dc149","answer":["c143"]},{"seat":"p1","type":"activateRune","runeId":"c98","ability":"recycle"},{"seat":"p1","type":"passPriority"},{"seat":"p2","type":"passPriority"},{"seat":"p1","type":"decide","decisionId":"dc151","answer":true},{"seat":"p1","type":"decide","decisionId":"dc152","answer":true}],"defsHash":"bb3d9733664bb3dd","finalHash":"f1702afbb4cfc9f6","engineVersion":"before-1400","checkpoints":[{"step":0,"hash":"58a09dc8f44f5ebd"},{"step":25,"hash":"9e05bf76263842f9"}]},"sett":{"v":1,"config":{"seed":1,"mode":"duel","players":{"p1":{"legend":"sett-the-boss","champion":"vanguard-sergeant","mainDeck":["pit-rookie","cull-the-weak","pit-rookie","cull-the-weak","pit-rookie","cull-the-weak","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant"],"runeDeck":["body-rune","order-rune","body-rune","order-rune","body-rune","order-rune","body-rune","order-rune","body-rune","order-rune","body-rune","order-rune"],"battlefields":["seat-of-power","seat-of-power","seat-of-power"]},"p2":{"legend":"diana-scorn-of-the-moon","champion":"vanguard-sergeant","mainDeck":["vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant","vanguard-sergeant"],"runeDeck":["order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune","order-rune"],"battlefields":["seat-of-power","seat-of-power","seat-of-power"]}},"firstPlayer":"p1"},"players":{"p1":"Ana","p2":"Bo"},"deckLists":{"p1":{},"p2":{}},"cosmetics":null,"cardArts":null,"intents":[{"seat":"p1","type":"mulligan","cardIds":[]},{"seat":"p2","type":"mulligan","cardIds":[]},{"seat":"p1","type":"startGame"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"endTurn"},{"seat":"p2","type":"endTurn"},{"seat":"p1","type":"playCard","cardId":"c90","location":{"kind":"base","seat":"p1"},"payWith":[{"runeId":"c98","ability":"exhaust"},{"runeId":"c99","ability":"exhaust"},{"runeId":"c105","ability":"exhaust"},{"runeId":"c106","ability":"exhaust"}]},{"seat":"p1","type":"playCard","cardId":"c93","location":{"kind":"base","seat":"p1"},"payWith":[{"runeId":"c111","ability":"exhaust"},{"runeId":"c112","ability":"exhaust"}]},{"seat":"p1","type":"passPriority"},{"seat":"p2","type":"passPriority"},{"seat":"p1","type":"playCard","cardId":"c92","payWith":[{"runeId":"c118","ability":"exhaust"},{"runeId":"c123","ability":"exhaust"},{"runeId":"c98","ability":"recycle"}]},{"seat":"p1","type":"activateRune","runeId":"c99","ability":"recycle"},{"seat":"p1","type":"passPriority"},{"seat":"p2","type":"passPriority"},{"seat":"p1","type":"decide","decisionId":"dc139","answer":["c128"]},{"seat":"p1","type":"decide","decisionId":"dc-replacement-19","answer":true}],"defsHash":"2e4236e492e207f2","finalHash":"b93556f16b29ff01","engineVersion":"before-1400","checkpoints":[{"step":0,"hash":"b0fd03cd32685160"}]}}
+{
+  "portal": {
+    "v": 1,
+    "config": {
+      "seed": 1,
+      "mode": "duel",
+      "players": {
+        "p1": {
+          "legend": "diana-scorn-of-the-moon",
+          "champion": "vanguard-sergeant",
+          "mainDeck": [
+            "portable-portal",
+            "portable-portal",
+            "portable-portal",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant"
+          ],
+          "runeDeck": [
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune",
+            "body-rune"
+          ],
+          "battlefields": ["seat-of-power", "seat-of-power", "seat-of-power"]
+        },
+        "p2": {
+          "legend": "diana-scorn-of-the-moon",
+          "champion": "vanguard-sergeant",
+          "mainDeck": [
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant"
+          ],
+          "runeDeck": [
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune"
+          ],
+          "battlefields": ["seat-of-power", "seat-of-power", "seat-of-power"]
+        }
+      },
+      "firstPlayer": "p1"
+    },
+    "players": { "p1": "Ana", "p2": "Bo" },
+    "deckLists": { "p1": {}, "p2": {} },
+    "cosmetics": null,
+    "cardArts": null,
+    "intents": [
+      { "seat": "p1", "type": "mulligan", "cardIds": [] },
+      { "seat": "p2", "type": "mulligan", "cardIds": [] },
+      { "seat": "p1", "type": "startGame" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      {
+        "seat": "p1",
+        "type": "playCard",
+        "cardId": "c90",
+        "location": { "kind": "base", "seat": "p1" },
+        "payWith": [
+          { "runeId": "c98", "ability": "exhaust" },
+          { "runeId": "c99", "ability": "exhaust" },
+          { "runeId": "c105", "ability": "exhaust" },
+          { "runeId": "c106", "ability": "exhaust" }
+        ]
+      },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      {
+        "seat": "p1",
+        "type": "standardMove",
+        "unitIds": ["c128"],
+        "destination": { "kind": "battlefield", "id": "c85" }
+      },
+      { "seat": "p1", "type": "passFocus" },
+      { "seat": "p2", "type": "passFocus" },
+      { "seat": "p1", "type": "passPriority" },
+      { "seat": "p2", "type": "passPriority" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      {
+        "seat": "p1",
+        "type": "playCard",
+        "cardId": "c91",
+        "location": { "kind": "battlefield", "id": "c85" },
+        "payWith": [
+          { "runeId": "c98", "ability": "exhaust" },
+          { "runeId": "c99", "ability": "exhaust" },
+          { "runeId": "c105", "ability": "exhaust" },
+          { "runeId": "c106", "ability": "exhaust" }
+        ]
+      },
+      {
+        "seat": "p1",
+        "type": "playCard",
+        "cardId": "c92",
+        "location": { "kind": "battlefield", "id": "c85" },
+        "payWith": [
+          { "runeId": "c111", "ability": "exhaust" },
+          { "runeId": "c112", "ability": "exhaust" }
+        ]
+      },
+      { "seat": "p1", "type": "decide", "decisionId": "dc149", "answer": ["c143"] },
+      { "seat": "p1", "type": "activateRune", "runeId": "c98", "ability": "recycle" },
+      { "seat": "p1", "type": "passPriority" },
+      { "seat": "p2", "type": "passPriority" },
+      { "seat": "p1", "type": "decide", "decisionId": "dc151", "answer": true },
+      { "seat": "p1", "type": "decide", "decisionId": "dc152", "answer": true }
+    ],
+    "defsHash": "bb3d9733664bb3dd",
+    "finalHash": "f1702afbb4cfc9f6",
+    "engineVersion": "before-1400",
+    "checkpoints": [
+      { "step": 0, "hash": "58a09dc8f44f5ebd" },
+      { "step": 25, "hash": "9e05bf76263842f9" }
+    ]
+  },
+  "sett": {
+    "v": 1,
+    "config": {
+      "seed": 1,
+      "mode": "duel",
+      "players": {
+        "p1": {
+          "legend": "sett-the-boss",
+          "champion": "vanguard-sergeant",
+          "mainDeck": [
+            "pit-rookie",
+            "cull-the-weak",
+            "pit-rookie",
+            "cull-the-weak",
+            "pit-rookie",
+            "cull-the-weak",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant"
+          ],
+          "runeDeck": [
+            "body-rune",
+            "order-rune",
+            "body-rune",
+            "order-rune",
+            "body-rune",
+            "order-rune",
+            "body-rune",
+            "order-rune",
+            "body-rune",
+            "order-rune",
+            "body-rune",
+            "order-rune"
+          ],
+          "battlefields": ["seat-of-power", "seat-of-power", "seat-of-power"]
+        },
+        "p2": {
+          "legend": "diana-scorn-of-the-moon",
+          "champion": "vanguard-sergeant",
+          "mainDeck": [
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant",
+            "vanguard-sergeant"
+          ],
+          "runeDeck": [
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune",
+            "order-rune"
+          ],
+          "battlefields": ["seat-of-power", "seat-of-power", "seat-of-power"]
+        }
+      },
+      "firstPlayer": "p1"
+    },
+    "players": { "p1": "Ana", "p2": "Bo" },
+    "deckLists": { "p1": {}, "p2": {} },
+    "cosmetics": null,
+    "cardArts": null,
+    "intents": [
+      { "seat": "p1", "type": "mulligan", "cardIds": [] },
+      { "seat": "p2", "type": "mulligan", "cardIds": [] },
+      { "seat": "p1", "type": "startGame" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      { "seat": "p1", "type": "endTurn" },
+      { "seat": "p2", "type": "endTurn" },
+      {
+        "seat": "p1",
+        "type": "playCard",
+        "cardId": "c90",
+        "location": { "kind": "base", "seat": "p1" },
+        "payWith": [
+          { "runeId": "c98", "ability": "exhaust" },
+          { "runeId": "c99", "ability": "exhaust" },
+          { "runeId": "c105", "ability": "exhaust" },
+          { "runeId": "c106", "ability": "exhaust" }
+        ]
+      },
+      {
+        "seat": "p1",
+        "type": "playCard",
+        "cardId": "c93",
+        "location": { "kind": "base", "seat": "p1" },
+        "payWith": [
+          { "runeId": "c111", "ability": "exhaust" },
+          { "runeId": "c112", "ability": "exhaust" }
+        ]
+      },
+      { "seat": "p1", "type": "passPriority" },
+      { "seat": "p2", "type": "passPriority" },
+      {
+        "seat": "p1",
+        "type": "playCard",
+        "cardId": "c92",
+        "payWith": [
+          { "runeId": "c118", "ability": "exhaust" },
+          { "runeId": "c123", "ability": "exhaust" },
+          { "runeId": "c98", "ability": "recycle" }
+        ]
+      },
+      { "seat": "p1", "type": "activateRune", "runeId": "c99", "ability": "recycle" },
+      { "seat": "p1", "type": "passPriority" },
+      { "seat": "p2", "type": "passPriority" },
+      { "seat": "p1", "type": "decide", "decisionId": "dc139", "answer": ["c128"] },
+      { "seat": "p1", "type": "decide", "decisionId": "dc-replacement-19", "answer": true }
+    ],
+    "defsHash": "2e4236e492e207f2",
+    "finalHash": "b93556f16b29ff01",
+    "engineVersion": "before-1400",
+    "checkpoints": [{ "step": 0, "hash": "b0fd03cd32685160" }]
+  }
+}
