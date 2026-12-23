@@ -912,6 +912,9 @@ export function coversPlayCost(
   if (!cost) return false;
   try {
     const preview = produce(state, (draft) => {
+      // Throwaway copy (#682/#1443): the projected view scrubs `nextInstance` to 0,
+      // so mint above every id in this copy; the caller's state is never touched.
+      draft.nextInstance = Math.max(draft.nextInstance, nextFreeInstance(state));
       activatePayWith(draft, seat, payWith, playTiming(state, seat), {
         defs,
         rules,
