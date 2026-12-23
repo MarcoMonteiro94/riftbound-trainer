@@ -18,6 +18,7 @@ import {
   type PendingDecision,
   type Seat,
 } from "@/lib/sim/engine";
+import { DEFAULT_SEAT_NAMES, type SeatNames } from "./seat-names";
 
 type Who = string;
 
@@ -37,8 +38,8 @@ export interface ShowdownSummary {
 }
 
 /** Neutral seat names for a spectator: "Player 1" / "Player 2". */
-export function spectatorSeatName(seat: Seat): string {
-  return seat === "p1" ? "Player 1" : "Player 2";
+export function spectatorSeatName(seat: Seat, names?: SeatNames): string {
+  return (names ?? DEFAULT_SEAT_NAMES)[seat];
 }
 
 /** The ongoing Showdown or Combat as `viewer` reads it; null in a Neutral State. */
@@ -48,6 +49,7 @@ export function showdownSummary(
   viewer: Seat,
   opponentName: string = "Opponent",
   spectator = false,
+  seatNames?: SeatNames,
 ): ShowdownSummary | null {
   const showdown = view.showdown;
   if (showdown === null) return null;
@@ -55,7 +57,7 @@ export function showdownSummary(
     seat === null
       ? null
       : spectator
-        ? spectatorSeatName(seat)
+        ? spectatorSeatName(seat, seatNames)
         : seat === viewer
           ? "You"
           : opponentName;
@@ -74,7 +76,7 @@ export function showdownSummary(
     passedSeat === null
       ? null
       : spectator
-        ? spectatorSeatName(passedSeat)
+        ? spectatorSeatName(passedSeat, seatNames)
         : showdown.focusPasses.some((seat) => seat !== viewer)
           ? opponentName
           : null;

@@ -11,6 +11,7 @@ export * from "./derive";
 export * from "./table-view";
 export * from "./feedback";
 export * from "./combat";
+export * from "./seat-names";
 export * from "./hot-seat";
 export * from "./practice-decks";
 export * from "./decision";

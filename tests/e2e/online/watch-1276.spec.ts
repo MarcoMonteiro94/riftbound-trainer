@@ -4,8 +4,8 @@
  * dentro do painel no desktop (1440x900 e 1280x720, dark e light), sem scroll
  * e sem mudar as medidas de `board-scale` (#597). No celular (390x844,
  * 360x740 e 844x390), com os dois relógios (ação e carência), as duas placas
- * se distinguem: "Player 1"/"Player 2" aparecem inteiros no espectador e
- * nomes longos com o mesmo começo mantêm finais diferentes. Nome, status e
+ * se distinguem: o espectador vê os nomes dos jogadores (#1366) e nomes longos
+ * com o mesmo começo mantêm finais diferentes. Nome, status e
  * relógio seguem sem sobreposição (#1272).
  */
 
@@ -438,12 +438,10 @@ test("spectator header stays inside the panel and mobile plates distinguish the 
         expectPlatesHealthy(plates, at);
         const you = plates.find((plate) => plate.side === "you")!;
         const opponent = plates.find((plate) => plate.side === "opponent")!;
-        expect(you.nameText, `${at}: player 1 name`).toBe("Player 1");
-        expect(opponent.nameText, `${at}: player 2 name`).toBe("Player 2");
-        expect(you.nameClipped, `${at}: Player 1 clipped`).toBe(false);
-        expect(opponent.nameClipped, `${at}: Player 2 clipped`).toBe(false);
-        expect(you.visibleName, `${at}: visible Player 1`).toBe("Player 1");
-        expect(opponent.visibleName, `${at}: visible Player 2`).toBe("Player 2");
+        // #1366: the spectator sees the players' names; a long one is cut in CSS
+        // only, the plate keeps the whole text and the layout does not move.
+        expect(you.nameText, `${at}: player 1 name`).toBe(LONG_NAME_A);
+        expect(opponent.nameText, `${at}: player 2 name`).toBe(LONG_NAME_B);
         expect(you.spectator, `${at}: spectator plate marker`).toBe("true");
         expect(opponent.spectator, `${at}: spectator plate marker`).toBe("true");
         await testInfo.attach(`watch-1276-mobile-${viewport.name}-${theme}`, {

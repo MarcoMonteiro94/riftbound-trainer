@@ -37,6 +37,7 @@ import {
 } from "@/lib/sim/cards";
 import { normalizeSeatCosmetics, type SeatCosmetics } from "@/lib/cosmetics";
 import { showdownSummary, spectatorSeatName } from "./combat";
+import type { SeatNames } from "./seat-names";
 
 export interface MightView {
   readonly printed: number;
@@ -433,6 +434,7 @@ function playerView(
   opponentName: string = "Opponent",
   spectator = false,
   cosmetics: SeatCosmetics = normalizeSeatCosmetics(undefined),
+  seatNames?: SeatNames,
 ): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
@@ -446,7 +448,7 @@ function playerView(
   return {
     seat,
     isViewer: seat === viewer,
-    title: spectator ? spectatorSeatName(seat) : seat === viewer ? "You" : opponentName,
+    title: spectator ? spectatorSeatName(seat, seatNames) : seat === viewer ? "You" : opponentName,
     points: zones.points,
     legend,
     champion: zones.championZone.map(view),
@@ -516,6 +518,8 @@ export interface TableViewOptions {
   readonly opponentName?: string;
   /** Spectator view (#929): neutral "Player 1"/"Player 2" labels, no "You"/"Opponent". */
   readonly spectator?: boolean;
+  /** Nomes dos jogadores para o espectador (#1366); sem eles, "Player 1/2". */
+  readonly seatNames?: SeatNames;
   /** Cosméticos dos assentos (playmat/cardback); default Archive Gold. */
   readonly cosmetics?: Partial<Record<Seat, SeatCosmetics>>;
   /** Alt art por assento: nome → URL oficial (nunca para cartas ocultas). */
@@ -546,8 +550,9 @@ export function buildTableView(
     viewer,
     options.opponentName,
     options.spectator === true,
+    options.seatNames,
   );
-  const seatLabel = (seat: Seat) => spectatorSeatName(seat);
+  const seatLabel = (seat: Seat) => spectatorSeatName(seat, options.seatNames);
   const view = (id: CardInstanceId) => cardView(ctx, id);
   const battlefields = state.battlefields.map((bf): BattlefieldView => {
     const status: BattlefieldStatus =
@@ -626,6 +631,7 @@ export function buildTableView(
       options.opponentName,
       options.spectator === true,
       normalizeSeatCosmetics(options.cosmetics?.[viewer]),
+      options.seatNames,
     ),
     opponent: playerView(
       ctx,
@@ -636,6 +642,7 @@ export function buildTableView(
       options.opponentName,
       options.spectator === true,
       normalizeSeatCosmetics(options.cosmetics?.[opponentOf(viewer)]),
+      options.seatNames,
     ),
     battlefields,
   };

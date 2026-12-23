@@ -10,6 +10,7 @@ import type { CardDefinitionMap, GameState, IntentInput, Seat, TurnPhase } from 
 import type { LogEntry } from "../match-controller";
 import { playerTurnNumber } from "../turn-number";
 import { derivePriorityState, type PriorityStatus } from "./priority-state";
+import { DEFAULT_SEAT_NAMES, type SeatNames } from "../seat-names";
 
 export const CUE_IDS = [
   "your-turn",
@@ -345,6 +346,8 @@ export interface SpotlightInput {
   /** Nome da battlefield do Showdown, quando conhecido (para o sub do chip). */
   readonly battlefieldName?: string;
   readonly spectator?: boolean;
+  /** Nomes dos jogadores para o espectador (#1366). */
+  readonly seatNames?: SeatNames;
 }
 
 const PHASES: Readonly<Record<TurnPhase, string>> = {
@@ -359,8 +362,6 @@ const PHASES: Readonly<Record<TurnPhase, string>> = {
   mulligan: "Mulligan",
   ready: "Ready",
 };
-
-const seatLabel = (seat: Seat): string => (seat === "p1" ? "Player 1" : "Player 2");
 
 function chipTitle(status: PriorityStatus, yours: boolean, opponentName: string): string {
   if (!yours) {
@@ -385,6 +386,8 @@ export function deriveSpotlight(input: SpotlightInput): SpotlightState | null {
   if (view.status.kind === "setup") return null;
   const opponentName = input.opponentName ?? "Opponent";
   const spectator = seat === null;
+  const names = input.seatNames ?? DEFAULT_SEAT_NAMES;
+  const seatLabel = (who: Seat): string => names[who];
   const viewerSeat: Seat = seat ?? "p1";
   const other = otherSeat(viewerSeat);
   if (view.status.kind === "finished") {
@@ -421,7 +424,7 @@ export function deriveSpotlight(input: SpotlightInput): SpotlightState | null {
       title,
       heroTitle: title,
       sub: spectator
-        ? `Player 1 ${view.players.p1.points} – ${view.players.p2.points} Player 2`
+        ? `${names.p1} ${view.players.p1.points} – ${view.players.p2.points} ${names.p2}`
         : `${youPoints} – ${oppPoints} · First to ${view.victoryScore}`,
       shortSub: spectator
         ? `${view.players.p1.points} – ${view.players.p2.points}`

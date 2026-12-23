@@ -161,4 +161,34 @@ describe("OnlineWatch connection lifecycle (#1130)", () => {
     expect(container.querySelector('[data-testid="online-watch-error"]')).toBeNull();
     expect(container.querySelector('[data-testid="spectator-table"]')).not.toBeNull();
   });
+
+  it.each([
+    ["player names", "SilverParry", "Ana", ["SilverParry", "Ana"]],
+    ["equal names", "Ana", "Ana", ["Ana (Player 1)", "Ana (Player 2)"]],
+    [
+      "a 40 character name",
+      "Bartholomew Maximilian Fitzgerald The IV",
+      "Ana",
+      ["Bartholomew Maximilian Fitzgerald The IV", "Ana"],
+    ],
+    ["an empty name", "", "Ana", ["Player 1", "Ana"]],
+  ])("shows %s in the header, the plates and the board (#1366)", (_, p1, p2, shown) => {
+    const live = liveSnapshot();
+    const snapshot = {
+      ...live.snapshot,
+      presence: {
+        ...live.snapshot.presence,
+        seats: { p1: { connected: true, name: p1 }, p2: { connected: true, name: p2 } },
+      },
+    };
+    render();
+    act(() =>
+      handlers.onMessage(welcome({ ...ROOM, status: "playing", matchId: live.matchId }, snapshot)),
+    );
+    const plates = [...container.querySelectorAll('[data-testid="player-name"]')];
+    expect(plates.map((plate) => plate.getAttribute("title")).sort()).toEqual([...shown].sort());
+    const score = container.querySelector('[aria-label="Score"]')!;
+    expect([...score.querySelectorAll("[title]")].map((el) => el.textContent)).toEqual(shown);
+    if (p1 !== "") expect(container.innerHTML).not.toMatch(/(?<!\()Player [12]/);
+  });
 });

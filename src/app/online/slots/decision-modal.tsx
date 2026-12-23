@@ -28,6 +28,7 @@ import {
 } from "@/components/table/decision-background";
 import { useDesktopPanel } from "@/components/table/use-desktop-panel";
 import {
+  decisionBarForTargets,
   decisionFromChain,
   offBoardOptions,
   pickFromHand,
@@ -118,6 +119,8 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const onTable = mine !== null && mine.kind === "chooseObjects" && !offBoardOptions(view, mine);
   const offBoard = mine !== null && mine.kind === "chooseObjects" && offBoardOptions(view, mine);
   const fromHand = mine !== null && onTable ? pickFromHand(view, mine, seat) : false;
+  const targetBar =
+    mine !== null && onTable && !fromHand ? decisionBarForTargets(view, mine, seat) : null;
   const sourceName = mine === null ? null : decisionSourceName(view, controller.defs, mine);
   const decisionId = mine?.id;
   const minimized = decisionId !== undefined && minimizedId === decisionId;
@@ -243,6 +246,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         data-passthrough={onTable ? "true" : undefined}
         data-off-board={offBoard ? "true" : undefined}
         data-from-hand={fromHand ? "true" : undefined}
+        data-target-bar={targetBar ?? undefined}
       >
         <header className={styles.head}>
           <div className={styles.headCopy}>

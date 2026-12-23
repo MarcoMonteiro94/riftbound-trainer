@@ -142,25 +142,15 @@ describe("known violations classification (#1292)", () => {
     }
   });
 
-  it("classifies a Choose rune target under the Decision as #1309", () => {
+  it("no longer accepts a Choose target covered by the Decision after #1309", () => {
     for (const detail of [
       "button[Choose Chaos Rune, exhausted] is covered by span[Chaos Rune0 of 1] (0/49 points reach it, at 90,260)",
       "button[Choose Chaos Rune, exhausted] is covered by button[Hide list] (0/49 points reach it, at 90,260)",
       "button[Choose Doran's Shield, gear, cost 1, ready, Equip, attached to Daring Poro] is covered by p[0 of up to 1 chosen] (0/49 points reach it, at 77,444)",
       "button[Choose Hand Hammer, gear, cost 2, ready, Equip, attached to Clockwork Keeper] is covered by button[Doran's Shield (at Aspirant's Climb, att] (0/49 points reach it, at 309,510)",
     ]) {
-      expect(matchKnown({ kind: "covered", detail }, KNOWN)?.issue).toBe(1309);
+      expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
     }
-    expect(
-      matchKnown(
-        {
-          kind: "covered",
-          detail:
-            "button[Choose Daring Poro, unit] is covered by button[Play here: Your Base] (0/49)",
-        },
-        KNOWN,
-      ),
-    ).toBeUndefined();
   });
 
   it("no longer accepts an attached-gear click timeout or covered equipped View after #1322", () => {

@@ -227,6 +227,9 @@ estado vive no Supabase.
    salas vivem no Postgres e são reidratadas depois de um restart ou deploy. O
    check HTTP da Fly bate em `/health`; `/readyz` é o readiness com `select 1`
    no banco. Detalhes do agendador em `docs/personas.md`.
+   As mesas persona × persona pausam enquanto uma pessoa joga
+   (`ONLINE_PERSONA_PAUSE_TABLES=0` desliga). Nesta máquina o planejador não
+   cabe: ver `docs/personas-cpu-1356.md` antes de ligá-lo.
    As personas jogam com a heurística; `ONLINE_PERSONA_PLANNER=1` liga o
    planejador de turno da #1318 (mais CPU; medição em
    `docs/personas-learning-1318.md`, pendências na #1356). Com a migration 0017
