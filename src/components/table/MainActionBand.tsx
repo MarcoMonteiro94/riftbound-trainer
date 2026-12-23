@@ -16,6 +16,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CardDefinitionMap, GameState, PendingDecision, Seat } from "@/lib/sim/engine";
 import {
+  askingChainItem,
   chooseNameQuestion,
   chooseOptionQuestion,
   locationLabel,
@@ -32,7 +33,7 @@ import {
   type TableView,
 } from "@/lib/sim/client";
 import { useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
-import { findCatalogCard } from "@/lib/sim/cards";
+import { findCatalogCard, TOKEN_DEFINITIONS } from "@/lib/sim/cards";
 import { rulesTextToPlain } from "@/lib/sim/cards/rules-text";
 import { CardImage, ViewCardButton } from "@/components/cards";
 import { RulesInline } from "@/components/cards/RulesText";
@@ -47,6 +48,41 @@ export interface MainActionBandProps {
   readonly seat: Seat;
   readonly defs: CardDefinitionMap;
   readonly table: TableView;
+}
+
+/** The card asking the decision, when the decider can see it: never a hidden card. */
+export function decisionSourceName(
+  view: Pick<GameState, "cards" | "chain" | "pendingTriggers">,
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+): string | null {
+  const nameOf = (id: unknown): string | null => {
+    if (typeof id !== "string") return null;
+    const card = view.cards[id as keyof typeof view.cards];
+    return card === undefined ? null : (defs[card.defId]?.name ?? null);
+  };
+  if (typeof decision.params.source === "string") return nameOf(decision.params.source);
+  const item = askingChainItem(view, decision);
+  return item === undefined ? null : nameOf(item.sourceId);
+}
+
+/**
+ * "Tentacle 1 of 2": when several units are played in turn, which one this
+ * Location question is about. Null for one token or any other decision.
+ */
+export function decisionTokenStep(
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+): string | null {
+  if (decision.kind !== "chooseLocation" || decision.params.play !== true) return null;
+  const token = typeof decision.params.token === "string" ? decision.params.token : null;
+  const index = typeof decision.params.tokenIndex === "number" ? decision.params.tokenIndex : null;
+  const total = typeof decision.params.tokenTotal === "number" ? decision.params.tokenTotal : null;
+  if (token === null || index === null || total === null || total <= 1) return null;
+  const name =
+    defs[token]?.name ??
+    (Object.hasOwn(TOKEN_DEFINITIONS, token) ? TOKEN_DEFINITIONS[token]?.name : undefined);
+  return name === undefined ? null : `${name} ${index} of ${total}`;
 }
 
 /** What the decision asks, in player words, for the band's left context. */

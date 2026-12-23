@@ -23,6 +23,12 @@ import {
 import { askingChainItem, replacementOrderOptions } from "@/lib/sim/client";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import {
+  decisionQuestion,
+  decisionSourceName as collapsedSourceName,
+  decisionTokenStep,
+} from "@/components/table/MainActionBand";
+import { useOpponentName } from "@/components/table/opponent-name";
+import {
   isolateDecisionBackground,
   restoreDecisionBackground,
 } from "@/components/table/decision-background";
@@ -105,6 +111,7 @@ function decisionSourceName(
  */
 export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogProps) {
   const controller = useMatchController();
+  const opponentName = useOpponentName();
   const decision = usePendingDecision(seat);
   const view = useView(seat);
   const clock = useDecisionClock(seat, connection);
@@ -188,6 +195,12 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
 
   if (mine === null) return null;
   if (minimized) {
+    const title = collapsedSourceName(view, controller.defs, mine) ?? sourceName ?? "Decision";
+    const tokenStep = decisionTokenStep(controller.defs, mine);
+    const question = decisionQuestion(view, controller.defs, mine, seat, opponentName);
+    const summary = [title, tokenStep, question]
+      .filter((part): part is string => part !== null && part !== "")
+      .join(", ");
     return (
       <button
         ref={reopenRef}
@@ -195,18 +208,19 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         className={styles.reopen}
         data-testid="decision-reopen"
         data-shortcut-control="reopen"
-        aria-label={`Show decision: ${sourceName ?? "Decision"}, ${clock.label}`}
+        aria-label={`Show decision: ${summary}, ${clock.label}`}
         aria-expanded="false"
         aria-controls={dialogId}
         onClick={() => setMinimizedId(startsMinimized ? (decisionId ?? null) : null)}
       >
         <span className={styles.reopenCopy}>
-          <span className={styles.reopenTitle}>Decision</span>
-          {sourceName === null ? null : (
-            <span className={styles.reopenSource} data-testid="decision-reopen-source">
-              {sourceName}
-            </span>
-          )}
+          <span className={styles.reopenTitle} data-testid="decision-reopen-title">
+            {title}
+          </span>
+          <span className={styles.reopenSource} data-testid="decision-reopen-source">
+            {tokenStep === null ? null : <span className={styles.reopenStep}>{tokenStep} </span>}
+            {question}
+          </span>
         </span>
         <span className={styles.reopenMeta}>
           <span

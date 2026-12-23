@@ -463,8 +463,10 @@ test("online decision stays centred, targets stay clickable and the top strip is
       await expect(reopen).toBeVisible();
       await expect(reopen).toBeFocused();
       await expect(reopen).toHaveAttribute("aria-label", /^Show decision: /);
+      await expect(reopen).toHaveAttribute("aria-label", /ready up to 2 runes/);
       await expect(reopen).toHaveAttribute("aria-expanded", "false");
-      await expect(reopen).toContainText("Decision");
+      await expect(reopen).toContainText("Annie - Dark Child");
+      await expect(reopen).toContainText("Annie - Dark Child: ready up to 2 runes");
       await expect(reopen).toContainText("Show");
       await expect(reopen.getByTestId("decision-reopen-timer")).toHaveText(/^\d+:\d+$/);
       const bar = await pageA.evaluate(() => {
@@ -584,8 +586,10 @@ test("online decision stays centred, targets stay clickable and the top strip is
     await expect(reopen).toBeVisible();
     await expect(reopen).toBeFocused();
     await expect(reopen).toHaveAttribute("aria-label", /^Show decision: /);
+    await expect(reopen).toHaveAttribute("aria-label", /ready up to 2 runes/);
     await expect(reopen).toHaveAttribute("aria-expanded", "false");
-    await expect(reopen).toContainText("Decision");
+    await expect(reopen).toContainText("Annie - Dark Child");
+    await expect(reopen).toContainText("Annie - Dark Child: ready up to 2 runes");
     await expect(reopen).toContainText("Show");
     await expect(reopen.getByTestId("decision-reopen-timer")).toHaveText(/^\d+:\d+$/);
     const reopenBox = await reopen.boundingBox();

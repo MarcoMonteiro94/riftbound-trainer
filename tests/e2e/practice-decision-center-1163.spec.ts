@@ -19,6 +19,131 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<voi
   await page.waitForTimeout(30);
 }
 
+// #1419: a minimized decision shows the card and the question whole in every
+// viewport/theme, with 44px buttons and never over the board, hand or tools.
+test("minimized decision shows card and question whole in four viewports and themes (#1419)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one pass sets all viewports itself");
+  test.setTimeout(240_000);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/practice?scenario=annie-ready-runes-late");
+    const dialog = page.getByTestId("decision");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Minimize" }).click();
+    await expect(dialog).toHaveAttribute("data-collapsed", "true");
+    for (const theme of THEMES) {
+      await setTheme(page, theme);
+      const metrics = await page.evaluate(() => {
+        const round = (n: number) => Math.round(n * 10) / 10;
+        const boxOf = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x: round(r.x),
+            y: round(r.y),
+            width: round(r.width),
+            height: round(r.height),
+            right: round(r.right),
+            bottom: round(r.bottom),
+          };
+        };
+        const inter = (a: DOMRect, b: DOMRect) =>
+          Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+          Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        const bar = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
+        const barRect = bar.getBoundingClientRect();
+        const title = bar.querySelector<HTMLElement>('[data-testid="decision-collapsed-title"]')!;
+        const question = bar.querySelector<HTMLElement>(
+          '[data-testid="decision-collapsed-question"]',
+        )!;
+        const setup = bar.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!;
+        const show = bar.querySelector<HTMLButtonElement>('button[aria-label^="Show decision"]')!;
+        const label = setup.querySelector<HTMLElement>("[data-label]");
+        const styleOf = (el: HTMLElement) => {
+          const style = getComputedStyle(el);
+          return {
+            textOverflow: style.textOverflow,
+            lineClamp: style.getPropertyValue("-webkit-line-clamp"),
+            lineHeight: parseFloat(style.lineHeight),
+            height: el.getBoundingClientRect().height,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+          };
+        };
+        const covered = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[data-area="hand"], [data-area="battlefield"], [data-testid="board-icons"], [data-testid="board-rail"], [data-testid="match-menu-toggle"]',
+          ),
+        ]
+          .filter((el) => el.getClientRects().length > 0)
+          .map((el) => ({
+            label: el.getAttribute("data-testid") ?? el.getAttribute("data-area") ?? el.tagName,
+            overlap: round(inter(barRect, el.getBoundingClientRect())),
+          }))
+          .filter((entry) => entry.overlap > 0.5);
+        return {
+          viewport: { width: innerWidth, height: innerHeight },
+          bar: boxOf(bar),
+          title: { text: title.textContent ?? "", ...styleOf(title) },
+          question: { text: question.textContent ?? "", ...styleOf(question) },
+          setup: {
+            name: setup.getAttribute("aria-label") ?? "",
+            labelVisible: label !== null && getComputedStyle(label).display !== "none",
+            ...boxOf(setup),
+          },
+          show: {
+            name: show.getAttribute("aria-label") ?? "",
+            ...boxOf(show),
+          },
+          covered,
+        };
+      });
+      const label = `${viewport.name} ${theme}`;
+      expect(metrics.title.text, `${label}: card name`).toBe("Annie - Dark Child");
+      expect(metrics.question.text, `${label}: question`).toBe(
+        "Annie - Dark Child: ready up to 2 runes",
+      );
+      for (const part of [metrics.title, metrics.question]) {
+        expect(part.textOverflow, `${label}: no ellipsis`).not.toBe("ellipsis");
+        expect(part.lineClamp, `${label}: no line clamp`).toMatch(/^(?:|none)$/);
+        expect(part.scrollWidth, `${label}: no horizontal clip`).toBeLessThanOrEqual(
+          part.clientWidth + 1,
+        );
+        expect(part.scrollHeight, `${label}: no vertical clip`).toBeLessThanOrEqual(
+          part.clientHeight + 1,
+        );
+      }
+      expect(
+        metrics.question.height / metrics.question.lineHeight,
+        `${label}: question at most two lines`,
+      ).toBeLessThanOrEqual(2.05);
+      expect(metrics.bar.x, `${label}: left in viewport`).toBeGreaterThanOrEqual(-1);
+      expect(metrics.bar.y, `${label}: top in viewport`).toBeGreaterThanOrEqual(-1);
+      expect(metrics.bar.right, `${label}: right in viewport`).toBeLessThanOrEqual(
+        metrics.viewport.width + 1,
+      );
+      expect(metrics.bar.bottom, `${label}: bottom in viewport`).toBeLessThanOrEqual(
+        metrics.viewport.height + 1,
+      );
+      expect(metrics.covered, `${label}: nothing covered`).toEqual([]);
+      expect(metrics.setup.name, `${label}: Setup name`).toBe("Setup");
+      expect(metrics.show.name, `${label}: Show decision reads the question`).toContain(
+        "Annie - Dark Child: ready up to 2 runes",
+      );
+      expect(metrics.setup.labelVisible, `${label}: Setup icon only on narrow phones`).toBe(
+        viewport.width > 480,
+      );
+      for (const button of [metrics.setup, metrics.show]) {
+        expect(button.width, `${label}: button width`).toBeGreaterThanOrEqual(43.5);
+        expect(button.height, `${label}: button height`).toBeGreaterThanOrEqual(43.5);
+      }
+    }
+  }
+});
+
 test("practice decision is centred in every viewport/theme with Minimize and board targets", async ({
   page,
 }, testInfo) => {
