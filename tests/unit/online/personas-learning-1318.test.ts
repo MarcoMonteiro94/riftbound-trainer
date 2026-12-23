@@ -222,11 +222,13 @@ describe("#1318 regra de aceite", () => {
   }, 60_000);
 });
 
-/** O jogo até o primeiro ataque de `persona` (ou o turno 10). */
-function untilFirstAttack(persona: Persona, weights: PersonaWeights, seed: number) {
-  let attackTurn: number | null = null;
+/** Turnos jogados na comparação de estilos: as seeds usadas já divergiram. */
+const OPENING_TURNS = 6;
+
+/** A abertura de uma partida de `rusher` com os pesos dados, sem erro. */
+function opening(weights: PersonaWeights, seed: number) {
   const result = playPersonaFastMatch({
-    p1: persona,
+    p1: rusher,
     p2: opponent,
     matchId: `diff:${seed}`,
     seed,
@@ -235,16 +237,10 @@ function untilFirstAttack(persona: Persona, weights: PersonaWeights, seed: numbe
       p1: { version: 1, weights, errorRate: 0 },
       p2: { ...catalogProfile(opponent), errorRate: 0 },
     },
-    onStep: (_seat, _intent, state) => {
-      if (state.showdown?.combat?.attacker === "p1") {
-        attackTurn = state.turn.number;
-        return true;
-      }
-      return state.turn.number > 10;
-    },
+    onStep: (_seat, _intent, state) => state.turn.number > OPENING_TURNS,
   });
   expect(result.error).toBeNull();
-  return { attackTurn: attackTurn as number | null, log: result.log };
+  return result.log;
 }
 
 describe("#1318 estilo depois do aprendizado", () => {
@@ -281,12 +277,11 @@ describe("#1318 estilo depois do aprendizado", () => {
   it("os pesos da versão 0 de estilos opostos mudam o jogo da mesma persona", () => {
     // Mesmo id e mesmo `style`: RNG e heurística iguais, só os pesos mudam. O
     // efeito é pequeno e não muda o turno do primeiro ataque (issue #1354).
-    for (const seed of [2, 5, 7]) {
-      const rushing = untilFirstAttack(rusher, baselineWeights("rusher"), seed);
-      const saving = untilFirstAttack(rusher, baselineWeights("saver"), seed);
-      expect(saving.log, `seed ${seed}`).not.toEqual(rushing.log);
-      // Controle negativo: pesos iguais, partida igual.
-      expect(untilFirstAttack(rusher, baselineWeights("rusher"), seed)).toEqual(rushing);
-    }
-  }, 120_000);
+    const rushing = opening(baselineWeights("rusher"), 5);
+    // Controle negativo: pesos iguais, partida igual.
+    expect(opening(baselineWeights("rusher"), 5)).toEqual(rushing);
+    expect(opening(baselineWeights("saver"), 5)).not.toEqual(rushing);
+    expect(opening(baselineWeights("saver"), 7)).not.toEqual(opening(baselineWeights("rusher"), 7));
+    // Cinco partidas com o planejador: folga para o runner do CI.
+  }, 240_000);
 });

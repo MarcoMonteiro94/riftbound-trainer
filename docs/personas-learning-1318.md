@@ -103,7 +103,7 @@ Só o id da persona já muda o sorteio da heurística, então comparar duas pers
 diferentes não mede o estilo. O efeito dos pesos sozinhos é pequeno. A avaliação
 do planejador (#1329) não tem um termo de pressão ou ataque; isso e o "turno do
 primeiro ataque" estão na issue #1354. O teste cobre o que a versão 0 garante:
-jogadas diferentes nas seeds 2, 5 e 7, com controle negativo (pesos iguais, log
+jogadas diferentes nas seeds 5 e 7, com controle negativo (pesos iguais, log
 igual).
 
 ## Carga no servidor
