@@ -73,6 +73,17 @@ export interface PersistOptions {
   readonly store?: Storage | null;
   /** Clock for the result's date and id; the engine stays pure, the app passes the time. */
   readonly now?: () => Date;
+  /**
+   * Resultado do treino contra o bot com replay (#1425): avisa assim que a
+   * partida termina (a gravação segue em fila) e avisa de novo quando o
+   * resultado é desfeito (o replay é apagado).
+   */
+  readonly onTrainingReplay?: (record: TrainingReplaySaving | null) => void;
+}
+
+export interface TrainingReplaySaving {
+  readonly id: string;
+  readonly saving: Promise<void>;
 }
 
 /** Monta o replay da partida terminada (#1364) com as jogadas que valeram. */
@@ -107,7 +118,7 @@ function trainingReplay(
  */
 export function persistMatch(
   controller: MatchController,
-  { setup, savedDecks = [], store, now = () => new Date() }: PersistOptions,
+  { setup, savedDecks = [], store, now = () => new Date(), onTrainingReplay }: PersistOptions,
 ): () => void {
   if (setup.kind === "scenario") return () => {};
   const key = practiceMatchKey(setup);
@@ -134,7 +145,7 @@ export function persistMatch(
       if (resultId === undefined) {
         const id = `${now().getTime()}-${setup.seed}`;
         resultId = id;
-        recordMatchResult(
+        const saving = recordMatchResult(
           {
             id,
             endedAt: now().toISOString(),
@@ -152,6 +163,7 @@ export function persistMatch(
           store,
           trainingReplay(setup, savedDecks, controller),
         );
+        onTrainingReplay?.(saving === undefined ? null : { id, saving });
       }
       // Terminada: vira só o resultado; um Rematch ou um reload começa uma partida nova.
       clearActiveMatch(store);
@@ -160,6 +172,7 @@ export function persistMatch(
       // Undid a finished match (a loss on points can be taken back): the result no longer stands.
       deleteMatchResult(resultId, store);
       resultId = undefined;
+      onTrainingReplay?.(null);
     }
     const active: ActiveMatch = {
       v: 1,

@@ -542,6 +542,11 @@ describe("MatchLifecycle online", () => {
     );
     expect(history?.textContent).toBe("View in history");
     expect(history?.getAttribute("href")).toBe("/you/matches/match-x");
+    const replay = container.querySelector<HTMLAnchorElement>(
+      '[data-testid="game-result"] [data-testid="online-watch-replay"]',
+    );
+    expect(replay?.textContent).toBe("Watch replay");
+    expect(replay?.getAttribute("href")).toBe("/you/matches/match-x/replay");
   });
 
   it("never shows Waiting for Opponent when the opponent is gone and a vote was pending", () => {
@@ -618,6 +623,7 @@ describe("MatchLifecycle online", () => {
       ),
     );
     expect(container.querySelector('[data-testid="online-view-history"]')).toBeNull();
+    expect(container.querySelector('[data-testid="online-watch-replay"]')).toBeNull();
   });
 
   it("omits the View in history link when the server marks match history unavailable", () => {
@@ -645,6 +651,7 @@ describe("MatchLifecycle online", () => {
       ),
     );
     expect(container.querySelector('[data-testid="online-view-history"]')).toBeNull();
+    expect(container.querySelector('[data-testid="online-watch-replay"]')).toBeNull();
   });
 });
 

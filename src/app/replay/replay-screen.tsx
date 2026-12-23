@@ -48,13 +48,41 @@ interface Fetched {
   readonly frozen: Playback | null;
 }
 
+/** Replay still being written after a recent finish: poll while the screen stays open (#1425). */
+const PREPARING_POLL_MS = 1_500;
+const PREPARING_MAX_MS = 30_000;
+const PREPARING_FRESH_MS = 120_000;
+
+function abortError(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(abortError(signal));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError(signal));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function fetchTrainingReplay(id: string): Promise<Fetched | null> {
+  const replay = await readTrainingReplay(id);
+  return replay === null ? null : { replay, viewer: "p1", spectator: false, frozen: null };
+}
+
 /** `null` quando não há replay; lança quando a rede ou o servidor falham. */
-async function fetchReplay(source: ReplaySource, signal: AbortSignal): Promise<Fetched | null> {
-  if (source.kind === "training") {
-    const replay = await readTrainingReplay(source.id);
-    return replay === null ? null : { replay, viewer: "p1", spectator: false, frozen: null };
-  }
-  const response = await fetch(`/api/me/matches/${encodeURIComponent(source.matchId)}/replay`, {
+async function fetchOnlineReplay(matchId: string, signal: AbortSignal): Promise<Fetched | null> {
+  const response = await fetch(`/api/me/matches/${encodeURIComponent(matchId)}/replay`, {
     cache: "no-store",
     signal,
   });
@@ -78,8 +106,79 @@ async function fetchReplay(source: ReplaySource, signal: AbortSignal): Promise<F
   };
 }
 
+interface MatchState {
+  readonly hasReplay: boolean;
+  /** finishedAt has fewer than 2 minutes compared with this response's Date header. */
+  readonly fresh: boolean;
+}
+
+/**
+ * The replay is written after the match finishes (#1364). A 404 on a match
+ * finished under 2 minutes ago may just be that write in flight; the match
+ * detail (participant-only) tells us whether it already exists and how old the
+ * match is, using the server Date header rather than the device clock.
+ */
+async function fetchOnlineMatchState(
+  matchId: string,
+  signal: AbortSignal,
+): Promise<MatchState | null> {
+  const response = await fetch(`/api/me/matches/${encodeURIComponent(matchId)}`, {
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) return null;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return null;
+  }
+  if (body === null || typeof body !== "object") return null;
+  const { hasReplay, finishedAt } = body as Record<string, unknown>;
+  if (hasReplay === true) return { hasReplay: true, fresh: false };
+  const finished = typeof finishedAt === "string" ? Date.parse(finishedAt) : Number.NaN;
+  const served = Date.parse(response.headers.get("date") ?? "");
+  const fresh =
+    Number.isFinite(finished) && Number.isFinite(served) && served - finished < PREPARING_FRESH_MS;
+  return { hasReplay: false, fresh };
+}
+
+async function fetchOnlineReplayWithWait(
+  matchId: string,
+  signal: AbortSignal,
+): Promise<Fetched | null> {
+  const first = await fetchOnlineReplay(matchId, signal);
+  signal.throwIfAborted();
+  if (first !== null) return first;
+
+  const state = await fetchOnlineMatchState(matchId, signal);
+  signal.throwIfAborted();
+  if (state === null) return null;
+  if (state.hasReplay) {
+    // The row already exists (e.g. a read raced it): one immediate retry, no wait.
+    return fetchOnlineReplay(matchId, signal);
+  }
+  if (!state.fresh) return null;
+
+  const startedAt = Date.now();
+  for (;;) {
+    const remaining = PREPARING_MAX_MS - (Date.now() - startedAt);
+    if (remaining <= 0) return null;
+    await wait(Math.min(PREPARING_POLL_MS, remaining), signal);
+    signal.throwIfAborted();
+    if (Date.now() - startedAt >= PREPARING_MAX_MS) return null;
+    const replay = await fetchOnlineReplay(matchId, signal);
+    signal.throwIfAborted();
+    if (replay !== null) return replay;
+  }
+}
+
 async function loadReplay(source: ReplaySource, signal: AbortSignal): Promise<Load> {
-  const fetched = await fetchReplay(source, signal);
+  const fetched =
+    source.kind === "training"
+      ? await fetchTrainingReplay(source.id)
+      : await fetchOnlineReplayWithWait(source.matchId, signal);
   signal.throwIfAborted();
   if (fetched === null) return { status: "gone" };
   const { replay, viewer, spectator, frozen } = fetched;

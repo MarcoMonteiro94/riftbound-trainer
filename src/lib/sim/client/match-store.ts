@@ -139,30 +139,38 @@ function mirrorHistory(results: readonly MatchResult[]): void {
   void saveHistorySnapshot(results).catch(() => {});
 }
 
-/** `replay` monta o replay da partida (#1364); só partidas contra o bot o guardam. */
+/**
+ * `replay` monta o replay da partida (#1364); só partidas contra o bot o
+ * guardam. Devolve a promessa da gravação em fila (ou `undefined` sem replay)
+ * para a tela do resultado saber quando o botão pode aparecer (#1425).
+ */
 export function recordMatchResult(
   result: MatchResult,
   store: Storage | null = browserStorage(),
   replay?: () => Promise<MatchReplay>,
-): void {
-  if (replay !== undefined && result.vs === "bot") void saveTrainingReplay(result.id, replay);
+): Promise<void> | undefined {
+  const saving =
+    replay !== undefined && result.vs === "bot"
+      ? saveTrainingReplay(result.id, replay).then(() => notifyChange())
+      : undefined;
   const rest = readMatchResults(store).filter((item) => item.id !== result.id);
   const next = [result, ...rest].slice(0, MAX_MATCH_RESULTS);
   writeJson(MATCH_RESULTS_KEY, next, store);
   mirrorHistory(next);
+  return saving;
 }
 
 export function deleteMatchResult(id: string, store: Storage | null = browserStorage()): void {
   const next = readMatchResults(store).filter((item) => item.id !== id);
   writeJson(MATCH_RESULTS_KEY, next, store);
   mirrorHistory(next);
-  void deleteTrainingReplay(id);
+  void deleteTrainingReplay(id).then(() => notifyChange());
 }
 
 export function clearMatchResults(store: Storage | null = browserStorage()): void {
   remove(MATCH_RESULTS_KEY, store);
   mirrorHistory([]);
-  void clearTrainingReplays();
+  void clearTrainingReplays().then(() => notifyChange());
 }
 
 /**

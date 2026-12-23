@@ -90,6 +90,7 @@ function seasonMatches(plan: SeasonPlan, seed: number): WorldMatch[] {
       season,
       score: { you: win ? 8 : 5, opponent: win ? 6 : 8 },
       turns: 7 + (index % 8),
+      hasReplay: false,
       before,
       after: casual ? null : points,
       deckDeleted: false,

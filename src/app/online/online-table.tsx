@@ -28,7 +28,7 @@ import { OnlineRoomPanel } from "./online-room-panel";
 import { useOnlineSeatPlates } from "./slots/online-plates";
 import { OnlineResponseProvider } from "./slots/response-modal";
 import { onlineTableSlotsFor, roomPanelSlotsFor } from "./slots/online-room-slots";
-import { matchDetailPath } from "@/app/you/you-data";
+import { matchDetailPath, matchReplayPath } from "@/app/you/you-data";
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
@@ -104,10 +104,12 @@ function OnlineMatch({
     ...(theirDeck === undefined ? {} : { [opponentSeat]: theirDeck }),
   };
   const pendingIntent = onlineConnection.pendingIntentId !== null;
-  const historyHref =
-    !betaAccess || room.practice || room.matchId === null || room.historyAvailable === false
-      ? undefined
-      : matchDetailPath(room.matchId);
+  let historyHref: string | undefined;
+  let replayHref: string | undefined;
+  if (betaAccess && !room.practice && room.matchId !== null && room.historyAvailable !== false) {
+    historyHref = matchDetailPath(room.matchId);
+    replayHref = matchReplayPath(room.matchId);
+  }
   return (
     <PlayerNamesProvider plates={plates}>
       <OnlineResponseProvider
@@ -144,6 +146,7 @@ function OnlineMatch({
             onRematch: () => controller.requestRematch(),
             onLeaveRoom,
             ...(historyHref === undefined ? {} : { historyHref }),
+            ...(replayHref === undefined ? {} : { replayHref }),
             lobbyPanel: (
               <OnlineRoomPanel
                 room={room}

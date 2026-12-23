@@ -236,7 +236,7 @@ test("a recorded match keeps playing to the end after a rule change", async ({
 
     // Reaberta pelo perfil e tocada jogada a jogada até o fim.
     await pageA.goto(`/you/matches/${matchId}`);
-    await pageA.goto(`/you/matches/${matchId}/replay`);
+    await pageA.getByRole("link", { name: "Watch replay" }).click();
     const replay = pageA.getByTestId("replay");
     await expect(replay).toBeVisible();
     await expect(replay).toHaveAttribute("data-play", "0");

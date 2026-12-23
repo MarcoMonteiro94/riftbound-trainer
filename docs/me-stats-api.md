@@ -145,7 +145,8 @@ keyset continuam `finished_at DESC, match_id DESC`.
       "ratingDelta": 16,
       "season": "2026-12",
       "score": { "you": 8, "opponent": 5 },
-      "turns": 9
+      "turns": 9,
+      "hasReplay": true
     }
   ],
   "nextCursor": null
@@ -158,6 +159,11 @@ keyset continuam `finished_at DESC, match_id DESC`.
   antigas (`details_recorded_at` vazio).
 - `opponentDeck` só tem `legend` e `champion` (o nome do deck do oponente não
   sai mais, #1310).
+- `hasReplay` (#1425): `true` só quando quem lê jogou a partida e existe uma
+  linha em `match_replays` com `format_version` que o app lê (`1`), conferido
+  por `EXISTS` na mesma consulta (sem ler jogadas). Sem a migration 0018 (tabela
+  ausente) ou com formato desconhecido responde `false`, sem erro. Nada do
+  replay sai na resposta; para outra conta a partida continua o mesmo `404`.
 
 ## `GET /api/me/matches/[id]`
 
@@ -180,6 +186,7 @@ Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
   "season": "2026-12",
   "score": { "you": 8, "opponent": 5 },
   "turns": 9,
+  "hasReplay": true,
   "ratings": {
     "you": { "before": 1484, "after": 1500 },
     "opponent": { "before": 1516, "after": 1500 }
@@ -195,6 +202,8 @@ Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
 }
 ```
 
+- `hasReplay`: o mesmo booleano da lista (replay guardado e legível desta
+  partida, #1425).
 - `details.firstPlayer`: `"you"` ou `"opponent"` (perspectiva da sessão).
 - `details.battlefields`: `{ you, opponent }` com o nome de cada battlefield
   (ou `null` quando ausente); nomes iguais continuam separados por dono.
@@ -226,3 +235,7 @@ Mesmos campos do item + `ratings` (Ranked; antes/depois dos dois jogadores) +
   privacidade e 404 de outra conta.
 - `tests/e2e/you-stats.spec.ts`: tela `/you` (Cartão do jogador, #1311; sem nome do deck do
   oponente e com `Deleted player` para conta apagada).
+- `tests/db/user-matches-replay-1425.test.ts`: `hasReplay` com replay,
+  sem replay, formato antigo, partida de outra conta e sem a tabela
+  `match_replays`; `tests/unit/app/replay-entry-1425.test.tsx` e
+  `tests/e2e/replay-entry-1425.spec.ts` cobrem os botões "Watch replay".
