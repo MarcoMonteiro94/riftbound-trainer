@@ -1,0 +1,52 @@
+/**
+ * #1405: "banish one, then play it": the chosen card is banished first, so a
+ * play that cannot happen leaves it in Banishment (not drawn, recycled or on
+ * top of the deck).
+ */
+
+import { describe, expect, it } from "vitest";
+import type { CardDefinition, CardInstanceId } from "@/lib/sim/engine";
+import { defsOf, free, makeGame, namedIn, settle } from "./helpers";
+
+const pricey: CardDefinition = {
+  ...free("Daring Poro"),
+  id: "pricey",
+  name: "Pricey",
+  energyCost: 9,
+};
+const gust = free("Gust");
+
+function drain(game: ReturnType<typeof makeGame>) {
+  for (let guard = 0; guard < 120; guard += 1) {
+    const decision = game.state.pendingDecision;
+    if (decision !== null) {
+      if (decision.kind === "yesNo") game.decide(decision.options.includes(true));
+      else if (decision.kind === "chooseLocation") game.decide(decision.options[0] as string);
+      else if (decision.kind === "orderItems") game.decide([...(decision.options as string[])]);
+      else {
+        const options = decision.options as readonly CardInstanceId[];
+        const wanted = options.find((id) => game.state.cards[id]!.defId === pricey.id);
+        game.decide([wanted ?? options[0]!]);
+      }
+      continue;
+    }
+    if (game.state.chain.items.length === 0) return;
+    game.passBoth();
+  }
+  throw new Error("The chain did not settle");
+}
+
+describe("banish, then play", () => {
+  it("Void Rush draws only what was not banished", () => {
+    const rush = free("Void Rush");
+    const game = makeGame(
+      { p1: { hand: [rush.id], mainDeck: [pricey.id, gust.id, gust.id] }, p2: {} },
+      defsOf(rush, pricey, gust),
+    );
+    game.play(rush.id);
+    drain(game);
+    expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
+    expect(namedIn(game, "p1", "hand", pricey.id)).toHaveLength(0);
+    expect(namedIn(game, "p1", "hand", gust.id)).toHaveLength(1);
+  });
+});
