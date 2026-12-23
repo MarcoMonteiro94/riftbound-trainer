@@ -59,6 +59,13 @@ export function isNavActive(pathname: string, href: string): boolean {
   return href === "/play" && isActivePath(pathname, "/online");
 }
 
+/** The replay screens (#1424) own the viewport like the match table. */
+function isReplayPath(pathname: string): boolean {
+  return (
+    isActivePath(pathname, "/play/replay") || /^\/you\/matches\/[^/]+\/replay\/?$/.test(pathname)
+  );
+}
+
 /**
  * Routes that own the viewport: the match table (focus mode, also the guided
  * tutorial), the online room/spectator board and the full-bleed login screen
@@ -76,7 +83,8 @@ export function hidesSiteShell(pathname: string, signedIn = true): boolean {
     isActivePath(pathname, "/account") ||
     isActivePath(pathname, "/dev") ||
     isActivePath(pathname, "/online/room") ||
-    isActivePath(pathname, "/online/watch")
+    isActivePath(pathname, "/online/watch") ||
+    isReplayPath(pathname)
   );
 }
 
