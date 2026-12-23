@@ -69,7 +69,7 @@ test("account switch in the same tab does not reuse the previous account's onlin
     const pageA = await contextA.newPage();
     const pageC = await contextC.newPage();
 
-    await pageA.goto("/online");
+    await pageA.goto("/online?view=room");
     await expect(pageA.getByTestId("account-name")).toHaveText("Player One");
     await openPrivateRoom(pageA);
     await expect(pageA.getByTestId("online-create-name")).toHaveValue("Player One");

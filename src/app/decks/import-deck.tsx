@@ -13,7 +13,7 @@ import {
 } from "@/lib/sim/cards";
 import { CardImage } from "@/components/cards";
 import { createDeckAction } from "./actions";
-import { DECK_NAME_MAX } from "./deck-handlers";
+import { DECK_NAME_MAX } from "@/lib/deck-limits";
 import { writeLocalDeck } from "./local-deck";
 import styles from "./import-deck.module.css";
 

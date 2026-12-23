@@ -205,6 +205,8 @@ export interface OnlineMatchOrigin {
 export interface OnlineRequeueRequest {
   readonly mode: "casual" | "ranked";
   readonly deckKey?: string;
+  /** Quem saiu antes do começo, para o aviso da mesa (#1302). */
+  readonly opponentName?: string;
 }
 
 const ORIGIN_PREFIX = "riftbound.online.matchOrigin.";
@@ -319,11 +321,16 @@ export function takeRequeueRequest(): OnlineRequeueRequest | null {
     window.sessionStorage.removeItem(REQUEUE_KEY);
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const { mode, deckKey } = parsed as { mode?: unknown; deckKey?: unknown };
+    const { mode, deckKey, opponentName } = parsed as {
+      mode?: unknown;
+      deckKey?: unknown;
+      opponentName?: unknown;
+    };
     if (mode !== "casual" && mode !== "ranked") return null;
     return {
       mode,
       ...(typeof deckKey === "string" && deckKey !== "" ? { deckKey } : {}),
+      ...(typeof opponentName === "string" && opponentName !== "" ? { opponentName } : {}),
     };
   } catch {
     try {
@@ -365,6 +372,47 @@ export function takeRoomRequest(): OnlineRoomRequest | null {
     const { deckKey, undo } = parsed as { deckKey?: unknown; undo?: unknown };
     if (typeof deckKey !== "string" || deckKey === "") return null;
     return { deckKey, undo: undo === true };
+  } catch {
+    return null;
+  }
+}
+
+const PENDING_KEY = "riftbound.online.pendingMatch";
+const PENDING_TTL_MS = 60_000;
+
+/**
+ * A partida encontrada na mesa e ainda não aberta (#1302): recarregar o `/play`
+ * nessa janela leva à sala em vez de perder a partida.
+ */
+export function writePendingMatch(code: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ code, at: Date.now() }));
+  } catch {
+    // Storage blocked: the room is still reachable by its URL.
+  }
+}
+
+export function clearPendingMatch(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/** Reads and removes the pending match; `null` when old or without a seat token. */
+export function takePendingMatch(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_KEY);
+    if (raw === null) return null;
+    window.sessionStorage.removeItem(PENDING_KEY);
+    const { code, at } = JSON.parse(raw) as { code?: unknown; at?: unknown };
+    if (typeof code !== "string" || typeof at !== "number") return null;
+    if (Date.now() - at > PENDING_TTL_MS || readOnlineSession(code) === null) return null;
+    return code;
   } catch {
     return null;
   }

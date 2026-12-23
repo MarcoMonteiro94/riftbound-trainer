@@ -62,8 +62,8 @@ it says otherwise), starts from a fresh room at seed 7, and reads its timeout/gr
 Run one feature at a time; the stack is a single shared server on port 3001.
 
 Stable handles (accessible names/test ids, no coordinates): hub `online-create-name`, `online-seed`, `online-practice`, `online-create`,
-`online-join-name`, `online-join-code`, `online-join`, `watch-room-code-input`, `watch-room`, `quick-match`,
-`quick-match-deck`, `quick-match-waiting`, `quick-match-cancel`; lobby `online-room-code`, `online-lobby-source`, `online-deck-select`,
+`online-join-name`, `online-join-code`, `online-join`, `watch-room-code-input`, `watch-room` (hub at `/online?view=room`,
+`open-private` before create/join); table search `play-go`, `queue-status`, `queue-cancel`, `match-found-enter`; lobby `online-room-code`, `online-lobby-source`, `online-deck-select`,
 `online-ready`, `online-unready`, `online-lobby-status`, `online-copy-invite`, `watch-link-lobby`, `online-leave`;
 table `match-table` (`data-seat`, `data-seq`), `match-source`, `board-rail` (`Board undo`/`Board redo` em sala practice), `match-header` (`match-menu-toggle` on phones),
 `battlefield-pick`, `turn-order-pick` (`Go second`), `mulligan` (`Keep hand`), `ready-to-start` (`Start game`),

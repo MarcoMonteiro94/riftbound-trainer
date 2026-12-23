@@ -47,17 +47,16 @@ test("home online teaser is available and opens /online with Quick match (#926)"
   const quickMatch = page.getByRole("button", { name: "Find Casual match" });
   await expect(quickMatch).toBeVisible();
   const quickBox = await quickMatch.boundingBox();
-  const watchForm = page.getByRole("form", { name: "Watch a room" });
-  await expect(watchForm).toBeVisible();
   expect(quickBox).not.toBeNull();
-  // The Quick match button keeps the 44px touch height instead of stretching to the Watch a
-  // room form height (#930/#939); #976 puts its deck selector above it in the same hub row.
+  // The button keeps the 44px touch height instead of stretching in the table (#930/#939).
   expect(quickBox!.height).toBeGreaterThanOrEqual(44);
-  expect(quickBox!.height).toBeLessThanOrEqual(52);
+  expect(quickBox!.height).toBeLessThanOrEqual(56);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("/play Online is available and opens /online with Quick match (#926)", async ({ page }) => {
+test("/play Online is available and searches on the table (#926, #1302)", async ({ page }) => {
+  // O socket abre e ninguém responde: a mesa fica em "Connecting", sem servidor online.
+  await page.routeWebSocket(/\/ws$/, () => {});
   await page.goto("/play");
   await expect(page.getByTestId("play-hub")).not.toContainText("Coming soon");
   await expect(page.getByTestId("play-hub")).not.toContainText("Not available yet");
@@ -73,7 +72,7 @@ test("/play Online is available and opens /online with Quick match (#926)", asyn
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
   await cta.click();
-  await expect(page).toHaveURL(/\/online$/);
-  await expect(page.getByTestId("online-hub")).toBeVisible();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.getByTestId("search-name")).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

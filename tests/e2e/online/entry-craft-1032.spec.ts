@@ -98,7 +98,6 @@ test("hub entry is clean at desktop, phone and landscape in dark and light", asy
     await page.goto("/online?seed=7");
     const privateCard = page.getByRole("region", { name: "Private room" });
     const watchCard = page.getByRole("region", { name: "Watch a match" });
-    const findPanel = page.getByTestId("find-panel");
 
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -112,7 +111,7 @@ test("hub entry is clean at desktop, phone and landscape in dark and light", asy
         expect(await page.locator("main").count(), `${label}: one main`).toBe(1);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Play online");
 
-        for (const card of [privateCard, watchCard, findPanel]) {
+        for (const card of [privateCard, watchCard]) {
           const box = await boxOf(card, `${label}: ${card}`);
           expect(box.x, `${label}: card starts on screen`).toBeGreaterThanOrEqual(0);
           expect(box.x + box.width, `${label}: card ends on screen`).toBeLessThanOrEqual(
@@ -142,10 +141,6 @@ test("hub entry is clean at desktop, phone and landscape in dark and light", asy
           `${label}: watch input`,
         );
         expectInside(watchInput, watchBox, `${label}: watch input`);
-        const cta = await boxOf(page.getByTestId("quick-match"), `${label}: CTA`);
-        expect(cta.height, `${label}: CTA height`).toBeGreaterThanOrEqual(44);
-        expect(cta.height, `${label}: CTA height`).toBeLessThanOrEqual(52);
-        expectInside(cta, await boxOf(findPanel, `${label}: find panel`), `${label}: CTA`);
       }
       await expect(page.getByTestId("account-chip")).toBeVisible();
       await auditTouchTargets(page, `${viewport.name} hub`);

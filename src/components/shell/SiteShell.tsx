@@ -463,7 +463,8 @@ export function SiteShell({
       <div className={styles.main}>
         <TopBar pathname={pathname} viewer={viewer} />
         {/* #1301: a mesa do /play tem o próprio aviso offline, no lugar da escolha. */}
-        {pathname === "/play" ? null : <OfflineStatusBanner />}
+        {/* A mesa do Play (também em /online, #1302) tem o próprio aviso. */}
+        {pathname === "/play" || pathname === "/online" ? null : <OfflineStatusBanner />}
         <div id="main-content" className={styles.content} tabIndex={-1}>
           {children}
         </div>

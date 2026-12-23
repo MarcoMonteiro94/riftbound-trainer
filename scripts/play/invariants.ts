@@ -249,6 +249,23 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       continue;
     if (decisionCover && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
     if (decisionCover && /^[^:]+: (?:Trash|Main Deck|Banishment|Rune Deck), /.test(label)) continue;
+    // #1309: a list the player opened (List) may cover the table while it stays
+    // one tap away from closing (Hide list reachable); once closed the targets
+    // must be clickable again.
+    if (decisionCover && coverer != null) {
+      const decisionEl = coverer.closest("[data-testid='decision']");
+      const openList = decisionEl?.querySelector("[data-on-table] > ul:not([data-folded])");
+      if (decisionEl instanceof HTMLElement && openList instanceof HTMLElement && shown(openList)) {
+        const hide = [...decisionEl.querySelectorAll("button")].find(
+          (button) => /^Hide list$/i.test((button.textContent ?? "").trim()) && shown(button),
+        );
+        if (hide !== undefined) {
+          const hr = hide.getBoundingClientRect();
+          const hideHit = document.elementFromPoint(hr.left + hr.width / 2, hr.top + hr.height / 2);
+          if (hideHit !== null && (hideHit === hide || hide.contains(hideHit))) continue;
+        }
+      }
+    }
     const coveredBy = centerHit ? nameOf(centerHit) : "nothing";
     // O contêiner da barra flutuante no detalhe permite reconhecer o #1308 sem aceitar
     // qualquer svg/botão do mesmo rótulo em outro lugar da mesa.

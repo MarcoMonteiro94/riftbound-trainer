@@ -86,6 +86,19 @@
   text-transform: uppercase;
 }
 
+/* #1366: a player's name takes its own line, cut with an ellipsis (whole in the title). */
+.action[data-named="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.action[data-named="true"] > .who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lines {
   display: flex;
   flex-direction: column;

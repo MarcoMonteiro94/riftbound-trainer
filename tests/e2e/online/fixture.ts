@@ -189,8 +189,12 @@ export async function startOnlineFixture(
   return { port, httpUrl, wsUrl, logs: () => output, stop };
 }
 
-/** Opens the hub's secondary Private room view (create room + join with code). */
+/**
+ * Opens the Private room view (create room + join with code). `/online` is the
+ * Play table (#1302); the room-with-a-friend page is `/online?view=room`.
+ */
 export async function openPrivateRoom(page: Page): Promise<void> {
+  if ((await page.getByTestId("open-private").count()) === 0) await page.goto("/online?view=room");
   await page.getByTestId("open-private").click();
   await expect(page.getByTestId("online-create-name")).toBeVisible();
 }

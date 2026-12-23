@@ -88,14 +88,14 @@ test("cancelling during the wait returns to the hub", async ({ browser }) => {
   const page = await context.newPage();
   await page.goto("/online");
 
-  await page.getByTestId("quick-match").click();
+  await page.getByTestId("play-go").click();
   await expect(page.getByTestId("queue-status")).toBeVisible();
   await expect(page.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
 
   await page.getByTestId("queue-cancel").click();
-  await expect(page.getByTestId("quick-match")).toBeVisible();
+  await expect(page.getByTestId("play-go")).toBeVisible();
   await expect(page.getByTestId("queue-status")).toHaveCount(0);
-  await expect(page.getByTestId("queue-error")).toHaveCount(0);
+  await expect(page.getByTestId("play-notice")).toHaveCount(0);
   await expect(page).toHaveURL(/\/online$/);
 
   await context.close();
@@ -148,17 +148,17 @@ test("cancelling before the WebSocket opens returns to the hub without an error"
   });
   await page.goto("/online");
 
-  await page.getByTestId("quick-match").click();
+  await page.getByTestId("play-go").click();
   await page.getByTestId("queue-cancel").click();
 
-  await expect(page.getByTestId("quick-match")).toBeVisible();
+  await expect(page.getByTestId("play-go")).toBeVisible();
   await expect(page.getByTestId("queue-status")).toHaveCount(0);
-  await expect(page.getByTestId("queue-error")).toHaveCount(0);
+  await expect(page.getByTestId("play-notice")).toHaveCount(0);
   // Depois do atraso, o socket antigo não pode reabrir nem virar alerta.
   await page.waitForTimeout(1700);
-  await expect(page.getByTestId("quick-match")).toBeVisible();
+  await expect(page.getByTestId("play-go")).toBeVisible();
   await expect(page.getByTestId("queue-status")).toHaveCount(0);
-  await expect(page.getByTestId("queue-error")).toHaveCount(0);
+  await expect(page.getByTestId("play-notice")).toHaveCount(0);
   await expect(page).toHaveURL(/\/online$/);
 
   await context.close();
@@ -181,10 +181,10 @@ test("two contexts pair into the setup while a third player stays out and frames
   await pageB.goto("/online");
   await pageC.goto("/online");
 
-  await pageA.getByTestId("quick-match").click();
+  await pageA.getByTestId("play-go").click();
   await expect(pageA.getByTestId("queue-status")).toBeVisible();
 
-  await pageB.getByTestId("quick-match").click();
+  await pageB.getByTestId("play-go").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const codeA = pageA.url().split("/").at(-1)!;
@@ -203,12 +203,12 @@ test("two contexts pair into the setup while a third player stays out and frames
   await expect(pageB.locator('[data-area="hand"]')).toBeVisible();
 
   // A third player entering the queue is not paired with the already matched pair.
-  await pageC.getByTestId("quick-match").click();
+  await pageC.getByTestId("play-go").click();
   await expect(pageC.getByTestId("queue-status")).toBeVisible();
   await expect(pageC).toHaveURL(/\/online$/);
   await expect(pageC.getByTestId("match-table")).toHaveCount(0);
   await pageC.getByTestId("queue-cancel").click();
-  await expect(pageC.getByTestId("quick-match")).toBeVisible();
+  await expect(pageC.getByTestId("play-go")).toBeVisible();
 
   expect(
     framesC.frames.some((frame) => {

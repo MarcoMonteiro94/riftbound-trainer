@@ -1,7 +1,7 @@
 /**
- * E2E #1164: modal "Match found" ao parear (Quick match Casual/Ranked e sala
- * por código), antes do setup. Dois browsers reais veem o modal, conferem os
- * jogadores/lendas/modo e entram na partida; se o oponente cai durante o modal,
+ * E2E #1164/#1302: partida encontrada na mesa (fila) e modal "Match found" (sala
+ * por código), antes do setup. Dois browsers reais conferem os
+ * jogadores/lendas/modo e entram na partida; se o oponente cai antes do começo,
  * o assento que ficou volta à fila com aviso claro. Sem estado injetado.
  */
 
@@ -58,23 +58,26 @@ async function playerContext(
   return context;
 }
 
-async function startCasualQueue(page: Page, deck?: "starter:garen"): Promise<void> {
+async function startCasualQueue(page: Page, deck?: "garen"): Promise<void> {
   await page.goto("/online");
   if (deck !== undefined) {
-    await page.getByTestId("deck-change").click();
-    await page.getByTestId(`deck-option-${deck.replace(":", "-")}`).click();
-    await page.getByTestId("deck-use").click();
+    await page.getByTestId("play-you").getByRole("button", { name: "Change deck" }).click();
+    await page.getByTestId(`deck-tile-${deck}`).click();
   }
-  await page.getByTestId("quick-match").click();
-  await expect
-    .poll(async () => {
-      if (/\/online\/room\/[A-Z2-9]{4,16}$/.test(page.url())) return true;
-      return page
-        .getByTestId("queue-status")
-        .isVisible()
-        .catch(() => false);
-    })
-    .toBe(true);
+  await page.getByTestId("play-go").click();
+  await expect(page.getByTestId("search-name")).toBeVisible();
+}
+
+/** A queue match stays on the Play table: opponent, countdown and "Enter now" (#1302). */
+async function expectFoundTable(page: Page, mode: "Casual" | "Ranked"): Promise<void> {
+  await expect(page.getByTestId("play-announcement")).toContainText(
+    `Match found. ${mode} match against`,
+  );
+  await expect(page.getByTestId("match-found-countdown")).toHaveText(/^[1-5]$/);
+  await expect(page.getByTestId("match-found-enter")).toBeFocused();
+  await expect(page.getByTestId("match-found-enter")).toBeEnabled();
+  await expect(page.getByTestId("match-found-dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/online(\?mode=ranked)?$/);
 }
 
 async function expectModalA11y(page: Page, label: string): Promise<void> {
@@ -137,51 +140,28 @@ async function expectModalA11y(page: Page, label: string): Promise<void> {
   expect(audit.overflow, `${label}: horizontal overflow`).toBeLessThanOrEqual(1);
 }
 
-test("two browsers pair from Quick match, see Match found and enter setup", async ({ browser }) => {
+test("two browsers pair from Find match, see the opponent on the table and enter setup", async ({
+  browser,
+}) => {
   const contextA = await playerContext(browser);
   const contextB = await playerContext(browser);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   try {
     await startCasualQueue(pageA);
-    await startCasualQueue(pageB, "starter:garen");
+    await startCasualQueue(pageB, "garen");
 
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    expect(pageA.url().split("/").at(-1)).toBe(pageB.url().split("/").at(-1));
+    await Promise.all([expectFoundTable(pageA, "Casual"), expectFoundTable(pageB, "Casual")]);
+    await expect(pageA.getByTestId("match-found-legend-opponent")).toHaveText("Garen");
+    await expect(pageB.getByTestId("match-found-legend-opponent")).toHaveText("Annie");
+    await expect(pageA.getByTestId("match-found-legend-art")).toBeVisible();
 
-    for (const page of [pageA, pageB]) {
-      await expectModalA11y(page, "quick match casual");
-      await expect(page.getByTestId("match-found-mode")).toHaveText("Casual");
-      await expect(page.getByTestId("match-found-countdown")).toContainText(/5s|4s|3s|2s|1s/);
-      await expect(page.getByTestId("match-found-avatar-you")).toBeVisible();
-      await expect(page.getByTestId("match-found-avatar-opponent")).toBeVisible();
-    }
-    await expect(pageA.getByTestId("match-found-player-you")).toContainText("Annie - Dark Child");
-    await expect(pageA.getByTestId("match-found-player-opponent")).toContainText(
-      "Garen - Might of Demacia",
-    );
-    await expect(pageA.getByTestId("match-found-dialog")).not.toContainText(
-      "Garen – Might of Demacia",
-    );
-    await expect(pageB.getByTestId("match-found-player-you")).toContainText(
-      "Garen - Might of Demacia",
-    );
-    await expect(pageB.getByTestId("match-found-player-opponent")).toContainText(
-      "Annie - Dark Child",
-    );
-    await expect(pageB.getByTestId("match-found-dialog")).not.toContainText("Annie – Dark Child");
-
-    await expect(pageA.getByTestId("match-found-enter")).toBeEnabled();
     await pageB.getByTestId("match-found-enter").click();
-    await expect(pageB.getByTestId("match-found-dialog")).toHaveCount(0);
     await expect(pageB.getByTestId("battlefield-pick")).toBeVisible();
-
-    // A may enter by button or by the short countdown; either way setup appears.
-    const enterA = pageA.getByTestId("match-found-enter");
-    if (await enterA.isVisible().catch(() => false)) await enterA.click();
+    // A não aperta nada: a contagem termina e entra sozinha.
+    await expect(pageA.getByTestId("battlefield-pick")).toBeVisible({ timeout: 20_000 });
+    expect(pageA.url().split("/").at(-1)).toBe(pageB.url().split("/").at(-1));
     await expect(pageA.getByTestId("match-found-dialog")).toHaveCount(0);
-    await expect(pageA.getByTestId("battlefield-pick")).toBeVisible();
     await expect(pageA.getByTestId("match-table")).not.toHaveAttribute("inert", "");
     await expect(pageA.getByTestId("match-table")).not.toHaveAttribute("aria-hidden", "true");
     await pageA.getByTestId("battlefield-pick").locator("[data-battlefield-index]").first().click();
@@ -200,14 +180,14 @@ test("private room by code shows Match found with both names/legends before setu
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   try {
-    await pageA.goto("/online");
+    await pageA.goto("/online?view=room");
     await pageA.getByTestId("open-private").click();
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 
-    await pageB.goto("/online");
+    await pageB.goto("/online?view=room");
     await pageB.getByTestId("open-private").click();
     await pageB.getByTestId("online-join-name").fill("Bia");
     await pageB.getByTestId("online-join-code").fill(code);
@@ -246,7 +226,9 @@ test("private room by code shows Match found with both names/legends before setu
   }
 });
 
-test("ranked Quick match shows mode, both ratings and enters the match", async ({ browser }) => {
+test("ranked Find match shows both ratings on the table and enters the match", async ({
+  browser,
+}) => {
   const tokenA = signToken(randomUUID());
   const tokenB = signToken(randomUUID());
   const contextA = await playerContext(browser, { authToken: tokenA });
@@ -255,19 +237,14 @@ test("ranked Quick match shows mode, both ratings and enters the match", async (
   const pageB = await contextB.newPage();
   try {
     await pageA.goto("/online?mode=ranked");
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toContainText("Ranked");
     await pageB.goto("/online?mode=ranked");
-    await pageB.getByTestId("quick-match").click();
+    await pageB.getByTestId("play-go").click();
 
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expectModalA11y(pageA, "ranked");
-    await expect(pageA.getByTestId("match-found-mode")).toHaveText("Ranked");
-    await expect(pageA.getByTestId("match-found-rating-you")).toContainText("1500");
-    await expect(pageA.getByTestId("match-found-rating-opponent")).toContainText("1500");
-    await expect(pageB.getByTestId("match-found-rating-you")).toContainText("1500");
-    await expect(pageB.getByTestId("match-found-rating-opponent")).toContainText("1500");
+    await Promise.all([expectFoundTable(pageA, "Ranked"), expectFoundTable(pageB, "Ranked")]);
+    await expect(pageA.getByTestId("match-found-legend-opponent")).toContainText("1,500");
+    await expect(pageB.getByTestId("match-found-legend-opponent")).toContainText("1,500");
 
     await pageA.getByTestId("match-found-enter").click();
     await pageB.getByTestId("match-found-enter").click();
@@ -287,14 +264,14 @@ test("Match found fits 1440x900, 390x844, 360x740 and 844x390 in dark and light"
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   try {
-    await pageA.goto("/online");
+    await pageA.goto("/online?view=room");
     await pageA.getByTestId("open-private").click();
     await pageA.getByTestId("online-create-name").fill("Ana");
     await pageA.getByTestId("online-create").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 
-    await pageB.goto("/online");
+    await pageB.goto("/online?view=room");
     await pageB.getByTestId("open-private").click();
     await pageB.getByTestId("online-join-name").fill("Bia");
     await pageB.getByTestId("online-join-code").fill(code);
@@ -366,9 +343,7 @@ test("Match found fits 1440x900, 390x844, 360x740 and 844x390 in dark and light"
   }
 });
 
-test("reloading into the zero of the opponent's countdown keeps both in the match", async ({
-  browser,
-}) => {
+test("an opponent who drops and returns in time keeps both in the match", async ({ browser }) => {
   const contextA = await playerContext(browser);
   const contextB = await playerContext(browser);
   const pageA = await contextA.newPage();
@@ -376,40 +351,25 @@ test("reloading into the zero of the opponent's countdown keeps both in the matc
   try {
     await startCasualQueue(pageA);
     await startCasualQueue(pageB);
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    const roomUrl = pageA.url();
-    const code = roomUrl.split("/").at(-1)!;
-    await expect(pageA.getByTestId("match-found-dialog")).toBeVisible();
-    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
+    await Promise.all([expectFoundTable(pageA, "Casual"), expectFoundTable(pageB, "Casual")]);
 
-    // Como na matriz de viewports do modal, A recarrega e volta a ver o Match found.
-    await pageA.evaluate((roomCode) => {
-      window.localStorage.removeItem(`riftbound.online.matchFoundSeen.${roomCode}`);
-    }, code);
-    // A sai enquanto o contador de B ainda tem 2s: a tolerância da sala começa
-    // antes do zero, e o zero de B acontece com A ausente.
-    await expect(pageB.getByTestId("match-found-countdown")).toContainText(/Entering in 2s/);
     await pageA.goto("about:blank");
+    await expect(pageB.getByTestId("match-found-legend-opponent")).toHaveText("Lost connection");
+    await expect(pageB.getByTestId("match-found-enter")).toHaveText("Waiting for them");
+    await expect(pageB.getByTestId("match-found-enter")).toBeDisabled();
 
-    await expect(pageB.getByTestId("match-found-countdown")).toContainText("0s");
-    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
-    await expect(pageB).toHaveURL(/\/online\/room\//);
-
-    // A volta dentro da tolerância: B entra sozinho e os dois chegam ao setup.
-    await pageA.goto(roomUrl);
-    await expect(pageA.getByTestId("match-found-dialog")).toBeVisible();
-    await expect(pageB.getByTestId("match-found-dialog")).toHaveCount(0);
-    await expect(pageB.getByTestId("battlefield-pick")).toBeVisible();
-    await pageA.getByTestId("match-found-enter").click();
+    // A volta por /online: a partida achada e não aberta abre direto, sem modal.
+    await pageA.goto("/online");
     await expect(pageA.getByTestId("battlefield-pick")).toBeVisible();
+    await expect(pageA.getByTestId("match-found-dialog")).toHaveCount(0);
+    await expect(pageB.getByTestId("battlefield-pick")).toBeVisible({ timeout: 20_000 });
   } finally {
     await contextA.close();
     await contextB.close();
   }
 });
 
-test("countdown zero with the opponent still away returns to the queue only after the tolerance", async ({
+test("an opponent who leaves before the start puts you back in the queue with a clear notice", async ({
   browser,
 }) => {
   const contextA = await playerContext(browser);
@@ -419,52 +379,21 @@ test("countdown zero with the opponent still away returns to the queue only afte
   try {
     await startCasualQueue(pageA);
     await startCasualQueue(pageB);
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
-
-    await expect(pageB.getByTestId("match-found-countdown")).toContainText(/Entering in 2s/);
-    await pageA.close();
-
-    await expect(pageB.getByTestId("match-found-countdown")).toContainText("0s");
-    const zeroAt = Date.now();
-    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
-    await expect(pageB).toHaveURL(/\/online\?notice=opponent-left&mode=casual$/);
-    expect(Date.now() - zeroAt).toBeGreaterThan(500);
-    await expect(pageB.getByTestId("online-hub-notice")).toContainText(
-      "Your opponent left before the match started.",
-    );
-  } finally {
-    await contextA.close().catch(() => undefined);
-    await contextB.close();
-  }
-});
-
-test("opponent leaving during the Match found modal returns the other player to the queue with a clear notice", async ({
-  browser,
-}) => {
-  const contextA = await playerContext(browser);
-  const contextB = await playerContext(browser);
-  const pageA = await contextA.newPage();
-  const pageB = await contextB.newPage();
-  try {
-    await startCasualQueue(pageA);
-    await startCasualQueue(pageB);
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expectModalA11y(pageA, "opponent-drop");
-    await expect(pageB.getByTestId("match-found-dialog")).toBeVisible();
+    await expectFoundTable(pageA, "Casual");
 
     await pageB.close();
-    await expect(pageA).toHaveURL(/\/online\?notice=opponent-left&mode=casual$/, {
-      timeout: 15_000,
-    });
-    await expect(pageA.getByTestId("online-hub-notice")).toContainText(
-      "Your opponent left before the match started.",
+    await expect(pageA.getByTestId("match-found-enter")).toHaveText("Waiting for them");
+    const droppedAt = Date.now();
+    await expect(pageA.getByTestId("play-notice")).toContainText(
+      "left before the start. Searching again.",
+      { timeout: 15_000 },
     );
+    // A tolerância não é pulada: a volta à fila não é imediata.
+    expect(Date.now() - droppedAt).toBeGreaterThan(500);
     await expect(pageA.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
-    await expect(pageA.getByTestId("queue-panel")).toBeVisible();
+    await expect(pageA).toHaveURL(/\/online$/);
     await pageA.getByTestId("queue-cancel").click();
-    await expect(pageA.getByTestId("quick-match")).toBeVisible();
+    await expect(pageA.getByTestId("play-go")).toBeVisible();
   } finally {
     await contextA.close();
     await contextB.close().catch(() => undefined);

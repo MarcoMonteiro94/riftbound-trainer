@@ -142,7 +142,7 @@ test("home hero, play tiles and shell navigation lead with Online", async ({ pag
     }
     await sideOnline.click();
     await expect(page).toHaveURL(/\/online$/);
-    await expect(page.getByTestId("quick-match")).toBeVisible();
+    await expect(page.getByTestId("play-go")).toBeVisible();
   } else {
     const playTab = page
       .getByTestId("mobile-tab-bar")

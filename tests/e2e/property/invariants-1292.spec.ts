@@ -83,6 +83,49 @@ test.describe("property invariants classification (#1292)", () => {
     expect(found[0]!.detail).toContain("button[Choose Chaos Rune, exhausted]");
   });
 
+  test("a Choose target under the list the player opened (#1309) is allowed while Hide list is one tap away", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-decision="pending">
+          <button style="left:100px;top:200px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>
+          <section role="dialog" aria-modal="true" data-testid="decision"
+            style="position:fixed;left:80px;top:180px;width:500px;height:200px;z-index:10;background:#111">
+            <form data-on-table style="position:absolute;left:10px;top:10px">
+              <ul><li>Chaos Rune</li></ul>
+            </form>
+            <button style="left:20px;top:150px">Hide list</button>
+            <button style="left:300px;top:150px">Confirm</button>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a Choose target under the decision is still a violation without the opened list (#1309)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1" data-decision="pending">
+          <button style="left:100px;top:200px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>
+          <section role="dialog" aria-modal="true" data-testid="decision"
+            style="position:fixed;left:80px;top:180px;width:500px;height:200px;z-index:10;background:#111">
+            <form data-on-table style="position:absolute;left:10px;top:10px">
+              <ul data-folded="true"><li>Chaos Rune</li></ul>
+            </form>
+            <button style="left:300px;top:150px">Confirm</button>
+          </section>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toContain("button[Choose Chaos Rune, exhausted]");
+  });
+
   test("Undo covered by the open Decision is a violation", async ({ page }) => {
     await page.setContent(
       html(`
