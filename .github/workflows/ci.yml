@@ -436,6 +436,9 @@ jobs:
           # checkout is exactly main's (including files main deleted), never the PR's.
           rm -rf src supabase tests/unit
           git checkout origin/main -- src supabase tests/unit
+          # Os testes unitários da main podem importar scripts que o PR ainda não tem; as
+          # fixtures ficam, porque src/lib/sim/ai/levels-tactics.test.ts usa.
+          find tests/unit \( -name '*.test.ts' -o -name '*.test.tsx' \) -delete
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
           pnpm build
