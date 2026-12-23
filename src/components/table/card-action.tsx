@@ -50,9 +50,15 @@ export function placeBy(
   viewport: { width: number; height: number },
   avoid: readonly Rect[] = [],
   cards: readonly Rect[] = [],
-  extra: { readonly keep?: readonly Rect[]; readonly docks?: readonly Rect[] } = {},
+  extra: {
+    readonly keep?: readonly Rect[];
+    readonly docks?: readonly Rect[];
+    /** What the box may never cover besides the selected card (the turn's main button). */
+    readonly hard?: readonly Rect[];
+  } = {},
 ): Placement {
   const keep = extra.keep ?? [];
+  const hard = [anchor, ...(extra.hard ?? [])];
   const clampX = (x: number) => Math.max(MARGIN, Math.min(x, viewport.width - MARGIN - size.width));
   const clampY = (y: number) =>
     Math.max(MARGIN, Math.min(y, viewport.height - MARGIN - size.height));
@@ -86,6 +92,11 @@ export function placeBy(
       candidates.push({ side: "above", left, top: above - lift, lifted: true });
     }
   }
+  const costOf = (box: Rect) =>
+    avoid.reduce((sum, r) => sum + overlap(box, r) * 4, 0) +
+    keep.reduce((sum, r) => sum + overlap(box, r) * 16, 0) +
+    cards.reduce((sum, r) => sum + overlap(box, r) * 2, 0);
+  const clearsHard = (box: Rect) => hard.every((r) => overlap(box, r) === 0);
   let best: { placement: Placement; cost: number } | null = null;
   for (const c of candidates) {
     const fits =
@@ -96,13 +107,34 @@ export function placeBy(
     if (!fits) continue;
     const placement = { side: c.side, left: clampX(c.left), top: clampY(c.top) };
     const box = { ...placement, ...size };
-    const cost =
-      overlap(box, anchor) +
-      avoid.reduce((sum, r) => sum + overlap(box, r) * 4, 0) +
-      keep.reduce((sum, r) => sum + overlap(box, r) * 16, 0) +
-      cards.reduce((sum, r) => sum + overlap(box, r) * 2, 0);
+    if (!clearsHard(box)) continue;
+    const cost = costOf(box);
     if (cost === 0) return placement;
-    if (!c.lifted && (best === null || cost < best.cost)) best = { placement, cost };
+    if (best === null || cost < best.cost) best = { placement, cost };
+  }
+  if (best !== null) return best.placement;
+  // #1308: no candidate by the card clears the hard rects (the selected card and
+  // the turn's main button): scan the viewport for a spot that covers least and
+  // still clears them, so the bar never leaves the screen nor covers the button.
+  const lefts = [
+    ...new Set(
+      [
+        MARGIN,
+        viewport.width - MARGIN - size.width,
+        anchor.left,
+        anchor.left + anchor.width - size.width,
+        centreX,
+      ].map(clampX),
+    ),
+  ];
+  for (let top = MARGIN; top <= viewport.height - MARGIN - size.height; top += LIFT_STEP) {
+    for (const left of lefts) {
+      const placement: Placement = { side: "above", left, top };
+      const box = { ...placement, ...size };
+      if (!clearsHard(box)) continue;
+      const cost = costOf(box);
+      if (best === null || cost < best.cost) best = { placement, cost };
+    }
   }
   return (
     best?.placement ?? {
@@ -130,14 +162,24 @@ export function obstacleElements(scope: HTMLElement | null, anchor: HTMLElement)
         ),
       ]
     : [];
-  const controls = [...document.querySelectorAll<HTMLElement>("button, a[href], summary")];
-  return [...cards, ...controls].filter(
+  const controls = [
+    ...document.querySelectorAll<HTMLElement>("button, a[href], summary, label, input"),
+  ];
+  const found = [...cards, ...controls].filter(
     (el) =>
       el !== anchor &&
       !anchor.contains(el) &&
       !el.closest("[data-card-action]") &&
       (anchorInHand || el.closest('[data-area="hand"]') === null),
   );
+  // A card and the button wrapping it share the same box: counting both would
+  // double its cost and hide the footer controls behind it (#1308). Labels keep
+  // their checkbox as its own obstacle.
+  const isFormLabel = (el: HTMLElement) => el.matches("label, input");
+  return found.filter((el) => {
+    if (isFormLabel(el)) return true;
+    return !found.some((other) => other !== el && !isFormLabel(other) && other.contains(el));
+  });
 }
 
 /**
@@ -211,6 +253,9 @@ export function CardAction({
               el.getBoundingClientRect(),
             ),
             docks: [...(scope.current?.querySelectorAll("[data-chain-slot]") ?? [])].map((el) =>
+              el.getBoundingClientRect(),
+            ),
+            hard: [...document.querySelectorAll('[data-testid="chain-action"]')].map((el) =>
               el.getBoundingClientRect(),
             ),
           },

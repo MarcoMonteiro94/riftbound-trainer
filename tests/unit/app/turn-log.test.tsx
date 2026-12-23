@@ -279,6 +279,9 @@ it("toasts the bot's new line, then hides it after a few seconds", () => {
   });
   const toast = container.querySelector('[data-testid="log-toast"]');
   expect(toast?.textContent).toBe("Bot Ended the turn");
+  const status = container.querySelector('[data-testid="log-toast-status"]');
+  expect(status?.getAttribute("role")).toBe("status");
+  expect(status?.textContent).toBe("Bot Ended the turn");
   act(() => {
     vi.advanceTimersByTime(TOAST_MS + 10);
   });
