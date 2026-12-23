@@ -1057,7 +1057,14 @@ export async function runFlowMatch(
         (window as unknown as { __RIFTBOUND_ONLINE_NAME__?: string }).__RIFTBOUND_ONLINE_NAME__ =
           "Flow P1";
       });
-      await p1.page.getByTestId("online-practice").uncheck();
+      // No celular a caixa fica escondida; quem manda é o botão da mesa.
+      const undoBox = p1.page.getByTestId("online-practice");
+      if (await undoBox.isVisible()) {
+        await undoBox.setChecked(false);
+      } else {
+        const undoToggle = p1.page.getByTestId("online-practice-toggle");
+        if ((await undoToggle.getAttribute("aria-pressed")) === "true") await undoToggle.click();
+      }
       await p1.page.getByTestId("play-go").click();
       await waitUrl(
         p1.page,
