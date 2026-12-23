@@ -45,26 +45,37 @@ export function LogToast({
     const timer = setTimeout(() => setSeen(index), TOAST_MS);
     return () => clearTimeout(timer);
   }, [index, seen, logOpen, inSetup]);
-  if (!fresh) return null;
+  const content = (
+    <>
+      <span className={styles.label}>Bot</span> {text}
+    </>
+  );
   return (
     <>
-      <button
-        type="button"
-        className={styles.toast}
-        aria-controls="practice-turn-log"
-        data-testid="log-toast"
-        onClick={() => {
-          setSeen(index);
-          onOpen();
-        }}
-      >
-        <span className={styles.label}>Bot</span> {text}
-      </button>
+      {fresh ? (
+        <button
+          type="button"
+          className={styles.toast}
+          aria-controls="practice-turn-log"
+          data-testid="log-toast"
+          onClick={() => {
+            setSeen(index);
+            onOpen();
+          }}
+        >
+          {content}
+        </button>
+      ) : null}
       {/* #1343: on a landscape phone the toast would cover the opponent's Base
-          and the target toast. The visual toast stays out; the text is still
-          announced and is always in the Log. */}
-      <p role="status" className={styles.srStatus} data-testid="log-toast-status">
-        <span className={styles.label}>Bot</span> {text}
+          and the target toast. The visual toast stays out; the live region stays
+          mounted so the text is announced and the Log keeps the line. */}
+      <p
+        aria-live="polite"
+        aria-atomic="true"
+        className={styles.srStatus}
+        data-testid="log-toast-status"
+      >
+        {fresh ? content : null}
       </p>
     </>
   );

@@ -175,10 +175,14 @@ export function obstacleElements(scope: HTMLElement | null, anchor: HTMLElement)
   // A card and the button wrapping it share the same box: counting both would
   // double its cost and hide the footer controls behind it (#1308). Labels keep
   // their checkbox as its own obstacle.
+  const obstacles = new Set(found);
   const isFormLabel = (el: HTMLElement) => el.matches("label, input");
   return found.filter((el) => {
     if (isFormLabel(el)) return true;
-    return !found.some((other) => other !== el && !isFormLabel(other) && other.contains(el));
+    for (let parent = el.parentElement; parent !== null; parent = parent.parentElement) {
+      if (obstacles.has(parent) && !isFormLabel(parent)) return false;
+    }
+    return true;
   });
 }
 
@@ -255,9 +259,9 @@ export function CardAction({
             docks: [...(scope.current?.querySelectorAll("[data-chain-slot]") ?? [])].map((el) =>
               el.getBoundingClientRect(),
             ),
-            hard: [...document.querySelectorAll('[data-testid="chain-action"]')].map((el) =>
-              el.getBoundingClientRect(),
-            ),
+            hard: [
+              ...document.querySelectorAll('[data-action-hard], [data-testid="chain-action"]'),
+            ].map((el) => el.getBoundingClientRect()),
           },
         );
         const key = `${Math.round(next.left)} ${Math.round(next.top)} ${next.side}`;

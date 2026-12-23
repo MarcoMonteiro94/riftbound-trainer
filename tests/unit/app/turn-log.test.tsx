@@ -280,12 +280,37 @@ it("toasts the bot's new line, then hides it after a few seconds", () => {
   const toast = container.querySelector('[data-testid="log-toast"]');
   expect(toast?.textContent).toBe("Bot Ended the turn");
   const status = container.querySelector('[data-testid="log-toast-status"]');
-  expect(status?.getAttribute("role")).toBe("status");
+  expect(status?.getAttribute("aria-live")).toBe("polite");
+  expect(status?.getAttribute("aria-atomic")).toBe("true");
   expect(status?.textContent).toBe("Bot Ended the turn");
   act(() => {
     vi.advanceTimersByTime(TOAST_MS + 10);
   });
   expect(container.querySelector('[data-testid="log-toast"]')).toBeNull();
+});
+
+it("keeps the live region mounted before the bot acts and fills it with the line (#1343)", () => {
+  const c = createScenarioController("main-phase");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <LogToast viewer="p2" bot="p1" logOpen={false} onOpen={() => {}} />
+      </MatchProvider>,
+    ),
+  );
+  const status = container.querySelector('[data-testid="log-toast-status"]');
+  expect(status).not.toBeNull();
+  expect(status?.getAttribute("aria-live")).toBe("polite");
+  expect(status?.getAttribute("aria-atomic")).toBe("true");
+  expect(status?.textContent).toBe("");
+  const intent = c.legalIntents("p1").find((i) => i.type === "endTurn");
+  act(() => {
+    c.dispatch(intent!);
+  });
+  expect(container.querySelector('[data-testid="log-toast"]')?.textContent).toBe(
+    "Bot Ended the turn",
+  );
+  expect(status?.textContent).toBe("Bot Ended the turn");
 });
 
 // #684: the result popover already says who won: no bot toast over its title.

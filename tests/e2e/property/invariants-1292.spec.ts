@@ -211,7 +211,7 @@ test.describe("property invariants classification (#1292)", () => {
     expect(found[0]!.detail).toContain(
       "input[?] is covered by play-action > button[Choose runes] (0/49 points reach it, at 88,808)",
     );
-    expect(matchKnown(found[0]!, KNOWN)?.issue).toBe(1308);
+    expect(matchKnown(found[0]!, KNOWN)).toBeUndefined();
   });
 
   test("a bare svg is not masked as the #1308 play-action button", async ({ page }) => {
