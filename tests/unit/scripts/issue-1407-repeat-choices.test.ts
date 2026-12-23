@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import { botInput, botRng, heuristicBot } from "@/lib/sim/ai";
 import { getCardCatalog } from "@/lib/sim/cards/catalog";
 import { earlierChoices, executionLabel } from "@/lib/sim/client/decision";
-import {
-  projectState,
-  type CardDefinition,
-  type CardInstanceId,
-} from "@/lib/sim/engine";
+import { projectState, type CardDefinition, type CardInstanceId } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import {
   answer,
