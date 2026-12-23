@@ -510,44 +510,49 @@ describe("Noxian Guillotine", () => {
   });
 });
 
-describe("Icathian Rain: Do this 6 times: Deal 2 to a unit. (388.1.a)", () => {
+describe("Icathian Rain: Deal 2 to a unit. six times (errata oficial)", () => {
   const rain = cardId("Icathian Rain");
 
-  it("has no target on the spell: it can be played with no unit on the board", () => {
+  it("rejects the play with no unit on the board", () => {
     const game = makeGame({ p1: { hand: [rain] } });
-    game.play(rain);
-    expect(game.state.pendingDecision).toBeNull();
-    finish(game);
-    expect(game.state.chain.items).toHaveLength(0);
-    expect(named(game, "p1", "trash", rain)).toHaveLength(1);
+    expect(rejectionOf(() => game.play(rain)).code).toBe("no_legal_targets");
   });
 
-  it("creates six Reflexive Triggers on the Chain, each choosing its own target", () => {
+  it("chooses six targets while playing and deals 2 to each chosen unit", () => {
     const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id, tank.id] } });
     const [a, b] = zoneIds(game, "p2", "base");
     game.play(rain);
-    expect(game.state.pendingDecision).toBeNull();
-    game.passBoth();
-    for (let i = 0; i < 6; i++) {
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    for (const target of [a, a, a, b, b, b]) {
       expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
-      game.decide(i % 2 === 0 ? [a!] : [b!]);
+      game.decide([target]);
     }
-    expect(game.state.chain.items).toHaveLength(6);
-    expect(game.state.chain.items.every((item) => item.kind === "ability")).toBe(true);
-    while (game.state.chain.items.length > 0) game.passBoth();
+    expect(game.state.pendingDecision).toBeNull();
+    expect(game.state.chain.items).toHaveLength(1);
+    expect(game.state.chain.items[0]!.kind).toBe("card");
+    finish(game);
     expect(game.state.cards[a!]!.damage).toBe(6);
     expect(game.state.cards[b!]!.damage).toBe(6);
   });
 
-  it("deals 2 six times to independently chosen units", () => {
-    const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id, tank.id] } });
-    const [a, b] = zoneIds(game, "p2", "base");
-    cast(game, rain, [[a], [a], [a], [b], [b], [b]]);
-    expect(game.state.cards[a!]!.damage).toBe(6);
-    expect(game.state.cards[b!]!.damage).toBe(6);
+  it("allows six distinct targets, one per line", () => {
+    const game = makeGame({
+      p1: { hand: [rain] },
+      p2: { base: Array<string>(6).fill(tank.id) },
+    });
+    const targets = zoneIds(game, "p2", "base");
+    expect(targets).toHaveLength(6);
+    game.play(rain);
+    for (const target of targets) {
+      expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+      game.decide([target]);
+    }
+    expect(game.state.chain.items).toHaveLength(1);
+    finish(game);
+    for (const target of targets) expect(game.state.cards[target]!.damage).toBe(2);
   });
 
-  it("allows every instruction to target the same unit", () => {
+  it("allows every instruction to target the same unit: 12 damage", () => {
     const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id] } });
     const target = zoneIds(game, "p2", "base")[0]!;
     cast(game, rain);
@@ -1102,7 +1107,6 @@ describe("determinism", () => {
         apply({ type: "passPriority", seat: game.state.chain.priority! });
       };
       intents.push(game.play(rain).intent);
-      passBoth();
       for (const target of [a, a, a, b, b, b]) {
         const decision = game.state.pendingDecision!;
         apply({
