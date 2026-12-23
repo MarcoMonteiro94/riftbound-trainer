@@ -266,7 +266,7 @@ function imageOf(printings: readonly JoinedPrinting[], rep: JoinedPrinting): str
 export function buildRiftHuntCatalog(
   bulkCards: readonly RiftHuntBulkCard[],
   searchCards: readonly RiftHuntCard[],
-  overrides: Pick<CardOverrides, "rulesText"> &
+  overrides: Pick<CardOverrides, "rulesText" | "errata"> &
     Partial<Pick<CardOverrides, "powerCost">> & {
       readonly unitGear?: Readonly<Record<string, boolean>>;
     } = {},
@@ -337,10 +337,14 @@ export function buildRiftHuntCatalog(
     const supertype = bulk.supertype?.toLowerCase() ?? null;
     const domains: Domain[] = catalogDomains(bulk.domains);
     const powerCount = bulk.power ?? 0;
+    const manual =
+      overrides.errata !== undefined && Object.hasOwn(overrides.errata, name)
+        ? overrides.errata[name]!.rulesText
+        : overrides.rulesText !== undefined && Object.hasOwn(overrides.rulesText, name)
+          ? overrides.rulesText[name]!
+          : null;
     const rulesText =
-      overrides.rulesText !== undefined && Object.hasOwn(overrides.rulesText, name)
-        ? [...overrides.rulesText[name]!]
-        : parseRulesText(bulk.text ?? rep.search.rules_text);
+      manual === null ? parseRulesText(bulk.text ?? rep.search.rules_text) : [...manual];
     const prints = new Map<string, RankedPrint>();
     for (const printing of entry.printings) {
       const print = printOf(printing);

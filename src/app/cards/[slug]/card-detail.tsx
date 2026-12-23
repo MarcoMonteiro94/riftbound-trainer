@@ -9,6 +9,7 @@ import {
   cardSlug,
   fromCatalogIndex,
   printFacts,
+  type CardErrata,
   type CatalogCard,
   type CatalogIndex,
 } from "@/lib/sim/cards";
@@ -33,6 +34,7 @@ const SIZES_WIDE = "(min-width: 900px) 640px, 92vw";
 
 export interface CardDetailProps {
   readonly card: CatalogCard;
+  readonly errata?: CardErrata | null;
   readonly variants: readonly { name: string; imageUrl: string | null }[];
   readonly catalog: CatalogIndex;
   readonly savedDecks: readonly EditableDeck[];
@@ -41,6 +43,7 @@ export interface CardDetailProps {
 
 export function CardDetail({
   card,
+  errata,
   variants,
   catalog,
   savedDecks,
@@ -148,6 +151,17 @@ export function CardDetail({
               <>
                 <dt>Artist</dt>
                 <dd data-testid="detail-artist">{artists.join(" · ")}</dd>
+              </>
+            )}
+            {errata && (
+              <>
+                <dt>Errata</dt>
+                <dd data-testid="detail-errata">
+                  Text updated on {errata.date} by{" "}
+                  <a href={errata.source} target="_blank" rel="noreferrer">
+                    official errata
+                  </a>
+                </dd>
               </>
             )}
             <dt>Trainer</dt>

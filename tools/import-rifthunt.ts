@@ -67,6 +67,9 @@ async function main() {
   );
   const { bulk, search } = await fetchAll();
   const { cards, errors } = buildRiftHuntCatalog(bulk, search, overrides);
+  for (const name of Object.keys(overrides.errata ?? {})) {
+    if (!cards.some((card) => card.name === name)) errors.push(`errata: no card named ${name}`);
+  }
   if (errors.length > 0) {
     console.error(`${errors.length} problem(s); catalog.json not written:\n`);
     for (const error of errors) console.error(`- ${error}`);
