@@ -408,8 +408,8 @@
 }
 .resultSecondary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  grid-auto-flow: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
   gap: var(--space-2);
 }
 .resultSecondary > * {
@@ -439,6 +439,17 @@
 .watchReplay {
   white-space: nowrap;
 }
+/* No resultado do bot o replay ocupa a linha inteira, como "Replay same shuffle",
+   em vez de dividir meia linha com um buraco vazio ao lado. */
+.resultSecondary > [data-testid="training-watch-replay"],
+.resultSecondary > [data-testid="training-replay-placeholder"] {
+  grid-column: 1 / -1;
+}
+/* Online: com número ímpar de botões secundários (ex.: Watch replay, View in
+   history e Leave room), o último ocupa a linha inteira e não sobra célula vazia. */
+.result[data-online] .resultSecondary > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 
 /* Ranked result (#1177): the panel sits between the score and the actions. In
    short landscape the card widens and puts head/reason/score beside the rating
@@ -463,6 +474,8 @@
     column-gap: var(--space-4);
     align-content: start;
     width: min(704px, 100%);
+    gap: 6px;
+    padding: 10px var(--space-4);
   }
   .result:has([data-testid="ranked-result"]) .resultHead {
     grid-area: head;
@@ -480,17 +493,18 @@
   .result:has([data-testid="ranked-result"]) .resultActions {
     grid-area: actions;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
     margin-top: 0;
   }
-  /* Status text spans the row; Watch room, Rematch and the secondary links
-     share the row under it so the card fits the short landscape viewport. */
+  /* Status text spans the row; Watch room, Rematch and the wider secondary
+     grid share the row under it so the card fits the short landscape viewport. */
   .result:has([data-testid="ranked-result"]) .resultActions > p {
     grid-column: 1 / -1;
   }
   .result:has([data-testid="ranked-result"]) .resultActions > [data-testid="result-secondary"] {
-    grid-auto-flow: column;
+    grid-column: 3;
+    grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

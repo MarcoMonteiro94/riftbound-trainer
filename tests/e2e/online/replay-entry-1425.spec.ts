@@ -34,10 +34,10 @@ async function contextFor(browser: Browser): Promise<BrowserContext> {
   return context;
 }
 
-async function startCasual(pages: readonly [Page, Page]): Promise<void> {
+async function startCasual(pages: readonly [Page, Page], practice = false): Promise<void> {
   const [pageA, pageB] = pages;
   await pageA.goto(`/online?seed=${SEED}`);
-  await createRoom(pageA, { name: "Ana" });
+  await createRoom(pageA, { name: "Ana", undo: practice });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await pageB.goto(`/online/room/${code}`);
@@ -138,6 +138,33 @@ test("online ranked result offers Watch replay and fits every screen", async ({ 
     await expect(link).toHaveText("Watch replay");
     await expect(link).toHaveAttribute("href", /^\/you\/matches\/[0-9a-f-]{36}\/replay$/i);
     await matrix(pageA, "online-ranked");
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
+
+test("online result without history has no empty secondary cell", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const contextA = await contextFor(browser);
+  const contextB = await contextFor(browser);
+  try {
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+    await startCasual([pageA, pageB], true);
+    await concede(pageA);
+    await expect(pageA.getByTestId("online-view-history")).toHaveCount(0);
+    await expect(pageA.getByTestId("online-watch-replay")).toHaveCount(0);
+    for (const viewport of OVERLAY_VIEWPORTS) {
+      await pageA.setViewportSize({ width: viewport.width, height: viewport.height });
+      for (const theme of OVERLAY_THEMES) {
+        await setOverlayTheme(pageA, theme);
+        await pageA.evaluate(() => document.fonts.ready.then(() => true));
+        const metrics = await measureResult(pageA);
+        expectResultFits(metrics, `online-no-history ${viewport.name} ${theme}`);
+        expect(metrics.secondaryRows.map((row) => row.labels)).toEqual([["Leave room"]]);
+      }
+    }
   } finally {
     await contextA.close();
     await contextB.close();

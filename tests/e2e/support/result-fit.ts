@@ -17,6 +17,11 @@ export interface ResultMetrics {
     readonly hit: boolean;
   }[];
   readonly clipped: readonly string[];
+  readonly secondaryRows: readonly {
+    readonly labels: readonly string[];
+    readonly filled: number;
+    readonly width: number;
+  }[];
   readonly doc: {
     readonly overflowX: number;
     readonly overflowY: number;
@@ -72,14 +77,53 @@ export async function measureResult(page: Page): Promise<ResultMetrics> {
       const cutY = clipsY && element.scrollHeight > element.clientHeight + 1;
       if (cutX || cutY) {
         clipped.push(
-          `${element.tagName.toLowerCase()}[${element.getAttribute("data-testid") ?? ""}]:${(element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40)}`,
+          `${element.tagName.toLowerCase()}[${element.getAttribute("data-testid") ?? ""}]:${(element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40)} (${element.scrollWidth}/${element.clientWidth} x ${element.scrollHeight}/${element.clientHeight})`,
         );
+      }
+    }
+    const secondaryRows: {
+      labels: string[];
+      filled: number;
+      width: number;
+    }[] = [];
+    const secondary = root.querySelector<HTMLElement>('[data-testid="result-secondary"]');
+    if (secondary !== null) {
+      const style = getComputedStyle(secondary);
+      const columnGap = Number.parseFloat(style.columnGap) || 0;
+      const sr = secondary.getBoundingClientRect();
+      const width =
+        sr.width -
+        (Number.parseFloat(style.paddingLeft) || 0) -
+        (Number.parseFloat(style.paddingRight) || 0) -
+        (Number.parseFloat(style.borderLeftWidth) || 0) -
+        (Number.parseFloat(style.borderRightWidth) || 0);
+      const rows = new Map<number, HTMLElement[]>();
+      for (const child of secondary.children) {
+        if (!(child instanceof HTMLElement)) continue;
+        const rect = child.getBoundingClientRect();
+        if (rect.width <= 2 || rect.height <= 2) continue;
+        const top = rect.top;
+        const existing = [...rows.keys()].find((key) => Math.abs(key - top) <= 1);
+        if (existing === undefined) rows.set(top, [child]);
+        else rows.get(existing)!.push(child);
+      }
+      for (const elements of rows.values()) {
+        const widths = elements.map((element) => element.getBoundingClientRect().width);
+        secondaryRows.push({
+          labels: elements.map(
+            (element) =>
+              (element.textContent ?? "").trim() || element.getAttribute("data-testid") || "",
+          ),
+          filled: widths.reduce((sum, value) => sum + value, 0) + columnGap * (elements.length - 1),
+          width,
+        });
       }
     }
     return {
       card: { x: rr.x, y: rr.y, right: rr.right, bottom: rr.bottom },
       actions,
       clipped,
+      secondaryRows,
       doc: {
         overflowX: document.documentElement.scrollWidth - window.innerWidth,
         overflowY: document.documentElement.scrollHeight - window.innerHeight,
@@ -96,6 +140,12 @@ export function expectResultFits(metrics: ResultMetrics, label: string): void {
   expect(metrics.card.right, `${label}: right`).toBeLessThanOrEqual(metrics.viewport.width + 1);
   expect(metrics.card.bottom, `${label}: bottom`).toBeLessThanOrEqual(metrics.viewport.height + 1);
   expect(metrics.clipped, `${label}: clipped text`).toEqual([]);
+  for (const row of metrics.secondaryRows) {
+    expect(
+      Math.abs(row.filled - row.width),
+      `${label}: secondary row ${row.labels.join(" | ")} ends with empty space (${row.filled} of ${row.width})`,
+    ).toBeLessThanOrEqual(1.5);
+  }
   expect(metrics.doc.overflowX, `${label}: horizontal scroll`).toBeLessThanOrEqual(0);
   expect(metrics.doc.overflowY, `${label}: vertical scroll`).toBeLessThanOrEqual(0);
   expect(metrics.doc.scrollY, `${label}: scroll position`).toBe(0);
