@@ -99,7 +99,7 @@ describe("CI pipeline (#882/#1074)", () => {
   it("shards the serial online E2E in three balanced jobs (#1074/#1226/#1456)", () => {
     const online = jobBlock(workflow, "online");
     expect(online).toContain("timeout-minutes: 12");
-    expect(online.match(/weights: "44:72:60"/g)).toHaveLength(3);
+    expect(online.match(/weights: "58:44:74"/g)).toHaveLength(3);
     expect(online).not.toContain("55:45");
     expect(online).toContain(
       "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online ${{ matrix.args }}",
