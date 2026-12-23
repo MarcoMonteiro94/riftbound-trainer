@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { CardDefinition, CardInstanceId } from "@/lib/sim/engine";
-import { defsOf, free, makeGame, namedIn, settle } from "./helpers";
+import { attack, defsOf, free, makeGame, namedIn, placeAt, settle } from "./helpers";
 
 const pricey: CardDefinition = {
   ...free("Daring Poro"),
@@ -81,5 +81,22 @@ describe("banish, then play", () => {
     drain(game);
     expect(namedIn(game, "p1", "base", poro.id)).toHaveLength(1);
     expect(namedIn(game, "p2", "base", sergeant.id)).toHaveLength(1);
+  });
+
+  it("Rek'Sai - Swarm Queen banishes the card it cannot pay", () => {
+    const queen = free("Rek'Sai - Swarm Queen");
+    const game = makeGame(
+      {
+        p1: { base: [queen.id], mainDeck: [pricey.id, gust.id, gust.id] },
+        p2: { base: [sergeant.id], mainDeck: [gust.id] },
+      },
+      defsOf(queen, pricey, gust, sergeant),
+    );
+    const [attacker] = namedIn(game, "p1", "base", queen.id);
+    placeAt(game, 0, "p2", namedIn(game, "p2", "base", sergeant.id));
+    attack(game, [attacker!]);
+    settle(game);
+    drain(game);
+    expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
   });
 });
