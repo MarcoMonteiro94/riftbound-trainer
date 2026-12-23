@@ -38,23 +38,28 @@ import { parseArgs } from "node:util";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
   hasPersonaMeasurements,
+  hasPersonaMeasurementRounds,
   savePersonaMeasurements,
-  type PersonaMeasurement,
+  type PersonaMeasurementInput,
 } from "@/lib/db/persona-measurements";
 import { listPersonaVersions } from "@/lib/db/persona-versions";
 import { createPgPool } from "@/lib/db/pool";
 import { assertDatabaseTarget } from "@/lib/db/target-guard";
 import { BOT_LEVELS, isBotLevel, type BotLevel } from "@/lib/sim/ai";
 import {
+  catalogVersion,
   currentVersion,
   findPersona,
   PERSONAS,
   PERSONA_PLANNER_BUDGET,
+  usableVersion,
   type Persona,
   type PersonaVersion,
 } from "@/server/online/personas";
 import {
+  comparablePairedDifference,
   gamesToSeparate,
+  measurementRoundId,
   pairedDifference,
   playRulerGame,
   RULER_DECKS,
@@ -62,12 +67,13 @@ import {
   RULER_PLAYERS,
   RULER_SEED,
   rulerBattery,
+  rulerFingerprints,
   rulerGameKey,
-  rulerVersion,
   summarizeGroup,
   summarizeRuler,
   weakenedPersona,
   type RulerDifference,
+  type RulerFingerprints,
   type RulerGameResult,
   type RulerGameSpec,
   type RulerGroupRow,
@@ -246,6 +252,8 @@ export interface RulerSampleSize {
 export interface PersonaMeasureReport {
   readonly issue: 1365;
   readonly rulerVersion: string;
+  readonly roundId: string;
+  readonly rulerFingerprint: RulerFingerprints;
   readonly seed: number;
   readonly pairs: number;
   readonly player: RulerPlayerName;
@@ -273,7 +281,13 @@ export interface PersonaMeasureReport {
 export interface PersonaMeasureDeps {
   readonly cache: RulerCache;
   readonly versionOf: (persona: Persona) => Promise<PersonaVersion>;
+  /** Versão anterior da persona (para herança e diferença pareada). */
+  readonly previousVersionOf?: (
+    persona: Persona,
+    current: PersonaVersion,
+  ) => Promise<PersonaVersion | null>;
   readonly rulerVersion: string;
+  readonly rulerFingerprint?: RulerFingerprints;
   readonly shouldStop?: () => boolean;
   /** Troca o motor de partida (testes). */
   readonly play?: (spec: RulerGameSpec) => RulerGameResult;
@@ -304,23 +318,24 @@ function sampleSizes(rows: readonly RulerRow[]): RulerSampleSize[] {
 }
 
 /**
- * Só a ordem de jogar. As personas avançam juntas e cada uma começa por um deck
- * diferente (a de índice p pelo deck p % 8); os níveis e os assentos de um deck
- * andam juntos. Assim um lote cortado não fica preso a um ou dois decks.
+ * Só a ordem de jogar. As raias (uma persona/versão por raia) avançam juntas e
+ * cada uma começa por um deck diferente (a de índice p pelo deck p % 8); os
+ * níveis e os assentos de um deck andam juntos. Assim um lote cortado não fica
+ * preso a um ou dois decks.
  */
 function queueOrder(
-  specs: readonly RulerGameSpec[],
-  options: Pick<PersonaMeasureOptions, "personas" | "pairs" | "levels">,
+  lanes: readonly (readonly RulerGameSpec[])[],
+  options: Pick<PersonaMeasureOptions, "pairs" | "levels">,
 ): RulerGameSpec[] {
   const block = options.levels.length * 2;
   const decks = RULER_DECKS.length;
-  const perPersona = options.pairs * decks * block;
   const queue: RulerGameSpec[] = [];
   for (let pair = 0; pair < options.pairs; pair += 1) {
     for (let step = 0; step < decks; step += 1) {
-      for (let p = 0; p < options.personas.length; p += 1) {
-        const start = p * perPersona + (pair * decks + ((p + step) % decks)) * block;
-        queue.push(...specs.slice(start, start + block));
+      for (let p = 0; p < lanes.length; p += 1) {
+        const lane = lanes[p]!;
+        const start = (pair * decks + ((p + step) % decks)) * block;
+        queue.push(...lane.slice(start, start + block));
       }
     }
   }
@@ -333,13 +348,37 @@ export async function runPersonaMeasure(
 ): Promise<PersonaMeasureReport> {
   const battery = { rulerVersion: deps.rulerVersion, pairs: options.pairs, levels: options.levels };
   const budget = options.player === "planner" ? { budget: options.budget } : {};
-  const specs: RulerGameSpec[] = [];
-  const controlOriginal = new Set<RulerGameSpec>();
-  const controlWeak: RulerGameSpec[] = [];
+  interface Plan {
+    readonly persona: Persona;
+    readonly version: PersonaVersion;
+    readonly previous: PersonaVersion | null;
+    readonly inherited: boolean;
+    readonly currentSpecs: readonly RulerGameSpec[];
+    readonly previousSpecs: readonly RulerGameSpec[];
+  }
+  const plans: Plan[] = [];
   for (const persona of options.personas) {
     const version = await deps.versionOf(persona);
-    specs.push(...rulerBattery({ persona, version, player: options.player, ...budget }, battery));
+    const previous =
+      version.version > 0 ? ((await deps.previousVersionOf?.(persona, version)) ?? null) : null;
+    // Só pesos novos na heurística: o comportamento não muda, herda a medição
+    // da versão anterior. Troca de deck não herda.
+    const inherited =
+      options.player === "heuristic" && previous !== null && previous.deckId === version.deckId;
+    const specs = (v: PersonaVersion): RulerGameSpec[] =>
+      rulerBattery({ persona, version: v, player: options.player, ...budget }, battery);
+    plans.push({
+      persona,
+      version,
+      previous,
+      inherited,
+      currentSpecs: specs(version),
+      previousSpecs: previous === null ? [] : specs(previous),
+    });
   }
+  const specs: RulerGameSpec[] = plans.flatMap((plan) => [...plan.currentSpecs]);
+  const controlOriginal = new Set<RulerGameSpec>();
+  const controlWeak: RulerGameSpec[] = [];
   if (options.control !== undefined) {
     const version = await deps.versionOf(options.control);
     const subject = { persona: options.control, version, player: options.player, ...budget };
@@ -348,8 +387,13 @@ export async function runPersonaMeasure(
       ...rulerBattery({ ...subject, persona: weakenedPersona(options.control) }, battery),
     );
   }
+  const lanes: RulerGameSpec[][] = [];
+  for (const plan of plans) {
+    if (!plan.inherited) lanes.push([...plan.currentSpecs]);
+    if (plan.previous !== null) lanes.push([...plan.previousSpecs]);
+  }
   // O controle vem primeiro: um lote cortado pelo tempo não fica sem ele.
-  const queue = [...controlOriginal, ...controlWeak, ...queueOrder(specs, options)];
+  const queue = [...controlOriginal, ...controlWeak, ...queueOrder(lanes, options)];
   const results = new Map<string, RulerGameResult>();
   const play = deps.play ?? ((spec: RulerGameSpec) => playRulerGame(spec));
   let played = 0;
@@ -367,13 +411,61 @@ export async function runPersonaMeasure(
     }
     results.set(key, result);
   }
+  // A versão herdada usa o resultado da anterior no mesmo slot de partida.
+  for (const plan of plans) {
+    if (!plan.inherited || plan.previous === null) continue;
+    const slot = (spec: RulerGameSpec): string =>
+      [spec.level, spec.deckIndex, spec.pair, spec.personaSeat].join("|");
+    const previousBySlot = new Map(plan.previousSpecs.map((spec) => [slot(spec), spec]));
+    for (const current of plan.currentSpecs) {
+      const previous = previousBySlot.get(slot(current));
+      if (previous === undefined) continue;
+      const result = results.get(rulerGameKey(previous));
+      if (result !== undefined) results.set(rulerGameKey(current), result);
+    }
+  }
   const playedOf = (list: Iterable<RulerGameSpec>): RulerPlayed[] =>
     [...list].flatMap((spec) => {
       const result = results.get(rulerGameKey(spec));
       return result === undefined ? [] : [{ spec, result }];
     });
   const games = playedOf(specs);
-  const rows = summarizeRuler(games);
+  const previousPlayed = playedOf(plans.flatMap((plan) => [...plan.previousSpecs]));
+  const rows = summarizeRuler(games).map((row) => {
+    const plan = plans.find(
+      (candidate) =>
+        candidate.persona.id === row.personaId && candidate.version.version === row.personaVersion,
+    );
+    if (plan === undefined) return row;
+    if (plan.inherited && plan.previous !== null) {
+      return {
+        ...row,
+        inheritedFromVersion: plan.previous.version,
+        noEffectOnPlay: true,
+        paired: null,
+      };
+    }
+    if (plan.previous === null) return row;
+    const current = games.filter(
+      (game) =>
+        game.spec.persona.id === row.personaId &&
+        game.spec.version.version === row.personaVersion &&
+        game.spec.player === row.player &&
+        game.spec.level === row.level,
+    );
+    const previous = previousPlayed.filter(
+      (game) =>
+        game.spec.persona.id === row.personaId &&
+        game.spec.version.version === plan.previous!.version &&
+        game.spec.player === row.player &&
+        game.spec.level === row.level,
+    );
+    const difference = comparablePairedDifference(previous, current);
+    return {
+      ...row,
+      paired: difference === null ? null : { ...difference, version: plan.previous.version },
+    };
+  });
   const group = summarizeGroup(rows);
   const warnings = group
     .filter((row) => row.decks < RULER_DECKS.length)
@@ -395,9 +487,24 @@ export async function runPersonaMeasure(
     };
   }
   const missing = queue.filter((spec) => !results.has(rulerGameKey(spec))).length;
+  const roundId = measurementRoundId({
+    rulerVersion: deps.rulerVersion,
+    seed: RULER_SEED,
+    pairs: options.pairs,
+    player: options.player,
+    ...(options.player === "planner" ? { budget: options.budget } : {}),
+    levels: options.levels,
+  });
   return {
     issue: 1365,
     rulerVersion: deps.rulerVersion,
+    roundId,
+    rulerFingerprint: deps.rulerFingerprint ?? {
+      version: deps.rulerVersion,
+      bots: Object.fromEntries(BOT_LEVELS.map((level) => [level, ""])) as Record<BotLevel, string>,
+      decks: "",
+      seeds: "",
+    },
     seed: RULER_SEED,
     pairs: options.pairs,
     player: options.player,
@@ -416,9 +523,14 @@ export async function runPersonaMeasure(
 }
 
 /** Só linhas com a bateria inteira viram medição (o controle nunca é gravado). */
-export function measurementsOf(report: PersonaMeasureReport): PersonaMeasurement[] {
+export function measurementsOf(report: PersonaMeasureReport): PersonaMeasurementInput[] {
   return report.rows
-    .filter((row) => row.games === report.gamesPerRow)
+    .filter(
+      (row) =>
+        row.games === report.gamesPerRow &&
+        row.botDecks.length === RULER_DECKS.length &&
+        row.deckResults.length === RULER_DECKS.length,
+    )
     .map((row) => ({
       rulerVersion: row.rulerVersion,
       personaId: row.personaId,
@@ -434,6 +546,20 @@ export function measurementsOf(report: PersonaMeasureReport): PersonaMeasurement
       avgTurns: row.avgTurns,
       avgPoints: row.avgPoints,
       avgBotPoints: row.avgBotPoints,
+      roundId: report.roundId,
+      pairs: report.pairs,
+      botDecks: row.botDecks,
+      deckResults: row.deckResults,
+      pairedVersion: row.paired?.version ?? null,
+      pairedGames: row.paired?.games ?? null,
+      pairedDifference: row.paired?.difference ?? null,
+      pairedCiLow: row.paired?.interval.low ?? null,
+      pairedCiHigh: row.paired?.interval.high ?? null,
+      inheritedFromVersion: row.inheritedFromVersion,
+      noEffectOnPlay: row.noEffectOnPlay,
+      rulerBots: report.rulerFingerprint.bots,
+      rulerDecks: report.rulerFingerprint.decks,
+      rulerSeeds: report.rulerFingerprint.seeds,
     }));
 }
 
@@ -446,16 +572,34 @@ async function main(argv: readonly string[] = process.argv.slice(2)): Promise<vo
     if (options.apply && !(await hasPersonaMeasurements(db!))) {
       throw new Error("persona_measurements is missing: apply migration 0019 first");
     }
+    if (options.apply && !(await hasPersonaMeasurementRounds(db!))) {
+      throw new Error("persona_measurements columns are missing: apply migration 0020 first");
+    }
     const deadline =
       options.maxMinutes === undefined ? null : performance.now() + options.maxMinutes * 60_000;
+    const recordsCache = new Map<string, Awaited<ReturnType<typeof listPersonaVersions>>>();
+    const recordsOf = async (persona: Persona) => {
+      if (!recordsCache.has(persona.id)) {
+        recordsCache.set(
+          persona.id,
+          db === null ? null : await listPersonaVersions(db, persona.id),
+        );
+      }
+      return recordsCache.get(persona.id) ?? null;
+    };
+    const fingerprint = rulerFingerprints();
     const report = await runPersonaMeasure(options, {
       cache: fileRulerCache(options.stateDir, options.shard.index),
-      versionOf: async (persona) =>
-        currentVersion(
-          persona,
-          (db === null ? null : await listPersonaVersions(db, persona.id)) ?? [],
-        ),
-      rulerVersion: rulerVersion(),
+      versionOf: async (persona) => currentVersion(persona, (await recordsOf(persona)) ?? []),
+      previousVersionOf: async (persona, current) => {
+        if (current.version <= 0) return null;
+        if (current.previousVersion === 0) return catalogVersion(persona);
+        const records = (await recordsOf(persona)) ?? [];
+        const record = records.find((entry) => entry.version === current.previousVersion);
+        return record === undefined ? null : usableVersion(persona, record);
+      },
+      rulerVersion: fingerprint.version,
+      rulerFingerprint: fingerprint,
       shouldStop: () => options.replayOnly || (deadline !== null && performance.now() >= deadline),
       log: (line) => process.stderr.write(`persona-measure: ${line}\n`),
     });

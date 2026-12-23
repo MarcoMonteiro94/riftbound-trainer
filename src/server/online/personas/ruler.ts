@@ -118,34 +118,56 @@ export interface RulerVersionOptions {
 export const RULER_PROBES = 4;
 export const RULER_PROBE_STEPS = 150;
 
+export interface RulerFingerprints {
+  /** Impressão combinada (a mesma de `rulerVersion`). */
+  readonly version: string;
+  /** Uma impressão por bot do nível fixo. */
+  readonly bots: Readonly<Record<BotLevel, string>>;
+  /** Deck de torneio com as definições das cartas. */
+  readonly decks: string;
+  /** Seed base, teto de jogadas e sondagens. */
+  readonly seeds: string;
+}
+
 /**
  * Impressão digital da régua: os parâmetros dos níveis, as jogadas de partidas
  * fixas de cada bot contra ele mesmo (o comportamento, não o texto do código),
  * os decks de torneio com as definições das cartas, a seed base e o teto de
  * jogadas. Uma mudança que só apareça depois de `probeSteps` jogadas e não
  * mexa nos parâmetros passa despercebida.
+ *
+ * `rulerFingerprints` roda as sondagens uma vez e devolve a impressão
+ * combinada e as partes (por bot, decks e seeds) para a leitura dizer qual bot
+ * mudou. `rulerVersion` é o mesmo valor de sempre.
  */
-export function rulerVersion(options: RulerVersionOptions = {}): string {
+export function rulerFingerprints(options: RulerVersionOptions = {}): RulerFingerprints {
   const seed = options.seed ?? RULER_SEED;
   const factory = options.botFactory ?? createBot;
   const probes = options.probes ?? RULER_PROBES;
   const probeSteps = options.probeSteps ?? RULER_PROBE_STEPS;
+  const header = JSON.stringify({ format: 1, seed, maxSteps: RULER_MAX_STEPS, probes, probeSteps });
+  const constants = JSON.stringify([
+    LEVEL_NOISE,
+    LEVEL_BUDGETS,
+    LEVEL_ROLLOUT_DEPTH,
+    EASY_NOISE,
+    EASY_WEIGHTS,
+    DEFAULT_HEURISTIC_WEIGHTS,
+  ]);
   const hash = createHash("sha256");
-  hash.update(JSON.stringify({ format: 1, seed, maxSteps: RULER_MAX_STEPS, probes, probeSteps }));
-  hash.update(
-    JSON.stringify([
-      LEVEL_NOISE,
-      LEVEL_BUDGETS,
-      LEVEL_ROLLOUT_DEPTH,
-      EASY_NOISE,
-      EASY_WEIGHTS,
-      DEFAULT_HEURISTIC_WEIGHTS,
-    ]),
-  );
+  const seedsHash = createHash("sha256");
+  const decksHash = createHash("sha256");
+  hash.update(header);
+  seedsHash.update(header);
+  hash.update(constants);
   for (const deck of RULER_DECKS) {
-    hash.update(JSON.stringify([tournamentDeckConfig(deck), tournamentDeckDefinitions(deck)]));
+    const encoded = JSON.stringify([tournamentDeckConfig(deck), tournamentDeckDefinitions(deck)]);
+    hash.update(encoded);
+    decksHash.update(encoded);
   }
+  const botLogs = new Map<BotLevel, unknown[]>();
   for (const level of BOT_LEVELS) {
+    const logs: unknown[] = [];
     for (let probe = 0; probe < probes; probe += 1) {
       const p1 = RULER_DECKS[(probe * 2) % RULER_DECKS.length]!;
       const p2 = RULER_DECKS[(probe * 2 + 1) % RULER_DECKS.length]!;
@@ -159,10 +181,68 @@ export function rulerVersion(options: RulerVersionOptions = {}): string {
         maxSteps: probeSteps,
         botSeed: probeSeed,
       });
-      hash.update(JSON.stringify([level, probe, match.log]));
+      const entry: [BotLevel, number, typeof match.log] = [level, probe, match.log];
+      logs.push(entry);
+      hash.update(JSON.stringify(entry));
     }
+    botLogs.set(level, logs);
   }
-  return `r1-${hash.digest("hex").slice(0, 16)}`;
+  const bots = Object.fromEntries(
+    BOT_LEVELS.map((level) => {
+      const botHash = createHash("sha256");
+      const budgets = LEVEL_BUDGETS as Readonly<Partial<Record<BotLevel, number>>>;
+      const depths = LEVEL_ROLLOUT_DEPTH as Readonly<Partial<Record<BotLevel, number>>>;
+      const params = [
+        level,
+        LEVEL_NOISE[level],
+        budgets[level],
+        depths[level],
+        level === "facil" ? [EASY_NOISE, EASY_WEIGHTS] : null,
+        DEFAULT_HEURISTIC_WEIGHTS,
+      ];
+      botHash.update(JSON.stringify(params));
+      for (const entry of botLogs.get(level) ?? []) botHash.update(JSON.stringify(entry));
+      return [level, `b-${botHash.digest("hex").slice(0, 16)}`];
+    }),
+  ) as Record<BotLevel, string>;
+  return {
+    version: `r1-${hash.digest("hex").slice(0, 16)}`,
+    bots,
+    decks: `d-${decksHash.digest("hex").slice(0, 16)}`,
+    seeds: `s-${seedsHash.digest("hex").slice(0, 16)}`,
+  };
+}
+
+/** Versão da régua: impressão combinada dos bots, decks e seeds. */
+export function rulerVersion(options: RulerVersionOptions = {}): string {
+  return rulerFingerprints(options).version;
+}
+
+export interface RulerRoundInput {
+  readonly rulerVersion: string;
+  readonly seed?: number;
+  readonly pairs: number;
+  readonly player: RulerPlayerName;
+  readonly budget?: number;
+  readonly levels?: readonly BotLevel[];
+}
+
+/**
+ * Id determinístico de uma rodada de medição: repetir o mesmo relatório grava
+ * o mesmo id; outro recorte (pares, jogador, níveis ou orçamento) dá outro.
+ */
+export function measurementRoundId(input: RulerRoundInput): string {
+  const levels = BOT_LEVELS.filter((level) => (input.levels ?? BOT_LEVELS).includes(level));
+  const body = JSON.stringify({
+    format: 1,
+    rulerVersion: input.rulerVersion,
+    seed: input.seed ?? RULER_SEED,
+    pairs: input.pairs,
+    player: input.player,
+    budget: input.player === "planner" ? (input.budget ?? null) : null,
+    levels,
+  });
+  return `m-${createHash("sha256").update(body).digest("hex").slice(0, 16)}`;
 }
 
 /** A persona como a régua a mede: uma versão com um jogador. */
@@ -308,6 +388,18 @@ export interface RulerPlayed {
   readonly result: RulerGameResult;
 }
 
+export interface RulerDeckResult {
+  /** Índice do deck do bot em `RULER_DECKS`. */
+  readonly deckIndex: number;
+  readonly games: number;
+  readonly wins: number;
+}
+
+export interface RulerPairedDifference extends RulerDifference {
+  /** Versão anterior comparável da mesma persona. */
+  readonly version: number;
+}
+
 export interface RulerRow {
   readonly rulerVersion: string;
   readonly personaId: string;
@@ -320,11 +412,23 @@ export interface RulerRow {
   readonly unfinished: number;
   /** Decks dos bots que entraram (índices em `RULER_DECKS`). */
   readonly botDecks: readonly number[];
+  /** Resultado por deck do bot (a média do grupo pesa cada deck igual). */
+  readonly deckResults: readonly RulerDeckResult[];
   readonly winRate: number;
   readonly interval: Interval;
   readonly avgTurns: number;
   readonly avgPoints: number;
   readonly avgBotPoints: number;
+  /** Comparação pareada com a versão anterior, quando comparável. */
+  readonly paired: RulerPairedDifference | null;
+  /** Versão anterior de onde a medição foi herdada (só pesos na heurística). */
+  readonly inheritedFromVersion: number | null;
+  /** Pesos não mudam jogada com a heurística: a medição herdada não tem efeito no jogo. */
+  readonly noEffectOnPlay: boolean;
+}
+
+export interface RulerGroupDeckResult extends RulerDeckResult {
+  readonly winRate: number;
 }
 
 export interface RulerGroupRow {
@@ -339,6 +443,10 @@ export interface RulerGroupRow {
   readonly interval: Interval;
   /** Metade da largura do IC95%. */
   readonly margin: number;
+  /** Resultado somado por deck do bot, com cada deck pesando igual. */
+  readonly deckResults: readonly RulerGroupDeckResult[];
+  /** Média das taxas por deck do bot (cada deck pesa igual). */
+  readonly deckWinRate: number;
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): T[][] {
@@ -363,6 +471,16 @@ export function summarizeRuler(played: readonly RulerPlayed[]): RulerRow[] {
   ).map((group) => {
     const { spec } = group[0]!;
     const wins = group.filter(({ result }) => result.won === true).length;
+    const deckTotals = new Map<number, { games: number; wins: number }>();
+    for (const game of group) {
+      const entry = deckTotals.get(game.spec.deckIndex) ?? { games: 0, wins: 0 };
+      entry.games += 1;
+      if (game.result.won === true) entry.wins += 1;
+      deckTotals.set(game.spec.deckIndex, entry);
+    }
+    const deckResults: RulerDeckResult[] = [...deckTotals.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([deckIndex, entry]) => ({ deckIndex, ...entry }));
     return {
       rulerVersion: spec.rulerVersion,
       personaId: spec.persona.id,
@@ -372,13 +490,17 @@ export function summarizeRuler(played: readonly RulerPlayed[]): RulerRow[] {
       level: spec.level,
       games: group.length,
       wins,
-      botDecks: [...new Set(group.map((game) => game.spec.deckIndex))].sort((a, b) => a - b),
+      botDecks: deckResults.map((deck) => deck.deckIndex),
+      deckResults,
       unfinished: group.filter(({ result }) => result.won === null).length,
       winRate: wins / group.length,
       interval: wilsonInterval(wins, group.length),
       avgTurns: average(group.map(({ result }) => result.turns)),
       avgPoints: average(group.map(({ result }) => result.points)),
       avgBotPoints: average(group.map(({ result }) => result.botPoints)),
+      paired: null,
+      inheritedFromVersion: null,
+      noEffectOnPlay: false,
     };
   });
 }
@@ -386,7 +508,8 @@ export function summarizeRuler(played: readonly RulerPlayed[]): RulerRow[] {
 /**
  * Média do grupo por jogador e bot: cada persona pesa igual, mesmo com a
  * bateria pela metade. A margem usa o número efetivo de partidas, que é o total
- * quando todas jogaram o mesmo tanto.
+ * quando todas jogaram o mesmo tanto. `deckWinRate` é a média por deck do bot:
+ * cada deck pesa igual, independente de quantas vezes entrou.
  */
 export function summarizeGroup(rows: readonly RulerRow[]): RulerGroupRow[] {
   return groupBy(rows, (row) => `${row.player}|${row.level}`).map((group) => {
@@ -395,6 +518,22 @@ export function summarizeGroup(rows: readonly RulerRow[]): RulerGroupRow[] {
     const winRate = average(group.map((row) => row.winRate));
     const effective = group.length ** 2 / group.reduce((sum, row) => sum + 1 / row.games, 0);
     const interval = wilsonInterval(winRate * effective, effective);
+    const deckTotals = new Map<number, { games: number; wins: number }>();
+    for (const row of group) {
+      for (const deck of row.deckResults ?? []) {
+        const entry = deckTotals.get(deck.deckIndex) ?? { games: 0, wins: 0 };
+        entry.games += deck.games;
+        entry.wins += deck.wins;
+        deckTotals.set(deck.deckIndex, entry);
+      }
+    }
+    const deckResults: RulerGroupDeckResult[] = [...deckTotals.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([deckIndex, entry]) => ({
+        deckIndex,
+        ...entry,
+        winRate: entry.games === 0 ? 0 : entry.wins / entry.games,
+      }));
     return {
       player: group[0]!.player,
       level: group[0]!.level,
@@ -405,6 +544,8 @@ export function summarizeGroup(rows: readonly RulerRow[]): RulerGroupRow[] {
       winRate,
       interval,
       margin: (interval.high - interval.low) / 2,
+      deckResults,
+      deckWinRate: average(deckResults.map((deck) => deck.winRate)),
     };
   });
 }
@@ -439,6 +580,45 @@ export function pairedDifference(
   const variance = n < 2 ? 0 : diffs.reduce((sum, d) => sum + (d - mean) ** 2, 0) / (n - 1);
   const half = n < 2 ? 1 : 1.959963984540054 * Math.sqrt(variance / n);
   return { games: n, difference: mean, interval: { low: mean - half, high: mean + half } };
+}
+
+function gameSlot({ spec }: { readonly spec: RulerGameSpec }): string {
+  return [spec.level, spec.deckIndex, spec.pair, spec.personaSeat].join("|");
+}
+
+/**
+ * Diferença pareada só quando os dois lados são a mesma medição comparável:
+ * mesma régua, mesma persona, mesmo jogador e exatamente os mesmos pares
+ * (mesmos slots de partida). Sem versão anterior comparável devolve `null`,
+ * nunca zero.
+ */
+export function comparablePairedDifference(
+  before: readonly RulerPlayed[],
+  after: readonly RulerPlayed[],
+): RulerDifference | null {
+  if (before.length === 0 || after.length === 0) return null;
+  const firstBefore = before[0]!.spec;
+  const firstAfter = after[0]!.spec;
+  if (
+    firstBefore.rulerVersion !== firstAfter.rulerVersion ||
+    firstBefore.player !== firstAfter.player ||
+    firstBefore.persona.id !== firstAfter.persona.id
+  ) {
+    return null;
+  }
+  const sameContext = (game: RulerPlayed, ref: RulerGameSpec): boolean =>
+    game.spec.rulerVersion === ref.rulerVersion &&
+    game.spec.player === ref.player &&
+    game.spec.persona.id === ref.persona.id;
+  if (!before.every((game) => sameContext(game, firstBefore))) return null;
+  if (!after.every((game) => sameContext(game, firstAfter))) return null;
+  const slotsOf = (games: readonly RulerPlayed[]): string =>
+    [...new Set(games.map(gameSlot))].sort().join(";");
+  if (slotsOf(before) !== slotsOf(after)) return null;
+  const diff = pairedDifference(before, after);
+  return diff.games > 0 && diff.games === before.length && diff.games === after.length
+    ? diff
+    : null;
 }
 
 /**
