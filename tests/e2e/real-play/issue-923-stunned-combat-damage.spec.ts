@@ -16,7 +16,7 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 1;
+const SEED = 290;
 
 const logText = async (page: Page): Promise<string> =>
   (
@@ -30,7 +30,7 @@ const cardLabel = async (page: Page, region: string, prefix: string): Promise<st
   (await regionCards(page, region)).find((label) => label.startsWith(prefix)) ?? "";
 
 // #923: a Stunned unit does not contribute its Might to Combat damage (424.1.b),
-// but still needs its full Might to die (424.1.c). Fixed deck + seed 1: the opening
+// but still needs its full Might to die (424.1.c). Fixed deck + seed 290: the opening
 // hand has Tideturner (2 Might) and Back Off; on turn 3 the bot's First Mate (3 Might)
 // holds Sunken Temple. Moving Tideturner in opens a Combat Showdown; Back Off from
 // hand stuns First Mate before Focus closes it. On main, First Mate still dealt its
@@ -51,16 +51,12 @@ test("a Stunned unit deals no Combat damage after Back Off (424.1.b)", async ({ 
 
   await startMatch(page, { deck: STUNNED_COMBAT_DECK, seed: SEED, skipAnimation: true });
 
-  // Turn 1: Tideturner into the Base; confirm its optional choose on play with no target.
+  // Turn 1: Tideturner into the Base. No unit of yours is at another location, so
+  // nothing is asked (#1387).
   await playFromHand(page, "Tideturner");
   const decision = page.getByTestId("decision");
-  await expect(decision).toBeVisible();
-  const showDecision = decision.getByRole("button", { name: "Show decision" });
-  if (await showDecision.isVisible().catch(() => false)) {
-    await showDecision.evaluate((el) => (el as HTMLButtonElement).click());
-  }
-  await decision.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect.poll(() => cardLabel(page, "Your Base", "Tideturner")).toContain("2 Might");
+  await expect(decision).toContainText("No decision pending.");
   await endTurn(page);
 
   // Turns 2-3: the bot's First Mate holds Sunken Temple by turn 3.
