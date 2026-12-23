@@ -11,7 +11,8 @@ import {
   type MatchSnapshot,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { loadReplayTimeline } from "@/lib/sim/replay";
+import { loadReplayTimeline, replayDefinitions } from "@/lib/sim/replay";
+import { replayTable } from "@/lib/sim/replay/table";
 import { PostgresOnlineStore } from "@/server/online/postgres-store";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import { createTestDatabase, requireDatabaseUrl, type TestDatabase } from "./support/test-database";
@@ -209,6 +210,31 @@ describe("match replays (#1364)", () => {
     expect(keptIds).toEqual(expect.arrayContaining([human, ids[2]!, ids[3]!]));
     expect(keptIds).not.toContain(ids[0]);
     expect(keptIds).not.toContain(ids[1]);
+  });
+
+  it("puts the p2 player at the bottom of their own replay (#1424)", async () => {
+    const { matchId } = await playAndSweep();
+    const stored = await vi.waitFor(async () => {
+      const found = await read(matchId, B);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(stored.viewerSeat).toBe("p2");
+    expect(stored.spectator).toBe(false);
+
+    const { replay } = stored;
+    const defs = replayDefinitions(replay.config);
+    const timeline = loadReplayTimeline(replay, { viewer: "p2", defs });
+    const { table } = replayTable(timeline.stateAt(timeline.lastReliableStep!), {
+      replay,
+      defs,
+      names: { p1: "Alice", p2: "Bob" },
+      viewer: "p2",
+      openHands: true,
+    });
+    expect(table.you.seat).toBe("p2");
+    expect(table.you.title).toBe("Bob");
+    expect(table.opponent.seat).toBe("p1");
   });
 
   it("changes nothing without the migration", async () => {

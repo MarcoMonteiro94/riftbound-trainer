@@ -64,7 +64,7 @@ test("hides a Hidden card, keeps it secret from the opponent and plays it on a l
   await page.getByRole("button", { name: "Play here: b-bf-3" }).click();
   await expect(facedownZone(page).getByRole("img")).toHaveCount(0);
   await expect(
-    page.getByRole("list", { name: "You's units at b-bf-3" }).getByRole("img", {
+    page.getByRole("list", { name: "Your units at b-bf-3" }).getByRole("img", {
       name: /^a-unit-2/,
     }),
   ).toHaveCount(2);
