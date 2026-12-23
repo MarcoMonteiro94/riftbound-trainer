@@ -7,6 +7,7 @@
  */
 
 import type { DeckList } from "@/lib/sim/cards/deck-list";
+import type { MatchReplay } from "@/lib/sim/replay/format";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
 import type { SeatCosmetics } from "@/lib/cosmetics";
@@ -23,6 +24,7 @@ import {
   type MatchHistoryDetailsInput,
   type MatchHistoryDetailsRecord,
 } from "./history-details";
+import type { LegendResult, PersonaMatchSample, PersonaVersionRecord } from "./persona-versions";
 import type { MatchCosmetics, MatchMode } from "./protocol";
 import {
   applyRankedOutcome,
@@ -76,6 +78,15 @@ export interface RoomRecord {
          * A seat with `personaId` is a simulated online player.
          */
         readonly personaId?: string;
+        /**
+         * Versão, pesos e erro com que a persona começou a partida atual
+         * (#1318); lido no início de cada partida, nunca vai para views.
+         */
+        readonly personaProfile?: {
+          readonly version: number;
+          readonly weights: Readonly<Record<string, number>>;
+          readonly errorRate: number;
+        };
       }
     >
   >;
@@ -179,6 +190,11 @@ export interface OnlineStore {
   /** Match history newest first, optionally filtered by account/mode/season. */
   listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]>;
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null>;
+  /**
+   * Guarda o replay de uma partida do histórico (#1364), uma vez por
+   * `matchId`. `false` sem a migration 0018. Sem o método, não há replay.
+   */
+  recordMatchReplay?(matchId: string, replay: MatchReplay): Promise<boolean>;
   /** Totals (and account W/L when filtered by account) for the matching matches. */
   getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary>;
   /**
@@ -192,6 +208,20 @@ export interface OnlineStore {
    * human queue keeps working. Optional stores default to ready.
    */
   personaSchemaReady?(): Promise<boolean>;
+  /**
+   * Versões gravadas de uma persona, da mais antiga à atual (#1318). `null`
+   * sem a migration 0017: o servidor segue com o catálogo e não troca de deck.
+   */
+  listPersonaVersions?(personaId: string): Promise<PersonaVersionRecord[] | null>;
+  /**
+   * Grava uma versão nova. `false` quando a migration 0017 não existe ou o
+   * número de versão já foi usado (outro processo gravou antes).
+   */
+  appendPersonaVersion?(record: PersonaVersionRecord): Promise<boolean>;
+  /** Últimas partidas terminadas da persona, da mais nova à mais antiga (#1318). */
+  personaRecentMatches?(personaId: string, limit: number): Promise<PersonaMatchSample[]>;
+  /** Vitórias por Legend na temporada, sem espelhos (#1318). */
+  legendResults?(season: string): Promise<LegendResult[]>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
   /** Liveness probe for `/readyz` (Postgres runs `select 1`); absent means memory store. */
@@ -231,6 +261,7 @@ export class MemoryOnlineStore implements OnlineStore {
   private readonly rankedMatches = new Map<string, RankedMatchRecord>();
   private readonly matchHistory = new Map<string, MatchHistoryRecord>();
   private readonly matchHistoryDetails = new Map<string, MatchHistoryDetailsRecord>();
+  private readonly personaVersions = new Map<string, PersonaVersionRecord[]>();
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly roomTtlMs: number;
@@ -445,6 +476,68 @@ export class MemoryOnlineStore implements OnlineStore {
 
   async personaSchemaReady(): Promise<boolean> {
     return true;
+  }
+
+  async listPersonaVersions(personaId: string): Promise<PersonaVersionRecord[]> {
+    return [...(this.personaVersions.get(personaId) ?? [])];
+  }
+
+  async appendPersonaVersion(record: PersonaVersionRecord): Promise<boolean> {
+    const list = this.personaVersions.get(record.personaId) ?? [];
+    if (list.some((entry) => entry.version === record.version)) return false;
+    this.personaVersions.set(
+      record.personaId,
+      [...list, { ...record, weights: { ...record.weights } }].sort(
+        (a, b) => a.version - b.version,
+      ),
+    );
+    return true;
+  }
+
+  async personaRecentMatches(personaId: string, limit: number): Promise<PersonaMatchSample[]> {
+    return [...this.matchHistory.values()]
+      .flatMap((match) => {
+        const seat =
+          match.p1PersonaId === personaId ? "p1" : match.p2PersonaId === personaId ? "p2" : null;
+        if (seat === null) return [];
+        const deck = seat === "p1" ? match.p1Deck : match.p2Deck;
+        return [
+          {
+            matchId: match.matchId,
+            sample: {
+              legend: deck.legend,
+              won: match.winnerSeat === seat,
+              finishedAt: match.finishedAt,
+            },
+          },
+        ];
+      })
+      .sort((a, b) => b.sample.finishedAt - a.sample.finishedAt || (a.matchId < b.matchId ? 1 : -1))
+      .slice(0, Math.max(0, Math.trunc(limit)))
+      .map((entry) => entry.sample);
+  }
+
+  async legendResults(season: string): Promise<LegendResult[]> {
+    const totals = new Map<string, { games: number; wins: number }>();
+    for (const match of this.matchHistory.values()) {
+      if (match.season !== season || match.p1Deck.legend === match.p2Deck.legend) continue;
+      // Mesmo recorte das Estatísticas: os dois lados identificados e distintos.
+      const p1 = match.p1AccountId ?? match.p1PersonaId;
+      const p2 = match.p2AccountId ?? match.p2PersonaId;
+      if (p1 === null || p1 === undefined || p2 === null || p2 === undefined || p1 === p2) continue;
+      for (const [seat, deck] of [
+        ["p1", match.p1Deck],
+        ["p2", match.p2Deck],
+      ] as const) {
+        const row = totals.get(deck.legend) ?? { games: 0, wins: 0 };
+        row.games += 1;
+        if (match.winnerSeat === seat) row.wins += 1;
+        totals.set(deck.legend, row);
+      }
+    }
+    return [...totals]
+      .map(([legend, row]) => ({ legend, ...row }))
+      .sort((a, b) => (a.legend < b.legend ? -1 : 1));
   }
 
   async recordMatchHistory(input: MatchHistoryInput): Promise<MatchHistoryRecord> {

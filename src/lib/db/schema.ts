@@ -20,6 +20,7 @@ import type { DeckList } from "../sim/cards/deck-list";
 import type { BugReportContext, FeedbackStatus, FeedbackType } from "../feedback";
 import type { DeckMeta } from "../sim/online/decks";
 import type { RoomRecord } from "../sim/online/store";
+import type { MatchReplay } from "../sim/replay/format";
 
 /**
  * Profile da conta (F8, issue #1003): 1 linha por usuário do Supabase Auth.
@@ -58,6 +59,37 @@ export const personas = pgTable(
   (t) => [
     check("personas_id_check", sql`char_length(btrim(${t.id})) between 1 and 80`),
     check("personas_nick_check", sql`char_length(btrim(${t.nick})) between 1 and 80`),
+  ],
+);
+
+/**
+ * Histórico de versões das personas (#1318): pesos e deck, data, motivo e a
+ * versão anterior (0 = catálogo, que não é gravado). Só servidor: RLS sem
+ * policies.
+ */
+export const personaVersions = pgTable(
+  "persona_versions",
+  {
+    personaId: text("persona_id")
+      .notNull()
+      .references(() => personas.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    weights: jsonb("weights").$type<Record<string, number>>().notNull(),
+    deckId: text("deck_id").notNull(),
+    reason: text("reason").notNull(),
+    previousVersion: integer("previous_version").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.personaId, t.version] }),
+    check("persona_versions_version_check", sql`${t.version} >= 1`),
+    check(
+      "persona_versions_previous_check",
+      sql`${t.previousVersion} >= 0 and ${t.previousVersion} < ${t.version}`,
+    ),
+    check("persona_versions_weights_check", sql`jsonb_typeof(${t.weights}) = 'object'`),
+    check("persona_versions_deck_check", sql`char_length(btrim(${t.deckId})) between 1 and 80`),
+    check("persona_versions_reason_check", sql`char_length(btrim(${t.reason})) between 1 and 400`),
   ],
 );
 
@@ -382,6 +414,29 @@ export const matchHistoryDeckCards = pgTable(
     index("match_history_deck_cards_card_name_idx").on(t.cardName, t.section),
   ],
 );
+
+/**
+ * Replay de uma partida online terminada (#1364), no formato de
+ * `src/lib/sim/replay/format.ts`. Sobrevive à sala; só o servidor lê e escreve
+ * (RLS ligada, sem policy). Nunca guarda conta nem marca de persona.
+ */
+export const matchReplays = pgTable("match_replays", {
+  matchId: uuid("match_id")
+    .primaryKey()
+    .references(() => matchHistory.matchId, { onDelete: "cascade" }),
+  formatVersion: integer("format_version").notNull(),
+  config: jsonb("config").$type<MatchReplay["config"]>().notNull(),
+  players: jsonb("players").$type<MatchReplay["players"]>().notNull(),
+  deckLists: jsonb("deck_lists").$type<MatchReplay["deckLists"]>().notNull(),
+  cosmetics: jsonb("cosmetics").$type<MatchReplay["cosmetics"]>(),
+  cardArts: jsonb("card_arts").$type<MatchReplay["cardArts"]>(),
+  intents: jsonb("intents").$type<MatchReplay["intents"]>().notNull(),
+  defsHash: text("defs_hash").notNull(),
+  finalHash: text("final_hash").notNull(),
+  engineVersion: text("engine_version").notNull(),
+  checkpoints: jsonb("checkpoints").$type<MatchReplay["checkpoints"]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Perfil Ranked por conta e temporada UTC (`YYYY-MM`, F8 #1008). Cada mês tem

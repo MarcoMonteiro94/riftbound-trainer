@@ -5,22 +5,33 @@
  * perdida e responde ao pedido de Rematch (às vezes recusa). Também mantém a
  * presença do assento como conectada para a UI, sem qualquer etiqueta.
  *
+ * No começo de cada partida (#1318) lê a versão atual e a prática de cada
+ * persona e guarda no assento; a partida inteira usa esse perfil. A escolha da
+ * jogada é o planejador de turno em fatias (`search-queue.ts`), começada assim
+ * que o estado chega e aplicada quando o tempo da persona vence.
+ *
  * A partida continua autoritativa no `MatchSession`/`room-match`: cada jogada
  * da persona entra por `applyIntentEnvelope` (strict, persistido), e por isso
  * sobrevive a restart/reidratação, spectators e Rematch.
  */
 
-import type { Seat } from "@/lib/sim/engine";
+import type { IntentInput, Seat } from "@/lib/sim/engine";
 import { chooseTimeoutIntent, type RoomRecord } from "@/lib/sim/online";
 import {
   buildPersonaInput,
-  choosePersonaIntent,
+  catalogProfile,
   findPersona,
+  heuristicPersonaPlayer,
+  openPersonaBrain,
+  searchPersonaIntent,
+  type Persona,
+  type PersonaBrain,
   personaAcceptsRematch,
   personaActionableCount,
   personaRematchDelayMs,
   personaTurnDelayMs,
 } from "../personas";
+import type { SearchOutcome } from "../search-queue";
 import { applyIntentEnvelope } from "../room-match";
 import { castRematchVote } from "../handlers/rematch";
 import { SEATS } from "../room-support";
@@ -33,6 +44,9 @@ interface PendingMove {
   readonly seq: number;
   readonly delayMs: number;
   readonly handle: RoomScheduleHandle;
+  readonly optionCount: number;
+  /** `true` quando o estado mudou: a busca para na próxima fatia. */
+  cancelled: boolean;
 }
 
 interface PendingRematch {
@@ -51,7 +65,11 @@ interface PersonaRoomState {
   readonly moves: Map<Seat, PendingMove>;
   readonly rematches: Map<Seat, PendingRematch>;
   readonly rejections: Map<Seat, RejectionState>;
+  /** A sessão do planejador de cada assento vale para uma partida. */
+  readonly brains: Map<Seat, { readonly matchId: string; readonly brain: PersonaBrain }>;
   loggedMatchId: string | null;
+  /** Partida cujo perfil ainda está sendo lido: nada é jogado antes. */
+  profiling: string | null;
 }
 
 function personaOfRoomSeat(room: ActiveRoom, seat: Seat) {
@@ -82,7 +100,9 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         moves: new Map(),
         rematches: new Map(),
         rejections: new Map(),
+        brains: new Map(),
         loggedMatchId: null,
+        profiling: null,
       };
       states.set(room, state);
     }
@@ -92,6 +112,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
   const clearMove = (state: PersonaRoomState, seat: Seat): void => {
     const pending = state.moves.get(seat);
     if (pending === undefined) return;
+    pending.cancelled = true;
     pending.handle.cancel();
     state.moves.delete(seat);
   };
@@ -280,11 +301,65 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     }
   }
 
+  /**
+   * Versão atual, pesos e erro de cada persona na partida que começa, guardados
+   * no assento (a sala reidratada continua com o mesmo perfil).
+   */
+  async function assignProfiles(room: ActiveRoom, matchId: string): Promise<void> {
+    const profiles: Partial<Record<Seat, Awaited<ReturnType<typeof catalogProfile>>>> = {};
+    for (const seat of SEATS) {
+      const persona = personaOfRoomSeat(room, seat);
+      const legend = room.resolvedDecks[seat]?.summary.legend;
+      if (persona === null || legend === undefined) continue;
+      profiles[seat] = await rt.personaProfiles.matchProfile(persona, legend);
+    }
+    if (room.session?.matchId !== matchId) return;
+    let changed = false;
+    for (const seat of SEATS) {
+      const profile = profiles[seat];
+      const runtimeSeat = room.seats[seat];
+      const recordSeat = room.record.seats[seat];
+      if (profile === undefined || runtimeSeat === undefined || recordSeat === undefined) continue;
+      changed = true;
+      room.seats = { ...room.seats, [seat]: { ...runtimeSeat, personaProfile: profile } };
+      room.record = {
+        ...room.record,
+        seats: { ...room.record.seats, [seat]: { ...recordSeat, personaProfile: profile } },
+      };
+    }
+    if (!changed) return;
+    try {
+      await rt.store.updateRoom(room.record);
+    } catch (error) {
+      rt.onError(error);
+    }
+  }
+
+  function brainFor(
+    room: ActiveRoom,
+    state: PersonaRoomState,
+    seat: Seat,
+    persona: Persona,
+  ): PersonaBrain {
+    const session = room.session!;
+    const existing = state.brains.get(seat);
+    if (existing !== undefined && existing.matchId === session.matchId) return existing.brain;
+    const brain = openPersonaBrain(rt.personaPlayer, persona, {
+      matchId: session.matchId,
+      profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
+      ownDeck: session.config.players[seat],
+    });
+    state.brains.set(seat, { matchId: session.matchId, brain });
+    return brain;
+  }
+
   async function runMove(
     room: ActiveRoom,
     state: PersonaRoomState,
     seat: Seat,
     pending: PendingMove,
+    search: SearchOutcome<IntentInput> | null,
+    fallback: () => IntentInput | null,
   ): Promise<void> {
     const persona = personaOfRoomSeat(room, seat);
     if (persona === null) return;
@@ -301,22 +376,13 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     }
     const startedAt = performance.now();
     const cpuStartedAt = process.cpuUsage();
-    let optionCount = 0;
-    let thinkMs = 0;
     let ok = false;
     try {
-      const input = buildPersonaInput(session.state, seat, session.defs, persona, {
-        matchId: session.matchId,
-        legal: session.legalFor(seat),
-      });
-      optionCount = personaActionableCount(input.legal);
-      if (optionCount === 0) {
+      const intent = search === null ? fallback() : search.value;
+      if (intent === null) {
         sync(room);
         return;
       }
-      const thinkStartedAt = performance.now();
-      const intent = choosePersonaIntent(input, persona, pending.matchId, rt.personaPlayer);
-      thinkMs = Math.max(0, performance.now() - thinkStartedAt);
       const outcome = await applyIntentEnvelope(rt, room, seat, {
         intentId: `persona:${session.matchId}:${pending.seq}:${seat}:${persona.id}`,
         expectedSeq: pending.seq,
@@ -415,7 +481,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       rt.onError(error);
       sync(room);
     } finally {
-      const blockMs = Math.max(0, performance.now() - startedAt);
+      const applyMs = Math.max(0, performance.now() - startedAt);
       const cpu = process.cpuUsage(cpuStartedAt);
       rt.onPersonaAction?.({
         roomCode: room.record.code,
@@ -423,10 +489,10 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         personaId: persona.id,
         matchId: pending.matchId,
         seq: pending.seq,
-        optionCount,
+        optionCount: pending.optionCount,
         delayMs: pending.delayMs,
-        thinkMs,
-        blockMs,
+        thinkMs: search?.busyMs ?? 0,
+        blockMs: Math.max(applyMs, search?.maxSliceMs ?? 0),
         cpuMs: (cpu.user + cpu.system) / 1000,
         ok,
       });
@@ -434,6 +500,10 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
   }
 
   function sync(room: ActiveRoom): void {
+    // Sala já descartada: a pessoa pode sair enquanto o perfil é lido do banco,
+    // e quem começou a partida ainda notifica a sala. Recriar o estado dela
+    // faria a persona jogar numa sala que não existe mais.
+    if (rt.roomsByCode.get(room.record.code) !== room) return;
     const state = stateOf(room);
     if (!rt.personaSettings.enabled) {
       clearMoves(state);
@@ -452,6 +522,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       return;
     }
     logPersonaMatch(room, state);
+    if (state.profiling === session.matchId) return;
     const matchId = session.matchId;
     const seq = session.seq;
     for (const seat of SEATS) {
@@ -485,18 +556,46 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         seq,
         continuesTurn,
       });
+      const input = buildPersonaInput(session.state, seat, session.defs, persona, {
+        matchId,
+        legal,
+      });
+      // A busca começa já (em fatias, uma por vez); o tempo de gente corre
+      // junto e a jogada só entra quando ele vence.
+      const brain = brainFor(room, state, seat, persona);
+      const flag = { cancelled: false };
+      const search = rt.personaSearch.run(
+        () => searchPersonaIntent(input, persona, matchId, brain),
+        () => flag.cancelled,
+      );
+      search.catch(() => {});
       const next: PendingMove = {
         matchId,
         seq,
         delayMs,
+        optionCount,
+        get cancelled() {
+          return flag.cancelled;
+        },
+        set cancelled(value: boolean) {
+          flag.cancelled = value;
+        },
         handle: rt.schedule(() => {
-          void rt
-            .enqueueRoom(room, async () => {
+          const apply = (outcome: SearchOutcome<IntentInput> | null): Promise<void> =>
+            rt.enqueueRoom(room, async () => {
               if (state.moves.get(seat) !== next) return;
               state.moves.delete(seat);
-              await runMove(room, state, seat, next);
-            })
-            .catch((error: unknown) => rt.onError(error));
+              await runMove(room, state, seat, next, outcome, () =>
+                // A busca falhou: a heurística do estilo joga no lugar.
+                heuristicPersonaPlayer.choose(input, persona),
+              );
+            });
+          rt.trackBackground(
+            search.then(apply, (error: unknown) => {
+              rt.onError(error);
+              return apply(null);
+            }),
+          );
         }, delayMs),
       };
       state.moves.set(seat, next);
@@ -528,13 +627,27 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       }
       return changed ? { ...base, seats } : base;
     },
-    onMatchStarted(room) {
+    async onMatchStarted(room, session) {
       const state = stateOf(room);
       clearMoves(state);
       clearRematches(state);
       clearRejections(state);
+      state.brains.clear();
       state.loggedMatchId = null;
       logPersonaMatch(room, state);
+      if (
+        rt.personaSettings.enabled &&
+        SEATS.some((seat) => room.seats[seat]?.personaId !== undefined)
+      ) {
+        state.profiling = session.matchId;
+        try {
+          await assignProfiles(room, session.matchId);
+        } catch (error) {
+          rt.onError(error);
+        } finally {
+          if (state.profiling === session.matchId) state.profiling = null;
+        }
+      }
       sync(room);
     },
     onMatchFinished(room) {
@@ -572,6 +685,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       clearMoves(state);
       clearRematches(state);
       clearRejections(state);
+      state.brains.clear();
       states.delete(room);
     },
   };

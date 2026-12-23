@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgeCheck, Crown, History, Mail, User } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Crown, Eye, History, Mail, User } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { InviteSection } from "@/app/account/invite-section";
@@ -15,6 +15,8 @@ export interface AccountScreenProps {
   readonly showStatsLink?: boolean;
   /** Admin (`ADMIN_EMAILS`): vê a seção de convites (#1320). */
   readonly admin?: boolean;
+  /** Entradas só do admin (#1362), montadas no servidor. */
+  readonly adminLinks?: readonly { readonly href: string; readonly label: string }[];
   /** `SUPABASE_SECRET_KEY` + URL presentes no servidor. */
   readonly invitesConfigured?: boolean;
   /** Convites já carregados no servidor (status derivado no instante da página). */
@@ -30,6 +32,7 @@ export function AccountScreen({
   premium,
   showStatsLink = true,
   admin = false,
+  adminLinks = [],
   invitesConfigured = false,
   initialInvites = [],
   offlinePack,
@@ -99,6 +102,17 @@ export function AccountScreen({
                   Stats &amp; match history
                 </Link>
               ) : null}
+              {adminLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={styles.switchAction}
+                  data-testid="account-admin-link"
+                >
+                  <Eye aria-hidden="true" size={14} strokeWidth={1.8} />
+                  {link.label}
+                </Link>
+              ))}
               {COSMETICS_ENABLED ? (
                 <Link
                   href="/cosmetics"

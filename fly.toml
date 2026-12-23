@@ -37,12 +37,12 @@ primary_region = "iad"
 [http_service]
   internal_port = 3011
   force_https = true
-  # Para a máquina quando não há conexões (custo); o proxy da Fly a religa na
-  # próxima requisição/WS. Conexões WS abertas mantêm a máquina ligada e as salas
-  # vivem no Postgres (ONLINE_STORE=postgres), então sobrevivem ao stop.
-  auto_stop_machines = "stop"
+  # Máquina sempre ligada (#1356): as mesas persona × persona não abrem conexão,
+  # então o proxy não pode pará-la com ninguém conectado. As salas vivem no
+  # Postgres (ONLINE_STORE=postgres) e sobrevivem a um restart/deploy.
+  auto_stop_machines = "off"
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
   processes = ["app"]
 
 [[http_service.checks]]

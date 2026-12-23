@@ -88,6 +88,7 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
   "play-hub-setup-816",
   "play-hub-thumbs",
   "radiance",
+  "replay-storage-1364",
   "repro-hunt-r3",
   "response-completeness",
   "rune-payment",

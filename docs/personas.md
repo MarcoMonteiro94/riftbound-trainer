@@ -5,13 +5,17 @@ aparece em 20–30 s (sorteado), uma persona entra como oponente na Casual; e um
 agendador mantém até N mesas persona × persona jogando sozinhas na Casual e na
 Ranked, com o mesmo motor, relógio, histórico e Elo. A persona não é um bot de
 "Play vs Bot": os bots Easy, Normal, Hard e Master continuam fixos e intocados;
-aqui os nomes são sempre `persona`.
+aqui os nomes são sempre `persona`. A parte 4 (#1318) faz as personas jogarem
+com o planejador de turno, aprenderem no modo rápido, ganharem prática e
+trocarem de deck sem sair do estilo.
 
 ## Catálogo
 
 `src/server/online/personas/catalog.ts` versiona 24 personas (3 para cada um dos
 8 decks de torneio de `TOURNAMENT_DECKS`): nick inventado, card back, deck de
-torneio, estilo (pesos da heurística), habilidade (0–100, vira ruído), faixa de
+torneio, estilo (`styleId`: faixa dos pesos do planejador; `style`: pesos fixos
+da heurística), fidelidade ao deck (`loyalty`, 0–1), habilidade (0–100, vira
+chance de erro), faixa de
 tempo por jogada, horário (UTC) em que costuma jogar, chance de recusar Rematch
 e chance de desistir de partida perdida. Os nicks foram conferidos contra os
 nomes publicados dos eventos das fontes em `docs/tournament-decks.md` (lista no
@@ -81,32 +85,32 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
 
 ## Catálogo atual (24 personas)
 
-| Nick         | Deck                          | Habilidade | Horário UTC | Chance de desistir |
-| ------------ | ----------------------------- | ---------: | ----------: | -----------------: |
-| kuroz7       | Kennen – Heart of the Tempest |         82 |       00–12 |               0.12 |
-| flickerfox   | Kennen – Heart of the Tempest |         64 |       01–14 |               0.18 |
-| RuneRush99   | Kennen – Heart of the Tempest |         48 |       02–13 |               0.28 |
-| VoidMuncher  | Sett – The Boss               |         78 |       03–13 |               0.10 |
-| BrassBrawler | Sett – The Boss               |         56 |       04–15 |               0.22 |
-| stack4ever   | Sett – The Boss               |         41 |       05–19 |               0.34 |
-| SandCastle   | Rek'sai – Void Burrower       |         75 |       06–20 |               0.14 |
-| GloomKnight  | Rek'sai – Void Burrower       |         60 |       07–17 |               0.17 |
-| BorrowedTide | Rek'sai – Void Burrower       |         44 |       08–20 |               0.26 |
-| Zapz1n       | Azir – Emperor of the Sands   |         80 |       09–20 |               0.11 |
-| Sunspire     | Azir – Emperor of the Sands   |         57 |       10–24 |               0.20 |
-| gildedpawn   | Azir – Emperor of the Sands   |         39 |       11–21 |               0.32 |
-| Nyxtral      | Nasus – Curator of the Sands  |         84 |       12–01 |               0.09 |
-| CuratorKid   | Nasus – Curator of the Sands  |         62 |       13–01 |               0.19 |
-| DustJackal   | Nasus – Curator of the Sands  |         46 |       14–03 |               0.30 |
-| TempoBlade   | Fiora – Grand Duelist         |         86 |       15–01 |               0.08 |
-| riposte_gg   | Fiora – Grand Duelist         |         66 |       16–03 |               0.16 |
-| SilverParry  | Fiora – Grand Duelist         |         50 |       17–04 |               0.25 |
-| BladeCadence | Irelia – Blade Dancer         |         81 |       18–08 |               0.13 |
-| dancinblades | Irelia – Blade Dancer         |         59 |       19–08 |               0.21 |
-| IoniaOrBust  | Irelia – Blade Dancer         |         43 |       20–06 |               0.36 |
-| MoonlitTilt  | Diana – Scorn of the Moon     |         79 |       21–09 |               0.12 |
-| lunar_lynx   | Diana – Scorn of the Moon     |         61 |       22–08 |               0.18 |
-| EclipseMain  | Diana – Scorn of the Moon     |         47 |       23–13 |               0.31 |
+| Nick         | Deck inicial                  | Estilo  | Fidelidade | Habilidade | Horário UTC | Chance de desistir |
+| ------------ | ----------------------------- | ------- | ---------: | ---------: | ----------: | -----------------: |
+| kuroz7       | Kennen – Heart of the Tempest | rusher  |       0.90 |         82 |       00–12 |               0.12 |
+| flickerfox   | Kennen – Heart of the Tempest | saver   |       0.35 |         64 |       01–14 |               0.18 |
+| RuneRush99   | Kennen – Heart of the Tempest | rusher  |       0.30 |         48 |       02–13 |               0.28 |
+| VoidMuncher  | Sett – The Boss               | holder  |       0.92 |         78 |       03–13 |               0.10 |
+| BrassBrawler | Sett – The Boss               | holder  |       0.70 |         56 |       04–15 |               0.22 |
+| stack4ever   | Sett – The Boss               | saver   |       0.45 |         41 |       05–19 |               0.34 |
+| SandCastle   | Rek'sai – Void Burrower       | rusher  |       0.80 |         75 |       06–20 |               0.14 |
+| GloomKnight  | Rek'sai – Void Burrower       | rusher  |       0.55 |         60 |       07–17 |               0.17 |
+| BorrowedTide | Rek'sai – Void Burrower       | gambler |       0.25 |         44 |       08–20 |               0.26 |
+| Zapz1n       | Azir – Emperor of the Sands   | holder  |       0.95 |         80 |       09–20 |               0.11 |
+| Sunspire     | Azir – Emperor of the Sands   | holder  |       0.50 |         57 |       10–24 |               0.20 |
+| gildedpawn   | Azir – Emperor of the Sands   | saver   |       0.60 |         39 |       11–21 |               0.32 |
+| Nyxtral      | Nasus – Curator of the Sands  | holder  |       0.88 |         84 |       12–01 |               0.09 |
+| CuratorKid   | Nasus – Curator of the Sands  | holder  |       0.65 |         62 |       13–01 |               0.19 |
+| DustJackal   | Nasus – Curator of the Sands  | saver   |       0.40 |         46 |       14–03 |               0.30 |
+| TempoBlade   | Fiora – Grand Duelist         | saver   |       0.96 |         86 |       15–01 |               0.08 |
+| riposte_gg   | Fiora – Grand Duelist         | saver   |       0.75 |         66 |       16–03 |               0.16 |
+| SilverParry  | Fiora – Grand Duelist         | gambler |       0.50 |         50 |       17–04 |               0.25 |
+| BladeCadence | Irelia – Blade Dancer         | rusher  |       0.85 |         81 |       18–08 |               0.13 |
+| dancinblades | Irelia – Blade Dancer         | rusher  |       0.60 |         59 |       19–08 |               0.21 |
+| IoniaOrBust  | Irelia – Blade Dancer         | gambler |       0.20 |         43 |       20–06 |               0.36 |
+| MoonlitTilt  | Diana – Scorn of the Moon     | gambler |       0.70 |         79 |       21–09 |               0.12 |
+| lunar_lynx   | Diana – Scorn of the Moon     | rusher  |       0.45 |         61 |       22–08 |               0.18 |
+| EclipseMain  | Diana – Scorn of the Moon     | holder  |       0.30 |         47 |       23–13 |               0.31 |
 
 ## Identidade, histórico e estatísticas (#1316)
 
@@ -174,19 +178,22 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   `online_rooms.seats` (jsonb, como as salas pessoa × persona). O store expõe
   `listPlayingRooms()` (Postgres: `online_rooms ⋈ online_matches` em
   `playing`; memória: mesmo contrato); no boot o agendador reidrata essas salas
-  com `findRoom`/`onRoomLoaded` e as personas continuam de onde pararam. Hoje o
-  servidor da Fly para quando não há conexões (`auto_stop_machines = "stop"`,
-  `min_machines_running = 0`): uma mesa persona × persona não abre conexão, então
-  a máquina pode parar com ela em andamento — a sala fica no Postgres e retoma
-  no próximo wake/restart. Para as mesas rodarem sem interrupção é preciso
-  `auto_stop_machines = "off"` (ou `min_machines_running = 1`), o que custa uma
-  máquina `shared-cpu-1x` 512 MB sempre ligada (ver `docs/DEPLOY.md`).
-- **Jogador plugável**: `choosePersonaIntent` delega o movimento a um
-  `PersonaPlayer` (`behavior.ts`; default `heuristicPersonaPlayer`, com os pesos
-  e ruído da persona; desistência de partida perdida fica fora dele). O player
-  pode ser injetado em `RoomManagerOptions.personaPlayer` e em
-  `runPersonaFastBatch({ player })`; trocar a heurística pelo planejador de
-  turno (#1329) não exige mexer nas salas nem nos bots fixos.
+  com `findRoom`/`onRoomLoaded` e as personas continuam de onde pararam. O
+  servidor da Fly fica sempre ligado (`auto_stop_machines = "off"`,
+  `min_machines_running = 1`, #1356), porque uma mesa persona × persona não abre
+  conexão (ver `docs/DEPLOY.md`).
+- **Ocupação (#1360)**: persona não tem socket, mas ocupa o assento enquanto a
+  partida está `playing`. Espectador que sai, pessoa que cai ou `leave` não
+  descartam a sala; contra persona vale a mesma carência de desconexão de 90 s
+  entre pessoas, também numa sala reidratada. O agendador só conta mesas que
+  estão no runtime e confere de novo a cada 30 s.
+- **Jogador plugável**: a jogada sai de um `PersonaPlayer`
+  (`planner-player.ts`). O servidor usa o `heuristicPersonaPlayer`, ou o
+  `plannerPersonaPlayer` (#1318) com `ONLINE_PERSONA_PLANNER=1` (#1356); o modo
+  rápido e o `personas:learn` continuam com o planejador. A heurística também
+  joga quando uma busca falha, e a desistência de partida perdida fica fora do
+  player. O player pode ser injetado em `RoomManagerOptions.personaPlayer` e em
+  `runPersonaFastBatch({ player })`.
 
 ## Modo rápido e calibração (#1317)
 
@@ -210,11 +217,102 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   memória do processo do servidor com 2 mesas de personas + 1 partida entre
   pessoas estão em [`docs/personas-calibration-1317.md`](./personas-calibration-1317.md).
 
+## Planejador de turno no servidor (#1318)
+
+A persona joga com `createTurnPlanner` (#1329), orçamento 120
+(`TURN_PLANNER_BUDGETS.small`), com os pesos da versão atual dela. Os níveis do
+"Play vs Bot" não mudam. A habilidade vira **erro**: a cada jogada com 2+ opções,
+um sorteio determinístico por persona + partida + seq troca o planejador por uma
+jogada da heurística com ruído alto. O ritmo de gente (`personaTurnDelayMs`) não
+muda.
+
+Uma decisão do planejador pode levar mais de 1 s, então ela nunca roda de uma vez:
+`search-queue.ts` consome o gerador `search` em fatias de até ~8 ms, devolvendo
+o event loop entre elas, com **uma busca por vez no processo**. A busca começa
+quando o estado chega e a jogada entra quando o tempo de gente vence (o que
+demorar mais); uma mudança de estado cancela a busca. O planejador pausa também
+entre os dry runs dos intents legais (`pauseInLegal`, `legalIntentSteps` no
+engine; mesma lista, mesma ordem), senão um único passo passava de 400 ms.
+
+## Estilo fixo (#1318)
+
+Cada estilo tem uma faixa fechada por peso (`src/server/online/personas/style.ts`);
+a versão 0 é o meio da faixa e o aprendizado nunca sai dela. Os pesos da
+heurística (`Persona.style`) ficam fixos.
+
+| Estilo  | Joga para       | point   | hold    | unit      | hand      | unusedEnergy | response |
+| ------- | --------------- | ------- | ------- | --------- | --------- | ------------ | -------- |
+| rusher  | atacar cedo     | 5,5–8   | 3–5     | 0,25–0,55 | 0–0,08    | 0,25–0,55    | 0,5–1    |
+| holder  | segurar campo   | 3,5–5,5 | 4,5–7   | 0,45–0,85 | 0,02–0,12 | 0,15–0,4     | 0,9–1,4  |
+| saver   | guardar recurso | 3,5–5   | 3–5     | 0,55–0,95 | 0,15–0,5  | 0,02–0,2     | 1–1,6    |
+| gambler | arriscar        | 6–9     | 2,5–4,5 | 0,2–0,5   | 0–0,1     | 0,2–0,5      | 0,2–0,7  |
+
+"Joga para" é a intenção dos pesos. O efeito deles sozinhos é pequeno: na mesma
+persona, `rusher` × `saver` mudou as jogadas em 6 de 24 seeds e o turno do
+primeiro ataque em nenhuma (ver
+[`personas-learning-1318.md`](./personas-learning-1318.md) e a issue #1354).
+
+Legends compatíveis (a troca de deck só sai daqui):
+
+| Legend                        | rusher | holder | saver | gambler |
+| ----------------------------- | :----: | :----: | :---: | :-----: |
+| Kennen – Heart of the Tempest |   x    |        |   x   |         |
+| Sett – The Boss               |        |   x    |   x   |         |
+| Rek'sai – Void Burrower       |   x    |        |       |    x    |
+| Azir – Emperor of the Sands   |        |   x    |   x   |         |
+| Nasus – Curator of the Sands  |        |   x    |   x   |         |
+| Fiora – Grand Duelist         |        |        |   x   |    x    |
+| Irelia – Blade Dancer         |   x    |        |       |    x    |
+| Diana – Scorn of the Moon     |   x    |   x    |       |    x    |
+
+## Aprendizado, versões e troca de deck (#1318)
+
+**Versões** (`versions.ts`, tabela `persona_versions`, migration 0017): pesos,
+deck, data, motivo e a versão anterior. A versão 0 é o catálogo e não é gravada.
+Voltar para a anterior grava uma cópia dela
+(`pnpm personas:learn -- --store=postgres --rollback=<id>`; `--history=<id>`
+lista). Deck fora do estilo ou desconhecido numa linha gravada é ignorado.
+
+**Aprendizado** (`learning.ts`, só `pnpm personas:learn`, nunca no servidor):
+cada rodada muda um peso em 25% da largura da faixa e joga a variação contra a
+versão atual, no mesmo deck, em pares com o mesmo embaralho e RNG (um de cada
+lado). A variação só é aceita se o limite inferior do IC95% (Wilson) das
+vitórias passar de 50% nas seeds de ajuste **e** de novo em seeds de
+confirmação. Padrão: 200 + 200 partidas por variação. Larga cedo, sempre
+recusando, o que não muda nenhuma jogada (8 pares idênticos) ou é claramente
+pior (24+ partidas com o limite superior abaixo de 50%). `--state=<dir>` guarda
+cada partida (retoma e fatia com `--shard=i/n`, `--max-minutes`,
+`--replay-only`); sem `--apply` nada é gravado, e com `--apply` a amostra não
+pode ser menor que 200 + 200. As seeds incluem os pesos atuais, então uma versão
+aceita não é julgada de novo nas mesmas partidas. Trava de banco igual à do
+`personas:fast` (`--allow-production`). `personas:fast` usa a versão atual de
+cada persona. Na primeira rodada nada foi aceito, e um passo de 25% muda poucas
+jogadas: números e propostas em
+[`personas-learning-1318.md`](./personas-learning-1318.md).
+
+**No começo de cada partida** (`persona-profiles.ts`) o servidor lê a versão
+atual e a prática e guarda no assento; a partida inteira usa esse perfil.
+
+- **Prática**: deck novo começa com +20 pontos de chance de erro, que caem em
+  linha até zero em 30 partidas com ele (o deck do catálogo já conta como
+  treinado).
+- **Troca de deck** (`deck-switch.ts`), só ao montar uma sala nova (nunca no
+  meio de uma partida nem no Rematch): depois de 12+ partidas seguidas com o
+  deck, se outra Legend compatível ganha 5+ pontos a mais nas partidas da
+  temporada (mínimo 20, sem espelhos). A vontade cresce com a sequência ruim e
+  a diferença, e a fidelidade a reduz; o sorteio é determinístico por persona +
+  última partida. Nick, lugar no catálogo, avatar e card back não mudam.
+
+**Migration ausente**: sem a 0017 (ou a 0016) o servidor joga com o catálogo,
+sem trocar de deck nem gravar; `personas:learn --apply` recusa. A 0017 e o
+servidor novo em produção aguardam o OK do Marco.
+
 ## Configuração (desligado por padrão)
 
 | Variável                                 |           Default | Efeito                                                                                                       |
 | ---------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------ |
 | `ONLINE_PERSONAS`                        |               `0` | Ligar a simulação de personas (produção fica igual sem ela)                                                  |
+| `ONLINE_PERSONA_PLANNER`                 |               `0` | `1`: personas do servidor jogam com o planejador de turno; `0`: heurística                                   |
 | `ONLINE_PERSONA_MAX_MATCHES`             |               `3` | Cota de partidas simultâneas pessoa × persona (mesas persona × persona não contam)                           |
 | `ONLINE_PERSONA_TABLES`                  |               `2` | Mesas simultâneas persona × persona (0 desliga; alternam Casual/Ranked; exige migration 0016 para a Ranked)  |
 | `ONLINE_PERSONA_RANKED`                  |               `0` | Permitir Ranked entre pessoa e persona (default desligado até os pontos estabilizarem; exige migration 0016) |
@@ -226,5 +324,5 @@ As variáveis estão documentadas em `.env.example`.
 
 ## Fora desta parte
 
-Aprendizado/troca de deck e a prática com o deck (#1318), o jogador planejador
-de turno (#1329) e o painel de evolução (#1319).
+O painel de evolução das personas (#1319). Limite conhecido do planejador
+(#1329): decisões pendentes e o setup ficam com a heurística.

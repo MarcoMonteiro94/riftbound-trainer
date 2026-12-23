@@ -25,7 +25,14 @@ import {
   listRankedMatches as listRankedMatchesRows,
   recordRankedMatch as recordRankedMatchRow,
 } from "@/lib/db/ranked";
+import { recordMatchReplay as recordMatchReplayRow } from "@/lib/db/match-replays";
 import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
+import {
+  appendPersonaVersion as appendPersonaVersionRow,
+  legendResults as legendResultRows,
+  listPersonaVersions as listPersonaVersionRows,
+  personaRecentMatches as personaRecentMatchRows,
+} from "@/lib/db/persona-versions";
 import {
   appendIntent,
   createMatch,
@@ -42,10 +49,12 @@ import {
 } from "@/lib/db/online";
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { Intent } from "@/lib/sim/engine";
+import type { MatchReplay } from "@/lib/sim/replay/format";
 import {
   DEFAULT_ROOM_TTL_MS,
   MemoryOnlineStore,
   type HistoryProgress,
+  type LegendResult,
   type MatchHistoryDetailsInput,
   type MatchHistoryDetailsRecord,
   type MatchHistoryFilter,
@@ -57,6 +66,8 @@ import {
   type NewMatchRecord,
   type NewRoomRecord,
   type OnlineStore,
+  type PersonaMatchSample,
+  type PersonaVersionRecord,
   type RankedMatchFilter,
   type RankedMatchInput,
   type RankedMatchRecord,
@@ -219,6 +230,10 @@ export class PostgresOnlineStore implements OnlineStore {
     return this.run("listMatchHistory", () => listMatchHistoryRows(this.db, filter));
   }
 
+  recordMatchReplay(matchId: string, replay: MatchReplay): Promise<boolean> {
+    return this.run("recordMatchReplay", () => recordMatchReplayRow(this.db, matchId, replay));
+  }
+
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null> {
     return this.run("getMatchHistory", () => getMatchHistoryRow(this.db, matchId));
   }
@@ -241,6 +256,24 @@ export class PostgresOnlineStore implements OnlineStore {
         throw error;
       }
     });
+  }
+
+  listPersonaVersions(personaId: string): Promise<PersonaVersionRecord[] | null> {
+    return this.run("listPersonaVersions", () => listPersonaVersionRows(this.db, personaId));
+  }
+
+  appendPersonaVersion(record: PersonaVersionRecord): Promise<boolean> {
+    return this.run("appendPersonaVersion", () => appendPersonaVersionRow(this.db, record));
+  }
+
+  personaRecentMatches(personaId: string, limit: number): Promise<PersonaMatchSample[]> {
+    return this.run("personaRecentMatches", () =>
+      personaRecentMatchRows(this.db, personaId, limit),
+    );
+  }
+
+  legendResults(season: string): Promise<LegendResult[]> {
+    return this.run("legendResults", () => legendResultRows(this.db, season));
   }
 
   sweep(now = this.now()): Promise<number> {

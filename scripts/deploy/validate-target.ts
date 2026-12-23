@@ -162,12 +162,12 @@ function validateFlyToml(content: string): string[] {
     issues.push("fly.toml: http_service.internal_port must be 3011");
   if (service.force_https !== "true")
     issues.push("fly.toml: http_service.force_https must be true");
-  if (service.auto_stop_machines !== "stop")
-    issues.push('fly.toml: http_service.auto_stop_machines must be "stop" (stop when idle)');
+  if (service.auto_stop_machines !== "off")
+    issues.push('fly.toml: http_service.auto_stop_machines must be "off" (always on)');
   if (service.auto_start_machines !== "true")
     issues.push("fly.toml: http_service.auto_start_machines must be true to wake on traffic");
-  if (service.min_machines_running !== "0")
-    issues.push("fly.toml: http_service.min_machines_running must be 0");
+  if (service.min_machines_running !== "1")
+    issues.push("fly.toml: http_service.min_machines_running must be 1");
   if (!checks.some((check) => ["/health", "/readyz"].includes(check.path ?? "")))
     issues.push("fly.toml: add an http_service.checks entry on /health or /readyz");
   if (vm.size !== "shared-cpu-1x") issues.push("fly.toml: vm.size must be shared-cpu-1x");
