@@ -23,7 +23,7 @@ describe("Walking Roost: [Deflect]. When you play me, choose an opponent. They p
             kind: "playToken",
             token: "Bird",
             count: 1,
-            location: "base",
+            location: "chosen",
             actor: { boundPlayer: { bound: "opp" } },
             keywords: [{ id: "deflect" }],
           },
@@ -35,7 +35,7 @@ describe("Walking Roost: [Deflect]. When you play me, choose an opponent. They p
         kind: "playToken",
         token: "Bird",
         count: 1,
-        location: "base",
+        location: "chosen",
         actor: { boundPlayer: { bound: "opp" } },
       }).success,
     ).toBe(true);

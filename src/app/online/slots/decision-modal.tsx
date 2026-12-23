@@ -29,9 +29,11 @@ import {
 import { useDesktopPanel } from "@/components/table/use-desktop-panel";
 import {
   decisionBarForTargets,
+  decisionLayout,
   decisionFromChain,
   offBoardOptions,
   pickFromHand,
+  playLocationChoice,
 } from "@/components/table/decision-layout";
 import { formatClock } from "./online-plates";
 import styles from "@/components/table/decision-dialog.module.css";
@@ -116,14 +118,17 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const desktop = useDesktopPanel();
 
   const mine = decision !== null && decision.seat === seat ? decision : null;
-  const onTable = mine !== null && mine.kind === "chooseObjects" && !offBoardOptions(view, mine);
+  const onTable = mine !== null && decisionLayout(view, mine) === "objects";
   const offBoard = mine !== null && mine.kind === "chooseObjects" && offBoardOptions(view, mine);
   const fromHand = mine !== null && onTable ? pickFromHand(view, mine, seat) : false;
   const targetBar =
     mine !== null && onTable && !fromHand ? decisionBarForTargets(view, mine, seat) : null;
   const sourceName = mine === null ? null : decisionSourceName(view, controller.defs, mine);
   const decisionId = mine?.id;
-  const minimized = decisionId !== undefined && minimizedId === decisionId;
+  // #1389: a Location to play to is picked on the table, so that dialog starts minimized and
+  // `minimizedId` then holds the one the player opened.
+  const startsMinimized = playLocationChoice(mine);
+  const minimized = decisionId !== undefined && (minimizedId === decisionId) !== startsMinimized;
   const openId = minimized ? undefined : decisionId;
 
   // #1284: the side panel (desktop) or board rail (phones) stays live while
@@ -193,7 +198,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
         aria-label={`Show decision: ${sourceName ?? "Decision"}, ${clock.label}`}
         aria-expanded="false"
         aria-controls={dialogId}
-        onClick={() => setMinimizedId(null)}
+        onClick={() => setMinimizedId(startsMinimized ? (decisionId ?? null) : null)}
       >
         <span className={styles.reopenCopy}>
           <span className={styles.reopenTitle}>Decision</span>
@@ -286,7 +291,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
               aria-label="Minimize decision"
               aria-expanded="true"
               aria-controls={dialogId}
-              onClick={() => setMinimizedId(decisionId ?? null)}
+              onClick={() => setMinimizedId(startsMinimized ? null : (decisionId ?? null))}
             >
               Minimize
             </button>

@@ -37,7 +37,7 @@ export const GUTTER_PALACE: CardScript = {
         kind: "playToken",
         token: "Bird",
         count: 1,
-        location: "base",
+        location: "chosen",
         keywords: [{ id: "deflect" }],
       },
     },

@@ -52,6 +52,7 @@ export const PAID_LOCATION_EFFECTS = effectOpFilter("paidLocation", [
   "modifyCost",
   "grantKeyword",
   "removeKeyword",
+  "restriction",
 ]);
 export const ADDITIONAL_TRIGGER_EFFECTS = effectOpFilter("additionalTrigger", [
   "additionalTrigger",

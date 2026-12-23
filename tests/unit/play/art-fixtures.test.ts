@@ -20,6 +20,7 @@ import {
   RECALL_ATTACHMENT_DECK,
   STUNNED_COMBAT_DECK,
   TOURNAMENT_DECK_FILES,
+  UP_FROM_THE_DEEP_DECK,
   VIKTOR_DECK,
 } from "../../e2e/real-play/decks";
 import { META_TOP_CASES } from "../../e2e/real-play/meta-cases";

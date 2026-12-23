@@ -14,7 +14,7 @@ export const ARISE: CardScript = {
         kind: "playToken",
         token: "Sand Soldier",
         count: { countOf: { type: "gear", controller: "friendly", tags: ["Equipment"] } },
-        location: "base",
+        location: "chosen",
         bind: "tokens",
       },
       {

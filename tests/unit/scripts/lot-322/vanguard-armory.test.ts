@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { CardInstanceId } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { defsOf, field, free, makeGame, namedIn, resolveAll, type Game } from "./helpers";
 
@@ -63,9 +62,9 @@ describe("Vanguard Armory: [E]: Play three 1 Might Recruit unit tokens.", () => 
     for (let guard = 0; guard < 40; guard++) {
       const decision = game.state.pendingDecision;
       if (decision !== null) {
-        expect(decision).toMatchObject({ kind: "chooseObjects" });
-        expect(decision.options as readonly CardInstanceId[]).toEqual([battlefield]);
-        game.decide(picks === 0 ? [battlefield] : []);
+        expect(decision).toMatchObject({ kind: "chooseLocation", params: { play: true } });
+        expect(decision.options).toEqual(["base", battlefield]);
+        game.decide(picks === 0 ? battlefield : "base");
         picks += 1;
         continue;
       }

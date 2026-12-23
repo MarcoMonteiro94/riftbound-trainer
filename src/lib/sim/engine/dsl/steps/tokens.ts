@@ -4,6 +4,7 @@ import type { DecisionValue } from "../../types";
 import { InternalEngineError } from "../../errors";
 import { perform, type ExecutedEvent } from "../../replacement";
 import type { CardInstanceId, GameState, Location, Seat } from "../../types";
+import { playLocationBlocked, tokenPlayLocations } from "../../locations";
 import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
 import type { CopyDuration } from "../duration";
@@ -18,9 +19,10 @@ interface TokenInstruction {
   readonly token: string;
   readonly count: Amount;
   /**
-   * `"chosen"`: "play N tokens (to your base or to battlefields you control)": the controller
-   * picks the Location of each token in turn (420.2), among the Base and the battlefields
-   * they control.
+   * `"chosen"`: the card prints no Location ("play N unit tokens"): whoever plays them picks the
+   * Location of each in turn (420.2), among those a unit they play could go to (355.2,
+   * 185.2.a). The two Bomb scripts that use it for a gear ("to a battlefield") keep the Base
+   * and the controlled battlefields.
    */
   readonly location:
     | Location
@@ -240,9 +242,24 @@ interface Progress {
   readonly created: readonly string[];
 }
 
+/** 355.2 / 184.2: a unit can't be played to a battlefield that forbids it, whoever names it. */
+function blocked(
+  state: GameState,
+  env: StepEnv,
+  p: Plan,
+  controller: Seat,
+  location: Location,
+): boolean {
+  return (
+    p.type === "unit" &&
+    location.kind === "battlefield" &&
+    playLocationBlocked(state, controller, location.id, env.ctx.defs, env.ctx.rules.effectProviders)
+  );
+}
+
 /**
- * "Play N tokens to your base or to battlefields you control": one question per token, among the
- * battlefields the controller controls (none chosen: the Base). With none to choose, no question.
+ * "Play N unit tokens", no Location printed: one question per token, among the Locations a unit
+ * played by the same player could go to. With one, no question; with none, nothing is played.
  */
 function chooseNext(
   draft: Draft<GameState>,
@@ -252,20 +269,39 @@ function chooseNext(
   progress: Progress,
   controller: Seat,
 ): StepOutcome {
-  const options = draft.battlefields
-    .filter((bf) => bf.controller === controller)
-    .map((bf) => bf.card);
-  if (progress.left <= 0) return done(step, progress.total, progress.created as CardInstanceId[]);
-  if (options.length === 0) {
-    const base: Location = { kind: "base", seat: controller };
-    const created = [
-      ...progress.created,
-      ...place(draft, step, env, p, base, progress.left, controller),
-    ];
-    return done(step, progress.total, created as CardInstanceId[]);
+  const created = progress.created as CardInstanceId[];
+  if (progress.left <= 0) return done(step, progress.total, created);
+  // A token gear asked about ("play a Bomb gear token to a battlefield") keeps offering the
+  // controlled battlefields besides the Base, which is all a gear gets by default (148.1.a.1).
+  const options: readonly Location[] =
+    p.type === "gear"
+      ? [
+          { kind: "base", seat: controller },
+          ...draft.battlefields
+            .filter((bf) => bf.controller === controller)
+            .map((bf): Location => ({ kind: "battlefield", id: bf.card })),
+        ]
+      : tokenPlayLocations(
+          draft as GameState,
+          controller,
+          p.defId,
+          env.ctx.defs,
+          env.ctx.rules.effectProviders,
+        );
+  const [only] = options;
+  if (only === undefined) return { did: created.length > 0, value: [...created] };
+  if (options.length === 1) {
+    const rest = place(draft, step, env, p, only, progress.left, controller);
+    return done(step, progress.total, [...created, ...rest]);
   }
   return {
-    ask: { kind: "chooseObjects", options, min: 0, max: 1 },
+    ask: {
+      kind: "chooseLocation",
+      options: options.map((location) => (location.kind === "base" ? "base" : location.id)),
+      play: true,
+      token: p.defId,
+    },
+    seat: controller,
     memo: progress as unknown as DecisionValue,
   };
 }
@@ -287,6 +323,8 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
       controller === env.frame.controller
     ) {
       const there: Location = { kind: "battlefield", id: hiddenAt };
+      // 811.1.d.5: it must be played there; where it can't, it isn't played at all.
+      if (blocked(state, env, p, controller, there)) return { did: false, value: [] };
       const created = place(draft, step, env, p, there, p.count, controller);
       return { did: created.length > 0, value: created };
     }
@@ -319,6 +357,9 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
     if (location.kind === "base" ? location.seat !== controller : index < 0) {
       return { did: false };
     }
+    if (step.kind === "playToken" && blocked(state, env, p, controller, location)) {
+      return { did: false, value: [] };
+    }
     const created = place(draft, step, env, p, location, p.count, controller);
     return step.kind === "createToken"
       ? done(step, p.count, created)
@@ -340,11 +381,13 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
         : { did: created.length > 0, value: created };
     }
     const progress = memo as unknown as Progress;
-    const chosen = Array.isArray(answer) ? answer[0] : undefined;
+    if (typeof answer !== "string") {
+      throw new InternalEngineError("chooseLocation answers a location token");
+    }
     const location: Location =
-      typeof chosen === "string"
-        ? { kind: "battlefield", id: chosen as CardInstanceId }
-        : { kind: "base", seat: controller };
+      answer === "base"
+        ? { kind: "base", seat: controller }
+        : { kind: "battlefield", id: answer as CardInstanceId };
     const p = plan(draft, step, env);
     const placed = place(draft, step, env, p, location, 1, controller);
     return chooseNext(
