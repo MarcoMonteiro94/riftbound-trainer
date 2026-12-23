@@ -13,7 +13,7 @@
  * - 830 Deploy: o gear pode ir para qualquer battlefield e só para um
  *   battlefield (830.1.b).
  *
- * Fora daqui: jogar de outra zona (`fromZone`) e a `timing` de uma permissão.
+ * Fora daqui: jogar de outra zona (`fromZone`).
  */
 
 import { matchesFilter } from "./dsl/evaluate";
@@ -77,12 +77,20 @@ export function ambushLocations(
   effects?: readonly ContinuousEffect[],
 ): Location[] {
   if (!isUnitLike(state, definitionOf(state, defs, cardId), cardId)) return [];
+  // Sem unidade em battlefield, não vale ler as keywords (o caminho comum).
+  if (state.battlefields.every((bf) => bf.units.length === 0)) return [];
+  if (!hasKeyword(state, defs, cardId, "ambush", providers, effects)) return [];
   const found = battlefields(state, (index) =>
     state.battlefields[index]!.units.some((id) => state.cards[id]?.controller === seat),
   );
-  // Sem battlefield elegível, não vale ler as keywords (o caminho comum).
-  if (found.length === 0 || !hasKeyword(state, defs, cardId, "ambush", providers, effects)) {
-    return [];
+  // "I can [Ambush] to …": uma permissão de Local com timing [Reaction] soma os dela.
+  const def = definitionOf(state, defs, cardId)!;
+  effects ??= activeEffects(state, defs, providers, PAID_LOCATION_EFFECTS);
+  const granted = permissionEffects(seat, cardId, def, effects).filter(
+    ({ op }) => op.timing === "reaction",
+  );
+  for (const location of locationsOfPermissions(state, seat, cardId, granted, defs, providers)) {
+    if (!includesLocation(found, location)) found.push(location);
   }
   return found;
 }
