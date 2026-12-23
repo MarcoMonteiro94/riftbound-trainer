@@ -18,82 +18,125 @@ const sergeant = free("Vanguard Sergeant");
 const poro = free("Daring Poro");
 const defs = defsOf(star, sergeant, poro);
 
-/** Plays Falling Star, choosing the first target and then the second after the first deal. */
-function castStar(game: Game, first: string, second: string | null) {
+/**
+ * Plays Falling Star and lets the spell resolve into its two Reflexive
+ * Triggers (388.1.a). Each trigger chooses its own target when it is
+ * finalized, oldest first (337.1.b); the newest resolves first (340.1).
+ */
+function castStar(game: Game, first: string | null, second: string | null) {
   game.play(star.id);
-  if (game.state.pendingDecision) game.decide([first]);
   game.passBoth();
-  if (game.state.pendingDecision) game.decide(second === null ? [] : [second]);
+  if (first !== null) {
+    expect(optionsOf(game)).toEqual(expect.arrayContaining([first]));
+    game.decide([first]);
+  }
+  if (second !== null) {
+    expect(optionsOf(game)).toEqual(expect.arrayContaining([second]));
+    game.decide([second]);
+  }
+  // Each ability resolves in its own window, with a Cleanup between them.
+  while (game.state.chain.items.length > 0) game.passBoth();
 }
 
-describe("Falling Star: Do this 2 times: Deal 3 to a unit.", () => {
+describe("Falling Star: Do this 2 times: Deal 3 to a unit. (388.1.a, 429.5.d)", () => {
   it("is registered and has no [Action] or [Reaction]", () => {
     expect(Object.hasOwn(CARD_SCRIPTS, "Falling Star")).toBe(true);
     expect(star.keywords ?? []).toEqual([]);
   });
 
-  it("rejects the play with no unit on the board", () => {
+  it("has no target on the spell itself: it can be played with no unit on the board", () => {
     const game = makeGame({ p1: { hand: [star.id] } }, defs);
-    expect(rejectionOf(() => game.play(star.id)).code).toBe("no_legal_targets");
+    game.play(star.id);
+    expect(game.state.pendingDecision).toBeNull();
+    game.passBoth();
+    game.passBoth();
+    expect(game.state.chain.items).toHaveLength(0);
+    expect(game.state.players.p1.trash.map((id) => game.state.cards[id]!.defId)).toEqual([star.id]);
   });
 
-  it("asks the first target when played and the second only after the first deal", () => {
+  it("creates two Reflexive Triggers, each choosing and resolving its own target (388.1.a)", () => {
     const game = makeGame(
       { p1: { hand: [star.id] }, p2: { base: [sergeant.id, sergeant.id] } },
       defs,
     );
     const [a, b] = baseOf(game, "p2");
     game.play(star.id);
+    // The spell has no target; the two abilities are created when it resolves.
+    expect(game.state.pendingDecision).toBeNull();
+    game.passBoth();
     expect([...optionsOf(game)].sort()).toEqual([a!, b!].sort());
     game.decide([a!]);
-    // The spell is on the chain: the second target is not chosen yet.
-    expect(game.state.pendingDecision).toBeNull();
-    expect(game.state.chain.items).toHaveLength(1);
+    expect([...optionsOf(game)].sort()).toEqual([a!, b!].sort());
+    game.decide([b!]);
+    expect(game.state.chain.items).toHaveLength(2);
     expect(game.state.cards[a!]).toMatchObject({ damage: 0 });
     expect(game.state.cards[b!]).toMatchObject({ damage: 0 });
 
+    // The newest item (the second one created) resolves first, in its own window.
     game.passBoth();
-    // The first deal has happened; now the second target is chosen.
-    expect(game.state.cards[a!]).toMatchObject({ damage: 3 });
-    expect(game.state.cards[b!]).toMatchObject({ damage: 0 });
-    expect([...optionsOf(game)].sort()).toEqual([a!, b!].sort());
-    game.decide([b!]);
-    expect(game.state.pendingDecision).toBeNull();
-    expect(game.state.chain.items).toHaveLength(0);
-    expect(game.state.cards[a!]).toMatchObject({ damage: 3 });
+    expect(game.state.cards[a!]).toMatchObject({ damage: 0 });
     expect(game.state.cards[b!]).toMatchObject({ damage: 3 });
+    expect(game.state.chain.items).toHaveLength(1);
+
+    // The other item resolves in its own window afterwards.
+    game.passBoth();
+    expect(game.state.cards[a!]).toMatchObject({ damage: 3 });
+    expect(game.state.chain.items).toHaveLength(0);
   });
 
-  it("marks the first deal before the second choice, and the same unit may be chosen again", () => {
+  it("runs a Cleanup between the two abilities: a dead target is skipped", () => {
     const game = makeGame(
-      {
-        p1: { hand: [star.id] },
-        p2: { base: [poro.id, sergeant.id] },
-      },
+      { p1: { hand: [star.id] }, p2: { base: [sergeant.id, poro.id] } },
       defs,
     );
-    const [small, big] = baseOf(game, "p2");
-    game.play(star.id);
-    game.decide([small!]);
-    game.passBoth();
-    // The first deal is already marked; the lethal unit only dies in the Cleanup after resolution.
-    expect(game.state.cards[small!]).toMatchObject({ damage: 3 });
-    expect([...optionsOf(game)].sort()).toEqual([small!, big!].sort());
-    game.decide([small!]);
+    const [sarge] = baseOf(game, "p2").filter((id) => game.state.cards[id]!.defId === sergeant.id);
+    const [small] = baseOf(game, "p2").filter((id) => game.state.cards[id]!.defId === poro.id);
+    // Oldest item picks the Sergeant; newest picks the 2-Might Poro.
+    castStar(game, sarge!, small!);
     expect(game.state.cards[small!]).toBeUndefined();
-    expect(game.state.cards[big!]).toMatchObject({ damage: 0 });
+    expect(game.state.cards[sarge!]).toMatchObject({ damage: 3 });
+    expect(game.state.chain.items).toHaveLength(0);
+    expect(
+      game.state.players.p2.trash.filter((id) => game.state.cards[id]?.defId === poro.id),
+    ).toHaveLength(1);
   });
 
-  it("both deals may hit the same unit: 6 damage kills a 4-Might unit", () => {
-    const game = makeGame({ p1: { hand: [star.id] }, p2: { base: [sergeant.id] } }, defs);
-    const unit = baseOf(game, "p2")[0]!;
+  it("if both abilities choose the same 2-Might Poro, the newer kills it and the older skips", () => {
+    const game = makeGame(
+      { p1: { hand: [star.id] }, p2: { base: [poro.id, poro.id] } },
+      defs,
+    );
+    const [a, b] = baseOf(game, "p2");
     game.play(star.id);
     game.passBoth();
-    expect(game.state.pendingDecision).toBeNull();
-    expect(game.state.cards[unit]).toBeUndefined();
-    expect(game.state.players.p2.trash.map((id) => game.state.cards[id]!.defId)).toEqual([
-      sergeant.id,
-    ]);
+    expect([...optionsOf(game)].sort()).toEqual([a!, b!].sort());
+    game.decide([a!]);
+    game.decide([a!]);
+    game.passBoth();
+    expect(game.state.cards[a!]).toBeUndefined();
+    expect(game.state.cards[b!]).toMatchObject({ damage: 0 });
+    expect(game.state.chain.items).toHaveLength(1);
+    game.passBoth();
+    expect(game.state.chain.items).toHaveLength(0);
+    expect(game.state.cards[b!]).toMatchObject({ damage: 0 });
+  });
+
+  it("both Deals may hit the same 4-Might unit: 6 damage kills it", () => {
+    const game = makeGame(
+      { p1: { hand: [star.id] }, p2: { base: [sergeant.id, sergeant.id] } },
+      defs,
+    );
+    const [a] = baseOf(game, "p2");
+    game.play(star.id);
+    game.passBoth();
+    game.decide([a!]);
+    game.decide([a!]);
+    game.passBoth();
+    expect(game.state.cards[a!]).toMatchObject({ damage: 3 });
+    expect(game.state.chain.items).toHaveLength(1);
+    game.passBoth();
+    expect(game.state.cards[a!]).toBeUndefined();
+    expect(game.state.chain.items).toHaveLength(0);
   });
 
   it("can hit a friendly unit at a battlefield too", () => {
@@ -119,7 +162,7 @@ describe("Falling Star: Do this 2 times: Deal 3 to a unit.", () => {
   it("replays to the same state", () => {
     const run = () => {
       const game = makeGame(
-        { p1: { hand: [star.id] }, p2: { base: [sergeant.id, sergeant.id] } },
+        { p1: { hand: [star.id] }, p2: { base: [sergeant.id, poro.id] } },
         defs,
       );
       const [a, b] = baseOf(game, "p2");

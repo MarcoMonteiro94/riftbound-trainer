@@ -120,8 +120,8 @@ describe("incinerate (starter scenario)", () => {
   });
 });
 
-describe("falling-star (issue #619)", () => {
-  it("asks the first target when played and the second after the first deal, dealing 3 to each", () => {
+describe("falling-star (issue #619, #1390)", () => {
+  it("creates two Reflexive Triggers, each with its own target and window (388.1.a)", () => {
     const controller = createScenarioController("falling-star");
     const before = controller.getState();
     const nameOf = (id: CardInstanceId) => controller.defs[before.cards[id]!.defId]?.name;
@@ -137,6 +137,13 @@ describe("falling-star (issue #619)", () => {
       .find((intent) => intent.type === "playCard" && intent.cardId === star);
     expect(play).toBeDefined();
     expect(controller.dispatch(play!).ok).toBe(true);
+    // The spell itself has no target (388.1.a).
+    expect(controller.getState().pendingDecision).toBeNull();
+    for (let pass = 0; pass < 2; pass++) {
+      const priority = controller.getState().chain.priority!;
+      expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
+    }
+    // Each Reflexive Trigger chooses its target on finalization, oldest first.
     let decision = controller.getState().pendingDecision!;
     expect(decision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     expect(decision.options).toContain(first);
@@ -148,16 +155,8 @@ describe("falling-star (issue #619)", () => {
         answer: [first],
       }).ok,
     ).toBe(true);
-    expect(controller.getState().pendingDecision).toBeNull();
-    expect(controller.getState().cards[first!]!.damage).toBe(0);
-    // Both pass: the spell resolves the first deal, then asks the second target.
-    for (let pass = 0; pass < 2; pass++) {
-      const priority = controller.getState().chain.priority!;
-      expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
-    }
     decision = controller.getState().pendingDecision!;
     expect(decision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
-    expect(controller.getState().cards[first!]!.damage).toBe(3);
     expect(decision.options).toContain(second);
     expect(
       controller.dispatch({
@@ -167,11 +166,22 @@ describe("falling-star (issue #619)", () => {
         answer: [second],
       }).ok,
     ).toBe(true);
-    expect(controller.getState().cards[first!]).toBeUndefined();
+    expect(controller.getState().cards[first!]!.damage).toBe(0);
+    expect(controller.getState().cards[second!]!.damage).toBe(0);
+
+    // The newest item resolves first in its own window, with a Cleanup before the other.
+    const passBoth = () => {
+      for (let pass = 0; pass < 2; pass++) {
+        const priority = controller.getState().chain.priority!;
+        expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
+      }
+    };
+    passBoth();
     expect(controller.getState().cards[second!]).toBeUndefined();
-    expect(
-      controller.getState().players.p2.trash.map((id) => controller.getState().cards[id]!.defId),
-    ).toEqual(expect.arrayContaining([before.cards[first!]!.defId, before.cards[second!]!.defId]));
+    expect(controller.getState().cards[first!]).toMatchObject({ damage: 0 });
+    expect(controller.getState().chain.items).toHaveLength(1);
+    passBoth();
+    expect(controller.getState().cards[first!]).toBeUndefined();
     expect(controller.getState().chain.items).toHaveLength(0);
   });
 });
