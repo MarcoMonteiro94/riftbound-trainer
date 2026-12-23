@@ -42,27 +42,21 @@ function snapshot(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   const state = draftState(value);
   if (state === undefined) {
-    // A plain object assigned to the draft can hold child drafts (a spread of a
-    // draft card): resolve those direct children and keep the rest by reference.
+    // A plain object or array assigned to the draft is not a draft: it can hold
+    // child drafts (a spread of a draft card) and the engine keeps changing it
+    // after this snapshot. Frozen values are immutable and stay by reference;
+    // any other is copied deeply, as `current` does, so writes to the draft do
+    // not reach it.
+    if (Object.isFrozen(value)) return value;
     if (Array.isArray(value)) {
-      let out: unknown[] | undefined;
-      for (let i = 0; i < value.length; i++) {
-        const item = value[i];
-        if (!isDraft(item)) continue;
-        out ??= [...value];
-        out[i] = snapshot(item);
-      }
-      return out ?? value;
+      const out = new Array(value.length);
+      for (let i = 0; i < value.length; i++) out[i] = snapshot(value[i]);
+      return out;
     }
     const record = value as Record<string, unknown>;
-    let out: Record<string, unknown> | undefined;
-    for (const key of Object.keys(record)) {
-      const item = record[key];
-      if (!isDraft(item)) continue;
-      out ??= { ...record };
-      out[key] = snapshot(item);
-    }
-    return out ?? value;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(record)) out[key] = snapshot(record[key]);
+    return out;
   }
   if (typeof state.modified_ !== "boolean") return current(value as object);
   if (!state.modified_) return state.base_;
