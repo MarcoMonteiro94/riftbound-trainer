@@ -2,8 +2,9 @@ import type { CardScript } from "../schema";
 
 /**
  * "[Hidden]. Play a 2 Might Sand Soldier unit token. You may pay [order] to
- * ready it." The ready follows the token play as a Reflexive Trigger so the
- * token is on the board when the optional payment readies it.
+ * ready it." Everything resolves in one item: the text has no "Do this", so
+ * there is no Reflexive Trigger (388.1) and no extra window; the optional
+ * payment is part of the spell's effect, after the token play.
  */
 export const GUARDS: CardScript = {
   name: "Guards!",
@@ -20,12 +21,9 @@ export const GUARDS: CardScript = {
         bind: "token",
       },
       {
-        kind: "doThis",
-        step: {
-          kind: "payToDo",
-          cost: { power: ["order"] },
-          step: { kind: "ready", target: { bound: "token" } },
-        },
+        kind: "payToDo",
+        cost: { power: ["order"] },
+        step: { kind: "ready", target: { bound: "token" } },
       },
     ],
   },

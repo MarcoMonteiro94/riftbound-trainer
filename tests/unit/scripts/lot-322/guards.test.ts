@@ -33,12 +33,27 @@ describe("Guards!: [Hidden]. Play a 2 Might Sand Soldier token. You may pay [ord
       kind: "sequence",
       steps: [
         { kind: "playToken", token: "Sand Soldier", count: 1, bind: "token" },
-        {
-          kind: "doThis",
-          step: { kind: "payToDo", cost: { power: ["order"] }, step: { kind: "ready" } },
-        },
+        { kind: "payToDo", cost: { power: ["order"] }, step: { kind: "ready" } },
       ],
     });
+  });
+
+  it("resolves the token play and the optional pay-to-ready in one chain item (388.1)", () => {
+    const game = makeGame({ p1: { hand: [guards.id] } }, defs);
+    game.edit((draft) => {
+      draft.runePools.p1.power.order = 1;
+    });
+    game.play(guards.id);
+    // The whole effect resolves in the spell's own resolution: the optional pay is asked now,
+    // not from an extra reflexive item (388.1: "you may pay" has no "Do this").
+    game.passBoth();
+    expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
+    game.decide(true);
+    expect(game.state.chain.items).toHaveLength(0);
+    expect(namedIn(game, "p1", "trash", guards.id)).toHaveLength(1);
+    const [token] = namedIn(game, "p1", "base", "token:Sand Soldier");
+    expect(token).toBeDefined();
+    expect(game.state.cards[token!]).toMatchObject({ exhausted: false });
   });
 
   it("with Order power, plays the Sand Soldier and readies it", () => {
