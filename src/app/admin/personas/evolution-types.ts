@@ -51,10 +51,12 @@ export interface RoundPoint {
 
 export interface BotTile {
   readonly bot: string;
-  readonly rate: Rate;
+  /** `null`: o bot nunca foi medido. */
+  readonly rate: Rate | null;
   /** `null` sem comparação. */
   readonly change: (Change & { readonly margin: string }) | null;
-  readonly points: readonly RoundPoint[];
+  /** Uma posição por data de `roundDates`; `null`: bot sem medição na rodada. */
+  readonly points: readonly (RoundPoint | null)[];
   readonly notes: readonly string[];
   readonly warn: boolean;
 }

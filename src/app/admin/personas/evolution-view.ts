@@ -460,19 +460,28 @@ function row(player: Player, art: LegendArt, compared: boolean): Row {
   const shown = current ?? measured.at(-1)!;
   const total = tally(shown);
   const rate = rateOf(total, !shown.complete);
-  const deck = shortLegend(persona.deckId);
+  // Deck, arte e número são os do resultado mostrado, não os da versão mais nova.
+  const version = shown.version.version;
+  const deck = shortLegend(shown.version.deckId);
   const style = persona.styleId;
   const latest = persona.versions.at(-1)?.version ?? 0;
+  const newest = measured.at(-1)!.version.version;
+  const newer =
+    latest > newest
+      ? ` · v${latest} not measured`
+      : newest > version
+        ? ` · v${newest} incomplete`
+        : "";
   const base = {
     id: persona.personaId,
     nick: persona.nick,
-    art: artOf(persona.deckId, art),
+    art: artOf(shown.version.deckId, art),
     detail: detail(player, art, compared),
   };
   if (!compared || start === null) {
     return {
       ...base,
-      sub: style === null ? deck : `${deck} · ${style}`,
+      sub: `${style === null ? deck : `${deck} · ${style}`}${newer}`,
       tone: "none",
       change: null,
       rate,
@@ -482,11 +491,12 @@ function row(player: Player, art: LegendArt, compared: boolean): Row {
         : `${count(total.games)} ${total.games === 1 ? "game" : "games"}`,
     };
   }
-  const sub = latest === 0 ? `${deck} · no new version` : `${deck} · v${latest}`;
+  const sub = latest === 0 ? `${deck} · no new version` : `${deck} · v${version}${newer}`;
   if (pending(player)) {
     return {
       ...base,
-      sub,
+      art: artOf(persona.deckId, art),
+      sub: `${shortLegend(persona.deckId)} · v${latest}`,
       tone: "none",
       change: null,
       rate: null,
@@ -551,7 +561,11 @@ function roundsOf(evolution: PersonaEvolution, ruler: string): Round[] {
         id: round.roundId,
         at: round.measuredAt,
         complete:
-          own.every(measurementComplete) && BOT_LEVELS.every((level) => round.bots.includes(level)),
+          own.every(measurementComplete) &&
+          // O retrato do servidor repete bots antigos: conta só o que a rodada mediu.
+          BOT_LEVELS.every((level) =>
+            round.byBot.some((bot) => bot.botLevel === level && bot.measuredPersonas > 0),
+          ),
         decks: own.length === 0 ? DECKS : Math.min(...own.map((entry) => entry.decksCovered)),
         games: own.reduce((sum, entry) => sum + entry.games, 0),
       };
@@ -572,7 +586,9 @@ function tiles(
     (round) => !round.complete && lastComplete !== undefined && round.at > lastComplete.at,
   );
   return BOT_LEVELS.map((level) => {
-    const points: (RoundPoint & { readonly games: number; readonly id: string | null })[] = [];
+    // Uma posição por rodada, para nenhum valor cair na data errada.
+    const points: ((RoundPoint & { readonly games: number; readonly id: string | null }) | null)[] =
+      [];
     for (const round of rounds) {
       const bot = evolution.bots.find(
         (entry) =>
@@ -581,7 +597,10 @@ function tiles(
           entry.botLevel === level &&
           entry.roundId === round.id,
       );
-      if (bot === undefined) continue;
+      if (bot === undefined || bot.measuredPersonas === 0) {
+        points.push(null);
+        continue;
+      }
       points.push({
         id: round.id,
         date: day(round.at),
@@ -593,7 +612,9 @@ function tiles(
         games: bot.games,
       });
     }
-    const current = points.find((point) => point.id === now?.id) ?? points.at(-1);
+    const current =
+      points.find((point) => point !== null && point.id === now?.id) ??
+      points.filter((point) => point !== null).at(-1);
     let delta: BotTile["change"] = null;
     if (compared && moved) {
       const moves = players
@@ -621,10 +642,10 @@ function tiles(
         margin: `±${((mean.high - mean.low) / 2).toFixed(1)}`,
       };
     }
-    const incomplete = current !== undefined && !current.complete;
-    const margin = current === undefined ? 0 : Math.round((current.high - current.low) / 2);
+    const incomplete = current?.complete === false;
+    const margin = !current ? 0 : Math.round((current.high - current.low) / 2);
     const notes: string[] = [];
-    if (current !== undefined) {
+    if (current) {
       if (!compared) {
         notes.push(
           incomplete
@@ -640,21 +661,15 @@ function tiles(
     }
     return {
       bot: BOT_NAMES[level],
-      rate: {
-        value: current?.rate ?? 0,
-        low: current?.low ?? 0,
-        high: current?.high ?? 100,
-        hollow: incomplete,
-      },
+      rate: current
+        ? { value: current.rate, low: current.low, high: current.high, hollow: incomplete }
+        : null,
       change: delta,
-      points: points.map(({ date, rate, low, high, decks, complete }) => ({
-        date,
-        rate,
-        low,
-        high,
-        decks,
-        complete,
-      })),
+      points: points.map((point) => {
+        if (point === null) return null;
+        const { date, rate, low, high, decks, complete } = point;
+        return { date, rate, low, high, decks, complete };
+      }),
       notes,
       warn: incomplete || excluded.length > 0,
     };

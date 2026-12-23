@@ -69,6 +69,7 @@ beforeEach(async () => {
 });
 
 interface RowSpec {
+  readonly deck?: string;
   version?: number;
   wins?: number;
   decks?: number;
@@ -98,7 +99,9 @@ function rows(personaId: string, spec: RowSpec = {}): PersonaMeasurementInput[] 
     personaVersion: version,
     player: "heuristic",
     botLevel,
-    deckId: version === 0 ? findPersona(personaId)!.tournamentDeckId : "reksai-void-burrower",
+    deckId:
+      spec.deck ??
+      (version === 0 ? findPersona(personaId)!.tournamentDeckId : "reksai-void-burrower"),
     games: decks * 8,
     wins,
     unfinished: 0,
@@ -198,7 +201,7 @@ describe("#1319 uma medição só", () => {
     expect(result.verdict.change).toBeNull();
     expect(result.compared).toBe(false);
     // (48 + 16) / 128 = 50% contra cada bot.
-    expect(result.tiles.map((tile) => [tile.bot, Math.round(tile.rate.value)])).toEqual([
+    expect(result.tiles.map((tile) => [tile.bot, Math.round(tile.rate!.value)])).toEqual([
       ["Easy", 50],
       ["Normal", 50],
       ["Hard", 50],
@@ -229,7 +232,7 @@ describe("#1319 o topo não exagera", () => {
     // Easy: (+25 + 0) / 2 = +12,5 com margem 10 / 2 = 5; (48 + 32) / 128 = 62,5%.
     const easy = result.tiles[0]!;
     expect(easy.change).toMatchObject({ text: "+12.5", margin: "±5.0", tone: "up" });
-    expect(easy.points.map((point) => point.rate)).toEqual([50, 62.5]);
+    expect(easy.points.map((point) => point!.rate)).toEqual([50, 62.5]);
     const history = rowOf(result, "kuroz7").detail.versions;
     expect(history.map((entry) => [entry.label, entry.chip.text])).toEqual([
       ["v1", "Better"],
@@ -308,13 +311,85 @@ describe("#1319 versão nova ainda sem medição", () => {
   });
 });
 
+/** Uma v2 com outro deck, ainda sem medição, depois da v1 (Rek'sai). */
+async function unmeasuredSecondChange(): Promise<void> {
+  const persona = findPersona("kuroz7")!;
+  const first = nextVersion(
+    persona,
+    catalogVersion(persona),
+    { deckId: "reksai-void-burrower", reason: "deck change: test" },
+    JAN11,
+  );
+  const second = nextVersion(
+    persona,
+    first,
+    { deckId: persona.tournamentDeckId, reason: "deck change: back" },
+    JAN18,
+  );
+  expect(await appendPersonaVersion(testDb.db, second)).toBe(true);
+}
+
+describe("#1319 a linha mostra a versão medida", () => {
+  it("o ganho é da v1, mesmo com uma v2 de outro deck sem medição", async () => {
+    await twoRounds(48, 0.25, 0.1);
+    await unmeasuredSecondChange();
+    const result = await ready();
+    expect(rowOf(result, "kuroz7")).toMatchObject({
+      sub: "Rek'sai · v1 · v2 not measured",
+      main: "+25",
+    });
+    expect(rowOf(result, "VoidMuncher").sub).toBe("Sett · no new version");
+  });
+
+  it("no ponto de partida, deck e arte são os da versão medida", async () => {
+    await save(rows("kuroz7"));
+    await deckChange("kuroz7");
+    const evolution = await readPersonaEvolution(testDb.db, { player: "heuristic" });
+    const art = { "Kennen - Heart of the Tempest": "kennen.png" };
+    const result = buildEvolutionView(evolution, { art }) as ReadyView;
+    expect(result.compared).toBe(false);
+    expect(rowOf(result, "kuroz7")).toMatchObject({
+      sub: "Kennen · rusher · v1 not measured",
+      art: "kennen.png",
+    });
+  });
+});
+
+describe("#1319 bot sem medição numa rodada", () => {
+  const column = (result: ReadyView, bot: number) =>
+    result.tiles[bot]!.points.map((point) => (point === null ? null : Math.round(point.rate)));
+
+  it("a rodada só com Easy não empurra os outros bots de data", async () => {
+    await save(rows("kuroz7"));
+    await save(rows("kuroz7", { version: 1, wins: 64, round: "round-2", at: JAN11 }).slice(0, 1));
+    const third = { version: 2, wins: 48, round: "round-3", at: JAN18 };
+    await save(rows("kuroz7", { ...third, deck: "diana-scorn-of-the-moon" }));
+    const result = await ready();
+    expect(result.roundDates).toEqual(["Jan 4", "Jan 11", "Jan 18"]);
+    expect(column(result, 0)).toEqual([50, 100, 75]);
+    for (const bot of [1, 2, 3]) expect(column(result, bot)).toEqual([50, null, 75]);
+    expect(result.tiles[1]!.points[2]!.date).toBe("Jan 18");
+    expect(result.tiles[0]!.points[1]!.complete).toBe(false);
+  });
+
+  it("primeira rodada só com Easy: os outros começam vazios, sem 0%", async () => {
+    await save(rows("kuroz7").slice(0, 1));
+    const partial = await ready();
+    expect(partial.tiles[1]!.rate).toBeNull();
+    await save(rows("kuroz7", { version: 1, wins: 48, round: "round-2", at: JAN11 }));
+    const result = await ready();
+    expect(column(result, 0)).toEqual([50, 75]);
+    expect(column(result, 1)).toEqual([null, 75]);
+  });
+});
+
 describe("#1319 bateria incompleta", () => {
   it("a única medição incompleta não é comparada", async () => {
     await save(rows("kuroz7", { decks: 5, wins: 20 }));
     const result = await ready();
     expect(result.verdict.title).toBe("This measurement can’t be compared");
     expect(result.verdict.body).toContain("5 of the 8 bot decks");
-    expect(result.tiles[0]!.rate.hollow).toBe(true);
+    expect(result.tiles[0]!.rate!.hollow).toBe(true);
     expect(sectionOf(result, "kuroz7")).toBe("start");
   });
 
@@ -335,7 +410,7 @@ describe("#1319 bateria incompleta", () => {
       "Can’t compare: 5 of 8 decks",
     );
     expect(result.tiles[0]!.points.at(-1)!.complete).toBe(false);
-    expect(Math.round(result.tiles[0]!.rate.value)).toBe(50);
+    expect(Math.round(result.tiles[0]!.rate!.value)).toBe(50);
   });
 });
 
@@ -361,10 +436,10 @@ describe("#1319 régua nova", () => {
       link: { label: "See the previous series", ruler: "r1-aaaaaaaaaaaaaaaa" },
     });
     expect(result.verdict.title).toBe("A new starting point");
-    expect(Math.round(result.tiles[0]!.rate.value)).toBe(50);
+    expect(Math.round(result.tiles[0]!.rate!.value)).toBe(50);
 
     const previous = await ready("r1-aaaaaaaaaaaaaaaa");
     expect(previous.banner!.kind).toBe("older");
-    expect(Math.round(previous.tiles[0]!.rate.value)).toBe(75);
+    expect(Math.round(previous.tiles[0]!.rate!.value)).toBe(75);
   });
 });

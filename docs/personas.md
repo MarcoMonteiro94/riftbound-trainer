@@ -375,6 +375,8 @@ que nomeiam persona chegam na resposta (`pnpm check:bundle`).
   decks ou as seeds (a impressão digital não diz qual deck); a anterior fica em
   `?ruler=`.
 
+A linha de cada persona mostra deck, arte e número da versão medida; uma versão mais nova sem medição aparece como `vN not measured`. Nas tabelas e gráficos por bot, a rodada que não mediu o bot fica vazia (`–`), sem deslocar as datas.
+
 ## Fora desta parte
 
 Limite conhecido do planejador

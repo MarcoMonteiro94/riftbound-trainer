@@ -77,12 +77,14 @@ function useWidth() {
 
 export function RoundChart({
   bot,
+  dates,
   points,
   tone,
   domain,
 }: {
   readonly bot: string;
-  readonly points: readonly RoundPoint[];
+  readonly dates: readonly string[];
+  readonly points: readonly (RoundPoint | null)[];
   readonly tone: Change["tone"];
   readonly domain: readonly [number, number];
 }) {
@@ -95,7 +97,7 @@ export function RoundChart({
     left + ((width - left - right) * index) / Math.max(1, points.length - 1);
   const y = (value: number) =>
     top + (height - top - bottom) * (1 - (value - min) / Math.max(1, max - min));
-  const line = points.map((point, index) => ({ point, index })).filter((p) => p.point.complete);
+  const line = points.flatMap((point, index) => (point?.complete ? [{ point, index }] : []));
   const last = line.at(-1);
   const step = max - min > 40 ? 20 : 10;
   const ticks = Array.from(
@@ -131,7 +133,7 @@ export function RoundChart({
       tabIndex={0}
       role="img"
       aria-label={`Win rate against ${bot}: ${points
-        .map((point) => `${point.date} ${Math.round(point.rate)}%`)
+        .map((point, i) => `${dates[i]} ${point ? `${Math.round(point.rate)}%` : "not measured"}`)
         .join(", ")}`}
       onPointerMove={onPointer}
       onPointerDown={onPointer}
@@ -177,7 +179,7 @@ export function RoundChart({
             </>
           ) : null}
           {points.map((point, index) =>
-            point.complete ? null : (
+            point === null || point.complete ? null : (
               <g key={index}>
                 <line
                   className={styles.partial}
@@ -208,26 +210,28 @@ export function RoundChart({
             />
           ) : null}
           <text className={styles.tick} x={left} y={height - 4}>
-            {points[0]?.date}
+            {dates[0]}
           </text>
           {points.length > 1 ? (
             <text className={styles.tick} x={width - 2} y={height - 4} textAnchor="end">
-              {points.at(-1)!.date}
+              {dates.at(-1)}
             </text>
           ) : null}
         </svg>
       ) : null}
-      {shown && width > 0 ? (
+      {active !== null && width > 0 ? (
         <span
           className={styles.tip}
-          style={{ left: Math.max(0, Math.min(width - 170, x(active!) - 85)) }}
+          style={{ left: Math.max(0, Math.min(width - 170, x(active) - 85)) }}
         >
           <b>
-            {shown.date}: {Math.round(shown.rate)}%
+            {dates[active]}: {shown ? `${Math.round(shown.rate)}%` : "not measured"}
           </b>
-          <small>
-            {Math.round(shown.low)}% to {Math.round(shown.high)}% · {shown.decks} of 8 decks
-          </small>
+          {shown ? (
+            <small>
+              {Math.round(shown.low)}% to {Math.round(shown.high)}% · {shown.decks} of 8 decks
+            </small>
+          ) : null}
         </span>
       ) : null}
     </div>

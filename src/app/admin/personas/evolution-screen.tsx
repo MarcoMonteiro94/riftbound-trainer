@@ -226,7 +226,7 @@ function Chip({ tone, text }: VersionEntry["chip"]) {
 }
 
 function domainOf(tiles: readonly BotTile[]): [number, number] {
-  const points = tiles.flatMap((tile) => tile.points);
+  const points = tiles.flatMap((tile) => tile.points).filter((point) => point !== null);
   if (points.length === 0) return [0, 100];
   return [
     Math.floor(Math.min(...points.map((p) => p.low)) / 10) * 10,
@@ -265,7 +265,13 @@ function Bots({ view }: { readonly view: ReadyView }) {
       ) : (
         <div className={styles.tiles}>
           {view.tiles.map((tile) => (
-            <Tile key={tile.bot} tile={tile} charts={charts} domain={domain} />
+            <Tile
+              key={tile.bot}
+              tile={tile}
+              dates={view.roundDates}
+              charts={charts}
+              domain={domain}
+            />
           ))}
         </div>
       )}
@@ -275,10 +281,12 @@ function Bots({ view }: { readonly view: ReadyView }) {
 
 function Tile({
   tile,
+  dates,
   charts,
   domain,
 }: {
   readonly tile: BotTile;
+  readonly dates: readonly string[];
   readonly charts: boolean;
   readonly domain: readonly [number, number];
 }) {
@@ -288,7 +296,7 @@ function Tile({
     <article className={styles.tile} data-testid="bot-tile">
       <header>
         <h3>{tile.bot}</h3>
-        <b className={styles.rate}>{Math.round(tile.rate.value)}%</b>
+        <b className={styles.rate}>{tile.rate ? `${Math.round(tile.rate.value)}%` : "–"}</b>
         {change ? (
           <span className={`${styles.delta} ${toneText[change.tone] ?? ""}`}>
             <Icon aria-hidden="true" size={14} />
@@ -299,13 +307,14 @@ function Tile({
       {charts ? (
         <RoundChart
           bot={tile.bot}
+          dates={dates}
           points={tile.points}
           tone={change?.tone ?? "none"}
           domain={domain}
         />
       ) : (
         <>
-          <RateBar rate={tile.rate} />
+          {tile.rate ? <RateBar rate={tile.rate} /> : null}
           <span className={styles.axis} aria-hidden="true">
             <i>0%</i>
             <i>even</i>
@@ -342,15 +351,19 @@ function BotTable({ view }: { readonly view: ReadyView }) {
           {view.tiles.map((tile) => (
             <tr key={tile.bot}>
               <th scope="row">{tile.bot}</th>
-              {tile.points.map((point, index) => (
-                <td key={index} className={point.complete ? undefined : styles.faded}>
-                  <b>{Math.round(point.rate)}%</b>
-                  <small>
-                    {Math.round(point.low)}%–{Math.round(point.high)}%
-                    {point.complete ? "" : ", incomplete"}
-                  </small>
-                </td>
-              ))}
+              {tile.points.map((point, index) =>
+                point === null ? (
+                  <td key={index}>–</td>
+                ) : (
+                  <td key={index} className={point.complete ? undefined : styles.faded}>
+                    <b>{Math.round(point.rate)}%</b>
+                    <small>
+                      {Math.round(point.low)}%–{Math.round(point.high)}%
+                      {point.complete ? "" : ", incomplete"}
+                    </small>
+                  </td>
+                ),
+              )}
               <td>
                 <b>{tile.change?.text ?? "–"}</b>
                 <small>{tile.change?.range}</small>
