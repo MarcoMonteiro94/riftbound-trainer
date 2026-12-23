@@ -1,0 +1,223 @@
+/* /admin/personas (#1362): os painéis, chips e botões de /leaderboard e /stats. Só tokens. */
+
+.page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.page,
+.page * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.page :where(h1, h2, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.page :where(ul) {
+  list-style: none;
+}
+
+.page b {
+  font-weight: 600;
+}
+
+.page h1 {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.head {
+  margin-bottom: var(--space-4);
+}
+
+.head p {
+  margin-top: 6px;
+  color: var(--color-text-muted);
+}
+
+.page .section {
+  margin: var(--space-6) 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+}
+
+.page .banner {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-lg);
+  background: var(--color-warn-bg);
+  color: var(--color-warn-text);
+  font-size: var(--text-small);
+}
+
+.page .message {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+}
+
+.message h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+}
+
+.message p,
+.page .none {
+  color: var(--color-text-muted);
+}
+
+.page .none {
+  padding: var(--space-4);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 112px;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-divider);
+}
+
+.recent {
+  grid-template-columns: minmax(0, 1fr) 348px;
+}
+
+.players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-6);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.thumb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-2);
+  color: var(--color-text-muted);
+}
+
+.thumb img {
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+
+.who {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.nickLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nickLine b,
+.who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nickLine :global(.chip) {
+  flex: none;
+}
+
+.who small,
+.meta small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.score {
+  flex: none;
+  min-width: 2ch;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.meta > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.watch {
+  min-height: var(--touch-min);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bone {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-2);
+}
+
+/* Celular, e desktop apertado pela barra lateral: um jogador por linha. */
+@media (max-width: 1279.98px) {
+  .players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 719.98px) {
+  .page {
+    padding: var(--space-4);
+  }
+
+  .row,
+  .recent {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .watch {
+    width: 100%;
+  }
+}

@@ -59,6 +59,7 @@ describe("deploy:check comparison (#1229)", () => {
       "0015_account_invites",
       "0016_personas_1316",
       "0017_persona_versions_1318",
+      "0018_match_replays_1364",
     ]);
   });
 
@@ -120,9 +121,10 @@ describe("deploy:check comparison (#1229)", () => {
       "0015_account_invites",
       "0016_personas_1316",
       "0017_persona_versions_1318",
+      "0018_match_replays_1364",
     ])
       expect(text).toContain(tag);
-    expect(text).toContain("missing migrations (8 of 18)");
+    expect(text).toContain("missing migrations (9 of 19)");
     expect(out.join("\n")).not.toContain("deploy:check: OK");
   });
 
@@ -180,10 +182,10 @@ describe("deploy:check comparison (#1229)", () => {
   });
 });
 
-describe("server bundle coverage (#1229)", () => {
-  it("treats every source file bundled into the online server as server code", async () => {
+describe("server bundle coverage (#1229, #1359)", () => {
+  async function buildOnline() {
     const { build } = await import("esbuild");
-    const result = await build({
+    return build({
       entryPoints: ["src/server/online/main.ts"],
       bundle: true,
       platform: "node",
@@ -192,13 +194,26 @@ describe("server bundle coverage (#1229)", () => {
       alias: { "@": "./src" },
       write: false,
       metafile: true,
+      define: { __ONLINE_BUILD_SHA__: JSON.stringify("test") },
       logLevel: "silent",
     });
+  }
+
+  it("treats every source file bundled into the online server as server code", async () => {
+    const result = await buildOnline();
     const sources = Object.keys(result.metafile?.inputs ?? {}).filter(
       (file) => file.startsWith("src/") || file.startsWith("scripts/"),
     );
     expect(sources.length).toBeGreaterThan(0);
     expect(sources.filter((file) => !isServerCodePath(file))).toEqual([]);
+  });
+
+  it("bundles Immer's ESM build, not the CJS build whose production file renames the internal fields (#1359)", async () => {
+    const result = await buildOnline();
+    const inputs = Object.keys(result.metafile?.inputs ?? {});
+    const immer = inputs.filter((file) => file.includes("node_modules/immer/"));
+    expect(immer).toHaveLength(1);
+    expect(immer[0]).toMatch(/\/dist\/immer\.mjs$/);
   });
 });
 
