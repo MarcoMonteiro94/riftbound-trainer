@@ -273,6 +273,12 @@ async function openContext(
     isMobile: options.mobile === true,
     recordVideo: { dir: videoDir, size: viewport },
   });
+  // O driver passa cada Priority na mão: Auto resolve (ligado por padrão, #1439) em Off.
+  await context.addInitScript(() => {
+    if (window.localStorage.getItem("riftbound.autoResolveTriggers") === null) {
+      window.localStorage.setItem("riftbound.autoResolveTriggers", "off");
+    }
+  });
   await context.addInitScript(() => {
     const clickEnter = () => {
       const enter = document.querySelector<HTMLButtonElement>('[data-testid="match-found-enter"]');

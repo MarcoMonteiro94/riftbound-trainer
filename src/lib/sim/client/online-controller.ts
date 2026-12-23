@@ -8,6 +8,7 @@
  */
 
 export { createRemoteMatchController } from "./online/controller";
+export { createAutoResolveMemory, type AutoResolveMemory } from "./online/auto-resolve-memory";
 export type {
   RemoteMatchController,
   RemoteMatchControllerOptions,
