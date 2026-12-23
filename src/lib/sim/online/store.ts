@@ -7,6 +7,7 @@
  */
 
 import type { DeckList } from "@/lib/sim/cards/deck-list";
+import type { MatchReplay } from "@/lib/sim/replay/format";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
 import type { SeatCosmetics } from "@/lib/cosmetics";
@@ -189,6 +190,11 @@ export interface OnlineStore {
   /** Match history newest first, optionally filtered by account/mode/season. */
   listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]>;
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null>;
+  /**
+   * Guarda o replay de uma partida do histórico (#1364), uma vez por
+   * `matchId`. `false` sem a migration 0018. Sem o método, não há replay.
+   */
+  recordMatchReplay?(matchId: string, replay: MatchReplay): Promise<boolean>;
   /** Totals (and account W/L when filtered by account) for the matching matches. */
   getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary>;
   /**
