@@ -373,9 +373,9 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     await expect(pageB.getByTestId("chain-action")).not.toHaveAttribute("data-cued", "true");
     const chipC = pageC.getByTestId("spotlight-chip");
     await expect(chipC).toBeVisible();
-    await expect(chipC).toContainText("Player 1's turn");
+    await expect(chipC).toContainText("Ana's turn");
     await expect(pageC.getByTestId("spectator-focus")).toBeVisible();
-    await expect(pageC.getByTestId("spectator-focus-hero")).toContainText("Player 1's turn");
+    await expect(pageC.getByTestId("spectator-focus-hero")).toContainText("Ana's turn");
     await expect(pageC.getByTestId("cue-settings-toggle")).toHaveCount(0);
     await expect(pageC.getByTestId("chain-action")).toHaveCount(0);
     await expectSpectatorNeutral(pageC, "turn");
@@ -536,8 +536,8 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     );
     await expect(pageB.getByTestId("player-plate-opponent")).toHaveAttribute("data-active", "true");
     await expect(pageB.locator('[data-area="opponent"]')).toHaveAttribute("data-active", "true");
-    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Player 1 decides");
-    await expect(pageC.getByTestId("spectator-focus-hero")).toContainText("Player 1 decides");
+    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Ana decides");
+    await expect(pageC.getByTestId("spectator-focus-hero")).toContainText("Ana decides");
     await expectSpectatorNeutral(pageC, "decision");
     await shot(pageA, "spotlight-desktop-decision");
 
@@ -567,7 +567,7 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
       "data-task",
       "Priority",
     );
-    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Player 1's Priority");
+    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Ana's Priority");
 
     // A resolves: B receives Priority and its own cue; A waits.
     await pageA.getByTestId("chain-action").click();
@@ -614,7 +614,7 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     await expectLastCue(pageB, "showdown-open");
     await expect(pageA.getByTestId("spotlight-chip")).toContainText("Turn 2 · Chain 1");
     await expect(pageB.getByTestId("spotlight-chip")).toHaveAttribute("data-you", "false");
-    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Player 1's Priority");
+    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Ana's Priority");
 
     // A plays Gust: B receives a single opponent-play cue.
     await playCardFromHand(pageA, "Gust");
@@ -655,7 +655,7 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     );
     await expect(pageB.getByTestId("online-priority-title")).toHaveText("Waiting for Ana");
     await expect(pageB.getByTestId("player-plate-opponent")).toHaveAttribute("data-task", "Focus");
-    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Player 1's Focus");
+    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Ana's Focus");
 
     // A passes Focus: B receives your-focus and its own beacon.
     await pageA.getByRole("button", { name: "Pass Focus" }).click();
@@ -670,7 +670,7 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     );
     await expect(pageA.getByTestId("spotlight-chip")).toContainText("Waiting for Bia");
     await expect(pageA.getByTestId("player-plate-opponent")).toHaveAttribute("data-task", "Focus");
-    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Player 2's Focus");
+    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Bia's Focus");
 
     // ---- 390x844 / 844x390 / 1440x900 layout checks in the Focus state ----
     for (const viewport of [
@@ -725,7 +725,7 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     await expectLastCue(pageA, "chain-resolve");
     await expect(pageA.getByTestId("spotlight-chip")).toContainText("Your turn");
     await expect(pageA.getByTestId("battlefield-prompt")).toHaveCount(0);
-    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Player 1's turn");
+    await expect(pageC.getByTestId("spotlight-chip")).toContainText("Ana's turn");
 
     // ---- Result + rematch ----
     await pageA.getByRole("button", { name: "Concede", exact: true }).first().click();
@@ -744,7 +744,7 @@ test("Spotlight chips, beacons, Focus block, cues and sound settings work throug
     await expect(pageB.getByTestId("player-plate-you")).toHaveAttribute("data-active", "true");
     await expect(pageC.getByTestId("spotlight-chip")).toHaveAttribute("data-status", "result");
     await expect(pageC.getByTestId("spotlight-chip")).toContainText("Match over");
-    await expect(pageC.getByTestId("watch-result")).toContainText("Player 2 wins");
+    await expect(pageC.getByTestId("watch-result")).toContainText("Bia wins");
     await expectSpectatorNeutral(pageC, "result");
 
     // B votes rematch: A (still undecided) gets the rematch cue once.

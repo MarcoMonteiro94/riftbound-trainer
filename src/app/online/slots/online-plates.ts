@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
+import type { SeatNames } from "@/lib/sim/client/seat-names";
 import type { MatchClocks } from "@/lib/sim/online";
 import type { SeatPlates } from "@/components/table/player-names";
 
@@ -62,13 +63,12 @@ export function useOnlineSeatPlates({
   };
 }
 
-/** Neutral seat plates (name + clock) for the read-only spectator board. */
-export function useSpectatorSeatPlates(clocks: MatchClocks): SeatPlates {
+/** Seat plates (player name + clock) for the read-only spectator board. */
+export function useSpectatorSeatPlates(clocks: MatchClocks, names: SeatNames): SeatPlates {
   const clocksBySeat = clockTexts(clocks, useClockNow());
   const plate = (seat: Seat) => {
-    const name = seat === "p1" ? "Player 1" : "Player 2";
     const clock = clocksBySeat[seat];
-    return { name, ...(clock === undefined ? {} : { clock }) };
+    return { name: names[seat], ...(clock === undefined ? {} : { clock }) };
   };
   return { p1: plate("p1"), p2: plate("p2") };
 }

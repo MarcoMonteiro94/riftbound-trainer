@@ -3,8 +3,8 @@
  * deck/seed fixos (Annie × Garen, seed 7); o terceiro entra pela entrada
  * "Watch a room" do hub, vê "Match not started yet" no lobby e depois o board
  * real ao vivo, com as duas mãos abertas (decisão do Marco para a fase inicial),
- * battlefields com arte e dentro do viewport, sem botões de ação e com nomes
- * neutros "Player 1"/"Player 2"; a carta jogada por p1 aparece em tempo real;
+ * battlefields com arte e dentro do viewport, sem botões de ação e com os
+ * nomes dos jogadores (#1366); a carta jogada por p1 aparece em tempo real;
  * tentar agir não muda `data-seq`; frames WS do espectador seguem sem `legal`/
  * segredos internos; fechar o espectador não afeta os jogadores e a queda de
  * um jogador continua concedendo o ausente na carência mesmo com espectador
@@ -186,7 +186,7 @@ async function expectGameScreenFits(page: Page, label: string): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     inside(await battlefields.nth(index).boundingBox());
   }
-  for (const hand of ["Cards in Player 1's hand", "Cards in Player 2's hand"]) {
+  for (const hand of ["Cards in Ana's hand", "Cards in Bia's hand"]) {
     const list = page.getByRole("list", { name: hand });
     await expect(list, `${label}: ${hand}`).toBeVisible();
     const rect = await list.boundingBox();
@@ -256,7 +256,11 @@ async function startMatch(
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await selectLobbyDeck(pageA, "starter:annie");
 
-  await pageB.goto(`/online/room/${code}`);
+  await pageB.goto("/online");
+  await openPrivateRoom(pageB);
+  await pageB.getByTestId("online-join-name").fill("Bia");
+  await pageB.getByTestId("online-join-code").fill(code);
+  await pageB.getByTestId("online-join").click();
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   await selectLobbyDeck(pageB, "starter:garen");
 
@@ -322,13 +326,14 @@ test("a spectator watches a live match with open hands, sees the played card, ca
     // Neutral labels; no own hand, no action controls.
     const watch = pageC.getByTestId("online-watch");
     const watchText = (await watch.textContent()) ?? "";
-    expect(watchText).toContain("Player 1");
-    expect(watchText).toContain("Player 2");
+    expect(watchText).toContain("Ana");
+    expect(watchText).toContain("Bia");
+    expect(watchText).not.toMatch(/Player [12]/);
     expect(watchText).not.toMatch(/\bYou\b/);
     expect(watchText).not.toMatch(/\bYour\b/);
     expect(watchText).not.toMatch(/\bOpponent\b/);
-    const p1Hand = pageC.getByRole("list", { name: "Cards in Player 1's hand" });
-    const p2Hand = pageC.getByRole("list", { name: "Cards in Player 2's hand" });
+    const p1Hand = pageC.getByRole("list", { name: "Cards in Ana's hand" });
+    const p2Hand = pageC.getByRole("list", { name: "Cards in Bia's hand" });
     await expect(p1Hand).toBeVisible();
     await expect(p2Hand).toBeVisible();
     await expect(p1Hand.locator("li").first()).toBeVisible();
@@ -359,8 +364,8 @@ test("a spectator watches a live match with open hands, sees the played card, ca
     expect(await board.locator('[data-area="battlefield"]').count()).toBeGreaterThan(0);
     await expect(board.locator('[data-area="you"]')).toBeVisible();
     await expect(board.locator('[data-area="opponent"]')).toBeVisible();
-    await expect(pageC.getByLabel("Player 1: Runes")).toBeVisible();
-    await expect(pageC.getByLabel("Player 2: Runes")).toBeVisible();
+    await expect(pageC.getByLabel("Ana: Runes")).toBeVisible();
+    await expect(pageC.getByLabel("Bia: Runes")).toBeVisible();
     // #929: battlefield art is rendered and loads, like the normal match table.
     const battlefieldArt = board.locator('[data-area="battlefield"] [data-bf-art] img');
     await expect(battlefieldArt.first()).toBeVisible();
@@ -402,7 +407,8 @@ test("a spectator watches a live match with open hands, sees the played card, ca
     ).toBeVisible();
     await expect(pageC.getByTestId("turn-log")).toContainText(PLAYED);
     const logText = (await pageC.getByTestId("turn-log").textContent()) ?? "";
-    expect(logText).toContain("Player 1");
+    expect(logText).toContain("Ana");
+    expect(logText).not.toMatch(/Player [12]/);
     expect(logText).not.toMatch(/\bYou\b/);
     await testInfo.attach("spectator-card-played", {
       body: await pageC.screenshot(),
@@ -492,8 +498,8 @@ test("a spectator does not affect a player's disconnect grace and sees the final
     // p2 drops: with the spectator still connected, the grace still concedes p2.
     await contextB.close();
     await expect(pageC.getByTestId("watch-result")).toBeVisible({ timeout: 10_000 });
-    await expect(pageC.getByTestId("watch-result")).toContainText("Player 1 wins");
-    await expect(pageC.getByTestId("watch-result")).toContainText("Player 2 conceded.");
+    await expect(pageC.getByTestId("watch-result")).toContainText("Ana wins");
+    await expect(pageC.getByTestId("watch-result")).toContainText("Bia conceded.");
     const resultText = (await pageC.getByTestId("watch-result").textContent()) ?? "";
     expect(resultText).not.toMatch(/\bYou\b/);
     await expect(pageA.getByTestId("game-result")).toContainText("You win");
