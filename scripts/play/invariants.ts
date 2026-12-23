@@ -19,13 +19,49 @@ export async function checkInvariants(page: Page): Promise<Violation[]> {
     await page.waitForTimeout(300);
     found = await page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
   }
-  return found;
+  if (found.some((v) => v.toastCancel) && (await cancelShowsWhenMinimized(page))) {
+    found = found.filter((v) => !v.toastCancel);
+  }
+  return found.map(({ kind, detail }) => ({ kind, detail }));
 }
 
-export function collectViolations(arg: { rawText: string }): { kind: string; detail: string }[] {
-  const out: { kind: string; detail: string }[] = [];
-  const add = (kind: string, detail: string) => {
-    if (out.length < 12) out.push({ kind, detail });
+/**
+ * #1451: minimiza o Decision, confere se o Cancel do aviso de alvo recebe o clique e reabre.
+ * Qualquer passo que falhe deixa a violação de pé.
+ */
+async function cancelShowsWhenMinimized(page: Page): Promise<boolean> {
+  const decision = page.getByTestId("decision");
+  try {
+    await decision.getByRole("button", { name: "Minimize" }).click({ timeout: 1_000 });
+  } catch {
+    return false;
+  }
+  try {
+    // `trial` faz as checagens de clique (inclusive quem recebe o ponteiro) sem clicar.
+    await page
+      .getByTestId("target-toast")
+      .getByRole("button", { name: "Cancel" })
+      .click({ timeout: 1_000, trial: true });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await page
+      .getByRole("button", { name: /^Show decision/ })
+      .click({ timeout: 1_000 })
+      .catch(() => {});
+  }
+}
+
+interface Found extends Violation {
+  /** O caso do #1451, a confirmar minimizando o Decision. */
+  readonly toastCancel?: boolean;
+}
+
+export function collectViolations(arg: { rawText: string }): Found[] {
+  const out: Found[] = [];
+  const add = (kind: string, detail: string, toastCancel?: boolean) => {
+    if (out.length < 12) out.push({ kind, detail, ...(toastCancel ? { toastCancel } : {}) });
   };
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -291,6 +327,11 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     add(
       "covered",
       `${nameOf(el)} is covered by ${coveredByFull} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
+      decisionCover &&
+        vw === 844 &&
+        vh === 390 &&
+        el.closest('[data-testid="target-toast"]') !== null &&
+        label === "Cancel",
     );
   }
 
