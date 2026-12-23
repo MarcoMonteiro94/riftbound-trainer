@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// #619: Falling Star ("Deal 3 to a unit. Deal 3 to a unit.") asks for the
+// #619: Falling Star ("Do this 2 times: Deal 3 to a unit.") asks for the
 // first target when played and for the second only when it resolves, after the
 // first deal; the same unit may be chosen twice.
 const TABLE = '[data-testid="match-table"]';

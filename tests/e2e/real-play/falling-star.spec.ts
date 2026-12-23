@@ -13,7 +13,7 @@ test.use(realPlayUse);
 
 const SEED = 16;
 
-// Falling Star: "Deal 3 to a unit. Deal 3 to a unit." Cada dano pede o seu alvo: o segundo
+// Falling Star: "Do this 2 times: Deal 3 to a unit". Cada repetição pede o seu alvo: o segundo
 // alvo tem de ser perguntado depois que o primeiro resolve. Seed 16 + akali: Boar e duas
 // Falling Star na mão inicial; o bot tem a First Mate em jogo na vez 2.
 test("Falling Star asks for a second target after the first resolves", async ({ page, proof }) => {
