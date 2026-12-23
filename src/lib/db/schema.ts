@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -90,6 +91,49 @@ export const personaVersions = pgTable(
     check("persona_versions_weights_check", sql`jsonb_typeof(${t.weights}) = 'object'`),
     check("persona_versions_deck_check", sql`char_length(btrim(${t.deckId})) between 1 and 80`),
     check("persona_versions_reason_check", sql`char_length(btrim(${t.reason})) between 1 and 400`),
+  ],
+);
+
+/**
+ * Medições da régua das personas (#1365), por versão da régua, persona, versão,
+ * jogador e bot. Só servidor: RLS sem policies.
+ */
+export const personaMeasurements = pgTable(
+  "persona_measurements",
+  {
+    rulerVersion: text("ruler_version").notNull(),
+    personaId: text("persona_id")
+      .notNull()
+      .references(() => personas.id, { onDelete: "cascade" }),
+    personaVersion: integer("persona_version").notNull(),
+    player: text("player").notNull(),
+    botLevel: text("bot_level").notNull(),
+    deckId: text("deck_id").notNull(),
+    games: integer("games").notNull(),
+    wins: integer("wins").notNull(),
+    unfinished: integer("unfinished").notNull(),
+    ciLow: doublePrecision("ci_low").notNull(),
+    ciHigh: doublePrecision("ci_high").notNull(),
+    avgTurns: doublePrecision("avg_turns").notNull(),
+    avgPoints: doublePrecision("avg_points").notNull(),
+    avgBotPoints: doublePrecision("avg_bot_points").notNull(),
+    measuredAt: timestamp("measured_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "persona_measurements_pk",
+      columns: [t.rulerVersion, t.personaId, t.personaVersion, t.player, t.botLevel],
+    }),
+    check("persona_measurements_version_check", sql`${t.personaVersion} >= 0`),
+    check("persona_measurements_player_check", sql`${t.player} in ('heuristic', 'planner')`),
+    check(
+      "persona_measurements_level_check",
+      sql`${t.botLevel} in ('facil', 'normal', 'dificil', 'mestre')`,
+    ),
+    check(
+      "persona_measurements_games_check",
+      sql`${t.games} > 0 and ${t.wins} >= 0 and ${t.unfinished} >= 0 and ${t.wins} + ${t.unfinished} <= ${t.games}`,
+    ),
   ],
 );
 
