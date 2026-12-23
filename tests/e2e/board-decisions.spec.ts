@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
 import { openMenu, openSetup, useClassicMainButton } from "./helpers";
+import { expectMoveHereUncovered } from "./support/move-here";
 
 test.beforeEach(async ({ page }) => {
   await useClassicMainButton(page);
@@ -126,17 +127,12 @@ test.describe("board decisions and setup overlays (#474)", () => {
     }
   });
 
-  test("a Move destination keeps the table open, with Move here on it", async ({ page }) => {
-    for (const viewport of VIEWPORTS) {
-      const label = `${viewport.width}x${viewport.height}`;
-      await page.setViewportSize(viewport);
-      await page.goto("/practice?scenario=decision-choose-location");
-      const sheet = page.getByTestId("decision");
-      await expect(sheet).toHaveAttribute("data-layout", "objects");
-      await expectNoPageScroll(page, label);
-      await expectInViewport(page, sheet, label);
-      await expect(page.getByRole("button", { name: /^Move here: / }).first()).toBeVisible();
-    }
+  test("a Move destination starts folded, with Move here uncovered on the table", async ({
+    page,
+  }) => {
+    await page.goto("/practice?scenario=decision-choose-location");
+    await expect(page.getByRole("button", { name: /^Show decision/ }).first()).toBeVisible();
+    await expectMoveHereUncovered(page, "scenario-move-destination", 2);
   });
 
   test("a choice among cards off the board drops a top sheet of large cards", async ({ page }) => {

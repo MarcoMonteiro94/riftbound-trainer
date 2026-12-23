@@ -1,5 +1,3 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import {
   endTurn,
@@ -8,6 +6,7 @@ import {
   startMatch,
   turnNumber,
 } from "../../../scripts/play/driver";
+import { expectMoveHereUncovered, shot } from "../support/move-here";
 import { loadMetaTemplate, PASSIVE_BOT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
@@ -22,15 +21,6 @@ const DECK = loadMetaTemplate("meta-diana");
 
 const studentIn = async (page: Page, region: RegExp | string) =>
   (await regionCards(page, region)).find((label) => label.startsWith("Ravenbloom Student")) ?? "";
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS_DIR;
-  const body = await page.screenshot();
-  await test.info().attach(name, { body, contentType: "image/png" });
-  if (dir === undefined || dir === "") return;
-  mkdirSync(dir, { recursive: true });
-  await page.screenshot({ path: join(dir, `${test.info().project.name}-${name}.png`) });
-}
 
 test("Ride The Wind asks the destination while it is played", async ({ page, proof }) => {
   proof.seed = SEED;
@@ -56,14 +46,20 @@ test("Ride The Wind asks the destination while it is played", async ({ page, pro
   await expect.poll(() => studentIn(page, /Sandswept Tomb/)).not.toBe("");
   const before = await studentIn(page, /Sandswept Tomb/);
   proof.note(`Before Ride The Wind, at Sandswept Tomb: ${before}`);
-  await shot(page, "1-before");
+  await shot(page, `${test.info().project.name}-1-before`);
 
   await playFromHand(page, "Ride The Wind");
+  // The panel starts folded, so that "Move here" on the table is not covered; it still asks.
+  const show = page.getByRole("button", { name: /^Show decision/ });
+  await expect(show.first()).toBeVisible();
+  const project = test.info().project.name;
+  await expectMoveHereUncovered(page, `${project}-own-unit`, 2);
+  await show.first().click();
   const decision = page.getByTestId("decision");
   await expect(decision).toContainText("Ride The Wind: choose where Ravenbloom Student moves");
-  await expect(page.getByRole("button", { name: /^Move here: / }).first()).toBeVisible();
-  await shot(page, "2-destination-asked");
-  await decision.getByRole("button", { name: "Base", exact: true }).click();
+  await expect(decision.getByRole("button", { name: "Base", exact: true })).toBeVisible();
+  await decision.getByRole("button", { name: "Minimize" }).click();
+  await page.getByRole("button", { name: "Move here: Your Base" }).click();
 
   // The Chain tells the destination next to the target until the spell resolves.
   const items = page.getByRole("list", { name: "Chain items", includeHidden: true });
@@ -81,15 +77,15 @@ test("Ride The Wind asks the destination while it is played", async ({ page, pro
     await page.getByRole("button", { name: "Show chain" }).click();
     await expect(items.getByText("Ravenbloom Student to Base")).toBeVisible();
   }
-  await shot(page, "3-on-the-chain");
+  await shot(page, `${test.info().project.name}-3-on-the-chain`);
   await action.click();
 
   // It moves without a second question and is readied.
   await expect.poll(() => studentIn(page, "Your Base")).not.toBe("");
-  await expect(decision.getByRole("button", { name: "Base", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Show decision/ })).toHaveCount(0);
   const after = await studentIn(page, "Your Base");
   proof.note(`After Ride The Wind, in Your Base: ${after}`);
-  await shot(page, "4-after");
+  await shot(page, `${test.info().project.name}-4-after`);
   // Still turn 2: the Student is ready because of Ride The Wind, not a new turn.
   expect(await turnNumber(page)).toBe(2);
   expect(before).toContain("exhausted");

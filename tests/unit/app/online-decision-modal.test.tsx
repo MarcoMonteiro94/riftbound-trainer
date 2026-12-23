@@ -58,7 +58,6 @@ const KINDS: readonly (readonly [string, Parameters<typeof createScenarioControl
   ["chooseObjects", "decision-look-top"],
   ["orderItems", "decision-order-items"],
   ["distribute", "decision-distribute"],
-  ["chooseLocation", "decision-choose-location"],
   ["chooseName", "decision-choose-name"],
   ["chooseTopOrBottom", "decision-top-or-bottom"],
   ["chooseOption", "decision-choose-option"],
@@ -94,6 +93,15 @@ describe("OnlineDecisionDialog (#1031)", () => {
       expect(minimize!.getAttribute("aria-controls")).toBe(element!.id);
     });
   }
+
+  it("(#1418) a Move destination starts folded and opens with its question on a tap", () => {
+    renderDialog(createScenarioController("decision-choose-location"));
+    expect(dialog()).toBeNull();
+    const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
+    expect(reopen).not.toBeNull();
+    act(() => reopen!.click());
+    expect(dialog()!.textContent).toContain("choose where");
+  });
 
   const FOOTER_SCENARIOS: readonly (readonly [
     string,

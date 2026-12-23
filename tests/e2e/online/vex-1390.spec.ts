@@ -33,6 +33,7 @@ import {
   E2E_EXTRA_ACCOUNTS,
   E2E_PLAYER_ID,
 } from "../support/auth-state";
+import { expectMoveHereUncovered } from "../support/move-here";
 
 let fixture: OnlineFixture;
 
@@ -423,8 +424,11 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
       .click();
     const confirmTarget = decision.getByRole("button", { name: "Confirm", exact: true });
     if (await visible(confirmTarget)) await confirmTarget.click();
-    await decision.getByRole("button", { name: "Base", exact: true }).click();
-    await expect(decision).toHaveCount(0);
+    // O painel do destino começa recolhido; a Base do oponente recebe "Move here".
+    await expect(p1.getByTestId("decision-reopen")).toBeVisible();
+    await expectMoveHereUncovered(p1, "online-opponent-unit", 2);
+    await p1.getByRole("button", { name: "Move here: Bia's Base" }).click();
+    await expect(p1.getByTestId("decision-reopen")).toHaveCount(0);
     // O oponente vê o destino na Chain antes de responder.
     await expect(p2.getByRole("list", { name: "Chain items", includeHidden: true })).toContainText(
       "Inferna to Base",
