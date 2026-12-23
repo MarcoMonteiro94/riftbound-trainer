@@ -7,6 +7,7 @@
  * sem editar esta composição.
  */
 
+import { useEffect } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import type { FeedbackDeckSummary } from "@/lib/feedback";
 import type { RoomView } from "@/lib/sim/online";
@@ -23,6 +24,8 @@ import {
   useRematch,
 } from "@/lib/sim/client/react";
 import { PlayerNamesProvider } from "@/components/table/player-names";
+import { useAutoResolve } from "@/app/practice/auto-resolve-control";
+import { AutoResolver } from "@/app/practice/auto-resolver";
 import { MatchTable } from "@/app/practice/match-table";
 import { OnlineRoomPanel } from "./online-room-panel";
 import { useOnlineSeatPlates } from "./slots/online-plates";
@@ -54,6 +57,7 @@ export function OnlineTable({
 }: OnlineTableProps) {
   return (
     <MatchProvider controller={controller}>
+      <OnlineAutoResolve controller={controller} />
       <OnlineMatch
         seat={seat}
         room={room}
@@ -64,6 +68,15 @@ export function OnlineTable({
       />
     </MatchProvider>
   );
+}
+
+/** #1439: o mesmo Auto resolve do Practice, com a escolha salva no aparelho. */
+function OnlineAutoResolve({ controller }: { readonly controller: RemoteMatchController }) {
+  const [mode] = useAutoResolve();
+  useEffect(() => {
+    controller.setAutoResolveMode(mode);
+  }, [controller, mode]);
+  return <AutoResolver controller={controller} />;
 }
 
 function OnlineMatch({

@@ -1202,7 +1202,7 @@ export function MatchTable({
                       </div>
                       <div className={styles.drawerScroll}>
                         <MainButtonPositionControl />
-                        {bot ? <AutoResolveControl /> : null}
+                        {bot || onlineMode ? <AutoResolveControl /> : null}
                         <BoardTextSizeControl />
                         <div
                           className={styles.setupBody}
@@ -1248,7 +1248,9 @@ export function MatchTable({
                   context={bugContext}
                   returnFocusFallbackRef={menuToggleRef}
                 />
-                {shortcutsOpen ? <ShortcutsDialog onClose={closeShortcuts} hold={bot} /> : null}
+                {shortcutsOpen ? (
+                  <ShortcutsDialog onClose={closeShortcuts} hold={bot || onlineMode} />
+                ) : null}
               </main>
             </HighlightContext.Provider>
           </FeedbackContext.Provider>

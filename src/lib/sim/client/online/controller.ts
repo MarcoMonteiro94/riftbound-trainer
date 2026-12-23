@@ -14,6 +14,8 @@ import {
   type MatchSnapshot,
   type ServerMessage,
 } from "@/lib/sim/online";
+import { createAutoResolve } from "../auto-resolve";
+import { createAutoResolveMemory } from "./auto-resolve-memory";
 import { DEFAULT_MATCH_COSMETICS, EMPTY_ALT_ART } from "../table-decor";
 import type { DispatchResult, HistoryStep, LogEntry, MatchHistory } from "../match-controller";
 import { createRemoteExtensions } from "./extensions";
@@ -106,13 +108,50 @@ export function createRemoteMatchController(
     for (const listener of [...listeners]) listener();
   };
 
+  const memory = options.autoResolveMemory ?? createAutoResolveMemory();
+  /** O socket caiu e o servidor ainda não mandou o estado de novo. */
+  let outOfSync = false;
+  const stateKey = () => `${snapshot.matchId}:${snapshot.seq}`;
+  const heldKey = (itemId: string) => `${snapshot.matchId}:${itemId}`;
+
+  // #1439: a mesma regra da partida local, mas o item do oponente sempre
+  // espera (passar na hora contaria a ele que não há resposta) e só conta o
+  // estado confirmado pelo servidor, um passe por estado.
+  const autoResolve = createAutoResolve({
+    viewer: seat,
+    getState: () => snapshot.view,
+    legalIntents: () => snapshot.legal as IntentInput[],
+    mayPassOpponentItem: () => false,
+    isBlocked: () =>
+      outOfSync ||
+      connection.status !== "connected" ||
+      pending !== null ||
+      pendingHistory !== null ||
+      memory.spent === stateKey(),
+    pass: () => {
+      const key = stateKey();
+      if (controller.dispatch({ type: "passPriority", seat }).ok) memory.spent = key;
+      notify();
+    },
+    notify: () => notify(),
+    held: {
+      has: (itemId) => memory.held.has(heldKey(itemId)),
+      add: (itemId) => void memory.held.add(heldKey(itemId)),
+      clear: () => memory.held.clear(),
+    },
+  });
+
   const setSnapshot = (next: MatchSnapshot, settings: { clearPending?: boolean } = {}) => {
+    // Estado novo do servidor: a contagem anterior não vale mais.
+    autoResolve.clear();
+    outOfSync = false;
     snapshot = next;
     defs = { ...next.defs };
     if (settings.clearPending === true) pending = null;
     if (pendingHistory !== null && next.seq > pendingHistory.expectedSeq) pendingHistory = null;
     notify();
     onSnapshot?.(next);
+    autoResolve.schedule();
   };
 
   const patchSnapshot = (patch: Partial<MatchSnapshot>) => {
@@ -205,6 +244,10 @@ export function createRemoteMatchController(
         const incoming = message.snapshot;
         if (incoming.matchId !== snapshot.matchId) return;
         if (incoming.seq <= snapshot.seq) return;
+        // Só o Undo/Redo manda `stateSync`: o passe não pode desfazer o Undo.
+        autoResolve.clear();
+        memory.held.clear();
+        memory.spent = `${incoming.matchId}:${incoming.seq}`;
         setSnapshot(incoming, { clearPending: true });
         return;
       }
@@ -230,6 +273,7 @@ export function createRemoteMatchController(
         }
         if (stale) {
           notify();
+          autoResolve.schedule();
           return;
         }
         rejectionNonce += 1;
@@ -239,6 +283,7 @@ export function createRemoteMatchController(
           message: message.message,
         };
         notify();
+        autoResolve.schedule();
         return;
       }
       case "presence": {
@@ -389,8 +434,18 @@ export function createRemoteMatchController(
           error: { code: "offline", message: "Not connected to the game server." },
         };
       }
+      // #1439: um passe deste estado já está a caminho (o automático ou um clique).
+      if (
+        intent.type === "passPriority" &&
+        pending?.intent.type === "passPriority" &&
+        pending.expectedSeq === snapshot.seq
+      ) {
+        return { ok: true, queued: true };
+      }
       const intentId = newIntentId();
       const expectedSeq = snapshot.seq;
+      const wasCounting = autoResolve.getAutoPass() !== null;
+      autoResolve.clear();
       const sentAt = Date.now();
       const sent = connection.send({
         type: "intent",
@@ -411,6 +466,8 @@ export function createRemoteMatchController(
       } as Intent;
       pending = { intentId, intent: canonical, expectedSeq, sentAt };
       lastLocal = { intentId, intent: canonical, sentAt };
+      // A contagem cancelada sai do botão já, sem esperar o servidor.
+      if (wasCounting) notify();
       return { ok: true, queued: true };
     },
     getLog: () => logEntries(),
@@ -427,14 +484,19 @@ export function createRemoteMatchController(
     getBotDeadline: () => null,
     getBotError: () => null,
     retryBot: () => undefined,
-    setAutoResolveTriggers: () => undefined,
-    getAutoResolveTriggers: () => false,
-    setAutoResolvePacer: () => undefined,
-    setAutoResolveMode: () => undefined,
-    getAutoPass: () => null,
-    holdAutoResolve: () => false,
-    setAutoResolvePaused: () => undefined,
-    setAutoResolveResponding: () => undefined,
+    setAutoResolveTriggers: (enabled) => autoResolve.setMode(enabled ? "on" : "off"),
+    getAutoResolveTriggers: () => autoResolve.getMode() !== "off",
+    setAutoResolvePacer: (pacer) => autoResolve.setPacer(pacer),
+    setAutoResolveMode: (mode) => autoResolve.setMode(mode),
+    getAutoPass: () => autoResolve.getAutoPass(),
+    holdAutoResolve: () => autoResolve.hold(),
+    setAutoResolvePaused: (paused) => autoResolve.setPaused(paused),
+    setAutoResolveResponding: (responding) => autoResolve.setResponding(responding),
+    connectionLost() {
+      outOfSync = true;
+      autoResolve.clear();
+      notify();
+    },
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);
