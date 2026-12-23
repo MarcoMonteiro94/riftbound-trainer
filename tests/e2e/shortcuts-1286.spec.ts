@@ -427,17 +427,20 @@ test("desktop: clicking Resolve until End Turn then Space never ends the turn", 
   expect(Number(await table(page).getAttribute("data-seq"))).toBe(seqBefore);
 });
 
-test("desktop: Auto resolve unchecked with the mouse stays unchecked when Space resolves the chain", async ({
+test("desktop: a checkbox clicked with the mouse stays as it is when Space resolves the chain", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop shortcuts");
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Auto resolve Off (#1296) so the spell waits for Space.
+  await page.addInitScript(() =>
+    window.localStorage.setItem("riftbound.autoResolveTriggers", "off"),
+  );
   await page.goto("/practice?scenario=main-phase&vs=bot&level=facil");
   await expect(table(page)).toBeVisible();
   await waitForBoard(page);
-  const toggle = page.getByTestId("auto-resolve-toggle");
-  await expect(toggle).toBeChecked();
+  const toggle = page.getByTestId("bot-speed-toggle");
   const card = page
     .getByRole("list", { name: "Cards in your hand" })
     .getByRole("button", { name: /^Select a-spell,/ })
@@ -445,10 +448,9 @@ test("desktop: Auto resolve unchecked with the mouse stays unchecked when Space 
   await expect(card).toBeEnabled();
   await card.click();
   await page.getByRole("button", { name: /^Auto pay for a-spell$/ }).click();
-  // Uncheck with a real mouse click before the 350ms auto pass fires: the
-  // checkbox keeps the focus and the chain still holds the spell.
+  // The checkbox keeps the focus while the chain still holds the spell.
   await toggle.click();
-  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeChecked();
   await expect(toggle).toBeFocused();
   const button = action(page);
   await expect(button).toHaveText("Resolve");
@@ -459,7 +461,7 @@ test("desktop: Auto resolve unchecked with the mouse stays unchecked when Space 
   await expect
     .poll(async () => Number(await table(page).getAttribute("data-seq")))
     .toBeGreaterThan(seqBefore);
-  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeChecked();
   await expect(toggle).toBeFocused();
 });
 

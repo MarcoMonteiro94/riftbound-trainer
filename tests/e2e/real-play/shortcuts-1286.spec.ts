@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { chooseAutoResolve } from "../helpers";
 import {
   chainAction,
   chooseTarget,
@@ -62,7 +63,7 @@ test("play a spell, resolve with Space, answer decisions by keyboard and Undo wi
   });
 
   await startMatch(page, { deck: "akali", seed: SEED, skipAnimation: true });
-  await page.getByTestId("auto-resolve-toggle").uncheck();
+  await chooseAutoResolve(page, "Off");
 
   // Turn 1: play Entrenched Boar. Its optional "enter ready" prompt (Yes = 1, No = 2)
   // opens while it resolves; choose No with the 2 key, then let the Chain resolve with Space.

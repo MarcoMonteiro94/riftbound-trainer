@@ -106,7 +106,12 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
 const mobileSmokeDuplicates = new RegExp(
   `[\\\\/]e2e[\\\\/](?:${MOBILE_SMOKE_VIEWPORT_NEUTRAL.join("|")})\\.spec\\.ts$`,
 );
-const mobileSkip = [...skip, mobileRealPlayDuplicates, mobileSmokeDuplicates];
+const mobileSkip = [
+  ...skip,
+  mobileRealPlayDuplicates,
+  /real-play[\\/]auto-resolve-hold-1296/,
+  mobileSmokeDuplicates,
+];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
 // workers instead of serializing (#882).

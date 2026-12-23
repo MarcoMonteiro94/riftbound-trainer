@@ -98,4 +98,22 @@ describe("createAutoResolvePacer (#1285)", () => {
     pacer.schedule(() => undefined);
     expect(timers.pending()[0]?.ms).toBe(0);
   });
+
+  it("a Hold window keeps its own time: Skip animation and flush do not cut it (#1296)", () => {
+    const timers = fakeTimers();
+    const pacer = createAutoResolvePacer({
+      skip: () => true,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    let runs = 0;
+    pacer.schedule(() => {
+      runs += 1;
+    }, 2000);
+    expect(timers.pending().map((timer) => timer.ms)).toEqual([2000]);
+    pacer.flush();
+    expect(runs).toBe(0);
+    pacer.dispose();
+    expect(timers.pending()).toHaveLength(0);
+  });
 });

@@ -11,6 +11,8 @@ const FOCUSABLE =
 
 export interface ShortcutsDialogProps {
   readonly onClose: () => void;
+  /** Hold exists only where Auto resolve does (#1296): not online or on the same device. */
+  readonly hold?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ export interface ShortcutsDialogProps {
  * Modal over the match; Escape, "?" (handled by the match listener) or the
  * Close button closes it; Tab stays inside and focus returns where it was.
  */
-export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
+export function ShortcutsDialog({ onClose, hold = true }: ShortcutsDialogProps) {
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const panelRef = useRef<HTMLElement>(null);
@@ -87,7 +89,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
           Desktop keys. The key hint shows inside the button when a mouse or keyboard is connected.
         </p>
         <ul className={styles.list} aria-label="Match shortcuts">
-          {SHORTCUTS.map((entry) => {
+          {SHORTCUTS.filter((entry) => hold || entry.id !== "hold").map((entry) => {
             const alternatives = entry.keys.split(" or ");
             return (
               <li key={entry.id} className={styles.row} data-shortcut-row={entry.id}>

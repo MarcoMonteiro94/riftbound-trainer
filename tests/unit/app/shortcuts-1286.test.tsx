@@ -79,6 +79,7 @@ describe("shortcut registry (#1286)", () => {
   it("is one table with every shortcut in the issue order and labels", () => {
     expect(SHORTCUTS.map((entry) => entry.id)).toEqual([
       "main",
+      "hold",
       "endTurn",
       "confirm",
       "option",
@@ -422,8 +423,10 @@ describe("single listener in the match (#1286)", () => {
     expect(dialog.getAttribute("role")).toBe("dialog");
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     const rows = [...dialog.querySelectorAll<HTMLElement>("[data-shortcut-row]")];
-    expect(rows).toHaveLength(SHORTCUTS.length);
-    for (const entry of SHORTCUTS) {
+    // #1296: Hold is listed only where Auto resolve exists (vs the bot).
+    const listed = SHORTCUTS.filter((entry) => entry.id !== "hold");
+    expect(rows).toHaveLength(listed.length);
+    for (const entry of listed) {
       const row = dialog.querySelector<HTMLElement>(`[data-shortcut-row="${entry.id}"]`)!;
       expect(row.textContent).toContain(entry.keys);
       expect(row.textContent).toContain(entry.label);
