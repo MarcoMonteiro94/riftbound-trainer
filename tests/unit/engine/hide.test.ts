@@ -337,7 +337,8 @@ describe("playing a Hidden card from the Facedown Zone (811.1.b)", () => {
     expect(after.battlefields[0]!.facedown).toBeNull();
     // A unit resolves at once onto the board.
     const unit = Object.values(after.cards).find((c) => c.defId === "sneak")!;
-    expect(after.players.p1.base).toContain(unit.id);
+    // 811.1.d.1: only to the battlefield it was hidden at.
+    expect(after.battlefields[0]!.units).toContain(unit.id);
     expect(after.runePools.p1.energy).toBe(0);
   });
 
@@ -390,7 +391,7 @@ describe("playing a Hidden card from the Facedown Zone (811.1.b)", () => {
     const offered = legalIntents(later, "p1", DEFS).filter(
       (i) => i.type === "playCard" && i.cardId === facedownOf(later),
     );
-    expect(offered).toHaveLength(2); // Base and the controlled battlefield
+    expect(offered).toHaveLength(1); // only the battlefield it was hidden at (811.1.d.1)
     expect(offered.every((i) => !("payWith" in i))).toBe(true); // nothing to pay
   });
 

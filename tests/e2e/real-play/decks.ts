@@ -116,7 +116,7 @@ export const PASSIVE_BOT_DECK: DeckFile = {
   battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
 };
 
-// #923: Irelia (calm/chaos) with Tideturner (2 Might) and Back Off (3): seed 1 brings both in
+// #923: Irelia (calm/chaos) with Tideturner (2 Might) and Back Off (3): seed 290 brings both in
 // the opening hand; on turn 3 the bot's First Mate (3 Might) holds Sunken Temple.
 export const STUNNED_COMBAT_DECK: DeckFile = {
   legend: "Irelia - Blade Dancer",
