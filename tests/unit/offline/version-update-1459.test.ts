@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/version/route";
+import { isTableRoute } from "@/components/shell/nav";
 import { navigateTo, setNewVersionLoader } from "@/lib/offline/navigation";
 import { holdUpdate, updateHolds } from "@/lib/offline/update-hold";
 import {
@@ -93,5 +94,23 @@ describe("holds and navigation (#1459)", () => {
     navigateTo(router, "/cards");
     expect(router.push).toHaveBeenCalledWith("/cards");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("table screens (#1459)", () => {
+  it("keeps the page notice off the routes that own the viewport", () => {
+    for (const path of [
+      "/practice",
+      "/tutorial",
+      "/online/room/ABCD",
+      "/online/watch/ABCD",
+      "/play/replay/abc",
+      "/you/matches/abc/replay",
+    ]) {
+      expect(isTableRoute(path), path).toBe(true);
+    }
+    for (const path of ["/play", "/online", "/you/matches/abc", "/decks", "/login"]) {
+      expect(isTableRoute(path), path).toBe(false);
+    }
   });
 });

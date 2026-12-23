@@ -67,6 +67,18 @@ function isReplayPath(pathname: string): boolean {
 }
 
 /**
+ * Telas de mesa (partida, sala, espectador, replay): o aviso de versão nova não
+ * entra no fluxo delas (#1459).
+ */
+export function isTableRoute(pathname: string): boolean {
+  return (
+    ["/practice", "/tutorial", "/online/room", "/online/watch"].some((href) =>
+      isActivePath(pathname, href),
+    ) || isReplayPath(pathname)
+  );
+}
+
+/**
  * Routes that own the viewport: the match table (focus mode, also the guided
  * tutorial), the online room/spectator board and the full-bleed login screen
  * do not render the workspace shell. Guests at `/` see the public landing

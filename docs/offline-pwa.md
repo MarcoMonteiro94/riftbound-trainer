@@ -74,7 +74,7 @@ Com versão nova aparece o mesmo aviso com **Reload** (no fluxo da página, abai
 e a próxima troca de página (link, `navigateTo` ou voltar do navegador) é um documento novo, uma vez
 por versão (`riftbound.update.tried` em `sessionStorage`). As telas dizem o que seguram com
 `useUpdateHold`: `live` (partida, fila, sala) não avisa nem recarrega; `table` leva o aviso para o
-cartão de resultado; `unsaved` (deck, importação, cosméticos, feedback) avisa mas não carrega
+cartão de resultado (rotas de mesa, `isTableRoute`, não mostram o aviso de página); `unsaved` (deck, importação, cosméticos, feedback) avisa mas não carrega
 sozinho. Tela nova com partida ou trabalho não salvo precisa declarar o seu.
 
 ## Dados offline (IndexedDB)

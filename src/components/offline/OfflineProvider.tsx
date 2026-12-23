@@ -26,6 +26,7 @@ import { createSwUpdate } from "@/lib/offline/sw-update";
 import { NO_HOLDS, subscribeUpdateHolds, updateHolds } from "@/lib/offline/update-hold";
 import { claimAutoLoad, fetchLiveVersion, pageVersion } from "@/lib/offline/version-update";
 import { hydrateHistoryFromIdb } from "@/lib/sim/client/match-store";
+import { isTableRoute } from "@/components/shell/nav";
 import { THEME_STORAGE_KEY } from "@/components/shell/theme";
 import styles from "./offline.module.css";
 
@@ -102,7 +103,9 @@ function UpdateBanner({
 /** Aviso da página, no fluxo (o SiteShell escolhe o lugar): flutuando cobria botões. */
 export function PageUpdateNotice() {
   const { updateAvailable, inTable, applyUpdate } = useOfflineUpdate();
-  return updateAvailable && !inTable ? <UpdateBanner onReload={applyUpdate} /> : null;
+  const pathname = usePathname() ?? "/";
+  if (!updateAvailable || inTable || isTableRoute(pathname)) return null;
+  return <UpdateBanner onReload={applyUpdate} />;
 }
 
 /** Aviso no resultado da partida (#1459): no fluxo do cartão, sem cobrir nada. */

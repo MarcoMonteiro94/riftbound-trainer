@@ -91,6 +91,25 @@ test("in a match there is no notice and no reload; the result has the notice", a
   await expect.poll(() => documentLoads(page)).toBe(2);
 });
 
+test("table screens have no page notice and leaving one loads the new version", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openOldTab(page);
+  const answered = page.waitForResponse("**/version");
+  await page.goto("/play/replay/nope");
+  await expect(page.getByRole("heading", { name: "No replay for this match" })).toBeVisible();
+  await answered;
+  await expect(banner(page)).toHaveCount(0);
+  const scroll = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  expect(scroll).toBe(0);
+
+  await page.getByRole("link", { name: "Back to matches" }).click();
+  await expect.poll(() => documentLoads(page)).toBe(2);
+});
+
 test("an unsaved deck is not lost", async ({ page }) => {
   await openOldTab(page);
   await page.goto("/decks/new");
