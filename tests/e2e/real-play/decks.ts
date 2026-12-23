@@ -449,3 +449,57 @@ export const FRIGID_JEWEL_DECK: DeckFile = {
   ],
   battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
 };
+
+// #1372: Garen (body/order) deck with no spells, and the same deck with 3 Fallen Feline for
+// the bot. Seed 12: the bot plays Fallen Feline on turn 2 and must answer "name a spell"
+// although neither deck has a spell.
+export const FALLEN_FELINE_BOT_DECK: DeckFile = {
+  legend: "Garen - Might of Demacia",
+  champion: "Garen - Commander",
+  mainDeck: [
+    { name: "Fallen Feline", count: 3 },
+    { name: "Daring Poro", count: 3 },
+    { name: "Disciple of Shen", count: 3 },
+    { name: "Honest Broker", count: 3 },
+    { name: "Veteran Poro", count: 3 },
+    { name: "Noxian Drummer", count: 3 },
+    { name: "Trifarian Captain", count: 3 },
+    { name: "Vanguard Sergeant", count: 3 },
+    { name: "Kato the Arm", count: 3 },
+    { name: "Sacred Shears", count: 3 },
+    { name: "Nazuman Ntofo", count: 3 },
+    { name: "B.F. Sword", count: 3 },
+    { name: "Doran's Blade", count: 3 },
+  ],
+  runes: [
+    { name: "Body Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Altar to Unity", "Navori Fighting Pit", "Trifarian War Camp"],
+};
+
+// #1372: opponent without a single spell (the same list minus Fallen Feline).
+export const NO_SPELL_DECK: DeckFile = {
+  legend: "Garen - Might of Demacia",
+  champion: "Garen - Commander",
+  mainDeck: [
+    { name: "Daring Poro", count: 3 },
+    { name: "Disciple of Shen", count: 3 },
+    { name: "Honest Broker", count: 3 },
+    { name: "Veteran Poro", count: 3 },
+    { name: "Noxian Drummer", count: 3 },
+    { name: "Trifarian Captain", count: 3 },
+    { name: "Vanguard Sergeant", count: 3 },
+    { name: "Vanguard Attendant", count: 3 },
+    { name: "Kato the Arm", count: 3 },
+    { name: "Sacred Shears", count: 3 },
+    { name: "Nazuman Ntofo", count: 3 },
+    { name: "B.F. Sword", count: 3 },
+    { name: "Doran's Blade", count: 3 },
+  ],
+  runes: [
+    { name: "Body Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Altar to Unity", "Navori Fighting Pit", "Trifarian War Camp"],
+};

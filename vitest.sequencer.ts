@@ -33,6 +33,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/cards/starter-coverage.test.ts": 57.8,
   "tests/unit/replay/parts-1384.test.ts": 53,
   "tests/unit/ai/real-decks-smoke.test.ts": 49.6,
+  "tests/unit/ai/match-progress-1372.test.ts": 45,
   "tests/unit/ai/bot.test.ts": 33.7,
   "tests/unit/replay/marks-1384.test.ts": 31.6,
   "tests/unit/engine/rumble-lux-match.test.ts": 24.7,

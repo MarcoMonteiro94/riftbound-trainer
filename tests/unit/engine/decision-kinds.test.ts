@@ -7,6 +7,7 @@ import {
   CLEANUP_STEPS,
   DECISION_KINDS,
   engineRules,
+  FREE_NAME_FALLBACKS,
   IllegalIntentError,
   InternalEngineError,
   legalIntents,
@@ -427,6 +428,27 @@ describe("projection of a chooseObjects over hand cards", () => {
     expect(theirs.options).toEqual([null, null]);
     expect(theirs.resume).toEqual({});
   });
+});
+
+/* ---------------------------------------------------------------- */
+/*  chooseName with no options (#1372)                              */
+/* ---------------------------------------------------------------- */
+
+describe("chooseName with no options (#1372)", () => {
+  it.each<[string, DecisionRequest, string]>([
+    ["spell", { kind: "chooseName", among: "spell" }, FREE_NAME_FALLBACKS.spell],
+    ["tag", { kind: "chooseName", among: "tag" }, FREE_NAME_FALLBACKS.tag],
+    ["unspecified", { kind: "chooseName" }, FREE_NAME_FALLBACKS.spell],
+  ])(
+    "offers a fixed catalog fallback when no definition has a %s name",
+    (_what, request, fallback) => {
+      const state = ask(request);
+      expect(state.pendingDecision).toMatchObject({ kind: "chooseName", options: [] });
+      const answers = offeredAnswers(state);
+      expect(answers).toEqual([fallback]);
+      expect(accepts(state, fallback)).toBe(true);
+    },
+  );
 });
 
 /* ---------------------------------------------------------------- */
