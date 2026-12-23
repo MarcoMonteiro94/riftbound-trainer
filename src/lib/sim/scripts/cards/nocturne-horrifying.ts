@@ -1,27 +1,36 @@
 import type { CardScript } from "../schema";
 
-/**
- * "[Ganking] (I can move from battlefield to battlefield.)
- * When you look at cards from the top of your deck (and don't draw them) and
- * see me, you may play me for :rb_rune_rainbow:."
- */
-export const NOCTURNE_HORRIFYING: CardScript = {
-  name: "Nocturne - Horrifying",
-  abilities: [
+const banishAndPlay = {
+  kind: "sequence",
+  steps: [
+    { kind: "banish", target: { bound: "it" }, bind: "banished" },
     {
-      id: "lookedPlayMe",
-      kind: "triggered",
-      zone: "mainDeck",
-      trigger: { event: "looked", filter: { self: true }, player: "you" },
-      optional: true,
-      effect: {
+      kind: "may",
+      step: {
         kind: "playCardFrom",
-        from: "mainDeck",
-        filter: { in: { bound: "it" } },
+        from: "banishment",
+        filter: { in: { bound: "banished" } },
         cost: { replaceBase: { power: ["A"] } },
         location: "chosen",
       },
     },
   ],
+} as const;
+
+/**
+ * "[Ganking]. As you look at or reveal me from the top of your deck, you may
+ * banish me. If you do, you may play me for [A]." (errata, #1405). The banish
+ * is the trigger's first step; the look itself is not a replaceable event.
+ */
+export const NOCTURNE_HORRIFYING: CardScript = {
+  name: "Nocturne - Horrifying",
+  abilities: (["looked", "revealed"] as const).map((event) => ({
+    id: `${event}PlayMe`,
+    kind: "triggered" as const,
+    zone: "mainDeck" as const,
+    trigger: { event, filter: { self: true }, player: "you" as const },
+    optional: true,
+    effect: banishAndPlay,
+  })),
   keywords: [{ id: "ganking" }],
 };

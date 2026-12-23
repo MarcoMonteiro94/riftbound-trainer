@@ -58,7 +58,7 @@ test("Move action on a ready unit offers View card with the rules text, Esc retu
   await expect(dialog).toBeVisible();
   const text = dialog.getByTestId("card-text");
   await expect(text).toBeVisible();
-  await expect(text).toContainText("As you play me");
+  await expect(text).toContainText("as an additional cost to play me");
   const box = await text.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.width).toBeGreaterThan(1);

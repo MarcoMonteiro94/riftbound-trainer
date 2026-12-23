@@ -139,3 +139,23 @@ test("battlefields keep the rows of the grid level", async ({ page }) => {
     expect(new Set(row.map((b) => b.nameTop)).size).toBe(1);
   }
 });
+
+test("an errata'd card shows its current text, the date and the official source", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/cards/zhonya-s-hourglass");
+  await expect(page.getByTestId("detail-rules")).toContainText(
+    "kill this instead. Heal that unit, exhaust it, and recall it.",
+  );
+  const errata = page.getByTestId("detail-errata");
+  await expect(errata).toHaveText(/^Text updated on \d{4}-\d{2}-\d{2} by official errata$/);
+  await expect(errata.getByRole("link", { name: "official errata" })).toHaveAttribute(
+    "href",
+    /^https:\/\/playriftbound\.com\//,
+  );
+  await testInfo.attach("errata-card-page", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+  await page.screenshot({ path: testInfo.outputPath("errata-card-page.png") });
+});

@@ -100,10 +100,15 @@ describe("Promising Future: each player looks at the top 5, chooses one, recycle
       kind: "sequence",
       steps: [
         { kind: "eachPlayer", order: "turnPlayer" },
+        { kind: "readLinked" },
         {
           kind: "eachPlayer",
           order: "opponent",
-          step: { kind: "playCardFrom", from: "mainDeck", cost: { ignore: { energy: true } } },
+          step: {
+            kind: "playCardFrom",
+            from: "banishment",
+            cost: { ignore: { energy: true } },
+          },
         },
       ],
     });
@@ -136,8 +141,9 @@ describe("Promising Future: each player looks at the top 5, chooses one, recycle
     expect(namedIn(game, "p1", "base", expensiveUnit.id)).toHaveLength(1);
     expect(namedIn(game, "p1", "mainDeck", filler.id)).toHaveLength(5);
     expect(namedIn(game, "p2", "base", powerUnit.id)).toHaveLength(0);
-    expect(namedIn(game, "p2", "mainDeck", powerUnit.id)).toHaveLength(1);
-    expect(game.state.cards[game.state.players.p2.mainDeck[0]!]!.defId).toBe(powerUnit.id);
+    // Unpaid Power: the banished card stays in Banishment.
+    expect(namedIn(game, "p2", "banishment", powerUnit.id)).toHaveLength(1);
+    expect(namedIn(game, "p2", "mainDeck", powerUnit.id)).toHaveLength(0);
     expect(game.state.runePools.p1.energy).toBe(0);
   });
 
@@ -165,7 +171,9 @@ describe("Promising Future: each player looks at the top 5, chooses one, recycle
     }
     drive(game, { p1: p1Wanted, p2: p2Wanted });
     const hidden = projectState(game.state, "p1");
-    expect(hidden.cards[game.state.players.p2.mainDeck[0]!]).toBeUndefined();
+    for (const id of game.state.players.p2.mainDeck) {
+      expect(hidden.cards[id]).toBeUndefined();
+    }
   });
 
   it("skips a player whose deck is empty", () => {

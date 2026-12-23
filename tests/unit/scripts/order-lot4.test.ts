@@ -785,48 +785,39 @@ describe("Peak Guardian: When you play me, buff me; if at a battlefield, buff al
   });
 });
 
-describe("Salvage: [Action]. You may kill a gear. Draw 1.", () => {
-  it("draws 1 and kills a gear when the optional kill is accepted", () => {
-    const game = scenario(
+describe("Salvage: [Action]. You may kill up to one gear. Draw 1. (errata, #1405)", () => {
+  const stage = () =>
+    scenario(
       { p1: { hand: [salvage.id], base: [sealUnity.id], mainDeck: [gust.id] } },
       defs,
       scripts,
     );
+
+  it("draws 1 and kills the gear chosen as it is played", () => {
+    const game = stage();
     const [gear] = named(game, "p1", "base", sealUnity.id);
     game.play(salvage.id);
-    let asked = false;
-    drive(game, (decision) => {
-      if (decision.kind === "yesNo") {
-        asked = true;
-        return true;
-      }
-      return choosePreferences([[gear!]])(decision);
-    });
-    expect(asked).toBe(true);
+    drive(game, choosePreferences([[gear!]]));
     expect(game.state.cards[gear!]).toBeUndefined();
     expect(named(game, "p1", "trash", sealUnity.id)).toHaveLength(1);
     expect(named(game, "p1", "hand", gust.id)).toHaveLength(1);
   });
 
-  it("still draws 1 when the optional kill is declined", () => {
-    const game = scenario(
-      { p1: { hand: [salvage.id], base: [sealUnity.id], mainDeck: [gust.id] } },
-      defs,
-      scripts,
-    );
+  it("still draws 1 when no gear is chosen", () => {
+    const game = stage();
     const [gear] = named(game, "p1", "base", sealUnity.id);
     game.play(salvage.id);
-    drive(game, (decision) => {
-      if (decision.kind === "yesNo") return false;
-      return choosePreferences([])(decision);
-    });
+    game.decide([]);
+    drive(game, choosePreferences([]));
     expect(named(game, "p1", "base", sealUnity.id)).toEqual([gear]);
     expect(named(game, "p1", "hand", gust.id)).toHaveLength(1);
   });
 
-  it("rejects a play when there is no gear to target", () => {
+  it("can be played when there is no gear: it just draws", () => {
     const game = scenario({ p1: { hand: [salvage.id], mainDeck: [gust.id] } }, defs, scripts);
-    expect(rejectionOf(() => game.play(salvage.id)).code).toBe("no_legal_targets");
+    game.play(salvage.id);
+    drive(game, choosePreferences([]));
+    expect(named(game, "p1", "hand", gust.id)).toHaveLength(1);
   });
 
   it("is an [Action]: cannot be played on the opponent's turn", () => {

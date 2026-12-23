@@ -16,7 +16,7 @@ const janna = free("Janna - Savior");
 const unit = free("Vanguard Sergeant");
 const defs = defsOf(janna, unit);
 
-describe("Janna - Savior: [Reaction]. When you play me, heal your units here, then move an enemy unit from here to its base.", () => {
+describe("Janna - Savior: [Reaction]. When you play me, heal your units here, then move up to one enemy unit from here to its base.", () => {
   it("is registered with Reaction and the play heal-and-move trigger", () => {
     expect(Object.hasOwn(CARD_SCRIPTS, "Janna - Savior")).toBe(true);
     expect(def("Janna - Savior").keywords).toContainEqual({ id: "reaction" });
@@ -30,7 +30,7 @@ describe("Janna - Savior: [Reaction]. When you play me, heal your units here, th
           {
             kind: "choose",
             filter: { type: "unit", controller: "enemy", location: "here" },
-            count: { exact: 1 },
+            count: { upTo: 1 },
             bind: "enemy",
           },
           { kind: "move", units: { bound: "enemy" }, to: { baseOf: { bound: "enemy" } } },

@@ -289,6 +289,12 @@ function chooseNext(
       options: options.map((location) => (location.kind === "base" ? "base" : location.id)),
       play: true,
       token: p.defId,
+      ...(progress.total > 1
+        ? {
+            tokenIndex: progress.total - progress.left + 1,
+            tokenTotal: progress.total,
+          }
+        : {}),
     },
     seat: controller,
     memo: progress as unknown as DecisionValue,

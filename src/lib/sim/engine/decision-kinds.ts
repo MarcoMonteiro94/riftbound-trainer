@@ -778,7 +778,17 @@ export type DecisionRequest =
        * rune Add abilities to pay it (430.3, `decide`'s `payWith`).
        */
       readonly pays?: PaidCost;
-      readonly replacement?: { readonly source: string | null };
+      readonly replacement?: {
+        readonly source: string | null;
+        /** #1414: the card the replaced event hits, when visible to the deciding seat. */
+        readonly target?: { readonly id: CardInstanceId; readonly name: string };
+        /** #1414: the replacement avoids the target's death ("save"). */
+        readonly save?: true;
+        /** #1414: the replacement's source is the affected card itself (compare ids, not names). */
+        readonly self?: true;
+        /** #1414: the self replacement makes the card enter ready. */
+        readonly enterReady?: true;
+      };
       /**
        * One way to pay `pays` computed where the replacement applies, which
        * the state seen by the deciding player may not show yet.
@@ -855,6 +865,10 @@ export type DecisionRequest =
       readonly play?: true;
       /** With `play`: the definition of the token being played. */
       readonly token?: string;
+      /** With `play`: the 1-based position of this token when several are played in turn. */
+      readonly tokenIndex?: number;
+      /** With `play`: how many tokens are played in turn (not sent when one). */
+      readonly tokenTotal?: number;
     }
   | { readonly kind: "chooseCostComponent" }
   | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
@@ -883,6 +897,12 @@ function optionsAndParams(request: DecisionRequest): {
           ...(request.replacement && {
             replacement: true,
             replacementSource: request.replacement.source,
+            ...(request.replacement.target && {
+              replacementTarget: { ...request.replacement.target },
+            }),
+            ...(request.replacement.save === true && { replacementSave: true }),
+            ...(request.replacement.self === true && { replacementSelf: true }),
+            ...(request.replacement.enterReady === true && { replacementEnterReady: true }),
           }),
           ...(request.pays && {
             cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },
@@ -961,7 +981,12 @@ function optionsAndParams(request: DecisionRequest): {
         options: [...request.options],
         params:
           request.play === true
-            ? { play: true, ...(request.token === undefined ? {} : { token: request.token }) }
+            ? {
+                play: true,
+                ...(request.token === undefined ? {} : { token: request.token }),
+                ...(request.tokenIndex === undefined ? {} : { tokenIndex: request.tokenIndex }),
+                ...(request.tokenTotal === undefined ? {} : { tokenTotal: request.tokenTotal }),
+              }
             : {},
       };
     case "chooseCostComponent":

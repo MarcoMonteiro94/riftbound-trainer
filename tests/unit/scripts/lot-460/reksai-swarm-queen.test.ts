@@ -62,6 +62,8 @@ function drive(
     }
     if (decision.kind === "chooseObjects") {
       const options = decision.options as readonly CardInstanceId[];
+      // "You may banish one": choosing none declines the play.
+      if (handlers.play === false) return [];
       return [handlers.pick ? handlers.pick(options) : options[0]!];
     }
     if (decision.kind === "chooseLocation") {
@@ -83,7 +85,9 @@ describe("Rek'Sai - Swarm Queen: when I attack, may reveal top 2, may play one, 
         kind: "sequence",
         steps: [
           { kind: "reveal", amount: 2, bind: "revealed" },
-          { kind: "may", step: { kind: "playCardFrom", from: "mainDeck" } },
+          { kind: "chooseFromLooked", count: { upTo: 1 } },
+          { kind: "banish" },
+          { kind: "playCardFrom", from: "banishment" },
           { kind: "recycle", target: { bound: "revealed" } },
         ],
       },

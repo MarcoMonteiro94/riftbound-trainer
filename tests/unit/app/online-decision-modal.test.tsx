@@ -216,9 +216,12 @@ describe("OnlineDecisionDialog (#1031)", () => {
     expect(field.hasAttribute("inert")).toBe(false);
     expect(panel.hasAttribute("inert")).toBe(false);
     const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
-    expect(reopen?.textContent).toContain("Decision");
+    expect(reopen?.textContent).toContain("a-exhaust-two");
+    expect(reopen?.textContent).toContain("Exhaust up to 2 units");
+    expect(reopen?.textContent).not.toContain("a-exhaust-two: exhaust up to 2 units");
     expect(reopen?.textContent).toContain("No timer");
     expect(reopen?.getAttribute("aria-label")).toMatch(/^Show decision:/);
+    expect(reopen?.getAttribute("aria-label")).toContain("a-exhaust-two, Exhaust up to 2 units");
     expect(reopen?.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(reopen);
     act(() => reopen!.click());
@@ -244,6 +247,7 @@ describe("OnlineDecisionDialog (#1031)", () => {
     expect(reopen).not.toBeNull();
     expect(reopen!.getAttribute("aria-expanded")).toBe("false");
     expect(reopen!.getAttribute("aria-label")).toMatch(/^Show decision:/);
+    expect(reopen!.getAttribute("aria-label")).toContain("a-may-draw, Use this optional effect?");
     act(() => reopen!.click());
     expect(dialog()).not.toBeNull();
     expect(dialog()!.dataset.placement).toBe("center");

@@ -1271,7 +1271,7 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogs/017/annie-dark-child-starter.webp?v=c75f43bba179",
     "tags": ["Annie"],
-    "rulesText": ["At the end of your turn, ready 2 runes."],
+    "rulesText": ["At the end of your turn, ready up to 2 runes."],
     "printedKeywords": [],
     "prints": [
       {
@@ -1689,7 +1689,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/sfd/198/arise.webp?v=cc1659567df0",
     "tags": ["Azir"],
     "rulesText": [
-      "Play a 2 :rb_might: Sand Soldier unit token for each Equipment you control. Then ready two of them."
+      "Play a 2 :rb_might: Sand Soldier unit token for each Equipment you control. Then do this: Ready up to two of them."
     ],
     "printedKeywords": [],
     "prints": [
@@ -2005,7 +2005,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/107/ava-achiever.webp?v=36af9c6f07e2",
     "tags": ["Bandle City", "Yordle"],
     "rulesText": [
-      "When I attack, you may pay :rb_rune_mind: to play a card with [Hidden] from your hand here, ignoring its cost."
+      "When I attack, you may pay :rb_rune_mind: to play a card with [Hidden] from your hand, ignoring its cost. If it’s a unit, play it here."
     ],
     "printedKeywords": [],
     "prints": [
@@ -3675,7 +3675,7 @@
     "rulesText": [
       "[Action] (Play on your turn or in showdowns.)",
       "[Repeat] :rb_energy_1: (You may pay the additional cost to repeat this spell's effect.)",
-      "Give a unit [Assault 2]. (+2 :rb_might: while it's an attacker.)"
+      "Give a unit [Assault 2] this turn. (+2 :rb_might: while it's an attacker.)"
     ],
     "printedKeywords": [{ "name": "Action" }, { "name": "Repeat" }],
     "prints": [
@@ -4100,7 +4100,7 @@
     "tags": [],
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
-      "Choose a battlefield. An opponent reveals their hand. You may choose a unit from it. They play that unit to that battlefield, ignoring any and all costs. When they do, [Stun] it. (It doesn't deal combat damage this turn.)"
+      "Choose a battlefield. An opponent reveals their hand. You may choose a unit from it. They play that unit to that battlefield, ignoring any and all costs. If they do, then do this: [Stun] it. (It doesn't deal combat damage this turn.)"
     ],
     "printedKeywords": [{ "name": "Hidden" }],
     "prints": [
@@ -5801,7 +5801,8 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/044/clockwork-keeper.webp?v=678251bb4b13",
     "tags": ["Shurima"],
     "rulesText": [
-      "As you play me, you may pay :rb_rune_calm: as an additional cost. If you do, draw 1."
+      "You may pay :rb_rune_calm: as an additional cost to play me.",
+      "When you play me, if you paid the additional cost, draw 1."
     ],
     "printedKeywords": [],
     "prints": [
@@ -7176,7 +7177,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/160/dazzling-aurora.webp?v=24cfe92031e2",
     "tags": [],
     "rulesText": [
-      "At the end of your turn, reveal cards from the top of your Main Deck until you reveal a unit. Play it, ignoring its cost, and recycle the rest."
+      "At the end of your turn, reveal cards from the top of your Main Deck until you reveal a unit and banish it. Play it, ignoring its cost, and recycle the rest."
     ],
     "printedKeywords": [],
     "prints": [
@@ -7291,7 +7292,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/unl/186/death-from-below.webp?v=524d4c16d53f",
     "tags": ["Pyke"],
     "rulesText": [
-      "Kill a unit at a battlefield. Then, if it had 3 :rb_might: or less, you may play this from your trash for :rb_rune_rainbow:."
+      "Kill a unit at a battlefield. Then, if it had 3 :rb_might: or less, do this: You may play this from your trash for :rb_rune_rainbow:."
     ],
     "printedKeywords": [],
     "prints": [
@@ -7320,7 +7321,8 @@
     "tags": [],
     "rulesText": [
       "[Reaction] (Play any time, even before spells and abilities resolve.)",
-      "Kill a friendly unit to give +:rb_might: equal to its Might to another friendly unit this turn. Draw 1."
+      "Kill a friendly unit. If you do, give +:rb_might: equal to its Might to another friendly unit this turn.",
+      "Draw 1."
     ],
     "printedKeywords": [{ "name": "Reaction" }],
     "prints": [
@@ -8096,7 +8098,7 @@
     "tags": [],
     "rulesText": [
       "[Action] (Play on your turn or in showdowns.)",
-      "Deal 3 to a unit at a battlefield. If this kills it, draw 1."
+      "Deal 3 to a unit at a battlefield. If this kills it, do this: draw 1."
     ],
     "printedKeywords": [{ "name": "Action" }],
     "prints": [
@@ -8623,7 +8625,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/258/dragons-rage.webp?v=ee53f42e93c1",
     "tags": ["Lee Sin"],
     "rulesText": [
-      "Move an enemy unit. Then choose another enemy unit at its destination. They deal damage equal to their Mights to each other."
+      "Move an enemy unit. Then do this: Choose another enemy unit at its destination. They deal damage equal to their Mights to each other."
     ],
     "printedKeywords": [],
     "prints": [
@@ -9281,7 +9283,7 @@
     "tags": ["Equipment"],
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
-      "When you play this from face down, attach it to a unit you control here.",
+      "When you play this from face down, attach it to a unit you control (here).",
       "[Equip] :rb_rune_chaos: (:rb_rune_chaos:: Attach this to a unit you control.)"
     ],
     "printedKeywords": [{ "name": "Hidden" }, { "name": "Equip" }],
@@ -10701,7 +10703,7 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/029/falling-star.webp?v=723927dee729",
     "tags": [],
-    "rulesText": ["Do this 2 times: Deal 3 to a unit. (You can choose different units)."],
+    "rulesText": ["Deal 3 to a unit.", "Deal 3 to a unit."],
     "printedKeywords": [],
     "prints": [
       {
@@ -13131,7 +13133,7 @@
     "tags": [],
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
-      "Play a 2 :rb_might: Sand Soldier unit token. You may pay :rb_rune_order: to ready it."
+      "Play a 2 :rb_might: Sand Soldier unit token. Then do this: You may pay :rb_rune_order: to ready it."
     ],
     "printedKeywords": [{ "name": "Hidden" }],
     "prints": [
@@ -14197,7 +14199,7 @@
     "tags": ["Master Yi"],
     "rulesText": [
       "[Reaction] (Play any time, even before spells and abilities resolve.)",
-      "Choose a friendly unit. The next time it dies this turn, recall it exhausted instead. (Send it to base. This isn't a move.)"
+      "Choose a friendly unit. The next time it would die this turn, heal it, exhaust it, and recall it instead. (Send it to base. This isn't a move.)"
     ],
     "printedKeywords": [{ "name": "Reaction" }],
     "prints": [
@@ -14683,7 +14685,14 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/248/icathian-rain.webp?v=246686e95ac5",
     "tags": ["Kai'Sa"],
-    "rulesText": ["Do this 6 times: Deal 2 to a unit. (You can choose different units)."],
+    "rulesText": [
+      "Deal 2 to a unit.",
+      "Deal 2 to a unit.",
+      "Deal 2 to a unit.",
+      "Deal 2 to a unit.",
+      "Deal 2 to a unit.",
+      "Deal 2 to a unit."
+    ],
     "printedKeywords": [],
     "prints": [
       {
@@ -15626,7 +15635,7 @@
     "tags": ["Janna", "Zaun"],
     "rulesText": [
       "[Reaction] (Play any time, even before spells and abilities resolve, including to a battlefield you control.)",
-      "When you play me, heal your units here, then move an enemy unit from here to its base."
+      "When you play me, heal your units here, then move up to one enemy unit from here to its base."
     ],
     "printedKeywords": [{ "name": "Reaction" }],
     "prints": [
@@ -15860,7 +15869,7 @@
     "tags": ["Jax", "Icathia"],
     "rulesText": [
       "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
-      "Each Equipment in your hand has [Quick-Draw]. (It gains [Reaction]. When you play it, attach it to a unit you control.)"
+      "Your Equipment everywhere have [Quick-Draw]. (Each gains [Reaction]. When you play it, attach it to a unit you control.)"
     ],
     "printedKeywords": [{ "name": "Deflect" }],
     "prints": [
@@ -16851,7 +16860,7 @@
     "tags": ["Karma", "Ionia"],
     "rulesText": [
       "[Vision] (When you play me, look at the top card of your Main Deck. You may recycle it.)",
-      "When you recycle one or more cards, buff a friendly unit. (If it doesn't have a buff, it gets a +1 :rb_might: buff. Runes aren't cards.)"
+      "When you recycle one or more cards to your Main Deck, buff a friendly unit. (If it doesn't have a buff, it gets a +1 :rb_might: buff. Runes aren't cards.)"
     ],
     "printedKeywords": [{ "name": "Vision" }],
     "prints": [
@@ -16955,7 +16964,7 @@
     "tags": ["Noxus"],
     "rulesText": [
       "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
-      "When I move to a battlefield, give a friendly unit my keywords and +:rb_might: equal to my Might this turn."
+      "When I move to a battlefield, give another friendly unit my keywords and +:rb_might: equal to my Might this turn."
     ],
     "printedKeywords": [{ "name": "Deflect" }],
     "prints": [
@@ -17113,7 +17122,7 @@
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
       "[Temporary] (Kill me at the start of my controller's Beginning Phase, before scoring.)",
-      "When you play me, play two Reflection unit tokens here. They become copies of me."
+      "When you play me, play two Reflection unit tokens here. Then do this: They become copies of me."
     ],
     "printedKeywords": [{ "name": "Hidden" }, { "name": "Temporary" }],
     "prints": [
@@ -17936,7 +17945,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/unl/199/leblanc-deceiver.webp?v=b7074b304dbf",
     "tags": ["LeBlanc"],
     "rulesText": [
-      "When you conquer or hold, you may discard 1 and exhaust me to play a ready Reflection unit token there. It becomes a copy of another unit there. Give it [Temporary]."
+      "When you conquer or hold, you may discard 1 and exhaust me to play a ready Reflection unit token there. Then do this: It becomes a copy of another unit there. Give it [Temporary]."
     ],
     "printedKeywords": [],
     "prints": [
@@ -20654,7 +20663,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/unl/200/mirror-image.webp?v=cad714aa3cfa",
     "tags": ["LeBlanc"],
     "rulesText": [
-      "Choose a unit. Play a ready Reflection unit token to your base. It becomes a copy of that unit. Give it [Temporary]. (Kill it at the start of its controller's Beginning Phase, before scoring.)"
+      "Choose a unit. Play a ready Reflection unit token to your base. Then do this: It becomes a copy of that unit. Give it [Temporary]. (Kill it at the start of its controller's Beginning Phase, before scoring.)"
     ],
     "printedKeywords": [],
     "prints": [
@@ -22042,7 +22051,7 @@
     "tags": ["Nocturne"],
     "rulesText": [
       "[Ganking] (I can move from battlefield to battlefield.)",
-      "When you look at cards from the top of your deck (and don't draw them) and see me, you may play me for :rb_rune_rainbow:."
+      "As you look at or reveal me from the top of your deck, you may banish me. If you do, you may play me for :rb_rune_rainbow:."
     ],
     "printedKeywords": [{ "name": "Ganking" }],
     "prints": [
@@ -23113,7 +23122,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/181/pack-of-wonders.webp?v=a7bcaf58f783",
     "tags": [],
     "rulesText": [
-      ":rb_exhaust:: Return another friendly gear, unit, or [Hidden] card to its owner's hand."
+      ":rb_exhaust:: Return another friendly gear, unit, or facedown card to its owner's hand."
     ],
     "printedKeywords": [],
     "prints": [
@@ -24234,7 +24243,7 @@
     "tags": [],
     "rulesText": [
       "[Action] (Play on your turn or in showdowns.)",
-      "Banish a friendly unit, then play it to base, ignoring its cost."
+      "Banish a friendly unit, then its owner plays it to their base, ignoring its cost."
     ],
     "printedKeywords": [{ "name": "Action" }],
     "prints": [
@@ -24612,7 +24621,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/115/promising-future.webp?v=ac1ff9c55293",
     "tags": [],
     "rulesText": [
-      "Each player looks at the top 5 cards of their Main Deck, chooses one, then recycles the rest. Starting with the next player, each player plays those cards, ignoring Energy costs. (They must still pay Power costs.)"
+      "Each player looks at the top 5 cards of their Main Deck, banishes one of them, then recycles the rest. Starting with the next player, each player plays those cards, ignoring Energy costs. (They must still pay Power costs.)"
     ],
     "printedKeywords": [],
     "prints": [
@@ -25799,7 +25808,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/sfd/170/reksai-swarm-queen.webp?v=735dffc27520",
     "tags": ["Rek'Sai", "The Void"],
     "rulesText": [
-      "When I attack, you may reveal the top 2 cards of your Main Deck. You may play one. Then recycle the rest. If the played card is a unit, you may play it here."
+      "When I attack, you may reveal the top 2 cards of your Main Deck. You may banish one, then play it. If it is a unit, you may play it here. Recycle the rest."
     ],
     "printedKeywords": [],
     "prints": [
@@ -25837,7 +25846,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/sfd/187/reksai-void-burrower.webp?v=54d29ca4df76",
     "tags": ["Rek'Sai"],
     "rulesText": [
-      "When you conquer, you may exhaust me to reveal the top 2 cards of your Main Deck. You may play one. Then recycle the rest."
+      "When you conquer, you may exhaust me to reveal the top 2 cards of your Main Deck. You may banish one, then play it. Recycle the rest."
     ],
     "printedKeywords": [],
     "prints": [
@@ -25886,7 +25895,7 @@
     "tags": ["Lucian"],
     "rulesText": [
       "[Action] (Play on your turn or in showdowns.)",
-      "Move a friendly unit. You may attach an Equipment with the same controller to it. This turn, that unit has \"When I conquer, you may move me to my base.\""
+      "Move a friendly unit. You may attach up to one Equipment with the same controller to it. This turn, that unit has \"When I conquer, you may move me to my base.\""
     ],
     "printedKeywords": [{ "name": "Action" }],
     "prints": [
@@ -25915,7 +25924,7 @@
     "tags": ["Rell", "Noxus"],
     "rulesText": [
       "[Tank] (I must be assigned combat damage first.)",
-      "When I attack, you may play an Equipment with Energy cost no more than :rb_energy_2:, ignoring its cost, and attach it to me."
+      "When I attack, you may play an Equipment with Energy cost no more than :rb_energy_2:, ignoring its cost. If you do, then do this: Attach it to me."
     ],
     "printedKeywords": [{ "name": "Tank" }],
     "prints": [
@@ -26346,7 +26355,7 @@
     "tags": ["Cat", "Rengar", "Ixtal"],
     "rulesText": [
       "[Ambush] (You may play me as a [Reaction] to a battlefield where you have units.)",
-      "I can be played to a battlefield where there are enemy units (even if you don't have units there)."
+      "I can [Ambush] to a battlefield where there are enemy units, even if you don't have units there."
     ],
     "printedKeywords": [{ "name": "Ambush" }],
     "prints": [
@@ -27751,7 +27760,10 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/224/salvage.webp?v=42073e73da08",
     "tags": [],
-    "rulesText": ["[Action] (Play on your turn or in showdowns.)", "You may kill a gear. Draw 1."],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "You may kill up to one gear. Draw 1."
+    ],
     "printedKeywords": [{ "name": "Action" }],
     "prints": [
       {
@@ -28910,7 +28922,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/269/sett-the-boss.webp?v=4aacad11d34c",
     "tags": ["Sett"],
     "rulesText": [
-      "When a buffed unit you control would die, you may pay :rb_rune_rainbow: and exhaust me to spend its buff and recall it exhausted instead. (Send it to base. This isn't a move.)",
+      "If a buffed unit you control would die, you may pay :rb_rune_rainbow:, exhaust me, and spend its buff to heal it, exhaust it, and recall it instead. (Send it to base. This isn't a move.)",
       "When you conquer, ready me."
     ],
     "printedKeywords": [],
@@ -29787,7 +29799,9 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/287/sigil-of-the-storm.webp?v=ee422f465570",
     "tags": [],
-    "rulesText": ["When you conquer here, recycle one of your runes."],
+    "rulesText": [
+      "When you conquer here, you must recycle one of your runes. (This doesn’t choose anything.)"
+    ],
     "printedKeywords": [],
     "prints": [
       {
@@ -30613,7 +30627,9 @@
     "might": 4,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/073/sona-harmonious.webp?v=f70341af6ca2",
     "tags": ["Sona", "Demacia"],
-    "rulesText": ["While I'm at a battlefield, ready 4 friendly runes at the end of your turn."],
+    "rulesText": [
+      "At the end of your turn, if I'm at a battlefield, ready up to 4 friendly runes."
+    ],
     "printedKeywords": [],
     "prints": [
       {
@@ -32521,7 +32537,7 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/289/targons-peak.webp?v=8de85013250d",
     "tags": [],
-    "rulesText": ["When you conquer here, ready 2 runes at the end of this turn."],
+    "rulesText": ["When you conquer here, ready up to 2 runes at the end of this turn."],
     "printedKeywords": [],
     "prints": [
       {
@@ -32693,7 +32709,7 @@
     "tags": ["Yordle", "Teemo", "Bandle City"],
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
-      "When I defend or I'm played from [Hidden], reveal the top 5 cards of your Main Deck. Deal 1 to an enemy unit here for each card with [Hidden], then recycle them."
+      "When I defend, choose an enemy unit here and reveal the top 5 cards of your Main Deck. Deal 1 to that unit for each card with [Hidden] revealed this way, then recycle the revealed cards."
     ],
     "printedKeywords": [{ "name": "Hidden" }],
     "prints": [
@@ -33280,7 +33296,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/184/the-syren.webp?v=da5a6c3a74b3",
     "tags": [],
     "rulesText": [
-      ":rb_energy_1:, :rb_exhaust:: Move a friendly unit at a battlefield to your base."
+      ":rb_energy_1:, :rb_exhaust:: Move a friendly unit at a battlefield to its base."
     ],
     "printedKeywords": [],
     "prints": [
@@ -33509,7 +33525,7 @@
     "tags": ["Elite", "Demacia"],
     "rulesText": [
       "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
-      "While I'm at a battlefield, opponents can't score points."
+      "While I'm at a battlefield, opponents can't gain points."
     ],
     "printedKeywords": [{ "name": "Deflect" }],
     "prints": [
@@ -33574,7 +33590,7 @@
     "tags": ["Bilgewater"],
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
-      "When you play me, you may choose a friendly unit. Move me to its location and it to my original location."
+      "When you play me, you may choose a unit you control at another location. Move me to its location and it to my original location."
     ],
     "printedKeywords": [{ "name": "Hidden" }],
     "prints": [
@@ -34681,7 +34697,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/023/unlicensed-armory.webp?v=6a999bdcd78a",
     "tags": [],
     "rulesText": [
-      "Discard 1, :rb_exhaust:: Choose a friendly unit. The next time it dies this turn, you may pay :rb_rune_fury: to recall it exhausted instead. (Send it to base. This isn't a move.)"
+      "Discard 1, :rb_exhaust:: Choose a friendly unit. The next time it would die this turn, you may pay :rb_rune_fury: to heal it, exhaust it, and recall it instead. (Send it to base. This isn't a move.)"
     ],
     "printedKeywords": [],
     "prints": [
@@ -35897,7 +35913,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/296/void-gate.webp?v=8f1ed3520f4c",
     "tags": [],
     "rulesText": [
-      "Spells and abilities affecting units here each deal 1 Bonus Damage. (Each instance of damage the spell deals is increased by 1.)"
+      "Spells and abilities deal 1 Bonus Damage to units here. (Each instance of damage the spell deals to a unit here is increased by 1.)"
     ],
     "printedKeywords": [],
     "prints": [
@@ -35953,7 +35969,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/sfd/188/void-rush.webp?v=1c1e41504b86",
     "tags": ["Rek'Sai"],
     "rulesText": [
-      "Reveal the top 2 cards of your Main Deck. You may play one of them, reducing its cost by :rb_energy_2:. Draw any you did not play this way."
+      "Reveal the top 2 cards of your Main Deck. You may banish one, then play it, reducing its cost by :rb_energy_2:. Draw any you didn't banish."
     ],
     "printedKeywords": [],
     "prints": [
@@ -37062,7 +37078,7 @@
     "might": null,
     "imageUrl": "https://images.rifthunt.com/cards/large/front/ogn/259/yasuo-unforgiven.webp?v=5807d0b2f1cf",
     "tags": ["Yasuo"],
-    "rulesText": [":rb_energy_2:, :rb_exhaust:: Move a friendly unit to or from your base."],
+    "rulesText": [":rb_energy_2:, :rb_exhaust:: Move a friendly unit to or from its base."],
     "printedKeywords": [],
     "prints": [
       {
@@ -37207,7 +37223,7 @@
     "tags": ["Yone", "Ionia", "Demon"],
     "rulesText": [
       "[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for :rb_rune_rainbow: less, even if it's already attached.)",
-      "When I conquer an open battlefield, deal damage equal to my Might to an enemy unit in a base."
+      "When I conquer a battlefield that was uncontrolled, deal damage equal to my Might to an enemy unit in a base."
     ],
     "printedKeywords": [{ "name": "Weaponmaster" }],
     "prints": [
@@ -37664,7 +37680,7 @@
     "tags": [],
     "rulesText": [
       "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
-      "The next time a friendly unit would die, kill this instead. Recall that unit exhausted. (Send it to base. This isn't a move.)"
+      "If a friendly unit would die, kill this instead. Heal that unit, exhaust it, and recall it. (Send it to base. This isn't a move.)"
     ],
     "printedKeywords": [{ "name": "Hidden" }],
     "prints": [
