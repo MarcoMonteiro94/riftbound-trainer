@@ -221,7 +221,15 @@ test("Setup: Center is the desktop default, clicking Classic updates live and su
     await expect(page.locator(BAND)).toHaveCount(0);
     await expect(page.locator(ACTION)).toHaveCount(1);
     await openSetup(page);
-    await expect(page.getByTestId("main-button-settings")).toBeHidden();
+    const settings = page.getByTestId("main-button-settings");
+    await expect(settings).toBeVisible();
+    await expect(settings.getByRole("radio")).toHaveCount(5);
+    await expect(settings.getByRole("radio", { name: /^Classic/ })).toBeChecked();
+    await expect(settings).toContainText("Tap the table");
+    await expect(settings).toContainText("Default");
+    await expect(settings).toContainText(
+      "Resolve and Pass Focus on the right, End Turn on the left.",
+    );
     return;
   }
   test.skip(testInfo.project.name !== "desktop", "desktop preference");

@@ -173,4 +173,9 @@
   .prompt {
     padding: 2px 3px 2px 8px;
   }
+
+  /* #1295: beside the hand, the strip stops where the main action begins. */
+  .prompt[data-main-button="hand"] {
+    width: calc(100vw - var(--chain-slot-left, 0px) - 136px);
+  }
 }

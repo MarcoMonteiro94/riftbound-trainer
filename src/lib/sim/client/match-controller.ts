@@ -59,6 +59,8 @@ export interface MatchControllerOptions {
    * form the baseline: undo never goes past them.
    */
   readonly initialIntents?: readonly IntentInput[];
+  /** #1295: a ready state used as the baseline (the full-board fixture scenario). */
+  readonly baselineState?: GameState;
   /**
    * Retoma uma partida salva (#600): o log de intents depois do baseline,
    * inclusive o futuro desfeito, e quantos deles estão aplicados. Lança como
@@ -265,7 +267,10 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   };
 
   // The baseline throws like `replay` on a bad config or prefix: a caller bug.
-  const baseline = apply(createGame(config, defs, rules), options.initialIntents ?? []);
+  const baseline =
+    options.baselineState === undefined
+      ? apply(createGame(config, defs, rules), options.initialIntents ?? [])
+      : { state: options.baselineState, entries: [] as LogEntry[] };
 
   interface HistoryRecord {
     readonly entry: LogEntry;
