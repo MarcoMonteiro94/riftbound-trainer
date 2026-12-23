@@ -22,6 +22,7 @@
     "test:e2e:real": "E2E_REAL_PLAY=1 playwright test tests/e2e/real-play",
     "play:hands": "tsx scripts/play/hands.ts",
     "check:bundle": "tsx scripts/ci/check-client-bundle.ts",
+    "ci:weights": "tsx scripts/ci/vitest-weights.ts",
     "check:real-play": "tsx scripts/play/check-no-injected-state.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
