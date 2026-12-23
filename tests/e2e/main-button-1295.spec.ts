@@ -500,3 +500,257 @@ test("Space works through the one action in every position", async ({ page }, te
     await expect.poll(() => seq(), { message: position }).toBeGreaterThan(before);
   }
 });
+
+test("click the table warning never disappears and never covers cards, units or art", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const desktop = testInfo.project.name === "desktop";
+  const viewports = desktop ? DESKTOP_VIEWPORTS : PHONE_VIEWPORTS;
+  await setStoredPosition(page, "table");
+  for (const scenario of ["chain-stack", "main-button-full-1295"] as const) {
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await page.goto(`/practice?scenario=${scenario}`);
+      await expect(page.getByTestId("match-table")).toBeVisible();
+      await waitForBoard(page);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const notices = [
+                ...document.querySelectorAll<HTMLElement>('[data-testid="table-action-pill"]'),
+              ].filter((element) => {
+                const rect = element.getBoundingClientRect();
+                const style = getComputedStyle(element);
+                return (
+                  rect.width > 1 &&
+                  rect.height > 1 &&
+                  style.display !== "none" &&
+                  style.visibility !== "hidden"
+                );
+              });
+              return notices.length === 1 && (notices[0]!.textContent ?? "").includes("Flash");
+            }),
+          { timeout: 10_000, message: `${scenario} ${viewport.width}x${viewport.height}` },
+        )
+        .toBe(true);
+      const report = await page.evaluate(() => {
+        const notices = [
+          ...document.querySelectorAll<HTMLElement>('[data-testid="table-action-pill"]'),
+        ].filter((element) => {
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return (
+            rect.width > 1 &&
+            rect.height > 1 &&
+            style.display !== "none" &&
+            style.visibility !== "hidden"
+          );
+        });
+        const notice = notices[0]!;
+        const box = notice.getBoundingClientRect();
+        const targets = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="battlefield"] header, [data-area="you"] [data-card-id], [data-area="you"] [data-rune-card]',
+          ),
+        ].filter((element) => element.getClientRects().length > 0);
+        const covered = targets.filter((element) => {
+          const rect = element.getBoundingClientRect();
+          if (rect.width < 1 || rect.height < 1) return false;
+          const overlapX = Math.min(box.right, rect.right) - Math.max(box.left, rect.left);
+          const overlapY = Math.min(box.bottom, rect.bottom) - Math.max(box.top, rect.top);
+          return overlapX > 1 && overlapY > 1;
+        }).length;
+        return {
+          count: notices.length,
+          text: notice.textContent ?? "",
+          covered,
+          insideViewport:
+            box.left >= -1 &&
+            box.top >= -1 &&
+            box.right <= window.innerWidth + 1 &&
+            box.bottom <= window.innerHeight + 1,
+        };
+      });
+      const label = `${scenario} ${viewport.width}x${viewport.height}`;
+      expect(report.count, `${label}: one visible warning`).toBe(1);
+      expect(report.text, `${label}: warning names the card`).toContain("Flash");
+      expect(report.covered, `${label}: warning covers no card/unit/art`).toBe(0);
+      expect(report.insideViewport, `${label}: warning inside viewport`).toBe(true);
+    }
+  }
+});
+
+test("Center on the phone always shows the resolving card name and Priority when the card is compact", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "phone Center layout");
+  test.setTimeout(240_000);
+  await setStoredPosition(page, "center");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ] as const) {
+    await page.setViewportSize(viewport);
+    for (const scenario of ["chain-stack", "main-button-full-1295"] as const) {
+      await page.goto(`/practice?scenario=${scenario}`);
+      await expect(page.getByTestId("match-table")).toBeVisible();
+      await waitForBoard(page);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const layer = document.querySelector('[data-testid="center-mobile-layer"]');
+            const panel = document.querySelector('[aria-label="Chain"]');
+            const panelVisible = panel !== null && getComputedStyle(panel).display !== "none";
+            const crowded = layer?.getAttribute("data-crowded") === "true";
+            const layerText = layer?.textContent ?? "";
+            const panelText = panel?.textContent ?? "";
+            if (crowded) {
+              return panelVisible && panelText.includes("Flash") && panelText.includes("Priority");
+            }
+            return layerText.includes("Flash");
+          }),
+        )
+        .toBe(true);
+      const detail = await page.evaluate(() => {
+        const layer = document.querySelector('[data-testid="center-mobile-layer"]');
+        const panel = document.querySelector('[aria-label="Chain"]');
+        return {
+          crowded: layer?.getAttribute("data-crowded") === "true",
+          panelVisible: panel !== null && getComputedStyle(panel).display !== "none",
+          panelText: panel?.textContent ?? "",
+          layerText: layer?.textContent ?? "",
+        };
+      });
+      const label = `${scenario} ${viewport.width}x${viewport.height}`;
+      if (viewport.height <= 500 || scenario === "main-button-full-1295") {
+        expect(detail.crowded, `${label}: compact button`).toBe(true);
+        expect(detail.panelVisible, `${label}: Chain band shown`).toBe(true);
+        expect(detail.panelText, `${label}: card name`).toContain("Flash");
+        expect(detail.panelText, `${label}: Priority`).toContain("Priority");
+      } else {
+        expect(detail.crowded, `${label}: card on screen`).toBe(false);
+        expect(detail.panelVisible, `${label}: Chain band hidden`).toBe(false);
+        expect(detail.layerText, `${label}: card name`).toContain("Flash");
+      }
+    }
+  }
+});
+
+test("landscape phone: phase, button and Chain band never cross in the five positions", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "phone landscape layout");
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/practice?scenario=chain-stack");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  for (const position of POSITIONS) {
+    await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: STORAGE_KEY,
+      value: position,
+    });
+    await page.reload();
+    await expect(page.getByTestId("match-table")).toBeVisible();
+    await waitForBoard(page);
+    await page.waitForTimeout(200);
+    const layout = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (element === null) return null;
+        const box = element.getBoundingClientRect();
+        return {
+          left: box.left,
+          top: box.top,
+          right: box.right,
+          bottom: box.bottom,
+          width: box.width,
+          height: box.height,
+        };
+      };
+      const phase = document.querySelector<HTMLElement>('[data-testid="phase-label"]');
+      const box = phase?.getBoundingClientRect();
+      const hit =
+        box === undefined
+          ? null
+          : document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const phaseHit = phase !== null && hit !== null && (hit === phase || phase.contains(hit));
+      return {
+        phase: rect('[data-testid="phase-label"]'),
+        action: rect('[data-testid="chain-action"]'),
+        panel: rect('[aria-label="Chain"]'),
+        switchSeat: rect('[data-testid="switch-seat"]'),
+        phaseHit,
+      };
+    });
+    expect(layout.phase, `${position}: phase visible`).not.toBeNull();
+    expect(layout.action, `${position}: action visible`).not.toBeNull();
+    expect(layout.panel, `${position}: Chain band visible`).not.toBeNull();
+    const overlaps = (a: typeof layout.phase, b: typeof layout.phase) =>
+      a !== null &&
+      b !== null &&
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    expect(overlaps(layout.phase, layout.action), `${position}: phase vs button`).toBe(false);
+    expect(overlaps(layout.phase, layout.panel), `${position}: phase vs Chain band`).toBe(false);
+    if (position !== "classic") {
+      expect(overlaps(layout.action, layout.panel), `${position}: button vs Chain band`).toBe(
+        false,
+      );
+    }
+    if (layout.switchSeat !== null) {
+      expect(overlaps(layout.switchSeat, layout.phase), `${position}: switch vs phase`).toBe(false);
+      expect(overlaps(layout.switchSeat, layout.action), `${position}: switch vs button`).toBe(
+        false,
+      );
+      expect(overlaps(layout.switchSeat, layout.panel), `${position}: switch vs band`).toBe(false);
+    }
+    expect(layout.phaseHit, `${position}: phase receives the hit at its centre`).toBe(true);
+  }
+});
+
+test("click the table: the Play bar stays where Classic puts it and Play receives the click", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const desktop = testInfo.project.name === "desktop";
+  await page.setViewportSize(desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+  await page.goto("/practice?scenario=spell-on-chain");
+  const measure = async (position: Position) => {
+    await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: STORAGE_KEY,
+      value: position,
+    });
+    await page.reload();
+    await expect(page.getByTestId("match-table")).toBeVisible();
+    await waitForBoard(page);
+    await page.waitForTimeout(300);
+    await page
+      .locator('[aria-label^="Select a-reaction"]')
+      .first()
+      .evaluate((el) => (el as HTMLElement).click());
+    const bar = page.getByTestId("play-action");
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveAttribute("data-placed", "true");
+    // The selected card rises out of the fan; let the bar settle with it.
+    await page.waitForTimeout(600);
+    const box = await bar.boundingBox();
+    expect(box).not.toBeNull();
+    return box!;
+  };
+  const classic = await measure("classic");
+  const table = await measure("table");
+  expect(Math.abs(table.x - classic.x), "bar x").toBeLessThanOrEqual(8);
+  expect(Math.abs(table.y - classic.y), "bar y").toBeLessThanOrEqual(8);
+  const seq = () =>
+    page.evaluate(() =>
+      Number(document.querySelector('[data-testid="match-table"]')?.getAttribute("data-seq")),
+    );
+  const before = await seq();
+  await page
+    .getByRole("button", { name: /^(Play|Confirm play)$/ })
+    .first()
+    .click();
+  await expect.poll(() => seq()).toBeGreaterThan(before);
+});

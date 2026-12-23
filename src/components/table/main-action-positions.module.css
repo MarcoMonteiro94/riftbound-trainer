@@ -66,15 +66,7 @@
   position: absolute;
   inset: 0;
   z-index: 4;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 10px;
   pointer-events: none;
-}
-
-.tablePillHidden {
-  visibility: hidden;
 }
 
 .tablePillText {
@@ -85,15 +77,16 @@
 }
 
 .tablePill {
+  position: absolute;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   box-sizing: border-box;
-  width: 340px;
+  width: auto;
   max-width: calc(100% - 16px);
   height: 38px;
-  padding: 0 18px;
+  padding: 0 14px;
   overflow: hidden;
   border: 1px solid var(--color-playable);
   border-radius: 999px;
@@ -105,6 +98,34 @@
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* #1295: full-board fallbacks — the Chain band on phones and the action
+   column on desktop show the same warning instead of covering cards. */
+.chainActionNotice {
+  color: var(--color-text);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.tableActionFallback {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 4px 5px;
+  border: 1px solid var(--color-playable);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-bg-deep) 94%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
 }
 
 /* ---- Beside the hand (desktop): 176x62 right of the hand, context above ---- */
@@ -260,27 +281,16 @@
 }
 
 @media (max-width: 899.98px), (max-height: 500px) {
-  .tablePillWrap {
-    padding-bottom: 10px;
-  }
-
-  .tablePillHidden {
-    visibility: hidden;
-  }
-
-  .tablePillText {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .tablePill {
     gap: 8px;
-    width: 250px;
     height: 36px;
-    padding: 0 14px;
+    padding: 0 12px;
     font-size: 13px;
+  }
+
+  .tableActionFallback {
+    font-size: 10px;
+    padding: 3px 4px;
   }
 
   .handLayer {
@@ -303,12 +313,12 @@
   /* Landscape phone: the beside-the-hand button sits above the chain slot, at
      the right edge beside the hand and clear of cards, units, runes and hand. */
   .handLayer {
-    top: 176px;
+    top: 178px;
     right: calc(44px + 2px + (166px - 124px) / 2);
     bottom: auto;
     left: auto;
     width: 124px;
-    height: 48px;
+    height: 44px;
   }
 }
 

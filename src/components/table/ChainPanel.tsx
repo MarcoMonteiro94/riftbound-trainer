@@ -138,57 +138,202 @@ export function useMainAction(seat: Seat) {
  * place renders it; only the place `useMainAction` names shows the button.
  * The column keeps its empty dock, so the board does not shift.
  */
-/** The click-the-table notice, hidden when a crowded board would be covered. */
+/** The click-the-table warning shared with the Chain panel / action column. */
+interface TableActionNotice {
+  readonly text: string;
+  readonly fallback: boolean;
+}
+
+const EMPTY_TABLE_NOTICE: TableActionNotice = { text: "", fallback: false };
+
+interface TableNoticeStore {
+  state: TableActionNotice;
+  listeners: Set<() => void>;
+}
+
+const tableNoticeStores = new WeakMap<object, TableNoticeStore>();
+
+function tableNoticeStore(controller: object): TableNoticeStore {
+  let store = tableNoticeStores.get(controller);
+  if (store === undefined) {
+    store = { state: EMPTY_TABLE_NOTICE, listeners: new Set() };
+    tableNoticeStores.set(controller, store);
+  }
+  return store;
+}
+
+function publishTableNotice(controller: object, next: TableActionNotice): void {
+  const store = tableNoticeStore(controller);
+  if (store.state.text === next.text && store.state.fallback === next.fallback) return;
+  store.state = next;
+  for (const listener of [...store.listeners]) listener();
+}
+
+function subscribeTableNotice(controller: object, listener: () => void): () => void {
+  const store = tableNoticeStore(controller);
+  store.listeners.add(listener);
+  return () => {
+    store.listeners.delete(listener);
+  };
+}
+
+function useTableNotice(controller: object): TableActionNotice {
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeTableNotice(controller, listener),
+    [controller],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => tableNoticeStore(controller).state,
+    () => EMPTY_TABLE_NOTICE,
+  );
+}
+
+interface NoticePlacement {
+  readonly left: number;
+  readonly top: number;
+  readonly fallback: boolean;
+}
+
+/**
+ * #1295: the click-the-table warning. Its width follows the text; it first
+ * looks for a free spot inside the battlefields (bottom, between the arts,
+ * top, then a scan) and only falls back to the Chain band on phones or the
+ * action column on desktop when the board is full. It is never hidden.
+ */
 function TableActionPill({
+  controller,
   text,
   shortcut,
   seq,
+  desktop,
 }: {
+  readonly controller: object;
   readonly text: string;
   readonly shortcut: "main" | "endTurn" | null;
   readonly seq: number;
+  readonly desktop: boolean;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [hidden, setHidden] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const [placement, setPlacement] = useState<NoticePlacement | null>(null);
   useLayoutEffect(() => {
-    const element = ref.current;
-    if (element === null) return;
+    const wrap = wrapRef.current;
+    const pill = pillRef.current;
+    if (wrap === null || pill === null) return;
+    let frame = 0;
     const measure = () => {
-      const box = element.getBoundingClientRect();
-      const board = element.closest<HTMLElement>('[data-testid="table"]');
-      if (box.width < 1 || box.height < 1 || board === null) return;
-      let covered = false;
-      const targets = board.querySelectorAll<HTMLElement>(
-        '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="you"] [data-area="hand"] [data-card-id], [data-area="you"] [data-rune-card]',
-      );
-      for (const target of targets) {
-        if (target.getClientRects().length === 0) continue;
-        const rect = target.getBoundingClientRect();
-        if (rect.width < 1 || rect.height < 1) continue;
-        const overlapX = Math.min(box.right, rect.right) - Math.max(box.left, rect.left);
-        const overlapY = Math.min(box.bottom, rect.bottom) - Math.max(box.top, rect.top);
-        if (overlapX > 1 && overlapY > 1) {
-          covered = true;
-          break;
+      const wrapRect = wrap.getBoundingClientRect();
+      const unscaledWidth = wrap.clientWidth;
+      const unscaledHeight = wrap.clientHeight;
+      const width = pill.offsetWidth;
+      const height = pill.offsetHeight;
+      if (
+        wrapRect.width < 1 ||
+        wrapRect.height < 1 ||
+        unscaledWidth < 1 ||
+        unscaledHeight < 1 ||
+        width < 1 ||
+        height < 1
+      ) {
+        return;
+      }
+      // The board is a scaled canvas on desktop (#642): everything is measured
+      // in the layout's unscaled pixels so the warning places and scales with it.
+      const scale = wrapRect.width / unscaledWidth;
+      const host = wrap.parentElement;
+      const blocked: { left: number; top: number; right: number; bottom: number }[] = [];
+      if (host !== null) {
+        const targets = host.querySelectorAll<HTMLElement>(
+          '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="battlefield"] header',
+        );
+        for (const target of targets) {
+          if (target.getClientRects().length === 0) continue;
+          const rect = target.getBoundingClientRect();
+          if (rect.width < 1 || rect.height < 1) continue;
+          blocked.push({
+            left: (rect.left - wrapRect.left) / scale,
+            top: (rect.top - wrapRect.top) / scale,
+            right: (rect.right - wrapRect.left) / scale,
+            bottom: (rect.bottom - wrapRect.top) / scale,
+          });
         }
       }
-      setHidden((previous) => (previous === covered ? previous : covered));
+      const overlaps = (left: number, top: number) =>
+        blocked.some(
+          (rect) =>
+            Math.min(left + width, rect.right) - Math.max(left, rect.left) > 1 &&
+            Math.min(top + height, rect.bottom) - Math.max(top, rect.top) > 1,
+        );
+      const pad = 8;
+      const centre = (unscaledWidth - width) / 2;
+      const candidates: [number, number][] = [
+        [centre, unscaledHeight - pad - height],
+        [centre, (unscaledHeight - height) / 2],
+        [centre, pad],
+        [pad, unscaledHeight - pad - height],
+        [unscaledWidth - pad - width, unscaledHeight - pad - height],
+        [pad, pad],
+        [unscaledWidth - pad - width, pad],
+        [centre, Math.round(unscaledHeight * 0.35 - height / 2)],
+        [centre, Math.round(unscaledHeight * 0.65 - height / 2)],
+      ];
+      const xs = [pad, centre, unscaledWidth - pad - width];
+      for (let y = pad; y <= unscaledHeight - pad - height; y += 6) {
+        for (const x of xs) candidates.push([x, y]);
+      }
+      let chosen: { left: number; top: number } | null = null;
+      for (const [rawLeft, rawTop] of candidates) {
+        const left = Math.max(0, Math.min(rawLeft, unscaledWidth - width));
+        const top = Math.max(0, Math.min(rawTop, unscaledHeight - height));
+        if (left < 0 || top < 0 || left + width > unscaledWidth || top + height > unscaledHeight) {
+          continue;
+        }
+        if (overlaps(left, top)) continue;
+        chosen = { left, top };
+        break;
+      }
+      const next: NoticePlacement =
+        chosen === null
+          ? { left: 0, top: 0, fallback: true }
+          : { left: chosen.left, top: chosen.top, fallback: false };
+      setPlacement((previous) =>
+        previous !== null &&
+        previous.left === next.left &&
+        previous.top === next.top &&
+        previous.fallback === next.fallback
+          ? previous
+          : next,
+      );
+      publishTableNotice(controller, { text, fallback: next.fallback });
+      if (typeof requestAnimationFrame === "function") frame = requestAnimationFrame(measure);
     };
     measure();
-    const frame = requestAnimationFrame(measure);
+    const host = wrap.parentElement;
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
+    if (host !== null) observer?.observe(host);
     window.addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener("resize", measure);
+      publishTableNotice(controller, EMPTY_TABLE_NOTICE);
     };
-  }, [seq, text]);
+  }, [controller, text, shortcut, seq, desktop]);
+  const visible = placement !== null && !placement.fallback;
   return (
-    <div className={positionStyles.tablePillWrap} aria-hidden="true">
+    <div ref={wrapRef} className={positionStyles.tablePillWrap}>
       <span
-        ref={ref}
-        className={`${positionStyles.tablePill} ${hidden ? positionStyles.tablePillHidden : ""}`}
-        data-testid={hidden ? undefined : "table-action-pill"}
-        data-hidden={hidden ? "true" : undefined}
+        ref={pillRef}
+        className={positionStyles.tablePill}
+        data-testid={visible ? "table-action-pill" : undefined}
+        data-action-hard={visible ? "true" : undefined}
+        style={{
+          left: placement?.left ?? 0,
+          top: placement?.top ?? 0,
+          visibility: visible ? "visible" : "hidden",
+        }}
       >
         <span className={positionStyles.tablePillText}>{text}</span>
         {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
@@ -302,6 +447,7 @@ export function ChainAction({
   const decision = usePendingDecision(seat);
   const response = useResponseWindow();
   const spotlight = useFocusSpotlight();
+  const tableNotice = useTableNotice(controller);
   const locked = useActionLocked(controller);
   const [error, setError] = useState<string | null>(null);
   const pointerRef = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -616,13 +762,25 @@ export function ChainAction({
   }
 
   if (variant === "table-dock") {
+    const showNotice =
+      tableNotice.fallback && tableNotice.text !== "" && (desktop || view.chain.items.length === 0);
     return (
       <div
         className={styles.actionDock}
         data-testid="chain-dock"
         data-moved={action.place}
         data-place="table"
-      />
+      >
+        {showNotice ? (
+          <p
+            className={positionStyles.tableActionFallback}
+            data-testid="table-action-pill"
+            data-action-hard="true"
+          >
+            {tableNotice.text}
+          </p>
+        ) : null}
+      </div>
     );
   }
 
@@ -653,6 +811,7 @@ export function ChainAction({
           data-testid="chain-action"
           data-kind={action.kind}
           data-place="table"
+          data-hotspot="true"
           data-locked={locked ? "true" : undefined}
           aria-label={action.label}
           aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
@@ -697,7 +856,13 @@ export function ChainAction({
             runAction(event);
           }}
         />
-        <TableActionPill text={pillText} shortcut={shortcut} seq={view.seq} />
+        <TableActionPill
+          controller={controller}
+          text={pillText}
+          shortcut={shortcut}
+          seq={view.seq}
+          desktop={desktop}
+        />
         {error && (
           <p role="alert" className={styles.error}>
             {error}
@@ -774,6 +939,9 @@ function ItemArt({
 
 export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const position = useMainButtonPosition();
+  const desktop = useMainButtonDesktop();
+  const controller = useMatchController();
+  const tableNotice = useTableNotice(controller);
   const view = useView(seat);
   const items = view.chain.items;
   const count = items.length;
@@ -871,28 +1039,40 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
             data-testid="chain-priority"
             data-you={youAct ? "true" : undefined}
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              width="10"
-              height="10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              className={styles.stateIcon}
-            >
-              {youAct ? (
-                <>
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                </>
-              ) : (
-                <path d="m5 12 5 5 9-10" />
-              )}
-            </svg>
-            <span>Priority: {who(priorityHolder)}</span>
-            {view.showdown && !over && (
-              <span className={styles.focus}> · Focus: {who(view.showdown.focus)}</span>
+            {position === "table" && tableNotice.fallback && tableNotice.text !== "" && !desktop ? (
+              <span
+                className={positionStyles.chainActionNotice}
+                data-testid="table-action-pill"
+                data-action-hard="true"
+              >
+                {tableNotice.text}
+              </span>
+            ) : (
+              <>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="10"
+                  height="10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  className={styles.stateIcon}
+                >
+                  {youAct ? (
+                    <>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 7v5l3 2" />
+                    </>
+                  ) : (
+                    <path d="m5 12 5 5 9-10" />
+                  )}
+                </svg>
+                <span>Priority: {who(priorityHolder)}</span>
+                {view.showdown && !over && (
+                  <span className={styles.focus}> · Focus: {who(view.showdown.focus)}</span>
+                )}
+              </>
             )}
           </p>
         </div>

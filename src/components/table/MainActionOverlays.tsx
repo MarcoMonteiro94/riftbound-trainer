@@ -157,15 +157,15 @@ function CenterMobileLayer({
     let top = cardTop - boardRect.top;
     if (crowded) {
       const matchTable = board.closest<HTMLElement>('[data-testid="match-table"]');
-      const slot = landscape
-        ? matchTable?.querySelector<HTMLElement>('[data-area="turn-actions"]')
-        : matchTable?.querySelector<HTMLElement>("[data-chain-slot]");
+      const slot = matchTable?.querySelector<HTMLElement>('[data-area="turn-actions"]');
       const slotRect = slot?.getBoundingClientRect();
       left = landscape
         ? slotRect !== undefined && slotRect.width >= 1
           ? slotRect.left - boardRect.left - (98 - slotRect.width) / 2
           : boardRect.width - 98 - 50
-        : (boardRect.width - 98) / 2;
+        : slotRect !== undefined && slotRect.width >= 1
+          ? slotRect.left - boardRect.left
+          : 2;
       top =
         slotRect !== undefined && slotRect.height >= 1
           ? slotRect.top - boardRect.top + Math.max(0, (slotRect.height - 44) / 2)

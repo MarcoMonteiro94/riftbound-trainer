@@ -23,6 +23,7 @@ export const MAIN_BUTTON_FULL_DEFS: CardDefinitionMap = {
   "b-bf-2": { ...DECK_DEFS["b-bf-2"]!, name: "Abandoned Hall" },
   "b-bf-3": { ...DECK_DEFS["b-bf-3"]!, name: "Bandle Scouts' Academy" },
   "a-unit-2": { ...DECK_DEFS["a-unit-2"]!, name: "Mystic Poro", might: 2 },
+  "a-spell": { ...DECK_DEFS["a-spell"]!, name: "Flash" },
 };
 
 export interface MainButtonFull {

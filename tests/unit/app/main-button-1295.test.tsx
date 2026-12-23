@@ -200,7 +200,7 @@ describe("one chain-action in every position and device (#1295)", () => {
         expect(name).toBe("Resolve");
         const hint =
           pos === "table"
-            ? container.querySelector('[data-testid="table-action-pill"] [data-shortcut-key]')
+            ? container.querySelector("[data-shortcut-key]")
             : button.querySelector("[data-shortcut-key]");
         expect(hint, `${pos}: shortcut hint`).not.toBeNull();
       });

@@ -2511,7 +2511,8 @@
     line-height: 12px;
     text-transform: uppercase;
     white-space: nowrap;
-    pointer-events: none;
+    pointer-events: auto;
+    z-index: 1;
   }
   .turnColumn > .phaseLabel[data-turn="other"] {
     border-left-color: var(--color-primary);
@@ -2522,7 +2523,9 @@
   }
   /* #594 r2: with the chain open its card takes the strip under the column, and
      Resolve/Pass sits on that card; the phase fills End Turn's empty dock. */
-  .turnColumn:has(> [data-testid="chain-dock"][data-moved="chain"]) > .phaseLabel {
+  .table[data-main-button="classic"]
+    .turnColumn:has(> [data-testid="chain-dock"][data-moved="chain"])
+    > .phaseLabel {
     top: 0;
     height: 100%;
     background: var(--color-fill-2);
