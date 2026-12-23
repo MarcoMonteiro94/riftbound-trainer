@@ -14,6 +14,8 @@ import {
   FEEDBACK_PAGE_SIZE,
   FEEDBACK_STATUS_FILTERS,
   feedbackStatusCounts,
+  isOwnScreenshotPath,
+  SCREENSHOT_PATH_MESSAGE,
   submitFeedbackInputSchema,
   toFeedbackListItemPayload,
   type FeedbackStatusFilter,
@@ -121,13 +123,17 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
   const input = parsed.data;
+  // Só a pasta da sessão: nunca o que o corpo disser (#1465).
+  if (input.screenshotPath !== undefined && !isOwnScreenshotPath(input.screenshotPath, user.id)) {
+    return json({ error: "invalid_request", message: SCREENSHOT_PATH_MESSAGE }, 400);
+  }
   try {
     const created = await createFeedback(getDb(), {
       userId: user.id,
       type: input.type,
       title: input.title,
       description: input.description,
-      ...(input.screenshotUrl === undefined ? {} : { screenshotUrl: input.screenshotUrl }),
+      ...(input.screenshotPath === undefined ? {} : { screenshotUrl: input.screenshotPath }),
       ...(input.context === undefined ? {} : { context: input.context }),
     });
     return json({ id: created.id }, 201);

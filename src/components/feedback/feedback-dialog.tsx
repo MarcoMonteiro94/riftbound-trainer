@@ -118,20 +118,20 @@ function FeedbackDialogInner({
     }
     setPending(true);
     try {
-      let screenshotUrl: string | undefined;
+      let screenshotPath: string | undefined;
       if (file !== null) {
         const uploaded = await uploadFeedbackScreenshot(file);
         if (!uploaded.ok) {
           setSendError(uploaded.error);
           return;
         }
-        screenshotUrl = uploaded.url;
+        screenshotPath = uploaded.path;
       }
       const created = await submitFeedbackRequest({
         type,
         title: title.trim(),
         description: description.trim(),
-        ...(screenshotUrl === undefined ? {} : { screenshotUrl }),
+        ...(screenshotPath === undefined ? {} : { screenshotPath }),
         ...(context === null ? {} : { context }),
       });
       setSentId(created.id);

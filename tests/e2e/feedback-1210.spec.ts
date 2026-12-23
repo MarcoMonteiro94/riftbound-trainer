@@ -14,12 +14,12 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import {
+  AUTH_STATE_PATH,
   AUTH_STATE_PATHS,
   E2E_EXTRA_ACCOUNTS,
   E2E_PLAYER_EMAIL,
   E2E_PLAYER_ID,
 } from "./support/auth-state";
-import { MOCK_SUPABASE_PORT } from "./support/auth-state";
 import { expectFeedbackItemInList } from "./support/feedback-list";
 import { openMenu, waitForBoard } from "./helpers";
 
@@ -237,12 +237,9 @@ test.describe("regular player", () => {
     const id = await feedbackIdByTitle(title);
     const rows = await (await db())<{ screenshot_url: string | null }[]>`
       select screenshot_url from feedback where id = ${id}`;
-    const screenshotUrl = rows[0]?.screenshot_url ?? "";
-    expect(screenshotUrl).toMatch(
-      new RegExp(
-        `^http://127\\.0\\.0\\.1:${MOCK_SUPABASE_PORT}/storage/v1/object/public/feedback-screenshots/${USER.id}/\\d+\\.png$`,
-      ),
-    );
+    // Only the bucket path is stored; the image is served by the site (#1465).
+    expect(rows[0]?.screenshot_url).toMatch(new RegExp(`^${USER.id}/\\d+\\.png$`));
+    const screenshotRoute = `/api/feedback/${id}/screenshot`;
 
     const item = await expectFeedbackItemInList(page, await db(), {
       title,
@@ -252,11 +249,44 @@ test.describe("regular player", () => {
     await item.click();
     const screenshot = page.getByTestId("feedback-screenshot");
     await expect(screenshot).toBeVisible();
-    await expect(screenshot).toHaveAttribute("src", screenshotUrl);
+    await expect(screenshot).toHaveAttribute("src", screenshotRoute);
     await expect
       .poll(() => screenshot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
       .toBe(1);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    await test.info().attach("owner-detail", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    });
+    const served = await page.request.get(screenshotRoute);
+    expect(served.status()).toBe(200);
+    expect(served.headers()["cache-control"]).toBe("private, no-store");
+    expect(served.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(served.headers()["content-type"]).toBe("image/png");
+
+    // The admin sees it too; another account and a guest can't open it.
+    const viewport = page.viewportSize()!;
+    const adminContext = await browser.newContext({ storageState: AUTH_STATE_PATH, viewport });
+    const adminPage = await adminContext.newPage();
+    await adminPage.goto(`/feedback/${id}`);
+    await expect
+      .poll(() =>
+        adminPage
+          .getByTestId("feedback-screenshot")
+          .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
+      )
+      .toBe(1);
+    await test.info().attach("admin-detail", {
+      body: await adminPage.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    });
+    await adminContext.close();
+
+    const other = await browser.newContext({ storageState: AUTH_STATE_PATHS[2]! });
+    const refused = await (await other.newPage()).request.get(screenshotRoute);
+    expect(refused.status()).toBe(404);
+    expect(await refused.json()).toEqual({ error: "not_found", message: "Feedback not found." });
+    await other.close();
 
     // A direct upload without a session cookie is rejected (httpOnly session stays server-side).
     const guest = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -265,6 +295,7 @@ test.describe("regular player", () => {
       multipart: { file: { name: "board.png", mimeType: "image/png", buffer: PIXEL } },
     });
     expect(unauthorized.status()).toBe(401);
+    expect((await guestPage.request.get(screenshotRoute)).status()).toBe(401);
     await guest.close();
   });
 });
@@ -294,12 +325,10 @@ test.describe("admin", () => {
       type: "bug",
       title,
       description: "Settling happened twice after the same conquer.",
-      screenshotUrl: "https://example.test/feedback-shot.png",
+      screenshotUrl: `${USER.id}/1.png`,
       context,
     });
-    await page.route("https://example.test/feedback-shot.png", (route) =>
-      route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
-    );
+    // Seeded row without a stored object: the screen says so instead of a broken image.
 
     await page.goto("/feedback");
     await expect(page.getByTestId("feedback-loading")).toHaveCount(0);
@@ -327,7 +356,11 @@ test.describe("admin", () => {
 
     await openItem.click();
     await expect(page.getByTestId("feedback-detail-title")).toHaveText(title);
-    await expect(page.getByTestId("feedback-screenshot")).toBeVisible();
+    await expect(page.getByTestId("feedback-screenshot-unavailable")).toHaveText(
+      "Screenshot unavailable right now.",
+    );
+    await expect(page.getByTestId("feedback-screenshot")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open full size" })).toHaveCount(0);
     await expect(page.getByTestId("feedback-context")).toContainText("Turn");
     await expect(page.getByTestId("feedback-context-turn")).toContainText("4 · Main");
     await expect(page.getByTestId("feedback-context-score")).toContainText(
@@ -473,11 +506,7 @@ test.describe("bug report on the Practice board", () => {
       }[]
     >`select context, user_id, screenshot_url from feedback where id = ${id}`;
     expect(rows[0]?.user_id).toBe(ADMIN_ID);
-    expect(rows[0]?.screenshot_url).toMatch(
-      new RegExp(
-        `^http://127\\.0\\.0\\.1:${MOCK_SUPABASE_PORT}/storage/v1/object/public/feedback-screenshots/${ADMIN_ID}/\\d+\\.png$`,
-      ),
-    );
+    expect(rows[0]?.screenshot_url).toMatch(new RegExp(`^${ADMIN_ID}/\\d+\\.png$`));
     expect(rows[0]?.context).toMatchObject({
       version: 1,
       screen: "practice",
@@ -498,7 +527,7 @@ test.describe("bug report on the Practice board", () => {
     await expect(page.getByTestId("feedback-detail-title")).toHaveText(title);
     const boardScreenshot = page.getByTestId("feedback-screenshot");
     await expect(boardScreenshot).toBeVisible();
-    await expect(boardScreenshot).toHaveAttribute("src", rows[0]!.screenshot_url!);
+    await expect(boardScreenshot).toHaveAttribute("src", `/api/feedback/${id}/screenshot`);
     await expect
       .poll(() =>
         boardScreenshot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),

@@ -39,7 +39,7 @@ beforeEach(() => {
   mocks.getSessionUser.mockResolvedValue(USER);
   mocks.storeFeedbackScreenshot.mockResolvedValue({
     ok: true,
-    url: "https://example.test/storage/v1/object/public/feedback-screenshots/u/shot.png",
+    path: "u/shot.png",
   });
 });
 
@@ -103,7 +103,7 @@ describe("POST /api/feedback/screenshot (#1232)", () => {
     const response = await POST(screenshotRequest(file));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      url: "https://example.test/storage/v1/object/public/feedback-screenshots/u/shot.png",
+      path: "u/shot.png",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(mocks.storeFeedbackScreenshot).toHaveBeenCalledTimes(1);

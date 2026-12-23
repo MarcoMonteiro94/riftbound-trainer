@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { getFeedbackById, updateFeedbackStatus } from "@/lib/db/feedback";
 import { readWithDeadline } from "@/lib/db/read";
 import {
+  canViewFeedback,
   feedbackIdSchema,
   toFeedbackDetailPayload,
   updateFeedbackStatusInputSchema,
@@ -40,7 +41,7 @@ export async function GET(
     const item = await readWithDeadline(() => getFeedbackById(getDb(), id), {
       label: "Feedback detail",
     });
-    if (item === null || (!admin && item.userId !== user.id)) return notFound();
+    if (item === null || !canViewFeedback(item, user.id, admin)) return notFound();
     return json(toFeedbackDetailPayload(item, admin), 200);
   } catch (error) {
     console.error("feedback_detail_failed", {

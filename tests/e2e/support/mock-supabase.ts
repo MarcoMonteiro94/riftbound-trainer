@@ -296,12 +296,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     });
     return;
   }
-  // Mock mínimo do Supabase Storage para o upload de screenshots (#1232):
+  // Mock mínimo do Supabase Storage para os screenshots (#1232): o upload
   // exige access token válido e o caminho na pasta do próprio usuário (RLS).
-  const publicPrefix = `/storage/v1/object/public/${FEEDBACK_BUCKET}/`;
-  if (url.pathname.startsWith(publicPrefix) && req.method === "GET") {
-    const objectPath = decodeURIComponent(url.pathname.slice(publicPrefix.length));
-    const stored = storageObjects.get(objectPath);
+  // Bucket privado (#1465): sem rota pública; a leitura exige a chave secreta.
+  const objectPrefix = `/storage/v1/object/${FEEDBACK_BUCKET}/`;
+  if (url.pathname.startsWith(objectPrefix) && req.method === "GET") {
+    if (!requireAdminSecret(req, res)) return;
+    const stored = storageObjects.get(decodeURIComponent(url.pathname.slice(objectPrefix.length)));
     if (!stored) {
       sendError(res, 404, "not_found", "Object not found");
       return;
