@@ -254,20 +254,15 @@ describe("RLS on decks and deck_cards", () => {
     ).rejects.toThrow();
   });
 
-  it("lets anonymous/guest reads see only global decks and never write", async () => {
+  it("blocks any anon access to decks and deck_cards even with ownerless rows (#1463)", async () => {
     const global = await createDeck(db, deckInput("Guest visible"));
     const owner = (await createAuthUser()).id;
-    const owned = await createDeck(db, deckInput("Private deck"), owner);
+    await createDeck(db, deckInput("Private deck"), owner);
 
-    const visible = await asRole("anon", null, (tx) => tx`select id from decks`);
-    const ids = visible.map((r) => r.id);
-    expect(ids).toContain(global.id);
-    expect(ids).not.toContain(owned.id);
-
-    const visibleIds = new Set(ids);
-    const cards = await asRole("anon", null, (tx) => tx`select deck_id from deck_cards`);
-    expect(cards.every((r) => visibleIds.has(r.deck_id))).toBe(true);
-    expect(cards.some((r) => r.deck_id === global.id)).toBe(true);
+    await expect(asRole("anon", null, (tx) => tx`select id from decks`)).rejects.toThrow();
+    await expect(
+      asRole("anon", null, (tx) => tx`select deck_id from deck_cards`),
+    ).rejects.toThrow();
 
     await expect(
       asRole(
