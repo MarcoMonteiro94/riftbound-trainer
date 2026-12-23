@@ -89,6 +89,47 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
+for (const viewport of VIEWPORTS) {
+  test(`Connecting is opaque and its Cancel lines up with the text at ${viewport.name}`, async ({
+    browser,
+  }) => {
+    const size = { width: viewport.width, height: viewport.height };
+    const context = await newAuthedContext(browser, { viewport: size });
+    try {
+      const page = await context.newPage();
+      // O socket abre e ninguém responde: a mesa fica em "Connecting".
+      await page.routeWebSocket(fixture.wsUrl, () => {});
+      await page.goto("/play");
+      await page.getByTestId("play-go").click();
+      const connecting = page.getByTestId("queue-connecting");
+      await expect(connecting).toBeVisible();
+      if (viewport.width < 980) {
+        const background = await connecting.evaluate(
+          (node) => getComputedStyle(node).backgroundColor,
+        );
+        expect(background).not.toMatch(/transparent|, 0\)$|\/ 0\)$/);
+      }
+      // O rótulo acompanha o texto acima: à esquerda, ou centrado na coluna de 980 a 1279.
+      const gap = await page.evaluate(() => {
+        const box = (element: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect();
+        };
+        const name = document.querySelector('[data-testid="search-name"]')!;
+        const cancel = box(document.querySelector('[data-testid="queue-cancel"]')!);
+        const text = box(name);
+        return getComputedStyle(name).textAlign === "center"
+          ? cancel.x + cancel.width / 2 - (text.x + text.width / 2)
+          : cancel.x - text.x;
+      });
+      expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test("a dropped connection pauses the search and it resumes alone", async ({ browser }) => {
   const context = await newAuthedContext(browser);
   try {
@@ -116,7 +157,7 @@ test("a dropped connection pauses the search and it resumes alone", async ({ bro
     await expect(page.getByTestId("queue-timer")).toHaveAttribute("aria-label", /, paused$/);
 
     down = false;
-    await expect(page.getByTestId("search-name")).toHaveText("Looking for someone", {
+    await expect(page.getByTestId("search-name")).toHaveText("Looking for\u00a0someone", {
       timeout: 15_000,
     });
     await expect(page.getByTestId("queue-timer")).toHaveAttribute(

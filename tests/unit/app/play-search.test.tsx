@@ -241,6 +241,52 @@ describe("connecting and searching", () => {
     expect(byTestId("play-go")).not.toBeNull();
   });
 
+  function cancelling() {
+    search();
+    click("queue-cancel");
+    expect(text("queue-cancel")).toBe("Cancelling…");
+  }
+
+  function expectCancelled() {
+    wait(10_000);
+    expect(queues).toHaveLength(1);
+    expect(text("play-go")).toBe("Find Casual match");
+    expect(spoken()).toBe("Search cancelled.");
+  }
+
+  it("stays cancelled when the socket closes before the answer", () => {
+    cancelling();
+    status("closed");
+    expectCancelled();
+  });
+
+  it("stays cancelled when the browser goes offline while cancelling", () => {
+    cancelling();
+    browserOnline = false;
+    render();
+    browserOnline = true;
+    render();
+    expectCancelled();
+  });
+
+  it("gives up waiting for the answer after 3s", () => {
+    cancelling();
+    wait(2_900);
+    expect(text("queue-cancel")).toBe("Cancelling…");
+    wait(100);
+    expect(queue().dispose).toHaveBeenCalled();
+    expectCancelled();
+  });
+
+  it("still shows a match that arrives while cancelling", () => {
+    cancelling();
+    matched();
+    welcome();
+    wait(3_100);
+    expect(byTestId("match-found-enter")).not.toBeNull();
+    expect(room().dispose).not.toHaveBeenCalled();
+  });
+
   it("never says whether the opponent is a person", () => {
     search();
     expect(container.textContent).not.toMatch(/persona|simulated|human|real player/i);

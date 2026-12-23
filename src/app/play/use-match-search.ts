@@ -52,6 +52,8 @@ const ROOM_LIMIT_MS = 5_000;
 const AWAY_NOTICE_MS = 1_000;
 /** Tolerância do oponente fora antes de voltar para a fila. */
 export const OPPONENT_LEFT_ABORT_MS = 3_500;
+/** Sem resposta ao cancelamento, fecha o socket: isso já tira da fila. */
+const CANCEL_LIMIT_MS = 3_000;
 
 export interface SearchSetup {
   readonly decks: readonly OnlineDeckOption[];
@@ -84,6 +86,8 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
   const attempt = useRef(0);
   const match = useRef<{ code: string; opponent: string } | null>(null);
   const entering = useRef(false);
+  /** A pessoa cancelou e a fila ainda não respondeu: daqui não se volta a procurar. */
+  const cancelled = useRef(false);
 
   const stopTimer = useCallback((name: string) => {
     const timer = timers.current.get(name);
@@ -118,12 +122,19 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
     closeQueue();
     closeRoom();
     stopTimer("giveUp");
+    stopTimer("cancel");
+    cancelled.current = false;
     target.current = null;
     match.current = null;
     joined.current = false;
     paused.current = false;
     entering.current = false;
   }, [closeQueue, closeRoom, stopTimer]);
+
+  const endCancel = useCallback(() => {
+    reset();
+    dispatch({ type: "cancelled" });
+  }, [reset]);
 
   const fail = useCallback(
     (code: string, message?: string) => {
@@ -237,6 +248,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
   const onQueue = useCallback(
     (message: QueueMessage) => {
       if (message.state === "waiting") {
+        if (cancelled.current) return;
         joined.current = true;
         paused.current = false;
         attempt.current = 0;
@@ -249,8 +261,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
         });
         setNow(Date.now());
       } else if (message.state === "cancelled") {
-        reset();
-        dispatch({ type: "cancelled" });
+        endCancel();
       } else if (
         message.roomCode !== undefined &&
         message.seat !== undefined &&
@@ -261,6 +272,9 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
         if (current === null) return;
         closeQueue();
         stopTimer("giveUp");
+        // A partida saiu antes do cancelamento chegar: ela vale.
+        stopTimer("cancel");
+        cancelled.current = false;
         writeOnlineSession(roomCode, token, seat);
         writeMatchOrigin(roomCode, {
           kind: "queue",
@@ -271,7 +285,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
         openRoom(roomCode, seat, token, ratings?.[otherSeat(seat)]);
       }
     },
-    [closeQueue, openRoom, reset, stopTimer],
+    [closeQueue, endCancel, openRoom, stopTimer],
   );
 
   const retryLater = useCallback(() => {
@@ -304,7 +318,11 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
       ...(option === undefined ? {} : { deck: deckChoiceOf(option, setup.seatCosmetics) }),
       ...(authToken === undefined ? {} : { authToken }),
     });
-    const lost = () => (joined.current ? flow.current.drop() : fail("network"));
+    const lost = () => {
+      if (cancelled.current) endCancel();
+      else if (joined.current) flow.current.drop();
+      else fail("network");
+    };
     try {
       const next = connectQuickMatch({
         url: onlineWsUrl(),
@@ -325,7 +343,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
     } catch {
       fail("network");
     }
-  }, [closeQueue, fail, onQueue, setup, startTimer]);
+  }, [closeQueue, endCancel, fail, onQueue, setup, startTimer]);
 
   const start = useCallback(
     (mode: MatchMode, deckKey: string, left?: string | null) => {
@@ -345,12 +363,13 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
   const cancel = useCallback(() => {
     const current = client.current;
     if (current !== null && !paused.current && current.cancel()) {
+      cancelled.current = true;
       dispatch({ type: "cancelling" });
+      startTimer("cancel", CANCEL_LIMIT_MS, endCancel);
       return;
     }
-    reset();
-    dispatch({ type: "cancelled" });
-  }, [reset]);
+    endCancel();
+  }, [endCancel, startTimer]);
 
   const enter = useCallback(() => {
     const found = match.current;
@@ -368,10 +387,14 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
 
   // Sem rede o socket pode demorar a fechar: pausa já e volta junto com ela.
   useEffect(() => {
+    if (!online && cancelled.current) {
+      endCancel();
+      return;
+    }
     if (target.current === null || !joined.current || match.current !== null) return;
     if (!online) flow.current.drop();
     else if (paused.current) flow.current.join();
-  }, [online]);
+  }, [endCancel, online]);
 
   const running =
     (search.phase === "searching" && search.since !== null) ||

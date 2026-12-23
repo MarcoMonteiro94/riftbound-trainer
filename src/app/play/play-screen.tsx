@@ -859,9 +859,11 @@ function PlayBoard({
   ) : null;
   const cancelConnecting =
     search.phase === "searching" && !search.joined ? (
-      <button type="button" className="btn btn-ghost" data-testid="queue-cancel" onClick={cancel}>
-        Cancel
-      </button>
+      <div className={styles.quit}>
+        <button type="button" className="btn btn-ghost" data-testid="queue-cancel" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
     ) : null;
 
   return (

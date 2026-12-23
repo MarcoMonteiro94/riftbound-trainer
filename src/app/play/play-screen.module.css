@@ -228,6 +228,17 @@
   text-wrap: wrap;
 }
 
+/* O rótulo do botão sem borda começa na mesma linha do texto acima dele. */
+.quit {
+  display: flex;
+}
+
+.op .text .quit > :global(.btn) {
+  width: auto;
+  padding-inline: var(--space-4);
+  margin-left: calc(-1 * var(--space-4) - 1px);
+}
+
 .who,
 .note {
   margin: 0;
@@ -777,6 +788,14 @@
     width: 100%;
   }
 
+  .quit {
+    justify-content: center;
+  }
+
+  .op .text .quit > :global(.btn) {
+    margin-left: 0;
+  }
+
   .me .text > :global(.btn),
   .controls > :global(.btn) {
     justify-self: center;
@@ -946,7 +965,8 @@
   }
 
   .mid .go:global(.btn-secondary),
-  .mid .go:disabled {
+  .mid .go:disabled,
+  .mid .go[aria-disabled="true"] {
     background-color: var(--color-surface-3);
   }
 
