@@ -18,6 +18,7 @@ const providers = DEFAULT_RULES.effectProviders;
 const vex = free("Vex - Apathetic");
 const poro = free("Daring Poro");
 const sergeant = free("Vanguard Sergeant");
+const charm = free("Charm");
 const enemySpell: CardDefinition = {
   id: "enemy-unit-spell",
   name: "Enemy Unit Spell",
@@ -45,7 +46,7 @@ const enemySpellScript = {
   abilities: [],
   effect: enemySpell.effect,
 };
-const defs = defsOf(vex, poro, sergeant, enemySpell);
+const defs = defsOf(vex, poro, sergeant, charm, enemySpell);
 
 function opponentsTurn(game: Game) {
   game.edit((draft) => {
@@ -108,6 +109,37 @@ describe("Vex - Apathetic: [Deflect]. When an opponent plays a unit while I'm at
         }),
       ).code,
     ).toBe("restricted");
+  });
+
+  it("lets Vex's controller move the stunned unit this turn", () => {
+    const game = makeGame(
+      {
+        p1: { base: [vex.id], hand: [charm.id] },
+        p2: { hand: [poro.id], base: [sergeant.id] },
+      },
+      defs,
+      [enemySpellScript],
+    );
+    const [vexId] = namedIn(game, "p1", "base", vex.id);
+    placeAt(game, 0, "p1", [vexId!]);
+    opponentsTurn(game);
+    game.play(poro.id, { seat: "p2" });
+    resolveAll(game);
+    const [played] = namedIn(game, "p2", "base", poro.id);
+    expect(game.state.cards[played!]!.stunned).toBe(true);
+    // Back to p1's Main Phase: Vex's controller moves the stunned unit with Charm.
+    game.edit((draft) => {
+      draft.turn.turnPlayer = "p1";
+      draft.turn.phase = "main";
+      draft.chain.priority = "p1";
+    });
+    game.play(charm.id, { seat: "p1" });
+    driveWith(game, (decision) => {
+      if (decision.kind === "chooseObjects") return [played!];
+      if (decision.kind === "chooseLocation") return game.state.battlefields[0]!.card;
+      throw new Error(`Unexpected decision ${decision.kind}`);
+    });
+    expect(game.state.battlefields[0]!.units).toContain(played);
   });
 
   it("does not trigger while Vex is at the Base nor when its controller plays a unit", () => {

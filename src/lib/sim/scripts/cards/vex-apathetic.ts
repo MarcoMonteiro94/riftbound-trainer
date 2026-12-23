@@ -4,7 +4,9 @@ import type { CardScript } from "../schema";
  * "[Deflect]. When an opponent plays a unit while I'm at a battlefield,
  * [Stun] it. They can't move it this turn."
  *
- * The move restriction is a Delayed Passive this turn on the bound unit.
+ * The move restriction is a Delayed Passive this turn on the bound unit, only
+ * for its controller ("They", the opponent who played it): Vex's controller
+ * can still move it (Charm).
  */
 export const VEX_APATHETIC: CardScript = {
   name: "Vex - Apathetic",
@@ -32,7 +34,7 @@ export const VEX_APATHETIC: CardScript = {
                 effects: [
                   {
                     affects: { bound: "it" },
-                    op: { kind: "restriction", action: "move" },
+                    op: { kind: "restriction", action: "move", by: "controller" },
                     duration: "thisTurn",
                   },
                 ],
