@@ -617,7 +617,11 @@ function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep
       const targets = referencedObjects(state, step.target, env).filter((id) => {
         if (onBoard(state, id)) return true;
         const where = locateCard(state, id);
-        return where?.zone === "legendZone";
+        // A token played by the effect resolving now waits on the Chain #1390.
+        return (
+          where?.zone === "legendZone" ||
+          (where?.zone === "chain" && draft.cards[id]!.token === true)
+        );
       });
       const changed = targets.filter(
         (id) =>
