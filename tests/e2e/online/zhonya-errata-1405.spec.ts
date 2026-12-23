@@ -9,6 +9,8 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
 import { serveCardArt } from "../../../scripts/play/driver";
 import {
+  createRoom,
+  joinRoomByCode,
   newAuthedContext,
   selectLobbyDeck,
   startOnlineFixture,
@@ -198,12 +200,9 @@ for (const target of VIEWPORTS) {
       await serveCardArt(p1);
       await serveCardArt(p2);
       await p1.goto("/online?seed=486");
-      await p1.getByTestId("open-private").click();
-      await p1.getByTestId("online-create-name").fill("Player 1");
-      await p1.getByTestId("online-create").click();
-      await expect(p1).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-      const code = (await p1.getByTestId("online-room-code").textContent())!.trim();
-      await p2.goto(`/online/room/${code}`);
+      await createRoom(p1, { name: "Player 1" });
+      const code = new URL(p1.url()).pathname.split("/").at(-1)!;
+      await joinRoomByCode(p2, code);
       await expect(p2.getByTestId("online-lobby")).toBeVisible();
       await selectLobbyDeck(p1, `saved:${P1_DECK_ID}`);
       await selectLobbyDeck(p2, `saved:${P2_DECK_ID}`);
