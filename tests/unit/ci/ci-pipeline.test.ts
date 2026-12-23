@@ -177,8 +177,22 @@ describe("CI pipeline (#882/#1074)", () => {
   it("compares red-first against the merged main commit (#1358)", () => {
     const red = jobBlock(workflow, "red-first");
     expect(red).toContain("--diff-filter=AM HEAD^1 HEAD");
-    expect(red).toContain("git checkout HEAD^1 -- src supabase tests/unit");
+    expect(red).toContain("git checkout HEAD^1 -- src supabase tests/unit tools");
     expect(red).not.toContain("origin/main");
+  });
+
+  it("builds main's tools, scripts and configs while keeping this PR's E2E harness (#1426)", () => {
+    const red = jobBlock(workflow, "red-first");
+    expect(red).toContain("rm -rf src supabase tests/unit tools");
+    expect(red).toContain("find scripts -mindepth 1 -maxdepth 1 ! -name play -exec rm -rf {} +");
+    expect(red).toContain("git ls-tree --name-only HEAD^1 -- scripts/");
+    expect(red).toContain("package.json pnpm-lock.yaml tsconfig.json next.config.ts");
+    expect(red).toContain("drizzle.config.ts vitest.config.ts vitest.db.config.ts");
+    expect(red).not.toContain("rm -rf src supabase tests/unit tools tests/e2e");
+    expect(red).not.toContain("rm -rf src supabase tests/unit tools scripts");
+    expect(red).not.toContain("checkout HEAD^1 -- tests/e2e");
+    expect(red).not.toContain("checkout HEAD^1 -- scripts/play");
+    expect(red).not.toContain("checkout HEAD^1 -- playwright.config.ts");
   });
 });
 
