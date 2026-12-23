@@ -293,7 +293,7 @@ function TopBar({
           <Link
             key={link.href}
             href={link.href}
-            className={styles.topAccount}
+            className={`${styles.topAccount} ${styles.topAdmin}`}
             aria-label={link.label}
             aria-current={isActivePath(pathname, link.href) ? "page" : undefined}
             data-testid="shell-admin-link-mobile"
