@@ -1047,11 +1047,18 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const priorityHolder = over ? null : view.chain.priority;
   const youAct = priorityHolder === seat || (view.showdown?.focus === seat && !over);
   // #1445: your item that Auto resolve is passing alone never pops in, neither while it
-  // counts down nor while the opponent holds Priority afterwards.
+  // counts down, nor while the pass is on its way to the server (online, the view is
+  // still the one counted), nor while the opponent holds Priority afterwards.
   const autoPass = useAutoPass();
   const passing = autoPass?.kind === "resolving" ? autoPass.itemId : null;
-  const [passedAlone, setPassedAlone] = useState<string | null>(null);
-  if (passing !== null && passing !== passedAlone) setPassedAlone(passing);
+  const [passedAlone, setPassedAlone] = useState<{ id: string; view: typeof view } | null>(null);
+  if (passing !== null && (passedAlone?.id !== passing || passedAlone.view !== view)) {
+    setPassedAlone({ id: passing, view });
+  }
+  const passed =
+    passedAlone !== null &&
+    passedAlone.id === top?.id &&
+    (passedAlone.view === view || priorityHolder !== seat);
   const roomForCard = useSyncExternalStore(subscribeResize, hasRoomForCard, () => true);
   // A decision answered in the rail takes the card's room, as the stage does (#642),
   // and a very low window has no room for even the smallest art.
@@ -1061,8 +1068,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
     roomForCard &&
     top !== undefined &&
     decisionLayout(view, pendingDecision) !== "objects" &&
-    (top.controller !== seat ||
-      (passing !== top.id && (passedAlone !== top.id || priorityHolder === seat)));
+    (top.controller !== seat || (passing !== top.id && !passed));
 
   return (
     <section
