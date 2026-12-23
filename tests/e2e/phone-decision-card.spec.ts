@@ -126,7 +126,7 @@ for (const viewport of VIEWPORTS) {
   const phone = viewport.width < 900;
   const size = `${viewport.width}x${viewport.height}`;
 
-  test(`choose objects is centred and Minimize exposes the candidates at ${size}`, async ({
+  test(`choose objects keeps the candidates in reach, open or minimized, at ${size}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "every viewport runs in the desktop project");
@@ -146,8 +146,27 @@ for (const viewport of VIEWPORTS) {
           viewport.height - 1,
         );
         expect(bar.height, `${label}: compact bar height`).toBeLessThanOrEqual(52);
-      } else {
+      } else if (phone) {
         await expectDecisionCentred(page, label);
+      } else {
+        // #1451: no desktop o painel sai do centro para descobrir os candidatos.
+        await expect
+          .poll(async () => (await layout(page)).covered, {
+            message: `${label}: candidates under the open dialog`,
+          })
+          .toEqual([]);
+        const panel = (await card.boundingBox())!;
+        const field = (await page.locator('[data-area="field"]').boundingBox())!;
+        expect(panel.x, `${label}: inside the field`).toBeGreaterThanOrEqual(field.x);
+        expect(panel.y, `${label}: inside the field`).toBeGreaterThanOrEqual(field.y);
+        expect(panel.x + panel.width, label).toBeLessThanOrEqual(field.x + field.width);
+        expect(panel.y + panel.height, label).toBeLessThanOrEqual(field.y + field.height);
+        const first = page.locator("button[data-pick]").first();
+        await clickCentre(page, "button[data-pick] >> nth=0");
+        await expect(first, label).toHaveAttribute("aria-pressed", "true");
+        // Desfaz a escolha: o resto do teste parte do zero.
+        await clickCentre(page, "button[data-pick] >> nth=0");
+        await expect(first, label).toHaveAttribute("aria-pressed", "false");
       }
       const toggle = card.locator("form button[aria-controls]");
       const confirm = `${DECISION} button[type="submit"]`;
