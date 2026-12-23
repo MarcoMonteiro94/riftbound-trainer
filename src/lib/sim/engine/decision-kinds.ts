@@ -16,7 +16,7 @@
  * - `distribute { total, targets, minEach }`: split `total` among the targets,
  *   at least `minEach` each (355.14.e–355.14.h).
  * - `chooseLocation { options }`: choose a Location for a Move ("Move a
- *   friendly unit"): `"base"` or a battlefield id.
+ *   friendly unit") or, with `play`, to play a token to: `"base"` or a battlefield id.
  * - `chooseTopOrBottom`: "top or bottom of their Main Deck" (E8, #300):
  *   `"Top"` or `"Bottom"`.
  * - `chooseCostComponent`: choose which component an "either" cost discount
@@ -848,7 +848,14 @@ export type DecisionRequest =
       readonly targets: readonly string[];
       readonly minEach: number;
     }
-  | { readonly kind: "chooseLocation"; readonly options: readonly string[] }
+  | {
+      readonly kind: "chooseLocation";
+      readonly options: readonly string[];
+      /** A Location to play something to (not a Move destination): the board offers "Play here". */
+      readonly play?: true;
+      /** With `play`: the definition of the token being played. */
+      readonly token?: string;
+    }
   | { readonly kind: "chooseCostComponent" }
   | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
   | { readonly kind: "chooseTopOrBottom" }
@@ -950,7 +957,13 @@ function optionsAndParams(request: DecisionRequest): {
         params: { total: request.total, minEach: request.minEach },
       };
     case "chooseLocation":
-      return { options: [...request.options], params: {} };
+      return {
+        options: [...request.options],
+        params:
+          request.play === true
+            ? { play: true, ...(request.token === undefined ? {} : { token: request.token }) }
+            : {},
+      };
     case "chooseCostComponent":
       return { options: ["Energy", "Power"], params: {} };
     case "choosePlayer":

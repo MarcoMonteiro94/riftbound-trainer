@@ -27,6 +27,7 @@ import {
   startOnlineFixture,
   type OnlineFixture,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
@@ -147,17 +148,9 @@ async function newContext(
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
 const press = (locator: Locator, mobile: boolean) => (mobile ? locator.tap() : locator.click());
 
-async function createRoom(
-  page: Page,
-  seed: number,
-  mobile: boolean,
-  name = "Ana",
-): Promise<string> {
+async function openRoom(page: Page, seed: number, name = "Ana"): Promise<string> {
   await page.goto(`/online?seed=${seed}`);
-  await press(page.getByTestId("open-private"), mobile);
-  await page.getByTestId("online-create-name").fill(name);
-  await press(page.getByTestId("online-create"), mobile);
-  await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+  await createRoom(page, { name });
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
 }
@@ -427,7 +420,7 @@ async function startStarterMatch(
   const contextB = await newContext(browser, shape);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
-  const code = await createRoom(pageA, seed, shape.mobile);
+  const code = await openRoom(pageA, seed);
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   await selectLobbyDeck(pageA, "starter:annie");
@@ -657,7 +650,7 @@ test("optional yesNo, off-board chooseObjects and orderItems from a fixed saved 
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   try {
-    const code = await createRoom(pageA, 14, false);
+    const code = await openRoom(pageA, 14);
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
     await selectLobbyDeck(pageA, `saved:${SAVED_DECK_ID}`);

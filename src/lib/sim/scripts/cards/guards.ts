@@ -16,7 +16,7 @@ export const GUARDS: CardScript = {
         kind: "playToken",
         token: "Sand Soldier",
         count: 1,
-        location: "base",
+        location: "chosen",
         bind: "token",
       },
       {

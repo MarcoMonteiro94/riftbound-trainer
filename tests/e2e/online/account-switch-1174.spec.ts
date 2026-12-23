@@ -12,12 +12,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
@@ -76,9 +71,7 @@ test("another account's seat token is rejected without replacing the live player
     const tabB = await contextB.newPage();
 
     await tabA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(tabA);
-    await tabA.getByTestId("online-create-name").fill("Ana");
-    await tabA.getByTestId("online-create").click();
+    await createRoom(tabA, { name: "Ana" });
     await expect(tabA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await tabA.getByTestId("online-room-code").textContent())!.trim();
     await expect(tabA.getByTestId("online-lobby")).toBeVisible();
@@ -102,10 +95,10 @@ test("another account's seat token is rejected without replacing the live player
     await intruder.goto(`/online/room/${code}`);
 
     // B is rejected for the full playing room (after the stale token is cleared).
-    const intruderError = intruder.getByTestId("online-room-error");
-    await expect(intruderError).toBeVisible();
-    await expect(intruderError).not.toContainText("Seat belongs to another account");
-    await expect(intruderError).toContainText("Room is full");
+    await expect(intruder.getByTestId("join-error").filter({ visible: true })).toHaveText(
+      "This room is full. You can watch instead.",
+    );
+    await expect(intruder.locator("body")).not.toContainText("Seat belongs to another account");
     await expect
       .poll(() => intruder.evaluate((key) => window.localStorage.getItem(key), sessionKey))
       .toBeNull();
@@ -146,9 +139,7 @@ test("a stale token from another account lets the new session join the open seat
   try {
     const tabA = await contextA.newPage();
     await tabA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(tabA);
-    await tabA.getByTestId("online-create-name").fill("Ana");
-    await tabA.getByTestId("online-create").click();
+    await createRoom(tabA, { name: "Ana" });
     await expect(tabA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await tabA.getByTestId("online-room-code").textContent())!.trim();
     await expect(tabA.getByTestId("online-lobby")).toBeVisible();

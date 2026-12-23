@@ -7,12 +7,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { createRoom, newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -137,11 +132,9 @@ async function installHeldWebSocket(context: BrowserContext): Promise<void> {
   }, HOLD_KEY);
 }
 
-async function createRoom(page: Page, name: string, seed = 7): Promise<string> {
+async function openRoom(page: Page, name: string, seed = 7): Promise<string> {
   await page.goto(`/online?seed=${seed}`);
-  await openPrivateRoom(page);
-  await page.getByTestId("online-create-name").fill(name);
-  await page.getByTestId("online-create").click();
+  await createRoom(page, { name });
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   const code = (await page.getByTestId("online-room-code").textContent())!.trim();
@@ -179,7 +172,7 @@ test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)"
   const hostContext = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   await useFixtureSocket(hostContext);
   const host = await hostContext.newPage();
-  const code = await createRoom(host, "Ana");
+  const code = await openRoom(host, "Ana");
 
   try {
     // Spectator watch lobby: skeleton -> lobby keeps the centered 720px column.
@@ -274,12 +267,67 @@ test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)"
     expect(await clsOf(guest), "reconnect skeleton -> table CLS").toBeLessThan(0.01);
     expect(tableBox.x, "match table fills the viewport").toBe(0);
     expect(tableBox.w, "match table fills the viewport width").toBe(1440);
-    expect(reconnectBox.x + reconnectBox.w / 2, "skeleton stays centered").toBe(720);
+    // O esqueleto da sala vem com o menu do site (#1303): centrado na coluna ao lado dele.
+    expect(reconnectBox.x + reconnectBox.w / 2, "skeleton stays centered").toBe((232 + 1440) / 2);
     await guestContext.close();
   } finally {
     await hostContext.close();
   }
 });
+
+async function expectLobbyFitsPhones(page: Page, testIds: string[]): Promise<void> {
+  for (const viewport of [
+    { name: "390x844", width: 390, height: 844 },
+    { name: "360x740", width: 360, height: 740 },
+    { name: "844x390", width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.waitForTimeout(150);
+    const metrics = await page.evaluate(() => {
+      const root = document.querySelector("main");
+      const interactive = 'button, a[href], input, select, [role="button"], [role="radio"]';
+      const small: { name: string; w: number; h: number }[] = [];
+      for (const element of root?.querySelectorAll<HTMLElement>(interactive) ?? []) {
+        if (!element.checkVisibility()) continue;
+        const style = getComputedStyle(element);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+        const rect = element.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        if (rect.width < 43.5 || rect.height < 43.5) {
+          small.push({
+            name: (element.getAttribute("data-testid") ?? element.textContent ?? "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 40),
+            w: Math.round(rect.width * 100) / 100,
+            h: Math.round(rect.height * 100) / 100,
+          });
+        }
+      }
+      const tabBar = document.querySelector('[data-testid="mobile-tab-bar"]');
+      return {
+        // A sala tem o menu do site (#1303): o rodapé fica abaixo da dobra, como no
+        // `/play`; a mesa e os seus botões cabem acima da barra de abas.
+        mainBottom: root!.getBoundingClientRect().bottom,
+        fold:
+          tabBar !== null && tabBar.checkVisibility()
+            ? tabBar.getBoundingClientRect().top
+            : window.innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        small,
+      };
+    });
+    expect(metrics.mainBottom, `${viewport.name}: table below the fold`).toBeLessThanOrEqual(
+      metrics.fold + 0.5,
+    );
+    expect(metrics.scrollWidth, `${viewport.name}: horizontal page scroll`).toBeLessThanOrEqual(
+      metrics.innerWidth,
+    );
+    expect(metrics.small, `${viewport.name}: touch targets under 44px`).toEqual([]);
+    for (const testId of testIds) await expect(page.getByTestId(testId)).toBeVisible();
+  }
+}
 
 test("the lobby fits phone viewports without page scroll and keeps touch targets (#1035)", async ({
   browser,
@@ -287,7 +335,8 @@ test("the lobby fits phone viewports without page scroll and keeps touch targets
   const hostContext = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   await useFixtureSocket(hostContext);
   const host = await hostContext.newPage();
-  const code = await createRoom(host, "Ana");
+  const code = await openRoom(host, "Ana");
+  await expectLobbyFitsPhones(host, ["online-copy-invite", "online-leave"]);
 
   const phoneContext = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   await useFixtureSocket(phoneContext);
@@ -297,53 +346,7 @@ test("the lobby fits phone viewports without page scroll and keeps touch targets
     await expect(phone.getByTestId("online-lobby")).toBeVisible();
     await expect(phone.getByTestId("online-seat-p1")).toContainText("Ana");
 
-    for (const viewport of [
-      { name: "390x844", width: 390, height: 844 },
-      { name: "360x740", width: 360, height: 740 },
-      { name: "844x390", width: 844, height: 390 },
-    ]) {
-      await phone.setViewportSize({ width: viewport.width, height: viewport.height });
-      await phone.waitForTimeout(150);
-      const metrics = await phone.evaluate(() => {
-        const root = document.querySelector("main");
-        const interactive = 'button, a[href], input, select, [role="button"], [role="radio"]';
-        const small: { name: string; w: number; h: number }[] = [];
-        for (const element of root?.querySelectorAll<HTMLElement>(interactive) ?? []) {
-          if (!element.checkVisibility()) continue;
-          const style = getComputedStyle(element);
-          if (style.display === "none" || style.visibility === "hidden") continue;
-          const rect = element.getBoundingClientRect();
-          if (rect.width <= 0 || rect.height <= 0) continue;
-          if (rect.width < 43.5 || rect.height < 43.5) {
-            small.push({
-              name: (element.getAttribute("data-testid") ?? element.textContent ?? "")
-                .replace(/\s+/g, " ")
-                .trim()
-                .slice(0, 40),
-              w: Math.round(rect.width * 100) / 100,
-              h: Math.round(rect.height * 100) / 100,
-            });
-          }
-        }
-        return {
-          scrollHeight: document.documentElement.scrollHeight,
-          scrollWidth: document.documentElement.scrollWidth,
-          innerHeight: window.innerHeight,
-          innerWidth: window.innerWidth,
-          small,
-        };
-      });
-      expect(metrics.scrollHeight, `${viewport.name}: vertical page scroll`).toBeLessThanOrEqual(
-        metrics.innerHeight,
-      );
-      expect(metrics.scrollWidth, `${viewport.name}: horizontal page scroll`).toBeLessThanOrEqual(
-        metrics.innerWidth,
-      );
-      expect(metrics.small, `${viewport.name}: touch targets under 44px`).toEqual([]);
-      await expect(phone.getByTestId("online-ready")).toBeVisible();
-      await expect(phone.getByTestId("online-copy-invite")).toBeVisible();
-      await expect(phone.getByTestId("online-leave")).toBeVisible();
-    }
+    await expectLobbyFitsPhones(phone, ["online-ready", "online-leave"]);
   } finally {
     await phoneContext.close();
     await hostContext.close();

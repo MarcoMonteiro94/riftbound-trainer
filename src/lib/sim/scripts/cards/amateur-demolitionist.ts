@@ -10,7 +10,7 @@ export const AMATEUR_DEMOLITIONIST: CardScript = {
       id: "onPlayBomb",
       kind: "triggered",
       trigger: { event: "cardPlayed", filter: { self: true } },
-      effect: { kind: "playToken", token: "Bomb", count: 1, location: "chosen" },
+      effect: { kind: "playToken", token: "Bomb", count: 1, location: "chosenBattlefield" },
     },
   ],
 };

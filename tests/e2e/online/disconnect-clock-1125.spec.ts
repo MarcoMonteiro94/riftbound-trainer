@@ -7,7 +7,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { newAuthedContext, openPrivateRoom, selectLobbyDeck, startOnlineFixture } from "./fixture";
+import { newAuthedContext, selectLobbyDeck, startOnlineFixture, createRoom } from "./fixture";
 
 test.use({
   video: "on-first-retry",
@@ -95,9 +95,7 @@ test("disconnect and reconnect update both seats' and the spectator's clocks wit
     const pageC = await contextC.newPage();
 
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await selectLobbyDeck(pageA, "starter:annie");

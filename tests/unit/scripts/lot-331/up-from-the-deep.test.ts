@@ -18,7 +18,7 @@ describe("Up from the Deep: Play two 1 Might Tentacle unit tokens from Bilgewate
       kind: "playToken",
       token: "Tentacle",
       count: 2,
-      location: "base",
+      location: "chosen",
     });
   });
 

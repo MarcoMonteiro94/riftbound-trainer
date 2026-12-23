@@ -8,12 +8,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 const ACTION_TIMEOUT_MS = 2_000;
 let fixture: OnlineFixture;
@@ -149,15 +144,13 @@ test("one context stops acting and the other sees seq/log advance by the action 
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+  await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
 
   await pageA.getByTestId("online-ready").click();
   await pageB.getByTestId("online-ready").click();

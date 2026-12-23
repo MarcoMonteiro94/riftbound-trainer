@@ -9,7 +9,7 @@ export const SPRITE_CALL: CardScript = {
     kind: "playToken",
     token: "Sprite",
     count: 1,
-    location: "base",
+    location: "chosen",
     exhausted: false,
     keywords: [{ id: "temporary" }],
   },

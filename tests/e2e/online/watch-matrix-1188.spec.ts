@@ -14,7 +14,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 import { ONLINE_OVERLAY_SHAPES, OVERLAY_THEMES, setOverlayTheme } from "../support/overlay-matrix";
 
 let fixture: OnlineFixture;
@@ -82,9 +82,7 @@ test("watch online: 4 viewports × dark/light sem overflow horizontal e spectato
   const pageC = await contextC.newPage();
   try {
     await pageA.goto("/online?seed=7");
-    await pageA.getByTestId("open-private").click();
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = ((await pageA.getByTestId("online-room-code").textContent()) ?? "").trim();
     await pageB.goto(`/online/room/${code}`);

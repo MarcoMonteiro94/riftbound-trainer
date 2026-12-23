@@ -145,7 +145,7 @@ function noticeText(notice: SearchNotice): ReactNode {
         </>
       );
     case "room-closed":
-      return "The room was closed because the host left.";
+      return "The host closed the room.";
     case "opponent-left":
       return "Your opponent left before the match started.";
   }

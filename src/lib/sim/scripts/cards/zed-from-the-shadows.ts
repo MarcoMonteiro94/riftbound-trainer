@@ -16,7 +16,7 @@ export const ZED_FROM_THE_SHADOWS: CardScript = {
       effect: {
         kind: "ifYouDid",
         additional: "discard",
-        then: { kind: "playToken", token: "Shadow Clone", count: 1, location: "base" },
+        then: { kind: "playToken", token: "Shadow Clone", count: 1, location: "chosen" },
       },
     },
   ],

@@ -93,6 +93,8 @@ describe("Rebuttal: [Reaction]. Choose a spell with Energy cost no more than 4. 
         expect(decision.seat).toBe("p1");
         return true;
       }
+      // The stolen or surviving spell may ask where its tokens go (#1389).
+      if (decision.kind === "chooseLocation") return "base";
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
     expect(stages).toEqual(["newChoices"]);
@@ -114,6 +116,8 @@ describe("Rebuttal: [Reaction]. Choose a spell with Energy cost no more than 4. 
         return [gustChainId];
       }
       if (decision.kind === "yesNo") return false;
+      // The stolen or surviving spell may ask where its tokens go (#1389).
+      if (decision.kind === "chooseLocation") return "base";
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
     expect(picks).toBe(1);
@@ -137,6 +141,8 @@ describe("Rebuttal: [Reaction]. Choose a spell with Energy cost no more than 4. 
         return [gustChainId];
       }
       if (decision.kind === "yesNo") throw new Error("no [A] to pay: no yes/no should be asked");
+      // The stolen or surviving spell may ask where its tokens go (#1389).
+      if (decision.kind === "chooseLocation") return "base";
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
     expect(picks).toBe(1);

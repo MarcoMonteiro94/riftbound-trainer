@@ -48,7 +48,7 @@ test("Create a room on /play opens the room with the chosen deck", async ({ brow
   await page.getByRole("button", { name: "Create a room" }).click();
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{8}$/);
   await expect(page.getByTestId("online-room-code")).toBeVisible();
-  await expect(page.locator("main")).toContainText("Garen – Might of Demacia");
+  await expect(page.locator("main")).toContainText("Garen, Might of Demacia");
 
   await context.close();
 });

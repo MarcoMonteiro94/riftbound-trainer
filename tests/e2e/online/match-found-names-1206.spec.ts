@@ -2,12 +2,12 @@
  * E2E #1206: o modal Match found mostra o nome real de cada conta nos dois
  * cards (Casual, Ranked e sala privada), inclusive no subtítulo e na inicial
  * do avatar. Dois browsers reais logados, sem preencher nome no hub e sem
- * estado injetado; a sala privada cobre criação com nome pré-preenchido e
+ * estado injetado; a sala privada cobre criação com o nome da conta e
  * entrada direta pelo link do assento.
  */
 
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -37,10 +37,11 @@ async function playerContext(
   return context;
 }
 
-/** Reads the account name on the room page, then opens `path` when it is elsewhere. */
+/** Reads the account name from the site header, then opens `path` when it is elsewhere. */
 async function openHub(page: Page, path = "/online?view=room"): Promise<string> {
   await page.goto("/online?view=room");
-  const name = (await page.getByTestId("account-name").textContent())?.trim() ?? "";
+  const label = await page.locator('[aria-label^="Account, "]').first().getAttribute("aria-label");
+  const name = label?.replace("Account, ", "").trim() ?? "";
   expect(name, "signed-in account name").not.toBe("");
   expect(name, "signed-in account name").not.toBe("Player");
   if (path !== "/online?view=room") await page.goto(path);
@@ -136,7 +137,7 @@ for (const { mode, path } of [
   });
 }
 
-test("private room modal shows the prefilled account names and the direct-link guest name", async ({
+test("private room modal shows the account names and the direct-link guest name", async ({
   browser,
 }, testInfo) => {
   const contextA = await playerContext(browser);
@@ -147,20 +148,14 @@ test("private room modal shows the prefilled account names and the direct-link g
     const nameA = await openHub(pageA);
     const nameB = await openHub(pageB);
 
-    await pageA.getByTestId("open-private").click();
-    await expect(pageA.getByTestId("online-create-name")).toHaveValue(nameA);
-    await expect(pageA.getByTestId("online-join-name")).toHaveValue(nameA);
-    await pageA.getByTestId("online-create").click();
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await createRoom(pageA);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-    await expect(pageA.getByTestId("online-seat-p1").locator("strong")).toHaveText(nameA);
+    await expect(pageA.getByTestId("online-seat-p1")).toContainText(nameA);
 
-    await pageB.getByTestId("open-private").click();
-    await expect(pageB.getByTestId("online-join-name")).toHaveValue(nameB);
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-    await expect(pageB.getByTestId("online-seat-p2").locator("strong")).toHaveText(nameB);
-    await expect(pageA.getByTestId("online-seat-p2").locator("strong")).toHaveText(nameB);
+    await expect(pageB.getByTestId("online-seat-p2")).toContainText(nameB);
+    await expect(pageA.getByTestId("online-seat-p2").getByRole("heading")).toHaveText(nameB);
 
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").tap();

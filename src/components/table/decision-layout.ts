@@ -53,13 +53,18 @@ export function pickFromHand(
   return ids.some((id) => hand.has(id)) && !ids.some((id) => across.has(id));
 }
 
+/** #1389: a Location to play to is picked on the table, like the destination of a unit play. */
+export function playLocationChoice(decision: PendingDecision | null): boolean {
+  return decision?.kind === "chooseLocation" && decision.params.play === true;
+}
+
 export function decisionLayout(
   view: GameState,
   decision: PendingDecision | null,
 ): DecisionLayout | null {
   if (decision === null) return null;
   if (decision.kind === "chooseObjects") return offBoardOptions(view, decision) ? "top" : "objects";
-  return "prompt";
+  return playLocationChoice(decision) ? "objects" : "prompt";
 }
 
 /**

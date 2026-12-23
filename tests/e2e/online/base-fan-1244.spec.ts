@@ -13,6 +13,7 @@ import {
   selectLobbyDeck,
   startOnlineFixture,
   type OnlineFixture,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 import {
@@ -177,9 +178,7 @@ test("ready Base unit center hits its own Move button in a real online match", a
   const p2 = await b.newPage();
   try {
     await p1.goto("/online?seed=7");
-    await p1.getByTestId("open-private").click();
-    await p1.getByTestId("online-create-name").fill("Player 1");
-    await p1.getByTestId("online-create").click();
+    await createRoom(p1, { name: "Player 1" });
     await expect(p1).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await p1.getByTestId("online-room-code").textContent())!.trim();
     await p2.goto(`/online/room/${code}`);

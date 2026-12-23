@@ -7,7 +7,13 @@
 
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { newAuthedContext, openPrivateRoom, selectLobbyDeck, startOnlineFixture } from "./fixture";
+import {
+  newAuthedContext,
+  selectLobbyDeck,
+  startOnlineFixture,
+  createRoom,
+  joinRoomByCode,
+} from "./fixture";
 import { passSetup } from "./setup";
 
 const HOST = "SilverParry";
@@ -109,18 +115,13 @@ test("a spectator reads both players' names everywhere, never Player 1 or Player
     const pageC = await contextC.newPage();
 
     await pageA.goto("/online?seed=7");
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill(HOST);
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: HOST });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await selectLobbyDeck(pageA, "starter:annie");
 
     await pageB.goto("/online");
-    await openPrivateRoom(pageB);
-    await pageB.getByTestId("online-join-name").fill(GUEST);
-    await pageB.getByTestId("online-join-code").fill(code);
-    await pageB.getByTestId("online-join").click();
+    await joinRoomByCode(pageB, code, { name: GUEST });
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
     await selectLobbyDeck(pageB, "starter:garen");
 

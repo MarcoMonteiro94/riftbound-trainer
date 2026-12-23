@@ -11,13 +11,14 @@ type CopyStatus = "idle" | "copied" | "failed";
 export function CopyInviteButton({
   url,
   testId = "online-copy-invite",
-  showUrl = false,
+  variant = "panel",
 }: {
   readonly url: string;
   readonly testId?: string;
-  /** Shows the invite URL below the button (lobby) instead of only on copy failure. */
-  readonly showUrl?: boolean;
+  /** `table` usa o botão da mesa do Play (#1303). */
+  readonly variant?: "panel" | "table";
 }) {
+  const table = variant === "table";
   const [status, setStatus] = useState<CopyStatus>("idle");
   const copy = async () => {
     try {
@@ -33,7 +34,7 @@ export function CopyInviteButton({
       <div className={styles.copyRow}>
         <button
           type="button"
-          className={`${styles.secondary} ${styles.copyButton}`}
+          className={table ? "btn btn-secondary" : `${styles.secondary} ${styles.copyButton}`}
           data-testid={testId}
           onClick={copy}
         >
@@ -42,7 +43,7 @@ export function CopyInviteButton({
           ) : (
             <Copy aria-hidden="true" size={15} strokeWidth={1.8} />
           )}
-          {copied ? "Link copied" : "Copy invite link"}
+          {copied ? (table ? "Copied" : "Link copied") : "Copy invite link"}
         </button>
         <span className={styles.srOnly} role="status" aria-live="polite">
           {copied ? "Invite link copied." : ""}
@@ -53,7 +54,7 @@ export function CopyInviteButton({
           Couldn’t copy the link. Copy it manually:
         </p>
       ) : null}
-      {url !== "" && (showUrl || status === "failed") ? (
+      {url !== "" && status === "failed" ? (
         <p className={styles.inviteLink} data-testid="online-invite-url">
           {url}
         </p>

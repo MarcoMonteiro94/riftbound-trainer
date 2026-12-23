@@ -21,7 +21,7 @@ describe("Iterative Design: Play a 3 Might Mech unit token. [Flow] [2][mind].", 
       kind: "playToken",
       token: "Mech",
       count: 1,
-      location: "base",
+      location: "chosen",
     });
   });
 

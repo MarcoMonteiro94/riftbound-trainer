@@ -16,7 +16,7 @@ export const ULTRASOFT_PORO: CardScript = {
         kind: "playToken",
         token: "Bird",
         count: 2,
-        location: "base",
+        location: "chosen",
         keywords: [{ id: "deflect" }],
       },
     },

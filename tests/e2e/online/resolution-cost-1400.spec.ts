@@ -16,6 +16,7 @@ import {
 } from "@playwright/test";
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
 import {
+  createRoom,
   newAuthedContext,
   selectLobbyDeck,
   startOnlineFixture,
@@ -202,9 +203,7 @@ for (const viewport of [
     const p2 = await b.newPage();
     try {
       await p1.goto("/online?seed=56");
-      await p1.getByTestId("open-private").click();
-      await p1.getByTestId("online-create-name").fill("Player 1");
-      await p1.getByTestId("online-create").click();
+      await createRoom(p1, { name: "Player 1" });
       await expect(p1).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
       const code = (await p1.getByTestId("online-room-code").textContent())!.trim();
       await p2.goto(`/online/room/${code}`);

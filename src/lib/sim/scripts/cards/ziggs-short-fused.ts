@@ -11,7 +11,7 @@ export const ZIGGS_SHORT_FUSED: CardScript = {
       id: "onPlayBomb",
       kind: "triggered",
       trigger: { event: "cardPlayed", filter: { self: true } },
-      effect: { kind: "playToken", token: "Bomb", count: 1, location: "chosen" },
+      effect: { kind: "playToken", token: "Bomb", count: 1, location: "chosenBattlefield" },
     },
     {
       id: "gearAbilityBonusDamage",

@@ -1,7 +1,7 @@
 /**
- * Opções de deck do hub, do lobby de sala e do Quick match online: starters e
- * decks salvos (inclusive os inválidos, com issues para o picker), com os
- * helpers de chave e `DeckChoice` compartilhados pelas telas.
+ * Opções de deck da sala e do Quick match online: starters e decks salvos
+ * (inclusive os inválidos, com issues), com os helpers de chave e `DeckChoice`
+ * compartilhados pelas telas.
  */
 
 import type { PlayDeckView } from "@/app/play/play-decks";
@@ -48,14 +48,6 @@ export function onlineDeckOptions(
 
 export function deckOptionKey(option: Pick<OnlineDeckOption, "kind" | "id">): string {
   return `${option.kind}:${option.id}`;
-}
-
-export function deckOptionSlug(key: string): string {
-  return key.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-}
-
-export function deckMeta(option: Pick<OnlineDeckOption, "kind" | "legend">): string {
-  return option.kind === "starter" ? "Starter deck" : `Saved deck · ${option.legend}`;
 }
 
 export function deckChoiceOf(option: OnlineDeckOption, cosmetics?: SeatCosmetics): DeckChoice {
@@ -114,12 +106,4 @@ export function syncSelectedDeckKey(
     return current;
   }
   return deckKeyForSummary(decks, summary) ?? current ?? defaultDeckOptionKey(seat);
-}
-
-/** The hub's default deck: Annie when present, otherwise the first legal option. */
-export function defaultHubDeckKey(decks: readonly OnlineDeckOption[]): string | undefined {
-  const annie = decks.find((option) => deckOptionKey(option) === "starter:annie");
-  if (annie !== undefined) return deckOptionKey(annie);
-  const legal = decks.find((option) => option.isLegal);
-  return legal === undefined ? undefined : deckOptionKey(legal);
 }

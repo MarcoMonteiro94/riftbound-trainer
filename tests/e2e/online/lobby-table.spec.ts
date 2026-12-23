@@ -7,12 +7,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -145,17 +140,13 @@ test("two contexts create/join, ready with default starters, reach the table and
 
   // A creates a room with a fixed seed from the hub.
   await pageA.goto("/online?seed=7");
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   expect(code).toMatch(/^[A-Z2-9]{4,16}$/);
   await expect(pageA.getByTestId("online-lobby")).toBeVisible();
   await expect(pageA.getByTestId("online-seat-p1")).toContainText("Ana");
-  await expect(pageA.getByTestId("online-lobby-status")).toContainText(
-    "Waiting for an opponent to join",
-  );
+  await expect(pageA.getByTestId("online-lobby-status")).toContainText("Waiting for a friend");
 
   // The token is kept in sessionStorage, never in the URL.
   const storedA = await pageA.evaluate(
@@ -170,20 +161,18 @@ test("two contexts create/join, ready with default starters, reach the table and
   // B joins by the room link directly.
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageB.getByTestId("online-seat-p2")).toContainText("Player 2");
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
-  await expect(pageA.getByTestId("online-lobby-status")).toContainText("Your opponent is here");
+  await expect(pageB.getByTestId("online-seat-p2")).toHaveAttribute("data-you", "true");
+  await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
+  await expect(pageA.getByTestId("online-lobby-status")).toContainText("is here. The match starts");
   await expect(pageB.getByTestId("online-seat-p1")).toContainText("Ana");
   expect(framesA.socketUrls.some((url) => url.includes(`:${fixture.port}`))).toBe(true);
   expect(framesB.socketUrls.some((url) => url.includes(`:${fixture.port}`))).toBe(true);
 
   // Both ready with the default starters: p1 Annie, p2 Garen.
-  await expect(pageA.getByTestId("online-lobby")).toContainText("Annie – Dark Child");
-  await expect(pageB.getByTestId("online-lobby")).toContainText("Garen – Might of Demacia");
+  await expect(pageA.getByTestId("online-lobby")).toContainText("Annie, Dark Child");
+  await expect(pageB.getByTestId("online-lobby")).toContainText("Garen, Might of Demacia");
   await pageA.getByTestId("online-ready").click();
-  await expect(pageA.getByTestId("online-lobby-status")).toContainText(
-    /Waiting for .+ to get ready/,
-  );
+  await expect(pageA.getByTestId("online-lobby-status")).toContainText(/Starts when .+ is ready/);
   await expect(pageB.getByTestId("online-lobby-status")).toContainText("Ana is ready");
   await pageB.getByTestId("online-ready").click();
 

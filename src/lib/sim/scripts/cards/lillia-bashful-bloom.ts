@@ -16,7 +16,7 @@ export const LILLIA_BASHFUL_BLOOM: CardScript = {
         kind: "playToken",
         token: "Sprite",
         count: 1,
-        location: "base",
+        location: "chosen",
         exhausted: false,
         keywords: [{ id: "temporary" }],
       },

@@ -10,10 +10,10 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { STARTER_DECKS } from "../../../src/lib/sim/cards";
 import {
   newAuthedContext,
-  openPrivateRoom,
   selectLobbyDeck,
   startOnlineFixture,
   type OnlineFixture,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -54,19 +54,14 @@ test("lobby deck choice survives reload and starts the match with the displayed 
   const pageB = await contextB.newPage();
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-  await expect(pageA.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+  await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-seed", String(SEED));
 
   await selectLobbyDeck(pageA, "starter:garen");
-  await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
-  await expect(pageA.getByTestId("online-lobby-deck-label")).toContainText(
-    "Your deck: Garen – Might of Demacia",
-  );
-  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Deck: Garen – Might of Demacia");
+  await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen, Might of Demacia");
+  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Garen, Might of Demacia");
   await testInfo.attach("lobby-before-reload", {
     body: await pageA.screenshot(),
     contentType: "image/png",
@@ -76,13 +71,8 @@ test("lobby deck choice survives reload and starts the match with the displayed 
   // lobby must display it instead of the p1 default starter (Annie).
   await pageA.reload();
   await expect(pageA.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
-  await expect(pageA.getByTestId("online-lobby-deck-label")).toContainText(
-    "Your deck: Garen – Might of Demacia",
-  );
-  await expect(pageA.getByTestId("online-seat-p1")).toContainText(
-    "Deck: Garen – Might of Demacia · Garen - Might of Demacia · Garen - Commander",
-  );
+  await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen, Might of Demacia");
+  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Garen, Might of Demacia");
   await testInfo.attach("lobby-after-reload", {
     body: await pageA.screenshot(),
     contentType: "image/png",
@@ -91,7 +81,7 @@ test("lobby deck choice survives reload and starts the match with the displayed 
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   await selectLobbyDeck(pageB, "starter:annie");
-  await expect(pageB.getByTestId("selected-deck-name")).toHaveText("Annie – Dark Child");
+  await expect(pageB.getByTestId("selected-deck-name")).toHaveText("Annie, Dark Child");
 
   await pageA.getByTestId("online-ready").click();
   await expect(pageB.getByTestId("online-lobby-status")).toContainText("Ana is ready");
