@@ -8,6 +8,7 @@
  * sem mão própria e sem controles de ação).
  */
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
@@ -53,6 +54,7 @@ export function OnlineWatchView({
 }: OnlineWatchViewProps) {
   const failure =
     error ?? (room !== null && room.status === "closed" ? closedRoomMessage(room.code) : null);
+  useUpdateHold(room !== null && controller !== null ? null : "live");
   if (failure !== null) {
     return (
       <main className={styles.message} data-testid="online-watch-error">

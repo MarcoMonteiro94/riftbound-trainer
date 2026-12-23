@@ -1,5 +1,6 @@
 "use client";
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import { CircleDot } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -60,6 +61,7 @@ function GithubIssueDialogInner({
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  useUpdateHold(issueTitle !== initial.title || body !== initial.body ? "unsaved" : null);
 
   const titleError = touched && issueTitle.trim() === "" ? "Add an issue title." : null;
   const bodyError = touched && body.trim() === "" ? "Add an issue body." : null;

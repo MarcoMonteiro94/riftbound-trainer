@@ -144,6 +144,7 @@ describe("proxy auth gating (#1042)", () => {
       "/login",
       "/auth/callback",
       "/readyz",
+      "/version",
       "/sw.js",
       "/manifest.webmanifest",
       "/robots.txt",

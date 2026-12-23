@@ -5,6 +5,7 @@
  * botão entre os dois. Um só DOM; o CSS troca o desenho por largura.
  */
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -282,6 +283,8 @@ function PlayBoard({
   const busy = view !== null || creating;
   const found = search.phase === "found";
   const notified = search.phase === "found" ? null : search.notice;
+  // #1459: na fila e criando/entrando numa sala não há aviso nem recarga.
+  useUpdateHold(search.phase !== "idle" || entry.phase !== "idle" ? "live" : null);
   const goRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (found) goRef.current?.focus({ preventScroll: true });

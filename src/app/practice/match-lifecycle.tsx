@@ -7,6 +7,7 @@
  * confirmação. Durante o jogo `MatchLifecycle` não renderiza nada.
  */
 
+import { ResultUpdateNotice } from "@/components/offline/OfflineProvider";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -959,6 +960,7 @@ function ResultCard({
         </dl>
       </div>
       {online?.rankedResult}
+      <ResultUpdateNotice />
       {online ? (
         <div className={styles.resultActions}>
           {online.resultNotice}

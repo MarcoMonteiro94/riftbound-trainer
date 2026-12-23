@@ -7,6 +7,7 @@
  * jogadores (#1366, "Player 1/2" só sem nome) e o resultado sobre o board.
  */
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { useState } from "react";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
@@ -419,6 +420,7 @@ export function SpectatorMatch({
   readonly backLink?: WatchBackLink;
 }) {
   const snapshot = useSpectatorSnapshot();
+  useUpdateHold(snapshot.view.status.kind === "finished" ? null : "live");
   return (
     <SpectatorBoard room={room} connection={connection} snapshot={snapshot} backLink={backLink} />
   );

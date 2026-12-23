@@ -8,6 +8,7 @@
  * state's `seq` as `data-seq` so E2E runs can tell two states apart.
  */
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { Bug, Keyboard } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -432,6 +433,9 @@ export function MatchTable({
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
   const playing = live && view.status.kind === "playing";
+  // #1459: partida não recarrega nem avisa; no resultado o aviso vai no cartão.
+  useUpdateHold(live ? "live" : null);
+  useUpdateHold("table");
   // The tutorial saves every step and online resumes by token: neither is guarded.
   const guarded = live && coach === undefined && !onlineMode;
   type PendingLeave =

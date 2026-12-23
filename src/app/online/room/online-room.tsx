@@ -1,5 +1,6 @@
 "use client";
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 
 import Link from "next/link";
@@ -398,6 +399,9 @@ export function OnlineRoom({
   const opponentConnected =
     room?.seats[opponentSeat]?.connected !== false &&
     presence?.seats[opponentSeat]?.connected !== false;
+
+  // #1459: na sala (e até a mesa assumir) nada de aviso nem recarga.
+  useUpdateHold(room !== null && seat !== null && controller !== null ? null : "live");
 
   const enterMatchFound = useCallback(() => {
     markMatchFoundSeen(code);

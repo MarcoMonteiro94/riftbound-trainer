@@ -61,6 +61,22 @@ Regras de segurança/consistência:
   no React, #1182), e `navigation.ts` usa `location` para `router.push/replace` quando
   `navigator.onLine === false`.
 
+## Publicação nova numa aba aberta (#1459)
+
+A Vercel atende cada aba pela publicação dela (skew protection), então só uma carga de documento
+traz a nova, e `public/sw.js` não muda a cada publicação. `GET /version` (pública, sem cache, só
+`{ id }`) é chamada sem cookies e sem `x-deployment-id` e comparada com o id da página
+(`data-dpl-id`, que o Next move para `globalThis.NEXT_DEPLOYMENT_ID`): ao abrir, ao trocar de
+página, ao voltar à aba e a cada 5 minutos com ela visível. Sem id, sem internet ou com erro, nada
+acontece.
+
+Com versão nova aparece o mesmo aviso com **Reload** (no fluxo da página, abaixo da barra do topo),
+e a próxima troca de página (link, `navigateTo` ou voltar do navegador) é um documento novo, uma vez
+por versão (`riftbound.update.tried` em `sessionStorage`). As telas dizem o que seguram com
+`useUpdateHold`: `live` (partida, fila, sala) não avisa nem recarrega; `table` leva o aviso para o
+cartão de resultado (rotas de mesa, `isTableRoute`, não mostram o aviso de página); `unsaved` (deck, importação, cosméticos, feedback) avisa mas não carrega
+sozinho. Tela nova com partida ou trabalho não salvo precisa declarar o seu.
+
 ## Dados offline (IndexedDB)
 
 `src/lib/offline/idb.ts` abre o banco `riftbound-offline` (versão 1) com as stores `decks`,

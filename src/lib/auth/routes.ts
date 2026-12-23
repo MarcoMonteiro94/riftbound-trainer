@@ -3,7 +3,8 @@
  * público é mínimo e só existe para o login, o callback OAuth, o health check
  * e os arquivos que o navegador precisa para instalar/entrar.
  *
- * Público sem sessão: `/login`, `/auth/callback`, `/readyz`, `/sw.js`,
+ * Público sem sessão: `/login`, `/auth/callback`, `/readyz`, `/version`
+ * (só o id da publicação, #1459), `/sw.js`,
  * `/manifest.webmanifest`, `/robots.txt`, `/favicon.ico`, `/icon.svg`,
  * `/apple-icon`, `/icons/*` e `/invite/<token>` (formato exato do token,
  * #1320; `/invite` e subcaminhos continuam fechados). Todo o resto exige
@@ -17,6 +18,7 @@ const PUBLIC_EXACT = new Set([
   "/login",
   "/auth/callback",
   "/readyz",
+  "/version",
   "/sw.js",
   "/manifest.webmanifest",
   "/robots.txt",

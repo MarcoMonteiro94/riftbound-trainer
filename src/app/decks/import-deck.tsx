@@ -1,5 +1,6 @@
 "use client";
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -27,6 +28,7 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useUpdateHold(text.trim() !== "" || name.trim() !== "" ? "unsaved" : null);
   const [pending, startTransition] = useTransition();
 
   const preview = useMemo(() => previewDeckImport(text, catalog), [text, catalog]);
