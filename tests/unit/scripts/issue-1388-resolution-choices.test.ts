@@ -38,6 +38,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "Albus Ferros:spent": "355.10.c.1 spending buffs",
   "Overt Operation:spent": "355.10.c.1 spending buffs",
   "Ziggs - Explosive:gear": "355.10.c.1 kill a gear to give +2",
+  // Errata: "This doesn't choose anything": não é alvo.
+  "Sigil of the Storm:rune": "errata (#1405): picked on resolution, not a target",
   // Objeto que só existe depois de a resolução começar.
   "Chronobreak:unit": "order among the units it just banished",
   "Arise!:chosen": "tokens created by this resolution (#1390)",
@@ -48,9 +50,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "Icathian Rain:t4": "388.1.a Do this 6 times",
   "Icathian Rain:t5": "388.1.a Do this 6 times",
   "Icathian Rain:t6": "388.1.a Do this 6 times",
-  "Dragon's Rage:other": "needs the move destination at play time (355.4)",
   "Battle Preparations:runes": "friendly runes, chosen after the cost exhausts them",
-  "Relentless Pursuit:equipment": "friendly Equipment, no Deflect",
   "Azir - Ascendant:equipment": "friendly Equipment, no Deflect",
 };
 
