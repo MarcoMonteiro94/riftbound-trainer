@@ -557,6 +557,8 @@ export interface UserMatchItem {
   readonly season: string;
   readonly score: UserMatchScore | null;
   readonly turns: number | null;
+  /** `true` só quando existe um replay legível guardado da partida. */
+  readonly hasReplay: boolean;
 }
 
 export interface RankedRatingSnapshot {
@@ -606,6 +608,7 @@ export interface UserMatchProjectionInput {
   readonly p1Score?: number | null;
   readonly p2Score?: number | null;
   readonly detailsRecorded?: boolean;
+  readonly hasReplay?: boolean;
 }
 
 export interface UserMatchDetailProjectionInput extends UserMatchProjectionInput {
@@ -695,6 +698,7 @@ export function projectUserMatchItem(input: UserMatchProjectionInput): UserMatch
     season: input.record.season,
     score,
     turns,
+    hasReplay: input.hasReplay === true,
   };
 }
 

@@ -414,6 +414,7 @@
 }
 .resultSecondary > * {
   min-width: 0;
+  gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
   /* #666: "Replay same shuffle" breaks into two lines in a narrow cell instead of clipping. */
   line-height: 1.2;
@@ -428,6 +429,14 @@
 }
 .resultReplay {
   grid-column: 1 / -1;
+  white-space: nowrap;
+}
+/* #1425: o slot do replay fica reservado enquanto a gravação em fila não termina,
+   para o card não mudar de tamanho e os botões não trocarem de lugar sob o dedo. */
+.replaySlot {
+  visibility: hidden;
+}
+.watchReplay {
   white-space: nowrap;
 }
 
@@ -483,6 +492,36 @@
   .result:has([data-testid="ranked-result"]) .resultActions > [data-testid="result-secondary"] {
     grid-auto-flow: column;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Bot result with the replay slot (#1425): short landscape puts the actions
+   beside the score so the extra secondary link still fits in 844x390. */
+@media (max-height: 500px) {
+  .result[data-replay]:not([data-online]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head actions"
+      "reason actions"
+      "body actions";
+    column-gap: var(--space-4);
+    align-content: start;
+    width: min(704px, 100%);
+  }
+  .result[data-replay]:not([data-online]) .resultHead {
+    grid-area: head;
+  }
+  .result[data-replay]:not([data-online]) .resultReason {
+    grid-area: reason;
+  }
+  .result[data-replay]:not([data-online]) .resultBody {
+    grid-area: body;
+  }
+  .result[data-replay]:not([data-online]) .resultActions {
+    grid-area: actions;
+    align-self: start;
+    margin-top: 0;
   }
 }
 

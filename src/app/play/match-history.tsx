@@ -6,7 +6,7 @@
  */
 
 import Link from "next/link";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Play, RotateCcw, Trash2 } from "lucide-react";
 import {
   MATCH_STORE_CHANGE_EVENT,
@@ -20,7 +20,9 @@ import {
   type MatchResult,
 } from "@/lib/sim/client/match-store";
 import { botLevelLabel, rematchHref } from "@/app/practice/practice-params";
+import { listTrainingReplays } from "@/lib/offline/replays";
 import { isBotLevel } from "@/lib/sim/ai";
+import { trainingReplayPath } from "@/app/you/you-data";
 import styles from "./match-history.module.css";
 
 /** How many finished matches the hub lists. */
@@ -53,6 +55,33 @@ function rawSnapshot(key: string): () => string | null {
 
 function useStoreText(key: string): string | null {
   return useSyncExternalStore(subscribe, rawSnapshot(key), () => null);
+}
+
+/** Partidas cujo replay ficou guardado neste navegador (#1425). */
+function useSavedReplays(): ReadonlySet<string> {
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    let live = true;
+    const refresh = () => {
+      void listTrainingReplays().then((list) => {
+        if (live) setIds(new Set(list));
+      });
+    };
+    refresh();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === ACTIVE_MATCH_KEY || event.key === MATCH_RESULTS_KEY) {
+        refresh();
+      }
+    };
+    window.addEventListener(MATCH_STORE_CHANGE_EVENT, refresh);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      live = false;
+      window.removeEventListener(MATCH_STORE_CHANGE_EVENT, refresh);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+  return ids;
 }
 
 function levelText(level: string | undefined): string {
@@ -100,6 +129,7 @@ export function MatchHistory({
   // Parse from the raw text so the snapshot stays referentially stable.
   const activeText = useStoreText(ACTIVE_MATCH_KEY);
   const resultsText = useStoreText(MATCH_RESULTS_KEY);
+  const savedReplays = useSavedReplays();
   const active: ActiveMatch | null = activeText === null ? null : readActiveMatch();
   const results = resultsText === null ? [] : readMatchResults().slice(0, HUB_RESULT_COUNT);
   const live = active;
@@ -160,6 +190,17 @@ export function MatchHistory({
                     </span>
                   </span>
                   <span className={styles.rowActions}>
+                    {savedReplays.has(result.id) ? (
+                      <Link
+                        href={trainingReplayPath(result.id)}
+                        className={styles.outline}
+                        aria-label={`Watch replay: ${matchup}`}
+                        data-testid="recent-watch-replay"
+                      >
+                        <Play aria-hidden="true" size={14} />
+                        Watch replay
+                      </Link>
+                    ) : null}
                     <Link
                       href={rematchHref(result.href)}
                       className={styles.outline}

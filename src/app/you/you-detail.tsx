@@ -5,12 +5,12 @@
  * duração, como acabou, pontos, battlefields e deck. O que a partida antiga não
  * salvou não é inventado.
  */
-import { TriangleAlert } from "lucide-react";
+import { Play, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useCardPreview, type PreviewCard } from "@/components/cards/CardPreview";
-import type { UserMatchDetail } from "./you-data";
+import { matchReplayPath, type UserMatchDetail } from "./you-data";
 import { Note } from "./you-message";
 import { endedLabel, formatNumber, matchLength, plural } from "./you-text";
 import styles from "./you.module.css";
@@ -206,6 +206,16 @@ export function MatchDetailPanel({
       )}
       <div>
         <Facts match={match} />
+        {match.hasReplay ? (
+          <Link
+            href={matchReplayPath(match.matchId)}
+            className={`btn btn-secondary ${styles.watch}`}
+            data-testid="you-watch-replay"
+          >
+            <Play aria-hidden="true" size={16} />
+            Watch replay
+          </Link>
+        ) : null}
       </div>
     </div>
   );

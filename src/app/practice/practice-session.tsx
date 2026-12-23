@@ -18,7 +18,9 @@ import {
   type PracticeDecks,
   type SavedPracticeDeck,
 } from "@/lib/sim/client";
+import { readTrainingReplay } from "@/lib/offline/replays";
 import type { BotLevel } from "@/lib/sim/ai";
+import { trainingReplayPath } from "@/app/you/you-data";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
 import { MatchTable } from "./match-table";
@@ -73,6 +75,14 @@ export function PracticeSession({
     round: 0,
     controller: createPersistedController(setup, savedDecks),
   }));
+  // Replay do treino (#1425): link do resultado só depois que a gravação em
+  // fila terminar; até lá o slot fica reservado para nada mudar de lugar. O
+  // controller guardado junto descarta na hora o estado de um match antigo.
+  const [trainingReplay, setTrainingReplay] = useState<{
+    readonly controller: MatchController;
+    readonly id: string;
+    readonly ready: boolean;
+  } | null>(null);
   // The match is saved after every change, so a reload or a closed tab resumes it (#600).
   const { controller } = match;
   // `setup` can be a new object on every render: the effect follows its link instead.
@@ -81,11 +91,34 @@ export function PracticeSession({
     latest.current = { setup, savedDecks };
   });
   const setupHref = practiceSetupHref(setup);
-  useEffect(
-    () => persistMatch(controller, latest.current),
+  useEffect(() => {
+    let live = true;
+    const stop = persistMatch(controller, {
+      ...latest.current,
+      onTrainingReplay: (record) => {
+        if (!live) return;
+        if (record === null) {
+          setTrainingReplay(null);
+          return;
+        }
+        setTrainingReplay({ controller, id: record.id, ready: false });
+        void record.saving.then(async () => {
+          const stored = await readTrainingReplay(record.id).catch(() => null);
+          if (!live || stored === null) return;
+          setTrainingReplay((current) =>
+            current?.controller === controller && current.id === record.id
+              ? { controller, id: record.id, ready: true }
+              : current,
+          );
+        });
+      },
+    });
+    return () => {
+      live = false;
+      stop();
+    };
     // The saved level and deck names follow the link; `latest` holds the rest.
-    [controller, setupHref],
-  );
+  }, [controller, setupHref]);
   useEffect(() => {
     // The deck played becomes the equipped one, so "Change deck" opens on it.
     if (p1Deck !== null) writeEquippedDeck(p1Deck);
@@ -150,6 +183,11 @@ export function PracticeSession({
           onPrefsChange={onPrefsChange}
           tableCosmetics={tableCosmetics}
           tableCardArts={tableCardArts}
+          trainingReplay={
+            trainingReplay === null || trainingReplay.controller !== controller
+              ? null
+              : { href: trainingReplayPath(trainingReplay.id), ready: trainingReplay.ready }
+          }
         />
       </PlayerNamesProvider>
     </MatchProvider>

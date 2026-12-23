@@ -86,6 +86,16 @@ export function matchDetailPath(matchId: string): string {
   return `/you/matches/${encodeURIComponent(matchId)}`;
 }
 
+/** Tela do replay de uma partida online (#1424/#1425). */
+export function matchReplayPath(matchId: string): string {
+  return `${matchDetailPath(matchId)}/replay`;
+}
+
+/** Tela do replay de uma partida de treino contra o bot (#1424/#1425). */
+export function trainingReplayPath(id: string): string {
+  return `/play/replay/${encodeURIComponent(id)}`;
+}
+
 const count = z.number().int().min(0);
 const resultSchema = z.enum(["win", "loss"]);
 const totalsSchema = z.object({ games: count, wins: count, losses: count });
@@ -156,6 +166,7 @@ const matchItemSchema = z.object({
   season: z.string().min(1),
   score: z.object({ you: count, opponent: count }).nullable(),
   turns: count.nullable(),
+  hasReplay: z.boolean(),
 });
 
 const matchPageSchema = z.object({

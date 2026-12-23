@@ -195,6 +195,7 @@ describe("projectUserMatchItem / projectUserMatchDetail (#1100)", () => {
       season: "2026-12",
       score: null,
       turns: null,
+      hasReplay: false,
     });
     expect(Object.keys(item!.yourDeck).sort()).toEqual(["champion", "legend", "name", "source"]);
     expect(Object.keys(item!.opponentDeck).sort()).toEqual(["champion", "legend"]);

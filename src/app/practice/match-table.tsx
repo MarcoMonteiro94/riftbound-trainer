@@ -68,7 +68,12 @@ import { ShortcutKey } from "@/components/table/ShortcutKey";
 import { shortcutAriaKeys } from "@/components/table/shortcuts";
 import { useMatchShortcuts } from "@/components/table/use-match-shortcuts";
 import { ShortcutsDialog } from "@/components/table/ShortcutsDialog";
-import { ConcedeControl, MatchLifecycle, type OnlineLifecycle } from "./match-lifecycle";
+import {
+  ConcedeControl,
+  MatchLifecycle,
+  type OnlineLifecycle,
+  type TrainingReplayLink,
+} from "./match-lifecycle";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import {
   DEFAULT_HOT_SEAT_PREFS,
@@ -128,6 +133,8 @@ export interface OnlineTableChrome {
   readonly onRematch: () => void;
   readonly onLeaveRoom: () => void;
   readonly historyHref?: string;
+  /** Replay da partida online (/you/matches/[id]/replay, #1425). */
+  readonly replayHref?: string;
   readonly lobbyPanel: React.ReactNode;
   readonly slots?: OnlineTableSlots;
 }
@@ -279,6 +286,8 @@ export interface MatchTableProps {
    * asks nothing, and there is no concede.
    */
   readonly coach?: React.ReactNode;
+  /** Replay do treino contra o bot (#1425): ausente no online; `null` segura o slot. */
+  readonly trainingReplay?: TrainingReplayLink | null;
 }
 
 /**
@@ -322,6 +331,7 @@ export function MatchTable({
   undoEnabled = true,
   online,
   coach,
+  trainingReplay,
 }: MatchTableProps) {
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
@@ -1035,6 +1045,9 @@ export function MatchTable({
                                 ...(online.historyHref === undefined
                                   ? {}
                                   : { historyHref: online.historyHref }),
+                                ...(online.replayHref === undefined
+                                  ? {}
+                                  : { replayHref: online.replayHref }),
                                 ...(online.slots?.lifecycle === undefined
                                   ? {}
                                   : { slots: online.slots.lifecycle }),
@@ -1042,6 +1055,7 @@ export function MatchTable({
                         }
                         onRematch={guardedRematch}
                         onNewGame={guardedNewGame}
+                        trainingReplay={trainingReplay}
                         resultMinimized={resultMinimized}
                         onResultMinimizedChange={setResultMinimized}
                       />

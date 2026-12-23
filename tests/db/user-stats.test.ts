@@ -485,6 +485,7 @@ describe("user matches keyset list (#1100)", () => {
       season: "2026-12",
       score: null,
       turns: null,
+      hasReplay: false,
     });
     expect(page.items[1]?.opponent).toBeNull();
     expect(page.items[2]).toMatchObject({
@@ -722,6 +723,7 @@ describe("participant-only match detail (#1100)", () => {
       season: "2026-12",
       score: null,
       turns: null,
+      hasReplay: false,
       ratings: {
         you: { before: 1184, after: 1200 },
         opponent: { before: 1216, after: 1200 },

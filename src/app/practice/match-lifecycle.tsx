@@ -8,6 +8,7 @@
  */
 
 import Link from "next/link";
+import { Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import type { RematchView } from "@/lib/sim/online";
@@ -30,6 +31,7 @@ import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import { possessive, useOpponentName } from "@/components/table/opponent-name";
 import { OnlineResultConcede } from "@/app/online/slots/result-concede";
 import { OnlineResultRematch } from "@/app/online/slots/result-rematch";
+import { OnlineResultReplay } from "@/app/online/slots/result-replay";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import styles from "./match-lifecycle.module.css";
 
@@ -130,11 +132,18 @@ export interface OnlineLifecycle {
   readonly onLeaveRoom: () => void;
   /** Link para o detalhe da partida online no histórico (/you/matches/[id]). */
   readonly historyHref?: string;
+  /** Link para o replay da partida online (/you/matches/[id]/replay, #1425). */
+  readonly replayHref?: string;
   readonly slots?: {
     readonly waiting?: ReactNode;
     readonly result?: ReactNode;
     readonly rankedResult?: ReactNode;
   };
+}
+
+export interface TrainingReplayLink {
+  readonly href: string;
+  readonly ready: boolean;
 }
 
 export interface MatchLifecycleProps {
@@ -153,6 +162,11 @@ export interface MatchLifecycleProps {
   readonly onRematch?: () => void;
   /** "New game": a fresh seed (#677). */
   readonly onNewGame?: () => void;
+  /**
+   * Replay do treino contra o bot (#1425): `null` reserva o slot enquanto a
+   * gravação em fila não termina; ausente no hot-seat e no online.
+   */
+  readonly trainingReplay?: TrainingReplayLink | null;
   /**
    * #502: the result sits over the frozen final board and can fold into a chip
    * so the whole board shows. The table owns the flag (it also makes the board
@@ -175,6 +189,7 @@ export function MatchLifecycle({
   online,
   onRematch,
   onNewGame,
+  trainingReplay,
   resultMinimized,
   onResultMinimizedChange,
 }: MatchLifecycleProps) {
@@ -184,9 +199,11 @@ export function MatchLifecycle({
     return (
       <GameResult
         seat={viewer}
+        botSeat={botSeat}
         online={online}
         onRematch={onRematch}
         onNewGame={onNewGame}
+        trainingReplay={trainingReplay}
         resultMinimized={resultMinimized}
         onResultMinimizedChange={onResultMinimizedChange}
       />
@@ -759,9 +776,11 @@ export function endReason(view: GameState, log: readonly LogEntry[]): string {
 
 function GameResult({
   seat: viewer,
+  botSeat,
   online,
   onRematch,
   onNewGame,
+  trainingReplay,
   resultMinimized = false,
   onResultMinimizedChange,
 }: MatchLifecycleProps & { readonly seat: Seat }) {
@@ -802,6 +821,7 @@ function GameResult({
         onRematch: online.onRematch,
         onLeaveRoom: online.onLeaveRoom,
         ...(online.historyHref === undefined ? {} : { historyHref: online.historyHref }),
+        ...(online.replayHref === undefined ? {} : { replayHref: online.replayHref }),
         resultNotice: online.slots?.result,
         ...(online.slots?.rankedResult === undefined
           ? {}
@@ -819,6 +839,9 @@ function GameResult({
       turns={playerTurnNumber(view.turn)}
       onRematch={onRematch}
       onNewGame={onNewGame}
+      trainingReplay={
+        online === undefined && botSeat !== undefined ? (trainingReplay ?? null) : undefined
+      }
       online={onlineResult}
       onMinimize={onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined}
     />
@@ -835,6 +858,7 @@ interface ResultCardProps {
   readonly turns: number;
   readonly onRematch?: () => void;
   readonly onNewGame?: () => void;
+  readonly trainingReplay?: TrainingReplayLink | null;
   readonly online?: {
     readonly youVoted: boolean;
     readonly opponentVoted: boolean;
@@ -842,6 +866,7 @@ interface ResultCardProps {
     readonly onRematch: () => void;
     readonly onLeaveRoom: () => void;
     readonly historyHref?: string;
+    readonly replayHref?: string;
     readonly resultNotice?: ReactNode;
     readonly rankedResult?: ReactNode;
   };
@@ -864,6 +889,7 @@ function ResultCard({
   turns,
   onRematch,
   onNewGame,
+  trainingReplay,
   online,
   onMinimize,
 }: ResultCardProps) {
@@ -879,6 +905,7 @@ function ResultCard({
       data-testid="game-result"
       data-outcome={won ? "win" : "loss"}
       data-online={online ? "true" : undefined}
+      data-replay={trainingReplay === undefined ? undefined : "true"}
       onKeyDown={(event) => {
         if (event.key === "Escape" && onMinimize) {
           event.stopPropagation();
@@ -942,6 +969,7 @@ function ResultCard({
             onRematch={online.onRematch}
           />
           <div className={styles.resultSecondary} data-testid="result-secondary">
+            <OnlineResultReplay href={online.replayHref} />
             {online.historyHref ? (
               <Link
                 href={online.historyHref}
@@ -978,6 +1006,26 @@ function ResultCard({
             </button>
           ) : null}
           <div className={styles.resultSecondary} data-testid="result-secondary">
+            {trainingReplay === undefined ? null : trainingReplay !== null &&
+              trainingReplay.ready ? (
+              <Link
+                href={trainingReplay.href}
+                className={`${styles.secondary} ${styles.watchReplay}`}
+                data-testid="training-watch-replay"
+              >
+                <Play aria-hidden="true" size={16} />
+                Watch replay
+              </Link>
+            ) : (
+              <span
+                className={`${styles.secondary} ${styles.replaySlot}`}
+                aria-hidden="true"
+                data-testid="training-replay-placeholder"
+              >
+                <Play aria-hidden="true" size={16} />
+                Watch replay
+              </span>
+            )}
             {onNewGame && onRematch && (
               <button
                 type="button"
