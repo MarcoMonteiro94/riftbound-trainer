@@ -25,7 +25,7 @@ export const TRAPPING_GROUNDS: CardScript = {
         kind: "playToken",
         token: "Bird",
         count: 1,
-        location: "here",
+        location: "chosen",
         keywords: [{ id: "deflect" }],
       },
     },

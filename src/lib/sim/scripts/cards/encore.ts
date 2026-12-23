@@ -21,7 +21,7 @@ export const ENCORE: CardScript = {
           { kind: "deal", target: { bound: "unit" }, amount: 2 },
         ],
       },
-      { kind: "playToken", token: "Recruit", count: 2, location: "base" },
+      { kind: "playToken", token: "Recruit", count: 2, location: "chosen" },
       {
         kind: "sequence",
         steps: [

@@ -5,5 +5,5 @@ export const ITERATIVE_DESIGN: CardScript = {
   name: "Iterative Design",
   abilities: [],
   keywords: [{ id: "flow", value: { energy: 2, power: ["mind"] } }],
-  effect: { kind: "playToken", token: "Mech", count: 1, location: "base" },
+  effect: { kind: "playToken", token: "Mech", count: 1, location: "chosen" },
 };

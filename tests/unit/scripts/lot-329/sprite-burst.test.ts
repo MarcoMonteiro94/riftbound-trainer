@@ -15,7 +15,7 @@ describe("Sprite Burst: Play two ready 3 Might Sprite unit tokens with [Temporar
       kind: "playToken",
       token: "Sprite",
       count: 2,
-      location: "base",
+      location: "chosen",
       exhausted: false,
       keywords: [{ id: "temporary" }],
     });

@@ -40,20 +40,21 @@ describe("Trapping Grounds: When you conquer here, if you assigned 3+ excess dam
         kind: "playToken",
         token: "Bird",
         count: 1,
-        location: "here",
+        location: "chosen",
         keywords: [{ id: "deflect" }],
       },
     });
   });
 
-  it("plays a 1 Might Bird token with Deflect here when conquering with 3+ excess damage", () => {
+  it("plays a 1 Might Bird token with Deflect, asking where, when conquering with 3+ excess damage", () => {
     const game = makeGame({ p1: { base: [strong.id] }, p2: { base: [weak.id] } }, defs);
     const [attacker] = namedIn(game, "p1", "base", strong.id);
     const [enemy] = namedIn(game, "p2", "base", weak.id);
     placeAt(game, 0, "p2", [enemy!]);
     becomeField(game, 0, "Trapping Grounds", "p2");
     runCombat(game, [attacker!], 0);
-    const birds = game.state.battlefields[0]!.units.filter(
+    // #1389: the card names no Location, so the conqueror is asked; `runCombat` answers Base.
+    const birds = game.state.players.p1.base.filter(
       (id) => game.state.cards[id]!.defId === "token:Bird",
     );
     expect(birds).toHaveLength(1);

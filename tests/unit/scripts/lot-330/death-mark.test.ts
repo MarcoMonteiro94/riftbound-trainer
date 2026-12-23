@@ -20,7 +20,7 @@ describe("Death Mark: [Burn 3]. Play a 0 Might Shadow Clone token. [Flow] [1][ra
       kind: "sequence",
       steps: [
         { kind: "burn", amount: 3 },
-        { kind: "playToken", token: "Shadow Clone", count: 1, location: "base" },
+        { kind: "playToken", token: "Shadow Clone", count: 1, location: "chosen" },
       ],
     });
   });
