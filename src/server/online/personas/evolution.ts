@@ -92,7 +92,10 @@ export interface PersonaEvolutionBotRound {
   readonly roundId: string | null;
   readonly measuredAt: number;
   readonly pairs: number | null;
+  /** Personas na foto do grupo até esta rodada (cada uma na versão mais nova medida). */
   readonly personas: number;
+  /** Quantas personas foram medidas nesta rodada para este bot. */
+  readonly measuredPersonas: number;
   readonly games: number;
   readonly wins: number;
   /** Média das personas do grupo (cada persona pesa igual). */
@@ -110,8 +113,12 @@ export interface PersonaEvolutionGroupRound {
   readonly rulerVersion: string;
   readonly roundId: string | null;
   readonly measuredAt: number;
+  /** Null quando a foto mistura rodadas com `pairs` diferentes. */
   readonly pairs: number | null;
+  /** Personas na foto do grupo até esta rodada (a versão mais nova medida até a data). */
   readonly personas: number;
+  /** Quantas personas foram medidas nesta rodada. */
+  readonly measuredPersonas: number;
   readonly bots: readonly string[];
   readonly games: number;
   readonly wins: number;
@@ -160,10 +167,6 @@ function emptyEvolution(available: boolean): PersonaEvolution {
 
 function versionKey(row: PersonaMeasurementRound): string {
   return [row.rulerVersion, row.player, row.botLevel, row.pairs ?? ""].join("|");
-}
-
-function roundKey(row: PersonaMeasurementRound): string {
-  return [row.player, row.rulerVersion, row.roundId ?? "-"].join("|");
 }
 
 function measurementView(row: PersonaMeasurementRound): PersonaEvolutionMeasurement {
@@ -369,80 +372,109 @@ function buildRulers(rows: readonly PersonaMeasurementRound[]): PersonaRulerVers
   });
 }
 
-function buildGroupRound(
-  key: string,
-  rows: readonly PersonaMeasurementRound[],
-): { botRounds: PersonaEvolutionBotRound[]; groupRound: PersonaEvolutionGroupRound } | null {
-  if (rows.length === 0) return null;
-  const [player = "", rulerVersion = "", roundIdRaw = "-"] = key.split("|");
-  const latest = new Map<string, PersonaMeasurementRound>();
+function buildGroupRounds(rows: readonly PersonaMeasurementRound[]): {
+  botRounds: PersonaEvolutionBotRound[];
+  groupRounds: PersonaEvolutionGroupRound[];
+} {
+  if (rows.length === 0) return { botRounds: [], groupRounds: [] };
+  const byRound = new Map<string, PersonaMeasurementRound[]>();
   for (const row of rows) {
-    const slot = `${row.personaId}|${row.botLevel}`;
-    const kept = latest.get(slot);
-    if (
-      kept === undefined ||
-      row.personaVersion > kept.personaVersion ||
-      (row.personaVersion === kept.personaVersion && row.measuredAt > kept.measuredAt)
-    ) {
-      latest.set(slot, row);
-    }
+    const key = row.roundId ?? "-";
+    const list = byRound.get(key);
+    if (list === undefined) byRound.set(key, [row]);
+    else list.push(row);
   }
-  const selected = [...latest.values()];
-  const summaries = summarizeGroup(selected.map(toRulerRow));
-  const roundId = roundIdRaw === "-" ? null : roundIdRaw;
-  const measuredAt = Math.max(...selected.map((row) => row.measuredAt));
-  const pairs = selected.find((row) => row.pairs !== null)?.pairs ?? null;
-  const botRounds: PersonaEvolutionBotRound[] = summaries
-    .map((summary) => ({
-      player: summary.player,
-      botLevel: summary.level,
-      rulerVersion,
-      roundId,
-      measuredAt,
-      pairs,
-      personas: summary.personas,
-      games: summary.games,
-      wins: summary.wins,
-      winRate: summary.winRate,
-      deckWinRate: summary.deckWinRate,
-      interval: summary.interval,
-      margin: summary.margin,
-      decksCovered: summary.decks,
-      deckResults: summary.deckResults.map((deck) => ({
-        deckIndex: deck.deckIndex,
-        games: deck.games,
-        wins: deck.wins,
-        winRate: deck.winRate,
-      })),
+  const rounds = [...byRound.entries()]
+    .map(([key, list]) => ({
+      roundId: key === "-" ? null : key,
+      rows: list,
+      measuredAt: Math.max(...list.map((row) => row.measuredAt)),
+      maxVersion: Math.max(...list.map((row) => row.personaVersion)),
     }))
     .sort(
       (a, b) =>
-        BOT_LEVELS.indexOf(a.botLevel as BotLevel) - BOT_LEVELS.indexOf(b.botLevel as BotLevel),
+        a.measuredAt - b.measuredAt ||
+        a.maxVersion - b.maxVersion ||
+        (a.roundId ?? "").localeCompare(b.roundId ?? ""),
     );
-  if (botRounds.length === 0) return null;
-  const games = botRounds.reduce((sum, row) => sum + row.games, 0);
-  const wins = botRounds.reduce((sum, row) => sum + row.wins, 0);
-  const deckWinRate =
-    botRounds.length === 0
-      ? 0
-      : botRounds.reduce((sum, row) => sum + row.deckWinRate, 0) / botRounds.length;
-  return {
-    botRounds,
-    groupRound: {
+  const snapshot = new Map<string, PersonaMeasurementRound>();
+  const botRounds: PersonaEvolutionBotRound[] = [];
+  const groupRounds: PersonaEvolutionGroupRound[] = [];
+  const player = rows[0]!.player;
+  const rulerVersion = rows[0]!.rulerVersion;
+  for (const round of rounds) {
+    for (const row of round.rows) {
+      const slot = `${row.personaId}|${row.botLevel}`;
+      const kept = snapshot.get(slot);
+      if (
+        kept === undefined ||
+        row.personaVersion > kept.personaVersion ||
+        (row.personaVersion === kept.personaVersion && row.measuredAt >= kept.measuredAt)
+      ) {
+        snapshot.set(slot, row);
+      }
+    }
+    const selected = [...snapshot.values()];
+    const summaries = summarizeGroup(selected.map(toRulerRow));
+    const measuredByBot = new Map<string, Set<string>>();
+    for (const row of round.rows) {
+      const set = measuredByBot.get(row.botLevel) ?? new Set<string>();
+      set.add(row.personaId);
+      measuredByBot.set(row.botLevel, set);
+    }
+    const measuredAll = new Set(round.rows.map((row) => row.personaId));
+    const pairValues = new Set<number | null>(selected.map((row) => row.pairs));
+    const pairs = pairValues.size === 1 ? ([...pairValues][0] ?? null) : null;
+    const localBots: PersonaEvolutionBotRound[] = summaries
+      .map((summary) => ({
+        player: summary.player,
+        botLevel: summary.level,
+        rulerVersion,
+        roundId: round.roundId,
+        measuredAt: round.measuredAt,
+        pairs,
+        personas: summary.personas,
+        measuredPersonas: measuredByBot.get(summary.level)?.size ?? 0,
+        games: summary.games,
+        wins: summary.wins,
+        winRate: summary.winRate,
+        deckWinRate: summary.deckWinRate,
+        interval: summary.interval,
+        margin: summary.margin,
+        decksCovered: summary.decks,
+        deckResults: summary.deckResults.map((deck) => ({
+          deckIndex: deck.deckIndex,
+          games: deck.games,
+          wins: deck.wins,
+          winRate: deck.winRate,
+        })),
+      }))
+      .sort(
+        (a, b) =>
+          BOT_LEVELS.indexOf(a.botLevel as BotLevel) - BOT_LEVELS.indexOf(b.botLevel as BotLevel),
+      );
+    if (localBots.length === 0) continue;
+    botRounds.push(...localBots);
+    const games = localBots.reduce((sum, row) => sum + row.games, 0);
+    const wins = localBots.reduce((sum, row) => sum + row.wins, 0);
+    const deckWinRate = localBots.reduce((sum, row) => sum + row.deckWinRate, 0) / localBots.length;
+    groupRounds.push({
       player,
       rulerVersion,
-      roundId,
-      measuredAt,
+      roundId: round.roundId,
+      measuredAt: round.measuredAt,
       pairs,
       personas: new Set(selected.map((row) => row.personaId)).size,
-      bots: botRounds.map((row) => row.botLevel),
+      measuredPersonas: measuredAll.size,
+      bots: localBots.map((row) => row.botLevel),
       games,
       wins,
       winRate: games === 0 ? 0 : wins / games,
       deckWinRate,
-      byBot: botRounds,
-    },
-  };
+      byBot: localBots,
+    });
+  }
+  return { botRounds, groupRounds };
 }
 
 export async function readPersonaEvolution(
@@ -570,20 +602,19 @@ export async function readPersonaEvolution(
     });
   }
 
-  const roundGroups = new Map<string, PersonaMeasurementRound[]>();
+  const playerRulerGroups = new Map<string, PersonaMeasurementRound[]>();
   for (const row of allEffectiveRows) {
-    const key = roundKey(row);
-    const list = roundGroups.get(key);
-    if (list === undefined) roundGroups.set(key, [row]);
+    const key = `${row.player}|${row.rulerVersion}`;
+    const list = playerRulerGroups.get(key);
+    if (list === undefined) playerRulerGroups.set(key, [row]);
     else list.push(row);
   }
   const bots: PersonaEvolutionBotRound[] = [];
   const group: PersonaEvolutionGroupRound[] = [];
-  for (const [key, list] of roundGroups) {
-    const built = buildGroupRound(key, list);
-    if (built === null) continue;
+  for (const list of playerRulerGroups.values()) {
+    const built = buildGroupRounds(list);
     bots.push(...built.botRounds);
-    group.push(built.groupRound);
+    group.push(...built.groupRounds);
   }
   bots.sort(
     (a, b) =>

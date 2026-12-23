@@ -494,6 +494,10 @@ export async function runPersonaMeasure(
     player: options.player,
     ...(options.player === "planner" ? { budget: options.budget } : {}),
     levels: options.levels,
+    personas: plans.map((plan) => ({
+      personaId: plan.persona.id,
+      version: plan.version.version,
+    })),
   });
   return {
     issue: 1365,

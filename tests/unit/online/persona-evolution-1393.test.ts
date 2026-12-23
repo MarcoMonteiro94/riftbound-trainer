@@ -4,18 +4,10 @@
  * pareada comparável, herança só de pesos na heurística, impressão por bot e
  * id determinístico da rodada.
  */
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createBot } from "@/lib/sim/ai";
-import {
-  catalogVersion,
-  findPersona,
-  nextVersion,
-  PERSONAS,
-  usableVersion,
-  type Persona,
-} from "@/server/online/personas";
+import { wilsonInterval } from "@/server/online/personas/learning";
+import { catalogVersion, findPersona, nextVersion, usableVersion } from "@/server/online/personas";
 import {
   comparablePairedDifference,
   measurementRoundId,
@@ -31,6 +23,10 @@ import {
   type RulerPlayed,
   type RulerRow,
 } from "@/server/online/personas/ruler";
+import {
+  RULER_FIRST_MEASUREMENT_FIXTURE,
+  RULER_FIRST_MEASUREMENT_GAMES,
+} from "./fixtures/persona-ruler-1365-heur";
 import {
   fileRulerCache,
   measurementsOf,
@@ -120,91 +116,54 @@ describe("#1393 média do grupo por deck", () => {
     expect(group!.winRate).toBeCloseTo(100 / 101);
   });
 
-  it("reproduz 65/51/52/50 a partir do cache da primeira medição, sem jogar nada", () => {
-    const evidence =
-      process.env.RULER_EVIDENCE_DIR ??
-      "/home/marcomonteiro/.orca/bots/nasus/factory/evidence/ruler-1365/heur";
-    if (!existsSync(path.join(evidence, "games-0.jsonl"))) return;
-    // O cache foi gerado antes de o peso `pressure` existir no catálogo: o hash
-    // normal do VoidMuncher pode vir com ou sem ele. O controle (persona
-    // enfraquecida) tem outro hash e fica de fora.
-    const normalHash = (persona: Persona, withPressure: boolean): string => {
-      const version = catalogVersion(persona);
-      const weights = { ...version.weights } as Record<string, number>;
-      if (!withPressure) delete weights.pressure;
-      // O mesmo stableHash32 de rulerGameKey, sem duplicar a implementação.
-      const encoded = JSON.stringify([persona.skill, persona.style, weights]);
-      let hash = 0x811c9dc5;
-      for (let index = 0; index < encoded.length; index += 1) {
-        hash ^= encoded.charCodeAt(index);
-        hash = Math.imul(hash, 0x01000193);
+  it("reproduz 65/51/52/50 com a fixture das 509 partidas da primeira medição", () => {
+    const byPersonaLevel = new Map<
+      string,
+      {
+        personaId: string;
+        level: RulerRow["level"];
+        deckResults: RulerRow["deckResults"][number][];
       }
-      return (hash >>> 0).toString(16);
-    };
-    const specsBySlot = new Map<string, RulerGameSpec>();
-    const personaById = new Map<string, Persona>();
-    for (const p of PERSONAS) {
-      personaById.set(p.id, p);
-      for (const spec of rulerBattery(
-        { persona: p, version: catalogVersion(p), player: "heuristic" },
-        { rulerVersion: "r1-92db4d7efe506807", pairs: 1 },
-      )) {
-        specsBySlot.set(
-          `${p.id}|${spec.level}|${spec.deckIndex}|${spec.pair}|${spec.personaSeat}`,
-          spec,
-        );
-      }
+    >();
+    for (const [personaId, level, deckIndex, games, wins] of RULER_FIRST_MEASUREMENT_FIXTURE) {
+      const key = `${personaId}|${level}`;
+      const entry = byPersonaLevel.get(key) ?? {
+        personaId,
+        level: level as RulerRow["level"],
+        deckResults: [],
+      };
+      entry.deckResults.push({ deckIndex, games, wins });
+      byPersonaLevel.set(key, entry);
     }
-    const played = new Map<string, RulerPlayed>();
-    for (const file of ["games-0.jsonl", "games-1.jsonl"]) {
-      for (const line of readFileSync(path.join(evidence, file), "utf8").split("\n")) {
-        if (line === "") continue;
-        let entry: { key: string; result: RulerPlayed["result"] };
-        try {
-          entry = JSON.parse(line);
-        } catch {
-          continue;
-        }
-        const [
-          rulerVersionKey,
-          seed,
+    const rows: RulerRow[] = [...byPersonaLevel.values()].map(
+      ({ personaId, level, deckResults }) => {
+        const games = deckResults.reduce((sum, deck) => sum + deck.games, 0);
+        const wins = deckResults.reduce((sum, deck) => sum + deck.wins, 0);
+        return {
+          rulerVersion: "r1-92db4d7efe506807",
           personaId,
-          version,
-          deck,
-          player,
-          budget,
-          hash,
+          personaVersion: 0,
+          deckId: "",
+          player: "heuristic",
           level,
-          deckIndex,
-          pair,
-          seat,
-        ] = entry.key.split("|");
-        const owner = personaById.get(personaId ?? "");
-        if (
-          owner === undefined ||
-          version !== "0" ||
-          seed !== String(RULER_SEED) ||
-          deck !== catalogVersion(owner).deckId ||
-          player !== "heuristic" ||
-          budget !== "-" ||
-          (hash !== normalHash(owner, true) && hash !== normalHash(owner, false))
-        ) {
-          continue;
-        }
-        const slot = `${personaId}|${level}|${deckIndex}|${pair}|${seat}`;
-        const spec = specsBySlot.get(slot);
-        if (spec === undefined) continue;
-        played.set(slot, {
-          spec: { ...spec, rulerVersion: rulerVersionKey! },
-          result: entry.result,
-        });
-      }
-    }
-    // Só o voidmuncher tem 64 jogos a mais do controle nos arquivos; os 509
-    // jogos normais são os que batem com o hash do catálogo.
-    const rows = summarizeRuler([...played.values()]);
-    expect([...played.values()]).toHaveLength(509);
+          games,
+          wins,
+          unfinished: 0,
+          botDecks: deckResults.map((deck) => deck.deckIndex),
+          deckResults,
+          winRate: wins / games,
+          interval: wilsonInterval(wins, games),
+          avgTurns: 0,
+          avgPoints: 0,
+          avgBotPoints: 0,
+          paired: null,
+          inheritedFromVersion: null,
+          noEffectOnPlay: false,
+        };
+      },
+    );
     const group = summarizeGroup(rows);
+    expect(group.reduce((sum, row) => sum + row.games, 0)).toBe(RULER_FIRST_MEASUREMENT_GAMES);
     const rounded = ["facil", "normal", "dificil", "mestre"].map((level) =>
       Math.round(group.find((row) => row.level === level)!.deckWinRate * 100),
     );
@@ -324,11 +283,27 @@ describe("#1393 rodada e impressão por bot", () => {
       pairs: 1,
       player: "heuristic" as const,
       levels: ["facil" as const],
+      personas: [
+        { personaId: "kuroz7", version: 0 },
+        { personaId: "VoidMuncher", version: 0 },
+      ],
     };
     expect(measurementRoundId(base)).toBe(measurementRoundId({ ...base }));
     expect(measurementRoundId({ ...base, pairs: 2 })).not.toBe(measurementRoundId(base));
     expect(measurementRoundId({ ...base, player: "planner" })).not.toBe(measurementRoundId(base));
     expect(measurementRoundId({ ...base, levels: ["normal"] })).not.toBe(measurementRoundId(base));
+    expect(
+      measurementRoundId({
+        ...base,
+        personas: [
+          { personaId: "kuroz7", version: 1 },
+          { personaId: "VoidMuncher", version: 0 },
+        ],
+      }),
+    ).not.toBe(measurementRoundId(base));
+    expect(measurementRoundId({ ...base, personas: [...base.personas].reverse() })).toBe(
+      measurementRoundId(base),
+    );
   });
 
   it("guarda uma impressão por bot; um bot mudando só altera a dele", () => {

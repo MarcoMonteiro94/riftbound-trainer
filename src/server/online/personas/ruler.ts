@@ -225,22 +225,32 @@ export interface RulerRoundInput {
   readonly player: RulerPlayerName;
   readonly budget?: number;
   readonly levels?: readonly BotLevel[];
+  /** Personas e versões medidas na rodada (a lista entra ordenada no id). */
+  readonly personas?: readonly { readonly personaId: string; readonly version: number }[];
 }
 
 /**
  * Id determinístico de uma rodada de medição: repetir o mesmo relatório grava
- * o mesmo id; outro recorte (pares, jogador, níveis ou orçamento) dá outro.
+ * o mesmo id; outro recorte (pares, jogador, níveis, orçamento ou a lista de
+ * persona@versão) dá outro. Medir de novo semanas depois com a mesma régua e
+ * personas em versões novas gera um id novo, então a curva do grupo não perde
+ * as rodadas antigas.
  */
 export function measurementRoundId(input: RulerRoundInput): string {
   const levels = BOT_LEVELS.filter((level) => (input.levels ?? BOT_LEVELS).includes(level));
+  const personas = (input.personas ?? [])
+    .map((persona) => `${persona.personaId}@${persona.version}`)
+    .sort()
+    .join(",");
   const body = JSON.stringify({
-    format: 1,
+    format: 2,
     rulerVersion: input.rulerVersion,
     seed: input.seed ?? RULER_SEED,
     pairs: input.pairs,
     player: input.player,
     budget: input.player === "planner" ? (input.budget ?? null) : null,
     levels,
+    personas,
   });
   return `m-${createHash("sha256").update(body).digest("hex").slice(0, 16)}`;
 }

@@ -215,7 +215,7 @@ export function savePersonaMeasurements(
             ${row.noEffectOnPlay === true},
             ${JSON.stringify(row.rulerBots ?? {})}::jsonb,
             ${row.rulerDecks ?? null}, ${row.rulerSeeds ?? null},
-            coalesce(${measuredAt}::timestamptz, now())
+            coalesce(${measuredAt}::timestamptz, clock_timestamp())
           )
           on conflict (ruler_version, persona_id, persona_version, player, bot_level)
           do update set
