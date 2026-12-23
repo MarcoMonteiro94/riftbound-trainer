@@ -1,7 +1,6 @@
 import { expect } from "@playwright/test";
 import {
   answer,
-  chooseTarget,
   endTurn,
   handCard,
   passChain,
@@ -70,7 +69,9 @@ test("Block hidden at a conquered battlefield is played from Facedown next turn"
 
   await facedown.click();
   await payAndPlay(page, "Block");
-  await chooseTarget(page, "Clockwork Keeper"); // Block: Shield 3 and Tank on a unit
+  // 811.1.d.2: the Keeper is the only unit where Block was hidden, so it comes preselected.
+  await expect(page.getByTestId("auto-play-summary")).toContainText("Block: Clockwork Keeper");
+  await page.getByRole("button", { name: "Confirm play" }).click();
   await passChain(page);
   await expect(facedownZone.getByRole("img")).toHaveCount(0);
   proof.note("Block played from Facedown: Facedown Zone empty");

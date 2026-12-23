@@ -120,6 +120,8 @@ export interface EvalContext {
    * back to it when the source is no longer on the board (Deathknell, 383.2.c.3).
    */
   readonly sourceLocation?: Location;
+  /** 811.1.d: the battlefield choices are restricted to (`hidden-restriction.ts`). */
+  readonly hiddenAt?: CardInstanceId;
 }
 
 /** 708: Mighty is Might 5 or more. */
@@ -400,6 +402,16 @@ function locationAt(state: GameState, where: CardLocation | null): Location | nu
   return null;
 }
 
+function isRecalledGear(state: GameState, ctx: EvalContext): boolean {
+  if (ctx.sourceType !== "ability" || ctx.source === null) return false;
+  const instance = instanceOf(state, ctx.source);
+  return (
+    instance !== undefined &&
+    defOf(ctx, instance).type === "gear" &&
+    locateCard(state, ctx.source)?.zone === "base"
+  );
+}
+
 /**
  * Where "here" is (359.3.f.1): the source's Location, or the battlefield when
  * the source is one. Null when the source is nowhere on the board. `lookup`
@@ -410,6 +422,12 @@ function hereOf(
   ctx: EvalContext,
   lookup?: (id: CardInstanceId) => CardLocation | null,
 ): Location | null {
+  // 811.1.d.3: gear played from face down to a battlefield is recalled by the
+  // Cleanup before its play effect resolves (459.1); "here" is still where it
+  // was played.
+  if (ctx.hiddenAt !== undefined && isRecalledGear(state, ctx)) {
+    return { kind: "battlefield", id: ctx.hiddenAt };
+  }
   if (ctx.source !== null && instanceOf(state, ctx.source)) {
     const where = lookup === undefined ? locateCard(state, ctx.source) : lookup(ctx.source);
     if (where?.zone === "battlefieldCard") {

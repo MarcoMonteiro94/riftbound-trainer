@@ -278,6 +278,18 @@ function locationOptionList(
   const controller = playSeat;
   const providers = env.ctx.rules.effectProviders;
   const valid = validPlayLocations(state, controller, cardId, env.ctx.defs, providers);
+  // 811.1.d.5: a unit you play because of a card played from face down goes
+  // to that battlefield, or is not played.
+  const { hiddenAt } = env.frame;
+  if (
+    hiddenAt !== undefined &&
+    playSeat === env.frame.controller &&
+    isUnitLike(state, def, cardId)
+  ) {
+    return valid
+      .filter((location) => location.kind === "battlefield" && location.id === hiddenAt)
+      .map((location) => ({ token: String(hiddenAt), location }));
+  }
   const allowed = valid.filter((location) => {
     if (
       isUnitLike(state, def, cardId) &&
