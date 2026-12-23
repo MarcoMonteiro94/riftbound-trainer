@@ -86,8 +86,7 @@ function personaOfRoomSeat(room: ActiveRoom, seat: Seat) {
 function playedDeckId(room: ActiveRoom, seat: Seat, persona: Persona): string {
   const summary = room.resolvedDecks[seat]?.summary;
   const deck = TOURNAMENT_DECKS.find(
-    (candidate) =>
-      candidate.legend === summary?.legend && candidate.champion === summary?.champion,
+    (candidate) => candidate.legend === summary?.legend && candidate.champion === summary?.champion,
   );
   return deck?.id ?? persona.tournamentDeckId;
 }
