@@ -61,6 +61,37 @@ export const personas = pgTable(
   ],
 );
 
+/**
+ * Histórico de versões das personas (#1318): pesos e deck, data, motivo e a
+ * versão anterior (0 = catálogo, que não é gravado). Só servidor: RLS sem
+ * policies.
+ */
+export const personaVersions = pgTable(
+  "persona_versions",
+  {
+    personaId: text("persona_id")
+      .notNull()
+      .references(() => personas.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    weights: jsonb("weights").$type<Record<string, number>>().notNull(),
+    deckId: text("deck_id").notNull(),
+    reason: text("reason").notNull(),
+    previousVersion: integer("previous_version").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.personaId, t.version] }),
+    check("persona_versions_version_check", sql`${t.version} >= 1`),
+    check(
+      "persona_versions_previous_check",
+      sql`${t.previousVersion} >= 0 and ${t.previousVersion} < ${t.version}`,
+    ),
+    check("persona_versions_weights_check", sql`jsonb_typeof(${t.weights}) = 'object'`),
+    check("persona_versions_deck_check", sql`char_length(btrim(${t.deckId})) between 1 and 80`),
+    check("persona_versions_reason_check", sql`char_length(btrim(${t.reason})) between 1 and 400`),
+  ],
+);
+
 /** Slots de um deck (103): main deck, rune deck, battlefields e sideboard. */
 export const DECK_SLOTS = ["main", "rune", "battlefield", "sideboard"] as const;
 export type DeckSlot = (typeof DECK_SLOTS)[number];

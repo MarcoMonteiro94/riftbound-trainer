@@ -15,7 +15,7 @@
  * `--store=memory` (default) usa o `MemoryOnlineStore` e descarta no fim;
  * `--store=postgres` exige `DATABASE_URL` (ou `--database-url`) e grava
  * `match_history`/`ranked_*` de verdade (as personas precisam da migration
- * 0016 aplicada). Fora de loopback exige `--allow-production` explícito, a
+ * 0016 aplicada) com a versão atual de cada persona. Fora de loopback exige `--allow-production` explícito, a
  * mesma trava do `reset:matches` (produção só com o OK do Marco). `--now` fixa
  * a base dos timestamps (lotes fatiados ficam iguais); sem ele, a base é o
  * horário atual menos (`--start` + `--games`) segundos, para nenhuma partida
@@ -43,7 +43,13 @@ import {
   type PersonaFastRecord,
   type PersonaFastSummary,
 } from "@/server/online/personas/fast";
-import { PERSONAS, PERSONA_RANKED_IDS, personaRankedId } from "@/server/online/personas";
+import {
+  catalogProfile,
+  currentVersion,
+  PERSONAS,
+  PERSONA_RANKED_IDS,
+  personaRankedId,
+} from "@/server/online/personas";
 import { createPostgresOnlineStore } from "@/server/online/postgres-store";
 
 function positiveInt(raw: string, name: string): number {
@@ -214,6 +220,18 @@ async function main(argv: readonly string[] = process.argv.slice(2)): Promise<vo
     seed,
     mode,
     now: baseNow,
+    // Cada persona joga com a versão atual dela (#1318); sem nada gravado, o
+    // catálogo.
+    lineupFor: async (persona) => {
+      const version = currentVersion(
+        persona,
+        (await store.listPersonaVersions?.(persona.id)) ?? [],
+      );
+      return {
+        deckId: version.deckId,
+        profile: { ...catalogProfile(persona), version: version.version, weights: version.weights },
+      };
+    },
     onGame: async (record) => {
       records.push(record);
       if (record.finished) finishedSoFar += 1;

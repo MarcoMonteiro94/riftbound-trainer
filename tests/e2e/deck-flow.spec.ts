@@ -107,7 +107,11 @@ test("direct Play, deep link and result Change deck keep the saved deck context"
   await expect(page.getByTestId("game-result")).toBeVisible();
   await page.getByRole("link", { name: "Change deck" }).click();
   await expect(page).toHaveURL(/\/play#saved-decks$/);
-  await expect(page.getByRole("region", { name: "Equipped deck" })).toContainText(name);
+  // "Change deck" lands on the deck window, with the deck of the match chosen (#1301).
+  const deckWindow = page.getByTestId("deck-window");
+  await expect(deckWindow.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+  await deckWindow.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByTestId("play-you")).toContainText(name);
 
   await page.goto(`/practice?seed=4&p1=${id}&setup=auto`);
   await expect(page.getByTestId("match-source")).toContainText(name);

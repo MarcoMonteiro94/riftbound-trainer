@@ -467,35 +467,9 @@
   background-color: var(--color-surface);
 }
 
-/* /play, /online and the online room/watch loading skeletons. The shell reserves
+/* /online and the online room/watch loading skeletons. The shell reserves
    the viewport height for the page content, and the online skeletons mirror the
    lobby/watch columns so the first painted frame keeps the same box. */
-.play {
-  max-width: var(--content-max);
-}
-
-.playInner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
-.playHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-8);
-}
-
-.playCopy {
-  display: flex;
-  flex: 1 1 420px;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
 
 .playKicker {
   width: 112px;
@@ -522,58 +496,11 @@
   height: var(--leading-title);
 }
 
-.playEquipped {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: 0 1 500px;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-}
-
-.playEquippedArt {
-  width: 46px;
-  height: 64px;
-  flex: none;
-  background-color: var(--color-fill-2);
-}
-
 .playEquippedCopy {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
-}
-
-.playMode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-}
-
-.playModeIndex {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: var(--radius-full);
-}
-
-.playModeMain {
-  display: flex;
-  flex: 1 1 240px;
-  flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
 }
 

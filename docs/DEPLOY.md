@@ -16,7 +16,7 @@ Arquitetura principal (issue #1001): **Vercel** (app Next no projeto existente
 | Peça                | Onde                                                                   | Papel                                                                                                                                                    |
 | ------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App web             | Vercel (`prj_NGZBwP0assGcVRzduAWSDu2OKjMW`)                            | Next em runtime serverless; domínio custom `https://riftbound.prizecard.app`; build padrão (sem standalone).                                             |
-| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `iad`, `internal_port = 3011`, `force_https`, para quando ociosa.                                                    |
+| Servidor online WS  | Fly.io (`fly.toml` + `Dockerfile.online`)                              | 1 máquina `shared-cpu-1x` 512 MB em `iad`, `internal_port = 3011`, `force_https`, sempre ligada.                                                         |
 | Postgres            | Supabase `sa-east-1`                                                   | Runtime pelo transaction pooler (6543, `?sslmode=require`); migrations pela session pooler 5432 (6543 não).                                              |
 | Cliente Postgres    | `src/lib/db/connection.ts`, `pool.ts`, `index.ts`, `drizzle.config.ts` | `pg` Pool + `drizzle-orm/node-postgres` + `attachDatabasePool` (#1135): pooler 6543, pool 10, timeouts 10/20/10s; migrations usam `DIRECT_DATABASE_URL`. |
 | Proxy/allowlist     | `src/server/online/config.ts`, `security.ts`, `server.ts`              | Origin allowlist e IP real por `X-Forwarded-For` (Caddy) ou `Fly-Client-IP` (Fly, `ONLINE_CLIENT_IP_HEADER`).                                            |
@@ -219,18 +219,19 @@ estado vive no Supabase.
    O `Dockerfile.online` empacota `src/server/online/main.ts` com esbuild num
    bundle non-root; o healthcheck usa `ONLINE_PORT`. O `fly.toml` fixa
    `shared-cpu-1x`/512 MB em `iad` (deploy real em `iad`; `gru` está deprecated e recusa novas máquinas), `internal_port = 3011`, `force_https = true`,
-   `auto_stop_machines = "stop"`, `auto_start_machines = true` e
-   `min_machines_running = 0`: a máquina para quando não há conexões (custo) e o
-   proxy da Fly a religa na próxima requisição (cold start de alguns segundos no
-   primeiro WS). Conexões WS abertas mantêm a máquina ligada; as salas vivem no
-   Postgres e são reidratadas depois de um stop. O check HTTP da Fly bate em `/health`; `/readyz`
-   é o readiness com `select 1` no banco. Com `ONLINE_PERSONAS=1` e
-   `ONLINE_PERSONA_TABLES>0` (#1317), as mesas persona × persona rodam sem
-   conexão de cliente: no default acima a máquina para quando o último cliente
-   sai (as mesas pausam e retomam do Postgres no próximo wake/restart). Para
-   mantê-las rodando sem interrupção é preciso `auto_stop_machines = "off"` (ou
-   `min_machines_running = 1`), com o custo de 1 máquina `shared-cpu-1x` 512 MB
-   sempre ligada; detalhes e o agendador em `docs/personas.md`.
+   `auto_stop_machines = "off"`, `auto_start_machines = true` e
+   `min_machines_running = 1` (#1356, aprovado em 22/12): a máquina fica sempre
+   ligada, inclusive sem ninguém conectado, porque as mesas persona × persona
+   (`ONLINE_PERSONAS=1` e `ONLINE_PERSONA_TABLES>0`, #1317) rodam sem conexão de
+   cliente; o custo é o de 1 máquina `shared-cpu-1x` 512 MB o mês inteiro. As
+   salas vivem no Postgres e são reidratadas depois de um restart ou deploy. O
+   check HTTP da Fly bate em `/health`; `/readyz` é o readiness com `select 1`
+   no banco. Detalhes do agendador em `docs/personas.md`.
+   As personas jogam com a heurística; `ONLINE_PERSONA_PLANNER=1` liga o
+   planejador de turno da #1318 (mais CPU; medição em
+   `docs/personas-learning-1318.md`, pendências na #1356). Com a migration 0017
+   elas guardam versões e trocam de deck; sem a 0017 o servidor joga com o
+   catálogo. Migration e servidor novo só com o OK do Marco.
 
 4. Valide o servidor pelo hostname da Fly:
 

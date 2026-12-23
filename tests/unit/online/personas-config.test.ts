@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ONLINE_CONFIG, loadOnlineConfig } from "@/server/online/config";
+import {
+  DEFAULT_ONLINE_CONFIG,
+  loadOnlineConfig,
+  serverPersonaPlayer,
+} from "@/server/online/config";
+import { heuristicPersonaPlayer, plannerPersonaPlayer } from "@/server/online/personas";
 
 describe("#1315 persona config", () => {
   it("is off by default and keeps production unchanged", () => {
@@ -50,5 +55,15 @@ describe("#1315 persona config", () => {
     expect(bad.personaWaitMaxMs).toBe(30_000);
     expect(bad.personaTurnTimeScale).toBe(1);
     expect(bad.personaRematchRefuseRate).toBeNull();
+  });
+});
+
+describe("#1356 planner switch", () => {
+  it("plays the heuristic unless ONLINE_PERSONA_PLANNER=1", () => {
+    for (const env of [{}, { ONLINE_PERSONA_PLANNER: "0" }]) {
+      expect(serverPersonaPlayer(loadOnlineConfig(env))).toBe(heuristicPersonaPlayer);
+    }
+    const on = loadOnlineConfig({ ONLINE_PERSONA_PLANNER: "1" });
+    expect(serverPersonaPlayer(on)).toBe(plannerPersonaPlayer);
   });
 });

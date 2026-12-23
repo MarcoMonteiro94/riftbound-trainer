@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 import { passSetup } from "./helpers";
+import { chooseDeck, chooseMode, openDeckWindow, openHistory } from "./support/play";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -80,7 +81,9 @@ test("sign out clears the active practice match, deck drafts and online residues
   const deckId = await saveDeck(page, deckName);
   await page.goto("/play", { waitUntil: "networkidle" });
   await expect(page.getByTestId("play-hub")).toBeVisible();
-  await page.getByTestId(`deck-play-${deckId}`).click();
+  await chooseDeck(page, deckId);
+  await chooseMode(page, "Bot");
+  await page.getByRole("link", { name: "Play vs Bot" }).click();
   await expect(page).toHaveURL(/\/practice\?/);
   await passSetup(page);
   await expect
@@ -98,6 +101,7 @@ test("sign out clears the active practice match, deck drafts and online residues
     .toBe(deckName);
 
   await page.goto("/play", { waitUntil: "networkidle" });
+  await openHistory(page);
   await expect(page.getByTestId("continue-match")).toContainText(deckName);
   await expect(page.getByTestId("continue-cta")).toBeVisible();
 
@@ -157,8 +161,12 @@ test("sign out clears the active practice match, deck drafts and online residues
   await signIn(page, NEW_EMAIL);
   await page.goto("/play", { waitUntil: "networkidle" });
   await expect(page.getByTestId("play-hub")).toBeVisible();
+  await openHistory(page);
   await expect(page.getByTestId("continue-match")).toHaveCount(0);
   await expect(page.getByTestId("continue-cta")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  const deckWindow = await openDeckWindow(page);
+  await expect(deckWindow).not.toContainText(deckName);
   await expect(page.locator("body")).not.toContainText(deckName);
 
   await page.goto("/decks/new", { waitUntil: "networkidle" });

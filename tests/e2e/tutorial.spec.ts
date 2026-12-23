@@ -18,7 +18,7 @@ test("the guided tutorial starts from /play, moves on with the right action and 
   });
   await page.reload();
   const block = page.getByTestId("guided-tutorial");
-  await expect(block).toContainText("Guided tutorial");
+  await expect(block).toContainText("First time");
   await block.getByRole("link", { name: "Start tutorial" }).click();
   await expect(page).toHaveURL(/\/tutorial$/);
 

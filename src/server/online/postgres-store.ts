@@ -27,6 +27,12 @@ import {
 } from "@/lib/db/ranked";
 import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
 import {
+  appendPersonaVersion as appendPersonaVersionRow,
+  legendResults as legendResultRows,
+  listPersonaVersions as listPersonaVersionRows,
+  personaRecentMatches as personaRecentMatchRows,
+} from "@/lib/db/persona-versions";
+import {
   appendIntent,
   createMatch,
   createRoom,
@@ -46,6 +52,7 @@ import {
   DEFAULT_ROOM_TTL_MS,
   MemoryOnlineStore,
   type HistoryProgress,
+  type LegendResult,
   type MatchHistoryDetailsInput,
   type MatchHistoryDetailsRecord,
   type MatchHistoryFilter,
@@ -57,6 +64,8 @@ import {
   type NewMatchRecord,
   type NewRoomRecord,
   type OnlineStore,
+  type PersonaMatchSample,
+  type PersonaVersionRecord,
   type RankedMatchFilter,
   type RankedMatchInput,
   type RankedMatchRecord,
@@ -241,6 +250,24 @@ export class PostgresOnlineStore implements OnlineStore {
         throw error;
       }
     });
+  }
+
+  listPersonaVersions(personaId: string): Promise<PersonaVersionRecord[] | null> {
+    return this.run("listPersonaVersions", () => listPersonaVersionRows(this.db, personaId));
+  }
+
+  appendPersonaVersion(record: PersonaVersionRecord): Promise<boolean> {
+    return this.run("appendPersonaVersion", () => appendPersonaVersionRow(this.db, record));
+  }
+
+  personaRecentMatches(personaId: string, limit: number): Promise<PersonaMatchSample[]> {
+    return this.run("personaRecentMatches", () =>
+      personaRecentMatchRows(this.db, personaId, limit),
+    );
+  }
+
+  legendResults(season: string): Promise<LegendResult[]> {
+    return this.run("legendResults", () => legendResultRows(this.db, season));
   }
 
   sweep(now = this.now()): Promise<number> {

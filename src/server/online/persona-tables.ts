@@ -46,6 +46,8 @@ export interface PersonaTablesHost {
   readonly createTable: (p1: Persona, p2: Persona, mode: MatchMode) => Promise<ActiveRoom | null>;
   /** True only for rooms whose two seats are personas. */
   readonly isTableRoom: (room: ActiveRoom) => boolean;
+  /** The room the runtime holds for a code; undefined once discarded. */
+  readonly currentRoom: (code: string) => ActiveRoom | undefined;
 }
 
 /** Picks two distinct free personas, preferring ones active at `now`. */
@@ -146,9 +148,17 @@ export class PersonaTables {
     return this.host.isTableRoom(room) && room.status === "playing";
   }
 
+  /** Keeps only tables still in the runtime (a discarded room frees its slot, #1360). */
+  private prune(): void {
+    this.tables = this.tables.flatMap((table) => {
+      const room = this.host.currentRoom(table.record.code);
+      return room !== undefined && this.isActive(room) ? [room] : [];
+    });
+  }
+
   private async runOnce(): Promise<void> {
     if (this.closed || !this.started) return;
-    this.tables = this.tables.filter((room) => this.isActive(room));
+    this.prune();
 
     const schemaReady = await this.host.ensureSchema();
     if (!schemaReady) {
@@ -176,7 +186,7 @@ export class PersonaTables {
     let blocked = false;
     for (;;) {
       if (this.closed) return;
-      this.tables = this.tables.filter((room) => this.isActive(room));
+      this.prune();
       const waiting = Math.max(0, Math.trunc(this.host.waitingHumans()));
       // While any human waits, no new table starts. Tables in progress finish
       // normally; a freed slot is only refilled after the queue empties.
@@ -214,6 +224,8 @@ export class PersonaTables {
       this.modeCursor += 1;
       this.tables.push(room);
     }
-    if (blocked) this.requestRefresh(PERSONA_TABLE_RETRY_MS);
+    // Always check again: a table can vanish from the runtime without a finish
+    // or a queue change to announce it (#1360).
+    this.requestRefresh(PERSONA_TABLE_RETRY_MS);
   }
 }

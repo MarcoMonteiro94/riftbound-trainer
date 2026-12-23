@@ -18,11 +18,11 @@ vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/db/decks", () => ({
   listSavedDecks: (db: unknown, ownerId: unknown) => listSavedDecks(db, ownerId),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const { loadDeckCatalog } = await import("@/app/play/deck-catalog");
 const { default: DecksPage } = await import("@/app/decks/page");
-const { PlayHub } = await import("@/app/play/play-hub");
+const { PlayScreen } = await import("@/app/play/play-screen");
 
 const annie = STARTER_DECKS[0]!;
 const annieList: DeckList = {
@@ -140,19 +140,22 @@ describe("/decks", () => {
 });
 
 describe("/play Saved decks", () => {
-  it("lists a Draft saved deck as Draft with no Play or Equip", async () => {
+  it("lists a Draft saved deck with what is missing and does not start a match with it", async () => {
     listSavedDecks.mockResolvedValue([saved(ID_DRAFT, "Half built", draftList, false)]);
     const { decks } = await loadDeckCatalog();
+    window.localStorage.clear();
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
-    act(() => root.render(<PlayHub decks={decks} savedDecksUnavailable={false} />));
-    const row = container.querySelector(`[data-testid="deck-${ID_DRAFT}"]`)!;
-    expect(row.textContent).toContain("Half built");
-    expect(row.querySelector('[data-testid="deck-draft"]')?.textContent).toBe("Draft");
-    expect(row.querySelector('[aria-label="Play Half built"]')).toBeNull();
-    expect(row.querySelector('[aria-label="Equip Half built"]')).toBeNull();
-    expect(row.querySelector('[aria-label="Open Half built"]')).not.toBeNull();
+    act(() => root.render(<PlayScreen decks={decks} />));
+    act(() => container.querySelector<HTMLElement>('[aria-label^="Change your deck"]')!.click());
+    const tile = document.querySelector<HTMLElement>(`[data-testid="deck-tile-${ID_DRAFT}"]`)!;
+    expect(tile.textContent).toContain("Half built");
+    expect(tile.textContent).toMatch(/\d+ of 40 cards/);
+    act(() => tile.click());
+    expect(container.querySelector('[data-testid="play-go"]')!.hasAttribute("disabled")).toBe(true);
+    const fix = [...container.querySelectorAll("a")].find((a) => /^Add \d+$/.test(a.textContent!));
+    expect(fix?.getAttribute("href")).toBe(`/decks/${ID_DRAFT}`);
     act(() => root.unmount());
     container.remove();
   });

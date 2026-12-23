@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dismissFirstTimeNotice, modeTab, openPlay } from "./support/play";
 
-// #1026: Online 1v1 is the primary play entry on /play, on the home page and in the shell;
-// solo modes and tutorials stay available below it, offline leads to the honest offline state.
+// #1026: Online is the primary play entry on /play (first tab, chosen by default, #1301),
+// on the home page and in the shell.
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -37,55 +38,23 @@ function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-test("/play leads with Online 1v1 as 01, a gold primary CTA and solo modes after it", async ({
-  page,
-}) => {
-  await page.goto("/play");
-  await expect(page.getByRole("heading", { level: 1, name: "Choose your mode" })).toBeVisible();
-  const hub = page.getByTestId("play-hub");
-  await expect(hub).toContainText("Play online 1v1 first");
+test("/play leads with Online: first tab, chosen by default, gold button", async ({ page }) => {
+  await openPlay(page);
+  await dismissFirstTimeNotice(page);
+  const tabs = page.getByRole("group", { name: "Play against" }).getByRole("button");
+  await expect(tabs).toHaveText(["Online", "Friend", "Bot", "Same device"]);
+  await expect(modeTab(page, "Online")).toHaveAttribute("aria-pressed", "true");
 
-  const cards = hub.locator('[data-testid^="mode-"]');
-  await expect(cards).toHaveCount(4);
-  expect(await cards.evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")))).toEqual(
-    ["mode-online", "mode-bot", "mode-hotseat", "mode-starters"],
-  );
-  for (let i = 0; i < 4; i += 1) {
-    await expect(cards.nth(i).locator("[aria-hidden='true']").first()).toHaveText(`0${i + 1}`);
-  }
-
-  const online = page.getByTestId("mode-online");
-  const cta = online.getByRole("link", { name: "Play online" });
-  await expect(cta).toHaveAttribute("href", "/online");
+  const cta = page.getByRole("button", { name: "Find Casual match" });
   const box = (await cta.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.width).toBeGreaterThanOrEqual(44);
   const primary = await primaryColor(page);
-  expect(await backgroundOf(cta)).toBe(primary);
-  const botCta = page.getByTestId("mode-bot").getByRole("link", { name: "Play vs Bot" });
-  expect(await backgroundOf(botCta)).not.toBe(primary);
-
-  const order = await page.evaluate(() => {
-    const q = (id: string) => document.querySelector(`[data-testid="${id}"]`)!;
-    const before = (a: string, b: string) =>
-      Boolean(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return {
-      bot: before("mode-online", "mode-bot"),
-      hotseat: before("mode-bot", "mode-hotseat"),
-      starters: before("mode-hotseat", "mode-starters"),
-      guided: before("mode-online", "guided-tutorial"),
-      tips: before("mode-online", "tutorial-block"),
-      setup: before("mode-online", "prematch"),
-    };
-  });
-  expect(order).toEqual({
-    bot: true,
-    hotseat: true,
-    starters: true,
-    guided: true,
-    tips: true,
-    setup: true,
-  });
+  // Away from the pointer (no hover tint), once the neutral-to-gold transition ends.
+  await page.mouse.move(0, 0);
+  await expect.poll(() => backgroundOf(cta)).toBe(primary);
+  // Only one gold button between the two sides of the table.
+  await expect(page.getByTestId("play-hub").locator(".btn-primary:visible")).toHaveCount(1);
 
   const checkContrast = async () => {
     const colors = await cta.evaluate((el) => ({
@@ -100,11 +69,6 @@ test("/play leads with Online 1v1 as 01, a gold primary CTA and solo modes after
   await page.waitForTimeout(250);
   await checkContrast();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
-
-  await cta.click();
-  await expect(page).toHaveURL(/\/online$/);
-  await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Find Casual match" })).toBeVisible();
 });
 
 test("home hero, play tiles and shell navigation lead with Online", async ({ page }) => {
@@ -186,10 +150,7 @@ test("home hero, play tiles and shell navigation lead with Online", async ({ pag
     await expect(playTab).toHaveAttribute("href", "/play");
     await playTab.click();
     await expect(page).toHaveURL(/\/play$/);
-    await expect(page.locator('[data-testid^="mode-"]').first()).toHaveAttribute(
-      "data-testid",
-      "mode-online",
-    );
+    await expect(modeTab(page, "Online")).toHaveAttribute("aria-pressed", "true");
   }
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

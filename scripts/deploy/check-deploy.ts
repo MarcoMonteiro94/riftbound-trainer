@@ -93,6 +93,7 @@ export const SERVER_CODE_FILES = [
   "src/lib/db/decks.ts",
   "src/lib/db/history.ts",
   "src/lib/db/online.ts",
+  "src/lib/db/persona-versions.ts",
   "src/lib/db/pool.ts",
   "src/lib/db/ranked.ts",
   "src/lib/db/schema-compat.ts",

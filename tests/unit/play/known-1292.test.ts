@@ -33,7 +33,7 @@ describe("known violations classification (#1292)", () => {
     ).toBeUndefined();
   });
 
-  it("classifies the Play bar covering the auto-resolve toggle or chain buttons as #1308", () => {
+  it("no longer accepts the Play bar covering the auto-resolve toggle or chain buttons after #1308", () => {
     for (const coverer of [
       "button[Confirm play]",
       "button[Choose runes]",
@@ -47,8 +47,8 @@ describe("known violations classification (#1292)", () => {
             detail: `input[?] is covered by play-action > ${coverer} (1/49 points reach it, at 88,808)`,
           },
           KNOWN,
-        )?.issue,
-      ).toBe(1308);
+        ),
+      ).toBeUndefined();
     }
     for (const control of ["Resolve", "Pass", "Pass Focus", "End Turn"]) {
       expect(
@@ -58,8 +58,8 @@ describe("known violations classification (#1292)", () => {
             detail: `button[${control}] is covered by play-action > div[Play action] (2/49 points reach it, at 296,518)`,
           },
           KNOWN,
-        )?.issue,
-      ).toBe(1308);
+        ),
+      ).toBeUndefined();
     }
     for (const detail of [
       "input[?] is covered by div[Scrim] (0/49 points reach it, at 88,808)",
@@ -72,7 +72,7 @@ describe("known violations classification (#1292)", () => {
     }
   });
 
-  it("classifies the remaining 23/12 nightly findings in narrow #1341/#1342/#1343 entries", () => {
+  it("classifies the remaining nightly findings in narrow #1341/#1342 entries", () => {
     // #1341: Choose de unidade sob a imagem de outra carta do mesmo leque, 0/49.
     expect(
       matchKnown(
@@ -109,7 +109,9 @@ describe("known violations classification (#1292)", () => {
     ]) {
       expect(matchKnown({ kind: "covered", detail }, KNOWN)).toBeUndefined();
     }
-    // #1343: View/Choose de unidade coberto pelo aviso do bot (log-toast).
+  });
+
+  it("no longer accepts a unit covered by the bot toast after #1343", () => {
     for (const verb of ["View", "Choose"]) {
       expect(
         matchKnown(
@@ -118,8 +120,8 @@ describe("known violations classification (#1292)", () => {
             detail: `button[${verb} Crackshot Corsair, unit, cost 3, 3 Might, exhausted] is covered by button[Bot Ended the turn] (7/49 points reach it, at 298,28)`,
           },
           KNOWN,
-        )?.issue,
-      ).toBe(1343);
+        ),
+      ).toBeUndefined();
     }
     for (const detail of [
       "button[View Hand Hammer, gear, cost 2, ready] is covered by button[Bot Ended the turn] (7/49 points reach it, at 298,28)",

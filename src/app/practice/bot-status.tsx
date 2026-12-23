@@ -113,7 +113,12 @@ export function BotStatus({
   );
   const idleText = botIdleText(view, viewer);
   return (
-    <div className={styles.status} data-testid="bot-status" data-thinking={thinking}>
+    <div
+      className={styles.status}
+      data-testid="bot-status"
+      data-thinking={thinking}
+      data-action-hard
+    >
       <div className={styles.info}>
         {error ? (
           <div className={styles.errorRow}>

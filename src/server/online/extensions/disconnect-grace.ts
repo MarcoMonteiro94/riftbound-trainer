@@ -46,8 +46,9 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     removeSeat(room, seat);
     if (room.conns[seat] !== undefined) return;
     // Ninguém presente para vencer: com os dois assentos ausentes o resultado
-    // não pode ser decidido pelo timer (espectador não conta como presença).
-    if (!SEATS.some((other) => room.conns[other] !== undefined)) return;
+    // não pode ser decidido pelo timer (espectador não conta como presença;
+    // persona em partida conta, #1360).
+    if (!SEATS.some((other) => rt.isSeatOccupied(room, other))) return;
     const session = room.session;
     if (session === null || room.status !== "playing") return;
     if (session.state.status.kind === "finished") return;
@@ -67,7 +68,7 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     if (session.state.status.kind === "finished") return;
     if (room.seats[seat] === undefined) return;
     if (room.conns[seat] !== undefined) return;
-    if (!SEATS.some((other) => room.conns[other] !== undefined)) return;
+    if (!SEATS.some((other) => rt.isSeatOccupied(room, other))) return;
     if (pending.get(room)?.get(seat) !== undefined) return;
     const ms = Math.max(0, rt.disconnectGraceMs);
     const deadline = rt.now() + ms;
@@ -112,14 +113,17 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     onSeatConnected(room, seat) {
       removeSeat(room, seat);
       // Após um restart a sala reidratada começa sem conexões: o primeiro
-      // assento que volta arma a graça dos assentos ainda ausentes.
-      for (const other of SEATS) {
-        if (other !== seat && room.seats[other]?.personaId === undefined) armGrace(room, other);
-      }
+      // assento que volta arma a graça dos assentos ainda ausentes. Inclui o
+      // próprio, se o socket caiu enquanto a partida começava (#1360).
+      for (const other of SEATS) armGrace(room, other);
+    },
+    onRoomLoaded(room) {
+      // Contra persona há quem vencer mesmo que a pessoa nunca volte (#1360).
+      for (const seat of SEATS) armGrace(room, seat);
     },
     onSeatDisconnected(room, seat) {
       removeSeat(room, seat);
-      if (SEATS.some((other) => room.conns[other] !== undefined)) armGrace(room, seat);
+      if (SEATS.some((other) => rt.isSeatOccupied(room, other))) armGrace(room, seat);
       else clearRoom(room);
     },
     clocks(room) {

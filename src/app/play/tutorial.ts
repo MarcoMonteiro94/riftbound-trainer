@@ -1,13 +1,8 @@
 /**
- * The /play tutorial CTA (#292): opens practice against the Easy bot with the
- * first-match tips enabled, and changes to "Replay first match" once the player
- * has finished a match.
+ * Whether the player has finished a first match (#292): until then `/play`
+ * offers the guided tutorial first.
  */
 
-import type { BotLevel } from "@/lib/sim/ai";
-import { playPracticeHref } from "./equipped-deck";
-
-export const TUTORIAL_LEVEL: BotLevel = "facil";
 export const FIRST_MATCH_DONE_KEY = "riftbound.play.firstMatchDone";
 export const FIRST_MATCH_DONE_EVENT = "riftbound-first-match-done";
 
@@ -40,12 +35,4 @@ export function markFirstMatchCompleted(store: Storage | null = storage()): void
       // Sem DOM (testes de nó): só o storage importa.
     }
   }
-}
-
-export function tutorialPracticeHref(equippedId: string): string {
-  return playPracticeHref({
-    opponent: "bot",
-    equippedId,
-    level: TUTORIAL_LEVEL,
-  });
 }

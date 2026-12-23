@@ -27,6 +27,10 @@ export const PREFERENCE_KEYS = [
   "riftbound.skipBotAnimation",
   "riftbound.autoResolveTriggers",
   "riftbound.play.equippedDeck",
+  "riftbound.play.mode",
+  "riftbound.play.botDeck",
+  "riftbound.play.seatDeck",
+  "riftbound.play.tutorialDismissed",
   "riftbound.localDecks",
 ] as const;
 
@@ -55,6 +59,9 @@ const playDeckViewSchema = z.object({
   runeCount: z.number().int().nonnegative(),
   battlefieldCount: z.number().int().nonnegative(),
   unscriptedCount: z.number().int().nonnegative(),
+  unscriptedCards: z
+    .array(z.object({ name: z.string(), count: z.number().int().positive() }))
+    .optional(),
   isLegal: z.boolean(),
   issues: z.array(z.string()).optional(),
   unsupportedCount: z.number().int().nonnegative(),

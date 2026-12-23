@@ -5,8 +5,6 @@ import {
   FIRST_MATCH_DONE_KEY,
   hasCompletedFirstMatch,
   markFirstMatchCompleted,
-  TUTORIAL_LEVEL,
-  tutorialPracticeHref,
 } from "@/app/play/tutorial";
 import { playPracticeHref } from "@/app/play/equipped-deck";
 
@@ -36,19 +34,6 @@ describe("play tutorial state", () => {
     } as unknown as Storage;
     expect(hasCompletedFirstMatch(store)).toBe(true);
     expect(() => markFirstMatchCompleted(store)).not.toThrow();
-  });
-
-  it("builds the Easy bot practice link with the equipped deck", () => {
-    expect(TUTORIAL_LEVEL).toBe("facil");
-    const annie = new URL(tutorialPracticeHref("annie"), "http://x");
-    expect(annie.pathname).toBe("/practice");
-    expect(annie.searchParams.get("vs")).toBe("bot");
-    expect(annie.searchParams.get("level")).toBe("facil");
-    expect(annie.searchParams.get("p1")).toBe("annie");
-    expect(annie.searchParams.get("p2")).toBe("garen");
-    const garen = new URL(tutorialPracticeHref("garen"), "http://x");
-    expect(garen.searchParams.get("p1")).toBe("garen");
-    expect(garen.searchParams.get("p2")).toBe("annie");
   });
 
   it("sets the bot level only when one is given", () => {

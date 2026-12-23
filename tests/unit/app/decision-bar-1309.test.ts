@@ -85,6 +85,51 @@ describe("on-table target side and bar (#1309)", () => {
     expect(tableTargetSide(yesState, null, "p1")).toBeNull();
   });
 
+  it("classifies battlefield targets on your side, the opponent's side and both, with the field bar", () => {
+    const own = createScenarioController("decision-targets-own-field");
+    const ownState = own.getState();
+    expect(tableTargetSide(ownState, ownState.pendingDecision, "p1")).toBe("you");
+    expect(decisionBarForTargets(ownState, ownState.pendingDecision, "p1")).toBe("top");
+
+    const theirs = createScenarioController("decision-targets-opponent-field");
+    const theirState = theirs.getState();
+    expect(tableTargetSide(theirState, theirState.pendingDecision, "p1")).toBe("opponent");
+    expect(decisionBarForTargets(theirState, theirState.pendingDecision, "p1")).toBe("bottom");
+
+    const both = createScenarioController("decision-targets-both-field");
+    const bothState = both.getState();
+    expect(tableTargetSide(bothState, bothState.pendingDecision, "p1")).toBe("both");
+    expect(decisionBarForTargets(bothState, bothState.pendingDecision, "p1")).toBe("compact");
+  });
+
+  it("mirrors the field bar from the p2 seat: you becomes opponent and top becomes bottom", () => {
+    const own = createScenarioController("decision-targets-own-field");
+    const ownState = own.getState();
+    expect(tableTargetSide(ownState, ownState.pendingDecision, "p2")).toBe("opponent");
+    expect(decisionBarForTargets(ownState, ownState.pendingDecision, "p2")).toBe("bottom");
+
+    const theirs = createScenarioController("decision-targets-opponent-field");
+    const theirState = theirs.getState();
+    expect(tableTargetSide(theirState, theirState.pendingDecision, "p2")).toBe("you");
+    expect(decisionBarForTargets(theirState, theirState.pendingDecision, "p2")).toBe("top");
+
+    const both = createScenarioController("decision-targets-both-field");
+    const bothState = both.getState();
+    expect(tableTargetSide(bothState, bothState.pendingDecision, "p2")).toBe("both");
+    expect(decisionBarForTargets(bothState, bothState.pendingDecision, "p2")).toBe("compact");
+  });
+
+  it("counts a battlefield without a side as both (compact bar) instead of falling back to the old panel", () => {
+    const controller = createScenarioController("decision-choose-objects");
+    const state = controller.getState();
+    const decision = state.pendingDecision!;
+    const battlefield = state.battlefields[0]!;
+    expect(battlefield.controller).toBeNull();
+    const choice: PendingDecision = { ...decision, options: [battlefield.card] };
+    expect(tableTargetSide(state, choice, "p1")).toBe("both");
+    expect(decisionBarForTargets(state, choice, "p1")).toBe("compact");
+  });
+
   it("ignores a target that cannot be located so the bar never guesses", () => {
     const controller = createScenarioController("decision-choose-objects");
     const state = controller.getState();

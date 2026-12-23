@@ -6,7 +6,7 @@
  */
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Play, RotateCcw, Trash2 } from "lucide-react";
 import {
   MATCH_STORE_CHANGE_EVENT,
@@ -89,14 +89,21 @@ function dateText(iso: string): string {
     : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function MatchHistory({ showFullHistory = true }: { readonly showFullHistory?: boolean }) {
+export function MatchHistory({
+  showFullHistory = true,
+  empty = null,
+}: {
+  readonly showFullHistory?: boolean;
+  /** What stands in when there is nothing to list. */
+  readonly empty?: ReactNode;
+}) {
   // Parse from the raw text so the snapshot stays referentially stable.
   const activeText = useStoreText(ACTIVE_MATCH_KEY);
   const resultsText = useStoreText(MATCH_RESULTS_KEY);
   const active: ActiveMatch | null = activeText === null ? null : readActiveMatch();
   const results = resultsText === null ? [] : readMatchResults().slice(0, HUB_RESULT_COUNT);
   const live = active;
-  if (!live && results.length === 0) return null;
+  if (!live && results.length === 0) return empty;
 
   return (
     <section className={styles.panel} aria-labelledby="history-title" data-testid="match-history">

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { dismissFirstTimeNotice, openDeckWindow } from "./support/play";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const PIXEL = Buffer.from(
@@ -91,7 +92,9 @@ test("offline /play keeps a saved deck from the snapshot instead of cached HTML 
   await page.goto("/play", { waitUntil: "networkidle" });
   await waitForServiceWorker(page);
   await expect
-    .poll(async () => (await cachedShellHtml(page, "/play"))?.includes("Choose your mode") ?? false)
+    .poll(
+      async () => (await cachedShellHtml(page, "/play"))?.includes("Loading your decks") ?? false,
+    )
     .toBe(true);
   expect(await cachedShellHtml(page, "/play")).not.toContain(deckName);
 
@@ -121,11 +124,13 @@ test("offline /play keeps a saved deck from the snapshot instead of cached HTML 
   await page.goto("/play", { waitUntil: "domcontentloaded" });
   await settlePage(page);
   await expect(page.getByTestId("play-hub")).toBeVisible();
-  await expect(page.locator("#saved-decks")).toContainText(deckName);
+  // A first-time player sees the tutorial notice first; without it, the offline one.
+  await dismissFirstTimeNotice(page);
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  await expect(await openDeckWindow(page)).toContainText(deckName);
   await expect
     .poll(async () => (await readSnapshot(page))?.map((deck) => deck.name))
     .toContain(deckName);
-  await expect(page.getByTestId("offline-banner")).toBeVisible();
 
   // Offline /decks must also keep the snapshot intact.
   await page.goto("/decks", { waitUntil: "domcontentloaded" });

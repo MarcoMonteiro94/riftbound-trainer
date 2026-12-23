@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { chooseDeck, chooseMode, dismissFirstTimeNotice, goButton } from "./support/play";
 
 /** 1x1 PNG for the remote art origin so the offline pack test never depends on the internet. */
 const PIXEL = Buffer.from(
@@ -121,8 +122,10 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
   await mockArtOrigin(context);
 
   // Online: install the app shell and download the offline pack for the equipped vs default decks.
+  // The pack lives on /account since #1301.
   await page.goto("/play", { waitUntil: "networkidle" });
   await waitForServiceWorker(page);
+  await page.goto("/account", { waitUntil: "networkidle" });
   await expect(page.getByTestId("offline-pack")).toHaveAttribute("data-state", "empty");
   await page.getByTestId("offline-pack-download").click();
   await expect(page.getByTestId("offline-pack-status")).toContainText("Offline pack ready", {
@@ -160,42 +163,54 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
 
   // Offline reload works from the cached app shell and shows the status banner.
   await page.reload({ waitUntil: "domcontentloaded" });
-  await waitVisibleSingle(page, "play-hub");
-  await expect(page.getByRole("heading", { level: 1, name: "Choose your mode" })).toBeVisible();
-  const banner = page.getByTestId("offline-banner");
-  await expect(banner).toBeVisible();
-  await expect(banner).toHaveAttribute("role", "status");
-  await expect(banner).toContainText("Offline");
-  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await waitVisibleSingle(page, "account-screen");
+  await expect(page.getByTestId("offline-pack")).toHaveAttribute("data-online", "false");
+  await expect(page.getByTestId("offline-pack")).toHaveAttribute("data-state", "ready");
   const packButton = await page.getByTestId("offline-pack-download").boundingBox();
   expect(packButton?.height ?? 0).toBeGreaterThanOrEqual(44);
   await expect(page.getByTestId("offline-pack-download")).toBeDisabled();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 
-  // Offline preference and deck persistence: toggle theme and equip Garen, reload, still there.
+  await page.goto("/play", { waitUntil: "domcontentloaded" });
+  await waitVisibleSingle(page, "play-hub");
+  await expect(page.getByRole("heading", { level: 1, name: "Play" })).toBeAttached();
+  await dismissFirstTimeNotice(page);
+  const banner = page.getByTestId("offline-banner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toHaveAttribute("role", "status");
+  await expect(banner).toContainText("offline");
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+  // Online play says why it cannot start; Bot and Same device keep working.
+  await expect(goButton(page)).toBeDisabled();
+  await expect(page.getByTestId("play-opponent")).toContainText("Needs a connection");
+
+  // Offline preference and deck persistence: toggle theme and pick Garen, reload, still there.
   await page.getByTestId("theme-toggle").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: /^Equip Garen/ }).click();
+  await chooseDeck(page, "garen");
+  await chooseMode(page, "Bot");
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitVisibleSingle(page, "play-hub");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
+  await chooseMode(page, "Same device");
+  await expect(page.getByRole("link", { name: "Start game" })).toHaveAttribute("href", /p1=garen/);
   expect(await page.evaluate(() => localStorage.getItem("riftbound.theme"))).toBe("light");
   expect(await page.evaluate(() => localStorage.getItem("riftbound.play.equippedDeck"))).toBe(
     "garen",
   );
 
-  // Offline /play: the Online 1v1 card states the offline condition and its CTA lands on the
-  // honest offline state of /online; the solo modes stay available.
-  await expect(page.getByTestId("mode-online-offline")).toBeVisible();
-  await expect(page.getByTestId("mode-online-offline")).toHaveAttribute("role", "status");
-  await page.getByTestId("mode-online").getByRole("link", { name: "Play online" }).click();
-  await expect(page).toHaveURL(/\/online$/);
+  // Offline /online: the honest offline state, nothing to start.
+  await page.goto("/online");
   await settlePage(page);
   await expect(page.getByTestId("online-offline-banner")).toBeVisible();
   await expect(page.getByTestId("quick-match")).toBeDisabled();
   await page.goto("/play", { waitUntil: "domcontentloaded" });
   await waitVisibleSingle(page, "play-hub");
+  await chooseMode(page, "Bot");
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
 
   // Offline card library: initial shell renders, search falls back to the IndexedDB catalog.

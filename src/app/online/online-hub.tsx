@@ -29,7 +29,7 @@ import {
   type QuickMatchClient,
 } from "@/lib/sim/client/online/extensions/queue";
 import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connection";
-import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import { PROTOCOL_VERSION, type DeckChoice } from "@/lib/sim/online";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { MatchModeChoice, type MatchMode, type OnlineAccount } from "./match-mode-choice";
@@ -48,6 +48,7 @@ import {
   onlineWsUrl,
   readOnlineAuthToken,
   takeRequeueRequest,
+  takeRoomRequest,
   writeMatchOrigin,
   writeOnlineName,
   writeOnlineSession,
@@ -348,8 +349,9 @@ export function OnlineHub({
     [betaAccess, decks, defaultSeatName, disposeClient, online, router, seatCosmetics, authToken],
   );
 
+  // A saída da partida encontrada e o "Find match" do /play voltam para a fila sozinhos.
   useEffect(() => {
-    if (noticeParam !== "opponent-left" || !online) return;
+    if ((noticeParam !== "opponent-left" && noticeParam !== "find-match") || !online) return;
     const timer = window.setTimeout(() => {
       if (requeuedRef.current) return;
       requeuedRef.current = true;
@@ -364,7 +366,8 @@ export function OnlineHub({
       setMode(nextMode);
       if (nextDeck !== undefined) setDeckKey(nextDeck);
       startSearch(nextMode, nextDeck ?? "", true);
-      setQueueNotice(OPPONENT_LEFT_REQUEUE_NOTICE);
+      if (noticeParam === "opponent-left") setQueueNotice(OPPONENT_LEFT_REQUEUE_NOTICE);
+      else window.history.replaceState(null, "", window.location.pathname);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [betaAccess, decks, noticeParam, online, startSearch]);
@@ -451,6 +454,67 @@ export function OnlineHub({
     setPendingFocus("online-create-name");
   };
 
+  const startCreate = useCallback(
+    ({
+      seatName,
+      seed,
+      undo,
+      deck,
+    }: {
+      readonly seatName: string;
+      readonly seed?: number;
+      readonly undo: boolean;
+      readonly deck?: DeckChoice;
+    }) => {
+      connectionRef.current?.dispose();
+      setCreateError(null);
+      setBusy("create");
+      let settled = false;
+      const connection = connectOnline({
+        url: onlineWsUrl(),
+        hello: () => ({
+          type: "hello",
+          v: PROTOCOL_VERSION,
+          action: "create",
+          name: seatName,
+          ...(seed === undefined ? {} : { seed }),
+          ...(undo ? { practice: true } : {}),
+          ...(deck === undefined ? {} : { deck }),
+          ...(authToken === undefined ? {} : { authToken }),
+        }),
+        handlers: {
+          onStatus(status) {
+            if (!settled && (status === "reconnecting" || status === "closed")) {
+              settled = true;
+              setBusy(null);
+              setCreateError("Could not reach the game server.");
+              connection.dispose();
+            }
+          },
+          onMessage(message) {
+            if (message.type === "welcome") {
+              if (message.token !== undefined && message.seat !== undefined) {
+                writeOnlineSession(message.roomCode, message.token, message.seat);
+              }
+              writeOnlineName(seatName, accountId);
+              settled = true;
+              setBusy(null);
+              connection.dispose();
+              router.push(`/online/room/${message.roomCode}`);
+            } else if (message.type === "error") {
+              settled = true;
+              setBusy(null);
+              setCreateError(message.message);
+              connection.dispose();
+            }
+          },
+        },
+      });
+      connectionRef.current = connection;
+    },
+    [accountId, authToken, router],
+  );
+
   const createRoom = (event: React.FormEvent) => {
     event.preventDefault();
     if (!online) {
@@ -459,52 +523,32 @@ export function OnlineHub({
     }
     if (seedError !== null) return;
     if (busy !== null) return;
-    connectionRef.current?.dispose();
-    setCreateError(null);
-    setBusy("create");
-    const trimmed = normalizeOnlineName(name) ?? defaultSeatName;
-    let settled = false;
-    const connection = connectOnline({
-      url: onlineWsUrl(),
-      hello: () => ({
-        type: "hello",
-        v: PROTOCOL_VERSION,
-        action: "create",
-        name: trimmed,
-        ...(parsedSeed.seed === undefined ? {} : { seed: parsedSeed.seed }),
-        ...(practice ? { practice: true } : {}),
-        ...(authToken === undefined ? {} : { authToken }),
-      }),
-      handlers: {
-        onStatus(status) {
-          if (!settled && (status === "reconnecting" || status === "closed")) {
-            settled = true;
-            setBusy(null);
-            setCreateError("Could not reach the game server.");
-            connection.dispose();
-          }
-        },
-        onMessage(message) {
-          if (message.type === "welcome") {
-            if (message.token !== undefined && message.seat !== undefined) {
-              writeOnlineSession(message.roomCode, message.token, message.seat);
-            }
-            writeOnlineName(trimmed, accountId);
-            settled = true;
-            setBusy(null);
-            connection.dispose();
-            router.push(`/online/room/${message.roomCode}`);
-          } else if (message.type === "error") {
-            settled = true;
-            setBusy(null);
-            setCreateError(message.message);
-            connection.dispose();
-          }
-        },
-      },
+    startCreate({
+      seatName: normalizeOnlineName(name) ?? defaultSeatName,
+      ...(parsedSeed.seed === undefined ? {} : { seed: parsedSeed.seed }),
+      undo: practice,
     });
-    connectionRef.current = connection;
   };
+
+  // "Create a room" do /play: cria na chegada, com o deck e o undo escolhidos lá.
+  useEffect(() => {
+    if (noticeParam !== "create-room" || !online) return;
+    const timer = window.setTimeout(() => {
+      const request = takeRoomRequest();
+      if (request === null) return;
+      window.history.replaceState(null, "", window.location.pathname);
+      const option = decks.find((candidate) => deckOptionKey(candidate) === request.deckKey);
+      if (option !== undefined) setDeckKey(request.deckKey);
+      setPractice(request.undo);
+      setView("private");
+      startCreate({
+        seatName: defaultSeatName,
+        undo: request.undo,
+        ...(option?.isLegal === true ? { deck: deckChoiceOf(option, seatCosmetics) } : {}),
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [decks, defaultSeatName, noticeParam, online, seatCosmetics, startCreate]);
 
   const goToRoom = (rawCode: string, nameValue: string | undefined) => {
     const normalized = rawCode.trim().toUpperCase();

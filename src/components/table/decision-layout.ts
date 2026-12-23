@@ -80,34 +80,30 @@ export function promptOnTable(decision: PendingDecision | null): boolean {
  */
 export type TableTargetSide = "you" | "opponent" | "both";
 
-/** Which seat controls the card a target sits with, or null when it is not on the table. */
-function tableSideOf(view: GameState, id: string): Seat | null {
+/** Which side of the table the card a target sits with, or null when it is not on the table. */
+function tableSideOf(view: GameState, id: string): Seat | "both" | null {
   const cardId = id as CardInstanceId;
   const where = locateCard(view, cardId);
   if (where === null) return null;
-  if (
-    where.zone === "battlefield" ||
-    where.zone === "facedown" ||
-    where.zone === "battlefieldCard"
-  ) {
+  if (where.zone === "battlefieldCard" || where.zone === "facedown") return "both";
+  if (where.zone === "battlefield") {
     const card = view.cards[cardId];
-    if (!card) return null;
+    if (!card) return "both";
     // A card Attached to a unit sits on that unit's side of the table, not its
     // payer's side (e.g. an Equipment attached to an opponent's unit).
     const host = card.attachedTo === undefined ? undefined : view.cards[card.attachedTo];
-    return host?.controller ?? card.controller ?? null;
+    return host?.controller ?? card.controller ?? "both";
   }
-  if (where.zone === "chain") {
-    const card = view.cards[cardId];
-    return card?.controller ?? null;
-  }
+  if (where.zone === "chain") return null;
   return where.seat;
 }
 
 /**
  * #1309: the side of the table the legal targets of a `chooseObjects` are on,
  * relative to the deciding seat, or null when the choice is not on the table
- * (other kinds, cards looked at on a deck) or a target cannot be placed.
+ * (other kinds, cards looked at on a deck, targets outside the table). A target
+ * on the table without a side (a battlefield) counts as "both", so the compact
+ * bar keeps it reachable instead of falling back to the old centred panel.
  */
 export function tableTargetSide(
   view: GameState,
@@ -122,13 +118,15 @@ export function tableTargetSide(
   }
   let yours = 0;
   let theirs = 0;
+  let neutral = false;
   for (const id of decision.options) {
     const side = tableSideOf(view, id);
     if (side === null) return null;
-    if (side === seat) yours += 1;
+    if (side === "both") neutral = true;
+    else if (side === seat) yours += 1;
     else theirs += 1;
   }
-  if (yours > 0 && theirs > 0) return "both";
+  if (neutral || (yours > 0 && theirs > 0)) return "both";
   return yours > 0 ? "you" : "opponent";
 }
 

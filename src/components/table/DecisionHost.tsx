@@ -541,7 +541,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       }}
     >
       <div className={offBoard ? styles.peekBar : styles.panel}>
-        <p className={styles.lead}>
+        <p className={styles.lead} data-testid="objects-lead">
           {lead}
           {sides !== null ? (
             <>

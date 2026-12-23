@@ -5,7 +5,7 @@
  *
  * - Annie × Garen (seed 7): Traveling Merchant da mão -> Annie pede até 2 runas
  *   (chooseObjects no board) em 1600x800, 1440x900, 1366x768, 1280x720,
- *   1024x600 e paisagem 844x390, dark/light; Confirm aplica a decisão.
+ *   1024x600 e paisagem 844x390 e 740x360, dark/light; Confirm aplica a decisão.
  * - Deck salvo fixo (seed 4187): First Mate no turno 4 abre orderItems com 5
  *   itens reais; mede o mesmo contrato, rola o corpo internamente em 844x390,
  *   reordena e confirma.
@@ -131,6 +131,13 @@ const VIEWPORTS = [
   { name: "1280x720", width: 1280, height: 720 },
   { name: "1024x600", width: 1024, height: 600 },
   { name: "844x390", width: 844, height: 390 },
+] as const;
+
+// #1309: the Annie rune decision also proves the 740x360 landscape phone; the
+// orderItems decision keeps the list above so its saved-deck run stays shorter.
+const RUNE_VIEWPORTS = [
+  ...VIEWPORTS,
+  { name: "740x360", width: 740, height: 360 },
 ] as const;
 
 const THEMES = ["dark", "light"] as const;
@@ -848,7 +855,7 @@ test("desktop/landscape: Annie rune decision fits the viewport with header fixed
       "Annie - Dark Child: ready up to 2 runes",
     );
 
-    for (const viewport of VIEWPORTS) {
+    for (const viewport of RUNE_VIEWPORTS) {
       for (const theme of THEMES) {
         await pageA.setViewportSize({ width: viewport.width, height: viewport.height });
         await setTheme(pageA, theme);
@@ -862,10 +869,13 @@ test("desktop/landscape: Annie rune decision fits the viewport with header fixed
         });
         expect(metrics.kind, "rune decision kind").toBe("chooseObjects");
         expect(metrics.actions.some((action) => action.name === "Confirm")).toBe(true);
+        if (viewport.name === "844x390" || viewport.name === "740x360") {
+          await expect(pageA.getByTestId("decision")).toHaveAttribute("data-target-bar", "top");
+        }
         await expectBoardTargetsClickable(pageA, `${viewport.name} ${theme}`);
         if (
           (viewport.name === "1600x800" && (theme === "dark" || theme === "light")) ||
-          (viewport.name === "844x390" && theme === "dark")
+          viewport.name === "844x390"
         ) {
           await testInfo.attach(`runes-${viewport.name}-${theme}`, {
             body: await pageA.screenshot(),

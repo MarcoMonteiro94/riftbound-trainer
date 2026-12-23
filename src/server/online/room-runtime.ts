@@ -46,6 +46,8 @@ import {
 } from "@/lib/sim/online";
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
+import { PersonaProfiles } from "./persona-profiles";
+import { processSearchQueue, type SearchQueue } from "./search-queue";
 import {
   DEFAULT_PERSONA_PLAYER,
   DEFAULT_PERSONA_SETTINGS,
@@ -92,6 +94,10 @@ export class RoomRuntime {
   readonly personaSettings: PersonaSettings;
   readonly personaPlayer: PersonaPlayer;
   readonly onPersonaAction: ((sample: PersonaActionSample) => void) | undefined;
+  /** Busca fatiada das personas: uma por vez no processo (#1318). */
+  readonly personaSearch: SearchQueue;
+  /** Versão atual, prática e troca de deck, sempre entre partidas (#1318). */
+  readonly personaProfiles: PersonaProfiles;
   private readonly matchFinishedListeners = new Set<(room: ActiveRoom) => void>();
   readonly roomsByCode = new Map<string, ActiveRoom>();
   readonly clients = new Map<RoomConnection, ClientBinding>();
@@ -121,6 +127,13 @@ export class RoomRuntime {
     this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };
     this.personaPlayer = options.personaPlayer ?? DEFAULT_PERSONA_PLAYER;
     this.onPersonaAction = options.onPersonaAction;
+    this.personaSearch = options.personaSearch ?? processSearchQueue;
+    this.personaProfiles = new PersonaProfiles({
+      store: this.store,
+      now: this.now,
+      logger: this.logger,
+      onError: this.onError,
+    });
     this.scheduleTimer = options.schedule ?? defaultSchedule;
     this.extensions = createRoomExtensions(this);
   }
@@ -194,6 +207,19 @@ export class RoomRuntime {
     return run;
   }
 
+  /**
+   * Trabalho fora das filas (a busca de uma persona), para `drain` e o
+   * desligamento esperarem por ele.
+   */
+  trackBackground(work: Promise<unknown>): void {
+    this.pendingTasks += 1;
+    void work
+      .catch((error: unknown) => this.onError(error))
+      .finally(() => {
+        this.pendingTasks -= 1;
+      });
+  }
+
   async drain(): Promise<void> {
     while (this.pendingTasks > 0) {
       const work = [this.controlQueue, ...this.roomQueues.values()];
@@ -204,15 +230,15 @@ export class RoomRuntime {
 
   /**
    * Deletes expired rooms/matches from the store and drops them from memory.
-   * A lobby with an active seat connection is never discarded: its active TTL
-   * is refreshed before the store sweep (#1175).
+   * A lobby with an active seat connection (#1175) and a match being played by
+   * a persona (#1360) are never discarded: their active TTL is refreshed before
+   * the store sweep.
    */
   async sweepExpired(): Promise<void> {
     const now = this.now();
     for (const room of this.roomsByCode.values()) {
-      if (room.status !== "lobby") continue;
-      if (this.hasNoSeatConnections(room)) continue;
       if (room.record.expiresAt > now) continue;
+      if (!this.outlivesTtl(room)) continue;
       await this.setRoomExpiry(room, this.roomTtlMs);
     }
     if (this.store.sweep !== undefined) {
@@ -224,7 +250,7 @@ export class RoomRuntime {
     }
     for (const [code, room] of [...this.roomsByCode.entries()]) {
       if (room.record.expiresAt > now) continue;
-      if (room.status === "lobby" && !this.hasNoSeatConnections(room)) continue;
+      if (room.status === "lobby" && !this.hasNoOccupants(room)) continue;
       this.discardRoom(code, room);
       this.shortenedIdleRooms.delete(code);
     }
@@ -243,13 +269,30 @@ export class RoomRuntime {
     room.record = nextRecord;
   }
 
-  private hasNoSeatConnections(room: ActiveRoom): boolean {
-    return room.conns.p1 === undefined && room.conns.p2 === undefined;
+  /** A persona has no socket: it holds its seat while its match is being played (#1360). */
+  private isPersonaPlaying(room: ActiveRoom, seat: Seat): boolean {
+    if (room.status !== "playing" || !this.personaSettings.enabled) return false;
+    return room.seats[seat]?.personaId !== undefined;
   }
 
-  /** No seat connection and no spectator socket is attached to the room. */
+  /** Someone holds the seat: a socket, or a persona in a running match. */
+  isSeatOccupied(room: ActiveRoom, seat: Seat): boolean {
+    return room.conns[seat] !== undefined || this.isPersonaPlaying(room, seat);
+  }
+
+  private hasNoOccupants(room: ActiveRoom): boolean {
+    return !SEATS.some((seat) => this.isSeatOccupied(room, seat));
+  }
+
+  /** Rooms whose active TTL is renewed instead of letting them expire. */
+  private outlivesTtl(room: ActiveRoom): boolean {
+    if (room.status === "lobby") return !this.hasNoOccupants(room);
+    return SEATS.some((seat) => this.isPersonaPlaying(room, seat));
+  }
+
+  /** No seat occupant and no spectator socket is attached to the room. */
   isRoomEmpty(room: ActiveRoom): boolean {
-    if (!this.hasNoSeatConnections(room)) return false;
+    if (!this.hasNoOccupants(room)) return false;
     return this.presenceFor(room).spectators === 0;
   }
 
@@ -262,14 +305,14 @@ export class RoomRuntime {
   }
 
   /**
-   * Abandons a room once no seat is connected (explicit `leave` in a running
+   * Abandons a room once no seat is occupied (explicit `leave` in a running
    * match, or a bound socket moving to another room): short TTL and immediate
    * memory release, dropping any attached spectator sockets. Lobby rooms are
    * never shortened here (#1175): only an explicit host `leave` closes them;
    * a dropped socket or navigation keeps the invite alive for its active TTL.
    */
   async abandonRoomIfEmpty(room: ActiveRoom): Promise<boolean> {
-    if (!this.hasNoSeatConnections(room)) return false;
+    if (!this.hasNoOccupants(room)) return false;
     if (room.status === "lobby") return false;
     const ttl = room.status === "finished" ? this.finishedRoomTtlMs : this.abandonedRoomTtlMs;
     await this.setRoomExpiry(room, ttl);
@@ -320,7 +363,7 @@ export class RoomRuntime {
     if (room.status === "lobby") return false;
     // Spectators never count as occupancy: an idle playing room with no seat
     // leaks no grace and is released even while someone watches it (#1120).
-    if (!this.hasNoSeatConnections(room)) return false;
+    if (!this.hasNoOccupants(room)) return false;
     await this.setRoomExpiry(room, this.abandonedRoomTtlMs);
     this.shortenedIdleRooms.add(room.record.code);
     if (this.roomsByCode.get(room.record.code) !== room) return false;
@@ -736,7 +779,7 @@ export class RoomRuntime {
     if (active !== undefined) {
       const now = this.now();
       if (active.record.expiresAt > now) return active;
-      if (active.status === "lobby" && !this.hasNoSeatConnections(active)) {
+      if (this.outlivesTtl(active)) {
         await this.setRoomExpiry(active, this.roomTtlMs);
         return active;
       }
@@ -861,6 +904,9 @@ export class RoomRuntime {
       ...(rankedResults === undefined ? {} : { rankedResults }),
       ...(rankedResultError === undefined ? {} : { rankedResultError }),
     };
+    // Another queue may have loaded the same room while this one read the store.
+    const loaded = this.roomsByCode.get(record.code);
+    if (loaded !== undefined) return loaded;
     this.roomsByCode.set(record.code, room);
     this.notifyRoomLoaded(room);
     return room;

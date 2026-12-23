@@ -1,5 +1,5 @@
-import { PlayPageSkeleton } from "@/components/states/Skeletons";
+import { PlaySkeleton } from "./play-skeleton";
 
 export default function Loading() {
-  return <PlayPageSkeleton />;
+  return <PlaySkeleton />;
 }

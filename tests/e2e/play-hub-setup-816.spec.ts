@@ -1,9 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { openSetup } from "./helpers";
+import {
+  chooseDeck,
+  chooseMatchOptions,
+  chooseMode,
+  chooseOpponentDeck,
+  goParams,
+  openPlay,
+} from "./support/play";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
 
-// #816: starter shortcuts and each deck's Play button on /play carry the visible
-// Match setup (bot level, First Player and opponent deck) into /practice.
+// #816: whichever deck you pick on /play, the visible match setup (bot level, First
+// Player and the bot's deck) is carried into /practice (#1301 table).
 const annie = STARTER_DECKS[0]!;
 const localList = {
   legend: annie.legend,
@@ -18,9 +26,7 @@ const localList = {
   battlefields: annie.battlefields,
 };
 
-test("Match setup carries into Play vs Bot, starter shortcuts and saved deck Play", async ({
-  page,
-}) => {
+test("Match setup carries into Play vs Bot for starters and saved decks", async ({ page }) => {
   await page.addInitScript((list) => {
     window.localStorage.setItem(
       "riftbound.localDecks",
@@ -29,40 +35,21 @@ test("Match setup carries into Play vs Bot, starter shortcuts and saved deck Pla
       ]),
     );
   }, localList);
-  await page.goto("/play");
-  const setup = page.getByTestId("prematch");
-  await expect(setup).toBeVisible();
+  await openPlay(page);
+  await chooseMode(page, "Bot");
+  await chooseOpponentDeck(page, "annie");
+  await chooseMatchOptions(page, { level: "Master", first: "Me" });
 
-  await setup.locator("#setup-opponent").selectOption("annie");
-  await setup.getByRole("button", { name: "Master", exact: true }).click();
-  await setup.getByRole("button", { name: "Me", exact: true }).click();
-
-  const params = async (link: ReturnType<typeof page.getByRole>) =>
-    new URL((await link.getAttribute("href"))!, "http://local").searchParams;
-
-  const bot = await params(page.getByRole("link", { name: "Play vs Bot" }));
-  expect(bot.get("p2")).toBe("annie");
-  expect(bot.get("level")).toBe("mestre");
-  expect(bot.get("first")).toBe("p1");
-
-  for (const [name, deck] of [
-    ["Annie – Dark Child", "annie"],
-    ["Garen – Might of Demacia", "garen"],
-  ] as const) {
-    const starter = await params(page.getByRole("link", { name: `Play ${name}` }).first());
-    expect(starter.get("p1")).toBe(deck);
-    expect(starter.get("p2")).toBe("annie");
-    expect(starter.get("level")).toBe("mestre");
-    expect(starter.get("first")).toBe("p1");
+  for (const deck of ["annie", "local-i816", "garen"]) {
+    await chooseDeck(page, deck);
+    const params = await goParams(page);
+    expect(params.get("p1")).toBe(deck);
+    expect(params.get("p2")).toBe("annie");
+    expect(params.get("level")).toBe("mestre");
+    expect(params.get("first")).toBe("p1");
   }
 
-  const saved = await params(page.getByTestId("deck-play-local-i816"));
-  expect(saved.get("p1")).toBe("local-i816");
-  expect(saved.get("p2")).toBe("annie");
-  expect(saved.get("level")).toBe("mestre");
-  expect(saved.get("first")).toBe("p1");
-
-  await page.getByRole("link", { name: "Play Garen – Might of Demacia" }).first().click();
+  await page.getByRole("link", { name: "Play vs Bot" }).click();
   await expect(page).toHaveURL(/\/practice\?/);
   const url = new URL(page.url());
   expect(url.searchParams.get("p1")).toBe("garen");
