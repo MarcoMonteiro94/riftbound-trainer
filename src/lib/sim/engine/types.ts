@@ -1749,7 +1749,13 @@ export type GameEvent =
       readonly random: boolean;
     }
   /** 417: `count` cards of `seat` went to the bottom of their decks (ids hidden there). */
-  | { readonly kind: "recycled"; readonly seat: Seat; readonly count: number }
+  | {
+      readonly kind: "recycled";
+      readonly seat: Seat;
+      readonly count: number;
+      /** How many of them are Runes, which go to the Rune Deck and aren't cards. */
+      readonly runes?: number;
+    }
   /** 428: `card` went to its owner's Banishment as `banishedId` (124); `by` caused it. */
   | {
       readonly kind: "banished";

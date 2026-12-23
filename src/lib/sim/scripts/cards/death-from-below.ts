@@ -1,12 +1,11 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Action]. Kill a unit at a battlefield. Then, if it had 3 :rb_might: or
- * less, you may play this from your trash for :rb_rune_rainbow:."
- *
- * The kill is mandatory; the permission to play it from the Trash is granted
- * to the card itself when the killed unit's Might was 3 or less (#412). It
- * follows the card to the new object in the Trash when the spell resolves.
+ * "[Action]. Kill a unit at a battlefield. Then, if it had 3 Might or less, do
+ * this: You may play this from your trash for [A]." (errata, #1405). The kill
+ * is mandatory; the replay is a Reflexive Trigger (388): its "you may" is
+ * answered as it is put on the Chain (388.4), with the card already in the
+ * Trash, and it gives no permission for later.
  */
 export const DEATH_FROM_BELOW: CardScript = {
   name: "Death from Below",
@@ -31,7 +30,16 @@ export const DEATH_FROM_BELOW: CardScript = {
           kind: "sequence",
           steps: [
             { kind: "kill", target: { bound: "unit" } },
-            { kind: "grantPlayFrom", fromZone: "trash", cost: { power: ["A"] } },
+            {
+              kind: "doThis",
+              may: true,
+              step: {
+                kind: "playCardFrom",
+                from: "trash",
+                filter: { self: true },
+                cost: { replaceBase: { power: ["A"] } },
+              },
+            },
           ],
         },
         else: { kind: "kill", target: { bound: "unit" } },

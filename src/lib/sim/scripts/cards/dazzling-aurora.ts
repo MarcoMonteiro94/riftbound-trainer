@@ -2,7 +2,8 @@ import type { CardScript } from "../schema";
 
 /**
  * "At the end of your turn, reveal cards from the top of your Main Deck until
- * you reveal a unit. Play it, ignoring its cost, and recycle the rest."
+ * you reveal a unit and banish it. Play it, ignoring its cost, and recycle the
+ * rest." (errata, #1405)
  */
 export const DAZZLING_AURORA: CardScript = {
   name: "Dazzling Aurora",
@@ -20,10 +21,11 @@ export const DAZZLING_AURORA: CardScript = {
             rest: "recycle",
             bind: "found",
           },
+          { kind: "banish", target: { bound: "found" }, bind: "banished" },
           {
             kind: "playCardFrom",
-            from: "mainDeck",
-            filter: { type: "unit", in: { bound: "found" } },
+            from: "banishment",
+            filter: { type: "unit", in: { bound: "banished" } },
             cost: { ignore: { all: true } },
           },
         ],

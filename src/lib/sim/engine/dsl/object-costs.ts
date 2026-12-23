@@ -13,7 +13,7 @@
 import type { Draft } from "immer";
 import { markCleanup } from "../cleanup";
 import { killUnits, isOnBoard } from "../damage";
-import { recycleInOrder } from "../deck";
+import { recycledEvent, recycleInOrder } from "../deck";
 import { InternalEngineError } from "../errors";
 import type { CardInstanceId, GameState, Seat } from "../types";
 import { locateCard, moveCard } from "../zones";
@@ -155,7 +155,7 @@ function payPart(
       }
       for (const [owner, owned] of byOwner) {
         const moved = recycleInOrder(draft, owner, owned, env.ctx.defs, events);
-        events.push({ kind: "recycled", seat: owner, count: moved.length });
+        events.push(recycledEvent(draft, owner, moved));
       }
       markCleanup(draft, "boardChange");
       return;

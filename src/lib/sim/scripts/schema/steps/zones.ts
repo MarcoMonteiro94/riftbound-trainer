@@ -139,6 +139,7 @@ const chooseFromLookedSchema = z.strictObject({
   chooser: whoSchema.optional(),
   filter: z.lazy(() => objectFilterSchema).optional(),
   count: targetCountSchema.optional(),
+  action: z.enum(["play", "draw"]).optional(),
   bind: nameSchema,
 }) satisfies z.ZodType<ChooseFromLookedStep>;
 

@@ -91,6 +91,8 @@ function cast(game: Game, defId: string, targets: readonly CardInstanceId[] = []
       if (targets.length > 0 && targets.every((id) => options.includes(id))) return [...targets];
       return [options[0]!];
     }
+    // Death from Below's "do this" replay (#1405): declined.
+    if (decision.kind === "yesNo") return false;
     throw new Error(`Unexpected decision ${decision.kind}`);
   });
 }

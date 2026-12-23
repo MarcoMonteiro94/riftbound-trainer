@@ -227,3 +227,7 @@
 .actions {
   max-width: 420px;
 }
+
+.facts a {
+  color: var(--color-text);
+}

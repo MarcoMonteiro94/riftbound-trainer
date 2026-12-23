@@ -52,7 +52,7 @@ import {
   type PlayAbilityPayload,
 } from "../play";
 import type { Reducer } from "../reducers";
-import { recycleInOrder } from "../deck";
+import { recycledEvent, recycleInOrder } from "../deck";
 import { activatePayWith } from "../rune-abilities";
 import {
   chainItemId,
@@ -325,7 +325,7 @@ function payCostRecycles(
   const events: GameEvent[] = [];
   for (const [owner, owned] of byOwner) {
     const moved = recycleInOrder(draft, owner, owned, defs, events);
-    events.push({ kind: "recycled", seat: owner, count: moved.length });
+    events.push(recycledEvent(draft, owner, moved));
   }
   return events;
 }

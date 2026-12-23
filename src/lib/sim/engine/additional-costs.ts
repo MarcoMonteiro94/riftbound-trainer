@@ -24,7 +24,7 @@
 import type { Draft } from "immer";
 import { markCleanup } from "./cleanup";
 import { killUnits } from "./damage";
-import { recycleInOrder } from "./deck";
+import { recycledEvent, recycleInOrder } from "./deck";
 import type { AdditionalCostSpec, CostExpr, ObjectCost, ObjectCostCount } from "./dsl/cost";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./dsl/evaluate";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
@@ -879,7 +879,7 @@ export function payAdditionalCosts(
         }
         for (const [owner, owned] of byOwner) {
           const moved = recycleInOrder(draft, owner, owned, env.defs, events);
-          events.push({ kind: "recycled", seat: owner, count: moved.length });
+          events.push(recycledEvent(draft, owner, moved));
           paidObjects.push(...moved);
         }
         markCleanup(draft, "boardChange");

@@ -193,8 +193,7 @@ function changesOwnPlay(ability: PassiveAbility): boolean {
             (effect.op.action === "counter" || effect.op.action === "playCard")) ||
           (effect.op.kind === "permission" &&
             effect.op.toLocation !== undefined &&
-            effect.op.fromZone === undefined &&
-            effect.op.timing === undefined)),
+            effect.op.fromZone === undefined)),
     )
   );
 }

@@ -35,7 +35,8 @@ function conquer(accept: boolean, play: boolean | undefined, deck: readonly stri
   settle(game);
   if (game.state.pendingDecision?.kind === "yesNo") game.decide(accept);
   settle(game);
-  if (play !== undefined && game.state.pendingDecision?.kind === "yesNo") game.decide(play);
+  // "You may banish one": choosing none declines the play.
+  if (play === false && game.state.pendingDecision?.kind === "chooseObjects") game.decide([]);
   driveWith(game, (decision) => {
     if (decision.kind === "chooseObjects") {
       const options = decision.options as readonly CardInstanceId[];
@@ -64,7 +65,9 @@ describe("Rek'sai - Void Burrower: When you conquer, you may exhaust me to revea
         kind: "sequence",
         steps: [
           { kind: "reveal", amount: 2, bind: "revealed" },
-          { kind: "may", step: { kind: "playCardFrom", from: "mainDeck" } },
+          { kind: "chooseFromLooked", count: { upTo: 1 } },
+          { kind: "banish" },
+          { kind: "playCardFrom", from: "banishment" },
           { kind: "recycle" },
         ],
       },
@@ -113,8 +116,6 @@ describe("Rek'sai - Void Burrower: When you conquer, you may exhaust me to revea
     becomeField(game, 0, "Vanguard Sergeant", null);
     const [mine] = namedIn(game, "p1", "base", unit.id);
     conquerWith(game, [mine!], 0);
-    settle(game);
-    game.decide(true);
     settle(game);
     game.decide(true);
     driveWith(game, (decision) => {

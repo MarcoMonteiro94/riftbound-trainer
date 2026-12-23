@@ -1,8 +1,9 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Vision]. When you recycle one or more cards, buff a friendly unit."
- * (Runes are not cards: a recycled rune does not trigger.)
+ * "[Vision]. When you recycle one or more cards to your Main Deck, buff a
+ * friendly unit." (Runes aren't cards: the engine's `recycled` trigger ignores
+ * an event made only of Runes.)
  */
 export const KARMA_CHANNELER: CardScript = {
   name: "Karma - Channeler",

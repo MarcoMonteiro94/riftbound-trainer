@@ -590,9 +590,6 @@ describe("E8 (#300): acceptance cards", () => {
     game.edit((draft) => void (draft.runePools.p1.energy = 0));
     game.play(voidRush.id);
     settle(game);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
-    game.decide(true);
-    settle(game);
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     expect([...optionsOf(game)].sort()).toEqual([top, second].sort());
     game.decide([top]);
@@ -615,7 +612,7 @@ describe("E8 (#300): acceptance cards", () => {
     );
     decline.play(voidRush.id);
     settle(decline);
-    decline.decide(false);
+    decline.decide([]);
     settle(decline);
     expect(namedIn(decline, "p1", "hand", poro.id)).toHaveLength(1);
     expect(namedIn(decline, "p1", "hand", dredger.id)).toHaveLength(1);

@@ -2,8 +2,8 @@ import type { CardScript } from "../schema";
 
 /**
  * "When I attack, you may reveal the top 2 cards of your Main Deck. You may
- * play one. Then recycle the rest. If the played card is a unit, you may play
- * it here."
+ * banish one, then play it. If it is a unit, you may play it here. Recycle the
+ * rest." (errata, #1405)
  */
 export const REKSAI_SWARM_QUEEN: CardScript = {
   name: "Rek'Sai - Swarm Queen",
@@ -18,13 +18,18 @@ export const REKSAI_SWARM_QUEEN: CardScript = {
         steps: [
           { kind: "reveal", amount: 2, bind: "revealed" },
           {
-            kind: "may",
-            step: {
-              kind: "playCardFrom",
-              from: "mainDeck",
-              filter: { in: { bound: "revealed" } },
-              location: { kind: "here", additional: true },
-            },
+            kind: "chooseFromLooked",
+            from: { bound: "revealed" },
+            count: { upTo: 1 },
+            bind: "chosen",
+            action: "play",
+          },
+          { kind: "banish", target: { bound: "chosen" }, bind: "banished" },
+          {
+            kind: "playCardFrom",
+            from: "banishment",
+            filter: { in: { bound: "banished" } },
+            location: { kind: "here", additional: true },
           },
           { kind: "recycle", target: { bound: "revealed" } },
         ],
