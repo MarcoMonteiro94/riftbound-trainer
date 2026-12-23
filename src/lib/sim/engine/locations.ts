@@ -22,6 +22,7 @@ import { PAID_LOCATION_EFFECTS } from "./effect-filters";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { isOpen, locationOf } from "./query";
+import { locateCard } from "./zones";
 import { hasRestriction } from "./restrictions";
 import {
   isPrintedUnitGear,
@@ -427,6 +428,27 @@ export function validPlayLocations(
           ),
       )
     : found;
+  // 811.1.d.1 (.a: gear too): from face down, only that battlefield.
+  const where = locateCard(state, cardId);
+  const hiddenAt =
+    where?.zone === "facedown"
+      ? state.battlefields[where.battlefield]!.card
+      : (pending?.payload.hiddenAt as CardInstanceId | undefined);
+  if (hiddenAt !== undefined) {
+    const there: Location = { kind: "battlefield", id: hiddenAt };
+    const blocked =
+      unitLike &&
+      hasRestriction(
+        state,
+        defs,
+        seat,
+        "playUnitToBattlefield",
+        providers,
+        { battlefield: hiddenAt },
+        effects,
+      );
+    return blocked ? [] : [there];
+  }
   // Sem repetição (822.2), Base primeiro, battlefields na ordem do tabuleiro.
   const order = (loc: Location) =>
     loc.kind === "base" ? -1 : state.battlefields.findIndex((bf) => bf.card === loc.id);

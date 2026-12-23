@@ -278,6 +278,18 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
     if (actorReadsEmptyBind(step, env)) return { did: false };
     const controller = tokenController(state, step, env);
     const p = plan(draft, step, env);
+    // 811.1.d.5: from face down, the unit tokens you play go to that battlefield.
+    const { hiddenAt } = env.frame;
+    if (
+      hiddenAt !== undefined &&
+      step.kind === "playToken" &&
+      p.type === "unit" &&
+      controller === env.frame.controller
+    ) {
+      const there: Location = { kind: "battlefield", id: hiddenAt };
+      const created = place(draft, step, env, p, there, p.count, controller);
+      return { did: created.length > 0, value: created };
+    }
     if (step.location === "chosen") {
       return chooseNext(
         draft,

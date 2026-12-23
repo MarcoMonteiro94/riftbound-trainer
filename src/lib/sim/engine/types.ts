@@ -1260,6 +1260,8 @@ export interface PendingTrigger {
   readonly eventPlayer?: Seat;
   /** The battlefield the triggering event names (a Score, a Combat, a Showdown). */
   readonly eventBattlefield?: CardInstanceId;
+  /** 811.1.d.3: a Play Effect of a permanent played from face down, to this battlefield. */
+  readonly hiddenAt?: CardInstanceId;
   /** Where the triggering card was played from, kept when the effect reads `playOrigin`. */
   readonly eventOrigin?: PlayOrigin;
 }
