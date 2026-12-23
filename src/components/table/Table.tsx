@@ -11,6 +11,8 @@ import { CosmeticsProvider } from "./cosmetics-context";
 import { DEFAULT_SEAT_COSMETICS } from "@/lib/cosmetics";
 import { boardTextScaleFactor } from "./board-text-scale";
 import { useBoardTextScale } from "./use-board-text-scale";
+import type { MainButtonPosition } from "./main-button-position";
+import positionStyles from "./main-action-positions.module.css";
 import styles from "./table.module.css";
 
 /** The whole table as one seat sees it, read-only. */
@@ -18,6 +20,9 @@ export function Table({
   table,
   turnAction,
   mainActionBand,
+  mainActionOverlay,
+  battlefieldAction,
+  mainButtonPosition,
   centerMainAction = false,
   spectator = false,
   activeSeat,
@@ -28,6 +33,12 @@ export function Table({
   readonly turnAction?: ReactNode;
   /** Center layout (#1294): the band between the battlefields and the player's zone. */
   readonly mainActionBand?: ReactNode;
+  /** #1295: beside-the-hand / phone Center layer over the table. */
+  readonly mainActionOverlay?: ReactNode;
+  /** #1295: click-the-table hotspot and pill, placed inside the battlefields host. */
+  readonly battlefieldAction?: ReactNode;
+  /** #1294, #1295: the resolved main button position for this device. */
+  readonly mainButtonPosition?: MainButtonPosition;
   readonly centerMainAction?: boolean;
   /** Spectator board (#929): neutral "Player 1"/"Player 2" labels and no hands. */
   readonly spectator?: boolean;
@@ -46,6 +57,7 @@ export function Table({
     activeSeat === undefined ? table.turnPlayer === seat : activeSeat === seat;
   const activeOpponent = activeFor(table.opponent.seat);
   const activeYou = activeFor(table.you.seat);
+  const position = mainButtonPosition ?? (centerMainAction ? "center" : "classic");
   return (
     <CosmeticsProvider
       bySeat={{
@@ -58,7 +70,7 @@ export function Table({
           className={styles.table}
           data-testid="table"
           data-viewer={table.viewer}
-          data-main-button={centerMainAction ? "center" : "classic"}
+          data-main-button={position}
           lang="en"
           style={{ "--board-text-scale": boardTextScaleFactor(textScale) } as CSSProperties}
         >
@@ -86,8 +98,10 @@ export function Table({
             data-area="battlefields"
             data-bf-count={table.battlefields.length}
             aria-label="Battlefields"
-            className={styles.battlefields}
+            className={`${styles.battlefields} ${positionStyles.battlefieldsHost}`}
+            data-table-action={battlefieldAction === undefined ? undefined : "true"}
           >
+            {battlefieldAction}
             {table.battlefields.map((battlefield) => (
               <Battlefield
                 key={battlefield.id}
@@ -125,6 +139,11 @@ export function Table({
             <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
           </div>
           <PlayerArea player={table.you} spectator={spectator} active={activeYou} task={taskYou} />
+          {mainActionOverlay === undefined ? null : (
+            <div className={positionStyles.layer} data-area="main-action-layer">
+              {mainActionOverlay}
+            </div>
+          )}
         </div>
       </div>
     </CosmeticsProvider>

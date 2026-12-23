@@ -26,6 +26,7 @@ import { ChainAction } from "./ChainPanel";
 import { anchorVars, useAnchorRect } from "./use-anchor-rect";
 import styles from "./battlefield-prompt.module.css";
 import { useOpponentName } from "./opponent-name";
+import { useMainButtonPosition } from "./use-main-button-position";
 
 /** How long the conquest note stays, as the toasts do. */
 export const CONQUEST_NOTE_MS = 2600;
@@ -77,6 +78,7 @@ function FlagIcon() {
 }
 
 export function BattlefieldPrompt({ seat, defs, conquest = null }: BattlefieldPromptProps) {
+  const position = useMainButtonPosition();
   const view = useView(seat);
   const opponentName = useOpponentName();
   const decision = usePendingDecision(seat);
@@ -105,6 +107,7 @@ export function BattlefieldPrompt({ seat, defs, conquest = null }: BattlefieldPr
   const place = defs[view.cards[battlefield]?.defId ?? ""]?.name ?? "the battlefield";
   const shared = {
     "data-testid": "battlefield-prompt",
+    "data-main-button": position,
     "data-preview-avoid": "",
     "data-anchored": art !== null ? "true" : undefined,
     "data-battlefield": battlefield,

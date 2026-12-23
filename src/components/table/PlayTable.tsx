@@ -57,7 +57,10 @@ import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-inte
 import { Table } from "./Table";
 import { useOpponentName } from "./opponent-name";
 import { MainActionBand } from "./MainActionBand";
-import { useMainButtonPosition } from "./use-main-button-position";
+import { ChainAction, useMainAction } from "./ChainPanel";
+import { MainActionOverlay } from "./MainActionOverlays";
+import { useMainButtonDesktop, useMainButtonPosition } from "./use-main-button-position";
+import { useResponseWindow } from "./response-window-context";
 import type { SeatCosmetics } from "@/lib/cosmetics";
 import { deriveSpotlight, showdownBattlefieldName } from "@/lib/sim/client/online/focus-cues";
 import styles from "./play.module.css";
@@ -182,7 +185,10 @@ export function PlayTable({
   const { defs, rules } = controller;
   const me = seat ?? controller.viewer;
   const mainButtonPosition = useMainButtonPosition();
-  const centerMainAction = mainButtonPosition === "center";
+  const mainButtonDesktop = useMainButtonDesktop();
+  const bandMainAction = mainButtonPosition === "center" && mainButtonDesktop;
+  const responseWindow = useResponseWindow();
+  const mainAction = useMainAction(me);
   const view = useView(me);
   const intents = useLegalIntents(me);
   const dispatch = useDispatch();
@@ -979,10 +985,24 @@ export function PlayTable({
                 <Table
                   table={table}
                   turnAction={turnAction}
-                  centerMainAction={centerMainAction}
+                  mainButtonPosition={mainButtonPosition}
                   mainActionBand={
-                    centerMainAction ? (
+                    bandMainAction ? (
                       <MainActionBand seat={me} defs={defs} table={table} />
+                    ) : undefined
+                  }
+                  mainActionOverlay={
+                    mainButtonPosition === "hand" ||
+                    (mainButtonPosition === "center" && !mainButtonDesktop) ? (
+                      <MainActionOverlay seat={me} defs={defs} table={table} />
+                    ) : undefined
+                  }
+                  battlefieldAction={
+                    mainButtonPosition === "table" &&
+                    view.status.kind !== "finished" &&
+                    responseWindow?.window == null &&
+                    mainAction.kind !== "endTurn" ? (
+                      <ChainAction seat={me} place="table" />
                     ) : undefined
                   }
                   activeSeat={spotlight === null ? undefined : spotlight.actor}

@@ -982,3 +982,259 @@
     background: var(--color-primary-soft);
   }
 }
+
+/* ---- #1295: the other main button positions -------------------------------
+   Side column (desktop 127x72 with the key under the label, phones 84x50
+   where End Turn lived), beside the hand (176x62 with a context line above,
+   phones 124x48 above the hand) and the compact Center card on phones
+   (98x44). Only the active position renders a button; the styles follow the
+   approved prototype (place, size and text). Tokens only. */
+
+.actionDock[data-place="side"],
+.actionDock[data-place="hand"],
+.actionDock[data-place="center-mobile"] {
+  width: 100%;
+}
+
+/* Side column and beside-the-hand keep the action's colour grammar: mind for
+   passPriority, success for the actions that move the game forward, dark glass
+   for End Turn and primary for Respond…. */
+.action[data-place="side"],
+.action[data-place="hand"],
+.action[data-place="center-mobile"] {
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
+  background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
+  color: var(--color-on-success);
+  font-family: var(--font-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.action[data-place="side"][data-kind="passPriority"],
+.action[data-place="hand"][data-kind="passPriority"],
+.action[data-place="center-mobile"][data-kind="passPriority"] {
+  border-color: color-mix(in srgb, var(--color-domain-mind) 70%, var(--color-border-hover));
+  background: color-mix(in srgb, var(--color-domain-mind) 78%, var(--color-bg-deep));
+}
+
+.action[data-place="side"][data-kind="endTurn"],
+.action[data-place="hand"][data-kind="endTurn"],
+.action[data-place="center-mobile"][data-kind="endTurn"] {
+  border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
+  background: color-mix(in srgb, var(--color-bg-deep) 88%, transparent);
+  color: var(--color-text);
+  text-transform: none;
+}
+
+.action[data-place="side"][data-gold="true"],
+.action[data-place="hand"][data-gold="true"],
+.action[data-place="center-mobile"][data-gold="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.action[data-place="side"][data-respond="true"],
+.action[data-place="hand"][data-respond="true"],
+.action[data-place="center-mobile"][data-respond="true"] {
+  border-color: var(--color-primary-line);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.action[data-place="side"]:disabled,
+.action[data-place="hand"]:disabled,
+.action[data-place="center-mobile"]:disabled,
+.action[data-place="side"][aria-disabled="true"],
+.action[data-place="hand"][aria-disabled="true"],
+.action[data-place="center-mobile"][aria-disabled="true"] {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-fill-2) 70%, transparent);
+  color: var(--color-text-disabled);
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .action[data-place="side"] {
+    flex-direction: column;
+    transform: translateY(-5px);
+    gap: 4px;
+    width: 100%;
+    height: 72px;
+    min-height: 72px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 17px;
+    letter-spacing: 0.03em;
+    line-height: 1.1;
+  }
+
+  .action[data-place="hand"] {
+    flex-direction: row;
+    gap: 10px;
+    width: 100%;
+    height: 62px;
+    min-height: 62px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 17px;
+    letter-spacing: 0.03em;
+    line-height: 1.1;
+  }
+
+  .action[data-place="side"] [data-shortcut-key] {
+    margin-left: 0;
+  }
+}
+
+@media (hover: hover) {
+  .action[data-place="side"]:enabled:not([aria-disabled="true"]):hover,
+  .action[data-place="hand"]:enabled:not([aria-disabled="true"]):hover {
+    background: color-mix(in srgb, var(--color-success) 88%, var(--color-bg-deep));
+  }
+
+  .action[data-place="side"][data-kind="passPriority"]:enabled:not([aria-disabled="true"]):hover,
+  .action[data-place="hand"][data-kind="passPriority"]:enabled:not([aria-disabled="true"]):hover {
+    background: color-mix(in srgb, var(--color-domain-mind) 88%, var(--color-bg-deep));
+  }
+
+  .action[data-place="side"][data-kind="endTurn"]:enabled:not([aria-disabled="true"]):hover,
+  .action[data-place="hand"][data-kind="endTurn"]:enabled:not([aria-disabled="true"]):hover {
+    border-color: color-mix(in srgb, var(--color-text) 42%, transparent);
+    background: color-mix(in srgb, var(--color-bg-deep) 84%, var(--color-text) 4%);
+  }
+
+  .action[data-place="side"][data-respond="true"]:enabled:not([aria-disabled="true"]):hover,
+  .action[data-place="hand"][data-respond="true"]:enabled:not([aria-disabled="true"]):hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+}
+
+.action[data-place="side"]:enabled:active,
+.action[data-place="hand"]:enabled:active,
+.action[data-place="center-mobile"]:enabled:active {
+  background: color-mix(in srgb, var(--color-success) 68%, var(--color-bg-deep));
+}
+
+.action[data-place="side"][data-kind="passPriority"]:enabled:active,
+.action[data-place="hand"][data-kind="passPriority"]:enabled:active,
+.action[data-place="center-mobile"][data-kind="passPriority"]:enabled:active {
+  background: color-mix(in srgb, var(--color-domain-mind) 66%, var(--color-bg-deep));
+}
+
+.action[data-place="side"][data-kind="endTurn"]:enabled:active,
+.action[data-place="hand"][data-kind="endTurn"]:enabled:active,
+.action[data-place="center-mobile"][data-kind="endTurn"]:enabled:active {
+  background: color-mix(in srgb, var(--color-bg-deep) 70%, var(--color-text) 8%);
+}
+
+.action[data-place="side"][data-respond="true"]:enabled:active,
+.action[data-place="hand"][data-respond="true"]:enabled:active,
+.action[data-place="center-mobile"][data-respond="true"]:enabled:active {
+  background: var(--color-tint-pressed);
+}
+
+/* Phones: the side column takes End Turn's 84x50 slot, beside the hand is
+   124x48 and the Center card button is 98x44. No key hints on touch. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .action[data-place="side"],
+  .action[data-place="hand"],
+  .action[data-place="center-mobile"] {
+    flex-direction: row;
+    gap: 6px;
+    border-radius: 4px;
+    font-size: 15px;
+    letter-spacing: 0;
+    line-height: 1.1;
+    text-transform: none;
+  }
+
+  .action[data-place="side"] {
+    width: 100%;
+    height: 50px;
+    min-height: 50px;
+    padding: 0 4px;
+  }
+
+  .action[data-place="hand"] {
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 4px;
+  }
+
+  .action[data-place="center-mobile"] {
+    width: 98px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+  }
+}
+
+@media (max-height: 500px) {
+  .action[data-place="side"],
+  .action[data-place="hand"] {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .action[data-place="side"] {
+    font-size: 13px;
+  }
+
+  .action[data-place="table"] {
+    min-height: var(--touch-min);
+  }
+}
+
+/* Phones: the compact chain panel stays beside the new action but never
+   repeats it (#1295). Side keeps the slot right of the 84px column; beside
+   the hand narrows so the 124px button on the right does not cover it. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .panel[data-main-button="side"] .resolve,
+  .panel[data-main-button="hand"] .resolve,
+  .panel[data-main-button="table"] .resolve,
+  .panel[data-main-button="center"] .resolve {
+    display: none;
+  }
+
+  .panel[data-main-button="side"] .summary,
+  .panel[data-main-button="hand"] .summary,
+  .panel[data-main-button="table"] .summary,
+  .panel[data-main-button="center"] .summary {
+    min-width: 0;
+  }
+
+  .panel[data-main-button="hand"] {
+    width: calc(100vw - var(--chain-slot-left, 0px) - 136px);
+  }
+
+  .panel[data-main-button="center"] {
+    display: none;
+  }
+}
+
+/* Desktop: the side panel keeps its stage and list; only its Resolve/Pass
+   button steps aside for every position except Classic. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .panel:not([data-main-button="classic"]) .resolve {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action[data-place="side"],
+  .action[data-place="hand"],
+  .action[data-place="center-mobile"] {
+    transition: none;
+  }
+}
+
+/* Landscape phone: the beside-the-hand button sits above the chain slot, so
+   the chain panel keeps its 160px slot. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .panel[data-main-button="hand"] {
+    width: var(--chain-slot-width, 160px);
+  }
+}

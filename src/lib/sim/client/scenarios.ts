@@ -14,6 +14,7 @@ import type {
   CardDefinition,
   CardDefinitionMap,
   GameConfigInput,
+  GameState,
   IntentInput,
   Seat,
 } from "@/lib/sim/engine";
@@ -48,6 +49,7 @@ import {
   BASE_GEAR_1337_INTENTS,
 } from "./fixtures/base-gear-1337";
 import { createMatchController, type MatchController } from "./match-controller";
+import { MAIN_BUTTON_FULL, MAIN_BUTTON_FULL_DEFS } from "./fixtures/main-button-full";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
 import { ROCKET_BARRAGE } from "@/lib/sim/scripts/cards/rocket-barrage";
@@ -60,6 +62,8 @@ export interface Scenario {
   readonly intents: readonly IntentInput[];
   /** #768: starts with "Auto resolve" on (the toggle's default in a match). */
   readonly autoResolveTriggers?: true;
+  /** #1295: ready state used as the controller baseline (no intent prefix replay). */
+  readonly baselineState?: GameState;
 }
 
 /** Seed 7: p1 is the First Player. */
@@ -617,6 +621,7 @@ export const SCENARIO_IDS = [
   "base-fan-1244-middle",
   "base-fan-1244-last",
   "crowded-field-1078",
+  "main-button-full-1295",
   "irelia-discount",
   "large-hand",
   "hidden-card",
@@ -1500,6 +1505,15 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
   },
+  "main-button-full-1295": {
+    description:
+      "#1295: a spell on the Chain with ten units per side (five on each battlefield) and eleven cards in hand.",
+    config: duelConfig(SEED),
+    defs: MAIN_BUTTON_FULL_DEFS,
+    viewer: "p1",
+    intents: [],
+    baselineState: MAIN_BUTTON_FULL.state,
+  },
   "large-hand": {
     description:
       "Turn 13: p1 has 11 cards in hand (large fan without scrolling, §5) and nothing on the board.",
@@ -1772,12 +1786,13 @@ export function isScenarioId(value: unknown): value is ScenarioId {
 }
 
 export function createScenarioController(id: ScenarioId): MatchController {
-  const { config, defs, viewer, intents, autoResolveTriggers } = SCENARIOS[id];
+  const { config, defs, viewer, intents, autoResolveTriggers, baselineState } = SCENARIOS[id];
   return createMatchController({
     config,
     defs,
     viewer,
-    initialIntents: intents,
+    initialIntents: baselineState === undefined ? intents : undefined,
+    ...(baselineState === undefined ? {} : { baselineState }),
     ...(autoResolveTriggers ? { autoResolveTriggers } : {}),
   });
 }

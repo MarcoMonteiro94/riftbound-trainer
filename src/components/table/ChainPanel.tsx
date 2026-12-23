@@ -22,7 +22,7 @@
  * Which seat the screen plays comes from outside (the hot-seat of #123); "You" is that seat.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useResponseWindow } from "./response-window-context";
 import type {
   CardDefinitionMap,
@@ -31,7 +31,13 @@ import type {
   IntentInput,
   Seat,
 } from "@/lib/sim/engine";
-import { useDispatch, useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
+import {
+  useDispatch,
+  useLegalIntents,
+  useMatchController,
+  usePendingDecision,
+  useView,
+} from "@/lib/sim/client/react";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
@@ -39,7 +45,8 @@ import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
 import { useOpponentName } from "./opponent-name";
 import { useBeacon, useFocusSpotlight } from "@/components/focus/focus-context";
-import { useMainButtonPosition } from "./use-main-button-position";
+import { useMainButtonDesktop, useMainButtonPosition } from "./use-main-button-position";
+import positionStyles from "./main-action-positions.module.css";
 import { ShortcutKey } from "./ShortcutKey";
 import { shortcutAriaKeys } from "./shortcuts";
 
@@ -73,6 +80,9 @@ function actionShortcut(intent: MainAction | undefined): "main" | "endTurn" | nu
  * battlefields and the player's zone.
  */
 export type ActionPlace = "column" | "chain" | "showdown" | "band";
+
+/** Slots that can host the one primary action (#1295). */
+export type ChainActionPlace = ActionPlace | "side" | "hand" | "table" | "center-mobile";
 
 /**
  * Whether `seat`'s pass of Priority reads "Resolve" rather than "Pass".
@@ -128,16 +138,163 @@ export function useMainAction(seat: Seat) {
  * place renders it; only the place `useMainAction` names shows the button.
  * The column keeps its empty dock, so the board does not shift.
  */
+/** The click-the-table notice, hidden when a crowded board would be covered. */
+function TableActionPill({
+  text,
+  shortcut,
+  seq,
+}: {
+  readonly text: string;
+  readonly shortcut: "main" | "endTurn" | null;
+  readonly seq: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [hidden, setHidden] = useState(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const measure = () => {
+      const box = element.getBoundingClientRect();
+      const board = element.closest<HTMLElement>('[data-testid="table"]');
+      if (box.width < 1 || box.height < 1 || board === null) return;
+      let covered = false;
+      const targets = board.querySelectorAll<HTMLElement>(
+        '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="you"] [data-area="hand"] [data-card-id], [data-area="you"] [data-rune-card]',
+      );
+      for (const target of targets) {
+        if (target.getClientRects().length === 0) continue;
+        const rect = target.getBoundingClientRect();
+        if (rect.width < 1 || rect.height < 1) continue;
+        const overlapX = Math.min(box.right, rect.right) - Math.max(box.left, rect.left);
+        const overlapY = Math.min(box.bottom, rect.bottom) - Math.max(box.top, rect.top);
+        if (overlapX > 1 && overlapY > 1) {
+          covered = true;
+          break;
+        }
+      }
+      setHidden((previous) => (previous === covered ? previous : covered));
+    };
+    measure();
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+    };
+  }, [seq, text]);
+  return (
+    <div className={positionStyles.tablePillWrap} aria-hidden="true">
+      <span
+        ref={ref}
+        className={`${positionStyles.tablePill} ${hidden ? positionStyles.tablePillHidden : ""}`}
+        data-testid={hidden ? undefined : "table-action-pill"}
+        data-hidden={hidden ? "true" : undefined}
+      >
+        <span className={positionStyles.tablePillText}>{text}</span>
+        {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+      </span>
+    </div>
+  );
+}
+
+interface ActionLockStore {
+  shown: string | null;
+  until: number;
+  timer: ReturnType<typeof setTimeout> | null;
+  listeners: Set<() => void>;
+}
+
+const lockStores = new WeakMap<object, ActionLockStore>();
+
+function lockStore(controller: object): ActionLockStore {
+  let store = lockStores.get(controller);
+  if (store === undefined) {
+    store = { shown: null, until: 0, timer: null, listeners: new Set() };
+    lockStores.set(controller, store);
+  }
+  return store;
+}
+
+function lockUntil(controller: object): number {
+  return lockStore(controller).until;
+}
+
+function lockIsActive(controller: object): boolean {
+  return Date.now() < lockUntil(controller);
+}
+
+function notifyLock(controller: object): void {
+  for (const listener of [...lockStore(controller).listeners]) listener();
+}
+
+/** Extends the shared 500ms lock and re-renders every subscribed action. */
+function lockFor(controller: object, ms: number): void {
+  const store = lockStore(controller);
+  store.until = Math.max(store.until, Date.now() + ms);
+  if (store.timer !== null) clearTimeout(store.timer);
+  store.timer = setTimeout(
+    () => {
+      store.timer = null;
+      notifyLock(controller);
+    },
+    Math.max(0, store.until - Date.now()),
+  );
+  notifyLock(controller);
+}
+
+function noteShownAction(controller: object, key: string): void {
+  const store = lockStore(controller);
+  if (store.shown !== null && store.shown !== key) lockFor(controller, 500);
+  store.shown = key;
+}
+
+function subscribeLock(controller: object, listener: () => void): () => void {
+  const store = lockStore(controller);
+  store.listeners.add(listener);
+  return () => {
+    store.listeners.delete(listener);
+  };
+}
+
+/** The shared 500ms lock of the one primary action (#1294, #1295). */
+function useActionLocked(controller: object): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeLock(controller, listener),
+    [controller],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => lockIsActive(controller),
+    () => false,
+  );
+}
+
+/** True while a modal/overlay owns the screen (Setup, preview, dialog, decision). */
+function modalOpen(): boolean {
+  if (typeof document === "undefined") return false;
+  return (
+    document.querySelector(
+      '[role="dialog"], [data-testid="setup-backdrop"], [data-testid="card-preview-backdrop"]',
+    ) !== null
+  );
+}
+
+/**
+ * The primary action button in every position (#1294, #1295). Only the place
+ * the active position names renders it, so one `chain-action` exists on
+ * screen. The 500ms lock on action changes and after a successful click is
+ * shared by all positions through the controller.
+ */
 export function ChainAction({
   seat,
   place = "column",
 }: {
   readonly seat: Seat;
-  readonly place?: ActionPlace;
+  readonly place?: ChainActionPlace;
 }) {
   const position = useMainButtonPosition();
-  const centered = position === "center";
-  const isBand = place === "band";
+  const desktop = useMainButtonDesktop();
+  const controller = useMatchController();
   const action = useMainAction(seat);
   const view = useView(seat);
   const intents = useLegalIntents(seat);
@@ -145,107 +302,144 @@ export function ChainAction({
   const decision = usePendingDecision(seat);
   const response = useResponseWindow();
   const spotlight = useFocusSpotlight();
-  const lockRef = useRef(0);
-  const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [locked, setLocked] = useState(false);
-  const lock = (ms: number) => {
-    lockRef.current = Date.now() + ms;
-    setLocked(true);
-    if (unlockTimer.current !== null) clearTimeout(unlockTimer.current);
-    unlockTimer.current = setTimeout(() => {
-      unlockTimer.current = null;
-      setLocked(false);
-    }, ms);
-  };
-  useEffect(
-    () => () => {
-      if (unlockTimer.current !== null) clearTimeout(unlockTimer.current);
-    },
-    [],
-  );
+  const locked = useActionLocked(controller);
   const [error, setError] = useState<string | null>(null);
-  const window = response?.window ?? null;
+  const pointerRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const pointerOkRef = useRef(true);
+
+  const over = view.status.kind === "finished" || action.over;
+  const windowOpen = response?.window ?? null;
+  const decisionMine = decision !== null && decision.seat === seat;
+  const decisionAny = decision !== null;
   const ownsAction =
     view.turn.turnPlayer === seat || view.chain.priority === seat || view.showdown?.focus === seat;
   const waiting =
-    isBand &&
-    centered &&
-    !action.over &&
+    !over &&
     action.intent === undefined &&
     (decision === null ? !ownsAction : decision.seat !== seat);
-  const decisionMine = decision !== null && decision.seat === seat;
   const playableOrMovable = intents.some(
     (intent) =>
       intent.type === "playCard" || intent.type === "hide" || intent.type === "standardMove",
   );
   const bandGold =
-    isBand &&
+    position === "center" &&
+    desktop &&
+    place === "band" &&
     action.kind === "endTurn" &&
     action.intent !== undefined &&
     !playableOrMovable &&
     !decisionMine;
-  const bandBeaconActive =
-    isBand &&
-    centered &&
-    !action.over &&
-    action.intent !== undefined &&
-    spotlight !== null &&
-    spotlight.yours;
-  const classicBeaconActive =
-    !isBand &&
-    !centered &&
-    action.place === place &&
-    !action.over &&
-    action.intent !== undefined &&
-    spotlight !== null &&
-    spotlight.yours;
-  const beacon = useBeacon(
-    centered ? bandBeaconActive : classicBeaconActive,
-    spotlight?.key ?? null,
-  );
 
-  // #1294: the lock follows the action, not the click. When the bot or the
-  // opponent swaps it under the pointer, a click aimed at the old one is ignored.
-  const bandAction =
-    !isBand || !centered ? null : window !== null ? "Respond…" : waiting ? "Waiting" : action.label;
-  const shownAction = useRef(bandAction);
-  useLayoutEffect(() => {
-    const before = shownAction.current;
-    shownAction.current = bandAction;
-    if (before !== null && bandAction !== null && before !== bandAction) lock(500);
-  }, [bandAction]);
+  const classicOwns =
+    position === "classic" && (place === "column" || place === "chain" || place === "showdown");
+  const classicSuppressed =
+    place !== "column" && action.place === place && !action.intent && decision?.seat === seat;
+  const classicVisible = classicOwns && action.place === place && !over && !classicSuppressed;
 
-  // Center (#1294): only the band renders the action; the panel, the showdown
-  // prompt and the action column never repeat it. The column keeps its dock so
-  // Switch seat and the phase stay put.
-  if (centered && !isBand) {
-    if (place === "column") {
-      return (
-        <div
-          className={styles.actionDock}
-          data-testid="chain-dock"
-          data-moved={action.place}
-          data-center="true"
-        />
-      );
+  type Variant =
+    | "classic"
+    | "band"
+    | "center-mobile"
+    | "side"
+    | "hand"
+    | "table-click"
+    | "table-endturn"
+    | "table-respond"
+    | "table-dock";
+  let variant: Variant | null = null;
+  if (position === "classic") {
+    if (classicVisible) variant = "classic";
+  } else if (position === "center") {
+    if (desktop) {
+      if (place === "band" && !over) variant = "band";
+    } else if (place === "center-mobile" && !over) {
+      variant = "center-mobile";
     }
-    return null;
+  } else if (position === "side") {
+    if (place === "column" && !over) variant = "side";
+  } else if (position === "hand") {
+    if (place === "hand" && !over) variant = "hand";
+  } else if (position === "table") {
+    if (!over) {
+      if (place === "column") {
+        if (windowOpen !== null) variant = "table-respond";
+        else if (action.kind === "endTurn") variant = "table-endturn";
+        else variant = "table-dock";
+      } else if (place === "table") {
+        if (windowOpen === null && action.kind !== "endTurn") variant = "table-click";
+      }
+    } else if (place === "column") {
+      variant = "table-dock";
+    }
   }
-  if (!centered && isBand) return null;
 
-  if (isBand) {
-    if (action.over) return null;
-    // #992: while the opponent's action awaits our legal response the button
-    // becomes a neutral "Respond…" that only reopens the Respond dialog.
-    if (window !== null) {
+  // Displayed text of the one action (#1294 band, #1295 every position).
+  const respond = windowOpen !== null;
+  const newText = respond ? "Respond…" : waiting ? "Waiting" : action.label;
+  const displayText =
+    variant === "table-click"
+      ? action.label
+      : variant === "classic"
+        ? respond && place === "chain"
+          ? "Respond…"
+          : action.label
+        : variant === "table-dock" || variant === null
+          ? null
+          : newText;
+
+  const activeKey =
+    variant !== null &&
+    variant !== "table-dock" &&
+    displayText !== "Respond…" &&
+    !(variant === "classic" && !classicVisible)
+      ? displayText
+      : null;
+  useLayoutEffect(() => {
+    if (activeKey === null) return;
+    noteShownAction(controller, activeKey);
+  }, [activeKey, controller]);
+
+  const runAction = (event?: { preventDefault(): void }) => {
+    const { intent } = action;
+    if (!intent) return;
+    if (lockIsActive(controller)) {
+      event?.preventDefault();
+      return;
+    }
+    const result = dispatch(intent);
+    if (result.ok) lockFor(controller, 500);
+    setError(result.ok ? null : result.error.message);
+  };
+
+  const cuedActive =
+    variant !== null &&
+    variant !== "table-dock" &&
+    !over &&
+    action.intent !== undefined &&
+    spotlight !== null &&
+    spotlight.yours &&
+    (variant === "band" || variant === "center-mobile" || variant === "side" || variant === "hand");
+  const classicBeaconActive =
+    variant === "classic" &&
+    !over &&
+    action.intent !== undefined &&
+    spotlight !== null &&
+    spotlight.yours;
+  const beacon = useBeacon(cuedActive || classicBeaconActive, spotlight?.key ?? null);
+
+  const shortcut = action.intent === undefined ? null : actionShortcut(action.intent);
+
+  // Classic (#537, #578): the existing places and rules, plus the shared lock.
+  if (variant === "classic") {
+    if (respond && place === "chain") {
       return (
-        <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
+        <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
           <button
             type="button"
             className={styles.action}
             data-testid="chain-action"
             data-kind="respond"
-            data-place="band"
+            data-place={place}
             data-respond="true"
             aria-haspopup="dialog"
             aria-expanded={response?.open}
@@ -257,38 +451,23 @@ export function ChainAction({
       );
     }
     const { intent } = action;
-    const shortcut = actionShortcut(intent);
     return (
-      <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
+      <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
         <button
           type="button"
           className={styles.action}
           data-testid="chain-action"
           data-kind={action.kind}
-          data-place="band"
-          data-gold={bandGold ? "true" : undefined}
-          data-waiting={waiting ? "true" : undefined}
-          data-locked={locked ? "true" : undefined}
-          data-cued={bandBeaconActive ? "true" : undefined}
+          data-place={place}
+          data-cued={classicBeaconActive ? "true" : undefined}
           data-beacon={beacon ? "true" : undefined}
-          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
-          // The lock is not `disabled`: the button keeps taking focus back when a
-          // decision closes, while clicks are ignored below.
-          disabled={!intent}
+          data-locked={locked ? "true" : undefined}
           aria-disabled={locked ? true : undefined}
-          onClick={(event) => {
-            if (!intent) return;
-            const now = Date.now();
-            if (now < lockRef.current) {
-              event.preventDefault();
-              return;
-            }
-            const result = dispatch(intent);
-            if (result.ok) lock(500);
-            setError(result.ok ? null : result.error.message);
-          }}
+          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
+          disabled={!intent}
+          onClick={(event) => runAction(event)}
         >
-          {bandAction}
+          {action.label}
           {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
         </button>
         {error && (
@@ -300,71 +479,261 @@ export function ChainAction({
     );
   }
 
-  // Classic (#537, #578): the existing places and rules, unchanged.
-  // #578: while this seat's decision is open the chain and the showdown wait on
-  // it; their button would only sit there disabled next to the prompt, so it
-  // steps aside. A seat waiting on the other's decision keeps it, disabled.
-  if (place !== "column" && action.place === place && !action.intent && decision?.seat === seat) {
-    return null;
-  }
-  // #666: with the match over there is no Priority to pass; the column keeps its empty dock.
-  if (action.place !== place || action.over) {
-    return place === "column" ? (
-      <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
-    ) : null;
-  }
-  // #992: while the opponent's action awaits our legal response, the old
-  // Resolve/Pass button becomes a neutral "Respond…" that only reopens the
-  // Respond dialog. The only way to pass is inside the dialog.
-  if (window != null && place === "chain") {
+  // Center desktop band (#1294): unchanged, now sharing the lock.
+  if (variant === "band") {
+    const { intent } = action;
     return (
-      <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
+      <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
         <button
           type="button"
           className={styles.action}
           data-testid="chain-action"
-          data-kind="respond"
-          data-place={place}
-          data-respond="true"
-          aria-haspopup="dialog"
-          aria-expanded={response?.open}
-          onClick={() => response?.reopen()}
+          data-kind={respond ? "respond" : action.kind}
+          data-place="band"
+          data-gold={bandGold ? "true" : undefined}
+          data-waiting={waiting && !respond ? "true" : undefined}
+          data-locked={!respond && locked ? "true" : undefined}
+          data-cued={cuedActive ? "true" : undefined}
+          data-beacon={beacon ? "true" : undefined}
+          data-respond={respond ? "true" : undefined}
+          aria-haspopup={respond ? "dialog" : undefined}
+          aria-expanded={respond ? response?.open : undefined}
+          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
+          disabled={respond ? false : !intent}
+          aria-disabled={!respond && locked ? true : undefined}
+          onClick={(event) => {
+            if (respond) {
+              response?.reopen();
+              return;
+            }
+            runAction(event);
+          }}
         >
-          Respond…
+          {newText}
+          {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
         </button>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
       </div>
     );
   }
-  const { intent } = action;
-  const shortcut = actionShortcut(intent);
-  return (
-    <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
-      <button
-        type="button"
-        className={styles.action}
-        data-testid="chain-action"
-        data-kind={action.kind}
-        data-place={place}
-        data-cued={classicBeaconActive ? "true" : undefined}
-        data-beacon={beacon ? "true" : undefined}
-        aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
-        disabled={!intent}
-        onClick={() => {
-          if (!intent) return;
-          const result = dispatch(intent);
-          setError(result.ok ? null : result.error.message);
-        }}
+
+  // Side column, beside the hand and the phone Center card share the same
+  // button grammar; only size and position change by place/device.
+  if (variant === "side" || variant === "hand" || variant === "center-mobile") {
+    const { intent } = action;
+    const placeValue = variant;
+    return (
+      <div
+        className={styles.actionDock}
+        data-testid="chain-dock"
+        data-place={placeValue}
+        data-moved={respond ? "chain" : undefined}
       >
-        {action.label}
-        {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
-      </button>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-    </div>
-  );
+        <button
+          type="button"
+          className={styles.action}
+          data-testid="chain-action"
+          data-kind={respond ? "respond" : action.kind}
+          data-place={placeValue}
+          data-gold={bandGold ? "true" : undefined}
+          data-waiting={waiting && !respond ? "true" : undefined}
+          data-locked={!respond && locked ? "true" : undefined}
+          data-cued={cuedActive ? "true" : undefined}
+          data-beacon={beacon ? "true" : undefined}
+          data-respond={respond ? "true" : undefined}
+          aria-haspopup={respond ? "dialog" : undefined}
+          aria-expanded={respond ? response?.open : undefined}
+          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
+          disabled={respond ? false : !intent}
+          aria-disabled={!respond && locked ? true : undefined}
+          onClick={(event) => {
+            if (respond) {
+              response?.reopen();
+              return;
+            }
+            runAction(event);
+          }}
+        >
+          {newText}
+          {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+        </button>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // Table position, End Turn / Respond stay buttons in the action column.
+  if (variant === "table-endturn" || variant === "table-respond") {
+    const { intent } = action;
+    const isRespond = variant === "table-respond";
+    return (
+      <div
+        className={styles.actionDock}
+        data-testid="chain-dock"
+        data-place="table"
+        data-moved={isRespond ? "chain" : undefined}
+      >
+        <button
+          type="button"
+          className={styles.action}
+          data-testid="chain-action"
+          data-kind={isRespond ? "respond" : action.kind}
+          data-place="table"
+          data-gold={bandGold ? "true" : undefined}
+          data-locked={!isRespond && locked ? "true" : undefined}
+          data-respond={isRespond ? "true" : undefined}
+          aria-haspopup={isRespond ? "dialog" : undefined}
+          aria-expanded={isRespond ? response?.open : undefined}
+          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
+          disabled={isRespond ? false : !intent}
+          aria-disabled={!isRespond && locked ? true : undefined}
+          onClick={(event) => {
+            if (isRespond) {
+              response?.reopen();
+              return;
+            }
+            runAction(event);
+          }}
+        >
+          {isRespond ? "Respond…" : action.label}
+          {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+        </button>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (variant === "table-dock") {
+    return (
+      <div
+        className={styles.actionDock}
+        data-testid="chain-dock"
+        data-moved={action.place}
+        data-place="table"
+      />
+    );
+  }
+
+  // Table position: click an empty spot on the battlefields (#1295). The
+  // hotspot is the accessible button (same name as the action); cards, units,
+  // runes, battlefield art and headers stay pickable above it. Drags, long
+  // presses and any open modal/decision never resolve.
+  if (variant === "table-click") {
+    const { intent } = action;
+    const top = view.chain.items[view.chain.items.length - 1];
+    const topCard = top?.sourceId ? view.cards[top.sourceId] : undefined;
+    const topName = topCard ? (controller.defs[topCard.defId]?.name ?? "Unknown card") : null;
+    const verb =
+      action.kind === "passFocus"
+        ? "pass Focus"
+        : action.label === "Resolve"
+          ? `resolve ${topName ?? "the Chain"}`
+          : "pass";
+    const word = desktop ? "Click" : "Tap";
+    const pillText = `${word} the table to ${verb}`;
+    const blocked = () =>
+      modalOpen() || decisionAny || view.status.kind === "finished" || windowOpen !== null;
+    return (
+      <>
+        <button
+          type="button"
+          className={positionStyles.tableHot}
+          data-testid="chain-action"
+          data-kind={action.kind}
+          data-place="table"
+          data-locked={locked ? "true" : undefined}
+          aria-label={action.label}
+          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
+          disabled={!intent}
+          aria-disabled={locked ? true : undefined}
+          onPointerDown={(event) => {
+            if (event.pointerType === "mouse" && event.button !== 0) return;
+            pointerRef.current = { x: event.clientX, y: event.clientY, t: Date.now() };
+            pointerOkRef.current = true;
+          }}
+          onPointerMove={(event) => {
+            const start = pointerRef.current;
+            if (start === null) return;
+            if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+              pointerOkRef.current = false;
+            }
+          }}
+          onPointerUp={(event) => {
+            const start = pointerRef.current;
+            if (start === null) return;
+            if (
+              Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8 ||
+              Date.now() - start.t >= 500
+            ) {
+              pointerOkRef.current = false;
+            }
+            pointerRef.current = null;
+          }}
+          onPointerCancel={() => {
+            pointerRef.current = null;
+            pointerOkRef.current = false;
+          }}
+          onClick={(event) => {
+            if (blocked()) return;
+            if (intent === undefined) return;
+            if (event.detail !== 0) {
+              if (!pointerOkRef.current) {
+                pointerOkRef.current = true;
+                return;
+              }
+            }
+            runAction(event);
+          }}
+        />
+        <TableActionPill text={pillText} shortcut={shortcut} seq={view.seq} />
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+      </>
+    );
+  }
+
+  // The action column keeps its empty dock so Switch seat and the phase stay
+  // put (Center #1294, the other positions #1295). Classic only shows the dock.
+  if (place === "column") {
+    if (position === "classic") {
+      if (over) {
+        return (
+          <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
+        );
+      }
+      if (variant === null) {
+        return (
+          <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
+        );
+      }
+    }
+    if (position === "center" || position === "hand") {
+      return (
+        <div
+          className={styles.actionDock}
+          data-testid="chain-dock"
+          data-moved={action.place}
+          data-center={position === "center" ? "true" : undefined}
+        />
+      );
+    }
+  }
+  return null;
 }
 
 /** The art of an item's source card, or its name on a plain tile. */
