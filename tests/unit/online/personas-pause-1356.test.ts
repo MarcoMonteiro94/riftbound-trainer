@@ -10,6 +10,7 @@ import {
   type PersonaSettings,
 } from "@/server/online/personas";
 import { QueueService } from "@/server/online/queue-service";
+import { TEST_NICKS } from "./persona-test-nicks";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { ActiveRoom, PersonaActionSample } from "@/server/online/room-types";
 
@@ -44,7 +45,8 @@ function server(
   } = {},
 ) {
   const clock = options.clock ?? { now: NOON };
-  const store = options.store ?? new MemoryOnlineStore({ now: () => clock.now });
+  const store =
+    options.store ?? new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: () => clock.now });
   let order = 0;
   const schedules: Scheduled[] = [];
   const schedule = (callback: () => void, ms: number) => {

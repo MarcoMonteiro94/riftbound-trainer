@@ -7,6 +7,7 @@ import {
   type PersonaSettings,
 } from "@/server/online/personas";
 import type { PersonaActionSample } from "@/server/online/room-types";
+import { TEST_NICKS } from "./persona-test-nicks";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
@@ -126,7 +127,8 @@ function makeHarness(
   const clock = options.clock ?? makeClock();
   const scheduler = makeScheduler(clock);
   const schedules = options.schedules ?? scheduler.schedules;
-  const store = options.store ?? new MemoryOnlineStore({ now: clock.now });
+  const store =
+    options.store ?? new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock.now });
   const samples: PersonaActionSample[] = [];
   const logs: { event: string; fields: Record<string, unknown> }[] = [];
   const persona: PersonaSettings = {
@@ -328,6 +330,26 @@ describe("#1315 persona room behavior", () => {
     const second = starts[1];
     expect(second?.type === "matchStart" && second.snapshot.matchId).toBe(room.session!.matchId);
     expect(JSON.stringify(connection.messages)).not.toContain("personaId");
+  });
+
+  it("starts a rematch under the persona's current nick (#1467)", async () => {
+    const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS });
+    const harness = makeHarness({ store });
+    const { connection, room } = await createPersonaMatch(harness);
+    await harness.manager.handleMessage(connection, {
+      type: "intent",
+      v: V,
+      intentId: "concede-1",
+      expectedSeq: 0,
+      intent: { type: "concede", seat: "p1" },
+    });
+    store.listPersonaNicks = async () => ({ [room.seats.p2!.personaId!]: "Renamed" });
+    await harness.manager.handleMessage(connection, { type: "rematch", v: V });
+    await advance(harness.clock, harness.schedules, harness.manager, 5_000);
+
+    expect(room.status).toBe("playing");
+    expect(room.seats.p2?.name).toBe("Renamed");
+    expect(room.record.seats.p2?.name).toBe("Renamed");
   });
 
   it("declines a rematch by leaving the room and rejects a new request", async () => {

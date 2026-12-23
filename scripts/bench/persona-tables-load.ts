@@ -52,6 +52,7 @@ import {
   openPersonaBrain,
   plannerPersonaPlayer,
   type PersonaPlayer,
+  PERSONA_IDS,
 } from "@/server/online/personas";
 import {
   SearchQueue,
@@ -143,7 +144,9 @@ function readProcStatus(): { rssKb: number; hwmKb: number } {
 }
 
 async function main(): Promise<void> {
-  const store = new MemoryOnlineStore();
+  const store = new MemoryOnlineStore({
+    personaNicks: Object.fromEntries(PERSONA_IDS.map((id) => [id, id])),
+  });
   const samples: PersonaActionSample[] = [];
   const search = new RecordingSearchQueue();
   let searchDeadlines = 0;

@@ -300,13 +300,6 @@
   line-height: var(--leading-small);
 }
 
-.noticeLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-min);
-  color: var(--color-text);
-}
-
 .emptyActions {
   display: flex;
   flex-wrap: wrap;

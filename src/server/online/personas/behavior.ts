@@ -324,7 +324,7 @@ export function pickPersona(options: PersonaPickOptions): Persona | null {
   return pool[index] ?? null;
 }
 
-/** The tournament deck list behind a persona (its public deck name is the nick). */
+/** The tournament deck list behind a persona. */
 export function personaTournamentDeck(
   persona: Persona,
   deckId: string = persona.tournamentDeckId,
@@ -334,6 +334,11 @@ export function personaTournamentDeck(
     throw new Error(`Persona ${persona.id} points to unknown deck ${deckId}`);
   }
   return deck;
+}
+
+/** Public deck name of a persona seat: the Legend's short name, e.g. "Fiora". */
+export function personaDeckName(deck: Pick<TournamentDeck, "legend">): string {
+  return deck.legend.split(" - ")[0]!;
 }
 
 export function personaDeckList(persona: Persona, deckId?: string): DeckList {

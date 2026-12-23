@@ -260,13 +260,12 @@ afterAll(async () => {
 });
 
 describe("personas schema and migration #1316", () => {
-  it("creates personas with the fixed catalog ids/nicks, RLS and no Auth accounts", async () => {
+  it("creates personas with the fixed catalog ids, a nick each, RLS and no Auth accounts", async () => {
     const rows = await sql<{ id: string; nick: string; ranked_id: string }[]>`
       select id, nick, ranked_id from personas order by id`;
     expect(rows).toHaveLength(PERSONAS.length);
-    expect(new Map(rows.map((row) => [row.id, row.nick]))).toEqual(
-      new Map(PERSONAS.map((persona) => [persona.id, persona.nick])),
-    );
+    expect(rows.map((row) => row.id).sort()).toEqual(PERSONAS.map((persona) => persona.id).sort());
+    expect(new Set(rows.map((row) => row.nick.trim().toLowerCase()).filter(Boolean)).size).toBe(24);
     expect(new Set(rows.map((row) => row.ranked_id)).size).toBe(PERSONAS.length);
     const authCount = await sql<{ count: number }[]>`
       select count(*)::int as count from auth.users where id in (

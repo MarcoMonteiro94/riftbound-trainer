@@ -212,6 +212,11 @@ export interface OnlineStore {
    */
   personaSchemaReady?(): Promise<boolean>;
   /**
+   * Nick atual de cada persona, por id (#1467). `null` sem a tabela. Sem nick
+   * a persona não joga: o id nunca vale como nome.
+   */
+  listPersonaNicks?(): Promise<Readonly<Record<string, string>> | null>;
+  /**
    * Versões gravadas de uma persona, da mais antiga à atual (#1318). `null`
    * sem a migration 0017: o servidor segue com o catálogo e não troca de deck.
    */
@@ -233,6 +238,8 @@ export interface OnlineStore {
 }
 
 export interface MemoryOnlineStoreOptions {
+  /** Nicks das personas; sem eles nenhuma persona joga. */
+  readonly personaNicks?: Readonly<Record<string, string>>;
   /** Clock for timestamps/TTL (default `Date.now`). */
   readonly now?: () => number;
   /** Id generator for new rooms/matches (default `crypto.randomUUID`). */
@@ -268,8 +275,10 @@ export class MemoryOnlineStore implements OnlineStore {
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly roomTtlMs: number;
+  private readonly personaNicks: Readonly<Record<string, string>> | null;
 
   constructor(options: MemoryOnlineStoreOptions = {}) {
+    this.personaNicks = options.personaNicks ?? null;
     this.now = options.now ?? (() => Date.now());
     this.newId = options.newId ?? defaultNewId;
     this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
@@ -479,6 +488,10 @@ export class MemoryOnlineStore implements OnlineStore {
 
   async personaSchemaReady(): Promise<boolean> {
     return true;
+  }
+
+  async listPersonaNicks(): Promise<Readonly<Record<string, string>> | null> {
+    return this.personaNicks;
   }
 
   async listPersonaVersions(personaId: string): Promise<PersonaVersionRecord[]> {

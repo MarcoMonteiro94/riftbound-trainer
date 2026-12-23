@@ -5,6 +5,7 @@ import {
   seasonFor,
   type ServerMessage,
 } from "@/lib/sim/online";
+import { TEST_NICKS, testNick } from "./persona-test-nicks";
 import {
   heuristicPersonaPlayer,
   PERSONAS,
@@ -122,7 +123,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
       },
     };
   };
-  const store = options.store ?? new TableStore({ now: clock.now });
+  const store = options.store ?? new TableStore({ personaNicks: TEST_NICKS, now: clock.now });
   const logs: { event: string; fields: Record<string, unknown> }[] = [];
   const persona: PersonaSettings = {
     enabled: options.enabled ?? true,
@@ -242,8 +243,8 @@ describe("#1317 persona x persona tables scheduler", () => {
       const p1 = room.seats.p1!.personaId!;
       const p2 = room.seats.p2!.personaId!;
       expect(p1).not.toBe(p2);
-      expect(room.seats.p1!.name).toBe(PERSONAS.find((persona) => persona.id === p1)!.nick);
-      expect(room.seats.p2!.name).toBe(PERSONAS.find((persona) => persona.id === p2)!.nick);
+      expect(room.seats.p1!.name).toBe(testNick(p1));
+      expect(room.seats.p2!.name).toBe(testNick(p2));
       expect(room.record.seats.p1?.personaId).toBe(p1);
       expect(room.record.seats.p2?.personaId).toBe(p2);
       // Never a client token or label about personas in the room view.
@@ -481,7 +482,7 @@ describe("#1317 persona x persona tables scheduler", () => {
 
   it("resumes playing persona tables after a server restart", async () => {
     const clock = makeClock();
-    const store = new TableStore({ now: clock.now });
+    const store = new TableStore({ personaNicks: TEST_NICKS, now: clock.now });
     const first = makeHarness({ clock, store, tables: 1, turnTimeScale: 0.01 });
     await advance(first, 0);
     const original = tableRooms(first)[0]!;
@@ -510,7 +511,7 @@ describe("#1317 persona x persona tables scheduler", () => {
   });
 
   it("keeps persona x persona off without migration 0016 and leaves the human queue working", async () => {
-    const store = new TableStore({ now: () => NOON });
+    const store = new TableStore({ personaNicks: TEST_NICKS, now: () => NOON });
     store.schemaReady = false;
     const harness = makeHarness({
       store,

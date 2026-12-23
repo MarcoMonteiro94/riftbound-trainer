@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { findTournamentDeck } from "@/lib/sim/cards";
 import { catalogProfile, type PersonaPlayer } from "@/server/online/personas";
+import { TEST_NICKS } from "./persona-test-nicks";
 import { PERSONA_PREPARE_TIMEOUT_MS } from "@/server/online/persona-profiles";
 import { PERSONA_SEARCH_DEADLINE_MS, SearchQueue } from "@/server/online/search-queue";
 import type { OnlineLogger } from "@/server/online/log";
@@ -58,7 +59,7 @@ const matched = (connection: TestConnection): boolean =>
 
 describe("#1356 perfil da persona fora da fila de controle", () => {
   it("com o banco lento, Find match e pareamento entre pessoas não esperam", async () => {
-    const store = new HungStore({ now: () => NOON });
+    const store = new HungStore({ personaNicks: TEST_NICKS, now: () => NOON });
     const { manager, connection, join, fireDue } = harness(store, undefined, { tables: 1 });
     await join();
     fireDue();
@@ -77,7 +78,7 @@ describe("#1356 perfil da persona fora da fila de controle", () => {
   });
 
   it("passado o limite, a persona entra com o catálogo", async () => {
-    const store = new HungStore({ now: () => NOON });
+    const store = new HungStore({ personaNicks: TEST_NICKS, now: () => NOON });
     const { manager, connection, join, advance, fireDue } = harness(store);
     await join();
     fireDue();
@@ -92,7 +93,7 @@ describe("#1356 perfil da persona fora da fila de controle", () => {
   });
 
   it("só consulta as Estatísticas quando a troca de deck é possível", async () => {
-    const few = new CountingStore({ now: () => NOON });
+    const few = new CountingStore({ personaNicks: TEST_NICKS, now: () => NOON });
     for (let i = 0; i < 11; i += 1) {
       await record(few, {
         p1Legend: "other",
@@ -104,7 +105,7 @@ describe("#1356 perfil da persona fora da fila de controle", () => {
     await harness(few).play();
     expect(few.statsReads).toBe(0);
 
-    const many = new CountingStore({ now: () => NOON });
+    const many = new CountingStore({ personaNicks: TEST_NICKS, now: () => NOON });
     await seedLosingStreak(many);
     many.statsReads = 0;
     await harness(many).play();
@@ -183,7 +184,7 @@ describe("#1356 busca: sala com pessoa na frente, com prazo", () => {
       error: () => {},
     };
     const { manager, play, advance } = harness(
-      new MemoryOnlineStore({ now: () => NOON }),
+      new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: () => NOON }),
       undefined,
       {
         personaPlayer: endless,
@@ -203,7 +204,7 @@ describe("#1356 busca: sala com pessoa na frente, com prazo", () => {
 
 describe("#1356 log do deck usado", () => {
   it("depois de uma troca, registra o deck atual", async () => {
-    const store = new MemoryOnlineStore({ now: () => NOON });
+    const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: () => NOON });
     const newLegend = await seedLosingStreak(store);
     const logs: Record<string, unknown>[] = [];
     const logger: OnlineLogger = {

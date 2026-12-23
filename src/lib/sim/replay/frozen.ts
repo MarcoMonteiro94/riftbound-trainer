@@ -299,3 +299,31 @@ export function frozenPlayback(stored: ReaderReplay, players: MatchReplay["playe
     },
   };
 }
+
+/**
+ * Troca o nome de assentos nos passos guardados (#1467): o log e a mesa gravam
+ * o nome da época. Uma só passada, para dois nicks trocados entre si não se
+ * encadearem.
+ */
+export function renameReaderReplay(
+  stored: ReaderReplay,
+  renames: ReadonlyMap<string, string>,
+): ReaderReplay {
+  if (renames.size === 0) return stored;
+  const escaped = [...renames.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}_])(?:${escaped.join("|")})(?![\\p{L}\\p{N}_])`,
+    "gu",
+  );
+  const rename = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return value.replace(pattern, (found) => renames.get(found) ?? found);
+    }
+    if (Array.isArray(value)) return value.map(rename);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, rename(child)]));
+  };
+  return rename(stored) as ReaderReplay;
+}

@@ -35,6 +35,8 @@ import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import {
   PERSONAS,
   personaDeckList,
+  personaDeckName,
+  personaTournamentDeck,
   personaRankedId,
   pickPersona,
   type Persona,
@@ -87,6 +89,7 @@ interface PendingConnection {
 
 interface PreparedPersona extends PersonaPreparation {
   readonly persona: Persona;
+  readonly nick: string;
   readonly deck: ResolvedDeck;
 }
 
@@ -510,15 +513,24 @@ export class QueueService {
         list: personaDeckList(persona, deckId),
         cosmetics: normalizeSeatCosmetics({ cardback: persona.cardBack }),
       },
-      { deckName: persona.nick },
+      { deckName: personaDeckName(personaTournamentDeck(persona, deckId)) },
     );
   }
 
-  /** Banco e deck da persona, fora das filas do servidor (#1356). */
-  private async preparePersona(rt: RoomRuntime, persona: Persona): Promise<PreparedPersona> {
+  /**
+   * Banco e deck da persona, fora das filas do servidor (#1356). `null` sem
+   * nick: a persona não joga.
+   */
+  private async preparePersona(rt: RoomRuntime, persona: Persona): Promise<PreparedPersona | null> {
     const preparation = await rt.personaProfiles.prepare(persona);
+    const nick = rt.personaProfiles.nickOf(persona.id);
+    if (nick === null) {
+      rt.logger.warn("persona_nick_unavailable", { personaId: persona.id });
+      return null;
+    }
     return {
       persona,
+      nick,
       ...preparation,
       deck: await this.resolvePersonaDeck(persona, preparation.deckId),
     };
@@ -569,6 +581,7 @@ export class QueueService {
         this.preparePersona(rt, p1),
         this.preparePersona(rt, p2),
       ]);
+      if (first === null || second === null) return null;
       return await rt.enqueue(() => this.startPersonaTable(rt, first, second, mode));
     } catch (error) {
       rt.onError(error);
@@ -592,13 +605,13 @@ export class QueueService {
     const tokenP2 = rt.newToken();
     const seats = {
       p1: {
-        name: p1.nick,
+        name: first.nick,
         tokenHash: hashToken(tokenP1),
         personaId: p1.id,
         personaProfile: first.profile,
       },
       p2: {
-        name: p2.nick,
+        name: second.nick,
         tokenHash: hashToken(tokenP2),
         personaId: p2.id,
         personaProfile: second.profile,
@@ -748,6 +761,10 @@ export class QueueService {
         .then(([prepared, personaRating]) =>
           rt.enqueue(async () => {
             done();
+            if (prepared === null) {
+              if (this.waitingEntry(ticket) !== null) this.schedulePersonaRetry(rt, ticket);
+              return;
+            }
             await this.startPersonaMatch(rt, ticket, prepared, personaRating);
           }),
         )
@@ -812,7 +829,7 @@ export class QueueService {
         ...(ticket.accountId === undefined ? {} : { accountId: ticket.accountId }),
       },
       p2: {
-        name: persona.nick,
+        name: prepared.nick,
         tokenHash: hashToken(personaToken),
         personaId: persona.id,
         personaProfile: prepared.profile,
@@ -876,7 +893,7 @@ export class QueueService {
       matchId: room.session?.matchId ?? null,
       seat: "p2",
       personaId: persona.id,
-      nick: persona.nick,
+      nick: prepared.nick,
       deckId: prepared.deckId,
       mode: ticket.mode,
     });

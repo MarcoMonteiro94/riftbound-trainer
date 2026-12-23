@@ -91,15 +91,21 @@ function playedDeckId(room: ActiveRoom, seat: Seat, persona: Persona): string {
   return deck?.id ?? persona.tournamentDeckId;
 }
 
-/** Guarda no assento o perfil com que a próxima partida começa. */
-function setSeatProfile(room: ActiveRoom, seat: Seat, personaProfile: PersonaMatchProfile): void {
+/** Guarda no assento o perfil e o nick com que a próxima partida começa. */
+function setSeatProfile(
+  room: ActiveRoom,
+  seat: Seat,
+  personaProfile: PersonaMatchProfile,
+  nick: string | null,
+): void {
   const runtimeSeat = room.seats[seat];
   const recordSeat = room.record.seats[seat];
   if (runtimeSeat === undefined || recordSeat === undefined) return;
-  room.seats = { ...room.seats, [seat]: { ...runtimeSeat, personaProfile } };
+  const next = { personaProfile, ...(nick === null ? {} : { name: nick }) };
+  room.seats = { ...room.seats, [seat]: { ...runtimeSeat, ...next } };
   room.record = {
     ...room.record,
-    seats: { ...room.record.seats, [seat]: { ...recordSeat, personaProfile } },
+    seats: { ...room.record.seats, [seat]: { ...recordSeat, ...next } },
   };
 }
 
@@ -219,7 +225,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         matchId,
         seat,
         personaId: persona.id,
-        nick: persona.nick,
+        nick: room.seats[seat]?.name,
         deckId: playedDeckId(room, seat, persona),
         mode: room.record.mode,
       });
@@ -325,7 +331,9 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                   await personaLeavesRoom(room, seat);
                   return;
                 }
-                if (profile !== null) setSeatProfile(room, seat, profile);
+                if (profile !== null) {
+                  setSeatProfile(room, seat, profile, rt.personaProfiles.nickOf(persona.id));
+                }
                 const result = await castRematchVote(rt, room, seat);
                 if (!result.ok) {
                   rt.onError(

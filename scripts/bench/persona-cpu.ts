@@ -15,7 +15,7 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { DEFAULT_PERSONA_SETTINGS } from "@/server/online/personas";
+import { DEFAULT_PERSONA_SETTINGS, PERSONA_IDS } from "@/server/online/personas";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { PersonaActionSample } from "@/server/online/room-types";
@@ -38,7 +38,9 @@ function legalForSeat(legal: readonly IntentInput[]): IntentInput | null {
 }
 
 async function main(): Promise<void> {
-  const store = new MemoryOnlineStore();
+  const store = new MemoryOnlineStore({
+    personaNicks: Object.fromEntries(PERSONA_IDS.map((id) => [id, id])),
+  });
   const samples: PersonaActionSample[] = [];
   const manager = new RoomManager({
     store,

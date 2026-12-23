@@ -2,12 +2,13 @@
  * Catálogo fixo das 24 personas do online (issue #1315, parte 1/5).
  *
  * Persona não é bot do "Play vs Bot": aqui ela é um jogador simulado das
- * filas, com nick próprio, card back, um dos 8 decks de torneio, estilo
+ * filas, com card back, um dos 8 decks de torneio, estilo
  * (pesos da heurística), habilidade e faixa de tempo por jogada. Três personas
- * por deck; o nome do deck mostrado ao jogador é o nick da persona.
+ * por deck.
  *
- * Os nicks são inventados. A lista de nomes reais conferidos (fontes em
- * docs/tournament-decks.md) está em `tests/unit/online/personas-data.test.ts`.
+ * O `id` é um código interno (chave em `match_history`, `persona_versions` e
+ * `persona_measurements`) e nunca aparece para o jogador: o nick mora só na
+ * tabela `personas`.
  * Os horários (`activeHours`, UTC) definem quando cada persona costuma jogar;
  * ao menos uma persona de cada deck fica ativa em qualquer hora do dia.
  */
@@ -29,7 +30,6 @@ export interface PersonaActiveHours {
 
 export interface Persona {
   readonly id: string;
-  readonly nick: string;
   readonly cardBack: CardbackId;
   /** Id do deck em `TOURNAMENT_DECKS` com que a persona começa (versão 0). */
   readonly tournamentDeckId: string;
@@ -73,7 +73,6 @@ export const PERSONAS: readonly Persona[] = [
   // Kennen – Heart of the Tempest
   {
     id: "kuroz7",
-    nick: "kuroz7",
     cardBack: "cardback-calm",
     tournamentDeckId: "kennen-heart-of-the-tempest",
     styleId: "rusher",
@@ -87,7 +86,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "flickerfox",
-    nick: "flickerfox",
     cardBack: "cardback-fury",
     tournamentDeckId: "kennen-heart-of-the-tempest",
     styleId: "saver",
@@ -101,7 +99,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "RuneRush99",
-    nick: "RuneRush99",
     cardBack: "cardback-archive-gold",
     tournamentDeckId: "kennen-heart-of-the-tempest",
     styleId: "rusher",
@@ -116,7 +113,6 @@ export const PERSONAS: readonly Persona[] = [
   // Sett – The Boss
   {
     id: "VoidMuncher",
-    nick: "VoidMuncher",
     cardBack: "cardback-body",
     tournamentDeckId: "sett-the-boss",
     styleId: "holder",
@@ -130,7 +126,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "BrassBrawler",
-    nick: "BrassBrawler",
     cardBack: "cardback-fury",
     tournamentDeckId: "sett-the-boss",
     styleId: "holder",
@@ -144,7 +139,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "stack4ever",
-    nick: "stack4ever",
     cardBack: "cardback-order",
     tournamentDeckId: "sett-the-boss",
     styleId: "saver",
@@ -159,7 +153,6 @@ export const PERSONAS: readonly Persona[] = [
   // Rek'sai – Void Burrower
   {
     id: "SandCastle",
-    nick: "SandCastle",
     cardBack: "cardback-body",
     tournamentDeckId: "reksai-void-burrower",
     styleId: "rusher",
@@ -173,7 +166,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "GloomKnight",
-    nick: "GloomKnight",
     cardBack: "cardback-chaos",
     tournamentDeckId: "reksai-void-burrower",
     styleId: "rusher",
@@ -187,7 +179,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "BorrowedTide",
-    nick: "BorrowedTide",
     cardBack: "cardback-calm",
     tournamentDeckId: "reksai-void-burrower",
     styleId: "gambler",
@@ -202,7 +193,6 @@ export const PERSONAS: readonly Persona[] = [
   // Azir – Emperor of the Sands
   {
     id: "Zapz1n",
-    nick: "Zapz1n",
     cardBack: "cardback-order",
     tournamentDeckId: "azir-emperor-of-the-sands",
     styleId: "holder",
@@ -216,7 +206,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "Sunspire",
-    nick: "Sunspire",
     cardBack: "cardback-mind",
     tournamentDeckId: "azir-emperor-of-the-sands",
     styleId: "holder",
@@ -230,7 +219,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "gildedpawn",
-    nick: "gildedpawn",
     cardBack: "cardback-archive-gold",
     tournamentDeckId: "azir-emperor-of-the-sands",
     styleId: "saver",
@@ -245,7 +233,6 @@ export const PERSONAS: readonly Persona[] = [
   // Nasus – Curator of the Sands
   {
     id: "Nyxtral",
-    nick: "Nyxtral",
     cardBack: "cardback-mind",
     tournamentDeckId: "nasus-curator-of-the-sands",
     styleId: "holder",
@@ -259,7 +246,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "CuratorKid",
-    nick: "CuratorKid",
     cardBack: "cardback-chaos",
     tournamentDeckId: "nasus-curator-of-the-sands",
     styleId: "holder",
@@ -273,7 +259,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "DustJackal",
-    nick: "DustJackal",
     cardBack: "cardback-body",
     tournamentDeckId: "nasus-curator-of-the-sands",
     styleId: "saver",
@@ -288,7 +273,6 @@ export const PERSONAS: readonly Persona[] = [
   // Fiora – Grand Duelist
   {
     id: "TempoBlade",
-    nick: "TempoBlade",
     cardBack: "cardback-fury",
     tournamentDeckId: "fiora-grand-duelist",
     styleId: "saver",
@@ -302,7 +286,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "riposte_gg",
-    nick: "riposte_gg",
     cardBack: "cardback-order",
     tournamentDeckId: "fiora-grand-duelist",
     styleId: "saver",
@@ -316,7 +299,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "SilverParry",
-    nick: "SilverParry",
     cardBack: "cardback-archive-gold",
     tournamentDeckId: "fiora-grand-duelist",
     styleId: "gambler",
@@ -331,7 +313,6 @@ export const PERSONAS: readonly Persona[] = [
   // Irelia – Blade Dancer
   {
     id: "BladeCadence",
-    nick: "BladeCadence",
     cardBack: "cardback-calm",
     tournamentDeckId: "irelia-blade-dancer",
     styleId: "rusher",
@@ -345,7 +326,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "dancinblades",
-    nick: "dancinblades",
     cardBack: "cardback-fury",
     tournamentDeckId: "irelia-blade-dancer",
     styleId: "rusher",
@@ -359,7 +339,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "IoniaOrBust",
-    nick: "IoniaOrBust",
     cardBack: "cardback-mind",
     tournamentDeckId: "irelia-blade-dancer",
     styleId: "gambler",
@@ -374,7 +353,6 @@ export const PERSONAS: readonly Persona[] = [
   // Diana – Scorn of the Moon
   {
     id: "MoonlitTilt",
-    nick: "MoonlitTilt",
     cardBack: "cardback-mind",
     tournamentDeckId: "diana-scorn-of-the-moon",
     styleId: "gambler",
@@ -388,7 +366,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "lunar_lynx",
-    nick: "lunar_lynx",
     cardBack: "cardback-chaos",
     tournamentDeckId: "diana-scorn-of-the-moon",
     styleId: "rusher",
@@ -402,7 +379,6 @@ export const PERSONAS: readonly Persona[] = [
   },
   {
     id: "EclipseMain",
-    nick: "EclipseMain",
     cardBack: "cardback-calm",
     tournamentDeckId: "diana-scorn-of-the-moon",
     styleId: "holder",
@@ -419,7 +395,7 @@ export const PERSONAS: readonly Persona[] = [
 /**
  * Identidade Ranked fixa de cada persona (`personas.ranked_id` na migration
  * 0016, #1316/#1317): não é conta no Auth; é o `accountId` que o Elo usa em
- * `ranked_profiles`/`ranked_matches` e que a Classificação mostra pelo nick.
+ * `ranked_profiles`/`ranked_matches` e que a Classificação mostra pelo nick da tabela.
  * O teste `personas-data.test.ts` confere este mapa contra o SQL da migration.
  */
 export const PERSONA_RANKED_IDS: Readonly<Record<string, string>> = Object.freeze({

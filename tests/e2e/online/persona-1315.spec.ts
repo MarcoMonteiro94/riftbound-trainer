@@ -2,19 +2,27 @@
  * E2E #1315 (personas 1/5): um jogador entra na fila Casual, uma persona entra
  * no lugar de um humano depois da espera, joga a partida até o resultado e
  * aceita o pedido de Rematch. Roda em 1440x900 e 390x844; o nome do oponente é
- * um nick de persona (nunca o nome do deck de torneio) e nenhum texto diz que é
+ * um nick da tabela `personas` (nunca o nome do deck de torneio) e nenhum texto diz que é
  * uma persona/bot.
  */
 
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { PERSONAS } from "../../../src/server/online/personas/catalog";
+import postgres from "postgres";
 import { TOURNAMENT_DECKS as DECKS } from "../../../src/lib/sim/cards";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
 import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
+// O nick só existe na tabela `personas` (#1467).
+test.skip(!process.env.DATABASE_URL, "persona nicks live in Postgres");
+
 test.beforeAll(async () => {
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  for (const row of await sql<{ nick: string }[]>`select nick from personas`) {
+    PERSONA_NICKS.add(row.nick);
+  }
+  await sql.end();
   fixture = await startOnlineFixture({
     env: {
       ONLINE_PERSONAS: "1",
@@ -39,7 +47,7 @@ test.use({
   screenshot: "only-on-failure",
 });
 
-const PERSONA_NICKS = new Set(PERSONAS.map((persona) => persona.nick));
+const PERSONA_NICKS = new Set<string>();
 const TOURNAMENT_NAMES = new Set(DECKS.map((deck) => deck.name));
 
 interface Shape {
@@ -168,7 +176,7 @@ for (const shape of SHAPES) {
     await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, { timeout: 30_000 });
     await expect(page.getByTestId("match-table")).toBeVisible();
 
-    // The persona deck is shown under the persona's nick, never the tournament name.
+    // The plate shows the stored nick, never the tournament deck name.
     const opponentName = await page
       .getByTestId("player-plate-opponent")
       .getByTestId("player-name")

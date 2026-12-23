@@ -37,23 +37,6 @@ export function PersistenceNotice({ testId = "persistence-unavailable" }: { test
             Still unavailable
           </p>
         )}
-        <p className={styles.noticeNote}>
-          <span>See</span>
-          <a
-            href="https://github.com/MarcoMonteiro94/riftbound-trainer/blob/main/README.md"
-            className={styles.noticeLink}
-          >
-            README
-          </a>
-          <span>and</span>
-          <a
-            href="https://github.com/MarcoMonteiro94/riftbound-trainer/blob/main/.env.example"
-            className={styles.noticeLink}
-          >
-            .env.example
-          </a>
-          <span>to connect the local database.</span>
-        </p>
       </div>
     </div>
   );

@@ -51,6 +51,8 @@ export interface PersonaPreparation {
 
 export class PersonaProfiles {
   private readonly reservations: string[] = [];
+  /** Últimos nicks lidos com sucesso (#1467). */
+  private nicks: ReadonlyMap<string, string> = new Map();
 
   constructor(private readonly host: PersonaProfilesHost) {}
 
@@ -70,6 +72,21 @@ export class PersonaProfiles {
 
   reservedIds(): ReadonlySet<string> {
     return new Set(this.reservations);
+  }
+
+  /** Nick da última leitura que deu certo; `null` se nunca houve uma. */
+  nickOf(personaId: string): string | null {
+    return this.nicks.get(personaId) ?? null;
+  }
+
+  /** Falhou: os nicks já lidos continuam valendo. */
+  private async refreshNicks(): Promise<void> {
+    try {
+      const rows = await this.host.store.listPersonaNicks?.();
+      if (rows) this.nicks = new Map(Object.entries(rows));
+    } catch (error) {
+      this.host.onError(error);
+    }
   }
 
   /** `work` ou, passado o limite ou em erro, `fallback`. */
@@ -202,6 +219,7 @@ export class PersonaProfiles {
         const [stored, samples] = await Promise.all([
           this.versions(persona),
           this.recentMatches(persona),
+          this.refreshNicks(),
         ]);
         const version =
           stored === null
@@ -232,6 +250,7 @@ export class PersonaProfiles {
         const [stored, samples] = await Promise.all([
           this.versions(persona),
           this.recentMatches(persona),
+          this.refreshNicks(),
         ]);
         return this.profileOf(persona, stored ?? catalogVersion(persona), legend, samples);
       },
