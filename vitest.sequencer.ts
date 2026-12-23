@@ -34,6 +34,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/ai/mcts.test.ts": 16.6,
   "tests/unit/scripts/lot-670/activated-cost-parts.test.ts": 15.4,
   "tests/unit/ai/fuzz-legal-intents-regressions.test.ts": 13.2,
+  "tests/unit/engine/issue-1374-readable.test.ts": 10.7,
   "tests/unit/engine/issue-1359-production.test.ts": 8.3,
   "tests/unit/ai/levels.test.ts": 7.3,
   "tests/unit/client/scenarios.test.ts": 6.2,

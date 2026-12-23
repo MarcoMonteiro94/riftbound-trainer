@@ -80,9 +80,11 @@ jobs:
           wait "$TEST_DB_PID" || fail=1
           if [ -n "${BUILD_PID:-}" ]; then
             wait "$BUILD_PID" || fail=1
+            # Nada no JavaScript público pode citar o termo interno (#1370).
+            pnpm check:bundle > /tmp/bundle.log 2>&1 || fail=1
           fi
           pnpm typecheck > /tmp/typecheck.log 2>&1 || fail=1
-          for log in format lint real-play test-db build typecheck; do
+          for log in format lint real-play test-db build bundle typecheck; do
             if [ -f "/tmp/$log.log" ]; then
               echo "::group::$log"
               cat "/tmp/$log.log"

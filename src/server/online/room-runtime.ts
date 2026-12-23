@@ -131,6 +131,7 @@ export class RoomRuntime {
     this.personaProfiles = new PersonaProfiles({
       store: this.store,
       now: this.now,
+      schedule: (callback, ms) => this.schedule(callback, ms),
       logger: this.logger,
       onError: this.onError,
     });
@@ -267,6 +268,28 @@ export class RoomRuntime {
       this.onError(error);
     }
     room.record = nextRecord;
+  }
+
+  /**
+   * A match with a person is being played (#1356): against another person or a
+   * persona. A lobby is not a match, and a match nobody holds any more (both
+   * gone) does not count; a lone absent person counts until the disconnect
+   * grace concedes.
+   */
+  private hasPersonMatch(): boolean {
+    for (const room of this.roomsByCode.values()) {
+      if (room.status !== "playing" || this.hasNoOccupants(room)) continue;
+      const person = SEATS.some(
+        (seat) => room.seats[seat] !== undefined && room.seats[seat].personaId === undefined,
+      );
+      if (person) return true;
+    }
+    return false;
+  }
+
+  /** Persona x persona tables wait while a person plays (#1356). */
+  personaTablesPaused(): boolean {
+    return this.personaSettings.pauseTables && this.hasPersonMatch();
   }
 
   /** A persona has no socket: it holds its seat while its match is being played (#1360). */
