@@ -37,7 +37,9 @@ import {
   type UserSeasonPointInput,
   type UserStatsResponse,
 } from "@/lib/me-stats";
+import { REPLAY_FORMAT_VERSION } from "@/lib/sim/replay/format";
 import { rankedPositionSql } from "./leaderboard";
+import { isMissingReplayTableError } from "./match-replays";
 import { decks, matchHistory, personas, profiles, rankedMatches } from "./schema";
 import { isMissingPersonaSchemaError } from "./schema-compat";
 
@@ -133,7 +135,9 @@ interface OpponentProfileColumns {
 }
 
 interface ListJoinedHistoryRow
-  extends ListHistoryRowShape, RankedHistoryColumns, OpponentProfileColumns {}
+  extends ListHistoryRowShape, RankedHistoryColumns, OpponentProfileColumns {
+  readonly hasReplayRow: boolean;
+}
 
 interface DetailJoinedHistoryRow extends ListJoinedHistoryRow {
   readonly firstPlayer: string | null;
@@ -196,19 +200,59 @@ function rankedRatingsFromRow(row: RankedHistoryColumns): RankedRatingSnapshot |
   };
 }
 
-function joinedListQuery(db: UserStatsDb, accountId: string) {
+interface SchemaAvailability {
+  readonly persona: boolean;
+  readonly replay: boolean;
+}
+
+/**
+ * Repete a consulta sem as tabelas opcionais que ainda não existem no banco
+ * (deploy antes da migration): `personas` (#1316) e `match_replays` (#1364).
+ * Qualquer outro erro sobe como está.
+ */
+async function withSchemaFallback<T>(run: (schema: SchemaAvailability) => Promise<T>): Promise<T> {
+  let schema: SchemaAvailability = { persona: true, replay: true };
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await run(schema);
+    } catch (error) {
+      const missingPersona = schema.persona && isMissingPersonaSchemaError(error);
+      const missingReplay = schema.replay && isMissingReplayTableError(error);
+      if (!missingPersona && !missingReplay) throw error;
+      schema = {
+        persona: schema.persona && !missingPersona,
+        replay: schema.replay && !missingReplay,
+      };
+    }
+  }
+  throw new Error("User stats query failed after schema fallbacks");
+}
+
+/** `EXISTS` correlacionado: não lê jogadas, só a chave e a versão do formato. */
+function replayColumns(replay: boolean) {
+  return {
+    hasReplayRow: replay
+      ? sql<boolean>`exists (select 1 from match_replays where match_replays.match_id = ${matchHistory.matchId} and match_replays.format_version = ${REPLAY_FORMAT_VERSION})`
+      : sql<boolean>`false`,
+  };
+}
+
+function joinedListQuery(db: UserStatsDb, accountId: string, schema: SchemaAvailability) {
   const opponentProfile = alias(profiles, "opponent_profile");
   const opponentPersona = alias(personas, "opponent_persona");
-  const opponentPersonaId = sql<
-    string | null
-  >`case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2PersonaId} else ${matchHistory.p1PersonaId} end`;
-  return db
+  const opponentPersonaId = schema.persona
+    ? sql<
+        string | null
+      >`case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2PersonaId} else ${matchHistory.p1PersonaId} end`
+    : sql<string | null>`null`;
+  let query = db
     .select({
       ...listHistoryColumns,
+      ...replayColumns(schema.replay),
       opponentProfileId: opponentProfile.id,
       opponentDisplayName: opponentProfile.displayName,
-      opponentPersonaId: opponentPersona.id,
-      opponentPersonaNick: opponentPersona.nick,
+      opponentPersonaId: schema.persona ? opponentPersona.id : sql<string | null>`null`,
+      opponentPersonaNick: schema.persona ? opponentPersona.nick : sql<string | null>`null`,
       p1RankedBefore: rankedMatches.p1RatingBefore,
       p1RankedAfter: rankedMatches.p1RatingAfter,
       p2RankedBefore: rankedMatches.p2RatingBefore,
@@ -219,45 +263,29 @@ function joinedListQuery(db: UserStatsDb, accountId: string) {
       opponentProfile,
       sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
     )
-    .leftJoin(opponentPersona, sql`${opponentPersona.id} = ${opponentPersonaId}`)
-    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
+    .$dynamic();
+  if (schema.persona) {
+    query = query.leftJoin(opponentPersona, sql`${opponentPersona.id} = ${opponentPersonaId}`);
+  }
+  return query.leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
 }
 
-function joinedListQueryLegacy(db: UserStatsDb, accountId: string) {
-  const opponentProfile = alias(profiles, "opponent_profile");
-  return db
-    .select({
-      ...listHistoryColumns,
-      opponentProfileId: opponentProfile.id,
-      opponentDisplayName: opponentProfile.displayName,
-      opponentPersonaId: sql<string | null>`null`,
-      opponentPersonaNick: sql<string | null>`null`,
-      p1RankedBefore: rankedMatches.p1RatingBefore,
-      p1RankedAfter: rankedMatches.p1RatingAfter,
-      p2RankedBefore: rankedMatches.p2RatingBefore,
-      p2RankedAfter: rankedMatches.p2RatingAfter,
-    })
-    .from(matchHistory)
-    .leftJoin(
-      opponentProfile,
-      sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
-    )
-    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
-}
-
-function joinedDetailQuery(db: UserStatsDb, accountId: string) {
+function joinedDetailQuery(db: UserStatsDb, accountId: string, schema: SchemaAvailability) {
   const opponentProfile = alias(profiles, "opponent_profile");
   const opponentPersona = alias(personas, "opponent_persona");
-  const opponentPersonaId = sql<
-    string | null
-  >`case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2PersonaId} else ${matchHistory.p1PersonaId} end`;
-  return db
+  const opponentPersonaId = schema.persona
+    ? sql<
+        string | null
+      >`case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2PersonaId} else ${matchHistory.p1PersonaId} end`
+    : sql<string | null>`null`;
+  let query = db
     .select({
       ...detailHistoryColumns,
+      ...replayColumns(schema.replay),
       opponentProfileId: opponentProfile.id,
       opponentDisplayName: opponentProfile.displayName,
-      opponentPersonaId: opponentPersona.id,
-      opponentPersonaNick: opponentPersona.nick,
+      opponentPersonaId: schema.persona ? opponentPersona.id : sql<string | null>`null`,
+      opponentPersonaNick: schema.persona ? opponentPersona.nick : sql<string | null>`null`,
       p1RankedBefore: rankedMatches.p1RatingBefore,
       p1RankedAfter: rankedMatches.p1RatingAfter,
       p2RankedBefore: rankedMatches.p2RatingBefore,
@@ -268,30 +296,11 @@ function joinedDetailQuery(db: UserStatsDb, accountId: string) {
       opponentProfile,
       sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
     )
-    .leftJoin(opponentPersona, sql`${opponentPersona.id} = ${opponentPersonaId}`)
-    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
-}
-
-function joinedDetailQueryLegacy(db: UserStatsDb, accountId: string) {
-  const opponentProfile = alias(profiles, "opponent_profile");
-  return db
-    .select({
-      ...detailHistoryColumns,
-      opponentProfileId: opponentProfile.id,
-      opponentDisplayName: opponentProfile.displayName,
-      opponentPersonaId: sql<string | null>`null`,
-      opponentPersonaNick: sql<string | null>`null`,
-      p1RankedBefore: rankedMatches.p1RatingBefore,
-      p1RankedAfter: rankedMatches.p1RatingAfter,
-      p2RankedBefore: rankedMatches.p2RatingBefore,
-      p2RankedAfter: rankedMatches.p2RatingAfter,
-    })
-    .from(matchHistory)
-    .leftJoin(
-      opponentProfile,
-      sql`${opponentProfile.id} = case when ${matchHistory.p1AccountId} = ${accountId}::uuid then ${matchHistory.p2AccountId} else ${matchHistory.p1AccountId} end`,
-    )
-    .leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
+    .$dynamic();
+  if (schema.persona) {
+    query = query.leftJoin(opponentPersona, sql`${opponentPersona.id} = ${opponentPersonaId}`);
+  }
+  return query.leftJoin(rankedMatches, eq(rankedMatches.matchId, matchHistory.matchId));
 }
 
 function opponentNameFromColumns(row: OpponentProfileColumns): string | null {
@@ -316,6 +325,7 @@ function projectRowItem(row: ListJoinedHistoryRow, accountId: string): UserMatch
     p1Score: row.p1Score,
     p2Score: row.p2Score,
     detailsRecorded: row.detailsRecordedAt !== null,
+    hasReplay: row.hasReplayRow === true,
   });
   if (item === null) throw new Error("User match row does not include the viewer account");
   return item;
@@ -583,19 +593,13 @@ export async function listUserMatches(
     );
   }
 
-  let rows: ListJoinedHistoryRow[];
-  try {
-    rows = (await joinedListQuery(db, input.accountId)
-      .where(and(...conditions))
-      .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
-      .limit(input.limit + 1)) as unknown as ListJoinedHistoryRow[];
-  } catch (error) {
-    if (!isMissingPersonaSchemaError(error)) throw error;
-    rows = (await joinedListQueryLegacy(db, input.accountId)
-      .where(and(...conditions))
-      .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
-      .limit(input.limit + 1)) as unknown as ListJoinedHistoryRow[];
-  }
+  const rows = await withSchemaFallback(
+    async (schema) =>
+      (await joinedListQuery(db, input.accountId, schema)
+        .where(and(...conditions))
+        .orderBy(desc(matchHistory.finishedAt), desc(matchHistory.matchId))
+        .limit(input.limit + 1)) as unknown as ListJoinedHistoryRow[],
+  );
   const hasMore = rows.length > input.limit;
   const pageRows = hasMore ? rows.slice(0, input.limit) : rows;
   const last = pageRows[pageRows.length - 1];
@@ -621,17 +625,12 @@ export async function getUserMatchDetail(
   db: UserStatsDb,
   input: GetUserMatchDetailInput,
 ): Promise<UserMatchDetail | null> {
-  let rows: DetailJoinedHistoryRow[];
-  try {
-    rows = (await joinedDetailQuery(db, input.accountId)
-      .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
-      .limit(1)) as unknown as DetailJoinedHistoryRow[];
-  } catch (error) {
-    if (!isMissingPersonaSchemaError(error)) throw error;
-    rows = (await joinedDetailQueryLegacy(db, input.accountId)
-      .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
-      .limit(1)) as unknown as DetailJoinedHistoryRow[];
-  }
+  const rows = await withSchemaFallback(
+    async (schema) =>
+      (await joinedDetailQuery(db, input.accountId, schema)
+        .where(and(eq(matchHistory.matchId, input.matchId), accountMembership(input.accountId)))
+        .limit(1)) as unknown as DetailJoinedHistoryRow[],
+  );
   const row = rows[0];
   if (row === undefined) return null;
   const record = recordFromRow(row);
@@ -661,6 +660,7 @@ export async function getUserMatchDetail(
     p1Score: row.p1Score,
     p2Score: row.p2Score,
     detailsRecorded: row.detailsRecordedAt !== null,
+    hasReplay: row.hasReplayRow === true,
     firstPlayer: row.firstPlayer === "p1" || row.firstPlayer === "p2" ? row.firstPlayer : null,
     p1Battlefield: row.p1Battlefield,
     p2Battlefield: row.p2Battlefield,

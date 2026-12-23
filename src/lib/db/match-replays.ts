@@ -15,7 +15,7 @@ export type ReplayDb = NodePgDatabase<Record<string, unknown>>;
 /** Partidas entre duas personas: só as mais recentes ficam. */
 export const PERSONA_REPLAY_LIMIT = 200;
 
-function isMissingReplayTableError(error: unknown): boolean {
+export function isMissingReplayTableError(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 6 && typeof current === "object" && current !== null; depth += 1) {
     const { code, message, cause } = current as {

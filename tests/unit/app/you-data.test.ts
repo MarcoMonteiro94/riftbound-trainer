@@ -14,9 +14,11 @@ import {
   fetchUserStats,
   isAbortError,
   matchDetailPath,
+  matchReplayPath,
   matchesApiUrl,
   parseYouFilters,
   statsApiUrl,
+  trainingReplayPath,
   youHref,
 } from "@/app/you/you-data";
 import { DETAIL_FIXTURE, MATCH_FIXTURE, SEASON, STATS_FIXTURE, jsonResponse } from "./you-fixtures";
@@ -70,6 +72,11 @@ describe("You filters in the URL", () => {
       ),
     ).toBe("/api/me/matches?mode=ranked&season=all&legend=Annie+-+Dark+Child&limit=12&cursor=next");
     expect(matchDetailPath("abc def")).toBe("/you/matches/abc%20def");
+    expect(matchReplayPath("abc def")).toBe("/you/matches/abc%20def/replay");
+    expect(trainingReplayPath("1-3")).toBe("/play/replay/1-3");
+    expect(matchReplayPath("10000000-0000-4000-8000-000000000001")).toBe(
+      "/you/matches/10000000-0000-4000-8000-000000000001/replay",
+    );
   });
 });
 
@@ -146,5 +153,25 @@ describe("You API client", () => {
   it("recognizes an aborted request", () => {
     expect(isAbortError(new DOMException("aborted", "AbortError"))).toBe(true);
     expect(isAbortError(new Error("boom"))).toBe(false);
+  });
+});
+
+describe("hasReplay contract (#1425)", () => {
+  it("accepts the boolean and rejects a match response without it", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ items: [{ ...MATCH_FIXTURE, hasReplay: true }], nextCursor: null }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await fetchUserMatches({ mode: "all", season: SEASON }, { limit: 12 });
+    expect(page.items[0]?.hasReplay).toBe(true);
+
+    const omitted: Record<string, unknown> = { ...MATCH_FIXTURE };
+    delete omitted.hasReplay;
+    fetchMock.mockResolvedValueOnce(jsonResponse({ items: [omitted], nextCursor: null }));
+    await expect(
+      fetchUserMatches({ mode: "all", season: SEASON }, { limit: 12 }),
+    ).rejects.toBeInstanceOf(YouApiError);
   });
 });

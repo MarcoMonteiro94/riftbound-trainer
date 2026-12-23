@@ -93,6 +93,7 @@ export const MATCH_FIXTURE: UserMatchItem = {
   season: SEASON,
   score: { you: 8, opponent: 6 },
   turns: 11,
+  hasReplay: false,
 };
 
 export const DETAIL_FIXTURE: UserMatchDetail = {
