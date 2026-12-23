@@ -1050,7 +1050,12 @@ export function MatchTable({
                 {/* Phones (#504): the bottom rail holds pills in groups, the turn's
               actions and the tools; the icon column at the top right holds
               Log, Help and Setup under the Menu. Desktop shows neither. */}
-                <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
+                <nav
+                  className={styles.rail}
+                  aria-label="Board rail"
+                  data-testid="board-rail"
+                  data-action-hard
+                >
                   {noticeSpot === "rail" ? onlineNotices : null}
                   <RailUndoRedo enabled={undoEnabled && !finished} />
                   <div className={styles.railGroup} role="group" aria-label="Tools">

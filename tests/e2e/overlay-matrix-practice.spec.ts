@@ -284,7 +284,39 @@ test("board: Trash com 5 cartas reais é o topo (modal/portal), inerte, rola int
   }
 });
 
-test("board: Trash em paisagem 844x390 fica acima do toast do bot (#1076)", async ({ page }) => {
+test("board: Trash em 390x844 fica acima do aviso do bot (#1076)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await reachTrashWithFiveCards(page);
+  const trigger = page.locator('[data-pile="trash"][aria-label^="You: Trash,"]');
+  await expect(trigger).toHaveAttribute("aria-label", /5 cards/);
+  for (const theme of OVERLAY_THEMES) {
+    await resizeAndTheme(page, { width: 390, height: 844 }, theme);
+    // Portrait keeps the bot line in the bottom strip (#774): the toast is in
+    // the DOM but hidden, so it cannot cover the board or the target toast.
+    if ((await page.getByTestId("log-toast").count()) === 0) await endTurn(page);
+    await expect(page.getByTestId("log-toast")).toBeHidden();
+    await expect(page.getByTestId("bot-status")).toBeVisible();
+    await trigger.click();
+    const viewer = page.locator('[data-testid="pile-viewer"]');
+    await expect(viewer).toBeVisible();
+    await expect(viewer).toContainText("Trash · 5 cards");
+    await assertOverlay(page, {
+      name: `Trash 390x844 ${theme} over bot status`,
+      root: '[data-testid="pile-viewer"]',
+      panel: '[data-testid="pile-viewer"]',
+      dialog: '[data-testid="pile-viewer"]',
+      actions: ["Close Trash"],
+      modal: true,
+      requireInert: true,
+    });
+    await viewer.getByRole("button", { name: "Close Trash" }).click();
+    await expect(viewer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test("board: Trash em paisagem 844x390 fica acima do aviso do bot (#1076)", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await reachTrashWithFiveCards(page);
@@ -292,9 +324,10 @@ test("board: Trash em paisagem 844x390 fica acima do toast do bot (#1076)", asyn
   await expect(trigger).toHaveAttribute("aria-label", /5 cards/);
   for (const theme of OVERLAY_THEMES) {
     await resizeAndTheme(page, { width: 844, height: 390 }, theme);
-    // Ending a turn makes the bot act, raising a fresh log toast over the board.
+    // Landing the bot action leaves the log toast in the DOM, hidden in
+    // landscape (the text is announced by the live region and stays in the Log).
     if ((await page.getByTestId("log-toast").count()) === 0) await endTurn(page);
-    await expect(page.getByTestId("log-toast")).toBeVisible();
+    await expect(page.getByTestId("log-toast")).toBeHidden();
     await trigger.click();
     const viewer = page.locator('[data-testid="pile-viewer"]');
     await expect(viewer).toBeVisible();
@@ -307,38 +340,6 @@ test("board: Trash em paisagem 844x390 fica acima do toast do bot (#1076)", asyn
       actions: ["Close Trash"],
       modal: true,
       requireInert: true,
-    });
-    const stacking = await page.evaluate(() => {
-      const dialog = document.querySelector<HTMLElement>('[data-testid="pile-viewer"]');
-      const backdrop = dialog?.parentElement ?? null;
-      const toast = document.querySelector<HTMLElement>('[data-testid="log-toast"]');
-      if (dialog === null || toast === null) return null;
-      const toastBox = toast.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        toastBox.x + toastBox.width / 2,
-        toastBox.y + toastBox.height / 2,
-      );
-      return {
-        toastVisible: toastBox.width > 0 && toastBox.height > 0,
-        toastInert: toast.closest("[inert]") !== null,
-        toastAriaHidden: toast.closest('[aria-hidden="true"]') !== null,
-        toastCovered:
-          hit !== null &&
-          (hit === backdrop ||
-            (backdrop?.contains(hit) ?? false) ||
-            hit === dialog ||
-            dialog.contains(hit)),
-        overflowX: document.documentElement.scrollWidth - innerWidth,
-        overflowY: document.documentElement.scrollHeight - innerHeight,
-      };
-    });
-    expect(stacking, `Trash 844x390 ${theme}: toast under viewer`).toEqual({
-      toastVisible: true,
-      toastInert: true,
-      toastAriaHidden: true,
-      toastCovered: true,
-      overflowX: 0,
-      overflowY: 0,
     });
     await viewer.getByRole("button", { name: "Close Trash" }).click();
     await expect(viewer).toHaveCount(0);
