@@ -5,10 +5,40 @@
  * e nos dois temas com alvos de 44 px e sem texto cortado.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { answerChainWindow, chainAction, startMatch } from "../../scripts/play/driver";
 import { clickHeaderButton } from "./helpers";
 import { setOverlayTheme, OVERLAY_THEMES, OVERLAY_VIEWPORTS } from "./support/overlay-matrix";
+import {
+  backFromReplay,
+  escapeRe,
+  expectReplayScreen,
+  resultScore,
+} from "./support/replay-screen-1425";
 import { expectResultFits, measureResult } from "./support/result-fit";
 import { mockYou, WORLDS } from "./support/you-fixtures";
+
+/** Joga uma partida real contra o bot (seed fixa) até a tela de resultado. */
+async function playBotToResult(page: Page): Promise<void> {
+  await startMatch(page, { deck: "annie", seed: 5, skipAnimation: true });
+  const result = page.getByRole("heading", { name: /^(You win|Bot wins)$/ });
+  const button = chainAction(page);
+  const deadline = Date.now() + 150_000;
+  while (Date.now() < deadline) {
+    if (await result.isVisible()) {
+      await expect(page.getByTestId("game-result")).toBeVisible();
+      return;
+    }
+    const state = await button
+      .evaluate((el) => ({
+        text: el.textContent,
+        locked: el.getAttribute("data-locked") === "true" || (el as HTMLButtonElement).disabled,
+      }))
+      .catch(() => null);
+    if (state?.text === "End Turn" && !state.locked) await button.click().catch(() => {});
+    else if (!(await answerChainWindow(page))) await page.waitForTimeout(100);
+  }
+  throw new Error("The bot match never ended.");
+}
 
 async function finishBotMatch(page: Page, seed = 3): Promise<void> {
   await page.goto(`/practice?seed=${seed}&vs=bot&setup=auto`);
@@ -58,13 +88,15 @@ async function historyOf(page: Page): Promise<string[]> {
 
 const VIEWPORTS = OVERLAY_VIEWPORTS;
 
-test("a finished bot match gets Watch replay only after its replay is saved, and Play lists it", async ({
+test("the bot result and Play history open the saved replay and its back arrow lands on Play", async ({
   page,
 }) => {
-  await finishBotMatch(page);
+  test.setTimeout(240_000);
+  await playBotToResult(page);
+  const score = await resultScore(page);
   const result = page.getByTestId("game-result");
   const link = result.getByTestId("training-watch-replay");
-  await expect(link).toBeVisible({ timeout: 10_000 });
+  await expect(link).toBeVisible({ timeout: 30_000 });
   const results = await page.evaluate(
     () =>
       JSON.parse(window.localStorage.getItem("riftbound.practice.results") ?? "[]") as {
@@ -81,15 +113,29 @@ test("a finished bot match gets Watch replay only after its replay is saved, and
   await expect(secondary.first()).toHaveAttribute("data-testid", "training-watch-replay");
   await expect(result.getByTestId("training-replay-placeholder")).toHaveCount(0);
 
-  await page.goto("/play");
+  // Clica no resultado e vê a tela do replay com o placar final.
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/play/replay/${escapeRe(id)}$`));
+  await expectReplayScreen(page, score);
+  await backFromReplay(page, "/play");
+
+  // O mesmo a partir do histórico em Play.
   await page.getByTestId("play-history").click();
   const recent = page.getByTestId("recent-match").first();
   const historyLink = recent.getByTestId("recent-watch-replay");
   await expect(historyLink).toHaveText("Watch replay");
   await expect(historyLink).toHaveAttribute("href", `/play/replay/${encodeURIComponent(id)}`);
-  // Rematch continua ao lado; remover o resultado apaga o replay e o botão.
+  // Rematch continua ao lado.
   await expect(recent.locator("a", { hasText: "Rematch" })).toBeVisible();
-  await recent.locator('button[aria-label^="Delete match"]').click();
+  await historyLink.click();
+  await expect(page).toHaveURL(new RegExp(`/play/replay/${escapeRe(id)}$`));
+  await expectReplayScreen(page, score);
+  await backFromReplay(page, "/play");
+
+  // Remover o resultado apaga o replay e o botão some.
+  await page.getByTestId("play-history").click();
+  const cleanup = page.getByTestId("recent-match").first();
+  await cleanup.locator('button[aria-label^="Delete match"]').click();
   await expect(page.getByTestId("recent-watch-replay")).toHaveCount(0);
   await expect
     .poll(async () =>

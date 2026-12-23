@@ -7,6 +7,12 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
 import { setOverlayTheme, OVERLAY_THEMES, OVERLAY_VIEWPORTS } from "../support/overlay-matrix";
+import {
+  backFromReplay,
+  escapeRe,
+  expectReplayScreen,
+  resultScore,
+} from "../support/replay-screen-1425";
 import { expectResultFits, measureResult } from "../support/result-fit";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 import { passSetup } from "./setup";
@@ -76,6 +82,29 @@ async function concede(page: Page): Promise<void> {
   await expect(page.getByTestId("game-result")).toBeVisible();
 }
 
+function replayIdOf(href: string | null): string {
+  const found = /^\/you\/matches\/([^/]+)\/replay$/.exec(href ?? "");
+  expect(found, `Watch replay href ${href}`).not.toBeNull();
+  return found![1]!;
+}
+
+/** O replay é gravado solto depois do histórico; espera a API confirmar antes de abrir. */
+async function waitReplayAvailable(page: Page, matchId: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const detail = await page.request.get(`/api/me/matches/${matchId}`);
+        if (!detail.ok()) return false;
+        const body = (await detail.json()) as { hasReplay?: boolean };
+        return body.hasReplay === true;
+      },
+      { timeout: 20_000, message: `hasReplay for ${matchId}` },
+    )
+    .toBe(true);
+  const replay = await page.request.get(`/api/me/matches/${matchId}/replay`);
+  expect(replay.status(), "replay payload").toBe(200);
+}
+
 async function matrix(page: Page, prefix: string, extra?: () => Promise<void>): Promise<void> {
   const folder = process.env.REPLAY_SHOTS_DIR;
   for (const viewport of OVERLAY_VIEWPORTS) {
@@ -96,8 +125,10 @@ async function matrix(page: Page, prefix: string, extra?: () => Promise<void>): 
   }
 }
 
-test("online casual result offers Watch replay and fits every screen", async ({ browser }) => {
-  test.setTimeout(180_000);
+test("online casual result and profile open the replay and fit every screen", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
   const contextA = await contextFor(browser);
   const contextB = await contextFor(browser);
   try {
@@ -105,23 +136,54 @@ test("online casual result offers Watch replay and fits every screen", async ({ 
     const pageB = await contextB.newPage();
     await startCasual([pageA, pageB]);
     await concede(pageA);
+    const score = await resultScore(pageA);
     const link = pageA.getByTestId("online-watch-replay");
     await expect(link).toHaveText("Watch replay");
     await expect(link).toHaveAttribute("href", /^\/you\/matches\/[0-9a-f-]{36}\/replay$/i);
+    const href = await link.getAttribute("href");
+    const matchId = replayIdOf(href);
     const history = pageA.getByTestId("online-view-history");
     if (await history.isVisible().catch(() => false)) {
-      const href = await history.getAttribute("href");
-      expect(await link.getAttribute("href")).toBe(`${href}/replay`);
+      const historyHref = await history.getAttribute("href");
+      expect(href).toBe(`${historyHref}/replay`);
     }
+    await waitReplayAvailable(pageA, matchId);
     await matrix(pageA, "online-casual");
+
+    // Computador: do resultado para a tela do replay, e a seta volta ao perfil.
+    await pageA.setViewportSize({ width: 1440, height: 900 });
+    await pageA.getByTestId("online-watch-replay").click();
+    await expect(pageA).toHaveURL(new RegExp(`/you/matches/${escapeRe(matchId)}/replay$`));
+    await expectReplayScreen(pageA, score);
+    await backFromReplay(pageA, "/you");
+
+    // Celular: do perfil, a partida aberta abre o mesmo replay.
+    await pageA.setViewportSize({ width: 390, height: 844 });
+    await pageA.goto("/you");
+    await expect(pageA.getByTestId("you")).toHaveAttribute("data-state", "ready", {
+      timeout: 20_000,
+    });
+    const row = pageA.locator(`[data-testid="you-match"][data-match-id="${matchId}"]`).first();
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    const toggle = row.locator("button[aria-expanded]");
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    const panel = pageA.getByTestId("you-match-panel");
+    await expect(panel).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
+    const profileLink = panel.getByTestId("you-watch-replay");
+    await expect(profileLink).toHaveText("Watch replay");
+    await expect(profileLink).toHaveAttribute("href", `/you/matches/${matchId}/replay`);
+    await profileLink.click();
+    await expect(pageA).toHaveURL(new RegExp(`/you/matches/${escapeRe(matchId)}/replay$`));
+    await expectReplayScreen(pageA, score);
+    await backFromReplay(pageA, "/you");
   } finally {
     await contextA.close();
     await contextB.close();
   }
 });
 
-test("online ranked result offers Watch replay and fits every screen", async ({ browser }) => {
-  test.setTimeout(240_000);
+test("online ranked result opens the replay and fits every screen", async ({ browser }) => {
+  test.setTimeout(300_000);
   const contextA = await contextFor(browser);
   const contextB = await contextFor(browser);
   try {
@@ -129,6 +191,7 @@ test("online ranked result offers Watch replay and fits every screen", async ({ 
     const pageB = await contextB.newPage();
     await startRanked([pageA, pageB]);
     await concede(pageB);
+    const score = await resultScore(pageA);
     const result = pageA.getByTestId("game-result");
     await expect(result).toBeVisible();
     await expect(pageA.getByTestId("ranked-result")).toHaveAttribute("data-state", "ready", {
@@ -137,7 +200,14 @@ test("online ranked result offers Watch replay and fits every screen", async ({ 
     const link = pageA.getByTestId("online-watch-replay");
     await expect(link).toHaveText("Watch replay");
     await expect(link).toHaveAttribute("href", /^\/you\/matches\/[0-9a-f-]{36}\/replay$/i);
+    const matchId = replayIdOf(await link.getAttribute("href"));
+    await waitReplayAvailable(pageA, matchId);
     await matrix(pageA, "online-ranked");
+    await pageA.setViewportSize({ width: 1440, height: 900 });
+    await pageA.getByTestId("online-watch-replay").click();
+    await expect(pageA).toHaveURL(new RegExp(`/you/matches/${escapeRe(matchId)}/replay$`));
+    await expectReplayScreen(pageA, score);
+    await backFromReplay(pageA, "/you");
   } finally {
     await contextA.close();
     await contextB.close();
