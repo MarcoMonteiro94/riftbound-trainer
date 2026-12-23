@@ -57,6 +57,39 @@ async function closeLog(page: Page): Promise<void> {
   if (await close.isVisible()) await close.click();
 }
 
+/** Celular deitado: a volta recebe o toque e dá para reconhecer as unidades. */
+async function expectLandscape(page: Page): Promise<void> {
+  for (const size of [
+    { width: 844, height: 390 },
+    { width: 932, height: 430 },
+  ]) {
+    await page.setViewportSize(size);
+    await expectFits(page);
+    const found = await page.evaluate(() => {
+      const back = [...document.querySelectorAll<HTMLElement>('a[aria-label="Back to matches"]')]
+        .map((link) => ({ link, box: link.getBoundingClientRect() }))
+        .find(({ box }) => box.width > 0)!;
+      const top = document.elementFromPoint(
+        back.box.x + back.box.width / 2,
+        back.box.y + back.box.height / 2,
+      );
+      const units = document.querySelectorAll(
+        '[data-testid="replay-board"] [data-unit-row] [data-card-id]',
+      );
+      return {
+        back: back.link.contains(top),
+        units: [...units].map((unit) => {
+          const box = unit.getBoundingClientRect();
+          return Math.min(box.width, box.height);
+        }),
+      };
+    });
+    expect(found.back, `back arrow on top at ${size.width}`).toBe(true);
+    expect(found.units.length).toBeGreaterThan(0);
+    expect(Math.min(...found.units)).toBeGreaterThanOrEqual(28);
+  }
+}
+
 /** Nada rola e nenhum controle do replay é menor que 44 px. */
 async function expectFits(page: Page): Promise<void> {
   const problems = await page.evaluate(() => {
@@ -120,6 +153,10 @@ test("a match against the bot opens as a replay", async ({ page }) => {
   const board = page.getByTestId("replay-board");
   await expect(board.locator(`[data-card-id][aria-label^="${card},"]`).first()).toBeVisible();
   await expect(page.getByTestId("replay-caption")).toContainText(card);
+
+  const size = page.viewportSize()!;
+  await expectLandscape(page);
+  await page.setViewportSize(size);
 
   // Space toca (1,5 s por jogada a 1x) e pausa.
   const at = Number(await replay.getAttribute("data-play"));

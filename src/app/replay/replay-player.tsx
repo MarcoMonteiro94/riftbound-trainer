@@ -243,7 +243,11 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
           </PlayerNamesProvider>
         </div>
         {onChain ? (
-          <figure className={styles.chain} data-testid="replay-chain">
+          <figure
+            className={styles.chain}
+            data-landscape={onChain.landscape || undefined}
+            data-testid="replay-chain"
+          >
             <ViewCardButton card={onChain}>
               <CardImage
                 src={onChain.imageUrl}

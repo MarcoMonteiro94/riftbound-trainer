@@ -137,6 +137,18 @@ describe("replay screen (#1424)", () => {
     expect(document.body.innerHTML).not.toContain(found!.name);
   });
 
+  it("shows a Battlefield on the Chain as the landscape card it is", () => {
+    const play = model.plays.findIndex((item) => {
+      const view = timeline.stateAt(item.step);
+      const source = view.chain.items.at(-1)?.sourceId;
+      return source !== undefined && defs[view.cards[source]!.defId]?.type === "battlefield";
+    });
+    expect(play).toBeGreaterThan(0);
+    show();
+    for (let at = 0; at < play; at += 1) key("ArrowRight");
+    expect(query('[data-testid="replay-chain"]').hasAttribute("data-landscape")).toBe(true);
+  });
+
   it("says where an outdated replay stops", () => {
     const short: ReplayTimeline = {
       ...timeline,
