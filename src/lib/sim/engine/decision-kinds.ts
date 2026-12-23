@@ -869,6 +869,14 @@ export type DecisionRequest =
       readonly options: readonly string[];
       /** A Location to play something to (not a Move destination): the board offers "Play here". */
       readonly play?: true;
+      /** A Move destination (355.4): the board offers "Move here". */
+      readonly move?: true;
+      /** With `move`: the units that Move. */
+      readonly units?: readonly string[];
+      /** With `move`: the card being played, not on the Chain yet. */
+      readonly source?: string;
+      /** With `move`: the [Repeat] execution it is chosen for, from 2. */
+      readonly execution?: number;
       /** With `play`: the definition of the token being played. */
       readonly token?: string;
       /** With `play`: the 1-based position of this token when several are played in turn. */
@@ -996,7 +1004,14 @@ function optionsAndParams(request: DecisionRequest): {
                 ...(request.tokenIndex === undefined ? {} : { tokenIndex: request.tokenIndex }),
                 ...(request.tokenTotal === undefined ? {} : { tokenTotal: request.tokenTotal }),
               }
-            : {},
+            : request.move === true
+              ? {
+                  move: true,
+                  ...(request.units === undefined ? {} : { units: [...request.units] }),
+                  ...(request.source === undefined ? {} : { source: request.source }),
+                  ...(request.execution === undefined ? {} : { execution: request.execution }),
+                }
+              : {},
       };
     case "chooseCostComponent":
       return { options: ["Energy", "Power"], params: {} };

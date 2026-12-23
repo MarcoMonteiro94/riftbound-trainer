@@ -39,7 +39,7 @@ import {
   usePendingDecision,
   useView,
 } from "@/lib/sim/client/react";
-import type { AutoPass } from "@/lib/sim/client";
+import { chainChoices, locationLabel, type AutoPass } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
@@ -994,8 +994,6 @@ function ItemArt({
   );
 }
 
-const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
-
 export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const position = useMainButtonPosition();
   const desktop = useMainButtonDesktop();
@@ -1025,22 +1023,10 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
       ? `${sourceName(item)} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
       : name(item.sourceId);
   const targetsOf = (item: ChainItem) => Object.values(item.frame?.targets ?? {}).flat();
-  // 820.2: a paid [Repeat] shows what each execution chose, in order.
-  const targetsText = (item: ChainItem) => {
-    const groups = new Map<string, CardInstanceId[]>();
-    for (const [key, ids] of Object.entries(item.frame?.targets ?? {})) {
-      const execution = key.split("#")[1] ?? "1";
-      groups.set(execution, [...(groups.get(execution) ?? []), ...ids]);
-    }
-    if (groups.size < 2) return targetsOf(item).map(name).join(", ");
-    return [...groups]
-      .sort(([a], [b]) => Number(a) - Number(b))
-      .map(
-        ([execution, ids]) =>
-          `${ordinal(Number(execution))}: ${ids.length ? ids.map(name).join(", ") : "None"}`,
-      )
-      .join(" · ");
-  };
+  // The targets with each Move's destination (355.4); a paid [Repeat] shows each execution (820.2).
+  const battlefields = view.battlefields.map((bf) => ({ id: bf.card, name: name(bf.card) }));
+  const targetsText = (item: ChainItem) =>
+    chainChoices(item, name, (token) => locationLabel(token, battlefields));
   const newestFirst = [...items].reverse();
   const top = newestFirst[0];
   const under = newestFirst.slice(1, 3);
@@ -1182,7 +1168,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
             <strong>{topName}</strong>
             <span>
               {who(top.controller)}
-              {targetsOf(top).length > 0 ? ` → ${targetsText(top)}` : ""}
+              {targetsText(top) === "" ? "" : ` → ${targetsText(top)}`}
             </span>
           </div>
         </div>
@@ -1215,6 +1201,9 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
                       }
                     >
                       Targets: {targets.length ? targetsText(item) : "None"}
+                      {targets.length === 0 && targetsText(item) !== ""
+                        ? ` · ${targetsText(item)}`
+                        : ""}
                     </span>
                   </span>
                   {index === 0 && targets.length > 0 ? (

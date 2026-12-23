@@ -1,0 +1,1917 @@
+{
+  "v": 1,
+  "config": {
+    "seed": 12,
+    "mode": "duel",
+    "players": {
+      "p1": {
+        "legend": "diana-scorn-of-the-moon",
+        "champion": "diana-lunari",
+        "mainDeck": [
+          "ride-the-wind",
+          "ride-the-wind",
+          "ride-the-wind",
+          "last-rites",
+          "whirlwind",
+          "invert-timelines",
+          "scrapheap",
+          "cloud-drake",
+          "the-list",
+          "cull",
+          "the-waters-wage",
+          "the-waters-wage",
+          "hextech-formula",
+          "questionable-tome",
+          "questionable-tome",
+          "time-warp",
+          "fading-memories",
+          "angler-beast",
+          "blast-cone",
+          "plundering-poro",
+          "cursed-sarcophagus",
+          "switcheroo",
+          "otterpus",
+          "disposal-expert",
+          "frostcoat-cub",
+          "high-note",
+          "bubble-bot",
+          "mesmerize",
+          "mesmerize",
+          "the-empyrean",
+          "moonlight-affliction",
+          "bottled-constellation",
+          "ember-monk",
+          "satchel-charge",
+          "sai-scout",
+          "riptide-rex",
+          "clairvoyance",
+          "clairvoyance",
+          "stealthy-pursuer"
+        ],
+        "runeDeck": [
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "mind-rune",
+          "mind-rune",
+          "mind-rune",
+          "mind-rune",
+          "mind-rune",
+          "mind-rune"
+        ],
+        "battlefields": ["durand-memorial", "dusk-rose-lab", "emperors-dais"]
+      },
+      "p2": {
+        "legend": "draven-glorious-executioner",
+        "champion": "draven-showboat",
+        "mainDeck": [
+          "ride-the-wind",
+          "ride-the-wind",
+          "ride-the-wind",
+          "scrapheap",
+          "tail-cloaked-matriarch",
+          "cursed-sarcophagus",
+          "eager-drakehound",
+          "decree-of-discord",
+          "edge-of-night",
+          "prepared-neophyte",
+          "gem-jammer",
+          "forsaken-baccai",
+          "blast-corps-cadet",
+          "star-crossed",
+          "star-crossed",
+          "ancient-warmonger",
+          "serrated-dirk",
+          "hard-bargain",
+          "angle-shot",
+          "inviolus-vox",
+          "undercover-agent",
+          "war-scout",
+          "twilight-step",
+          "twilight-step",
+          "shadowblade-lurker",
+          "maduli-the-gatekeeper",
+          "coalesced-energy",
+          "coalesced-energy",
+          "cemetery-attendant",
+          "perfect-execution",
+          "detonate",
+          "twilight-reveler",
+          "heedless-resurrection",
+          "seal-of-discord",
+          "sentinel-adept",
+          "windsinger",
+          "chemtech-enforcer",
+          "banner-of-conquest",
+          "shadow-fiend"
+        ],
+        "runeDeck": [
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "chaos-rune",
+          "fury-rune",
+          "fury-rune",
+          "fury-rune",
+          "fury-rune",
+          "fury-rune",
+          "fury-rune"
+        ],
+        "battlefields": ["durand-memorial", "dusk-rose-lab", "emperors-dais"]
+      }
+    }
+  },
+  "players": {
+    "p1": "Ana",
+    "p2": "Bia"
+  },
+  "deckLists": {
+    "p1": {
+      "legend": "Diana - Scorn of the Moon",
+      "champion": "Diana - Lunari",
+      "mainDeck": [
+        {
+          "name": "Ride The Wind",
+          "count": 3
+        },
+        {
+          "name": "Last Rites",
+          "count": 1
+        },
+        {
+          "name": "Whirlwind",
+          "count": 1
+        },
+        {
+          "name": "Invert Timelines",
+          "count": 1
+        },
+        {
+          "name": "Scrapheap",
+          "count": 1
+        },
+        {
+          "name": "Cloud Drake",
+          "count": 1
+        },
+        {
+          "name": "The List",
+          "count": 1
+        },
+        {
+          "name": "Cull",
+          "count": 1
+        },
+        {
+          "name": "The Waters' Wage",
+          "count": 2
+        },
+        {
+          "name": "Hextech Formula",
+          "count": 1
+        },
+        {
+          "name": "Questionable Tome",
+          "count": 2
+        },
+        {
+          "name": "Time Warp",
+          "count": 1
+        },
+        {
+          "name": "Fading Memories",
+          "count": 1
+        },
+        {
+          "name": "Angler Beast",
+          "count": 1
+        },
+        {
+          "name": "Blast Cone",
+          "count": 1
+        },
+        {
+          "name": "Plundering Poro",
+          "count": 1
+        },
+        {
+          "name": "Cursed Sarcophagus",
+          "count": 1
+        },
+        {
+          "name": "Switcheroo",
+          "count": 1
+        },
+        {
+          "name": "Otterpus",
+          "count": 1
+        },
+        {
+          "name": "Disposal Expert",
+          "count": 1
+        },
+        {
+          "name": "Frostcoat Cub",
+          "count": 1
+        },
+        {
+          "name": "High Note",
+          "count": 1
+        },
+        {
+          "name": "Bubble Bot",
+          "count": 1
+        },
+        {
+          "name": "Mesmerize",
+          "count": 2
+        },
+        {
+          "name": "The Empyrean",
+          "count": 1
+        },
+        {
+          "name": "Moonlight Affliction",
+          "count": 1
+        },
+        {
+          "name": "Bottled Constellation",
+          "count": 1
+        },
+        {
+          "name": "Ember Monk",
+          "count": 1
+        },
+        {
+          "name": "Satchel Charge",
+          "count": 1
+        },
+        {
+          "name": "Sai Scout",
+          "count": 1
+        },
+        {
+          "name": "Riptide Rex",
+          "count": 1
+        },
+        {
+          "name": "Clairvoyance",
+          "count": 2
+        },
+        {
+          "name": "Stealthy Pursuer",
+          "count": 1
+        }
+      ],
+      "runes": [
+        {
+          "name": "Chaos Rune",
+          "count": 6
+        },
+        {
+          "name": "Mind Rune",
+          "count": 6
+        }
+      ],
+      "battlefields": ["Durand Memorial", "Dusk Rose Lab", "Emperor's Dais"]
+    },
+    "p2": {
+      "legend": "Draven - Glorious Executioner",
+      "champion": "Draven - Showboat",
+      "mainDeck": [
+        {
+          "name": "Ride The Wind",
+          "count": 3
+        },
+        {
+          "name": "Scrapheap",
+          "count": 1
+        },
+        {
+          "name": "Tail-Cloaked Matriarch",
+          "count": 1
+        },
+        {
+          "name": "Cursed Sarcophagus",
+          "count": 1
+        },
+        {
+          "name": "Eager Drakehound",
+          "count": 1
+        },
+        {
+          "name": "Decree of Discord",
+          "count": 1
+        },
+        {
+          "name": "Edge of Night",
+          "count": 1
+        },
+        {
+          "name": "Prepared Neophyte",
+          "count": 1
+        },
+        {
+          "name": "Gem Jammer",
+          "count": 1
+        },
+        {
+          "name": "Forsaken Baccai",
+          "count": 1
+        },
+        {
+          "name": "Blast Corps Cadet",
+          "count": 1
+        },
+        {
+          "name": "Star-Crossed",
+          "count": 2
+        },
+        {
+          "name": "Ancient Warmonger",
+          "count": 1
+        },
+        {
+          "name": "Serrated Dirk",
+          "count": 1
+        },
+        {
+          "name": "Hard Bargain",
+          "count": 1
+        },
+        {
+          "name": "Angle Shot",
+          "count": 1
+        },
+        {
+          "name": "Inviolus Vox",
+          "count": 1
+        },
+        {
+          "name": "Undercover Agent",
+          "count": 1
+        },
+        {
+          "name": "War Scout",
+          "count": 1
+        },
+        {
+          "name": "Twilight Step",
+          "count": 2
+        },
+        {
+          "name": "Shadowblade Lurker",
+          "count": 1
+        },
+        {
+          "name": "Maduli the Gatekeeper",
+          "count": 1
+        },
+        {
+          "name": "Coalesced Energy",
+          "count": 2
+        },
+        {
+          "name": "Cemetery Attendant",
+          "count": 1
+        },
+        {
+          "name": "Perfect Execution",
+          "count": 1
+        },
+        {
+          "name": "Detonate",
+          "count": 1
+        },
+        {
+          "name": "Twilight Reveler",
+          "count": 1
+        },
+        {
+          "name": "Heedless Resurrection",
+          "count": 1
+        },
+        {
+          "name": "Seal of Discord",
+          "count": 1
+        },
+        {
+          "name": "Sentinel Adept",
+          "count": 1
+        },
+        {
+          "name": "Windsinger",
+          "count": 1
+        },
+        {
+          "name": "Chemtech Enforcer",
+          "count": 1
+        },
+        {
+          "name": "Banner of Conquest",
+          "count": 1
+        },
+        {
+          "name": "Shadow Fiend",
+          "count": 1
+        }
+      ],
+      "runes": [
+        {
+          "name": "Chaos Rune",
+          "count": 6
+        },
+        {
+          "name": "Fury Rune",
+          "count": 6
+        }
+      ],
+      "battlefields": ["Durand Memorial", "Dusk Rose Lab", "Emperor's Dais"]
+    }
+  },
+  "cosmetics": null,
+  "cardArts": null,
+  "intents": [
+    {
+      "type": "mulligan",
+      "seat": "p1",
+      "cardIds": ["c112", "c113"]
+    },
+    {
+      "type": "mulligan",
+      "seat": "p2",
+      "cardIds": ["c109", "c110"]
+    },
+    {
+      "type": "startGame",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c126",
+      "ability": "exhaust"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c120",
+      "location": {
+        "kind": "battlefield",
+        "id": "c60"
+      },
+      "payWith": [
+        {
+          "runeId": "c127",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c26",
+      "location": {
+        "kind": "base",
+        "seat": "p1"
+      },
+      "payWith": [
+        {
+          "runeId": "c133",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c134",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c135",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c135",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c108",
+      "location": {
+        "kind": "base",
+        "seat": "p2"
+      },
+      "payWith": [
+        {
+          "runeId": "c126",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c143",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c111",
+      "payWith": [
+        {
+          "runeId": "c144",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c126",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c143",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c134",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c144",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c165",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c165",
+      "ability": "recycle"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c149"],
+      "destination": {
+        "kind": "battlefield",
+        "id": "c56"
+      }
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c164",
+      "ability": "exhaust"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c159",
+      "ability": "exhaust"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c117",
+      "payWith": [
+        {
+          "runeId": "c160",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c159",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c133",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c160",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc175",
+      "answer": "c60"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c164",
+      "ability": "recycle"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc181",
+      "answer": true
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc182",
+      "answer": ["c49"]
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c193",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c192",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c192",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc199",
+      "answer": true
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c203",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c202",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c114",
+      "payWith": [
+        {
+          "runeId": "c193",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c207",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p1",
+      "unitIds": ["c139"],
+      "destination": {
+        "kind": "base",
+        "seat": "p1"
+      }
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c217",
+      "ability": "exhaust"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c121",
+      "payWith": [
+        {
+          "runeId": "c217",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c207",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c193",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c216",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c216",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c204",
+      "location": {
+        "kind": "base",
+        "seat": "p2"
+      },
+      "payWith": [
+        {
+          "runeId": "c234",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c235",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc242",
+      "answer": ["c139"]
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c208",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c230",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c229",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c230",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c208",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c234",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p1",
+      "unitIds": ["c139"],
+      "destination": {
+        "kind": "battlefield",
+        "id": "c60"
+      }
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc254",
+      "answer": false
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c248",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c116",
+      "payWith": [
+        {
+          "runeId": "c249",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c248",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c249",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c235",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc261",
+      "answer": "c56"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc262",
+      "answer": ["c56"]
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc270",
+      "answer": false
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "hide",
+      "seat": "p1",
+      "cardId": "c231",
+      "battlefieldId": "c56"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c274",
+      "payWith": [
+        {
+          "runeId": "c273",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c240"],
+      "destination": {
+        "kind": "battlefield",
+        "id": "c56"
+      }
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc282",
+      "answer": false
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c272",
+      "ability": "recycle"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c271"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p2",
+      "sourceId": "c278",
+      "abilityId": "addChaos"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c295",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c294",
+      "ability": "exhaust"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc302",
+      "answer": true
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c306",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c305",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c305",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c304",
+      "location": {
+        "kind": "base",
+        "seat": "p2"
+      },
+      "payWith": [
+        {
+          "runeId": "c315",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c316",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c315",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c322",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c310",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c226",
+      "location": {
+        "kind": "base",
+        "seat": "p1"
+      },
+      "payWith": [
+        {
+          "runeId": "c294",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c311",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc327",
+      "answer": false
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c323",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c311",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c322",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c294",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c316",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p2",
+      "sourceId": "c278",
+      "abilityId": "addChaos"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c320"],
+      "destination": {
+        "kind": "battlefield",
+        "id": "c60"
+      }
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c338",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c337",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c338",
+      "ability": "recycle"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc348",
+      "answer": true
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p1",
+      "unitIds": ["c330"],
+      "destination": {
+        "kind": "battlefield",
+        "id": "c56"
+      }
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c354",
+      "ability": "recycle"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c353",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c353",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c361",
+      "ability": "exhaust"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c360",
+      "ability": "exhaust"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c352"],
+      "destination": {
+        "kind": "base",
+        "seat": "p2"
+      }
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c317",
+      "payWith": [
+        {
+          "runeId": "c361",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc363",
+      "answer": ["c352"]
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc367",
+      "answer": "c60"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p2",
+      "sourceId": "c278",
+      "abilityId": "addChaos"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c360",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc376",
+      "answer": false
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c378",
+      "ability": "exhaust"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c166",
+      "location": {
+        "kind": "battlefield",
+        "id": "c60"
+      },
+      "payWith": [
+        {
+          "runeId": "c380",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c381",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p2",
+      "sourceId": "c278",
+      "abilityId": "addChaos"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c381",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c380",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc393",
+      "answer": false
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c161",
+      "payWith": [
+        {
+          "runeId": "c377",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c378",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c394",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c395",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c394",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc403",
+      "answer": ["c352"]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c378",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc405",
+      "answer": false
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c395",
+      "ability": "recycle"
+    },
+    {
+      "type": "hide",
+      "seat": "p1",
+      "cardId": "c396",
+      "battlefieldId": "c56"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c349",
+      "location": {
+        "kind": "battlefield",
+        "id": "c60"
+      },
+      "payWith": [
+        {
+          "runeId": "c408",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c409",
+          "ability": "exhaust"
+        }
+      ]
+    },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c385"],
+      "destination": {
+        "kind": "base",
+        "seat": "p2"
+      }
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c409",
+      "ability": "recycle"
+    },
+    {
+      "type": "hide",
+      "seat": "p2",
+      "cardId": "c362",
+      "battlefieldId": "c60"
+    },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c352"],
+      "destination": {
+        "kind": "base",
+        "seat": "p2"
+      }
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c408",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p2"
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c407"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c431",
+      "abilityId": "add"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c43",
+      "abilityId": "addEnergyForShowdowns"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c377",
+      "ability": "recycle"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c430",
+      "abilityId": "add"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c429",
+      "abilityId": "add"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc440",
+      "answer": true
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c443",
+      "ability": "recycle"
+    },
+    {
+      "type": "endTurn",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc449",
+      "answer": ["tr447", "tr448"]
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c415",
+      "location": {
+        "kind": "battlefield",
+        "id": "c60"
+      }
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "activateRune",
+      "seat": "p1",
+      "runeId": "c444",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p2",
+      "sourceId": "c278",
+      "abilityId": "addChaos"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c462",
+      "payWith": [
+        {
+          "runeId": "c460",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c461",
+          "ability": "exhaust"
+        },
+        {
+          "runeId": "c461",
+          "ability": "recycle"
+        }
+      ]
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc463",
+      "answer": ["c385"]
+    },
+    {
+      "type": "activateRune",
+      "seat": "p2",
+      "runeId": "c460",
+      "ability": "recycle"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p2"
+    },
+    {
+      "type": "passPriority",
+      "seat": "p1"
+    },
+    {
+      "type": "decide",
+      "seat": "p2",
+      "decisionId": "dc468",
+      "answer": "c56"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p2"
+    },
+    {
+      "type": "passFocus",
+      "seat": "p1"
+    }
+  ],
+  "defsHash": "3d6fc8031ea8b8a4",
+  "finalHash": "dd78f5c0f1b239e9",
+  "engineVersion": "5595a01c",
+  "checkpoints": [
+    {
+      "step": 0,
+      "hash": "2c0b7bfd27ba606c"
+    },
+    {
+      "step": 25,
+      "hash": "7e260bce58d70920"
+    },
+    {
+      "step": 50,
+      "hash": "6db0efcfb94eb16e"
+    },
+    {
+      "step": 75,
+      "hash": "49daad510b272aca"
+    },
+    {
+      "step": 100,
+      "hash": "e9947538e941c24c"
+    },
+    {
+      "step": 125,
+      "hash": "4690dbb0d3095c99"
+    },
+    {
+      "step": 150,
+      "hash": "31d0a71ce069551b"
+    },
+    {
+      "step": 175,
+      "hash": "b9a8571c32296044"
+    },
+    {
+      "step": 200,
+      "hash": "1abf0b43c047c8de"
+    },
+    {
+      "step": 225,
+      "hash": "62836800973cd1b5"
+    }
+  ]
+}

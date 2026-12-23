@@ -19,10 +19,12 @@ import {
   askingChainItem,
   chooseNameQuestion,
   chooseOptionQuestion,
+  destinationPrompt,
   locationLabel,
   modeBounds,
   executionLabel,
   modeInstruction,
+  moveSummary,
   numberBounds,
   objectBounds,
   objectNoun,
@@ -143,6 +145,7 @@ export function decisionQuestion(
         .join(" or ")}.`;
     }
     case "chooseLocation": {
+      const destination = destinationPrompt(view, defs, decision);
       const options = decision.options.filter(
         (option): option is string => typeof option === "string",
       );
@@ -151,7 +154,8 @@ export function decisionQuestion(
         id: bf.card,
         name: defs[view.cards[bf.card]?.defId ?? ""]?.name ?? "Battlefield",
       }));
-      return `Choose ${options.map((option) => locationLabel(option, battlefields)).join(" or ")}.`;
+      const names = options.map((option) => locationLabel(option, battlefields)).join(" or ");
+      return destination === null ? `Choose ${names}.` : `${destination}: ${names}.`;
     }
     case "chooseTopOrBottom":
       return topOrBottomQuestion;
@@ -269,6 +273,7 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
   const topPreview = topName === null ? null : catalogPreview(topName);
   const ruleText = topPreview === null ? "" : rulesTextToPlain(topPreview.rulesText);
   const who = (player: Seat) => (player === seat ? "You" : opponentName);
+  const moves = top === undefined ? null : moveSummary(view, defs, top);
 
   const readyRunes = table.you.runes.filter((rune) => !rune.exhausted).length;
   const playableIds = new Set(
@@ -354,8 +359,9 @@ export function MainActionBand({ seat, defs, table }: MainActionBandProps) {
             <strong title={topName ?? undefined}>{topName}</strong>{" "}
             <span className={ownerClass}>{owner}</span>
           </p>{" "}
-          <p className={styles.detail} title={ruleText}>
-            <RulesInline lines={topPreview?.rulesText ?? []} />
+          {/* #1418: where the top item moves what it chose, ahead of its rules text. */}
+          <p className={styles.detail} title={moves ?? ruleText}>
+            {moves ?? <RulesInline lines={topPreview?.rulesText ?? []} />}
           </p>
         </div>
       );

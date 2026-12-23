@@ -112,6 +112,11 @@ export interface ExecutorFrame {
    */
   readonly targets: Readonly<Record<string, readonly CardInstanceId[]>>;
   /**
+   * 355.4: the Move Destinations chosen with them (`destinations.ts`), by the
+   * units that Move: `"base"`, a battlefield card, or `""` when there was none.
+   */
+  readonly destinations?: Readonly<Record<string, string>>;
+  /**
    * The modes chosen for the effect's `chooseMode` (355.3), as indices into
    * its `modes`. The choice is made beforehand; here they are executed. One
    * `chooseMode` per effect: every `chooseMode` node reads this list.
@@ -204,6 +209,7 @@ export type StepOutcome =
       readonly remodes?: readonly number[];
       readonly retarget?: Readonly<Record<string, readonly CardInstanceId[]>>;
       readonly invalid?: readonly string[];
+      readonly redestinations?: Readonly<Record<string, string>>;
       readonly rebind?: Readonly<Record<string, BoundValue>>;
     }
   | {
@@ -360,6 +366,7 @@ export interface ExecutorRun {
     actor?: Seat;
     bindings: Record<string, BoundValue>;
     targets: Record<string, CardInstanceId[]>;
+    destinations?: Record<string, string>;
     modes: number[];
     invalid?: string[];
     splits?: Record<string, Record<string, number>>;
@@ -398,6 +405,7 @@ const runSchema = z.object({
     actor: z.enum(["p1", "p2"]).optional(),
     bindings: z.record(z.string(), z.union([idsSchema, z.number(), z.string()])),
     targets: z.record(z.string(), idsSchema),
+    destinations: z.record(z.string(), z.string()).optional(),
     modes: z.array(z.number().int().nonnegative()),
     invalid: z.array(z.string()).optional(),
     splits: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
@@ -615,6 +623,10 @@ function settle(
       Object.entries(outcome.retarget).map(([bind, ids]) => [bind, [...ids]]),
     );
     delete run.frame.invalid;
+    delete run.frame.destinations;
+  }
+  if (outcome.redestinations !== undefined) {
+    run.frame.destinations = { ...outcome.redestinations };
   }
   if (outcome.invalid !== undefined) run.frame.invalid = [...outcome.invalid];
   if (outcome.rebind !== undefined) {

@@ -281,7 +281,7 @@ describe("#1354 o rusher ataca antes do saver no mesmo deck", () => {
     expect(saver.tournamentDeckId).toBe(rusher.tournamentDeckId);
     const rush = baselineWeights("rusher");
     const save = baselineWeights("saver");
-    const foe = findPersona("BrassBrawler")!;
+    const foe = findPersona("RuneRush99")!;
     const early = firstAttackTurn(rusher, rush, foe, 1);
     expect(early).toBeLessThan(firstAttackTurn(rusher, save, foe, 1));
     expect(firstAttackTurn(rusher, { ...rush, pressure: 0 }, foe, 1)).toBeGreaterThan(early);

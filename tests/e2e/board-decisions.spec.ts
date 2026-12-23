@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
 import { openMenu, openSetup, useClassicMainButton } from "./helpers";
+import { expectMoveHereUncovered } from "./support/move-here";
 
 test.beforeEach(async ({ page }) => {
   await useClassicMainButton(page);
@@ -35,7 +36,6 @@ const PROMPT_SCENARIOS = [
   "decision-choose-name",
   "decision-order-items",
   "decision-distribute",
-  "decision-choose-location",
   "decision-top-or-bottom",
   "decision-choose-option",
   "decision-choose-player",
@@ -125,6 +125,14 @@ test.describe("board decisions and setup overlays (#474)", () => {
         await expect(sheet.getByRole("button").first(), `${label}: action`).toBeVisible();
       }
     }
+  });
+
+  test("a Move destination starts folded, with Move here uncovered on the table", async ({
+    page,
+  }) => {
+    await page.goto("/practice?scenario=decision-choose-location");
+    await expect(page.getByRole("button", { name: /^Show decision/ }).first()).toBeVisible();
+    await expectMoveHereUncovered(page, "scenario-move-destination", 2);
   });
 
   test("a choice among cards off the board drops a top sheet of large cards", async ({ page }) => {

@@ -41,6 +41,7 @@ import {
   offBoardOptions,
   pickFromHand,
   playLocationChoice,
+  moveDestinationChoice,
 } from "@/components/table/decision-layout";
 import { formatClock } from "./online-plates";
 import styles from "@/components/table/decision-dialog.module.css";
@@ -134,8 +135,8 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const sourceName = mine === null ? null : decisionSourceName(view, controller.defs, mine);
   const decisionId = mine?.id;
   // #1389: a Location to play to is picked on the table, so that dialog starts minimized and
-  // `minimizedId` then holds the one the player opened.
-  const startsMinimized = playLocationChoice(mine);
+  // `minimizedId` then holds the one the player opened; #1418: a Move destination too.
+  const startsMinimized = playLocationChoice(mine) || moveDestinationChoice(mine);
   const minimized = decisionId !== undefined && (minimizedId === decisionId) !== startsMinimized;
   const openId = minimized ? undefined : decisionId;
 

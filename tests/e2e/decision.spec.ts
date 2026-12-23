@@ -271,7 +271,13 @@ test("choosePlayer: source card and You/Opponent labels, not p1 and p2", async (
 
 test("chooseLocation: lists the destination names and sends decide", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-location");
-  await expect(decision(page)).toContainText("Choose a location.");
+  // #1418: the destination is asked while the card is played; the panel starts folded so that
+  // "Move here" on the table is not covered.
+  await page
+    .getByRole("button", { name: /^Show decision/ })
+    .first()
+    .click();
+  await expect(decision(page)).toContainText(/choose where .+ moves?\./);
   // The open dialog heads with Setup and Minimize; the destinations follow.
   const buttons = decision(page)
     .getByRole("button")

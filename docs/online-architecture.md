@@ -126,7 +126,9 @@ seq }` sem tocar estado, seq nem rng. Sucesso devolve `events` internos
   final.
 - `fromPersisted(record, defs)`: reaplica o log strict e compara `defsHash`
   (`hashValue(defs)`), `seq`, `status` e `finalHash`; divergência/falha de
-  replay vira `ReplayDriftError` com `code: "replay_drift"`.
+  replay vira `ReplayDriftError` com `code: "replay_drift"`. Antes de falhar,
+  tenta de novo com `destinationsAtResolution` (#1418): partidas gravadas quando
+  o destino de Move era pedido na resolução continuam de onde pararam.
 
 ### Timeouts — `src/lib/sim/online/timeouts.ts`
 

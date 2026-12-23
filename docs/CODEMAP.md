@@ -9,7 +9,7 @@ ao mover ou apagar um arquivo, atualize o mapa.
 As dependências só descem: `client`/`online` → `ai` → `scripts`/`cards` → `engine`.
 
 - engine — `src/lib/sim/engine/`: Regras do jogo, TypeScript puro, `(state, intent) => state`; mulligan simultâneo (#1030: `turn.mulliganPending` público, `hiddenMulligan` omitido de toda projeção, resolução atômica em ordem fixa p1→p2, `mulliganChosen` sem vazar escolha)
-- dsl (parte do engine) — `src/lib/sim/engine/dsl/`: AST e interpretador dos card scripts; `hidden-restriction.ts` é o filtro único de alvos de carta jogada do facedown (CR 811.1.d, #1387)
+- dsl (parte do engine) — `src/lib/sim/engine/dsl/`: AST e interpretador dos card scripts; `hidden-restriction.ts` é o filtro único de alvos de carta jogada do facedown (CR 811.1.d, #1387); `destinations.ts` cuida do destino de Move escolhido ao jogar (CR 355.4, #1418)
 - scripts — `src/lib/sim/scripts/`: Schemas Zod da DSL, validação semântica e um script por carta
 - cards — `src/lib/sim/cards/`: Catálogo impresso (RiftHunt, fonte única), decks, adapter para `CardDefinition`; `printing-art.ts` (#1019: `artUrl` por impressão, agrupamento de artes distintas, validação `cardName → riftbound_id` e resolução para a mesa)
 - ai — `src/lib/sim/ai/`: Bots e runner bot × bot

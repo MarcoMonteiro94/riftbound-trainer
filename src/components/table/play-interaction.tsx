@@ -17,6 +17,8 @@ export interface PlayInteraction {
   choose(id: string): void;
   cancel(): void;
   canPlayAt(location: PlayLocation): boolean;
+  /** What a destination on the table says: "Move here" while a Move destination is chosen. */
+  playLabel?: "Move here";
   play(location?: PlayLocation): void;
   /** Auto-pay a card straight away when its destination is unambiguous. */
   autoPay?(id: string): void;
@@ -129,12 +131,13 @@ export function HandCard({
 export function PlayDestination({ location, label }: { location: PlayLocation; label: string }) {
   const play = useContext(PlayContext);
   if (!play?.canPlayAt(location)) return null;
+  const text = play.playLabel ?? "Play here";
   return (
     <div className={styles.playDestination} data-play>
       <button
         type="button"
         className={styles.playHere}
-        aria-label={`Play here: ${label}`}
+        aria-label={`${text}: ${label}`}
         onClick={() => play.play(location)}
         onDragOver={(event) => {
           event.preventDefault();
@@ -146,7 +149,7 @@ export function PlayDestination({ location, label }: { location: PlayLocation; l
             play.play(location);
         }}
       >
-        <span data-action-avoid>Play here</span>
+        <span data-action-avoid>{text}</span>
       </button>
     </div>
   );

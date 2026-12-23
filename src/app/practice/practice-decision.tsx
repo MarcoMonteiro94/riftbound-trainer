@@ -32,6 +32,7 @@ import {
   playLocationChoice,
   promptOnTable,
   targetPickSheet,
+  moveDestinationChoice,
 } from "@/components/table/decision-layout";
 import { usePick } from "@/components/table/pick-interaction";
 import modalStyles from "@/components/table/decision-dialog.module.css";
@@ -80,8 +81,12 @@ export function PracticeDecisionSection({
   const mobile = useMobileSheet();
   const decisionId = decision?.id;
   const toggled = decisionId !== undefined && toggledId === decisionId;
-  // #1389: a Location to play to is picked on the table, as for a unit: the dialog starts folded.
-  const defaultCollapsed = playLocationChoice(mine) || (mobile && targetSheet === "collapsed");
+  // #1389: a Location to play to is picked on the table, as for a unit: the dialog starts folded;
+  // #1418: a Move destination too, so the panel never covers "Move here".
+  const defaultCollapsed =
+    playLocationChoice(mine) ||
+    moveDestinationChoice(mine) ||
+    (mobile && targetSheet === "collapsed");
   const collapsed = visibleSheet && defaultCollapsed !== toggled;
   const modal = visibleSheet && !collapsed;
   const passthrough = layout === "objects";

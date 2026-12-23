@@ -57,6 +57,7 @@ import {
   REFLEXIVE_ITEM,
   revalidateTargets,
   targetSpecsOf,
+  walkPlayed,
   type ReflexivePayload,
 } from "./dsl/targets";
 import type { Step } from "./dsl/step";
@@ -443,7 +444,11 @@ const reflexiveHandler: ChainItemHandler = {
  */
 export function choosesWhilePlayed(effect: Step | undefined): boolean {
   if (modeStepOf(effect) !== undefined) return true;
-  return targetSpecsOf(effect).length > 0;
+  let moves = false;
+  walkPlayed(effect, [], undefined, (step) => {
+    if (step.kind === "move" && step.to === "chosen") moves = true;
+  });
+  return moves || targetSpecsOf(effect).length > 0;
 }
 
 function definitionOf(ctx: ChainContext, defId: string): CardDefinition {

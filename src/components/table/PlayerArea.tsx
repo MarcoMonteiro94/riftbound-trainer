@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
 import { spectatorSeatName, type PlayerView } from "@/lib/sim/client";
 import { ViewCardButton } from "@/components/cards";
 import { Card, CardList, previewOf } from "./Card";
@@ -11,6 +11,7 @@ import { Zone } from "./Zone";
 import { AbilityCard } from "./ability-interaction";
 import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
+import { PlayContext } from "./play-interaction";
 import { seatPossessive, useSeatPlate } from "./player-names";
 import { useOpponentName } from "./opponent-name";
 import { DEFAULT_SEAT_COSMETICS, cardbackAssetUrl, playmatAssetUrl } from "@/lib/cosmetics";
@@ -95,6 +96,11 @@ export function PlayerArea({
   readonly task?: string;
 }) {
   const opponentName = useOpponentName();
+  const play = useContext(PlayContext);
+  const base = { kind: "base", seat: player.seat } as const;
+  // #1418: a Move may send an opponent's unit to its own Base ("Move here").
+  const baseLocation =
+    player.isViewer || (play?.playLabel !== undefined && play.canPlayAt(base)) ? base : undefined;
   const spectatorName = useSeatPlate(player.seat)?.name ?? spectatorSeatName(player.seat);
   const cosmetics = player.cosmetics ?? DEFAULT_SEAT_COSMETICS;
   const playmatLabel = spectator
@@ -166,7 +172,7 @@ export function PlayerArea({
         <RuneArea player={player} />
         <div className={styles.baseColumn}>
           <Zone
-            location={player.isViewer ? { kind: "base", seat: player.seat } : undefined}
+            location={baseLocation}
             label={
               spectator
                 ? `${possessive} Base`

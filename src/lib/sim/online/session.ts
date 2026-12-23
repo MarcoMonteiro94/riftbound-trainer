@@ -363,6 +363,33 @@ export class MatchSession {
       readonly cardArts?: Readonly<Partial<Record<Seat, CardArtMap>>>;
     } = {},
   ): MatchSession {
+    try {
+      return MatchSession.rebuild(record, defs, options);
+    } catch (error) {
+      // #1418: a match recorded while Move Destinations were asked as the effect
+      // resolved replays only that way, and goes on that way until it ends. If
+      // that does not rebuild it either, the first failure is the one reported.
+      const rules = {
+        ...(options.rules ?? DEFAULT_RULES),
+        destinationsAtResolution: true as const,
+      };
+      try {
+        return MatchSession.rebuild(record, defs, { ...options, rules });
+      } catch {
+        throw error;
+      }
+    }
+  }
+
+  private static rebuild(
+    record: PersistedMatch,
+    defs: CardDefinitionMap,
+    options: {
+      readonly rules?: EngineRules;
+      readonly cosmetics?: MatchCosmetics;
+      readonly cardArts?: Readonly<Partial<Record<Seat, CardArtMap>>>;
+    } = {},
+  ): MatchSession {
     const rules = options.rules ?? DEFAULT_RULES;
     if (
       record.defsHash !== undefined &&
