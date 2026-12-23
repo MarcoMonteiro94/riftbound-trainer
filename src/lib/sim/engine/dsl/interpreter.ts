@@ -23,7 +23,7 @@ import { current, isDraft, type Draft } from "immer";
 import { z } from "zod";
 import { askDecision, type DecisionRequest } from "../decision-kinds";
 import type { DecisionContext, ResumeContext } from "../decisions";
-import { InternalEngineError } from "../errors";
+import { IllegalIntentError, InternalEngineError } from "../errors";
 import type {
   CardInstanceId,
   DecisionValue,
@@ -63,7 +63,13 @@ import { CHAIN_STEP_HANDLERS } from "./steps/chain";
 import { PLAY_CARD_FROM_STEP_HANDLERS } from "./steps/play-card-from";
 import { DELAYED_STEP_HANDLERS } from "./delayed";
 import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
-import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
+import {
+  poolPayment,
+  RESOURCE_STEP_HANDLERS,
+  type ResolutionPayment,
+  sourceDomainsOf,
+  withoutPoolParts,
+} from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { TURN_STEP_HANDLERS } from "./steps/turns";
 import { GAME_STEP_HANDLERS } from "./steps/game";
@@ -658,6 +664,7 @@ function answer(
       if (waiting.on === "payToDo") {
         const { cost } = step as PayToDoStep;
         const env = envOf(run, ctx);
+        assertPaidFor(draft as GameState, cost, env.frame.controller, env);
         const paid = ctx.rules.costPayer.pay(draft, cost, env.frame.controller, env);
         if (cost.payAny) run.frame.bindings[cost.payAny.bind] = paid ?? 0;
       }
@@ -668,6 +675,7 @@ function answer(
       const { cost } = step as PayToDoStep;
       const amount = value as number;
       const env = envOf(run, ctx);
+      assertPaidFor(draft as GameState, withPaidAny(cost, amount), env.frame.controller, env);
       ctx.rules.costPayer.pay(draft, withPaidAny(cost, amount), env.frame.controller, env);
       run.frame.bindings[cost.payAny!.bind] = amount;
       run.did = false;
@@ -724,6 +732,18 @@ function noValidChoice(
       : { source: run.frame.source }),
   });
   return true;
+}
+
+/** A "yes" whose Add abilities did not fill the Rune Pool is refused (204.3.a). */
+function assertPaidFor(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): void {
+  // A "pay any amount" without a chosen amount is the payer's to read.
+  if (cost.payAny !== undefined) return;
+  if (env.ctx.rules.costPayer.canPay(state, cost, payer, env)) return;
+  throw new IllegalIntentError(
+    "cannot_pay_cost",
+    "Not enough Energy or Power in the Rune Pool for this cost",
+    null,
+  );
 }
 
 /** 355.3: the chosen modes, checked, in the order they are written. */
@@ -783,7 +803,16 @@ function execute(
           : (payer.maxAny?.(draft as GameState, cost, actor, env) ?? null);
       // With a chosen amount, the rest of the cost must be payable on its own.
       const due = max === null ? cost : withPaidAny(cost, 0);
-      if (!payer.canPay(draft as GameState, due, actor, env)) {
+      // 430.3: the Energy and Power may still come from runes and other Adds.
+      const domains = sourceDomainsOf(draft as GameState, env);
+      const state = draft as GameState;
+      const fromRunes = payer.canPay(state, withoutPoolParts(due), actor, env)
+        ? poolPayment(state, due, actor, domains, ctx.defs, ctx.rules)
+        : null;
+      // A payer of its own may take the whole cost without any Add.
+      const payment: ResolutionPayment | null =
+        fromRunes ?? (payer.canPay(state, due, actor, env) ? { payWith: [] } : null);
+      if (payment === null) {
         run.did = false;
         return true;
       }
@@ -793,12 +822,29 @@ function execute(
           draft,
           run,
           actor,
-          { kind: "chooseNumber", min: 0, max },
+          {
+            kind: "chooseNumber",
+            min: 0,
+            max,
+            payAny: {
+              of: cost.payAny!.of as "energy" | "power",
+              pays: payment.pays ?? {
+                cost: { energy: 0, power: [] },
+                domains,
+                use: { kind: "other" },
+              },
+            },
+          },
           { path, on: "payAny", memo: null },
           ctx,
         );
       }
-      return ask(draft, run, actor, YES_NO, { path, on: "payToDo", memo: null }, ctx);
+      const request: DecisionRequest = {
+        kind: "yesNo",
+        yesViable: true,
+        ...(payment.pays && { pays: payment.pays }),
+      };
+      return ask(draft, run, actor, request, { path, on: "payToDo", memo: null }, ctx);
     }
     case "chooseMode": {
       const modes = chosenModes(run, step as ChooseModeStep);

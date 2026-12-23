@@ -22,8 +22,9 @@
 
 import type { Draft } from "immer";
 import { chainExitZone, removeFromChain } from "../../chain";
-import { InternalEngineError, isIllegalIntentError } from "../../errors";
+import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../../errors";
 import { canonicalPayment } from "../../payment";
+import { poolPayment, withoutPoolParts } from "./resources";
 import { hasRestriction } from "../../restrictions";
 import { payCost, spendContext } from "../../runes";
 import type {
@@ -512,21 +513,15 @@ const playAgainHandler: StepHandler<PlayAgainStep> = {
     const state = draft as GameState;
     const seat = seatOfPlayer(state, env.evalCtx, step.player ?? "you", env.ctx.events);
     const cost = step.cost ?? {};
-    if (!isFreeCost(cost) && !env.ctx.rules.costPayer.canPay(state, cost, seat, envAs(env, seat))) {
-      return { did: false };
-    }
-    const energy = cost.energy ?? 0;
-    const power = [...(cost.power ?? [])];
-    const pays =
-      energy > 0 || power.length > 0
-        ? {
-            cost: { energy, power },
-            domains: sourceDomains(state, env),
-            use: { kind: "other" as const },
-          }
-        : undefined;
+    // 430.3: the Energy and Power may still come from runes and other Adds.
+    const payment =
+      isFreeCost(cost) ||
+      env.ctx.rules.costPayer.canPay(state, withoutPoolParts(cost), seat, envAs(env, seat))
+        ? poolPayment(state, cost, seat, sourceDomains(state, env), env.ctx.defs, env.ctx.rules)
+        : null;
+    if (payment === null) return { did: false };
     return {
-      ask: { kind: "yesNo", yesViable: true, ...(pays === undefined ? {} : { pays }) },
+      ask: { kind: "yesNo", yesViable: true, ...(payment.pays && { pays: payment.pays }) },
       seat,
       memo: seat as unknown as DecisionValue,
     };
@@ -543,6 +538,13 @@ const playAgainHandler: StepHandler<PlayAgainStep> = {
     if (def?.effect === undefined) return { did: false };
     const cost = step.cost ?? {};
     if (!isFreeCost(cost)) {
+      if (!env.ctx.rules.costPayer.canPay(state, cost, actor, envAs(env, actor))) {
+        throw new IllegalIntentError(
+          "cannot_pay_cost",
+          "Not enough Energy or Power in the Rune Pool for this cost",
+          null,
+        );
+      }
       env.ctx.rules.costPayer.pay(draft, cost, actor, envAs(env, actor));
     }
     pushCarriedTrigger(draft, {

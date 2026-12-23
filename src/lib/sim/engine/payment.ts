@@ -5,7 +5,7 @@
  * "yes" is viable only when the pool and the runes can pay.
  */
 
-import { produce } from "immer";
+import { current, isDraft, produce, type Draft } from "immer";
 import type { PayWithEntry, RuneActivation } from "./intents";
 import type { EngineRules } from "./chain";
 import { isIllegalIntentError, rejecter } from "./errors";
@@ -229,6 +229,8 @@ function compareIds(a: string, b: string): number {
  * public, unconditional, fixed Add abilities with a simple exhaust/recycle
  * cost, once each in stable order. More involved Adds remain explicit payWith
  * entries; automatic discovery must not inspect hidden cards or choices.
+ * `useKill` also tries Adds that kill their source (Gold), after every other
+ * one: a cost paid at resolution has no window to activate them by hand.
  */
 export function decisionPayment(
   state: GameState,
@@ -238,13 +240,47 @@ export function decisionPayment(
   cardDomains: readonly Domain[],
   rules: EngineRules,
   context: SpendContext = OTHER_SPEND_CONTEXT,
+  { useKill = false }: { readonly useKill?: boolean } = {},
 ): PayWithEntry[] | null {
   const runes = canonicalPayment(state, seat, cost, defs, cardDomains, context);
   if (runes !== null) return runes;
-  let preview = state;
+  const start = isDraft(state) ? (current(state as Draft<GameState>) as GameState) : state;
+  let preview = start;
   const chosen: PayWithEntry[] = [];
   const timing = playTiming(state, seat);
-  for (const source of Object.values(state.cards).sort((a, b) => compareIds(a.id, b.id))) {
+  const kills = (card: { readonly defId: string }) =>
+    Number(
+      defs[card.defId]?.abilities?.some(
+        (ability) => ability.kind === "activated" && ability.cost.killSelf,
+      ) ?? false,
+    );
+  /** `from` after the Add abilities of `entries`, or null when one is not usable. */
+  const activated = (from: GameState, entries: readonly PayWithEntry[]): GameState | null => {
+    try {
+      return produce(from, (draft) => {
+        activatePayWith(draft, seat, entries, timing, { defs, rules, reject: rejecter(null) });
+      });
+    } catch (error) {
+      if (isIllegalIntentError(error)) return null;
+      throw error;
+    }
+  };
+  /** `entries` without the ones the payment does not need, plus the runes. */
+  const pruned = (entries: readonly PayWithEntry[]): PayWithEntry[] => {
+    let kept = [...entries];
+    for (const entry of entries) {
+      const without = kept.filter((other) => other !== entry);
+      const after = activated(start, without);
+      if (after && canonicalPayment(after, seat, cost, defs, cardDomains, context) !== null) {
+        kept = without;
+      }
+    }
+    const after = activated(start, kept)!;
+    return [...kept, ...canonicalPayment(after, seat, cost, defs, cardDomains, context)!];
+  };
+  for (const source of Object.values(state.cards).sort(
+    (a, b) => kills(a) - kills(b) || compareIds(a.id, b.id),
+  )) {
     const zone = locateCard(state, source.id)?.zone;
     if (
       source.controller !== seat ||
@@ -265,21 +301,21 @@ export function decisionPayment(
         continue;
       if (ability.effect.universal !== undefined && typeof ability.effect.universal !== "number")
         continue;
-      if (Object.keys(ability.cost).some((key) => key !== "exhaustSelf" && key !== "recycleSelf"))
-        continue;
+      const allowed = useKill
+        ? ["exhaustSelf", "recycleSelf", "killSelf"]
+        : ["exhaustSelf", "recycleSelf"];
+      if (Object.keys(ability.cost).some((key) => !allowed.includes(key))) continue;
       if (!ability.cost.exhaustSelf && !ability.cost.recycleSelf) continue;
       const entry = { sourceId: source.id, abilityId: ability.id };
-      try {
-        preview = produce(preview, (draft) => {
-          activatePayWith(draft, seat, [entry], timing, { defs, rules, reject: rejecter(null) });
-        });
-      } catch (error) {
-        if (isIllegalIntentError(error)) continue;
-        throw error;
-      }
+      const next = activated(preview, [entry]);
+      if (next === null) continue;
+      preview = next;
       chosen.push(entry);
       const rest = canonicalPayment(preview, seat, cost, defs, cardDomains, context);
-      if (rest !== null) return [...chosen, ...rest];
+      if (rest === null) continue;
+      // At resolution nothing that added nothing needed is activated (a Gold
+      // is lost for good).
+      return useKill ? pruned(chosen) : [...chosen, ...rest];
     }
   }
   return null;
