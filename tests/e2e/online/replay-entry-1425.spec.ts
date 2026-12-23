@@ -147,10 +147,19 @@ test("online casual result and profile open the replay and fit every screen", as
       const historyHref = await history.getAttribute("href");
       expect(href).toBe(`${historyHref}/replay`);
     }
-    await waitReplayAvailable(pageA, matchId);
+    // Clica assim que o link aparece, sem esperar a API confirmar o replay: a
+    // tela segura em "Preparing the replay…" se a gravação ainda estiver em curso.
+    await pageA.getByTestId("online-watch-replay").click();
+    await expect(pageA).toHaveURL(new RegExp(`/you/matches/${escapeRe(matchId)}/replay$`));
+    await expectReplayScreen(pageA, score);
+
+    // Volta ao resultado pela história do navegador para a matriz de imagens.
+    await pageA.goBack();
+    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await expect(pageA.getByTestId("game-result")).toBeVisible({ timeout: 20_000 });
     await matrix(pageA, "online-casual");
 
-    // Computador: do resultado para a tela do replay, e a seta volta ao perfil.
+    // Computador: do resultado de novo, e a seta volta ao perfil.
     await pageA.setViewportSize({ width: 1440, height: 900 });
     await pageA.getByTestId("online-watch-replay").click();
     await expect(pageA).toHaveURL(new RegExp(`/you/matches/${escapeRe(matchId)}/replay$`));
