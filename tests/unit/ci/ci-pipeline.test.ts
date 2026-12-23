@@ -120,11 +120,11 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(Math.max(...timeouts)).toBeLessThanOrEqual(15);
   });
 
-  it("shards the Vitest job into three shards (#1074)", () => {
+  it("shards the Vitest job into four shards (#1391)", () => {
     const test = jobBlock(workflow, "test");
-    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
-    expect(test).toContain("--shard=${{ matrix.shard }}/3");
-    expect(test).toContain("test (${{ matrix.shard }}/3)");
+    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3,\s*4\]/);
+    expect(test).toContain("--shard=${{ matrix.shard }}/4");
+    expect(test).toContain("test (${{ matrix.shard }}/4)");
     expect(test).toContain("timeout-minutes: 12");
     expect(test).toContain("fail-fast: false");
   });
