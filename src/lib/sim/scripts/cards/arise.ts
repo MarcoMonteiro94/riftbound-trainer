@@ -1,9 +1,10 @@
 import type { CardScript } from "../schema";
 
 /**
- * "Play a 2 Might Sand Soldier unit token for each Equipment you control.
- * Then ready two of them." Everything resolves in one item: the text has no
- * "Do this", so there is no Reflexive Trigger (388.1) and no extra window.
+ * "Play a 2 [M] Sand Soldier unit token for each Equipment you control. Then
+ * do this: Ready up to two of them." (errata oficial) The ready is a Reflexive
+ * Trigger (388.1) in its own chain item after the tokens; "up to two" lets
+ * the controller choose zero, one or two of them while it resolves.
  */
 export const ARISE: CardScript = {
   name: "Arise!",
@@ -19,13 +20,21 @@ export const ARISE: CardScript = {
         bind: "tokens",
       },
       {
-        kind: "choose",
-        when: "resolution",
-        filter: { type: "unit", zone: "chain", in: { bound: "tokens" } },
-        count: { exact: 2 },
-        bind: "chosen",
+        kind: "doThis",
+        step: {
+          kind: "sequence",
+          steps: [
+            {
+              kind: "choose",
+              when: "resolution",
+              filter: { type: "unit", in: { bound: "tokens" } },
+              count: { upTo: 2 },
+              bind: "chosen",
+            },
+            { kind: "ready", target: { bound: "chosen" } },
+          ],
+        },
       },
-      { kind: "ready", target: { bound: "chosen" } },
     ],
   },
 };

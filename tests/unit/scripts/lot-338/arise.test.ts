@@ -9,7 +9,7 @@ const defs = defsOf(spell, equipment);
 const soldiers = (game: ReturnType<typeof makeGame>) =>
   game.state.players.p1.base.filter((id) => game.state.cards[id]?.defId === "token:Sand Soldier");
 
-describe("Arise!: play a 2 Might Sand Soldier token per Equipment you control, then ready two of them", () => {
+describe("Arise!: Play a 2 Might Sand Soldier token for each Equipment you control. Then do this: Ready up to two of them. (errata oficial)", () => {
   it("plays a token per friendly Equipment and readies two of three", () => {
     const game = makeGame(
       {
@@ -36,51 +36,51 @@ describe("Arise!: play a 2 Might Sand Soldier token per Equipment you control, t
     expect(tokens.filter((id) => game.state.cards[id]!.exhausted === true)).toHaveLength(1);
   });
 
-  it("plays the tokens and readies the chosen two in one chain item (388.1)", () => {
-    const game = makeGame(
-      {
-        p1: { hand: [spell.id], base: [equipment.id, equipment.id, equipment.id] },
-        p2: { base: [equipment.id] },
-      },
-      defs,
-    );
+  it("puts the ready on its own Reflexive Trigger: a response window after the tokens (388.1)", () => {
+    const game = makeGame({ p1: { hand: [spell.id], base: [equipment.id] } }, defs);
     game.play(spell.id);
-    // The whole effect resolves in the spell's own resolution: the choice is asked now,
-    // not from an extra reflexive item (388.1: the text has no "Do this").
+    expect(game.state.pendingDecision).toBeNull();
     game.passBoth();
+    // The spell resolved and played the token exhausted; the Reflexive Trigger waits on the Chain.
+    expect(game.state.pendingDecision).toBeNull();
+    const tokens = soldiers(game);
+    expect(tokens).toHaveLength(1);
+    expect(game.state.cards[tokens[0]!]).toMatchObject({ token: true, exhausted: true });
+    expect(game.state.chain.items.some((item) => item.kind === "ability")).toBe(true);
+    // Resolving the Reflexive Trigger asks which up to two to ready.
+    while (game.state.pendingDecision === null && game.state.chain.items.length > 0) {
+      game.passBoth();
+    }
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     const options = game.state.pendingDecision!.options as readonly CardInstanceId[];
-    expect(options).toHaveLength(3);
-    game.decide(options.slice(0, 2));
+    expect(options).toEqual(tokens);
+    game.decide([...options]);
+    expect(game.state.cards[tokens[0]!]!.exhausted).toBe(false);
     expect(game.state.chain.items).toHaveLength(0);
-    const tokens = soldiers(game);
-    expect(tokens).toHaveLength(3);
-    expect(tokens.filter((id) => game.state.cards[id]!.exhausted === false)).toHaveLength(2);
   });
 
-  it("readies both tokens with two Equipment, and plays none with zero", () => {
-    const two = makeGame({ p1: { hand: [spell.id], base: [equipment.id, equipment.id] } }, defs);
-    two.play(spell.id);
-    driveWith(two, (decision) => {
-      if (decision.kind === "chooseObjects") {
-        return [...(decision.options as readonly CardInstanceId[])];
-      }
-      throw new Error(`Unexpected decision ${decision.kind}`);
-    });
-    expect(soldiers(two)).toHaveLength(2);
-    expect(soldiers(two).every((id) => two.state.cards[id]!.exhausted === false)).toBe(true);
+  it("lets the controller choose zero, one or both of two tokens", () => {
+    for (const pickCount of [0, 1, 2]) {
+      const game = makeGame({ p1: { hand: [spell.id], base: [equipment.id, equipment.id] } }, defs);
+      game.play(spell.id);
+      let offered: readonly CardInstanceId[] = [];
+      driveWith(game, (decision) => {
+        if (decision.kind === "chooseObjects") {
+          offered = decision.options as readonly CardInstanceId[];
+          return [...offered.slice(0, pickCount)];
+        }
+        throw new Error(`Unexpected decision ${decision.kind}`);
+      });
+      const tokens = soldiers(game);
+      expect(tokens).toHaveLength(2);
+      expect(offered).toHaveLength(2);
+      expect(tokens.filter((id) => game.state.cards[id]!.exhausted === false)).toHaveLength(
+        pickCount,
+      );
+    }
+  });
 
-    const one = makeGame({ p1: { hand: [spell.id], base: [equipment.id] } }, defs);
-    one.play(spell.id);
-    driveWith(one, (decision) => {
-      if (decision.kind === "chooseObjects") {
-        return [...(decision.options as readonly CardInstanceId[])];
-      }
-      throw new Error(`Unexpected decision ${decision.kind}`);
-    });
-    expect(soldiers(one)).toHaveLength(1);
-    expect(one.state.cards[soldiers(one)[0]!]!.exhausted).toBe(false);
-
+  it("plays none with zero Equipment and asks no decision", () => {
     const none = makeGame({ p1: { hand: [spell.id] }, p2: { base: [equipment.id] } }, defs);
     none.play(spell.id);
     driveWith(none, () => {
