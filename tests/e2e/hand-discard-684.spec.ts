@@ -160,7 +160,7 @@ test("discard da mão (#684) passa pelo helper de overlay em 4 viewports × dark
   }
 });
 
-test("a choice of units on the table is centred and minimizes to reach the board", async ({
+test("a choice of units on both sides folds to one row at the bottom and keeps every target tappable", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone layout");
@@ -170,10 +170,49 @@ test("a choice of units on the table is centred and minimizes to reach the board
   const decision = page.locator(DECISION);
   await expect(decision).toHaveAttribute("data-layout", "objects");
   await expect(decision).not.toHaveAttribute("data-from-hand", "true");
+  await expect(decision).toHaveAttribute("data-target-bar", "compact");
   await expect(decision).toHaveAttribute("role", "dialog");
+  // #1309: targets on both sides shrink the bar to a single row at the bottom.
   const bar = (await decision.boundingBox())!;
-  expect(bar.x + bar.width / 2).toBeCloseTo(422, 0);
-  expect(bar.y + bar.height / 2).toBeCloseTo(195, 0);
+  expect(bar.x).toBeGreaterThanOrEqual(-1);
+  expect(bar.y + bar.height).toBeGreaterThanOrEqual(389);
+  expect(bar.height).toBeLessThanOrEqual(52);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(844 - 44 + 1);
+  const targets = page.locator(TABLE).locator("[data-pick-id]");
+  expect(await targets.count()).toBe(4);
+  for (const target of await targets.all()) {
+    expect(
+      await target.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const barBox = document
+          .querySelector<HTMLElement>('[data-testid="decision"]')!
+          .getBoundingClientRect();
+        return {
+          hitSelf: hit !== null && (hit === el || el.contains(hit)),
+          covered: r.bottom > barBox.top && r.top < barBox.bottom,
+        };
+      }),
+      "board target uncovered in the compact bar",
+    ).toEqual({ hitSelf: true, covered: false });
+  }
+
+  // A list the player opens may cover the table, but Hide list closes it in one tap.
+  await decision.getByRole("button", { name: "List" }).tap();
+  const hide = decision.getByRole("button", { name: "Hide list" });
+  await expect(hide).toBeVisible();
+  expect(
+    await hide.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit !== null && (hit === el || el.contains(hit));
+    }),
+    "Hide list reachable in one tap",
+  ).toBe(true);
+  await hide.tap();
+  await expect(decision.getByRole("button", { name: "List" })).toBeVisible();
+  await expect(decision).toHaveAttribute("data-target-bar", "compact");
+
   await decision.getByRole("button", { name: "Minimize" }).tap();
   await expect(decision).toHaveAttribute("data-collapsed", "true");
   const pick = page.locator("button[data-pick]").first();

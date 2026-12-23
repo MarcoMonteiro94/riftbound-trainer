@@ -19,6 +19,7 @@ import {
 } from "@/components/table/decision-background";
 import { useDesktopPanel } from "@/components/table/use-desktop-panel";
 import {
+  decisionBarForTargets,
   decisionLayout,
   pickFromHand,
   promptOnTable,
@@ -75,6 +76,10 @@ export function PracticeDecisionSection({
   const modal = visibleSheet && !collapsed;
   const passthrough = layout === "objects";
   const fromHand = mine !== null && layout === "objects" && pickFromHand(view, mine, seat);
+  const targetBar =
+    mine !== null && layout === "objects" && !fromHand
+      ? decisionBarForTargets(view, mine, seat)
+      : null;
   const tablePrompt = mine !== null && layout === "prompt" && promptOnTable(mine);
   const hiddenForTarget = mine !== null && targetSheet === "hidden";
   const baseId = useId();
@@ -169,6 +174,7 @@ export function PracticeDecisionSection({
       data-testid="decision"
       data-preview-avoid={pending ? true : undefined}
       data-layout={layout ?? undefined}
+      data-target-bar={targetBar ?? undefined}
       data-target-sheet={mine !== null && targetSheet !== "open" ? targetSheet : undefined}
       data-from-hand={fromHand ? "true" : undefined}
       data-table-prompt={tablePrompt ? "true" : undefined}
@@ -192,6 +198,7 @@ export function PracticeDecisionSection({
         data-collapsed="true"
         data-preview-avoid={pending ? true : undefined}
         data-layout={layout ?? undefined}
+        data-target-bar={targetBar ?? undefined}
         data-target-sheet={targetSheet !== "open" ? targetSheet : undefined}
         data-from-hand={fromHand ? "true" : undefined}
         data-table-prompt={tablePrompt ? "true" : undefined}
@@ -244,6 +251,7 @@ export function PracticeDecisionSection({
         data-preview-avoid={pending ? true : undefined}
         data-decision-kind={mine.kind}
         data-layout={layout ?? undefined}
+        data-target-bar={targetBar ?? undefined}
         data-passthrough={passthrough ? "true" : undefined}
         data-off-board={layout === "top" ? "true" : undefined}
         data-target-sheet={targetSheet !== "open" ? targetSheet : undefined}

@@ -137,7 +137,18 @@ for (const viewport of VIEWPORTS) {
       await open(page, `/practice?scenario=decision-choose-objects${mode}`);
       const card = decision(page);
       await expect(card, label).toHaveAttribute("role", "dialog");
-      await expectDecisionCentred(page, label);
+      const landscape = viewport.width === 844 && viewport.height === 390;
+      if (landscape) {
+        // #1309: targets on both sides fold the bar to one row at the bottom.
+        await expect(card, label).toHaveAttribute("data-target-bar", "compact");
+        const bar = (await card.boundingBox())!;
+        expect(bar.y + bar.height, `${label}: compact bar at the bottom`).toBeGreaterThanOrEqual(
+          viewport.height - 1,
+        );
+        expect(bar.height, `${label}: compact bar height`).toBeLessThanOrEqual(52);
+      } else {
+        await expectDecisionCentred(page, label);
+      }
       const toggle = card.locator("form button[aria-controls]");
       const confirm = `${DECISION} button[type="submit"]`;
       if (!phone) {
