@@ -57,17 +57,12 @@ test("home online teaser is available and opens /online with Quick match (#926)"
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("/play online card is available and opens /online with Quick match (#926)", async ({
-  page,
-}) => {
+test("/play Online is available and opens /online with Quick match (#926)", async ({ page }) => {
   await page.goto("/play");
   await expect(page.getByTestId("play-hub")).not.toContainText("Coming soon");
   await expect(page.getByTestId("play-hub")).not.toContainText("Not available yet");
-  const card = page.getByTestId("mode-online");
-  await expect(card).toBeVisible();
-  const cta = card.getByRole("link", { name: "Play online" });
-  await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", "/online");
+  const cta = page.getByRole("button", { name: "Find Casual match" });
+  await expect(cta).toBeEnabled();
   const box = await cta.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -79,7 +74,6 @@ test("/play online card is available and opens /online with Quick match (#926)",
 
   await cta.click();
   await expect(page).toHaveURL(/\/online$/);
-  await expect(page.getByTestId("quick-match")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Find Casual match" })).toBeVisible();
+  await expect(page.getByTestId("online-hub")).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

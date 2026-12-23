@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clickHeaderButton } from "./helpers";
+import { openHistory } from "./support/play";
 
 // #499: at 390x844 the result card's "Replay same shuffle" stays on one line and the
 // match-history badge shares the line of its match.
@@ -49,6 +50,7 @@ test("the history badge sits on the same line as its match", async ({ page }) =>
     ),
   );
   await page.reload();
+  await openHistory(page);
   const rows = page.getByTestId("recent-match");
   await expect(rows).toHaveCount(2);
   for (const i of [0, 1]) {

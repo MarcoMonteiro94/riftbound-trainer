@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { COSMETICS_ENABLED } from "../../src/lib/cosmetics";
+import { dismissFirstTimeNotice } from "./support/play";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -110,6 +111,8 @@ test("offline shell keeps sidebar and mobile tabs on S9 routes and /cosmetics", 
   await waitForServiceWorker(page);
   await expect(page.getByTestId("shell-account")).toContainText(PLAYER_EMAIL);
   await waitForProtectedRoutes(page);
+  // Without the first-time notice, /play shows its own offline one (#1301).
+  await dismissFirstTimeNotice(page);
 
   const mobile = (page.viewportSize()?.width ?? 1440) < 980;
   await context.setOffline(true);

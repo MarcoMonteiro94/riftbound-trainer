@@ -83,10 +83,12 @@ test.describe("non-beta account (#1209)", () => {
     await page.goto("/play");
     await expect(page.getByTestId("play-hub")).toBeVisible();
     await expectNoBetaNav(page);
-    await expect(page.getByTestId("play-record-links")).toHaveCount(0);
-    const onlineCard = page.getByTestId("mode-online");
-    await expect(onlineCard).not.toContainText("Ranked");
-    await expect(onlineCard).toContainText("Casual matchmaking");
+    const links = page.getByTestId("play-record-links");
+    await expect(links.getByTestId("play-history")).toBeVisible();
+    await expect(page.getByTestId("play-leaderboard-link")).toHaveCount(0);
+    await expect(page.getByTestId("play-hub")).not.toContainText("Ranked");
+    await expect(page.getByTestId("play-hub")).not.toContainText("Leaderboard");
+    await expect(page.getByRole("button", { name: "Find Casual match" })).toBeVisible();
     expect(await overflowOf(page), "/play horizontal overflow").toBeLessThanOrEqual(0);
 
     await expectLockedPage(page, "/stats", "Global stats are coming soon");
@@ -157,8 +159,8 @@ test.describe("beta accounts keep full access (#1209)", () => {
     await page.goto("/play");
     await expect(page.getByTestId("play-hub")).toBeVisible();
     await expectBetaNav(page);
-    await expect(page.getByTestId("play-record-links")).toBeVisible();
-    await expect(page.getByTestId("mode-online")).toContainText("Ranked");
+    await expect(page.getByTestId("play-leaderboard-link")).toBeVisible();
+    await expect(page.getByTestId("play-hub")).toContainText("Ranked");
 
     for (const path of ["/stats", "/leaderboard", "/you"]) {
       await page.goto(path);
@@ -193,7 +195,7 @@ test.describe("allowlisted new account (#1209)", () => {
   }) => {
     await page.goto("/play");
     await expectBetaNav(page);
-    await expect(page.getByTestId("play-record-links")).toBeVisible();
+    await expect(page.getByTestId("play-leaderboard-link")).toBeVisible();
     await page.goto("/stats");
     await expect(page.getByTestId("stats-page")).toBeVisible();
     await expect(page.getByTestId("beta-locked")).toHaveCount(0);

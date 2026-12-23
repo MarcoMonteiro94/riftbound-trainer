@@ -11,8 +11,8 @@ import {
   OnlineHubSkeleton,
   OnlineRoomSkeleton,
   OnlineWatchSkeleton,
-  PlayPageSkeleton,
 } from "@/components/states/Skeletons";
+import { PlaySkeleton } from "@/app/play/play-skeleton";
 
 const root = process.cwd();
 
@@ -33,7 +33,7 @@ describe("loading stability (#1035)", () => {
   });
 
   it.each([
-    ["play", <PlayPageSkeleton key="play" />, "play-loading", "Loading play…"],
+    ["play", <PlaySkeleton key="play" />, "play-loading", "Loading your decks"],
     ["online hub", <OnlineHubSkeleton key="hub" />, "online-hub-loading", "Loading online…"],
     ["online room", <OnlineRoomSkeleton key="room" />, "online-room-loading", "Loading room…"],
     [

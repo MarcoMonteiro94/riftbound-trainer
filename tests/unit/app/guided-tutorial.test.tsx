@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResumeHistory } from "@/lib/sim/client/match-controller";
-import { GuidedTutorialBlock, GUIDED_TUTORIAL_HREF } from "@/app/play/guided-tutorial-block";
+import { PlayScreen } from "@/app/play/play-screen";
+import { playStarterDecks } from "@/app/play/play-decks";
 import { TutorialCoach } from "@/app/tutorial/tutorial-coach";
 import { TUTORIAL_COMPLETE, TUTORIAL_STEPS, TUTORIAL_TOTAL } from "@/lib/sim/client";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/sim/client/tutorial-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -70,11 +72,10 @@ function cta() {
   return container.querySelector<HTMLAnchorElement>('[data-testid="guided-tutorial-cta"]');
 }
 
-describe("guided tutorial block on /play (#688)", () => {
+describe("guided tutorial on /play (#688)", () => {
   it("starts, resumes and replays the tutorial", () => {
-    act(() => root.render(<GuidedTutorialBlock />));
-    expect(container.textContent).toContain("Guided tutorial");
-    expect(cta()?.getAttribute("href")).toBe(GUIDED_TUTORIAL_HREF);
+    act(() => root.render(<PlayScreen decks={playStarterDecks()} />));
+    expect(cta()?.getAttribute("href")).toBe("/tutorial");
     expect(cta()?.textContent).toBe("Start tutorial");
 
     act(() => saveTutorialProgress({ intents: [...sample.intents], applied: 1 }));
@@ -84,7 +85,8 @@ describe("guided tutorial block on /play (#688)", () => {
       clearTutorialProgress();
       markTutorialDone();
     });
-    expect(cta()?.textContent).toBe("Replay tutorial");
+    expect(cta()?.textContent).toBe("Tutorial");
+    expect(cta()?.getAttribute("href")).toBe("/tutorial");
   });
 });
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS, TOURNAMENT_DECKS } from "../../src/lib/sim/cards";
 import { closeSetup, openSetup, passSetup } from "./helpers";
+import { chooseMatchOptions, chooseMode, deckTile, openDeckWindow, openPlay } from "./support/play";
 
 const annie = STARTER_DECKS[0]!;
 const unavailableCopy =
@@ -91,15 +92,17 @@ test("pasted list → local draft → equipped on /play → bot match on Hard", 
   await expect(page).toHaveURL(/\/decks\/local\/local-/);
   const localId = new URL(page.url()).pathname.split("/").at(-1)!;
 
-  await page.goto("/play");
-  await expect(
-    page.getByText(`${STARTER_DECKS.length + TOURNAMENT_DECKS.length + 1} decks ready to play`),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Equip Local Annie" }).click();
-  const setup = page.getByTestId("prematch");
-  await expect(setup.getByTestId("setup-your-deck")).toHaveText("Local Annie");
-  await setup.getByRole("button", { name: "Hard", exact: true }).click();
-  await setup.getByRole("button", { name: "Me", exact: true }).click();
+  await openPlay(page);
+  const deckWindow = await openDeckWindow(page);
+  await expect(deckWindow.locator('[data-testid^="deck-tile-"]')).toHaveCount(
+    STARTER_DECKS.length + TOURNAMENT_DECKS.length + 1,
+  );
+  await deckTile(page, localId).click();
+  await expect(page.getByTestId("play-you").getByRole("heading", { level: 2 })).toHaveText(
+    "Local Annie",
+  );
+  await chooseMode(page, "Bot");
+  await chooseMatchOptions(page, { level: "Hard", first: "Me" });
   await page.getByRole("link", { name: "Play vs Bot" }).click();
 
   await expect(page).toHaveURL(/\/practice\?/);
@@ -149,13 +152,15 @@ test("/practice stays quiet with starters and explains a missing saved deck", as
   ).toBeLessThanOrEqual(0);
 });
 
-test("/play Retry without a database confirms 'Still unavailable' (#700)", async ({ page }) => {
-  await page.goto("/play");
+test("/play Try again without a database confirms 'Still unavailable' (#700)", async ({ page }) => {
+  await openPlay(page);
+  await openDeckWindow(page);
   const notice = page.getByTestId("play-decks-unavailable");
   await expect(notice).toBeVisible();
-  const retry = notice.getByRole("button", { name: "Retry" });
+  await expect(notice).toContainText("Couldn’t load your saved decks.");
+  const retry = notice.getByRole("button", { name: "Try again" });
   await retry.click();
   await expect(notice.getByText("Still unavailable")).toBeVisible();
-  await expect(notice.getByRole("button", { name: "Retry" })).toBeEnabled();
+  await expect(retry).toBeEnabled();
   await expect(notice.getByRole("button")).not.toHaveAttribute("aria-busy", "true");
 });

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { dismissFirstTimeNotice } from "./support/play";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
@@ -117,6 +118,8 @@ async function openSignOutSurface(
   await page.goto("/play", { waitUntil: "networkidle" });
   await expect(page.getByTestId("play-hub")).toBeVisible();
   await expect(page.getByTestId("shell-account")).toContainText(PLAYER_EMAIL);
+  // Without the first-time notice, /play shows its own offline one (#1301).
+  await dismissFirstTimeNotice(page);
   return { button: page.getByTestId("shell-sign-out"), path: "/play" };
 }
 

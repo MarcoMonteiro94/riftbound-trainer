@@ -1,5 +1,6 @@
 import { ArrowLeft, BadgeCheck, Crown, History, Mail, User } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { InviteSection } from "@/app/account/invite-section";
 import { SignOutButton } from "@/components/shell/SignOutButton";
 import type { InviteListItem } from "@/lib/auth/invites";
@@ -18,6 +19,8 @@ export interface AccountScreenProps {
   readonly invitesConfigured?: boolean;
   /** Convites já carregados no servidor (status derivado no instante da página). */
   readonly initialInvites?: readonly InviteListItem[];
+  /** Offline pack do navegador (#1301). */
+  readonly offlinePack?: ReactNode;
 }
 
 /** `/login` para quem já está logado: conta, badge Premium e Sign out. */
@@ -29,6 +32,7 @@ export function AccountScreen({
   admin = false,
   invitesConfigured = false,
   initialInvites = [],
+  offlinePack,
 }: AccountScreenProps) {
   const name = displayName?.trim() || email?.split("@")[0] || "Player";
   return (
@@ -108,6 +112,7 @@ export function AccountScreen({
             </div>
           </div>
         </section>
+        {offlinePack ? <div className={styles.offlineWrap}>{offlinePack}</div> : null}
       </div>
       {admin ? (
         <div className={styles.inviteWrap}>

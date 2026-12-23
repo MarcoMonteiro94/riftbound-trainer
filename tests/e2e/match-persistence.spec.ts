@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickHeaderButton } from "./helpers";
+import { openHistory, openPlay } from "./support/play";
 
 // #600: the match in progress survives a reload (and reopening a bare /practice
-// or "Continue match" in the hub), and a finished match becomes a local result
-// the hub lists with a same-shuffle replay and a delete button.
+// or "Continue match" in the /play History window, #1301), and a finished match becomes
+// a local result it lists with a same-shuffle replay and a delete button.
 
 const table = (page: Page) => page.getByTestId("match-table");
 const header = (page: Page) => page.locator("header");
@@ -38,7 +39,8 @@ test("a reload resumes the match instead of going back to the mulligan", async (
 
 test("the hub continues the match, and a bare /practice reopens it", async ({ page }) => {
   await openGame(page);
-  await page.goto("/play");
+  await openPlay(page);
+  await openHistory(page);
   const cta = page.getByTestId("continue-cta");
   await expect(cta).toBeVisible();
   await cta.click();
@@ -59,7 +61,8 @@ test("a finished match is listed in the hub with a same-shuffle replay and can b
   await page.getByRole("button", { name: "Concede game" }).click();
   await expect(page.getByTestId("game-result")).toBeVisible();
 
-  await page.goto("/play");
+  await openPlay(page);
+  await openHistory(page);
   await expect(page.getByTestId("continue-cta")).toHaveCount(0);
   const rows = page.getByTestId("recent-match");
   await expect(rows).toHaveCount(1);
@@ -78,7 +81,8 @@ test("a finished match is listed in the hub with a same-shuffle replay and can b
   await expect(page).not.toHaveURL(/seed=3(&|$)/);
   await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
 
-  await page.goto("/play");
+  await openPlay(page);
+  await openHistory(page);
   await page.getByRole("button", { name: /^Delete match/ }).click();
   await expect(page.getByTestId("recent-matches")).toHaveCount(0);
 });

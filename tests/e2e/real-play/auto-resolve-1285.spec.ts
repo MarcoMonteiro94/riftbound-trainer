@@ -125,21 +125,41 @@ test("a spell with two own triggers resolves its whole Chain without Resolve, st
   expect(log.replace(/\s+/g, " ")).not.toContain("Resolved");
   proof.note("Watched the Chain resolve to the Abandoned Hall optional prompt without Resolve.");
   await proof.shot("2-hall-decision");
+  // Os 4 itens ficam na Chain só 350 ms (AUTO_RESOLVE_DELAY_MS) antes de o primeiro sair: um
+  // observador guarda o que ela mostrar, em vez de contar com a leitura chegar a tempo.
+  await page.evaluate(() => {
+    const seen: { title: string; body: string }[] = [];
+    Object.assign(window, { chainSeen: seen });
+    const read = () => {
+      for (const chain of document.querySelectorAll('section[aria-label="Chain"]')) {
+        const title = chain.querySelector("h2")?.textContent?.trim() ?? "";
+        seen.push({ title, body: chain.textContent ?? "" });
+      }
+    };
+    new MutationObserver(read).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    read();
+  });
   await answer(page, true);
-
-  // Sem Skip animation, o jogador vê os itens na Chain antes de eles saírem.
-  const chainPanel = page.getByRole("region", { name: "Chain", exact: true });
-  await expect(chainPanel).toBeVisible();
-  await expect(chainPanel.locator("h2")).toContainText("4");
-  await expect(chainPanel).toContainText("Ravenbloom Student");
-  proof.note(
-    "Chain showed 4 items (Dredge Up, Abandoned Hall and both Ravenbloom triggers) before resolving.",
-  );
 
   // The rest of the Chain resolves on its own; no Resolve click ever happens.
   await expect(chainAction(page)).toHaveText("End Turn", { timeout: 20_000 });
   await expect.poll(async () => mightOf(await ravenbloomAt(page, "Your Base"))).toBe(3);
   await expect.poll(async () => mightOf(await ravenbloomAt(page, /Abandoned Hall/))).toBe(4);
+  // Sem Skip animation, o jogador vê os itens na Chain antes de eles saírem.
+  const withFour = await page.evaluate(
+    () =>
+      (window as unknown as { chainSeen: { title: string; body: string }[] }).chainSeen.find(
+        ({ title }) => title === "Chain 4",
+      )?.body ?? "",
+  );
+  expect(withFour).toContain("Ravenbloom Student");
+  proof.note(
+    "Chain showed 4 items (Dredge Up, Abandoned Hall and both Ravenbloom triggers) before resolving.",
+  );
   const baseAfter = mightOf(await ravenbloomAt(page, "Your Base"));
   const hallAfter = mightOf(await ravenbloomAt(page, /Abandoned Hall/));
   // O log continua na ordem: os dois gatilhos dos Students antes do gatilho do Hall.

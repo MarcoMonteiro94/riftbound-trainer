@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
 import { closeSetup, openSetup } from "./helpers";
+import { chooseMode } from "./support/play";
 
 const annie = STARTER_DECKS[0]!;
 const table = (page: Page) => page.getByTestId("match-table");
@@ -56,6 +57,7 @@ test("leaving practice with a live match asks before going home or back", async 
   await abandon(page).getByRole("button", { name: "Leave match" }).click();
   await expect(page).toHaveURL(/\/play$/);
 
+  await chooseMode(page, "Bot");
   await page.getByRole("link", { name: "Play vs Bot" }).click();
   await expect(table(page)).toBeVisible();
   await page.waitForTimeout(200);

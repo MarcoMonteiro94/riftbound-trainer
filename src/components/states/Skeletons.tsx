@@ -173,45 +173,6 @@ export function RootLoading() {
   );
 }
 
-/** `/play/loading.tsx`: the mode hub head and mode cards reserve their box. */
-export function PlayPageSkeleton() {
-  return (
-    <main aria-busy="true" data-testid="play-loading" className={styles.play}>
-      <p role="status" className={styles.srOnly}>
-        Loading play…
-      </p>
-      <div aria-hidden="true" className={styles.playInner}>
-        <div className={styles.playHead}>
-          <div className={styles.playCopy}>
-            <Line className={styles.playKicker} />
-            <Line className={styles.playTitle} />
-            <Line className={styles.playLede} />
-          </div>
-          <div className={styles.playEquipped}>
-            <span className={`${styles.bone} ${styles.playEquippedArt}`} />
-            <div className={styles.playEquippedCopy}>
-              <Line className={styles.playLabel} />
-              <Line className={styles.playDeckName} />
-              <Line className={styles.playLabel} />
-            </div>
-          </div>
-        </div>
-        {range(4).map((index) => (
-          <div key={index} className={styles.playMode}>
-            <span className={`${styles.bone} ${styles.playModeIndex}`} />
-            <div className={styles.playModeMain}>
-              <Line className={styles.playModeTitle} />
-              <Line className={styles.playLabel} />
-              <Line className={styles.playLede} />
-            </div>
-            <span className={`${styles.bone} ${styles.playModeCta}`} />
-          </div>
-        ))}
-      </div>
-    </main>
-  );
-}
-
 /** `/online/loading.tsx`: the Match Finder hub reserves its centered column and cards. */
 export function OnlineHubSkeleton() {
   return (
