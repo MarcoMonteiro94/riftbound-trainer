@@ -25,6 +25,7 @@ import type { EngineRules } from "./chain";
 import { combatDesignations, recallAttackers, stageCombats, startCombat } from "./combat";
 import { runCombatTask } from "./combat-resolution";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
+import { orderSimultaneousDeaths } from "./replacement";
 import { expireDelayed } from "./dsl/delayed";
 import { InternalEngineError } from "./errors";
 import {
@@ -290,7 +291,7 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, ctx, id));
   let changed = false;
-  for (const unit of lethal) {
+  for (const unit of orderSimultaneousDeaths(draft, lethal, { rules, defs, events }, "lethal")) {
     // An earlier kill (a replacement, a death hook) may have moved it already.
     if (!isOnBoard(draft, unit)) continue;
     const last = draft.cards[unit]!.lastDamage;

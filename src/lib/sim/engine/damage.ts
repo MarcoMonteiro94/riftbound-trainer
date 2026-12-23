@@ -43,6 +43,7 @@ import { allEffects, type EffectProvider } from "./layers";
 import { BONUS_DAMAGE_EFFECTS } from "./effect-filters";
 import {
   hasScriptReplacement,
+  orderSimultaneousDeaths,
   perform,
   type ExecutedEvent,
   type PerformContext,
@@ -451,7 +452,7 @@ export function killUnits(
     ...(options.defs === undefined ? {} : { defs: options.defs }),
   };
   const executed: ExecutedEvent[] = [];
-  for (const unit of new Set(ids)) {
+  for (const unit of orderSimultaneousDeaths(draft, [...new Set(ids)], ctx, options.cause)) {
     if (!isOnBoard(draft, unit)) continue;
     executed.push(
       ...perform(

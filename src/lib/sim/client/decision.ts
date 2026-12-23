@@ -447,6 +447,7 @@ export function objectsProblem(count: number, bounds: ObjectBounds): string | nu
  */
 const OBJECT_VERBS: Readonly<Record<string, (count: string) => string>> = {
   discard: (count) => `discard ${count}`,
+  save: (count) => `save ${count}`,
   recycle: (count) => `recycle ${count}`,
   ready: (count) => `ready ${count}`,
   exhaust: (count) => `exhaust ${count}`,
