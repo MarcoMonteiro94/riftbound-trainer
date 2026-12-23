@@ -50,6 +50,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "Icathian Rain:t4": "388.1.a Do this 6 times",
   "Icathian Rain:t5": "388.1.a Do this 6 times",
   "Icathian Rain:t6": "388.1.a Do this 6 times",
+  "Dragon's Rage:other": "needs the move destination at play time (355.4)",
   "Battle Preparations:runes": "friendly runes, chosen after the cost exhausts them",
   "Azir - Ascendant:equipment": "friendly Equipment, no Deflect",
 };
