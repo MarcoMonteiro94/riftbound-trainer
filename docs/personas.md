@@ -353,7 +353,29 @@ servidor novo em produção aguardam o OK do Marco.
 
 As variáveis estão documentadas em `.env.example`.
 
+## Painel de evolução (#1319)
+
+`/admin/personas?tab=evolution`, só o admin; a aba "Matches" continua abrindo
+primeiro. A rota `GET /api/admin/personas/evolution` lê `readPersonaEvolution`
+(jogador no ar: heurística) e monta a tela em
+`src/app/admin/personas/evolution-view.ts`; o cliente só desenha, e os textos
+que nomeiam persona chegam na resposta (`pnpm check:bundle`).
+
+- **Frase do topo:** média, entre as personas com medição completa, da mudança
+  desde a primeira versão medida (cada uma pesa igual; quem joga as mesmas
+  partidas entra como zero). "improving" só com a margem inteira acima de zero,
+  "getting worse" só com ela inteira abaixo; senão "Too early to tell".
+- **Margem da mudança:** a diferença pareada do servidor quando ela é contra o
+  começo; senão duas amostras independentes (Newcombe), que dá margem maior.
+  No histórico de uma persona, versão sem pareada aparece como "Can’t compare".
+- **Sem comparação:** sem a 0019/0020 ou vazias, "No measurements yet"; uma
+  rodada sem versão que jogue diferente, ponto de partida; medição incompleta
+  (menos de 8 decks, partidas ou bots) fica fora, com aviso.
+- **Régua nova:** a série recomeça e o aviso diz qual bot mudou, ou se foram os
+  decks ou as seeds (a impressão digital não diz qual deck); a anterior fica em
+  `?ruler=`.
+
 ## Fora desta parte
 
-O painel de evolução das personas (#1319). Limite conhecido do planejador
+Limite conhecido do planejador
 (#1329): decisões pendentes e o setup ficam com a heurística.

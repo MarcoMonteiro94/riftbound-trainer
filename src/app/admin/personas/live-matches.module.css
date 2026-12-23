@@ -5,6 +5,7 @@
   max-width: 1240px;
   margin: 0 auto;
   padding: var(--space-6);
+  container-type: inline-size;
 }
 
 .page,
@@ -35,7 +36,48 @@
 }
 
 .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
   margin-bottom: var(--space-4);
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-deep);
+}
+
+.tabs a {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 104px;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs a[aria-current="page"] {
+  border-color: var(--color-primary-line);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .tabs a:not([aria-current="page"]):hover {
+    background: var(--color-tint-hover);
+  }
 }
 
 .head p {
@@ -211,6 +253,10 @@
     padding: var(--space-4);
   }
 
+  .tabs {
+    flex: 1 1 100%;
+  }
+
   .row,
   .recent {
     grid-template-columns: minmax(0, 1fr);
@@ -219,5 +265,25 @@
 
   .watch {
     width: 100%;
+  }
+}
+
+/* Celular deitado: a resposta e a margem precisam caber na primeira tela. */
+@media (max-height: 500px) {
+  .page {
+    padding-top: var(--space-3);
+  }
+
+  .head {
+    align-items: center;
+    margin-bottom: var(--space-2);
+  }
+
+  .head p {
+    display: none;
+  }
+
+  .tabs {
+    flex: 0 0 auto;
   }
 }
