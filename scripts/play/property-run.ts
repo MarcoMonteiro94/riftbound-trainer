@@ -142,7 +142,7 @@ const tableMissing = (page: Page): Promise<boolean> =>
     .getByTestId("match-table")
     .count()
     .then((count) => count === 0)
-    .catch(() => true);
+    .catch(() => false);
 
 /** Texto visível da tela de erro que substituiu a mesa (ErrorScreen/GlobalError). */
 async function errorScreenText(page: Page): Promise<string> {
