@@ -293,11 +293,16 @@ describe("optional replacements with a rune cost (#1400)", () => {
     const d = untilAsked(g, chooseUnit(u))!;
     expect(d.params.cost).toEqual({ energy: 0, power: ["C"] });
     expect(emptyPool(g, "p1")).toBe(0);
+    expect(d.params.replacementTarget).toEqual({ id: u, name: "Vanguard Sergeant" });
+    expect(d.params.replacementSave).toBe(true);
     expect(yesNoQuestion(d)).toBe(
-      "Pay 1 Body or Order Power to apply the replacement effect from Sett - The Boss?",
+      "Pay 1 Body or Order Power to save Vanguard Sergeant with Sett - The Boss?",
     );
     const seen = projectState(g.s, "p2").pendingDecision!;
     expect(seen.params).toEqual({ replacement: true });
+    // #1414: o oponente não recebe a pergunta, o nome nem o pagamento.
+    expect(JSON.stringify(seen)).not.toContain("Vanguard Sergeant");
+    expect(JSON.stringify(seen)).not.toContain("Body or Order");
     const runes = g.runes("p1").length;
     g.decide(true);
     g.settle();

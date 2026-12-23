@@ -569,10 +569,11 @@ function standardMoveCandidates(
   const providers = rules.effectProviders;
   const effects = activeEffects(state, defs, providers, STANDARD_MOVE_EFFECTS);
   const canMoveTo = (unit: CardInstanceId, destination: Location) => {
-    if (hasRestriction(state, defs, unit, "move", providers, {}, effects)) return false;
+    const context = { sourceSeat: seat };
+    if (hasRestriction(state, defs, unit, "move", providers, context, effects)) return false;
     return !(
       destination.kind === "base" &&
-      hasRestriction(state, defs, unit, "moveToBase", providers, {}, effects)
+      hasRestriction(state, defs, unit, "moveToBase", providers, context, effects)
     );
   };
   const candidates: IntentInput[] = [];

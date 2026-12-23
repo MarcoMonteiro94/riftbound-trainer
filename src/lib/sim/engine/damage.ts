@@ -36,6 +36,7 @@
 
 import { castDraft, current, isDraft, type Draft } from "immer";
 import type { EngineRules } from "./chain";
+import type { EventGroupEntry } from "./replacement";
 import { InternalEngineError } from "./errors";
 import { matchesFilter } from "./dsl/evaluate";
 import { currentCardOf } from "./dsl/passives";
@@ -428,6 +429,8 @@ export interface KillOptions {
    * reads its keywords). Without them those hooks do nothing.
    */
   readonly defs?: CardDefinitionMap;
+  /** #1414: the cards dying together, named before the first dies. */
+  readonly group?: readonly EventGroupEntry[];
 }
 
 /**
@@ -445,11 +448,21 @@ export function killUnits(
   events?: GameEvent[],
 ): ExecutedEvent[] {
   for (const id of ids) assertOnBoard(draft, id, "killUnits");
+  const group =
+    options.group ??
+    ids.flatMap((id) => {
+      const card = draft.cards[id];
+      const name = card === undefined ? undefined : options.defs?.[card.defId]?.name;
+      return card === undefined || name === undefined
+        ? []
+        : [{ id, name, controller: card.controller }];
+    });
   const ctx: PerformContext = {
     rules: options.rules,
     events,
     onDeath: options.onDeath ?? options.rules.onDeath ?? ON_DEATH_HOOKS,
     ...(options.defs === undefined ? {} : { defs: options.defs }),
+    ...(group.length === 0 ? {} : { group }),
   };
   const executed: ExecutedEvent[] = [];
   for (const unit of orderSimultaneousDeaths(draft, [...new Set(ids)], ctx, options.cause)) {

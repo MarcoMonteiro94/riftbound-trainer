@@ -237,9 +237,13 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
       providers: rules.effectProviders,
     };
     if (
-      hasRestriction(state, defs, unit, "move", rules.effectProviders) ||
+      hasRestriction(state, defs, unit, "move", rules.effectProviders, {
+        sourceSeat: seat,
+      }) ||
       (destination.kind === "base" &&
-        hasRestriction(state, defs, unit, "moveToBase", rules.effectProviders))
+        hasRestriction(state, defs, unit, "moveToBase", rules.effectProviders, {
+          sourceSeat: seat,
+        }))
     ) {
       reject("restricted", `${unit} cannot Move to ${describe(destination)}`);
     }
