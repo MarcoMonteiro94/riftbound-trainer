@@ -81,6 +81,12 @@ export interface CostContext {
   readonly equipTarget?: CardInstanceId;
   /** Pricing before the play chooses targets (`legalIntents`): read "choose me" as possible. */
   readonly assumeChoosesSource?: boolean;
+  /**
+   * Objects the play could choose as targets now, when pricing before the
+   * choice (356.4): a "spell that chooses me / a matching target" modifier
+   * reads these instead of the chosen targets.
+   */
+  readonly possibleTargets?: readonly CardInstanceId[];
 }
 
 /**
@@ -296,14 +302,15 @@ function choosesSourceMatches(
   defs: CardDefinitionMap,
   assume: boolean,
   providers: readonly EffectProvider[],
+  possibleTargets?: readonly CardInstanceId[],
 ): boolean {
   const { choosesSource, choosesTarget, sourceType } = op;
   if (sourceType !== undefined && sourceTypeOf(item, state, defs) !== sourceType) return false;
   if (choosesSource !== true && choosesTarget === undefined) return true;
   if (assume) return true;
   const chosen = item.frame?.targets;
-  if (chosen === undefined) return false;
-  const targets = Object.values(chosen).flat();
+  const targets = chosen !== undefined ? Object.values(chosen).flat() : possibleTargets;
+  if (targets === undefined) return false;
   if (choosesSource === true) {
     if (sourceId === null || !targets.includes(sourceId)) return false;
   }
@@ -621,6 +628,7 @@ export function costEffectsFor(
   defs?: CardDefinitionMap,
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
   assumeChoosesSource = false,
+  possibleTargets?: readonly CardInstanceId[],
 ): CostEffect[] {
   const scope =
     item.kind === "ability"
@@ -726,6 +734,7 @@ export function costEffectsFor(
           defs,
           assumeChoosesSource,
           providers,
+          possibleTargets,
         )
       );
     })
@@ -782,6 +791,7 @@ export function totalCost(
     context.defs,
     context.providers ?? EFFECT_PROVIDERS,
     context.assumeChoosesSource === true,
+    context.possibleTargets,
   ).flatMap((effect): CostEffect[] => {
     if (!effect.op.discountByEquipTargetMight || !equipTarget) return [effect];
     const amount = mightForReference(state, context.defs, equipTarget, context.providers);
@@ -1190,6 +1200,7 @@ export const costModifiersHook: CostHook = (state, item, cost, env) => {
       defs: env.defs,
       providers,
       ...(env.assumeChoosesSource === undefined ? {} : { assumeChoosesSource: true }),
+      ...(env.possibleTargets === undefined ? {} : { possibleTargets: env.possibleTargets }),
     },
   );
   return { energy: total.energy, power: total.power };

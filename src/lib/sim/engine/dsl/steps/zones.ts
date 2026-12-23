@@ -920,20 +920,35 @@ const chooseFromLooked: StepHandler<ChooseFromLookedStep> = {
   },
 };
 
+/**
+ * 425: reveal `cards` (from a Main Deck) to every player. Each card is a
+ * `reveal` event through the replacement pipeline (`perform`), so "as I'm
+ * revealed from your deck" effects apply (Undertitan, 369.1); a reveal that
+ * replaces the event (`skip`) shows nothing. The consecutive `revealed` events
+ * are combined into one log entry.
+ */
 function revealCards(
   draft: Draft<GameState>,
   cards: readonly CardInstanceId[],
   seat: Seat,
-  events: GameEvent[],
+  env: StepEnv,
 ): void {
   if (cards.length === 0) return;
-  for (const viewer of ["p1", "p2"] as const) markSeen(draft, cards, viewer);
-  events.push({
-    kind: "revealed",
-    seat,
-    cards,
-    defIds: cards.map((id) => draft.cards[id]!.defId),
-  });
+  const shown: CardInstanceId[] = [];
+  const events: GameEvent[] = [];
+  for (const card of cards) {
+    if (!Object.hasOwn(draft.cards, card)) continue;
+    const executed = perform(draft, { kind: "reveal", card, seat }, { ...env.ctx, events });
+    shown.push(
+      ...executed
+        .filter(({ event }) => event.kind === "reveal")
+        .flatMap(({ cards: revealed }) => revealed),
+    );
+  }
+  if (shown.length > 0) {
+    for (const viewer of ["p1", "p2"] as const) markSeen(draft, shown, viewer);
+  }
+  env.ctx.events.push(...combineRevealedEvents(events));
 }
 
 function sameOwner(draft: Draft<GameState>, cards: readonly CardInstanceId[]): Seat {
@@ -980,7 +995,7 @@ function moveLookedCards(
 ): StepOutcome {
   if (cards.length === 0) return { did: false, value: [] };
   const owner = sameOwner(draft, cards);
-  if (reveal) revealCards(draft, cards, env.frame.controller, env.ctx.events);
+  if (reveal) revealCards(draft, cards, env.frame.controller, env);
   if (to === "hand" || to === "trash") {
     const moved: CardInstanceId[] = [];
     for (const id of cards) {
@@ -1033,7 +1048,7 @@ const moveLooked: StepHandler<MoveLookedStep> = {
     const saved = memo as unknown as MoveLookedMemo;
     if (saved.stage === "order") {
       if (saved.reveal === true) {
-        revealCards(draft, saved.cards, env.frame.controller, env.ctx.events);
+        revealCards(draft, saved.cards, env.frame.controller, env);
       }
       return placeOnDeck(draft, ids(answer), saved.to, env);
     }
@@ -1168,7 +1183,7 @@ const revealUntil: StepHandler<RevealUntilStep> = {
     const revealed = matchIndex >= 0 ? deck.slice(0, matchIndex + 1) : [...deck];
     const match = matchIndex >= 0 ? [deck[matchIndex]!] : [];
     const rest = matchIndex >= 0 ? deck.slice(0, matchIndex) : [...deck];
-    revealCards(draft, revealed, env.frame.controller, env.ctx.events);
+    revealCards(draft, revealed, env.frame.controller, env);
     const restMode = step.rest ?? "leave";
     if (rest.length === 0 || restMode === "leave") return done(match);
     if (restMode === "recycle") {

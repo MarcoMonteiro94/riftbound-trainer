@@ -275,21 +275,21 @@ jobs:
           - name: desktop 1/4
             slug: desktop-1
             args: --project=desktop --shard=1/4
-            # Pesos medidos por arquivo no run 51260168921 (985 testes no total);
-            # cada shard fica com ~929-961 s de teste (~5,2-5,3 min com 3 workers) (#1395).
-            weights: "295:234:192:264"
+            # Pesos pela mediana de 32 jobs de desktop (985 testes no total);
+            # cada shard fica com ~962-966 s de teste (~5,4 min com 3 workers) (#1410).
+            weights: "208:323:229:225"
           - name: desktop 2/4
             slug: desktop-2
             args: --project=desktop --shard=2/4
-            weights: "295:234:192:264"
+            weights: "208:323:229:225"
           - name: desktop 3/4
             slug: desktop-3
             args: --project=desktop --shard=3/4
-            weights: "295:234:192:264"
+            weights: "208:323:229:225"
           - name: desktop 4/4
             slug: desktop-4
             args: --project=desktop --shard=4/4
-            weights: "295:234:192:264"
+            weights: "208:323:229:225"
           - name: mobile 1/2
             slug: mobile-1
             args: --project=mobile --project=no-db --shard=1/2

@@ -135,8 +135,9 @@ describe("CI pipeline (#882/#1074)", () => {
       expect(e2e).toContain(`--project=desktop --shard=${shard}/4`);
       expect(e2e).toContain(`slug: desktop-${shard}`);
     }
-    // Tempo real por arquivo do run 51260168921: ~929-961 s de teste por shard (~5,3 min).
-    expect(e2e.match(/weights: "295:234:192:264"/g)).toHaveLength(4);
+    // Mediana de 32 jobs de desktop: ~962-966 s de teste por shard (#1410).
+    expect(e2e.match(/weights: "208:323:229:225"/g)).toHaveLength(4);
+    expect(e2e).not.toContain("295:234:192:264");
     expect(e2e).not.toContain("desktop 1/3");
     expect(e2e).not.toContain("138:208:182");
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
@@ -327,6 +328,25 @@ describe("Playwright CI parallelism (#882)", () => {
       const source = readFileSync(path.join(dir, name), "utf8");
       expect(source, name).not.toMatch(/(?:video|trace|screenshot): "(?:on|off)"/);
     }
+  });
+
+  it("waits for a single loading skeleton before measuring it (#1410)", () => {
+    const source = read("tests/e2e/play-states-1301.spec.ts");
+    const count = source.indexOf('expect(page.getByTestId("play-loading")).toHaveCount(1)');
+    const visible = source.indexOf('expect(page.getByTestId("play-loading")).toBeVisible()');
+    expect(count).toBeGreaterThan(-1);
+    expect(visible).toBeGreaterThan(count);
+    expect(source).not.toContain('getByTestId("play-loading").first()');
+  });
+
+  it("caps the flaky dialog test at 60s and keeps a trace on its first failure (#1410)", () => {
+    const source = read("tests/e2e/dialogs-r3.spec.ts");
+    expect(source).toMatch(/^test\.use\(\{ trace: "retain-on-failure" \}\);$/m);
+    const start = source.indexOf('test("deck leave and delete confirmations');
+    expect(start).toBeGreaterThan(-1);
+    const block = source.slice(start, source.indexOf("\ntest(", start + 1));
+    expect(block).toContain("test.setTimeout(60_000);");
+    expect(block).not.toContain("240_000");
   });
 
   it("lets a job override the worker count (real play uses 4)", async () => {
