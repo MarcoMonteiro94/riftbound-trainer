@@ -6,7 +6,18 @@
 
 import { describe, expect, it } from "vitest";
 import type { CardDefinition, CardInstanceId } from "@/lib/sim/engine";
-import { attack, defsOf, free, makeGame, namedIn, placeAt, settle } from "./helpers";
+import {
+  attack,
+  becomeField,
+  conquerWith,
+  def,
+  defsOf,
+  free,
+  makeGame,
+  namedIn,
+  placeAt,
+  settle,
+} from "./helpers";
 
 const pricey: CardDefinition = {
   ...free("Daring Poro"),
@@ -95,6 +106,22 @@ describe("banish, then play", () => {
     const [attacker] = namedIn(game, "p1", "base", queen.id);
     placeAt(game, 0, "p2", namedIn(game, "p2", "base", sergeant.id));
     attack(game, [attacker!]);
+    settle(game);
+    drain(game);
+    expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
+  });
+
+  it("Rek'sai - Void Burrower banishes the card it cannot pay", () => {
+    const burrower = def("Rek'sai - Void Burrower");
+    const game = makeGame(
+      {
+        p1: { legend: burrower.id, base: [sergeant.id], mainDeck: [pricey.id, gust.id, gust.id] },
+        p2: { mainDeck: [gust.id] },
+      },
+      defsOf(burrower, pricey, gust, sergeant),
+    );
+    becomeField(game, 0, "Vanguard Sergeant", null);
+    conquerWith(game, namedIn(game, "p1", "base", sergeant.id));
     settle(game);
     drain(game);
     expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
