@@ -35,6 +35,7 @@ import {
   moveDestinationChoice,
 } from "@/components/table/decision-layout";
 import { usePick } from "@/components/table/pick-interaction";
+import { useDecisionOffset } from "@/components/table/use-decision-offset";
 import modalStyles from "@/components/table/decision-dialog.module.css";
 import styles from "./match-table.module.css";
 
@@ -112,6 +113,7 @@ export function PracticeDecisionSection({
   useEffect(() => {
     setupOpenRef.current = setupOpen;
   }, [setupOpen]);
+  useDecisionOffset(sectionRef, mounted && modal && passthrough && desktop, decisionId);
   // #1284: while the decision is open the side panel (desktop) or board rail
   // (phones) stays live, only the board field is inert unless the choice is
   // made on it, and Tab reaches both the dialog and the panel (no aria-modal

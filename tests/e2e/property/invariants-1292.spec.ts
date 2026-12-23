@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { collectViolations } from "../../../scripts/play/invariants";
+import { checkInvariants, collectViolations } from "../../../scripts/play/invariants";
 import { RAW_TEXT, matchKnown } from "../../../scripts/play/property";
 import { KNOWN } from "./known";
 
@@ -529,5 +529,50 @@ test.describe("property invariants classification (#1292)", () => {
     expect(found).toHaveLength(1);
     expect(found[0]!.kind).toBe("covered");
     expect(found[0]!.detail).toContain("button[Preview Trifarian War Camp]");
+  });
+});
+
+// #1451: em 844x390 o Cancel do aviso de alvo fica atrás da barra do Decision; só vale se o
+// Minimize for clicável e, minimizado, o Cancel aparecer.
+const toastCancel = (minimize: string) =>
+  html(
+    `
+    <div data-testid="match-table" data-seat="p1" data-decision="pending">
+      <div data-testid="target-toast" style="position:fixed;left:380px;top:0;width:200px;height:40px">
+        <button style="left:100px;top:0" aria-label="Cancel"><svg width="18" height="18"></svg></button>
+      </div>
+      <section data-testid="decision" id="expanded"
+        style="position:fixed;left:0;top:0;width:800px;height:110px;z-index:10;background:#111">
+        <button style="left:700px;top:0" onclick="${minimize}">Minimize</button>
+      </section>
+      <section data-testid="decision" id="folded" style="display:none;position:fixed;left:0;top:300px">
+        <button style="left:0;top:0" aria-label="Show decision: Flash"
+          onclick="expanded.style.display='';folded.style.display='none'">Show decision</button>
+      </section>
+    </div>
+  `,
+  );
+const FOLD = "expanded.style.display='none';folded.style.display=''";
+
+test.describe("target toast Cancel under the Decision bar (#1451)", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("is accepted when minimizing shows it, and the panel comes back", async ({ page }) => {
+    await page.setContent(toastCancel(FOLD));
+    expect(await checkInvariants(page)).toEqual([]);
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+
+  test("stays a violation when minimizing does not show it", async ({ page }) => {
+    await page.setContent(toastCancel(""));
+    expect(await checkInvariants(page)).toEqual([
+      expect.objectContaining({ kind: "covered", detail: expect.stringContaining("Cancel") }),
+    ]);
+  });
+
+  test("stays a violation on any other screen", async ({ page }) => {
+    await page.setViewportSize({ width: 932, height: 430 });
+    await page.setContent(toastCancel(FOLD));
+    expect(await checkInvariants(page)).toHaveLength(1);
   });
 });

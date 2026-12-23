@@ -34,6 +34,7 @@ import {
   restoreDecisionBackground,
 } from "@/components/table/decision-background";
 import { useDesktopPanel } from "@/components/table/use-desktop-panel";
+import { useDecisionOffset } from "@/components/table/use-decision-offset";
 import {
   decisionBarForTargets,
   decisionLayout,
@@ -140,6 +141,7 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
   const minimized = decisionId !== undefined && (minimizedId === decisionId) !== startsMinimized;
   const openId = minimized ? undefined : decisionId;
 
+  useDecisionOffset(dialogRef, openId !== undefined && onTable && desktop, decisionId);
   // #1284: the side panel (desktop) or board rail (phones) stays live while
   // the decision is open, only the board field is inert unless the choice is
   // made on it, and Tab reaches both dialog and panel.
