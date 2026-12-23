@@ -433,6 +433,14 @@ export interface PerformContext {
   readonly onDeath?: readonly DeathHook[];
   /** The definitions the death hooks read (`KillOptions.defs`). */
   readonly defs?: CardDefinitionMap;
+  /** #1414: the cards dying together, for numbering repeated names in the question. */
+  readonly group?: readonly EventGroupEntry[];
+}
+
+/** #1414: a card of a together-group with the name read when the group started. */
+export interface EventGroupEntry {
+  readonly id: CardInstanceId;
+  readonly name: string;
 }
 
 /** Whether any active or printed script replacement handles `event` now. */
@@ -461,6 +469,9 @@ export interface ReplacementRuntime {
     /** The effect's optional cost, and the state it would be paid in. */
     cost?: CostExpr,
     state?: GameState,
+    /** #1414: the event being replaced and the cards dying together. */
+    event?: ReplaceableEvent,
+    group?: readonly EventGroupEntry[],
   ) => boolean;
   /**
    * 372: `seat` picks which of the effects applying to one event applies
@@ -728,7 +739,7 @@ function chooseReplacement(
           continue;
         }
       }
-      if (!choose(payer, effect.sourceId, optional.cost, state)) {
+      if (!choose(payer, effect.sourceId, optional.cost, state, event, ctx.group)) {
         declined.add(effect.id);
         continue;
       }

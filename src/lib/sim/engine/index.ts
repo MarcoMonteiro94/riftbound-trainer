@@ -17,6 +17,7 @@ export * from "./damage";
 export * from "./combat-assignment";
 export { createGame } from "./create-game";
 export * from "./projection";
+export * from "./labels";
 export * from "./cleanup";
 export * from "./layers";
 export * from "./restrictions";

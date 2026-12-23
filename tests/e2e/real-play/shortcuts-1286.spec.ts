@@ -69,7 +69,7 @@ test("play a spell, resolve with Space, answer decisions by keyboard and Undo wi
   // opens while it resolves; choose No with the 2 key, then let the Chain resolve with Space.
   await playFromHand(page, "Entrenched Boar");
   const action = chainAction(page);
-  await expect(decision(page)).toContainText("Apply the replacement effect?");
+  await expect(decision(page)).toContainText("Apply a-unit-2 to a-unit-2?");
   await expect(decision(page).locator("kbd")).toHaveCount(2);
   proof.note(`Turn 1 prompt: ${(await decision(page).innerText()).replace(/\s+/g, " ").trim()}`);
   await page.keyboard.press("2");
