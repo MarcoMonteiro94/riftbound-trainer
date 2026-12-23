@@ -37,7 +37,7 @@ import { DEFAULT_RULES } from "./rules";
 import { MAX_MULLIGAN } from "./config";
 import { decisionKind } from "./decisions";
 import { paidCostOf } from "./decision-kinds";
-import type { IntentInput } from "./intents";
+import type { IntentInput, PayWithEntry } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
 import { hideCostOptions } from "./hide";
 import { allEffects } from "./layers";
@@ -160,12 +160,18 @@ function decideCandidates(
   if (decision === null || decision.seat !== seat) return [];
   const kind = decisionKind(decision.kind, rules);
   const answers = kind.candidates ? kind.candidates(state, decision, defs) : decision.options;
-  const paid = paidCostOf(decision);
+  // A replacement's cost is asked where it applies: its payment comes with it.
+  const asked = decision.params.payWith as PayWithEntry[] | undefined;
   return answers.flatMap((answer): IntentInput[] => {
     const intent = { type: "decide" as const, seat, decisionId: decision.id, answer };
-    if (paid === null || answer !== true) return [intent];
+    const paid = paidCostOf(decision, answer);
+    if (paid === null || answer === false) return [intent];
     const context = spendContext(state, paid.use ?? { kind: "other" });
-    const payWith = decisionPayment(state, seat, paid.cost, defs, paid.domains, rules, context);
+    const payWith =
+      asked ??
+      decisionPayment(state, seat, paid.cost, defs, paid.domains, rules, context, {
+        useKill: true,
+      });
     if (payWith === null) return [];
     return [payWith.length > 0 ? { ...intent, payWith } : intent];
   });

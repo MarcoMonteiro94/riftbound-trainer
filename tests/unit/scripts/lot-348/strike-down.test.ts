@@ -64,7 +64,7 @@ describe("Strike Down: Choose an equipped friendly unit. It deals damage equal t
         { kind: "choose", filter: { type: "unit", controller: "friendly", equipped: true } },
         { kind: "choose", filter: { type: "unit", controller: "enemy" } },
         { kind: "deal", amount: { mightOf: { bound: "unit" } } },
-        { kind: "choose", when: "resolution", bind: "equipment" },
+        { kind: "choose", bind: "equipment" },
         { kind: "detach", card: { bound: "equipment" } },
       ],
     });

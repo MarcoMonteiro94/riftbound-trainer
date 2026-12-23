@@ -115,7 +115,7 @@ describe("Corrupted Dragon: enters ready unless your score is near victory; atta
         effect: {
           kind: "sequence",
           steps: [
-            { kind: "choose", when: "resolution", count: "anyNumber" },
+            { kind: "choose", count: "anyNumber" },
             { kind: "move", to: { baseOf: { bound: "units" } } },
           ],
         },

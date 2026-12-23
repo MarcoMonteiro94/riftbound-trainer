@@ -44,12 +44,11 @@ describe("Piercing Light: [Repeat] 2[fury]. Deal 2 to a unit at a battlefield, t
   it("deals 2 to a battlefield unit and, after that, 2 to up to one other unit anywhere", () => {
     const { game, first, second } = staged();
     game.play(light.id);
-    answer(game, false);
-    game.passBoth();
-    expect(damage(game, first)).toBe(2);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    // Both targets are chosen as it is played (355.5), before [Repeat].
     expect(optionsOf(game)).toEqual([second]);
     game.decide([second]);
+    answer(game, false);
+    game.passBoth();
     expect(damage(game, first)).toBe(2);
     expect(damage(game, second)).toBe(2);
   });
@@ -57,11 +56,10 @@ describe("Piercing Light: [Repeat] 2[fury]. Deal 2 to a unit at a battlefield, t
   it("with no second target chosen, only the first unit is dealt 2", () => {
     const { game, first, second } = staged();
     game.play(light.id);
-    answer(game, false);
-    game.passBoth();
-    expect(damage(game, first)).toBe(2);
     expect(optionsOf(game)).toEqual([second]);
     game.decide([]);
+    answer(game, false);
+    game.passBoth();
     expect(damage(game, first)).toBe(2);
     expect(damage(game, second)).toBe(0);
   });
@@ -75,6 +73,7 @@ describe("Piercing Light: [Repeat] 2[fury]. Deal 2 to a unit at a battlefield, t
 
     const { game, first, second } = staged();
     game.play(light.id);
+    game.decide([second]);
     answer(game, true);
     settleWith(game, () => [second]);
     expect(damage(game, first)).toBe(4);

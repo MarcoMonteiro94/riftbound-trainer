@@ -21,6 +21,7 @@ import type { Draft } from "immer";
 import { InternalEngineError } from "../../errors";
 import type {
   CardDefinition,
+  CardDefinitionMap,
   CardInstanceId,
   Domain,
   GameState,
@@ -35,7 +36,11 @@ import type { Amount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import { evaluateAmount, seatOfPlayer } from "../evaluate";
 import { isIllegalIntentError } from "../../errors";
-import { payCost, spendContext, usablePool } from "../../runes";
+import { payCost, spendContext } from "../../runes";
+import { decisionPayment } from "../../payment";
+import type { PaidCost } from "../../decision-kinds";
+import type { EngineRules } from "../../chain";
+import type { PayWithEntry } from "../../intents";
 import { recordSpent } from "../../turn-counters";
 import { activeEffects, definitionsMayHavePassiveOp } from "../passives";
 import { BONUS_ADD_EFFECTS } from "../../effect-filters";
@@ -293,6 +298,10 @@ function nonPool(cost: CostExpr): CostExpr {
   ) as CostExpr;
 }
 
+/** The domains of the effect's source, for a [C] symbol of its cost. */
+export const sourceDomainsOf = (state: GameState, env: StepEnv): readonly Domain[] =>
+  sourceDef(state, env)?.domains ?? [];
+
 /** The pool left after paying the Energy and Power of `cost`, or null when it cannot. */
 function poolAfter(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): RunePool | null {
   const left = payCost(
@@ -304,11 +313,50 @@ function poolAfter(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv):
   return isIllegalIntentError(left) ? null : left;
 }
 
+/** The Energy and Power of a cost paid at resolution, and one way to pay them now. */
+export interface ResolutionPayment {
+  /** Absent when the cost has no Energy or Power. */
+  readonly pays?: PaidCost;
+  /** The Add abilities that fill what the Rune Pool lacks (430.3). */
+  readonly payWith: readonly PayWithEntry[];
+}
+
+/** `cost` without its Energy and Power: what the pool payment below does not cover. */
+export const withoutPoolParts = (cost: CostExpr): CostExpr => nonPool(cost);
+
+/**
+ * How `payer` can pay the Energy and Power of a cost inside an instruction or
+ * an optional replacement (204.3.a, 357.1.a, 430.3): the Rune Pool plus their
+ * runes and other Add abilities. Null when nothing covers it. The other parts
+ * of the cost (XP, exhaust, kill…) are the caller's to check.
+ */
+export function poolPayment(
+  state: GameState,
+  cost: CostExpr,
+  payer: Seat,
+  domains: readonly Domain[],
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): ResolutionPayment | null {
+  const pool = { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
+  if (pool.energy === 0 && pool.power.length === 0) return { payWith: [] };
+  const context = spendContext(state, { kind: "other" });
+  const payWith = decisionPayment(state, payer, pool, defs, domains, rules, context, {
+    useKill: true,
+  });
+  if (payWith === null) return null;
+  return { pays: { cost: pool, domains, use: { kind: "other" } }, payWith };
+}
+
+/** No player has this many runes and Gold: the ceiling of "pay any amount". */
+const MAX_ANY = 100;
+
 /**
  * `base` that also pays the Energy and Power of a cost inside an instruction
  * from the payer's Rune Pool (204.3, 131), [C] read against the effect's
  * source. "Pay any amount of Energy" lets the player choose up to what the
- * pool holds beyond the cost's other Energy (`maxAny`). The rest of the cost
+ * pool and their Add abilities can still pay beyond the cost's other Energy
+ * (`maxAny`). The rest of the cost
  * goes to `base`.
  */
 export function withPoolCosts(base: CostPayer): CostPayer {
@@ -330,13 +378,20 @@ export function withPoolCosts(base: CostPayer): CostPayer {
     maxAny: (state, cost, payer, env) => {
       const of = cost.payAny?.of;
       if (of !== "energy" && of !== "power") return null;
-      const left = poolAfter(state, cost, payer, env);
-      if (left === null) return 0;
-      if (of === "energy") return left.energy;
-      const usable = usablePool(left, spendContext(state, { kind: "other" }));
-      return (
-        usable.universal + Object.values(usable.power).reduce((sum, amount) => sum + amount, 0)
-      );
+      const domains = sourceDef(state, env)?.domains ?? [];
+      const affordable = (amount: number) => {
+        const extra =
+          of === "energy"
+            ? { energy: (cost.energy ?? 0) + amount, power: cost.power }
+            : {
+                energy: cost.energy,
+                power: [...(cost.power ?? []), ...Array<PowerSymbol>(amount).fill("A")],
+              };
+        return poolPayment(state, extra, payer, domains, env.ctx.defs, env.ctx.rules) !== null;
+      };
+      let max = 0;
+      while (max < MAX_ANY && affordable(max + 1)) max += 1;
+      return max;
     },
   });
 }

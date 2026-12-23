@@ -521,6 +521,29 @@ export function deflectCosts(
   return result;
 }
 
+/**
+ * 809.1.c: the Power the Deflect of `item`'s targets adds to it, 0 when an
+ * effect ignores it. For triggered abilities, which have no total cost of their
+ * own to price (404.1.b).
+ */
+export function deflectPowerOf(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): number {
+  const chosen = deflectCosts(state, item, { defs, providers });
+  if (chosen.length === 0) return 0;
+  const ignored = costEffectsFor(
+    item,
+    costPoolFor(state, item, defs, providers),
+    state,
+    defs,
+    providers,
+  ).some((effect) => effect.op.kind === "modifyCost" && effect.op.ignoreDeflect === true);
+  return ignored ? 0 : chosen.reduce((sum, { value }) => sum + value, 0);
+}
+
 /** 809.1.c: Deflect taxes spells and abilities, not units or gear. */
 function targetsLikeASpell(state: GameState, item: ChainItem, defs: CardDefinitionMap): boolean {
   if (item.kind === "ability") return true;

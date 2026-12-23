@@ -15,7 +15,6 @@ export const BILGEWATER_TRACKER: CardScript = {
         steps: [
           {
             kind: "choose",
-            when: "resolution",
             filter: { type: "unit" },
             count: { upTo: 2 },
             bind: "units",

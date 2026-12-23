@@ -22,27 +22,29 @@ export const TWISTED_FATE_GAMBLER: CardScript = {
             kind: "if",
             condition: { kind: "boundIs", bound: "runeDomain", value: "fury" },
             then: {
-              kind: "sequence",
-              steps: [
-                {
-                  kind: "choose",
-                  when: "resolution",
-                  filter: { type: "unit", controller: "enemy", location: "here" },
-                  count: { exact: 1 },
-                  bind: "target",
-                },
-                { kind: "deal", target: { bound: "target" }, amount: 2 },
-                {
-                  kind: "deal",
-                  target: {
-                    type: "unit",
-                    controller: "enemy",
-                    location: "here",
-                    not: { in: { bound: "target" } },
+              kind: "doThis",
+              step: {
+                kind: "sequence",
+                steps: [
+                  {
+                    kind: "choose",
+                    filter: { type: "unit", controller: "enemy", location: "here" },
+                    count: { exact: 1 },
+                    bind: "target",
                   },
-                  amount: 1,
-                },
-              ],
+                  { kind: "deal", target: { bound: "target" }, amount: 2 },
+                  {
+                    kind: "deal",
+                    target: {
+                      type: "unit",
+                      controller: "enemy",
+                      location: "here",
+                      not: { in: { bound: "target" } },
+                    },
+                    amount: 1,
+                  },
+                ],
+              },
             },
             else: {
               kind: "if",
@@ -52,17 +54,19 @@ export const TWISTED_FATE_GAMBLER: CardScript = {
                 kind: "if",
                 condition: { kind: "boundIs", bound: "runeDomain", value: "order" },
                 then: {
-                  kind: "sequence",
-                  steps: [
-                    {
-                      kind: "choose",
-                      when: "resolution",
-                      filter: { type: "unit", controller: "enemy" },
-                      count: { exact: 1 },
-                      bind: "target",
-                    },
-                    { kind: "stun", target: { bound: "target" } },
-                  ],
+                  kind: "doThis",
+                  step: {
+                    kind: "sequence",
+                    steps: [
+                      {
+                        kind: "choose",
+                        filter: { type: "unit", controller: "enemy" },
+                        count: { exact: 1 },
+                        bind: "target",
+                      },
+                      { kind: "stun", target: { bound: "target" } },
+                    ],
+                  },
                 },
               },
             },
