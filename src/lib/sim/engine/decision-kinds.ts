@@ -871,6 +871,10 @@ export type DecisionRequest =
       readonly play?: true;
       /** With `play`: the definition of the token being played. */
       readonly token?: string;
+      /** With `play`: the 1-based position of this token when several are played in turn. */
+      readonly tokenIndex?: number;
+      /** With `play`: how many tokens are played in turn (not sent when one). */
+      readonly tokenTotal?: number;
     }
   | { readonly kind: "chooseCostComponent" }
   | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
@@ -986,7 +990,12 @@ function optionsAndParams(request: DecisionRequest): {
         options: [...request.options],
         params:
           request.play === true
-            ? { play: true, ...(request.token === undefined ? {} : { token: request.token }) }
+            ? {
+                play: true,
+                ...(request.token === undefined ? {} : { token: request.token }),
+                ...(request.tokenIndex === undefined ? {} : { tokenIndex: request.tokenIndex }),
+                ...(request.tokenTotal === undefined ? {} : { tokenTotal: request.tokenTotal }),
+              }
             : {},
       };
     case "chooseCostComponent":

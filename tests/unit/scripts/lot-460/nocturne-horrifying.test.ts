@@ -48,21 +48,13 @@ function stage(deck: readonly string[], power: "chaos" | "fury" = "chaos") {
 }
 
 describe("Nocturne - Horrifying: when you look at cards from the top of your deck and see me, you may play me for [rainbow].", () => {
-  it("is registered with Ganking and the Main Deck look trigger", () => {
+  it("is registered with Ganking and the look and reveal triggers", () => {
     expect(CARD_SCRIPTS["Nocturne - Horrifying"]!.keywords).toEqual([{ id: "ganking" }]);
-    expect(CARD_SCRIPTS["Nocturne - Horrifying"]!.abilities[0]).toMatchObject({
-      kind: "triggered",
-      zone: "mainDeck",
-      trigger: { event: "looked", filter: { self: true }, player: "you" },
-      optional: true,
-      effect: {
-        kind: "playCardFrom",
-        from: "mainDeck",
-        filter: { in: { bound: "it" } },
-        cost: { replaceBase: { power: ["A"] } },
-        location: "chosen",
-      },
-    });
+    expect(
+      CARD_SCRIPTS["Nocturne - Horrifying"]!.abilities.map(
+        (ability) => ability.kind === "triggered" && ability.trigger.event,
+      ),
+    ).toEqual(["looked", "revealed"]);
   });
 
   it("does not trigger when Nocturne is not among the looked cards", () => {
@@ -84,6 +76,7 @@ describe("Nocturne - Horrifying: when you look at cards from the top of your dec
     expect(JSON.stringify(opponent)).not.toContain(nocturne.id);
     game.decide(true);
     driveWith(game, (decision) => {
+      if (decision.kind === "yesNo") return true;
       if (decision.kind === "chooseLocation") return "base";
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
@@ -105,7 +98,7 @@ describe("Nocturne - Horrifying: when you look at cards from the top of your dec
     expect(game.state.runePools.p1.power.fury).toBe(1);
   });
 
-  it("cannot pay without Power: accepting leaves Nocturne in the deck", () => {
+  it("cannot pay without Power: accepting leaves Nocturne banished", () => {
     const game = stage([poro.id, nocturne.id, gust.id, poro.id, gust.id]);
     game.edit((draft) => {
       draft.runePools.p1.power = { calm: 0, fury: 0, mind: 0, body: 0, chaos: 0, order: 0 };
@@ -113,9 +106,9 @@ describe("Nocturne - Horrifying: when you look at cards from the top of your dec
     game.play(LOOK_THREE.id);
     passUntilDecision(game);
     game.decide(true);
-    resolveAll(game);
+    driveWith(game, () => true);
     expect(namedIn(game, "p1", "base", nocturne.id)).toHaveLength(0);
-    expect(game.state.players.p1.mainDeck).toHaveLength(5);
+    expect(namedIn(game, "p1", "banishment", nocturne.id)).toHaveLength(1);
   });
 
   it("is deterministic across replays", () => {
@@ -125,6 +118,7 @@ describe("Nocturne - Horrifying: when you look at cards from the top of your dec
       passUntilDecision(game);
       game.decide(true);
       driveWith(game, (decision) => {
+        if (decision.kind === "yesNo") return true;
         if (decision.kind === "chooseLocation") return "base";
         throw new Error(`Unexpected decision ${decision.kind}`);
       });

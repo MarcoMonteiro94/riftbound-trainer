@@ -19,11 +19,11 @@ describe("Keeper of Masks: [Hidden]. [Temporary]. When you play me, play two Ref
       kind: "triggered",
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: {
-        kind: "playToken",
-        token: "Reflection",
-        count: 2,
-        location: "here",
-        copyFrom: "self",
+        kind: "sequence",
+        steps: [
+          { kind: "playToken", token: "Reflection", count: 2, location: "here" },
+          { kind: "doThis", step: { kind: "copyTraits", from: "self" } },
+        ],
       },
     });
   });

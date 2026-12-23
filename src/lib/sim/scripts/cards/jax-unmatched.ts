@@ -1,19 +1,17 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Deflect]. Each Equipment in your hand has [Quick-Draw]."
+ * "[Deflect]. Your Equipment everywhere have [Quick-Draw]." (errata, #1405)
  *
- * O passivo concede [Quick-Draw] às cartas ainda na mão (o timing [Reaction]).
- * Como o efeito de Play Effect de [Quick-Draw] é lido quando a carta já entrou
- * no board, um trigger próprio de Jax anexa o Equipment jogado da mão que não
- * tem [Quick-Draw] impresso — o já impresso usa o Play Effect normal, sem
- * duplicar.
+ * Dois efeitos: um nas cartas na mão (o timing [Reaction]) e um no board, que é
+ * o que o Play Effect de [Quick-Draw] lê quando o Equipment entra, venha de onde
+ * vier.
  */
 export const JAX_UNMATCHED: CardScript = {
   name: "Jax - Unmatched",
   abilities: [
     {
-      id: "equipmentInHandQuickDraw",
+      id: "equipmentEverywhereQuickDraw",
       kind: "passive",
       effects: [
         {
@@ -21,34 +19,12 @@ export const JAX_UNMATCHED: CardScript = {
           op: { kind: "grantKeyword", keyword: { id: "quickDraw" } },
           duration: "whileSourceOnBoard",
         },
-      ],
-    },
-    {
-      id: "attachEquipmentPlayedFromHand",
-      kind: "triggered",
-      trigger: {
-        event: "cardPlayed",
-        player: "you",
-        filter: {
-          type: "gear",
-          tags: ["Equipment"],
-          controller: "friendly",
-          playedFromHand: true,
-          not: { keyword: "quickDraw" },
+        {
+          affects: { type: "gear", tags: ["Equipment"], controller: "friendly" },
+          op: { kind: "grantKeyword", keyword: { id: "quickDraw" } },
+          duration: "whileSourceOnBoard",
         },
-      },
-      effect: {
-        kind: "sequence",
-        steps: [
-          {
-            kind: "choose",
-            filter: { type: "unit", controller: "friendly" },
-            count: { exact: 1 },
-            bind: "unit",
-          },
-          { kind: "attach", card: { bound: "it" }, to: { bound: "unit" } },
-        ],
-      },
+      ],
     },
   ],
   keywords: [{ id: "deflect" }],

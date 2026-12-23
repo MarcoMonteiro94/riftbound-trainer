@@ -9,7 +9,7 @@
       "[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)",
       ":rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)",
       "+2 :rb_might:",
-      "[Deathknell] \u2014 Banish me. (When I die, get the effect.)"
+      "[Deathknell] — Banish me. (When I die, get the effect.)"
     ],
     "Gangplank - Naval": [
       "[Empower] :rb_rune_body::rb_rune_body: (:rb_rune_body::rb_rune_body:: Empower me. Use only if not Empowered.)",
@@ -56,5 +56,420 @@
   },
   "unitGear": {
     "Patched Porobot": true
+  },
+  "errata": {
+    "Ava Achiever": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "When I attack, you may pay :rb_rune_mind: to play a card with [Hidden] from your hand, ignoring its cost. If it’s a unit, play it here."
+      ]
+    },
+    "Baited Hook": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        ":rb_energy_1::rb_rune_order:, :rb_exhaust:: Kill a friendly unit. Look at the top 5 cards of your Main Deck. You may banish a unit from among them that has Might up to 1 more than the killed unit and play it, ignoring its cost. Then recycle the rest."
+      ]
+    },
+    "Blind Fury": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Action] (Play on your turn or in showdowns.)",
+        "Each opponent reveals the top card of their Main Deck. Choose one and banish it, then play it, ignoring its cost. Then recycle the rest."
+      ]
+    },
+    "Clockwork Keeper": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "You may pay :rb_rune_calm: as an additional cost to play me.",
+        "When you play me, if you paid the additional cost, draw 1."
+      ]
+    },
+    "Convergent Mutation": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Reaction] (Play any time, even before spells and abilities resolve.)",
+        "Choose a friendly unit. This turn, increase its Might to the Might of another friendly unit."
+      ]
+    },
+    "Annie - Dark Child": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": ["At the end of your turn, ready up to 2 runes."]
+    },
+    "Dazzling Aurora": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "At the end of your turn, reveal cards from the top of your Main Deck until you reveal a unit and banish it. Play it, ignoring its cost, and recycle the rest."
+      ]
+    },
+    "Disintegrate": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Action] (Play on your turn or in showdowns.)",
+        "Deal 3 to a unit at a battlefield. If this kills it, do this: draw 1."
+      ]
+    },
+    "Dragon's Rage": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "Move an enemy unit. Then do this: Choose another enemy unit at its destination. They deal damage equal to their Mights to each other."
+      ]
+    },
+    "Dune Drake": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "When I attack, give me +2 :rb_might: this turn if there is a ready enemy unit here."
+      ]
+    },
+    "Highlander": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Reaction] (Play any time, even before spells and abilities resolve.)",
+        "Choose a friendly unit. The next time it would die this turn, heal it, exhaust it, and recall it instead. (Send it to base. This isn't a move.)"
+      ]
+    },
+    "Karma - Channeler": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Vision] (When you play me, look at the top card of your Main Deck. You may recycle it.)",
+        "When you recycle one or more cards to your Main Deck, buff a friendly unit. (If it doesn't have a buff, it gets a +1 :rb_might: buff. Runes aren't cards.)"
+      ]
+    },
+    "Kinkou Monk": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "When you play me, buff up to two other friendly units. (Each one that doesn't have a buff gets a +1 :rb_might: buff.)"
+      ]
+    },
+    "Nocturne - Horrifying": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Ganking] (I can move from battlefield to battlefield.)",
+        "As you look at or reveal me from the top of your deck, you may banish me. If you do, you may play me for :rb_rune_rainbow:."
+      ]
+    },
+    "Pack of Wonders": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        ":rb_exhaust:: Return another friendly gear, unit, or facedown card to its owner's hand."
+      ]
+    },
+    "Portal Rescue": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Action] (Play on your turn or in showdowns.)",
+        "Banish a friendly unit, then its owner plays it to their base, ignoring its cost."
+      ]
+    },
+    "Promising Future": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "Each player looks at the top 5 cards of their Main Deck, banishes one of them, then recycles the rest. Starting with the next player, each player plays those cards, ignoring Energy costs. (They must still pay Power costs.)"
+      ]
+    },
+    "Ravenborn Tome": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        ":rb_exhaust:: The next spell you play this turn deals 1 Bonus Damage. (Each instance of damage the spell deals is increased by 1.)"
+      ]
+    },
+    "Salvage": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Action] (Play on your turn or in showdowns.)",
+        "You may kill up to one gear. Draw 1."
+      ]
+    },
+    "Sigil of the Storm": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "When you conquer here, you must recycle one of your runes. (This doesn’t choose anything.)"
+      ]
+    },
+    "Sona - Harmonious": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "At the end of your turn, if I'm at a battlefield, ready up to 4 friendly runes."
+      ]
+    },
+    "Targon's Peak": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": ["When you conquer here, ready up to 2 runes at the end of this turn."]
+    },
+    "Teemo - Strategist": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "When I defend, choose an enemy unit here and reveal the top 5 cards of your Main Deck. Deal 1 to that unit for each card with [Hidden] revealed this way, then recycle the revealed cards."
+      ]
+    },
+    "Sett - The Boss": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "If a buffed unit you control would die, you may pay :rb_rune_rainbow:, exhaust me, and spend its buff to heal it, exhaust it, and recall it instead. (Send it to base. This isn't a move.)",
+        "When you conquer, ready me."
+      ]
+    },
+    "The Dreaming Tree": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "When a player chooses a friendly unit here with a spell for the first time each turn, they draw 1."
+      ]
+    },
+    "The Syren": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        ":rb_energy_1:, :rb_exhaust:: Move a friendly unit at a battlefield to its base."
+      ]
+    },
+    "Tideturner": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "When you play me, you may choose a unit you control at another location. Move me to its location and it to my original location."
+      ]
+    },
+    "Yasuo - Unforgiven": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [":rb_energy_2:, :rb_exhaust:: Move a friendly unit to or from its base."]
+    },
+    "Unlicensed Armory": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "Discard 1, :rb_exhaust:: Choose a friendly unit. The next time it would die this turn, you may pay :rb_rune_fury: to heal it, exhaust it, and recall it instead. (Send it to base. This isn't a move.)"
+      ]
+    },
+    "Void Gate": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "Spells and abilities deal 1 Bonus Damage to units here. (Each instance of damage the spell deals to a unit here is increased by 1.)"
+      ]
+    },
+    "Zhonya's Hourglass": {
+      "date": "2025-10-21",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-origins-card-errata/",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "If a friendly unit would die, kill this instead. Heal that unit, exhaust it, and recall it. (Send it to base. This isn't a move.)"
+      ]
+    },
+    "Falling Star": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": ["Deal 3 to a unit.", "Deal 3 to a unit."]
+    },
+    "Icathian Rain": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "Deal 2 to a unit.",
+        "Deal 2 to a unit.",
+        "Deal 2 to a unit.",
+        "Deal 2 to a unit.",
+        "Deal 2 to a unit.",
+        "Deal 2 to a unit."
+      ]
+    },
+    "Reinforce": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "Look at the top 5 cards of your Main Deck. You may banish a unit from among them, then play it, reducing its cost by :rb_energy_5:. Recycle the remaining cards."
+      ]
+    },
+    "Arise!": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "Play a 2 :rb_might: Sand Soldier unit token for each Equipment you control. Then do this: Ready up to two of them."
+      ]
+    },
+    "Blood Rush": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Action] (Play on your turn or in showdowns.)",
+        "[Repeat] :rb_energy_1: (You may pay the additional cost to repeat this spell's effect.)",
+        "Give a unit [Assault 2] this turn. (+2 :rb_might: while it's an attacker.)"
+      ]
+    },
+    "Deathgrip": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Reaction] (Play any time, even before spells and abilities resolve.)",
+        "Kill a friendly unit. If you do, give +:rb_might: equal to its Might to another friendly unit this turn.",
+        "Draw 1."
+      ]
+    },
+    "Edge of Night": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "When you play this from face down, attach it to a unit you control (here).",
+        "[Equip] :rb_rune_chaos: (:rb_rune_chaos:: Attach this to a unit you control.)"
+      ]
+    },
+    "Janna - Savior": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Reaction] (Play any time, even before spells and abilities resolve, including to a battlefield you control.)",
+        "When you play me, heal your units here, then move up to one enemy unit from here to its base."
+      ]
+    },
+    "Jax - Unmatched": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
+        "Your Equipment everywhere have [Quick-Draw]. (Each gains [Reaction]. When you play it, attach it to a unit you control.)"
+      ]
+    },
+    "Kato the Arm": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
+        "When I move to a battlefield, give another friendly unit my keywords and +:rb_might: equal to my Might this turn."
+      ]
+    },
+    "Rek'Sai - Swarm Queen": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "When I attack, you may reveal the top 2 cards of your Main Deck. You may banish one, then play it. If it is a unit, you may play it here. Recycle the rest."
+      ]
+    },
+    "Rell - Magnetic": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Tank] (I must be assigned combat damage first.)",
+        "When I attack, you may play an Equipment with Energy cost no more than :rb_energy_2:, ignoring its cost. If you do, then do this: Attach it to me."
+      ]
+    },
+    "Tianna Crownguard": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
+        "While I'm at a battlefield, opponents can't gain points."
+      ]
+    },
+    "Rek'sai - Void Burrower": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "When you conquer, you may exhaust me to reveal the top 2 cards of your Main Deck. You may banish one, then play it. Recycle the rest."
+      ]
+    },
+    "Void Rush": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "Reveal the top 2 cards of your Main Deck. You may banish one, then play it, reducing its cost by :rb_energy_2:. Draw any you didn't banish."
+      ]
+    },
+    "Yone - Blademaster": {
+      "date": "2026-01-14",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/riftbound-spiritforged-errata",
+      "rulesText": [
+        "[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for :rb_rune_rainbow: less, even if it's already attached.)",
+        "When I conquer a battlefield that was uncontrolled, deal damage equal to my Might to an enemy unit in a base."
+      ]
+    },
+    "Guards!": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "Play a 2 :rb_might: Sand Soldier unit token. Then do this: You may pay :rb_rune_order: to ready it."
+      ]
+    },
+    "Relentless Pursuit": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "[Action] (Play on your turn or in showdowns.)",
+        "Move a friendly unit. You may attach up to one Equipment with the same controller to it. This turn, that unit has \"When I conquer, you may move me to my base.\""
+      ]
+    },
+    "Death from Below": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "Kill a unit at a battlefield. Then, if it had 3 :rb_might: or less, do this: You may play this from your trash for :rb_rune_rainbow:."
+      ]
+    },
+    "Bone Skewer": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "Choose a battlefield. An opponent reveals their hand. You may choose a unit from it. They play that unit to that battlefield, ignoring any and all costs. If they do, then do this: [Stun] it. (It doesn't deal combat damage this turn.)"
+      ]
+    },
+    "LeBlanc - Deceiver": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "When you conquer or hold, you may discard 1 and exhaust me to play a ready Reflection unit token there. Then do this: It becomes a copy of another unit there. Give it [Temporary]."
+      ]
+    },
+    "Mirror Image": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "Choose a unit. Play a ready Reflection unit token to your base. Then do this: It becomes a copy of that unit. Give it [Temporary]. (Kill it at the start of its controller's Beginning Phase, before scoring.)"
+      ]
+    },
+    "Keeper of Masks": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+        "[Temporary] (Kill me at the start of my controller's Beginning Phase, before scoring.)",
+        "When you play me, play two Reflection unit tokens here. Then do this: They become copies of me."
+      ]
+    },
+    "Rengar - Trophy Hunter": {
+      "date": "2026-04-03",
+      "source": "https://playriftbound.com/en-us/news/rules-and-releases/unleashed-errata-updates/",
+      "rulesText": [
+        "[Ambush] (You may play me as a [Reaction] to a battlefield where you have units.)",
+        "I can [Ambush] to a battlefield where there are enemy units, even if you don't have units there."
+      ]
+    }
   }
 }

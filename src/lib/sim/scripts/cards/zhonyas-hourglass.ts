@@ -1,8 +1,8 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Hidden]. The next time a friendly unit would die, kill this instead. Recall
- * that unit exhausted."
+ * "[Hidden]. If a friendly unit would die, kill this instead. Heal that unit,
+ * exhaust it, and recall it." (errata, #1405)
  */
 export const ZHONYAS_HOURGLASS: CardScript = {
   name: "Zhonya's Hourglass",
@@ -15,6 +15,7 @@ export const ZHONYAS_HOURGLASS: CardScript = {
       mode: "instead",
       replaceWith: [
         { kind: "kill", target: "self" },
+        { kind: "heal", target: { bound: "event" } },
         { kind: "recall", target: { bound: "event" } },
         { kind: "exhaust", target: { bound: "event" } },
       ],

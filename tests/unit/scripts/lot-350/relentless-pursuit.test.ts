@@ -35,7 +35,7 @@ function stage(extra: { equipment?: boolean } = {}) {
   return { game, unitId: unitId!, equipmentId };
 }
 
-describe('Relentless Pursuit: [Action] Move a friendly unit. You may attach an Equipment with the same controller to it. This turn, that unit has "When I conquer, you may move me to my base."', () => {
+describe('Relentless Pursuit: [Action] Move a friendly unit. You may attach up to one Equipment with the same controller to it. This turn, that unit has "When I conquer, you may move me to my base."', () => {
   it("is registered with the printed Action timing and the delayed conquered trigger", () => {
     expect(def("Relentless Pursuit").keywords).toEqual([{ id: "action" }]);
     expect(CARD_SCRIPTS["Relentless Pursuit"]!.effect).toMatchObject({
@@ -49,26 +49,12 @@ describe('Relentless Pursuit: [Action] Move a friendly unit. You may attach an E
         },
         { kind: "move", units: { bound: "unit" }, to: "chosen" },
         {
-          kind: "if",
-          then: {
-            kind: "may",
-            step: {
-              kind: "sequence",
-              steps: [
-                {
-                  kind: "choose",
-                  filter: {
-                    type: "gear",
-                    tags: ["Equipment"],
-                    sameControllerAs: { bound: "unit" },
-                  },
-                  bind: "equipment",
-                },
-                { kind: "attach", card: { bound: "equipment" }, to: { bound: "unit" } },
-              ],
-            },
-          },
+          kind: "choose",
+          filter: { type: "gear", tags: ["Equipment"], sameControllerAs: { bound: "unit" } },
+          count: { upTo: 1 },
+          bind: "equipment",
         },
+        { kind: "attach", card: { bound: "equipment" }, to: { bound: "unit" } },
         {
           kind: "createDelayed",
           delayed: {
@@ -108,7 +94,6 @@ describe('Relentless Pursuit: [Action] Move a friendly unit. You may attach an E
         const options = decision.options as readonly string[];
         return options.find((option) => option !== "base") ?? options[0]!;
       }
-      if (decision.kind === "yesNo") throw new Error("No Equipment to attach: no may question");
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
     expect(game.state.battlefields.some((bf) => bf.units.includes(unitId))).toBe(true);
@@ -127,7 +112,6 @@ describe('Relentless Pursuit: [Action] Move a friendly unit. You may attach an E
         const options = decision.options as readonly string[];
         return options[0]!;
       }
-      if (decision.kind === "yesNo") return true;
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
     expect(attach.game.state.cards[attach.equipmentId!]!.attachedTo).toBe(attach.unitId);
@@ -138,13 +122,12 @@ describe('Relentless Pursuit: [Action] Move a friendly unit. You may attach an E
     driveWith(decline.game, (decision) => {
       if (decision.kind === "chooseObjects") {
         const options = decision.options as readonly CardInstanceId[];
-        return [options.includes(decline.unitId) ? decline.unitId : decline.equipmentId];
+        return options.includes(decline.unitId) ? [decline.unitId] : [];
       }
       if (decision.kind === "chooseLocation") {
         const options = decision.options as readonly string[];
         return options[0]!;
       }
-      if (decision.kind === "yesNo") return false;
       throw new Error(`Unexpected decision ${decision.kind}`);
     });
     expect(decline.game.state.cards[decline.equipmentId!]!.attachedTo).toBeUndefined();

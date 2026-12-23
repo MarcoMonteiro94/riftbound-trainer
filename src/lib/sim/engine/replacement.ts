@@ -70,6 +70,7 @@ import type { EngineRules } from "./chain";
 import { executeKill, executeRecall, isOnBoard, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { executeMove, type MoveCause } from "./movement";
+import { hasRestriction } from "./restrictions";
 import { gainPoints, victoryScoreOf, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
 import { channel } from "./runes";
@@ -707,6 +708,99 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
   }
 }
 
+/** 194: gain the points of `event`, unless the player cannot gain points. */
+function gainPointsIfAllowed(
+  draft: Draft<GameState>,
+  event: { readonly seat: Seat; readonly amount: number; readonly source: PointSource },
+  ctx: PerformContext,
+): GameEvent[] {
+  if (
+    ctx.defs !== undefined &&
+    hasRestriction(
+      draft as GameState,
+      ctx.defs,
+      event.seat,
+      "gainPoints",
+      ctx.rules.effectProviders,
+    )
+  ) {
+    return [];
+  }
+  return gainPoints(draft, event.seat, event.amount, event.source);
+}
+
+/** Whether applying `effect` uses it up, because its instructions kill its own source. */
+function consumesItself(effect: ReplacementEffect): boolean {
+  const steps = effect.script?.ability.replaceWith;
+  if (steps === undefined || steps === "skip") return false;
+  return steps.some((step) => "kind" in step && step.kind === "kill" && step.target === "self");
+}
+
+/**
+ * 373: units that die together are separate events, and the controller of the
+ * replacements orders them. It only matters for one that is used up by applying
+ * (Zhonya's Hourglass) with more units than copies: its controller picks which
+ * unit it applies to, and that unit is put first. Returns `units` in the order
+ * to kill them.
+ */
+export function orderSimultaneousDeaths(
+  draft: Draft<GameState>,
+  units: readonly CardInstanceId[],
+  ctx: PerformContext,
+  cause: KillCause,
+): CardInstanceId[] {
+  const runtime = ctx.rules.replacementRuntime;
+  const ask = runtime?.stepDecision;
+  const defs = ctx.defs ?? runtime?.defs;
+  if (units.length < 2 || ask === undefined || defs === undefined) return [...units];
+  const state = draft as GameState;
+  const events = units.map((unit): ReplaceableEvent => ({
+    kind: "kill",
+    unit,
+    cause,
+    attributedTo: null,
+  }));
+  const effects = [
+    ...state.replacements.filter((effect) => !effect.script?.printed),
+    ...events.flatMap((event) =>
+      printedReplacements(state, defs, event, ctx.rules.effectProviders),
+    ),
+  ].filter(
+    (effect, index, all) =>
+      consumesItself(effect) && all.findIndex((other) => other.id === effect.id) === index,
+  );
+  const applicable = (effect: ReplacementEffect) =>
+    events.flatMap((event, index) =>
+      kindOf(effect, ctx.rules).applies(event, state, effect, { ...ctx, defs })
+        ? [units[index]!]
+        : [],
+    );
+  const saved: CardInstanceId[] = [];
+  for (const [index, effect] of effects.entries()) {
+    const controller = effect.controller;
+    if (controller === null) continue;
+    const options = applicable(effect).filter((unit) => !saved.includes(unit));
+    // Enough copies left for every unit they apply to: nothing to choose.
+    const copies = effects.slice(index).filter((other) => other.controller === controller).length;
+    if (options.length <= copies) continue;
+    const answer = ask(
+      controller,
+      {
+        kind: "chooseObjects",
+        options,
+        min: 1,
+        max: 1,
+        action: "save",
+        ...(effect.sourceId === null ? {} : { source: effect.sourceId }),
+      },
+      draft,
+    );
+    const picked = Array.isArray(answer) ? options.find((unit) => unit === answer[0]) : undefined;
+    if (picked !== undefined) saved.push(picked);
+  }
+  return [...saved, ...units.filter((unit) => !saved.includes(unit))];
+}
+
 /**
  * The next replacement to apply. Of the effects that apply now, the affected
  * player picks the first when there are several (372); a controller can then
@@ -868,7 +962,7 @@ function execute(
     case "recall":
       return { event, cards: executeRecall(draft, event.card, ctx.events) };
     case "gainPoints":
-      ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
+      ctx.events?.push(...gainPointsIfAllowed(draft, event, ctx));
       return { event, cards: [] };
     case "move": {
       const result = executeMove(draft, event.unit, event.destination, ctx.events, event.by);
@@ -940,7 +1034,7 @@ function execute(
       // replacement (mode "instead") skips that execution.
       return { event, cards: [] };
     case "wouldScore": {
-      ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
+      ctx.events?.push(...gainPointsIfAllowed(draft, event, ctx));
       return { event, cards: [] };
     }
     case "wouldDraw": {

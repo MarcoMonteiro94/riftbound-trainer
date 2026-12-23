@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { requirePageUser } from "@/lib/auth/guard";
 import { notFound } from "next/navigation";
-import { findCardBySlug, getCardCatalog, tokenVariants, toCatalogIndex } from "@/lib/sim/cards";
+import {
+  cardErrata,
+  findCardBySlug,
+  getCardCatalog,
+  tokenVariants,
+  toCatalogIndex,
+} from "@/lib/sim/cards";
 import { getOwnerId } from "@/lib/auth/server";
 import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
@@ -45,6 +51,7 @@ export default async function CardDetailPage({ params }: { params: Params }) {
   return (
     <CardDetail
       card={card}
+      errata={cardErrata(card.name)}
       variants={variants.map(({ name, imageUrl }) => ({ name, imageUrl }))}
       catalog={toCatalogIndex(catalog)}
       savedDecks={decks}

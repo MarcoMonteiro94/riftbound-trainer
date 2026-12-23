@@ -36,23 +36,17 @@ function playFromHiddenStage() {
 }
 
 describe("Teemo - Strategist: [Hidden]. When I defend or I'm played from [Hidden], reveal top 5 and deal 1 per Hidden card, then recycle them.", () => {
-  it("is registered with Hidden, the defend trigger and the play-from-Hidden trigger", () => {
+  it("is registered with Hidden and only the defend trigger", () => {
     expect(CARD_SCRIPTS["Teemo - Strategist"]!.keywords).toEqual([{ id: "hidden" }]);
     expect(CARD_SCRIPTS["Teemo - Strategist"]!.abilities).toMatchObject([
       {
         id: "onDefendRevealAndDamage",
-        kind: "triggered",
         trigger: { event: "combatStarted", role: "defender", filter: { self: true } },
-      },
-      {
-        id: "onPlayedFromHiddenRevealAndDamage",
-        kind: "triggered",
-        trigger: { event: "cardPlayed", filter: { self: true, playedFrom: "facedown" } },
       },
     ]);
   });
 
-  it("when played from Hidden, deals 1 to an enemy unit here for each Hidden card among the top 5 and recycles them", () => {
+  it("does nothing when played from Hidden outside a combat (errata #1405)", () => {
     const { game, enemy, field, facedown } = playFromHiddenStage();
     game.apply({
       type: "playCard",
@@ -60,17 +54,23 @@ describe("Teemo - Strategist: [Hidden]. When I defend or I'm played from [Hidden
       cardId: facedown,
       location: { kind: "battlefield", id: field },
     });
-    driveWith(game, (decision) => {
-      if (decision.kind === "orderItems") return decision.options as string[];
-      if (decision.kind === "chooseObjects") return [enemy];
-      throw new Error(`Unexpected decision ${decision.kind}`);
-    });
-    expect(game.state.cards[enemy]!.damage).toBe(2);
-    expect(game.state.players.p1.trash).toHaveLength(0);
+    resolveAll(game);
+    expect(game.state.cards[enemy]!.damage).toBe(0);
     expect(game.state.players.p1.mainDeck).toHaveLength(6);
-    const deckDefs = game.state.players.p1.mainDeck.map((id) => game.state.cards[id]!.defId);
-    // The 6th card moved to the top; the 5 revealed cards went to the bottom in owner order.
-    expect(deckDefs).toEqual([attacker.id, hidden.id, hidden.id, poro.id, poro.id, poro.id]);
+  });
+
+  it("chooses the enemy unit before revealing", () => {
+    const game = makeGame(
+      { p1: { base: [attacker.id, attacker.id] }, p2: { base: [strategist.id], mainDeck: DECK } },
+      defs,
+    );
+    const attackers = namedIn(game, "p1", "base", attacker.id);
+    const [teemoId] = namedIn(game, "p2", "base", strategist.id);
+    placeAt(game, 0, "p2", [teemoId!]);
+    const before = [...game.state.players.p2.mainDeck];
+    attack(game, attackers, 0);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    expect(game.state.players.p2.mainDeck).toEqual(before);
   });
 
   it("when defending, reveals the top 5 and deals 1 per Hidden card to the enemy unit here", () => {

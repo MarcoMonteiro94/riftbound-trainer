@@ -21,7 +21,7 @@
 import { current, type Draft } from "immer";
 import { locateCard, markSeen } from "../../zones";
 import { isOnBoard } from "../../damage";
-import { drawCards, recycleInOrder } from "../../deck";
+import { drawCards, recycledEvent, recycleInOrder } from "../../deck";
 import { InternalEngineError } from "../../errors";
 import { removeEffectsOffBoard } from "../../layers";
 import { markCleanup } from "../../cleanup";
@@ -198,6 +198,8 @@ export interface ChooseFromLookedStep {
   readonly chooser?: PlayerExpr;
   readonly filter?: ObjectFilter;
   readonly count?: TargetCount;
+  /** What happens to the picked cards next; the question carries it to the player and the bot. */
+  readonly action?: "play" | "draw";
   readonly bind: string;
 }
 
@@ -516,7 +518,7 @@ function recycleNext(
     const owner = draft.cards[group[0]!]!.owner;
     const renewed = recycleInOrder(draft, owner, group, env.ctx.defs, env.ctx.events);
     moved.push(...renewed);
-    env.ctx.events.push({ kind: "recycled", seat: owner, count: renewed.length });
+    env.ctx.events.push(recycledEvent(draft, owner, renewed));
   }
   leftBoard(draft, fromBoard, env.ctx.events);
   return doneMoved(draft, moved);
@@ -779,7 +781,7 @@ const revealTopRune: StepHandler<RevealTopRuneStep> = {
     perform(draft, { kind: "reveal", card: top, seat: env.frame.controller }, env.ctx);
     for (const viewer of ["p1", "p2"] as const) markSeen(draft, [top], viewer);
     const recycled = recycleInOrder(draft, seat, [top], env.ctx.defs, env.ctx.events);
-    if (recycled.length > 0) env.ctx.events.push({ kind: "recycled", seat, count: 1 });
+    if (recycled.length > 0) env.ctx.events.push(recycledEvent(draft, seat, recycled));
     return { did: true, value: domain };
   },
 };
@@ -852,7 +854,7 @@ const predict: StepHandler<PredictStep> = {
         // The kept cards stay in the Main Deck (no new object), in the order chosen.
         deck.splice(0, top.length, ...kept, ...bottom);
         const moved = recycleInOrder(draft, seat, bottom, env.ctx.defs);
-        if (moved.length > 0) env.ctx.events.push({ kind: "recycled", seat, count: moved.length });
+        if (moved.length > 0) env.ctx.events.push(recycledEvent(draft, seat, moved));
         env.ctx.events.push({
           kind: "predicted",
           seat,
@@ -912,7 +914,11 @@ const chooseFromLooked: StepHandler<ChooseFromLookedStep> = {
     });
     const { min, max } = choiceRange(step.count ?? { exact: 1 }, options.length);
     if (options.length === 0 || max === 0) return { did: false, value: [] };
-    return { ask: { kind: "chooseObjects", options, min, max }, seat: chooser };
+    const { action } = step;
+    return {
+      ask: { kind: "chooseObjects", options, min, max, ...(action && { action }) },
+      seat: chooser,
+    };
   },
   resume: (_draft, _step, answer) => {
     const chosen = ids(answer);
@@ -1165,7 +1171,7 @@ function recycleRest(
   if (cards.length === 0) return;
   const owner = sameOwner(draft, cards);
   const moved = recycleInOrder(draft, owner, cards, env.ctx.defs, env.ctx.events);
-  env.ctx.events.push({ kind: "recycled", seat: owner, count: moved.length });
+  env.ctx.events.push(recycledEvent(draft, owner, moved));
 }
 
 const revealUntil: StepHandler<RevealUntilStep> = {

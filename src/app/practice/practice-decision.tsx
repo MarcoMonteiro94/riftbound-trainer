@@ -14,6 +14,13 @@ import { objectBounds, targetSides } from "@/lib/sim/client";
 import { useMatchController, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import {
+  decisionCollapsedQuestion,
+  decisionQuestion,
+  decisionSourceName,
+  decisionTokenStep,
+} from "@/components/table/MainActionBand";
+import { useOpponentName } from "@/components/table/opponent-name";
+import {
   isolateDecisionBackground,
   restoreDecisionBackground,
 } from "@/components/table/decision-background";
@@ -53,6 +60,7 @@ export function PracticeDecisionSection({
   const decision = usePendingDecision(seat);
   const view = useView(seat);
   const pick = usePick();
+  const opponentName = useOpponentName();
   const mine = decision !== null && decision.seat === seat ? decision : null;
   const pending = decision !== null;
   const layout = mine === null ? null : decisionLayout(view, mine);
@@ -192,6 +200,15 @@ export function PracticeDecisionSection({
   if (!mounted || !visibleSheet) return placeholder;
 
   if (collapsed) {
+    const title = decisionSourceName(view, defs, mine) ?? "Decision";
+    const tokenStep = decisionTokenStep(defs, mine);
+    const question = decisionCollapsedQuestion(
+      title,
+      decisionQuestion(view, defs, mine, seat, opponentName),
+    );
+    const summary = [title, tokenStep, question]
+      .filter((part): part is string => part !== null && part !== "")
+      .join(", ");
     return (
       <section
         className={styles.sheetCollapsed}
@@ -206,7 +223,17 @@ export function PracticeDecisionSection({
         data-table-prompt={tablePrompt ? "true" : undefined}
       >
         <div className={styles.collapsedHead}>
-          <span className={styles.collapsedTitle}>Decision</span>
+          <div className={styles.collapsedCopy}>
+            <span className={styles.collapsedTitle} data-testid="decision-collapsed-title">
+              {title}
+            </span>
+            <span className={styles.collapsedQuestion} data-testid="decision-collapsed-question">
+              {tokenStep === null ? null : (
+                <span className={styles.collapsedStep}>{tokenStep} </span>
+              )}
+              {question}
+            </span>
+          </div>
           <div className={styles.sheetControls}>
             {setupButton}
             <button
@@ -214,7 +241,7 @@ export function PracticeDecisionSection({
               type="button"
               className={styles.sheetToggle}
               data-shortcut-control="reopen"
-              aria-label="Show decision"
+              aria-label={`Show decision: ${summary}`}
               aria-expanded="false"
               aria-controls={dialogId}
               onClick={() => setToggledId(toggled ? null : (decisionId ?? null))}

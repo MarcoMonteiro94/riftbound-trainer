@@ -19,7 +19,7 @@ import {
 import { MIGHT_EFFECTS } from "@/lib/sim/engine/effect-filters";
 import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
 import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
-import { runesOf } from "@/lib/sim/engine/payment";
+import { canonicalPayment, runesOf } from "@/lib/sim/engine/payment";
 import type { Bot, BotInput } from "./bot";
 
 export interface HeuristicWeights {
@@ -243,7 +243,53 @@ const SUPPORT_ACTIONS: ReadonlySet<string> = new Set([
   "double",
   "raiseMightTo",
   "addCounter",
+  // #1405: a looked-at card revealed and drawn.
+  "draw",
 ]);
+
+/** The first step of `kind` in an effect, to know what happens to what is chosen. */
+function findStep<K extends Step["kind"]>(
+  step: Step | undefined,
+  kind: K,
+): Extract<Step, { kind: K }> | undefined {
+  if (step?.kind === kind) return step as Extract<Step, { kind: K }>;
+  switch (step?.kind) {
+    case "sequence":
+      return step.steps.map((part) => findStep(part, kind)).find((found) => found !== undefined);
+    case "may":
+    case "eachPlayer":
+    case "payToDo":
+    case "doThis":
+      return findStep(step.step, kind);
+    case "if":
+    case "ifYouDid":
+      return findStep(step.then, kind) ?? findStep(step.else, kind);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * #1405: whether the card picked to be banished and played can be paid for,
+ * with the discount of the step that plays it. An unpaid card stays banished.
+ */
+function canPayPlay(input: BotInput, def: CardDefinition): boolean {
+  const { chain } = input.view;
+  // Promising Future asks both players, so the item may be the opponent's.
+  const item = chain.items.find((entry) => entry.id === chain.resolvingItem);
+  const effect = item && effectOfItem(input.view, item, input.defs);
+  const cost = findStep(effect, "playCardFrom")?.cost;
+  if (cost?.ignore?.all) return true;
+  const { discount } = cost ?? {};
+  const off = typeof discount?.amount === "number" ? discount.amount : 0;
+  const energy = cost?.ignore?.energy
+    ? 0
+    : Math.max(0, def.energyCost - (discount?.component === "power" ? 0 : off));
+  const power = cost?.ignore?.power ? [] : def.powerCost;
+  return (
+    canonicalPayment(input.view, input.seat, { energy, power }, input.defs, def.domains) !== null
+  );
+}
 
 function topEffect(input: BotInput): Step | undefined {
   const { chain } = input.view;
@@ -693,6 +739,10 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
               : true)
           : buffsTarget(effect);
       const doomed = doomedByEarlier(input);
+      // #1405: "attach up to one Equipment", chosen as the spell is played (355.5).
+      const source = decision.params.source;
+      const played = typeof source === "string" ? definition(input, source) : undefined;
+      const attaches = findStep(played?.effect, "attach") !== undefined;
       return answer.reduce<number>((total, id) => {
         if (typeof id !== "string") return total;
         const card = input.view.cards[cardInstanceId(id)];
@@ -701,7 +751,9 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
         // 820.2: what an earlier execution already kills is a wasted choice, below any other.
         if (doomed.has(id)) return total - DOOMED_CHOICE;
         const strength = def.type === "unit" ? readUnit(input, card.id).might + 1 : 0.5;
-        return total + ((card.controller === input.seat) === support ? strength : -strength);
+        if (action === "play") return total + (canPayPlay(input, def) ? strength : -strength);
+        const wanted = support || (attaches && def.type === "gear");
+        return total + ((card.controller === input.seat) === wanted ? strength : -strength);
       }, 0);
     }
     case ASSIGN_COMBAT_DAMAGE: {
