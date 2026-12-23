@@ -52,6 +52,7 @@ import {
   modeInstruction,
   modeProblem,
   numberBounds,
+  numberPayment,
   numberProblem,
   playerChoiceLabel,
   replacementOrderOptions,
@@ -419,6 +420,7 @@ export function ChooseNumberPanel({ seat, decision }: DecisionPanelProps) {
   const [value, setValue] = useState<number | null>(bounds.min);
   const problem = numberProblem(value, bounds);
   const ready = problem === null && value !== null && accepts(value);
+  const payment = problem === null && value !== null ? numberPayment(decision, value) : null;
   return (
     <form
       className={styles.panel}
@@ -441,6 +443,7 @@ export function ChooseNumberPanel({ seat, decision }: DecisionPanelProps) {
           onChange={setValue}
         />
       </div>
+      {payment === null ? null : <p className={styles.muted}>{payment}</p>}
       <p
         className={problem === null ? styles.muted : styles.problem}
         role="status"

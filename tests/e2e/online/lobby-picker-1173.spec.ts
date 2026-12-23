@@ -1,11 +1,11 @@
 /**
- * E2E #1173: o deck picker do lobby online em paisagem 844x390.
+ * E2E #1173: a troca de deck na sala em paisagem 844x390. A sala é a mesa do
+ * Play (#1303), então a janela é a mesma do `/play`.
  *
  * Dois contextos reais (A cria a sala com seed 7, B entra pelo link), sem
- * estado injetado: abre Change, mede cada opção (altura e largura úteis),
- * confere Use deck / Cancel dentro da viewport sem scroll, sem overflow
- * horizontal e escolhe starter (e deck salvo quando há Postgres, como no CI).
- * Cobre também 360x740, 390x844 e 1440x900 para não regredir o layout.
+ * estado injetado: abre Change deck, mede cada opção e o fechar, confere que não
+ * há overflow horizontal e escolhe starter (e deck salvo quando há Postgres,
+ * como no CI). Cobre também 360x740, 390x844 e 1440x900.
  */
 
 import postgres from "postgres";
@@ -13,12 +13,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 import { OVERLAY_THEMES, setOverlayTheme } from "../support/overlay-matrix";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 // Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
 test.describe.configure({ mode: "serial" });
@@ -140,80 +135,32 @@ async function openContext(
   return context;
 }
 
-interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly right: number;
-  readonly bottom: number;
-  readonly inViewport: boolean;
-  readonly hit: boolean;
-}
-
-interface OptionBox extends Box {
-  readonly testId: string;
-  readonly checked: boolean;
-}
-
-interface PickerMetrics {
-  readonly viewport: { readonly width: number; readonly height: number };
-  readonly scrollWidth: number;
-  readonly scrollHeight: number;
-  readonly scrollX: number;
-  readonly scrollY: number;
-  readonly picker: Box | null;
-  readonly listColumns: string;
-  readonly options: readonly OptionBox[];
-  readonly use: Box | null;
-  readonly cancel: Box | null;
-}
-
-async function measurePicker(page: Page): Promise<PickerMetrics> {
+async function measurePicker(page: Page) {
   return page.evaluate(() => {
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
-    const box = (el: Element | null) => {
-      if (el === null) return null;
+    const picker = document.querySelector<HTMLElement>('[data-testid="deck-window"]')!;
+    const measure = (el: Element) => {
+      el.scrollIntoView({ block: "nearest" });
       const b = el.getBoundingClientRect();
-      const cx = Math.max(0, Math.min(viewport.width - 1, b.x + b.width / 2));
-      const cy = Math.max(0, Math.min(viewport.height - 1, b.y + b.height / 2));
-      const hit = document.elementFromPoint(cx, cy);
+      const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
       return {
-        x: b.x,
-        y: b.y,
+        testId: el.getAttribute("data-testid") ?? "",
         width: b.width,
         height: b.height,
-        right: b.right,
-        bottom: b.bottom,
-        inViewport:
+        reachable:
           b.x >= -1 &&
           b.y >= -1 &&
-          b.right <= viewport.width + 1 &&
-          b.bottom <= viewport.height + 1,
-        hit: hit !== null && (hit === el || el.contains(hit)),
+          b.right <= window.innerWidth + 1 &&
+          b.bottom <= window.innerHeight + 1 &&
+          hit !== null &&
+          (hit === el || el.contains(hit)),
       };
     };
-    const picker = document.querySelector<HTMLElement>('[data-testid="deck-picker"]');
-    const list = document.querySelector<HTMLElement>('[role="radiogroup"]');
-    const options = [
-      ...document.querySelectorAll<HTMLElement>('[data-testid^="deck-option-"]'),
-    ].map((el) => ({
-      ...box(el)!,
-      testId: el.getAttribute("data-testid") ?? "",
-      checked: el.getAttribute("aria-checked") === "true",
-    }));
-    const doc = document.documentElement;
     return {
-      viewport,
-      scrollWidth: doc.scrollWidth,
-      scrollHeight: doc.scrollHeight,
-      scrollX: window.scrollX,
+      scrollWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
       scrollY: window.scrollY,
-      picker: box(picker),
-      listColumns: list === null ? "" : getComputedStyle(list).gridTemplateColumns,
-      options,
-      use: box(document.querySelector('[data-testid="deck-use"]')),
-      cancel: box(document.querySelector('[data-testid="deck-cancel"]')),
+      options: [...picker.querySelectorAll('[data-testid^="deck-tile-"]')].map(measure),
+      close: measure(picker.querySelector('button[aria-label="Close"]')!),
     };
   });
 }
@@ -229,114 +176,54 @@ for (const shape of SHAPES) {
     const pageB = await contextB.newPage();
     try {
       await pageA.goto("/online?seed=7");
-      await openPrivateRoom(pageA);
-      await pageA.getByTestId("online-create-name").fill("Ana");
-      await pageA.getByTestId("online-create").click();
+      await createRoom(pageA, { name: "Ana" });
       await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
       const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
       await pageB.goto(`/online/room/${code}`);
       await expect(pageB.getByTestId("online-lobby")).toBeVisible();
       await expect(pageA.getByTestId("online-lobby")).toBeVisible();
-      await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+      await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
       await pageA.evaluate(() => window.scrollTo(0, 0));
 
       const change = pageA.getByTestId("deck-change");
       await expect(change).toBeInViewport();
       await change.click();
-      await expect(pageA.getByTestId("deck-picker")).toBeVisible();
-      await expect(pageA.getByTestId("deck-option-starter-annie")).toBeVisible();
+      const picker = pageA.getByTestId("deck-window");
+      await expect(picker).toBeVisible();
+      await expect(pageA.getByTestId("deck-tile-annie")).toBeVisible();
 
-      const strict = shape.width === 844 && shape.height === 390;
       for (const theme of OVERLAY_THEMES) {
         await setOverlayTheme(pageA, theme);
         const metrics = await measurePicker(pageA);
         const at = `${shape.name} ${theme}`;
-        await testInfo.attach(`${shape.name}-${theme}-picker-metrics`, {
-          body: JSON.stringify(metrics, null, 2),
-          contentType: "application/json",
-        });
         await testInfo.attach(`${shape.name}-${theme}-picker`, {
           body: await pageA.screenshot(),
           contentType: "image/png",
         });
-
-        expect(metrics.viewport.width, `${at}: viewport width`).toBe(shape.width);
-        expect(metrics.scrollWidth, `${at}: horizontal overflow`).toBeLessThanOrEqual(
-          metrics.viewport.width,
-        );
+        expect(metrics.viewportWidth, `${at}: viewport width`).toBe(shape.width);
+        expect(metrics.scrollWidth, `${at}: horizontal overflow`).toBeLessThanOrEqual(shape.width);
         expect(metrics.scrollY, `${at}: opening the picker does not scroll`).toBe(0);
         expect(metrics.options.length, `${at}: options listed`).toBeGreaterThanOrEqual(2);
         for (const option of metrics.options) {
           expect(option.height, `${at}: ${option.testId} height`).toBeGreaterThanOrEqual(44);
-          expect(option.width, `${at}: ${option.testId} width`).toBeGreaterThanOrEqual(200);
-          if (strict) {
-            expect(option.height, `${at}: ${option.testId} height`).toBeLessThanOrEqual(90);
-            expect(option.width, `${at}: ${option.testId} width`).toBeGreaterThanOrEqual(220);
-            expect(option.inViewport, `${at}: ${option.testId} in viewport`).toBe(true);
-          }
+          expect(option.width, `${at}: ${option.testId} width`).toBeGreaterThanOrEqual(44);
+          expect(option.reachable, `${at}: ${option.testId} reachable`).toBe(true);
         }
-        for (const [label, action] of [
-          ["deck-use", metrics.use],
-          ["deck-cancel", metrics.cancel],
-        ] as const) {
-          expect(action, `${at}: ${label} present`).not.toBeNull();
-          if (strict) {
-            expect(action!.inViewport, `${at}: ${label} in viewport`).toBe(true);
-            expect(action!.hit, `${at}: ${label} clickable`).toBe(true);
-          }
-          expect(action!.height, `${at}: ${label} touch height`).toBeGreaterThanOrEqual(44);
-        }
+        expect(metrics.close.height, `${at}: close height`).toBeGreaterThanOrEqual(43.5);
+        expect(metrics.close.reachable, `${at}: close reachable`).toBe(true);
       }
       await setOverlayTheme(pageA, "dark");
 
-      // Starter: select and use without scrolling.
-      await pageA.getByTestId("deck-option-starter-garen").click();
-      await expect(pageA.getByTestId("deck-option-starter-garen")).toHaveAttribute(
-        "aria-checked",
-        "true",
-      );
-      await pageA.getByTestId("deck-use").click();
-      await expect(pageA.getByTestId("deck-picker")).toHaveCount(0);
-      await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
+      // Starter: picking it applies it and closes the window.
+      await pageA.getByTestId("deck-tile-garen").click();
+      await expect(picker).toHaveCount(0);
+      await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen, Might of Demacia");
 
       // Saved deck (when Postgres is available, as in CI): also selectable and usable.
       if (databaseUrl() !== null) {
-        await pageA.evaluate(() => window.scrollTo(0, 0));
         await change.click();
-        await expect(pageA.getByTestId("deck-picker")).toBeVisible();
-        const saved = pageA.getByTestId(`deck-option-saved-${SAVED_DECK_ID}`);
-        await expect(saved).toBeVisible();
-        for (const theme of OVERLAY_THEMES) {
-          await setOverlayTheme(pageA, theme);
-          const savedMetrics = await measurePicker(pageA);
-          const at = `${shape.name} saved ${theme}`;
-          const savedOption = savedMetrics.options.find(
-            (option) => option.testId === `deck-option-saved-${SAVED_DECK_ID}`,
-          );
-          expect(savedOption, `${at}: saved deck measured`).toBeDefined();
-          expect(savedOption!.height, `${at}: saved deck height`).toBeGreaterThanOrEqual(44);
-          expect(savedOption!.width, `${at}: saved deck width`).toBeGreaterThanOrEqual(200);
-          if (strict) {
-            expect(savedOption!.height, `${at}: saved deck height`).toBeLessThanOrEqual(90);
-            expect(savedOption!.width, `${at}: saved deck width`).toBeGreaterThanOrEqual(220);
-            expect(savedOption!.inViewport, `${at}: saved deck in viewport`).toBe(true);
-            const savedUse = await pageA.getByTestId("deck-use").boundingBox();
-            expect(savedUse, `${at}: saved deck Use deck box`).not.toBeNull();
-            expect(
-              savedUse!.y + savedUse!.height,
-              `${at}: saved deck Use in viewport`,
-            ).toBeLessThanOrEqual(shape.height);
-          }
-          await testInfo.attach(`${shape.name}-saved-${theme}-picker-metrics`, {
-            body: JSON.stringify(savedMetrics, null, 2),
-            contentType: "application/json",
-          });
-        }
-        await setOverlayTheme(pageA, "dark");
-        await saved.click();
-        await expect(saved).toHaveAttribute("aria-checked", "true");
-        await pageA.getByTestId("deck-use").click();
-        await expect(pageA.getByTestId("deck-picker")).toHaveCount(0);
+        await pageA.getByTestId(`deck-tile-${SAVED_DECK_ID}`).click();
+        await expect(picker).toHaveCount(0);
         await expect(pageA.getByTestId("selected-deck-name")).toHaveText(SAVED_DECK_NAME);
       }
     } finally {

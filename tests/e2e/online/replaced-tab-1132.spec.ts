@@ -12,12 +12,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 import { passSetup } from "./setup";
 
 let fixture: OnlineFixture;
@@ -69,9 +64,7 @@ for (const { name, options } of VIEWPORTS) {
 
       // A creates a room with a fixed seed; a second tab in the same context takes p1 in the lobby.
       await firstTab.goto(`/online?seed=${SEED}`);
-      await openPrivateRoom(firstTab);
-      await firstTab.getByTestId("online-create-name").fill("Ana");
-      await firstTab.getByTestId("online-create").click();
+      await createRoom(firstTab, { name: "Ana" });
       await expect(firstTab).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
       const code = (await firstTab.getByTestId("online-room-code").textContent())!.trim();
       await expect(firstTab.getByTestId("online-lobby")).toBeVisible();
@@ -79,12 +72,10 @@ for (const { name, options } of VIEWPORTS) {
       const activeTab = await contextA.newPage();
       await activeTab.goto(`/online/room/${code}`);
       await expect(activeTab.getByTestId("online-lobby")).toBeVisible();
-      await expect(firstTab.getByTestId("online-lobby-error")).toHaveText(REPLACED);
-      await expect(firstTab.getByTestId("online-connection-banner")).toContainText("Offline");
-      await expect(firstTab.getByTestId("online-connection-banner")).toHaveAttribute(
-        "data-connection",
-        "closed",
+      await expect(firstTab.getByTestId("play-notice")).toHaveText(
+        "This room is open in another tab.",
       );
+      await expect(firstTab.getByTestId("room-use-here")).toBeVisible();
 
       // B joins by code; both press Ready and reach the match table.
       await pageB.goto(`/online/room/${code}`);

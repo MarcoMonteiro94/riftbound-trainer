@@ -19,7 +19,7 @@ export const WALKING_ROOST: CardScript = {
             kind: "playToken",
             token: "Bird",
             count: 1,
-            location: "base",
+            location: "chosen",
             actor: { boundPlayer: { bound: "opp" } },
             keywords: [{ id: "deflect" }],
           },

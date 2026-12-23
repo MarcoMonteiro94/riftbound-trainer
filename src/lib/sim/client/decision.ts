@@ -8,6 +8,7 @@
 import {
   locateCard,
   paidCostOf,
+  type PaidCost,
   type CardDefinitionMap,
   type CardInstanceId,
   type DecisionId,
@@ -37,7 +38,10 @@ const int = (value: DecisionValue | undefined): number | null =>
 /** The Power a symbol stands for, in player words (`C` is the card's own domain). */
 function powerName(symbol: PowerSymbol, domains: readonly Domain[]): string {
   if (symbol === "A") return "Power of any domain";
-  if (symbol === "C") return domains.length === 1 ? `${DOMAIN_NAMES[domains[0]!]} Power` : "Power";
+  if (symbol === "C") {
+    if (domains.length === 0) return "Power of any domain";
+    return `${domains.map((domain) => DOMAIN_NAMES[domain]).join(" or ")} Power`;
+  }
   return `${DOMAIN_NAMES[symbol]} Power`;
 }
 
@@ -176,28 +180,44 @@ export function yesNoQuestion(decision: PendingDecision, source?: QuestionSource
   return plainYesNoQuestion(decision);
 }
 
-function plainYesNoQuestion(decision: PendingDecision): string {
-  if (decision.params.replacement === true) {
-    const source = decision.params.replacementSource;
-    return typeof source === "string"
-      ? `Apply the replacement effect from ${source}?`
-      : "Apply the replacement effect?";
-  }
-  const keyword = KEYWORD_NAMES[String(decision.params.keyword)];
-  const paid = paidCostOf(decision);
-  if (paid === null) return keyword === undefined ? "Use this optional effect?" : `Use ${keyword}?`;
+/** "1 Energy and 2 Body Power", or null when the cost has neither. */
+function costWords({ cost, domains }: PaidCost): string | null {
   const parts: string[] = [];
-  if (paid.cost.energy > 0) parts.push(`${paid.cost.energy} Energy`);
+  if (cost.energy > 0) parts.push(`${cost.energy} Energy`);
   const counts = new Map<string, number>();
-  for (const symbol of paid.cost.power) {
-    const name = powerName(symbol as PowerSymbol, paid.domains);
+  for (const symbol of cost.power) {
+    const name = powerName(symbol as PowerSymbol, domains);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   for (const [name, count] of counts) parts.push(`${count} ${name}`);
-  if (parts.length === 0) return "Use this optional effect?";
+  return parts.length === 0 ? null : joinAnd(parts);
+}
+
+function plainYesNoQuestion(decision: PendingDecision): string {
+  const paid = paidCostOf(decision);
+  const words = paid === null ? null : costWords(paid);
+  if (decision.params.replacement === true) {
+    const source = decision.params.replacementSource;
+    const effect =
+      typeof source === "string"
+        ? `the replacement effect from ${source}`
+        : "the replacement effect";
+    return words === null ? `Apply ${effect}?` : `Pay ${words} to apply ${effect}?`;
+  }
+  const keyword = KEYWORD_NAMES[String(decision.params.keyword)];
+  if (words === null) {
+    return paid === null && keyword !== undefined ? `Use ${keyword}?` : "Use this optional effect?";
+  }
   // The cost of a keyword's choice is the total of the play, with its additional cost.
-  if (keyword !== undefined) return `Pay ${joinAnd(parts)} in total to use ${keyword}?`;
-  return `Pay ${joinAnd(parts)} to use this optional effect?`;
+  if (keyword !== undefined) return `Pay ${words} in total to use ${keyword}?`;
+  return `Pay ${words} to use this optional effect?`;
+}
+
+/** What answering `value` to a "pay any amount" pays; null for another number. */
+export function numberPayment(decision: PendingDecision, value: number): string | null {
+  const paid = paidCostOf(decision, value);
+  if (paid === null) return null;
+  return `You pay ${costWords(paid) ?? "nothing"}.`;
 }
 
 /** One way to answer a replacement-order decision: the effect to apply first. */

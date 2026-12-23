@@ -14,12 +14,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 const SEED = 77;
 const ABANDONED_TTL_MS = 1_500;
@@ -75,9 +70,7 @@ async function createLobby(
   const context = await authedContext(browser, options);
   const page = await context.newPage();
   await page.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(page);
-  await page.getByTestId("online-create-name").fill("Ana");
-  await page.getByTestId("online-create").click();
+  await createRoom(page, { name: "Ana" });
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await page.getByTestId("online-room-code").textContent())!.trim();
   await expect(page.getByTestId("online-lobby")).toBeVisible();
@@ -105,7 +98,10 @@ for (const { name, options } of VIEWPORTS) {
     let guest: { readonly context: BrowserContext; readonly page: Page } | null = null;
     try {
       const sessionKey = `riftbound.online.session.${host.code}`;
-      await expect(host.page.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+      await expect(host.page.getByTestId("online-lobby")).toHaveAttribute(
+        "data-seed",
+        String(SEED),
+      );
       await expect(host.page.getByTestId("online-seat-p1")).toHaveAttribute("data-you", "true");
       await expect(host.page.getByTestId("online-seat-p1")).toContainText("Ana");
       const storedBefore = await host.page.evaluate(
@@ -128,7 +124,7 @@ for (const { name, options } of VIEWPORTS) {
         "data-connected",
         "true",
       );
-      await expect(reopened.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+      await expect(reopened.getByTestId("online-lobby")).toHaveAttribute("data-seed", String(SEED));
       expect(await reopened.evaluate((key) => window.localStorage.getItem(key), sessionKey)).toBe(
         storedBefore,
       );
@@ -140,7 +136,10 @@ for (const { name, options } of VIEWPORTS) {
       // The invite link shared before the drop still opens the lobby for a guest.
       guest = await joinLobby(browser, options, host.code);
       await expect(guest.page.getByTestId("online-seat-p2")).toHaveAttribute("data-you", "true");
-      await expect(guest.page.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+      await expect(guest.page.getByTestId("online-lobby")).toHaveAttribute(
+        "data-seed",
+        String(SEED),
+      );
       await expect(guest.page.getByTestId("online-seat-p1")).toContainText("Ana");
       await expect(reopened.getByTestId("online-seat-p2")).toHaveAttribute(
         "data-connected",
@@ -195,8 +194,14 @@ test("lobby survives both seats closing their tabs before Ready and resumes p1 a
     await expect(reopenedHost.getByTestId("online-seat-p1")).toHaveAttribute("data-you", "true");
     await expect(reopenedHost.getByTestId("online-seat-p1")).toContainText("Ana");
     await expect(reopenedGuest.getByTestId("online-seat-p2")).toHaveAttribute("data-you", "true");
-    await expect(reopenedHost.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
-    await expect(reopenedGuest.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+    await expect(reopenedHost.getByTestId("online-lobby")).toHaveAttribute(
+      "data-seed",
+      String(SEED),
+    );
+    await expect(reopenedGuest.getByTestId("online-lobby")).toHaveAttribute(
+      "data-seed",
+      String(SEED),
+    );
     expect(await reopenedHost.evaluate((key) => window.localStorage.getItem(key), sessionKey)).toBe(
       hostStored,
     );

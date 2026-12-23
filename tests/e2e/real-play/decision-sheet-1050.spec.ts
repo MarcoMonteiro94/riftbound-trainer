@@ -56,7 +56,9 @@ async function settleUntilLongOrder(page: Page, minimum: number): Promise<number
         }
       }
       let answered = false;
-      for (const name of ["Yes", "No"] as const) {
+      // #1400: pergunta de pagamento responde "No"; pagar gastaria a runa da próxima carta.
+      const names = /\bpay\b/i.test(text) ? (["No"] as const) : (["Yes", "No"] as const);
+      for (const name of names) {
         const answer = sheet.getByRole("button", { name, exact: true });
         if (await answer.isVisible().catch(() => false)) {
           await answer.click();

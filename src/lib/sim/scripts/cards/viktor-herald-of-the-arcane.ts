@@ -8,7 +8,7 @@ export const VIKTOR_HERALD_OF_THE_ARCANE: CardScript = {
       id: "playRecruit",
       kind: "activated",
       cost: { energy: 1, exhaustSelf: true },
-      effect: { kind: "playToken", token: "Recruit", count: 1, location: "base" },
+      effect: { kind: "playToken", token: "Recruit", count: 1, location: "chosen" },
     },
   ],
 };

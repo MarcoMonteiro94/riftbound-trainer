@@ -175,6 +175,7 @@ test.describe("loading", () => {
       // Sem o JavaScript da página, o que fica na tela é o esqueleto do servidor.
       await page.route(scripts, (route) => route.abort());
       await page.goto("/play");
+      await expect(page.getByTestId("play-loading")).toHaveCount(1);
       await expect(page.getByTestId("play-loading")).toBeVisible();
       const before = await boxes(true);
       await page.unroute(scripts);

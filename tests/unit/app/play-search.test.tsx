@@ -494,7 +494,7 @@ describe("arriving from another route", () => {
   it.each([
     ["find-match", null],
     ["opponent-left", "Your opponent left before the match started."],
-    ["room-closed", "The room was closed because the host left."],
+    ["room-closed", "The host closed the room."],
   ])("keeps ?notice=%s working with nothing to search", (notice, message) => {
     render({ route: "online", notice });
     expect(connectQuickMatchMock).not.toHaveBeenCalled();

@@ -12,10 +12,10 @@ import { AUTH_STATE_PATH } from "../support/auth-state";
 import { openMenu } from "../helpers";
 import {
   newAuthedContext,
-  openPrivateRoom,
   selectLobbyDeck,
   startOnlineFixture,
   type OnlineFixture,
+  createRoom,
 } from "./fixture";
 
 const DB_URL = process.env.DATABASE_URL;
@@ -149,9 +149,7 @@ test("online bug report includes the redacted snapshot/log on desktop and works 
     const pageB = await contextB.newPage();
 
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await selectLobbyDeck(pageA, "starter:annie");
@@ -289,9 +287,7 @@ test("desktop setup: visible Report a bug button is clickable and captures the s
     const pageB = await contextB.newPage();
 
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await selectLobbyDeck(pageA, "starter:annie");

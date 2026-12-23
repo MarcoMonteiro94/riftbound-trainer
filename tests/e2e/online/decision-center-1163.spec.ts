@@ -19,6 +19,7 @@ import {
   startOnlineFixture,
   type OnlineFixture,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -66,16 +67,9 @@ async function newContext(
   return context;
 }
 
-async function createRoom(page: Page, mobile: boolean): Promise<string> {
+async function openRoom(page: Page): Promise<string> {
   await page.goto(`/online?seed=${SEED}`);
-  const open = page.getByTestId("open-private");
-  if (mobile) await open.tap();
-  else await open.click();
-  await page.getByTestId("online-create-name").fill("Ana");
-  const create = page.getByTestId("online-create");
-  if (mobile) await create.tap();
-  else await create.click();
-  await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+  await createRoom(page, { name: "Ana" });
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
 }
@@ -317,7 +311,7 @@ test("online decision stays centred, targets stay clickable and the top strip is
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   try {
-    const code = await createRoom(pageA, false);
+    const code = await openRoom(pageA);
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
     await selectLobbyDeck(pageA, "starter:annie");

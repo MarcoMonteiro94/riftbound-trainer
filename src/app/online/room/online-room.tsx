@@ -4,14 +4,16 @@ import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { LegendLook } from "@/lib/sim/cards/legend-art";
 import type { Seat } from "@/lib/sim/engine";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
-import { OnlineRoomSkeleton } from "@/components/states/Skeletons";
+import { readEquippedDeck, writeEquippedDeck } from "@/app/play/equipped-deck";
+import { playDeckName, onlineDeckKey } from "@/app/play/play-model";
+import type { PlayDeckView } from "@/app/play/play-decks";
 import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
 import {
   PROTOCOL_VERSION,
-  type DeckChoice,
   type MatchSnapshot,
   type PresenceView,
   type RoomView,
@@ -26,28 +28,27 @@ import {
   ONLINE_ROOM_CODE,
   clearOnlineSession,
   hasSeenMatchFound,
+  clearPendingMatch,
   markMatchFoundSeen,
-  normalizeOnlineName,
+  onlineSeatName,
   onlineWsUrl,
   readMatchOrigin,
   readOnlineAuthToken,
-  readOnlineName,
   readOnlineSession,
   writeOnlineSession,
   writeRequeueRequest,
 } from "../online-session";
 import {
-  OnlineLobby,
   deckChoiceOf,
   deckOptionKey,
   defaultDeckOptionKey,
+  onlineDeckOptions,
   syncSelectedDeckKey,
-  type OnlineDeckError,
-  type OnlineDeckOption,
-} from "../online-lobby";
+} from "../online-decks";
+import { sendFarewell } from "../farewell";
 import { OnlineTable } from "../online-table";
 import { MatchFoundModal } from "../match-found-modal";
-import { lobbySlotsFor } from "../slots/online-room-slots";
+import { RoomTable, type OnlineDeckError } from "./room-table";
 import styles from "../online.module.css";
 
 const OPPONENT_LEFT_ABORT_MS = 3_500;
@@ -60,29 +61,51 @@ const STALE_SEAT_TOKEN_ERRORS: ReadonlySet<string> = new Set([
 
 export interface OnlineRoomProps {
   readonly code: string;
-  readonly decks?: readonly OnlineDeckOption[];
+  readonly decks?: readonly PlayDeckView[];
+  readonly savedDecksUnavailable?: boolean;
+  /** Nome da Legend → arte e Domain, para o deck do amigo. */
+  readonly legends?: Readonly<Record<string, LegendLook>>;
   readonly seatCosmetics?: SeatCosmetics;
   /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
   readonly authToken?: string;
-  /** Id da conta logada: escopa o nome escolhido no hub (#1243). */
-  readonly accountId?: string;
-  /** Nome real da conta logada (server-rendered), usado quando não há nome escolhido. */
+  /** Nome real da conta logada (server-rendered): é o nome do assento (#1303). */
   readonly accountName?: string;
   /** Contas beta (#1209): sem acesso, esconde resultado Ranked e histórico. */
   readonly betaAccess?: boolean;
 }
 
+const NO_DECKS: readonly PlayDeckView[] = [];
+const subscribeNothing = () => () => {};
+
+/** O seu deck do `/play`, quando o servidor o aceita e ele é legal. */
+function equippedDeckKey(decks: readonly PlayDeckView[]): string | null {
+  const id = readEquippedDeck(decks.map((deck) => deck.id));
+  const deck = decks.find((candidate) => candidate.id === id);
+  return deck === undefined || !deck.isLegal ? null : onlineDeckKey(deck);
+}
+
 export function OnlineRoom({
   code,
-  decks = [],
+  decks: serverDecks = NO_DECKS,
+  savedDecksUnavailable = false,
+  legends = {},
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
   authToken: serverAuthToken,
-  accountId,
   accountName,
   betaAccess = true,
 }: OnlineRoomProps) {
   const router = useRouter();
   const online = useIsOnline();
+  const decks = useMemo(
+    () => serverDecks.map((deck) => ({ ...deck, name: playDeckName(deck) })),
+    [serverDecks],
+  );
+  const options = useMemo(() => onlineDeckOptions(serverDecks), [serverDecks]);
+  const equippedKey = useSyncExternalStore(
+    subscribeNothing,
+    () => equippedDeckKey(serverDecks),
+    () => null,
+  );
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [room, setRoom] = useState<RoomView | null>(null);
   const [seat, setSeat] = useState<Seat | null>(null);
@@ -91,6 +114,13 @@ export function OnlineRoom({
   const [selectedDeck, setSelectedDeck] = useState<string | null>(null);
   const [deckError, setDeckError] = useState<OnlineDeckError | null>(null);
   const [presence, setPresence] = useState<PresenceView | null>(null);
+  const [replaced, setReplaced] = useState(false);
+  // Quem perdeu o assento só volta por "Use it here", nem quando a rede volta.
+  const replacedRef = useRef(false);
+  // "Use it here": uma conexão nova retoma o assento da outra aba.
+  const [takeover, setTakeover] = useState(0);
+  const [unready, setUnready] = useState(false);
+  const unreadyRef = useRef(false);
   const [matchFoundOpen, setMatchFoundOpen] = useState(false);
   const [matchFoundRatings, setMatchFoundRatings] = useState<
     Partial<Record<Seat, number>> | undefined
@@ -104,13 +134,44 @@ export function OnlineRoom({
   const validCode = ONLINE_ROOM_CODE.test(code);
 
   useEffect(() => {
-    if (!validCode || !online) return;
+    if (!validCode) {
+      router.replace("/online?notice=no-room");
+      return;
+    }
+    if (!online || replacedRef.current) return;
     disposedRef.current = false;
     const saved = readOnlineSession(code);
     tokenRef.current = saved?.token ?? null;
     seatRef.current = saved?.seat ?? null;
     setSeat(seatRef.current);
-    const preferredName = readOnlineName(accountId) ?? normalizeOnlineName(accountName);
+    const preferredName = onlineSeatName(accountName);
+    let deckSent = false;
+    let gotRoom = false;
+
+    /** Quem entra leva o deck da mesa: o servidor só tem o padrão do assento. */
+    const bringDeck = (view: RoomView, mySeat: Seat) => {
+      if (deckSent || view.status !== "lobby" || view.seats[mySeat]?.deck !== undefined) return;
+      const key = equippedDeckKey(serverDecks);
+      const option = options.find((candidate) => deckOptionKey(candidate) === key);
+      if (option === undefined) return;
+      deckSent = true;
+      connectionRef.current?.send({
+        type: "deck",
+        v: PROTOCOL_VERSION,
+        deck: deckChoiceOf(option, seatCosmetics),
+      });
+    };
+
+    /** "Cancel ready" feito com o socket caído vale quando ele volta. */
+    const settleUnready = (view: RoomView, mySeat: Seat, resend: boolean) => {
+      if (!unreadyRef.current) return;
+      if (view.seats[mySeat]?.ready !== true) {
+        unreadyRef.current = false;
+        setUnready(false);
+      } else if (resend) {
+        connectionRef.current?.send({ type: "ready", v: PROTOCOL_VERSION, ready: false });
+      }
+    };
 
     const openMatchFoundIfNeeded = () => {
       if (hasSeenMatchFound(code)) return;
@@ -140,14 +201,21 @@ export function OnlineRoom({
             const activeSeat = message.seat;
             seatRef.current = activeSeat;
             setSeat(activeSeat);
-            setSelectedDeck((current) =>
-              syncSelectedDeckKey(current, decks, activeSeat, message.room),
-            );
+            if (message.room.seats[activeSeat]?.deck !== undefined) {
+              setSelectedDeck((current) =>
+                syncSelectedDeckKey(current, options, activeSeat, message.room),
+              );
+            }
             if (message.token !== undefined) {
               tokenRef.current = message.token;
               writeOnlineSession(code, message.token, activeSeat);
             }
+            bringDeck(message.room, activeSeat);
+            settleUnready(message.room, activeSeat, true);
           }
+          gotRoom = true;
+          replacedRef.current = false;
+          setReplaced(false);
           setRoom(message.room);
           setError(null);
           if (message.snapshot !== undefined && seatRef.current !== null) {
@@ -174,9 +242,12 @@ export function OnlineRoom({
           setRoom(message.room);
           if (seatRef.current !== null) {
             const activeSeat = seatRef.current;
-            setSelectedDeck((current) =>
-              syncSelectedDeckKey(current, decks, activeSeat, message.room),
-            );
+            if (message.room.seats[activeSeat]?.deck !== undefined) {
+              setSelectedDeck((current) =>
+                syncSelectedDeckKey(current, options, activeSeat, message.room),
+              );
+            }
+            settleUnready(message.room, activeSeat, false);
           }
           setDeckError(null);
           return;
@@ -231,6 +302,17 @@ export function OnlineRoom({
               ...(preferredName === undefined ? {} : { name: preferredName }),
               ...(fallbackAuthToken === undefined ? {} : { authToken: fallbackAuthToken }),
             });
+          } else if (
+            !gotRoom &&
+            (message.code === "room_not_found" || message.code === "room_full")
+          ) {
+            // Código errado e sala cheia voltam para o campo da mesa.
+            disposedRef.current = true;
+            clearOnlineSession(code);
+            connectionRef.current?.dispose();
+            connectionRef.current = null;
+            const notice = message.code === "room_full" ? "room-full" : "no-room";
+            router.replace(`/online?notice=${notice}&code=${code}`);
           } else {
             setError(message.message);
           }
@@ -276,6 +358,8 @@ export function OnlineRoom({
           setStatus(next);
           if (next === "closed" && !disposedRef.current) {
             if (info?.code === 4001 || info?.reason === "replaced") {
+              replacedRef.current = true;
+              setReplaced(true);
               setError("This seat was opened in another tab.");
             }
           }
@@ -289,7 +373,18 @@ export function OnlineRoom({
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode, router, online, serverAuthToken, decks, accountId, accountName]);
+  }, [
+    code,
+    validCode,
+    router,
+    online,
+    serverAuthToken,
+    serverDecks,
+    options,
+    seatCosmetics,
+    accountName,
+    takeover,
+  ]);
 
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const opponentConnected =
@@ -336,33 +431,58 @@ export function OnlineRoom({
 
   const sendReady = (ready: boolean) => {
     if (ready && deckError !== null) return;
+    unreadyRef.current = !ready;
+    setUnready(!ready);
     const sent = connectionRef.current?.send({ type: "ready", v: PROTOCOL_VERSION, ready });
-    if (!sent) setError("Not connected to the game server.");
+    if (!sent && ready) setError("Not connected to the game server.");
     else setError(null);
   };
 
-  const sendDeck = (choice: DeckChoice, key: string) => {
+  const selectDeck = (deck: PlayDeckView) => {
+    const key = onlineDeckKey(deck);
+    const option = options.find((candidate) => deckOptionKey(candidate) === key);
+    if (key === null || option === undefined) return;
+    writeEquippedDeck(deck.id);
     setSelectedDeck(key);
     setDeckError(null);
-    const sent = connectionRef.current?.send({ type: "deck", v: PROTOCOL_VERSION, deck: choice });
+    const sent = connectionRef.current?.send({
+      type: "deck",
+      v: PROTOCOL_VERSION,
+      deck: deckChoiceOf(option, seatCosmetics),
+    });
     if (!sent) setError("Not connected to the game server.");
     else setError(null);
-  };
-
-  const selectDeck = (option: OnlineDeckOption) => {
-    sendDeck(deckChoiceOf(option, seatCosmetics), deckOptionKey(option));
   };
 
   const leaveRoom = () => {
+    // O assento (e a sessão guardada) é da outra aba: só sai desta tela.
+    if (replaced) {
+      router.push("/online?view=room");
+      return;
+    }
     disposedRef.current = true;
     setMatchFoundOpen(false);
+    // Sair da sala volta ao modo Friend; sair de uma partida volta à busca, como antes.
+    const next = controllerRef.current === null ? "/online?view=room" : "/online";
     const connection = connectionRef.current;
-    connection?.send({ type: "leave", v: PROTOCOL_VERSION });
+    const token = tokenRef.current;
+    const sent = connection?.send({ type: "leave", v: PROTOCOL_VERSION }) === true;
     connection?.dispose();
     connectionRef.current = null;
     controllerRef.current = null;
+    if ((!sent || navigator.onLine === false) && token !== null) {
+      sendFarewell(code, token, readOnlineAuthToken(serverAuthToken));
+    }
     clearOnlineSession(code);
-    router.push("/online");
+    clearPendingMatch();
+    router.push(next);
+  };
+
+  const useHere = () => {
+    replacedRef.current = false;
+    setReplaced(false);
+    setError(null);
+    setTakeover((value) => value + 1);
   };
 
   if (!online && room === null && error === null) {
@@ -379,19 +499,7 @@ export function OnlineRoom({
     );
   }
 
-  if (!validCode) {
-    return (
-      <main className={styles.message}>
-        <h1 className={styles.heading}>Room not found</h1>
-        <p className={styles.error} role="alert">
-          That room code is not valid.
-        </p>
-        <Link href="/online" className={styles.backLink}>
-          Back to online
-        </Link>
-      </main>
-    );
-  }
+  if (!validCode) return null;
 
   const shownStatus: ConnectionStatus = online ? status : "closed";
 
@@ -420,25 +528,7 @@ export function OnlineRoom({
     );
   }
 
-  if (room !== null && seat !== null) {
-    return (
-      <OnlineLobby
-        room={room}
-        seat={seat}
-        connection={shownStatus}
-        decks={decks}
-        selectedDeck={selectedDeck ?? defaultDeckOptionKey(seat)}
-        deckError={deckError}
-        error={error}
-        slots={lobbySlotsFor({ room, seat, connection: shownStatus })}
-        onSelectDeck={selectDeck}
-        onReady={sendReady}
-        onLeaveRoom={leaveRoom}
-      />
-    );
-  }
-
-  if (error !== null) {
+  if (room === null && error !== null) {
     return (
       <main className={styles.message} data-testid="online-room-error">
         <h1 className={styles.heading}>Could not join the room</h1>
@@ -453,9 +543,24 @@ export function OnlineRoom({
   }
 
   return (
-    <OnlineRoomSkeleton
+    <RoomTable
       code={code}
-      connectionLabel={status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
+      room={room}
+      seat={seat}
+      connection={shownStatus}
+      decks={decks}
+      deckKey={selectedDeck ?? equippedKey ?? defaultDeckOptionKey(seat ?? "p1")}
+      legends={legends}
+      savedDecksUnavailable={savedDecksUnavailable}
+      betaAccess={betaAccess}
+      unreadyPending={unready}
+      deckError={deckError}
+      error={replaced ? null : error}
+      replaced={replaced}
+      onSelectDeck={selectDeck}
+      onReady={sendReady}
+      onLeave={leaveRoom}
+      onUseHere={useHere}
     />
   );
 }

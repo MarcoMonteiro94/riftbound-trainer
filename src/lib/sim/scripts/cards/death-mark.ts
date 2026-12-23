@@ -12,7 +12,7 @@ export const DEATH_MARK: CardScript = {
     kind: "sequence",
     steps: [
       { kind: "burn", amount: 3 },
-      { kind: "playToken", token: "Shadow Clone", count: 1, location: "base" },
+      { kind: "playToken", token: "Shadow Clone", count: 1, location: "chosen" },
     ],
   },
 };

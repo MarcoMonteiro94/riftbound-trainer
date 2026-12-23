@@ -455,7 +455,13 @@ export function hasScriptReplacement(
 /** Per-intent choices and the current script's replacement chain. */
 export interface ReplacementRuntime {
   readonly defs: CardDefinitionMap;
-  readonly choose?: (seat: Seat, sourceId: CardInstanceId | null) => boolean;
+  readonly choose?: (
+    seat: Seat,
+    sourceId: CardInstanceId | null,
+    /** The effect's optional cost, and the state it would be paid in. */
+    cost?: CostExpr,
+    state?: GameState,
+  ) => boolean;
   /**
    * 372: `seat` picks which of the effects applying to one event applies
    * first; `sources` are their source cards in candidate order, and the answer
@@ -475,12 +481,16 @@ export interface ReplacementRuntime {
     sourceId: CardInstanceId | null,
     state: GameState,
   ) => boolean;
-  /** Pays a replacement's optional cost; false when it could not be paid. */
+  /**
+   * Pays a replacement's optional cost, with the Add abilities the choice named
+   * (430.3; their events go to `events`); false when it could not be paid.
+   */
   readonly pay?: (
     draft: Draft<GameState>,
     seat: Seat,
     cost: CostExpr,
     sourceId: CardInstanceId | null,
+    events?: GameEvent[],
   ) => boolean;
   readonly preview?: <T>(run: () => T) => T;
   /**
@@ -573,7 +583,7 @@ function performChain(
         : (effect.controller ?? affectedSeat(draft, event));
     const pay = ctx.rules.replacementRuntime?.pay;
     if (pay === undefined) throw new InternalEngineError("A replacement cost needs an intent");
-    if (!pay(draft, payer, ability.cost, effect.sourceId)) {
+    if (!pay(draft, payer, ability.cost, effect.sourceId, ctx.events)) {
       throw new InternalEngineError(`Replacement ${effect.id}: the cost could not be paid`);
     }
   }
@@ -718,7 +728,7 @@ function chooseReplacement(
           continue;
         }
       }
-      if (!choose(payer, effect.sourceId)) {
+      if (!choose(payer, effect.sourceId, optional.cost, state)) {
         declined.add(effect.id);
         continue;
       }

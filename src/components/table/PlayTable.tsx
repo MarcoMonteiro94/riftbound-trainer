@@ -17,6 +17,7 @@ import {
 import {
   autoPay,
   buildTableView,
+  decideIntentFor,
   equipIntentFor,
   equipableCards,
   ONLY_FRIENDLY_TARGETS_WARNING,
@@ -54,6 +55,7 @@ import { unplayableNextStep } from "./help/unplayable-help";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { TargetProvider } from "./targeting";
 import { useMarkTargeting, usePick } from "./pick-interaction";
+import { playLocationChoice } from "./decision-layout";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import { useOpponentName } from "./opponent-name";
@@ -486,10 +488,22 @@ export function PlayTable({
     setError(null);
   }
   const hiding = activeSelection?.hiding === true;
+  // #1389: a token's Location is asked for on the table, with the same "Play here" as a unit.
+  const tokenPlay =
+    pendingDecision !== null && pendingDecision.seat === me && playLocationChoice(pendingDecision)
+      ? pendingDecision
+      : null;
+  const tokenAnswer = (location: PlayLocation): string | undefined => {
+    const answer =
+      location.kind === "base" ? (location.seat === me ? "base" : undefined) : location.id;
+    return tokenPlay?.options.includes(answer ?? null) ? answer : undefined;
+  };
   const canPlayAt = (location: PlayLocation) =>
-    !hiding &&
-    selected !== null &&
-    playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
+    tokenPlay !== null
+      ? tokenAnswer(location) !== undefined
+      : !hiding &&
+        selected !== null &&
+        playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
   const canHideAt = (battlefieldId: string) =>
     hiding && selected !== null && hideTargets(selected).includes(battlefieldId);
   // #605: hide the selected card at a battlefield, paying Hide's cost with the engine's own payment.
@@ -662,6 +676,13 @@ export function PlayTable({
     },
   };
   const play = (location?: PlayLocation) => {
+    if (tokenPlay !== null) {
+      const answer = location === undefined ? undefined : tokenAnswer(location);
+      if (answer === undefined) return;
+      const result = dispatch(decideIntentFor(intents, me, tokenPlay.id, answer));
+      setError(result.ok ? null : `Couldn't decide: ${result.error.message}`);
+      return;
+    }
     if (!selected) return;
     // Re-read at confirmation: never send the intent/payment from an older render.
     const current = controller.getView(me);

@@ -228,14 +228,13 @@ describe("Recruit the Vanguard: play four 1 Might Recruit tokens to your base or
     playLegal(game, "p1", vanguard.id);
     game.passBoth();
     const question = game.state.pendingDecision!;
-    expect(question).toMatchObject({ kind: "chooseObjects", seat: "p1" });
-    expect(question.options).toEqual([field(game, 0)]);
-    expect(question.params).toMatchObject({ min: 0, max: 1 });
-    // Declining every battlefield is the Base; both answers are legal intents.
+    expect(question).toMatchObject({ kind: "chooseLocation", seat: "p1" });
+    expect(question.options).toEqual(["base", field(game, 0)]);
+    // The Base and the controlled battlefield are both legal answers.
     const answers = legalIntents(game.state, "p1", game.defs)
       .filter((intent) => intent.type === "decide")
       .map((intent) => intent.answer);
-    expect(answers).toEqual(expect.arrayContaining([[], [field(game, 0)]]));
+    expect(answers).toEqual(expect.arrayContaining(["base", field(game, 0)]));
   });
 
   it("puts each token where the player says: some at the battlefield, some in the Base", () => {
@@ -243,8 +242,8 @@ describe("Recruit the Vanguard: play four 1 Might Recruit tokens to your base or
     control(game, 0, "p1");
     playLegal(game, "p1", vanguard.id);
     game.passBoth();
-    const at = [field(game, 0)];
-    for (const answer of [at, [], at, at]) {
+    const at = field(game, 0);
+    for (const answer of [at, "base", at, at]) {
       expect(game.state.pendingDecision).not.toBeNull();
       game.decide(answer);
       assertConservation(game.state);
@@ -267,8 +266,8 @@ describe("Recruit the Vanguard: play four 1 Might Recruit tokens to your base or
     control(game, 1, "p1");
     playLegal(game, "p1", vanguard.id);
     game.passBoth();
-    expect(game.state.pendingDecision!.options).toEqual([field(game, 0), field(game, 1)]);
-    for (const answer of [[field(game, 1)], [field(game, 1)], [field(game, 0)], []]) {
+    expect(game.state.pendingDecision!.options).toEqual(["base", field(game, 0), field(game, 1)]);
+    for (const answer of [field(game, 1), field(game, 1), field(game, 0), "base"]) {
       game.decide(answer);
     }
     while (game.state.chain.items.length > 0) game.passBoth();
@@ -284,8 +283,8 @@ describe("Recruit the Vanguard: play four 1 Might Recruit tokens to your base or
     control(game, 1, "p2");
     playLegal(game, "p1", vanguard.id);
     game.passBoth();
-    expect(() => game.decide([field(game, 1)])).toThrow(IllegalIntentError);
-    expect(() => game.decide([field(game, 0), field(game, 0)])).toThrow(IllegalIntentError);
+    expect(() => game.decide(field(game, 1))).toThrow(IllegalIntentError);
+    expect(() => game.decide([field(game, 0)])).toThrow(IllegalIntentError);
   });
 
   it("replays to the same state", () => {
@@ -295,7 +294,7 @@ describe("Recruit the Vanguard: play four 1 Might Recruit tokens to your base or
       const intents: IntentInput[] = [playLegal(game, "p1", vanguard.id).intent];
       intents.push(game.apply({ type: "passPriority", seat: "p1" }).intent);
       intents.push(game.apply({ type: "passPriority", seat: "p2" }).intent);
-      for (const answer of [[field(game, 0)], [], [field(game, 0)], [field(game, 0)]]) {
+      for (const answer of [field(game, 0), "base", field(game, 0), field(game, 0)]) {
         intents.push(game.decide(answer).intent);
       }
       return { game, intents };

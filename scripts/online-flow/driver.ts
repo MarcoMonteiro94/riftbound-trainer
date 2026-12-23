@@ -790,29 +790,26 @@ export async function runFlowMatch(
     const change = page.getByTestId("deck-change");
     if (!(await visible(change))) return;
     await change.click();
-    const slug = value.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-    const option = page.getByTestId(`deck-option-${slug}`);
+    const option = page.getByTestId(`deck-tile-${value.replace(/^(starter|saved):/, "")}`);
     if (!(await visible(option))) {
-      const cancel = page.getByTestId("deck-cancel");
-      if (await visible(cancel)) await cancel.click();
+      await page.keyboard.press("Escape");
       return;
     }
     await option.click();
-    await page.getByTestId("deck-use").click();
   };
 
   const openSpectator = async (code: string): Promise<PlayerSession> => {
     const session = await openSession("spectator", "desktop");
     await session.page.goto("/online?view=room");
     await waitVisible(
-      session.page.getByTestId("watch-room-code-input"),
+      session.page.getByTestId("room-code-input"),
       options.stallTimeoutMs,
       "spectator-stalled",
-      "Watch room code input never appeared",
+      "Room code input never appeared",
       "spectator",
     );
-    await session.page.getByTestId("watch-room-code-input").fill(code);
-    await session.page.getByTestId("watch-room").click();
+    await session.page.getByTestId("room-code-input").fill(code);
+    await session.page.getByTestId("room-watch").click();
     await waitVisible(
       session.page.getByTestId("online-watch"),
       options.stallTimeoutMs,
@@ -1045,22 +1042,30 @@ export async function runFlowMatch(
     } else {
       await p1.page.goto(`/online?seed=${options.seed}`);
       await waitVisible(
-        p1.page.getByTestId("open-private"),
+        p1.page.getByTestId("play-go"),
         options.stallTimeoutMs,
         "lobby-stalled",
         "Create room entry never appeared on p1",
         "p1",
       );
-      await p1.page.getByTestId("open-private").click();
-      await waitVisible(
-        p1.page.getByTestId("online-create-name"),
-        options.stallTimeoutMs,
-        "lobby-stalled",
-        "Create room form never appeared on p1",
-        "p1",
-      );
-      await p1.page.getByTestId("online-create-name").fill("Flow P1");
-      await p1.page.getByTestId("online-create").click();
+      // Um clique antes da hidratação se perde.
+      await p1.page.waitForFunction(() => {
+        const table = document.querySelector('[data-testid="prematch"]');
+        return table !== null && Object.keys(table).some((key) => key.startsWith("__reactFiber"));
+      });
+      await p1.page.evaluate(() => {
+        (window as unknown as { __RIFTBOUND_ONLINE_NAME__?: string }).__RIFTBOUND_ONLINE_NAME__ =
+          "Flow P1";
+      });
+      // No celular a caixa fica escondida; quem manda é o botão da mesa.
+      const undoBox = p1.page.getByTestId("online-practice");
+      if (await undoBox.isVisible()) {
+        await undoBox.setChecked(false);
+      } else {
+        const undoToggle = p1.page.getByTestId("online-practice-toggle");
+        if ((await undoToggle.getAttribute("aria-pressed")) === "true") await undoToggle.click();
+      }
+      await p1.page.getByTestId("play-go").click();
       await waitUrl(
         p1.page,
         /\/online\/room\/[A-Z2-9]{4,16}$/,

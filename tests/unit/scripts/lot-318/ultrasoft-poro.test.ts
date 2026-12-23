@@ -25,6 +25,16 @@ function activate(game: Game, poro: string) {
   });
 }
 
+/** Settles the chain, sending each token a Location is asked for (#1389) to the Base. */
+function tokensToBase(game: Parameters<typeof resolveAll>[0]) {
+  for (let guard = 0; guard < 20; guard += 1) {
+    if (game.state.pendingDecision?.kind === "chooseLocation") game.decide("base");
+    else if (game.state.chain.items.length > 0) game.passBoth();
+    else break;
+  }
+  resolveAll(game);
+}
+
 describe("Ultrasoft Poro: [E]: Play two 1 Might Bird unit tokens with [Deflect]. Only while at a battlefield.", () => {
   it("is registered with the activated ability, condition and tokens", () => {
     expect(Object.hasOwn(CARD_SCRIPTS, "Ultrasoft Poro")).toBe(true);
@@ -41,7 +51,7 @@ describe("Ultrasoft Poro: [E]: Play two 1 Might Bird unit tokens with [Deflect].
     const [poro] = namedIn(game, "p1", "base", card.id);
     placeAt(game, 0, "p1", [poro!]);
     activate(game, poro!);
-    resolveAll(game);
+    tokensToBase(game);
     expect(game.state.cards[poro!]!.exhausted).toBe(true);
     const tokens = namedIn(game, "p1", "base", "token:Bird");
     expect(tokens).toHaveLength(2);
@@ -67,7 +77,7 @@ describe("Ultrasoft Poro: [E]: Play two 1 Might Bird unit tokens with [Deflect].
     const [poro] = namedIn(game, "p1", "base", card.id);
     placeAt(game, 0, "p1", [poro!]);
     activate(game, poro!);
-    resolveAll(game);
+    tokensToBase(game);
     expect(rejectionOf(() => activate(game, poro!)).code).toBe("card_exhausted");
   });
 
@@ -77,7 +87,7 @@ describe("Ultrasoft Poro: [E]: Play two 1 Might Bird unit tokens with [Deflect].
       const [poro] = namedIn(game, "p1", "base", card.id);
       placeAt(game, 0, "p1", [poro!]);
       activate(game, poro!);
-      resolveAll(game);
+      tokensToBase(game);
       return hashState(game.state);
     };
     expect(run()).toBe(run());

@@ -239,6 +239,33 @@ export const loadMetaTemplate = (name: string): DeckFile => {
   return tournamentDeckFile(deck);
 };
 
+// #1389: Annie with cheap Poros to conquer a battlefield and Up from the Deep to send one
+// Tentacle there and one to the Base.
+export const UP_FROM_THE_DEEP_DECK: DeckFile = {
+  legend: "Annie - Dark Child",
+  champion: "Annie - Fiery",
+  mainDeck: [
+    { name: "Up from the Deep", count: 3 },
+    { name: "Pouty Poro", count: 3 },
+    { name: "Mystic Poro", count: 3 },
+    { name: "Traveling Merchant", count: 3 },
+    { name: "Sneaky Deckhand", count: 3 },
+    { name: "Sai Scout", count: 3 },
+    { name: "Maddened Marauder", count: 3 },
+    { name: "Annie - Stubborn", count: 3 },
+    { name: "Tibbers", count: 3 },
+    { name: "Gust", count: 3 },
+    { name: "Incinerate", count: 3 },
+    { name: "Disintegrate", count: 3 },
+    { name: "Firestorm", count: 3 },
+  ],
+  runes: [
+    { name: "Chaos Rune", count: 9 },
+    { name: "Fury Rune", count: 3 },
+  ],
+  battlefields: ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"],
+};
+
 // #1050: Garen (body/order) with Garen - Rugged (5 Might, Assault 2) and Punch First (+5):
 // seed 5 draws both in the opening hand; on turn 6 Garen attacks Bandle Scouts' Academy
 // where the bot defends with Vanguard Attendant (5) and Daring Poro (2), so the Combat
@@ -557,3 +584,16 @@ export const NO_SPELL_DECK: DeckFile = {
   ],
   battlefields: ["Altar to Unity", "Navori Fighting Pit", "Trifarian War Camp"],
 };
+
+// #1400: o Fiora – Grand Duelist de torneio com 3 Portable Portal e só runas Body.
+export const PORTAL_DECK: DeckFile = (() => {
+  const fiora = tournamentDeckFile(findTournamentDeck("fiora-grand-duelist")!);
+  const counts: Record<string, number> = { "Portable Portal": 3, Repulse: 0, Riposte: 1 };
+  return {
+    ...fiora,
+    mainDeck: fiora.mainDeck
+      .map((entry) => ({ ...entry, count: counts[entry.name] ?? entry.count }))
+      .filter((entry) => entry.count > 0),
+    runes: [{ name: "Body Rune", count: 12 }],
+  };
+})();

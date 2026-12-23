@@ -10,12 +10,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { optionalLocalStatsDatabase } from "../../support/stats-database";
 import { clickHeaderButton } from "../helpers";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 const localDb = optionalLocalStatsDatabase();
 const storeKind = process.env.ONLINE_STORE ?? (process.env.DATABASE_URL ? "postgres" : "memory");
@@ -100,16 +95,14 @@ test("a real two-account private match writes match_history and a structured sta
     const framesA = recordFrames(pageA);
 
     await pageA.goto("/online?seed=7");
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     createdRoomCodes.push(code);
 
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-    await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+    await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
 
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").click();

@@ -23,18 +23,30 @@ describe("Amateur Demolitionist: When you play me, play a Bomb gear token to a b
     placeAt(game, 1, "p1", namedIn(game, "p1", "base", holder.id));
     const field = game.state.battlefields[1]!.card;
     game.play(card.id);
-    settlePlay(game, { objects: () => [field], location: field });
+    settlePlay(game, { objects: () => [field] });
     expect(tokensAt(game, 1, "token:Bomb")).toHaveLength(1);
     expect(tokensAt(game, 0, "token:Bomb")).toHaveLength(0);
   });
 
-  it("falls back to the Base when the player controls no battlefield", () => {
-    const card = free("Amateur Demolitionist");
-    const game = makeGame553({ p1: { hand: [card.id] } }, defsOf(card));
-    game.play(card.id);
-    settlePlay(game);
-    expect(namedIn(game, "p1", "base", "token:Bomb")).toHaveLength(1);
-  });
+  it.each(["Amateur Demolitionist", "Ziggs - Short-Fused"])(
+    "%s offers both battlefields, not the Base, when neither is controlled",
+    (name) => {
+      const card = free(name);
+      const game = makeGame553({ p1: { hand: [card.id] } }, defsOf(card));
+      const fields = game.state.battlefields.map((battlefield) => battlefield.card);
+      const offered: (readonly string[])[] = [];
+      game.play(card.id);
+      settlePlay(game, {
+        objects: (options) => {
+          offered.push(options);
+          return [fields[1]!];
+        },
+      });
+      expect(offered).toEqual([fields]);
+      expect(tokensAt(game, 1, "token:Bomb")).toHaveLength(1);
+      expect(namedIn(game, "p1", "base", "token:Bomb")).toHaveLength(0);
+    },
+  );
 });
 
 describe("Antagonistic Apparatus: I enter ready. When you play me, play a ready 3 Might Mech here.", () => {

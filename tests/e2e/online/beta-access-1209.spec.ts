@@ -13,12 +13,7 @@ import {
   MOCK_SUPABASE_URL,
   NON_BETA_AUTH_STATE_PATH,
 } from "../support/auth-state";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -109,9 +104,7 @@ test("non-beta hub hides Ranked, keeps Casual queue and private rooms working", 
     await page.getByTestId("queue-cancel").click();
     await expect(page.getByTestId("play-go")).toBeVisible();
 
-    await openPrivateRoom(page);
-    await page.getByTestId("online-create-name").fill("New Player");
-    await page.getByTestId("online-create").click();
+    await createRoom(page, { name: "New Player" });
     await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(page.getByTestId("online-lobby")).toBeVisible();
   } finally {

@@ -14,6 +14,7 @@ import {
   selectLobbyDeck,
   startOnlineFixture,
   type OnlineFixture,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 import { AUTH_STATE_PATH, AUTH_STATE_PATHS, E2E_PLAYER_ID } from "../support/auth-state";
@@ -242,9 +243,7 @@ async function openMatch(browser: Browser, testName: string) {
   const p1 = await a.newPage();
   const p2 = await b.newPage();
   await p1.goto("/online?seed=22");
-  await p1.getByTestId("open-private").click();
-  await p1.getByTestId("online-create-name").fill(`Ana ${testName}`);
-  await p1.getByTestId("online-create").click();
+  await createRoom(p1, { name: `Ana ${testName}` });
   await expect(p1).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await p1.getByTestId("online-room-code").textContent())!.trim();
   await p2.goto(`/online/room/${code}`);

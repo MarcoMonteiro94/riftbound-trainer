@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Slot I9c: link para assistir à sala (`/online/watch/<code>`) no lobby, no
+ * Slot I9c: link para assistir à sala (`/online/watch/<code>`) no
  * painel da sala e no resultado. Sem token/assento: só o código da sala.
  */
 
@@ -11,10 +11,10 @@ import styles from "../online.module.css";
 
 export interface WatchLinkProps {
   readonly room: RoomView;
-  readonly variant?: "lobby" | "panel" | "result";
+  readonly variant?: "panel" | "result";
 }
 
-export function WatchLink({ room, variant = "lobby" }: WatchLinkProps) {
+export function WatchLink({ room, variant = "panel" }: WatchLinkProps) {
   if (!room.canSpectate) return null;
   return (
     <Link

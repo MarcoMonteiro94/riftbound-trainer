@@ -8,8 +8,8 @@ import {
   newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -69,9 +69,7 @@ async function startRoom(browser: Browser) {
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await expect(pageA.getByTestId("online-lobby")).toBeVisible();

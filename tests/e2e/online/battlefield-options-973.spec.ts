@@ -17,8 +17,8 @@ import {
   newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 
 let fixture: OnlineFixture;
@@ -244,9 +244,7 @@ async function startSetup(
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await click(pageA.getByTestId("online-create"), mobile);
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 

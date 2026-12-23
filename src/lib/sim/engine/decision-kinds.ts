@@ -16,7 +16,7 @@
  * - `distribute { total, targets, minEach }`: split `total` among the targets,
  *   at least `minEach` each (355.14.e–355.14.h).
  * - `chooseLocation { options }`: choose a Location for a Move ("Move a
- *   friendly unit"): `"base"` or a battlefield id.
+ *   friendly unit") or, with `play`, to play a token to: `"base"` or a battlefield id.
  * - `chooseTopOrBottom`: "top or bottom of their Main Deck" (E8, #300):
  *   `"Top"` or `"Bottom"`.
  * - `chooseCostComponent`: choose which component an "either" cost discount
@@ -55,6 +55,7 @@ import {
 } from "./decisions";
 import type { KeywordId } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
+import type { PayWithEntry } from "./intents";
 import { locateCard, markSeen } from "./zones";
 import {
   DOMAINS,
@@ -725,12 +726,26 @@ const paidCostSchema = z.object({
 
 /**
  * The cost a "yes" to `decision` pays (public: it is printed on the card), or
- * null when answering pays nothing.
+ * null when answering pays nothing. For a "pay any amount" (`chooseNumber`
+ * with `payAny`), the cost of answering `answer`.
  */
-export function paidCostOf(decision: PendingDecision): PaidCost | null {
-  if (decision.kind !== "yesNo") return null;
+export function paidCostOf(decision: PendingDecision, answer?: unknown): PaidCost | null {
+  if (decision.kind !== "yesNo" && decision.kind !== "chooseNumber") return null;
   const parsed = paidCostSchema.safeParse(decision.params);
-  return parsed.success ? (parsed.data as PaidCost) : null;
+  if (!parsed.success) return null;
+  const paid = parsed.data as PaidCost;
+  if (decision.kind === "yesNo") return paid;
+  const of = decision.params.payAny;
+  if (of !== "energy" && of !== "power") return null;
+  const amount = typeof answer === "number" ? answer : 0;
+  const { energy, power } = paid.cost;
+  return {
+    ...paid,
+    cost:
+      of === "energy"
+        ? { energy: energy + amount, power }
+        : { energy, power: [...power, ...Array<"A">(amount).fill("A")] },
+  };
 }
 
 /* ---------------------------------------------------------------- */
@@ -764,6 +779,11 @@ export type DecisionRequest =
        */
       readonly pays?: PaidCost;
       readonly replacement?: { readonly source: string | null };
+      /**
+       * One way to pay `pays` computed where the replacement applies, which
+       * the state seen by the deciding player may not show yet.
+       */
+      readonly payWith?: readonly PayWithEntry[];
       /** The keyword whose optional choice this is ([Accelerate], [Repeat], [Show Off]). */
       readonly keyword?: KeywordId;
       /**
@@ -821,14 +841,27 @@ export type DecisionRequest =
       readonly replacementOrder?: { readonly sources: readonly (string | null)[] };
     }
   | { readonly kind: "orderItems"; readonly items: readonly string[] }
-  | { readonly kind: "chooseNumber"; readonly min: number; readonly max: number }
+  | {
+      readonly kind: "chooseNumber";
+      readonly min: number;
+      readonly max: number;
+      /** The number chosen is paid: `pays` plus that much of `of` (204.3.a). */
+      readonly payAny?: { readonly of: "energy" | "power"; readonly pays: PaidCost };
+    }
   | {
       readonly kind: "distribute";
       readonly total: number;
       readonly targets: readonly string[];
       readonly minEach: number;
     }
-  | { readonly kind: "chooseLocation"; readonly options: readonly string[] }
+  | {
+      readonly kind: "chooseLocation";
+      readonly options: readonly string[];
+      /** A Location to play something to (not a Move destination): the board offers "Play here". */
+      readonly play?: true;
+      /** With `play`: the definition of the token being played. */
+      readonly token?: string;
+    }
   | { readonly kind: "chooseCostComponent" }
   | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
   | { readonly kind: "chooseTopOrBottom" }
@@ -850,6 +883,9 @@ function optionsAndParams(request: DecisionRequest): {
       return {
         options: request.yesViable ? [true, false] : [false],
         params: {
+          ...(request.payWith && {
+            payWith: request.payWith.map((entry) => ({ ...entry })),
+          }),
           ...(request.replacement && {
             replacement: true,
             replacementSource: request.replacement.source,
@@ -909,7 +945,19 @@ function optionsAndParams(request: DecisionRequest): {
       const length = Math.max(0, request.max - request.min + 1);
       return {
         options: Array.from({ length }, (_, i) => request.min + i),
-        params: { min: request.min, max: request.max },
+        params: {
+          min: request.min,
+          max: request.max,
+          ...(request.payAny && {
+            payAny: request.payAny.of,
+            cost: {
+              energy: request.payAny.pays.cost.energy,
+              power: [...request.payAny.pays.cost.power],
+            },
+            domains: [...request.payAny.pays.domains],
+            ...(request.payAny.pays.use === undefined ? {} : { use: request.payAny.pays.use }),
+          }),
+        },
       };
     }
     case "distribute":
@@ -918,7 +966,13 @@ function optionsAndParams(request: DecisionRequest): {
         params: { total: request.total, minEach: request.minEach },
       };
     case "chooseLocation":
-      return { options: [...request.options], params: {} };
+      return {
+        options: [...request.options],
+        params:
+          request.play === true
+            ? { play: true, ...(request.token === undefined ? {} : { token: request.token }) }
+            : {},
+      };
     case "chooseCostComponent":
       return { options: ["Energy", "Power"], params: {} };
     case "choosePlayer":

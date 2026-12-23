@@ -10,7 +10,7 @@ export const SPRITE_BURST: CardScript = {
     kind: "playToken",
     token: "Sprite",
     count: 2,
-    location: "base",
+    location: "chosen",
     exhausted: false,
     keywords: [{ id: "temporary" }],
   },

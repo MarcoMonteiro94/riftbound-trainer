@@ -1,7 +1,7 @@
 /**
  * Sessão do modo online no cliente: token do assento em localStorage por sala
- * (persiste entre abas/fechar a aba; nunca em URL/log), nome escolhido no hub
- * e a URL do WebSocket.
+ * (persiste entre abas/fechar a aba; nunca em URL/log), o nome do assento e a
+ * URL do WebSocket.
  */
 
 import type { Seat } from "@/lib/sim/engine";
@@ -13,12 +13,6 @@ export interface StoredOnlineSession {
 }
 
 const ONLINE_PREFIX = "riftbound.online.";
-const NAME_KEY = "riftbound.online.name";
-
-/** Nome escolhido no hub, escopado por conta para não vazar na troca de sessão (#1243). */
-export function onlineNameKey(accountId?: string): string {
-  return accountId === undefined ? NAME_KEY : `${NAME_KEY}.${accountId}`;
-}
 
 export function onlineSessionKey(code: string): string {
   return `riftbound.online.session.${code}`;
@@ -105,28 +99,19 @@ export function normalizeOnlineName(name: string | undefined): string | undefine
   return trimmed.slice(0, MAX_NAME_LENGTH);
 }
 
-export function readOnlineName(accountId?: string): string | undefined {
-  if (typeof window === "undefined") return undefined;
-  try {
-    const name = window.sessionStorage.getItem(onlineNameKey(accountId));
-    return name !== null && name.trim() !== "" ? name : undefined;
-  } catch {
-    return undefined;
+/**
+ * O nome do assento é o da conta (#1303). Os E2E podem trocar via
+ * `__RIFTBOUND_ONLINE_NAME__`, como o token e a URL (nunca persistido).
+ */
+export function onlineSeatName(accountName: string | undefined): string | undefined {
+  if (typeof window !== "undefined") {
+    const override = (window as WindowWithOnlineNameOverride).__RIFTBOUND_ONLINE_NAME__;
+    if (typeof override === "string") {
+      const name = normalizeOnlineName(override);
+      if (name !== undefined) return name;
+    }
   }
-}
-
-export function writeOnlineName(name: string, accountId?: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    const key = onlineNameKey(accountId);
-    const trimmed = name.trim();
-    if (trimmed === "") window.sessionStorage.removeItem(key);
-    else window.sessionStorage.setItem(key, trimmed);
-    // Signed-in names are scoped by account; drop the legacy unscoped key from older builds.
-    if (accountId !== undefined) window.sessionStorage.removeItem(NAME_KEY);
-  } catch {
-    // ignore
-  }
+  return normalizeOnlineName(accountName);
 }
 
 /** The server accepts WebSocket upgrades on `/ws`; a bare origin gets that path. */
@@ -139,6 +124,8 @@ function withWsPath(url: string): string {
     return url;
   }
 }
+
+type WindowWithOnlineNameOverride = Window & { __RIFTBOUND_ONLINE_NAME__?: unknown };
 
 type WindowWithOnlineWsOverride = Window & { __RIFTBOUND_ONLINE_WS_URL__?: unknown };
 
@@ -338,41 +325,6 @@ export function takeRequeueRequest(): OnlineRequeueRequest | null {
     } catch {
       // ignore
     }
-    return null;
-  }
-}
-
-const ROOM_REQUEST_KEY = "riftbound.online.createRoom";
-
-/** "Create a room" pedido no `/play`: o hub cria a sala ao chegar (#1301). */
-export interface OnlineRoomRequest {
-  readonly deckKey: string;
-  /** "Both players can undo". */
-  readonly undo: boolean;
-}
-
-export function writeRoomRequest(request: OnlineRoomRequest): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(ROOM_REQUEST_KEY, JSON.stringify(request));
-  } catch {
-    // Storage blocked: the hub opens without creating a room.
-  }
-}
-
-/** Reads and removes the pending room request; invalid payloads are discarded. */
-export function takeRoomRequest(): OnlineRoomRequest | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(ROOM_REQUEST_KEY);
-    if (raw === null) return null;
-    window.sessionStorage.removeItem(ROOM_REQUEST_KEY);
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const { deckKey, undo } = parsed as { deckKey?: unknown; undo?: unknown };
-    if (typeof deckKey !== "string" || deckKey === "") return null;
-    return { deckKey, undo: undo === true };
-  } catch {
     return null;
   }
 }

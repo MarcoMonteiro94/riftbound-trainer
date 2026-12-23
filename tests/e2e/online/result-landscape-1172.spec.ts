@@ -16,13 +16,7 @@ import {
 } from "../support/overlay-matrix";
 import { AUTH_STATE_PATHS } from "../support/auth-state";
 import { clickHeaderButton } from "../helpers";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  openRoomOptions,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 // Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
 test.describe.configure({ mode: "serial" });
@@ -78,19 +72,12 @@ async function landscapePlayer(
 async function startRoom(pages: readonly [Page, Page], practice: boolean): Promise<void> {
   const [pageA, pageB] = pages;
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  if (practice) {
-    await openRoomOptions(pageA);
-    await expect(pageA.getByTestId("online-practice")).toBeVisible();
-    await pageA.getByTestId("online-practice").check();
-  }
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana", undo: practice });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+  await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
   await pageA.getByTestId("online-ready").click();
   await pageB.getByTestId("online-ready").click();
   await expect(pageA.getByTestId("match-table")).toBeVisible();

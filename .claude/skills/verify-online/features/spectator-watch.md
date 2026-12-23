@@ -1,10 +1,10 @@
 # Spectator watch
 
-A third person opens `/online/watch/<code>` (or enters the code in the hub's Watch a room form), sees `Match not started yet` while the room is in the lobby, then watches the real board update live as the two players start setup and play a card, with neutral `Player 1`/`Player 2` labels, no action controls, and attempts to act never change `data-seq`. Phase-1 requirement (Marco, 19/12): the spectator is just watching the game and has access to both players' hands — hiding hands/decks is not a requirement now (#957).
+A third person opens `/online/watch/<code>` (or types the code on the friend table and presses Watch), sees `Match not started yet` while the room is in the lobby, then watches the real board update live as the two players start setup and play a card, with neutral `Player 1`/`Player 2` labels, no action controls, and attempts to act never change `data-seq`. Phase-1 requirement (Marco, 19/12): the spectator is just watching the game and has access to both players' hands — hiding hands/decks is not a requirement now (#957).
 
 ## Sub-features
 
-- `watch-entry` reaches `/online/watch/<code>` from the hub `Watch a room` form and from the lobby `watch-link-lobby` href.
+- `watch-entry` reaches `/online/watch/<code>` from the friend table (`room-code-input` + `room-watch`).
 - `watch-lobby` shows `Match not started yet` with no `spectator-table` while the room is still in the lobby.
 - `watch-live` switches to the board without reloading when the players start the match and keeps the spectator `data-seq` equal to the players' `data-seq`.
 - `watch-neutral` shows `Player 1`/`Player 2`, no `You`/`Your`, and none of `play-action`, `setup-toggle`, `undo-redo`, `online-rematch`, `match-header`, `game-result`. It does **not** require hands to be hidden; the driver records hand-area counts without treating "no hands" as a pass criterion.
@@ -14,7 +14,7 @@ A third person opens `/online/watch/<code>` (or enters the code in the hub's Wat
 
 ## How to get to it (user POV)
 
-- Open `/online`, type the room code under `Watch a room` and press `Watch a room`; or open `/online/watch/<code>` directly (the lobby and result screens also link `Watch room`).
+- Open `/online?view=room`, type the room code and press `Watch`; or open `/online/watch/<code>` directly.
 - Watch the lobby state change into the board as the two players press Ready, pick a battlefield and play a hand card.
 
 ## Driving it with verify-online

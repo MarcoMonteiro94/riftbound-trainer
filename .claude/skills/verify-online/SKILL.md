@@ -61,10 +61,12 @@ it says otherwise), starts from a fresh room at seed 7, and reads its timeout/gr
 `out/verify/online/instance.json`. The timeout/grace scenarios need the matching short-timing launch described above.
 Run one feature at a time; the stack is a single shared server on port 3001.
 
-Stable handles (accessible names/test ids, no coordinates): hub `online-create-name`, `online-seed`, `online-practice`, `online-create`,
-`online-join-name`, `online-join-code`, `online-join`, `watch-room-code-input`, `watch-room` (hub at `/online?view=room`,
-`open-private` before create/join); table search `play-go`, `queue-status`, `queue-cancel`, `match-found-enter`; lobby `online-room-code`, `online-lobby-source`, `online-deck-select`,
-`online-ready`, `online-unready`, `online-lobby-status`, `online-copy-invite`, `watch-link-lobby`, `online-leave`;
+Stable handles (accessible names/test ids, no coordinates): friend table (`/online?view=room`, or `/online?seed=N`)
+`play-go` (Create a room), `online-practice` (phone: `online-practice-toggle`), `room-code-input`, `room-join`,
+`room-watch` (phone: the "I have a code" window with `room-join-sheet`/`room-watch-sheet`), `join-error`; table search
+`play-go`, `queue-status`, `queue-cancel`, `match-found-enter`; room `online-lobby` (`data-seed`, `data-practice`),
+`online-room-code`, `online-seat-p1`/`p2`, `deck-change` → `deck-tile-<id>`, `room-use-here`, `play-notice`,
+`online-ready`, `online-unready`, `online-lobby-status`, `online-copy-invite`, `online-leave`;
 table `match-table` (`data-seat`, `data-seq`), `match-source`, `board-rail` (`Board undo`/`Board redo` em sala practice), `match-header` (`match-menu-toggle` on phones),
 `battlefield-pick`, `turn-order-pick` (`Go second`), `mulligan` (`Keep hand`), `ready-to-start` (`Start game`),
 `decision`, `chain-action`, `chain-state`, `battlefield-prompt-focus`, `online-priority-notice` (`data-status`,

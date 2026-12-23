@@ -26,6 +26,7 @@ import {
   startOnlineFixture,
   type OnlineFixture,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 import {
@@ -169,11 +170,9 @@ async function newContext(browser: Browser, storageState?: string): Promise<Brow
   return context;
 }
 
-async function createRoom(page: Page, seed: number): Promise<string> {
+async function openRoom(page: Page, seed: number): Promise<string> {
   await page.goto(`/online?seed=${seed}`);
-  await page.getByTestId("open-private").click();
-  await page.getByTestId("online-create-name").fill("Ana");
-  await page.getByTestId("online-create").click();
+  await createRoom(page, { name: "Ana" });
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
@@ -189,7 +188,7 @@ async function startRoom(
   const contextB = await newContext(browser, states[1]);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
-  const code = await createRoom(pageA, seed);
+  const code = await openRoom(pageA, seed);
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   await selectLobbyDeck(pageA, decks[0]);
@@ -270,7 +269,9 @@ async function settle(
             break;
           }
         }
-        for (const name of ["Yes", "No"] as const) {
+        // #1400: pergunta de pagamento responde "No"; pagar gastaria a runa da próxima carta.
+        const names = /\bpay\b/i.test(text) ? (["No"] as const) : (["Yes", "No"] as const);
+        for (const name of names) {
           const answer = decision.getByRole("button", { name, exact: true });
           if (await enabled(answer)) {
             await clickAndWaitState(page, answer);

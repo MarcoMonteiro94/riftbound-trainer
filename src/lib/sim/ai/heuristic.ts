@@ -634,6 +634,37 @@ function doomedByEarlier(input: BotInput): ReadonlySet<string> {
   return doomed;
 }
 
+/**
+ * #1389: where to play a token. The battlefield when the Might there, the new token included,
+ * stands up to what threatens it (the enemy units there; with none, those in the opponent's
+ * Base); otherwise it would be lost, and the token stays in the Base (0).
+ */
+function tokenLocationScore(input: BotInput, answer: unknown): number {
+  const { view, seat, defs } = input;
+  const field = view.battlefields.find((candidate) => candidate.card === answer);
+  const token = view.pendingDecision?.params.token;
+  if (!field || typeof token !== "string") return 0;
+  const might = (ids: readonly CardInstanceId[], friendly: boolean) =>
+    sumMight(
+      ids
+        .filter((id) => definition(input, id)?.type === "unit")
+        .map((id) => readUnit(input, id))
+        .filter((unit) => unit.friendly === friendly),
+    );
+  // The tokens of this same effect already on their way there are still on the Chain.
+  const arriving = view.chain.items.reduce((total, item) => {
+    const location = item.payload.location as { readonly id?: unknown } | undefined;
+    const card = item.sourceId === undefined ? undefined : view.cards[item.sourceId];
+    return card?.token && card.controller === seat && location?.id === field.card
+      ? total + (defs[card.defId]?.might ?? 0)
+      : total;
+  }, 0);
+  const held = might(field.units, true) + arriving + (defs[token]?.might ?? 0);
+  const here = might(field.units, false);
+  const threat = here > 0 ? here : might(view.players[seat === "p1" ? "p2" : "p1"].base, false);
+  return held >= threat ? 1 : -1;
+}
+
 function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeights): number {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
@@ -707,6 +738,8 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
     }
     case "chooseNumber":
       return typeof answer === "number" ? -answer : 0;
+    case "chooseLocation":
+      return decision.params.play === true ? tokenLocationScore(input, answer) : 0;
     default:
       return 0;
   }
