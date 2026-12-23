@@ -25,7 +25,10 @@ import {
   listRankedMatches as listRankedMatchesRows,
   recordRankedMatch as recordRankedMatchRow,
 } from "@/lib/db/ranked";
-import { recordMatchReplay as recordMatchReplayRow } from "@/lib/db/match-replays";
+import {
+  recordMatchReplay as recordMatchReplayRow,
+  recordReplaySteps as recordReplayStepsRow,
+} from "@/lib/db/match-replays";
 import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
 import {
   appendPersonaVersion as appendPersonaVersionRow,
@@ -49,6 +52,7 @@ import {
 } from "@/lib/db/online";
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { Intent } from "@/lib/sim/engine";
+import type { FrozenReplay } from "@/lib/sim/replay/frozen";
 import type { MatchReplay } from "@/lib/sim/replay/format";
 import {
   DEFAULT_ROOM_TTL_MS,
@@ -228,6 +232,10 @@ export class PostgresOnlineStore implements OnlineStore {
 
   listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]> {
     return this.run("listMatchHistory", () => listMatchHistoryRows(this.db, filter));
+  }
+
+  recordReplaySteps(matchId: string, frozen: FrozenReplay): Promise<boolean> {
+    return this.run("recordReplaySteps", () => recordReplayStepsRow(this.db, matchId, frozen));
   }
 
   recordMatchReplay(matchId: string, replay: MatchReplay): Promise<boolean> {

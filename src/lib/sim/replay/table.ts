@@ -4,7 +4,8 @@
  * modo que a carta escondida não chega à tela.
  */
 
-import { buildTableView } from "@/lib/sim/client/table-view";
+import { freeze } from "immer";
+import { buildTableView, type TableView } from "@/lib/sim/client/table-view";
 import type { SeatNames } from "@/lib/sim/client/seat-names";
 import type { CardDefinitionMap, GameState, Seat } from "@/lib/sim/engine";
 import { projectSpectatorState, projectState } from "@/lib/sim/engine/projection";
@@ -27,7 +28,9 @@ export function replayTable(
     readonly openHands: boolean;
   },
 ) {
-  const view = openHands ? projectSpectatorState(state) : projectState(state, viewer);
+  // Congelada, a projeção aproveita o cálculo dos passivos por estado (#599): sem isso cada
+  // carta da mesa refaz todos, e guardar os passos (#1440) leva segundos.
+  const view = freeze(openHands ? projectSpectatorState(state) : projectState(state, viewer), true);
   return {
     view,
     table: buildTableView(view, defs, viewer, undefined, {
@@ -36,5 +39,28 @@ export function replayTable(
       cosmetics: replay.cosmetics ?? undefined,
       cardArts: replay.cardArts ?? undefined,
     }),
+  };
+}
+
+/** Tudo que a tela precisa de um passo: a mesa, o item de cima da Chain e quem venceu. */
+export interface ReplayFrame {
+  readonly table: TableView;
+  /** Nome da carta do item de cima da Chain: a mesa não o desenha. */
+  readonly chain: string | null;
+  readonly winner: Seat | null;
+}
+
+export function replayFrame(
+  state: GameState,
+  options: Parameters<typeof replayTable>[1],
+): ReplayFrame {
+  const { view, table } = replayTable(state, options);
+  const source = view.chain.items.at(-1)?.sourceId;
+  const name =
+    source === undefined ? undefined : options.defs[view.cards[source]?.defId ?? ""]?.name;
+  return {
+    table,
+    chain: name ?? null,
+    winner: view.status.kind === "finished" ? view.status.winner : null,
   };
 }

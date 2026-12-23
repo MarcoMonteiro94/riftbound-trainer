@@ -17,7 +17,9 @@ import {
   type ResolvedDeck,
 } from "@/lib/sim/online";
 import { createMatchReplay, type ReplayRecordInput } from "@/lib/sim/replay/record";
-import { replayPlayerName } from "@/lib/sim/replay/format";
+import { replayPlayerName, type MatchReplay } from "@/lib/sim/replay/format";
+import { freezeReplay } from "@/lib/sim/replay/freeze";
+import type { CardDefinitionMap } from "@/lib/sim/engine";
 import { errorSummary } from "../log";
 import type { RoomRuntime } from "../room-runtime";
 import { onlineBuildVersion } from "../version";
@@ -72,6 +74,41 @@ async function recordDetails(
 }
 
 /**
+ * Os passos prontos (#1440): aqui o servidor está na versão em que a partida foi
+ * jogada. Vêm depois da linha do replay, então uma falha deixa a partida
+ * gravada como antes.
+ */
+async function recordSteps(
+  rt: RoomRuntime,
+  replay: MatchReplay,
+  defs: CardDefinitionMap,
+  matchId: string,
+): Promise<void> {
+  if (rt.store.recordReplaySteps === undefined) return;
+  try {
+    const startedAt = performance.now();
+    const frozen = await freezeReplay(replay, defs, {
+      pause: () => new Promise((resolve) => setImmediate(resolve)),
+    });
+    if (frozen === null) {
+      rt.logger.warn("replay_steps_skipped", { matchId, reason: "checkpoint_mismatch" });
+      return;
+    }
+    if (!(await rt.store.recordReplaySteps(matchId, frozen))) {
+      rt.logger.info("replay_steps_skipped", { matchId, reason: "missing_schema" });
+      return;
+    }
+    rt.logger.info("replay_steps_recorded", {
+      matchId,
+      steps: frozen.steps.length,
+      ms: Math.round(performance.now() - startedAt),
+    });
+  } catch (error) {
+    rt.logger.warn("replay_steps_failed", { matchId, error: errorSummary(error) });
+  }
+}
+
+/**
  * O replay da partida (#1364). Roda solto: refazer a partida para os
  * checkpoints devolve o loop a cada bloco, e nenhuma falha chega ao resultado.
  * Os dados da sala são lidos antes da primeira pausa.
@@ -104,8 +141,12 @@ async function recordReplay(
       pause: () => new Promise((resolve) => setImmediate(resolve)),
     };
     await input.pause?.();
-    const stored = await rt.store.recordMatchReplay(matchId, await createMatchReplay(input));
-    if (!stored) rt.logger.info("replay_skipped", { matchId, reason: "missing_schema" });
+    const record = await createMatchReplay(input);
+    if (!(await rt.store.recordMatchReplay(matchId, record))) {
+      rt.logger.info("replay_skipped", { matchId, reason: "missing_schema" });
+      return;
+    }
+    await recordSteps(rt, record, session.defs, matchId);
   } catch (error) {
     rt.logger.warn("replay_failed", { matchId, error: errorSummary(error) });
   }

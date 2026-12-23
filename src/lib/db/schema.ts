@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -505,7 +506,8 @@ export const matchHistoryDeckCards = pgTable(
  * `src/lib/sim/replay/format.ts`. Sobrevive à sala; só o servidor lê e escreve
  * (RLS ligada, sem policy). Nunca guarda conta nem marca de persona.
  */
-export const matchReplays = pgTable("match_replays", {
+/** Colunas que existem desde a 0018; `match-replays.ts` as usa sem a 0021. */
+export const matchReplayColumns = () => ({
   matchId: uuid("match_id")
     .primaryKey()
     .references(() => matchHistory.matchId, { onDelete: "cascade" }),
@@ -521,6 +523,14 @@ export const matchReplays = pgTable("match_replays", {
   engineVersion: text("engine_version").notNull(),
   checkpoints: jsonb("checkpoints").$type<MatchReplay["checkpoints"]>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const matchReplays = pgTable("match_replays", {
+  ...matchReplayColumns(),
+  /** Os passos prontos da linha do tempo, comprimidos (0021, #1440); opcional. */
+  frozenSteps: bytea("frozen_steps"),
 });
 
 /**
