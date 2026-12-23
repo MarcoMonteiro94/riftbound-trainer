@@ -8,7 +8,13 @@
  */
 
 import { z } from "zod";
+import {
+  clearTrainingReplays,
+  deleteTrainingReplay,
+  saveTrainingReplay,
+} from "@/lib/offline/replays";
 import { readHistorySnapshot, saveHistorySnapshot } from "@/lib/offline/store";
+import type { MatchReplay } from "@/lib/sim/replay/format";
 
 export const ACTIVE_MATCH_KEY = "riftbound.practice.activeMatch";
 export const MATCH_RESULTS_KEY = "riftbound.practice.results";
@@ -133,10 +139,13 @@ function mirrorHistory(results: readonly MatchResult[]): void {
   void saveHistorySnapshot(results).catch(() => {});
 }
 
+/** `replay` monta o replay da partida (#1364); só partidas contra o bot o guardam. */
 export function recordMatchResult(
   result: MatchResult,
   store: Storage | null = browserStorage(),
+  replay?: () => Promise<MatchReplay>,
 ): void {
+  if (replay !== undefined && result.vs === "bot") void saveTrainingReplay(result.id, replay);
   const rest = readMatchResults(store).filter((item) => item.id !== result.id);
   const next = [result, ...rest].slice(0, MAX_MATCH_RESULTS);
   writeJson(MATCH_RESULTS_KEY, next, store);
@@ -147,11 +156,13 @@ export function deleteMatchResult(id: string, store: Storage | null = browserSto
   const next = readMatchResults(store).filter((item) => item.id !== id);
   writeJson(MATCH_RESULTS_KEY, next, store);
   mirrorHistory(next);
+  void deleteTrainingReplay(id);
 }
 
 export function clearMatchResults(store: Storage | null = browserStorage()): void {
   remove(MATCH_RESULTS_KEY, store);
   mirrorHistory([]);
+  void clearTrainingReplays();
 }
 
 /**

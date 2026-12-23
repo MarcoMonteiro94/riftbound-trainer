@@ -13,13 +13,18 @@ import {
   recordMatchResult,
   deleteMatchResult,
   writeActiveMatch,
+  practiceMatchSetup,
   type ActiveMatch,
   type MatchController,
   type ResumeHistory,
   type SavedPracticeDeck,
 } from "@/lib/sim/client";
+import { deckListsFromConfig } from "@/lib/sim/replay/definitions";
+import type { MatchReplay } from "@/lib/sim/replay/format";
+import { createMatchReplay } from "@/lib/sim/replay/record";
 import {
   createPracticeController,
+  effectiveSetup,
   opponentOf,
   practiceDeckName,
   practiceSetupHref,
@@ -68,6 +73,32 @@ export interface PersistOptions {
   readonly store?: Storage | null;
   /** Clock for the result's date and id; the engine stays pure, the app passes the time. */
   readonly now?: () => Date;
+}
+
+/** Monta o replay da partida terminada (#1364) com as jogadas que valeram. */
+function trainingReplay(
+  setup: Extract<PracticeSetup, { kind: "seed" }>,
+  savedDecks: readonly SavedPracticeDeck[],
+  controller: MatchController,
+): () => Promise<MatchReplay> {
+  // A partida é copiada agora: o controller pode andar antes da gravação.
+  const { intents, applied } = controller.exportHistory();
+  const finalHash = hashState(controller.getState());
+  return () => {
+    const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
+    const match = practiceMatchSetup(setup.seed, decks, savedDecks, setup.first);
+    const config = { ...match.config, setup: effectiveSetup(setup) };
+    return createMatchReplay({
+      config,
+      defs: match.defs,
+      players: { p1: "You", p2: "Bot" },
+      deckLists: deckListsFromConfig(config, match.defs),
+      intents: intents.slice(0, applied),
+      finalHash,
+      engineVersion: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "unknown",
+      pause: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    });
+  };
 }
 
 /**
@@ -119,6 +150,7 @@ export function persistMatch(
             href: practiceSetupHref(setup),
           },
           store,
+          trainingReplay(setup, savedDecks, controller),
         );
       }
       // Terminada: vira só o resultado; um Rematch ou um reload começa uma partida nova.

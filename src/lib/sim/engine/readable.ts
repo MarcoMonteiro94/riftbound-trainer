@@ -14,6 +14,13 @@
  * below reads the draft's internal state directly to copy only modified
  * nodes; it returns the same values as `current`, and falls back to it for
  * the collection types this engine does not use.
+ *
+ * #1359: Immer's production builds rename the fields of that internal state
+ * (`modified_`, `copy_`, `base_`, `type_`); only the draft symbol is stable.
+ * The fast path runs only when the internal state has the shape read here
+ * (`typeof modified_ === "boolean"`); otherwise, and for child drafts inside
+ * `snapshot`, it falls back to the public `current`. Never name the renamed
+ * fields here: they change between Immer versions.
  */
 
 import { current, isDraft, original, type Draft } from "immer";
@@ -57,6 +64,7 @@ function snapshot(value: unknown): unknown {
     }
     return out ?? value;
   }
+  if (typeof state.modified_ !== "boolean") return current(value as object);
   if (!state.modified_) return state.base_;
   if (state.type_ !== 0 && state.type_ !== 1) return current(value as object);
   const copy = state.copy_;
@@ -85,7 +93,9 @@ function snapshot(value: unknown): unknown {
 export function readable<T extends object>(state: T): T {
   if (!isDraft(state)) return state;
   const internal = draftState(state as object);
-  if (internal === undefined) return original(state as Draft<T>) as T;
+  if (internal === undefined || typeof internal.modified_ !== "boolean") {
+    return current(state as Draft<T>) as T;
+  }
   if (!internal.modified_) return original(state as Draft<T>) as T;
   return snapshot(state) as T;
 }

@@ -711,6 +711,38 @@
   }
 }
 
+/* #1362: com o quarto ícone (só o admin) a marca não cabe inteira em telas
+   estreitas; fica o símbolo, e o nome segue para o leitor de tela. */
+@media (max-width: 389.98px) {
+  .topbar:has(.topAdmin) .brand {
+    justify-content: center;
+    min-width: var(--touch-min);
+  }
+
+  .topbar:has(.topAdmin) .brandWord {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Com o player de música no cabeçalho sobram menos 52px: aperta os vãos. */
+  .shell:has(.musicSlot) .topbar:has(.topAdmin),
+  .shell:has(.musicSlot) .topbar:has(.topAdmin) .topActions {
+    gap: var(--space-1);
+  }
+
+  .shell:has(.musicSlot) .topbar:has(.topAdmin) {
+    padding-left: var(--space-2);
+  }
+
+  .shell:has(.musicSlot) .topbar:has(.topAdmin) .brand {
+    padding: 0;
+  }
+}
+
 @media (max-width: 1099.98px) and (min-width: 980px) {
   .footerInner {
     grid-template-columns: repeat(3, minmax(0, 1fr));

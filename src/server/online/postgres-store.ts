@@ -25,6 +25,7 @@ import {
   listRankedMatches as listRankedMatchesRows,
   recordRankedMatch as recordRankedMatchRow,
 } from "@/lib/db/ranked";
+import { recordMatchReplay as recordMatchReplayRow } from "@/lib/db/match-replays";
 import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
 import {
   appendPersonaVersion as appendPersonaVersionRow,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/db/online";
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { Intent } from "@/lib/sim/engine";
+import type { MatchReplay } from "@/lib/sim/replay/format";
 import {
   DEFAULT_ROOM_TTL_MS,
   MemoryOnlineStore,
@@ -226,6 +228,10 @@ export class PostgresOnlineStore implements OnlineStore {
 
   listMatchHistory(filter?: MatchHistoryFilter): Promise<MatchHistoryRecord[]> {
     return this.run("listMatchHistory", () => listMatchHistoryRows(this.db, filter));
+  }
+
+  recordMatchReplay(matchId: string, replay: MatchReplay): Promise<boolean> {
+    return this.run("recordMatchReplay", () => recordMatchReplayRow(this.db, matchId, replay));
   }
 
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null> {

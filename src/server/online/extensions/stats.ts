@@ -16,8 +16,11 @@ import {
   type MatchSession,
   type ResolvedDeck,
 } from "@/lib/sim/online";
+import { createMatchReplay, type ReplayRecordInput } from "@/lib/sim/replay/record";
+import { replayPlayerName } from "@/lib/sim/replay/format";
 import { errorSummary } from "../log";
 import type { RoomRuntime } from "../room-runtime";
+import { onlineBuildVersion } from "../version";
 import type { ActiveRoom } from "../room-types";
 import type { RoomExtension } from "./types";
 
@@ -65,6 +68,46 @@ async function recordDetails(
     await rt.store.recordMatchHistoryDetails(details);
   } catch (error) {
     rt.logger.warn("stats_details_failed", { matchId, error: errorSummary(error) });
+  }
+}
+
+/**
+ * O replay da partida (#1364). Roda solto: refazer a partida para os
+ * checkpoints devolve o loop a cada bloco, e nenhuma falha chega ao resultado.
+ * Os dados da sala são lidos antes da primeira pausa.
+ */
+async function recordReplay(
+  rt: RoomRuntime,
+  room: ActiveRoom,
+  session: MatchSession,
+  match: MatchRecord | null,
+  matchId: string,
+): Promise<void> {
+  try {
+    const p1List = match?.deckLists?.p1 ?? room.resolvedDecks.p1?.list;
+    const p2List = match?.deckLists?.p2 ?? room.resolvedDecks.p2?.list;
+    if (rt.store.recordMatchReplay === undefined) return;
+    if (p1List === undefined || p2List === undefined) return;
+    const input: ReplayRecordInput = {
+      config: session.config,
+      defs: session.defs,
+      players: {
+        p1: replayPlayerName(room.seats.p1?.name),
+        p2: replayPlayerName(room.seats.p2?.name),
+      },
+      deckLists: { p1: { ...p1List }, p2: { ...p2List } },
+      cosmetics: { ...session.cosmetics() },
+      cardArts: match?.cardArts ? { ...match.cardArts } : null,
+      intents: session.reconstructIntents(),
+      finalHash: session.stateHash(),
+      engineVersion: onlineBuildVersion(),
+      pause: () => new Promise((resolve) => setImmediate(resolve)),
+    };
+    await input.pause?.();
+    const stored = await rt.store.recordMatchReplay(matchId, await createMatchReplay(input));
+    if (!stored) rt.logger.info("replay_skipped", { matchId, reason: "missing_schema" });
+  } catch (error) {
+    rt.logger.warn("replay_failed", { matchId, error: errorSummary(error) });
   }
 }
 
@@ -167,6 +210,7 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
             mode: input.mode,
             season: input.season,
           });
+          void recordReplay(rt, room, session, match, matchId);
           await recordDetails(rt, room, session, match, matchId);
           return;
         } catch (error) {
