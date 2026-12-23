@@ -661,7 +661,13 @@ function gainPointsIfAllowed(
 ): GameEvent[] {
   if (
     ctx.defs !== undefined &&
-    hasRestriction(draft as GameState, ctx.defs, event.seat, "gainPoints", ctx.rules.effectProviders)
+    hasRestriction(
+      draft as GameState,
+      ctx.defs,
+      event.seat,
+      "gainPoints",
+      ctx.rules.effectProviders,
+    )
   ) {
     return [];
   }
@@ -693,9 +699,12 @@ export function orderSimultaneousDeaths(
   const defs = ctx.defs ?? runtime?.defs;
   if (units.length < 2 || ask === undefined || defs === undefined) return [...units];
   const state = draft as GameState;
-  const events = units.map(
-    (unit): ReplaceableEvent => ({ kind: "kill", unit, cause, attributedTo: null }),
-  );
+  const events = units.map((unit): ReplaceableEvent => ({
+    kind: "kill",
+    unit,
+    cause,
+    attributedTo: null,
+  }));
   const effects = [
     ...state.replacements.filter((effect) => !effect.script?.printed),
     ...events.flatMap((event) =>
