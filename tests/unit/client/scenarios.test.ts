@@ -121,7 +121,7 @@ describe("incinerate (starter scenario)", () => {
 });
 
 describe("falling-star (issue #619, #1390)", () => {
-  it("creates two Reflexive Triggers, each with its own target and window (388.1.a)", () => {
+  it("chooses both targets while playing and deals 3 + 3 in one chain item (355.6)", () => {
     const controller = createScenarioController("falling-star");
     const before = controller.getState();
     const nameOf = (id: CardInstanceId) => controller.defs[before.cards[id]!.defId]?.name;
@@ -137,13 +137,7 @@ describe("falling-star (issue #619, #1390)", () => {
       .find((intent) => intent.type === "playCard" && intent.cardId === star);
     expect(play).toBeDefined();
     expect(controller.dispatch(play!).ok).toBe(true);
-    // The spell itself has no target (388.1.a).
-    expect(controller.getState().pendingDecision).toBeNull();
-    for (let pass = 0; pass < 2; pass++) {
-      const priority = controller.getState().chain.priority!;
-      expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
-    }
-    // Each Reflexive Trigger chooses its target on finalization, oldest first.
+    // Both targets are chosen while playing, before the spell goes on the chain.
     let decision = controller.getState().pendingDecision!;
     expect(decision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     expect(decision.options).toContain(first);
@@ -166,22 +160,18 @@ describe("falling-star (issue #619, #1390)", () => {
         answer: [second],
       }).ok,
     ).toBe(true);
+    expect(controller.getState().pendingDecision).toBeNull();
+    expect(controller.getState().chain.items).toHaveLength(1);
     expect(controller.getState().cards[first!]!.damage).toBe(0);
     expect(controller.getState().cards[second!]!.damage).toBe(0);
 
-    // The newest item resolves first in its own window, with a Cleanup before the other.
-    const passBoth = () => {
-      for (let pass = 0; pass < 2; pass++) {
-        const priority = controller.getState().chain.priority!;
-        expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
-      }
-    };
-    passBoth();
-    expect(controller.getState().cards[second!]).toBeUndefined();
-    expect(controller.getState().cards[first!]).toMatchObject({ damage: 0 });
-    expect(controller.getState().chain.items).toHaveLength(1);
-    passBoth();
+    // One resolution window deals 3 to each; the 2-Might units die in the Cleanup.
+    for (let pass = 0; pass < 2; pass++) {
+      const priority = controller.getState().chain.priority!;
+      expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
+    }
     expect(controller.getState().cards[first!]).toBeUndefined();
+    expect(controller.getState().cards[second!]).toBeUndefined();
     expect(controller.getState().chain.items).toHaveLength(0);
   });
 });
