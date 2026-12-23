@@ -9,10 +9,13 @@ const log = (page: Page) => page.getByTestId("turn-log");
 
 async function endTurns(page: Page, times: number) {
   for (let i = 0; i < times; i++) {
+    const before = await table(page).getAttribute("data-seq");
     const action = page.getByTestId("chain-action");
     await expect(action).toBeEnabled();
     await action.click();
-    await page.waitForTimeout(60);
+    // The End Turn clears `data-seq` in the same commit as the 500ms action lock;
+    // waiting for the new state avoids clicking inside the previous commit's gap.
+    await expect(table(page)).not.toHaveAttribute("data-seq", before ?? "");
   }
 }
 

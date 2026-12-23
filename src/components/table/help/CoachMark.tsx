@@ -96,8 +96,43 @@ const ZONES = [
 ].join(",");
 
 const GAP = 12;
-/** Frames measured after each change, about 0.6 s at 60 Hz. */
-const SETTLE_FRAMES = 36;
+/** Time measured after each change, in ms (#1295). */
+export const SETTLE_MS = 600;
+
+export interface SettleLoop {
+  schedule(): void;
+  cancel(): void;
+}
+
+/**
+ * Measures now and once per frame for SETTLE_MS of wall time (#1295): a slow CPU
+ * takes fewer frames in the same time, and the last measure lands on or after
+ * the deadline before the next frame is not requested.
+ */
+export function createSettleLoop(
+  measure: () => void,
+  requestFrame: (callback: () => void) => number,
+  cancelFrame: (handle: number) => void,
+  now: () => number = () => performance.now(),
+): SettleLoop {
+  let frame = 0;
+  let until = 0;
+  const tick = () => {
+    frame = 0;
+    measure();
+    if (now() < until) frame = requestFrame(tick);
+  };
+  return {
+    schedule() {
+      until = now() + SETTLE_MS;
+      if (frame === 0) frame = requestFrame(tick);
+    },
+    cancel() {
+      if (frame !== 0) cancelFrame(frame);
+      frame = 0;
+    },
+  };
+}
 
 type Layout =
   | { readonly mode: "measuring" }
@@ -355,18 +390,12 @@ export function CoachMark({
   // loading, panels easing in), so each one keeps measuring for a few frames.
   useLayoutEffect(() => {
     place();
-    let frame = 0;
-    let settle = SETTLE_FRAMES;
-    const tick = () => {
-      frame = 0;
-      place();
-      settle -= 1;
-      if (settle > 0) frame = window.requestAnimationFrame(tick);
-    };
-    const schedule = () => {
-      settle = SETTLE_FRAMES;
-      if (frame === 0) frame = window.requestAnimationFrame(tick);
-    };
+    const settle = createSettleLoop(
+      place,
+      (callback) => window.requestAnimationFrame(callback),
+      (handle) => window.cancelAnimationFrame(handle),
+    );
+    const schedule = () => settle.schedule();
     schedule();
     const root = rootRef.current;
     const mutations = new MutationObserver((records) => {
@@ -391,7 +420,7 @@ export function CoachMark({
     document.addEventListener("animationend", schedule, true);
     document.addEventListener("load", schedule, true);
     return () => {
-      window.cancelAnimationFrame(frame);
+      settle.cancel();
       mutations.disconnect();
       window.removeEventListener("resize", schedule);
       document.removeEventListener("transitionend", schedule, true);
