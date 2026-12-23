@@ -26,8 +26,10 @@ import {
 
 let fixture: OnlineFixture;
 
-const P1_DECK_ID = "f1439000-0000-4000-8000-000000000001";
-const P2_DECK_ID = "f1439000-0000-4000-8000-000000000002";
+// Um par de decks por processo: o beforeAll/afterAll de um não apaga os do outro.
+const WORKER = String(Number(process.env.TEST_PARALLEL_INDEX ?? 0) || 0).padStart(4, "0");
+const P1_DECK_ID = `f1439000-${WORKER}-4000-8000-000000000001`;
+const P2_DECK_ID = `f1439000-${WORKER}-4000-8000-000000000002`;
 const P1_DECK: DeckList = {
   legend: "Annie - Dark Child",
   champion: "Annie - Fiery",
@@ -153,6 +155,7 @@ async function context(
   const created = await newAuthedContext(browser, {
     storageState,
     viewport,
+    appAutoResolve: true,
     ...(mobile ? { isMobile: true, hasTouch: true } : {}),
   });
   await created.addInitScript(
@@ -175,6 +178,9 @@ function countPasses(page: Page): () => number {
   );
   return () => sent;
 }
+
+/** Uma falha não pode gastar o teste inteiro. */
+const CLICK = { timeout: 8_000 };
 
 const action = (page: Page) => page.getByTestId("chain-action");
 
@@ -218,8 +224,8 @@ for (const viewport of VIEWPORTS) {
         await expect(p2.getByTestId("online-lobby")).toBeVisible();
         await selectLobbyDeck(p1, `saved:${P1_DECK_ID}`);
         await selectLobbyDeck(p2, `saved:${P2_DECK_ID}`);
-        await p1.getByTestId("online-ready").click();
-        await p2.getByTestId("online-ready").click();
+        await p1.getByTestId("online-ready").click(CLICK);
+        await p2.getByTestId("online-ready").click(CLICK);
         await expect(p1.getByTestId("match-table")).toBeVisible();
         await expect(p2.getByTestId("match-table")).toBeVisible();
         await passSetup([
@@ -241,19 +247,20 @@ for (const viewport of VIEWPORTS) {
         await p2.waitForTimeout(2_500);
         expect(p2Passes()).toBe(0);
         await shot("p2-waits-for-opponent-item", p2);
-        await action(p2).click();
+        await action(p2).click(CLICK);
         await expect.poll(p2Passes).toBe(1);
 
         // p2 plays from the hand: the item on the Chain is their own.
         await clickName(p2, /^Select Faithful Manufactor,.*, playable/);
-        await clickName(p2, "Play here: Your Base");
+        // Lido antes do clique: a contagem começa dentro dele.
         const playedAt = Date.now();
+        await clickName(p2, "Play here: Your Base");
         if (scene === "Off") {
           await expect(action(p2)).toHaveText(/Resolve/);
           await p2.waitForTimeout(2_500);
           expect(p2Passes()).toBe(1);
           await shot("p2-own-item-waits", p2);
-          await action(p2).click();
+          await action(p2).click(CLICK);
         } else if (scene === "Hold") {
           await expect(action(p2)).toHaveAttribute("data-kind", "hold");
           await expect(action(p2)).toHaveText(/^Hold/);
@@ -263,13 +270,13 @@ for (const viewport of VIEWPORTS) {
           expect(Date.now() - playedAt).toBeGreaterThanOrEqual(2_000);
         } else if (scene === "Hold pressed") {
           await expect(action(p2)).toHaveAttribute("data-kind", "hold");
-          if (viewport.width < 900) await action(p2).tap();
+          if (viewport.width < 900) await action(p2).tap(CLICK);
           else await p2.keyboard.press("h");
           await expect(action(p2)).toHaveText(/^Resolve/);
           await p2.waitForTimeout(3_000);
           expect(p2Passes()).toBe(1);
           await shot("p2-held", p2);
-          await action(p2).click();
+          await action(p2).click(CLICK);
         }
         await expect.poll(p2Passes).toBe(2);
         // p1 (On) now faces the opponent's item and is never passed automatically.

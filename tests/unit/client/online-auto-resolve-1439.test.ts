@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type {
   CardDefinition,
   CardDefinitionMap,
@@ -296,6 +296,23 @@ describe("Auto resolve online (#1439)", () => {
     const click = t.controller.dispatch({ type: "passPriority", seat: "p1" });
     expect(click).toEqual({ ok: true, queued: true });
     expect(t.passes()).toHaveLength(1);
+  });
+
+  it("a Resolve click 6 seconds after an unanswered pass sends another one", () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      t.cast("p1-spell");
+      t.manual.release();
+      vi.advanceTimersByTime(4_000);
+      t.controller.dispatch({ type: "passPriority", seat: "p1" });
+      expect(t.passes()).toHaveLength(1);
+      vi.advanceTimersByTime(2_000);
+      t.controller.dispatch({ type: "passPriority", seat: "p1" });
+      expect(t.passes()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Hold gives 2 seconds and a held item waits for Resolve", () => {

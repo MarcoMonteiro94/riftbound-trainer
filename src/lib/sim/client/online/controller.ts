@@ -28,6 +28,9 @@ import type {
   RemoteMatchControllerOptions,
 } from "./types";
 
+/** Depois disso, um clique em Resolve manda outro passe para o mesmo estado. */
+const PASS_RESEND_AFTER_MS = 5_000;
+
 const EMPTY_HISTORY: MatchHistory = { steps: [], position: 0, total: 0 };
 const EMPTY_EXPORT: { readonly intents: readonly Intent[]; readonly applied: number } = {
   intents: [],
@@ -435,10 +438,13 @@ export function createRemoteMatchController(
         };
       }
       // #1439: um passe deste estado já está a caminho (o automático ou um clique).
+      // Só por um tempo: um `error` do servidor não solta o pendente, e o clique
+      // não pode morrer. Um repetido o servidor recusa por `stale_seq`.
       if (
         intent.type === "passPriority" &&
         pending?.intent.type === "passPriority" &&
-        pending.expectedSeq === snapshot.seq
+        pending.expectedSeq === snapshot.seq &&
+        Date.now() - pending.sentAt < PASS_RESEND_AFTER_MS
       ) {
         return { ok: true, queued: true };
       }
