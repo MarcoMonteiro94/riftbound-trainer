@@ -318,6 +318,8 @@ export interface RulerRow {
   readonly games: number;
   readonly wins: number;
   readonly unfinished: number;
+  /** Decks dos bots que entraram (índices em `RULER_DECKS`). */
+  readonly botDecks: readonly number[];
   readonly winRate: number;
   readonly interval: Interval;
   readonly avgTurns: number;
@@ -329,6 +331,8 @@ export interface RulerGroupRow {
   readonly player: RulerPlayerName;
   readonly level: BotLevel;
   readonly personas: number;
+  /** Quantos dos decks dos bots entraram: menos que todos enviesa a média. */
+  readonly decks: number;
   readonly games: number;
   readonly wins: number;
   readonly winRate: number;
@@ -368,6 +372,7 @@ export function summarizeRuler(played: readonly RulerPlayed[]): RulerRow[] {
       level: spec.level,
       games: group.length,
       wins,
+      botDecks: [...new Set(group.map((game) => game.spec.deckIndex))].sort((a, b) => a - b),
       unfinished: group.filter(({ result }) => result.won === null).length,
       winRate: wins / group.length,
       interval: wilsonInterval(wins, group.length),
@@ -394,6 +399,7 @@ export function summarizeGroup(rows: readonly RulerRow[]): RulerGroupRow[] {
       player: group[0]!.player,
       level: group[0]!.level,
       personas: group.length,
+      decks: new Set(group.flatMap((row) => row.botDecks)).size,
       games,
       wins,
       winRate,

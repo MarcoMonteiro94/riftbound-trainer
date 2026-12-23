@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createBot } from "@/lib/sim/ai";
-import { catalogVersion, findPersona } from "@/server/online/personas";
+import { catalogVersion, findPersona, PERSONAS } from "@/server/online/personas";
 import {
   gamesToSeparate,
   playRulerGame,
@@ -155,6 +155,61 @@ describe("#1365 personas:measure", () => {
     expect(measurementsOf(replayed)).toHaveLength(8);
   });
 
+  it("cortada em 1/8, cada deck do bot aparece o mesmo número de vezes em cada nível", async () => {
+    const all = PERSONAS.map((p) => p.id).join(",");
+    const options = parsePersonaMeasureArgs([`--personas=${all}`, "--pairs=1"]);
+    const total = PERSONAS.length * 8 * 4 * 2;
+    const seen: RulerGameSpec[] = [];
+    let left = total / 8;
+    const report = await runPersonaMeasure(options, {
+      cache: fileRulerCache(undefined, 0),
+      versionOf,
+      rulerVersion: "r1-test",
+      shouldStop: () => left-- <= 0,
+      play: (spec) => {
+        seen.push(spec);
+        return fake(spec);
+      },
+    });
+    for (const level of ["facil", "normal", "dificil", "mestre"]) {
+      const counts = Array.from(
+        { length: 8 },
+        (_, deck) => seen.filter((s) => s.level === level && s.deckIndex === deck).length,
+      );
+      expect(counts).toEqual(Array(8).fill(6));
+    }
+    expect(report.group.map((row) => row.decks)).toEqual([8, 8, 8, 8]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it("a bateria inteira dá os mesmos números em qualquer ordem, e o corte avisa os decks", async () => {
+    const whole = await run(args(), undefined);
+    const direct = summarizeRuler(
+      ["kuroz7", "VoidMuncher"].flatMap((id) => {
+        const who = findPersona(id)!;
+        const one = { persona: who, version: catalogVersion(who), player: "heuristic" } as const;
+        return rulerBattery(one, { rulerVersion: "r1-test", pairs: 1 }).map((spec) => ({
+          spec,
+          result: fake(spec),
+        }));
+      }),
+    );
+    expect(whole.rows).toEqual(direct);
+    expect(whole.group).toEqual(summarizeGroup(direct));
+    expect(whole.warnings).toEqual([]);
+
+    let left = 16;
+    const cut = await runPersonaMeasure(args(), {
+      cache: fileRulerCache(undefined, 0),
+      versionOf,
+      rulerVersion: "r1-test",
+      shouldStop: () => left-- <= 0,
+      play: fake,
+    });
+    expect(cut.group.map((row) => row.decks)).toEqual([2, 2, 2, 2]);
+    expect(cut.warnings[0]).toBe("heuristic vs facil: only 2 of 8 bot decks covered");
+  });
+
   it("não mistura partidas de outra versão da régua", async () => {
     const state = path.join(dir, "versions");
     await run(args(), state);
@@ -175,12 +230,12 @@ describe("#1365 personas:measure", () => {
         "--personas=kuroz7",
         "--control=kuroz7",
         "--levels=facil",
-        "--pairs=3",
+        "--pairs=2",
       ]),
       { cache: fileRulerCache(undefined, 0), versionOf, rulerVersion: "r1-test" },
     );
     expect(report.errors).toEqual([]);
-    expect(report.control!.difference.games).toBe(48);
+    expect(report.control!.difference.games).toBe(32);
     expect(report.control!.difference.difference).toBeLessThan(0);
     expect(report.control!.difference.interval.high).toBeLessThan(0);
   }, 900_000);

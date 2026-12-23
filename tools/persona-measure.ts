@@ -257,6 +257,8 @@ export interface PersonaMeasureReport {
   readonly games: number;
   readonly missing: number;
   readonly errors: readonly string[];
+  /** Médias do grupo que não cobrem todos os decks dos bots. */
+  readonly warnings: readonly string[];
   readonly rows: readonly RulerRow[];
   readonly group: readonly RulerGroupRow[];
   readonly sampleSize: readonly RulerSampleSize[];
@@ -301,6 +303,30 @@ function sampleSizes(rows: readonly RulerRow[]): RulerSampleSize[] {
   });
 }
 
+/**
+ * Só a ordem de jogar. As personas avançam juntas e cada uma começa por um deck
+ * diferente (a de índice p pelo deck p % 8); os níveis e os assentos de um deck
+ * andam juntos. Assim um lote cortado não fica preso a um ou dois decks.
+ */
+function queueOrder(
+  specs: readonly RulerGameSpec[],
+  options: Pick<PersonaMeasureOptions, "personas" | "pairs" | "levels">,
+): RulerGameSpec[] {
+  const block = options.levels.length * 2;
+  const decks = RULER_DECKS.length;
+  const perPersona = options.pairs * decks * block;
+  const queue: RulerGameSpec[] = [];
+  for (let pair = 0; pair < options.pairs; pair += 1) {
+    for (let step = 0; step < decks; step += 1) {
+      for (let p = 0; p < options.personas.length; p += 1) {
+        const start = p * perPersona + (pair * decks + ((p + step) % decks)) * block;
+        queue.push(...specs.slice(start, start + block));
+      }
+    }
+  }
+  return queue;
+}
+
 export async function runPersonaMeasure(
   options: PersonaMeasureOptions,
   deps: PersonaMeasureDeps,
@@ -322,13 +348,8 @@ export async function runPersonaMeasure(
       ...rulerBattery({ ...subject, persona: weakenedPersona(options.control) }, battery),
     );
   }
-  // O controle vem primeiro: um lote cortado pelo tempo não fica sem ele. As
-  // personas avançam juntas, então o que faltar falta por igual a todas.
-  const perPersona = specs.length / options.personas.length;
-  const interleaved = Array.from({ length: perPersona }, (_, slot) =>
-    options.personas.map((_persona, index) => specs[index * perPersona + slot]!),
-  ).flat();
-  const queue = [...controlOriginal, ...controlWeak, ...interleaved];
+  // O controle vem primeiro: um lote cortado pelo tempo não fica sem ele.
+  const queue = [...controlOriginal, ...controlWeak, ...queueOrder(specs, options)];
   const results = new Map<string, RulerGameResult>();
   const play = deps.play ?? ((spec: RulerGameSpec) => playRulerGame(spec));
   let played = 0;
@@ -351,8 +372,16 @@ export async function runPersonaMeasure(
       const result = results.get(rulerGameKey(spec));
       return result === undefined ? [] : [{ spec, result }];
     });
-  const games = playedOf(interleaved);
+  const games = playedOf(specs);
   const rows = summarizeRuler(games);
+  const group = summarizeGroup(rows);
+  const warnings = group
+    .filter((row) => row.decks < RULER_DECKS.length)
+    .map(
+      (row) =>
+        `${row.player} vs ${row.level}: only ${row.decks} of ${RULER_DECKS.length} bot decks covered`,
+    );
+  for (const warning of warnings) deps.log?.(warning);
   const gamesPerRow = RULER_DECKS.length * options.pairs * 2;
   let control: PersonaMeasureReport["control"] = null;
   if (options.control !== undefined) {
@@ -378,8 +407,9 @@ export async function runPersonaMeasure(
     games: games.length,
     missing,
     errors: [...new Set([...results.values()].flatMap((r) => (r.error === null ? [] : [r.error])))],
+    warnings,
     rows,
-    group: summarizeGroup(rows),
+    group,
     sampleSize: sampleSizes(rows),
     control,
   };
