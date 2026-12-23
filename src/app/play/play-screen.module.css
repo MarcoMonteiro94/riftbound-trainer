@@ -271,15 +271,18 @@
 }
 
 .wn {
-  /* Ícone ao lado do texto mesmo quando o nome quebra no meio. */
+  color: var(--color-warn-text);
+}
+
+/* O amigo caiu (sala, #1303): ícone ao lado do texto mesmo com o nome quebrado no meio. */
+.lost {
   display: flex;
   align-items: flex-start;
   gap: 5px;
   overflow-wrap: anywhere;
-  color: var(--color-warn-text);
 }
 
-.wn svg {
+.lost svg {
   flex: none;
   margin: 2px 0 0;
 }

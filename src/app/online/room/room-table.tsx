@@ -244,7 +244,11 @@ export function RoomTable({
   ) : them === undefined ? (
     "They show up here when they open the link."
   ) : friendGone ? (
-    <span className={styles.wn} data-testid="presence-notice" data-state="opponent-disconnected">
+    <span
+      className={cx(styles.wn, styles.lost)}
+      data-testid="presence-notice"
+      data-state="opponent-disconnected"
+    >
       <WifiOff aria-hidden="true" size={15} />
       {friendName} lost connection.
     </span>
