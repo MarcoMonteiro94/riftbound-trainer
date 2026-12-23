@@ -83,11 +83,10 @@ import type {
  * reading the store are left unwrapped, so a database outage never discards a
  * table.
  */
-export class RoomRestoreError extends ReplayDriftError {
+export class RoomRestoreError extends Error {
   constructor(message: string, cause?: unknown) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "RoomRestoreError";
-    if (cause !== undefined) this.cause = cause;
   }
 }
 
@@ -840,6 +839,7 @@ export class RoomRuntime {
         const defs = reconstructDefs(match.deckLists);
         session = MatchSession.fromPersisted(match, defs);
       } catch (error) {
+        if (error instanceof ReplayDriftError) throw error;
         throw new RoomRestoreError(`Stored match ${match.id} could not be restored`, error);
       }
       seed = match.config.seed;
@@ -864,6 +864,7 @@ export class RoomRuntime {
             ...(match.deckMeta?.[seat] === undefined ? {} : { deckMeta: match.deckMeta[seat] }),
           });
         } catch (error) {
+          if (error instanceof ReplayDriftError) throw error;
           throw new RoomRestoreError(`Stored match ${match.id} decks could not be restored`, error);
         }
       }

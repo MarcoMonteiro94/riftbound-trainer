@@ -183,8 +183,8 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   `min_machines_running = 1`, #1356), porque uma mesa persona × persona não abre
   conexão (ver `docs/DEPLOY.md`).
 - **Reidratação que falha (#1468)**: se a partida não puder ser refeita (regra
-  ou carta nova), `findRoom` lança `RoomRestoreError` e a mesa persona × persona
-  expira na hora no store (`expiresAt` = agora), com o log
+  ou carta nova), `findRoom` lança `ReplayDriftError`/`RoomRestoreError` e a mesa
+  persona × persona expira na hora no store (`expiresAt` = agora), com o log
   `persona_table_discarded` (`roomCode`, `matchId`), sem resultado, pontos
   Ranked nem histórico; as duas personas ficam livres para a próxima mesa. Erro
   de banco não descarta a mesa: o boot tenta de novo depois. A lista "Live now"

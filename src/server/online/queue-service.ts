@@ -19,6 +19,7 @@ import {
   BASE_RATING,
   DeckChoiceError,
   PROTOCOL_VERSION,
+  ReplayDriftError,
   freshRankedProfile,
   idleRematch,
   rankedProfileView,
@@ -551,7 +552,9 @@ export class QueueService {
         if (!this.isPersonaTableRoom(room)) continue;
         restored.set(room.record.code, room);
       } catch (error) {
-        if (!(error instanceof RoomRestoreError)) throw error;
+        if (!(error instanceof ReplayDriftError) && !(error instanceof RoomRestoreError)) {
+          throw error;
+        }
         rt.onError(error);
         await this.discardPersonaTable(rt, record);
       }

@@ -7,7 +7,12 @@
 import { describe, expect, it } from "vitest";
 import { duelConfig } from "@/lib/sim/client/fixtures/decks";
 import type { DeckList } from "@/lib/sim/cards/deck-list";
-import { MemoryOnlineStore, type MatchRecord, type RoomRecord } from "@/lib/sim/online";
+import {
+  MemoryOnlineStore,
+  ReplayDriftError,
+  type MatchRecord,
+  type RoomRecord,
+} from "@/lib/sim/online";
 import { PERSONA_TABLE_RETRY_MS } from "@/server/online/persona-tables";
 import { PERSONAS, type Persona, type PersonaSettings } from "@/server/online/personas";
 import { QueueService } from "@/server/online/queue-service";
@@ -28,6 +33,7 @@ class RestoreStore extends MemoryOnlineStore {
   schemaReady = true;
   readonly updates: RoomRecord[] = [];
   readonly corruptMatches = new Set<string>();
+  readonly missingMatches = new Set<string>();
   readonly failingMatches = new Set<string>();
 
   override async personaSchemaReady(): Promise<boolean> {
@@ -36,6 +42,7 @@ class RestoreStore extends MemoryOnlineStore {
 
   override async getMatch(id: string): Promise<MatchRecord | null> {
     if (this.failingMatches.has(id)) throw new Error("database unavailable");
+    if (this.missingMatches.has(id)) return null;
     const match = await super.getMatch(id);
     if (match === null || !this.corruptMatches.has(id)) return match;
     return { ...match, defsHash: "new-rules-hash" };
@@ -200,7 +207,8 @@ describe("#1468 persona table restore failures", () => {
       (room) => room.code === oldCode && room.expiresAt === clock.now(),
     );
     expect(discardUpdates).toHaveLength(1);
-    expect(second.errors.some((error) => error instanceof RoomRestoreError)).toBe(true);
+    expect(second.errors.some((error) => error instanceof ReplayDriftError)).toBe(true);
+    expect(second.errors.some((error) => error instanceof RoomRestoreError)).toBe(false);
     const discarded = second.logs.find((entry) => entry.event === "persona_table_discarded");
     expect(discarded?.fields).toEqual({ roomCode: oldCode, matchId: oldMatchId });
 
@@ -213,6 +221,30 @@ describe("#1468 persona table restore failures", () => {
 
     expect(await store.listMatchHistory()).toEqual([]);
     expect(await store.listRankedMatches()).toEqual([]);
+    second.queue.close();
+  });
+
+  it("discards a table whose stored match is missing", async () => {
+    const clock = makeClock();
+    const store = new RestoreStore({ now: clock.now });
+    const first = makeHarness({ clock, store, catalog, tables: 1 });
+    await advance(first, 0);
+    const original = tableRooms(first)[0]!;
+    const oldCode = original.record.code;
+    const oldMatchId = original.session!.matchId;
+    first.queue.close();
+
+    store.missingMatches.add(oldMatchId);
+    const second = makeHarness({ clock, store, catalog, tables: 1 });
+    await advance(second, 0);
+
+    expect(
+      store.updates.some((room) => room.code === oldCode && room.expiresAt === clock.now()),
+    ).toBe(true);
+    expect(second.errors.some((error) => error instanceof RoomRestoreError)).toBe(true);
+    expect(second.errors.some((error) => error instanceof ReplayDriftError)).toBe(false);
+    const discarded = second.logs.find((entry) => entry.event === "persona_table_discarded");
+    expect(discarded?.fields).toEqual({ roomCode: oldCode, matchId: oldMatchId });
     second.queue.close();
   });
 
