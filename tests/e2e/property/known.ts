@@ -3,20 +3,4 @@ import type { KnownViolation } from "../../../scripts/play/property";
 /** Violações já registradas como issue: aparecem como anotação em vez de derrubar a suíte. */
 export const KNOWN: readonly KnownViolation[] = [
   { kind: "click-blocked", detail: /Auto pay for Block/, issue: 790 },
-  // #1341: no celular deitado uma unidade some no leque de 6 do mesmo battlefield e o alvo
-  // Choose dela fica 0/49 sob a imagem de outra unidade do mesmo leque.
-  {
-    kind: "covered",
-    detail:
-      /^button\[Choose [^\]]*, unit, [^\]]*\] is covered by img\[\?\] \(0\/49 points reach it, at \d+,\d+\)/,
-    issue: 1341,
-  },
-  // #1342: no celular uma unidade com 3+ Equipment fica inteira (0/49) sob as etiquetas da
-  // própria unidade.
-  {
-    kind: "covered",
-    detail:
-      /^button\[View [^\]]* with (?:[^,\]]+, ){2,}[^,\]]+ attached\] is covered by (?:span|button)\[[^\]]*\] \(0\/49 points reach it, at \d+,\d+\)/,
-    issue: 1342,
-  },
 ];

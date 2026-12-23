@@ -241,15 +241,15 @@ jobs:
           retention-days: 14
 
   test:
-    name: test (${{ matrix.shard }}/3)
+    name: test (${{ matrix.shard }}/4)
     needs: checks
     runs-on: ubuntu-latest
-    # 3 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~6 min cada (#1074).
+    # 4 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~6 min cada (#1391).
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -258,7 +258,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
 
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})

@@ -91,18 +91,34 @@ for (const viewport of VIEWPORTS) {
               zone.x + zone.width + 1,
             );
           }
-          // The fan: every neighbour pair overlaps by the same amount, less than a card.
-          const sorted = slots; // DOM order: the fan follows the list.
-          const steps = sorted.slice(1).map((s, i) => sorted[i]!.x + sorted[i]!.width - s.x);
-          if (steps.length > 1) {
-            expect(
-              Math.max(...steps) - Math.min(...steps),
-              `${where}: an uneven fan (${steps.map((s) => s.toFixed(1)).join(", ")})`,
-            ).toBeLessThanOrEqual(1.5);
+          // #1341: a crowded row may use two rows; check each visual row.
+          const visualRows = new Map<number, typeof slots>();
+          for (const slot of slots) {
+            const key = Math.round(slot.y);
+            visualRows.set(key, [...(visualRows.get(key) ?? []), slot]);
           }
-          for (const [i, step] of steps.entries()) {
-            const narrow = Math.min(sorted[i]!.width, sorted[i + 1]!.width);
-            expect(step, `${where}: a card hides its neighbour`).toBeLessThan(narrow - 6);
+          for (const sorted of visualRows.values()) {
+            // The fan keeps a regular rhythm: either the overlap is the same for
+            // every neighbour (the CSS fan) or each step from one left edge to the
+            // next is the same (the #1341 measured fan, with mixed card widths).
+            const spread = (values: readonly number[]) => Math.max(...values) - Math.min(...values);
+            const overlaps = sorted.slice(1).map((s, i) => sorted[i]!.x + sorted[i]!.width - s.x);
+            const leftSteps = sorted.slice(1).map((s, i) => s.x - sorted[i]!.x);
+            if (overlaps.length > 1) {
+              const rhythm = Math.min(spread(overlaps), spread(leftSteps));
+              expect(
+                rhythm,
+                `${where}: an uneven fan (${overlaps.map((s) => s.toFixed(1)).join(", ")})`,
+              ).toBeLessThanOrEqual(1.5);
+            }
+            for (const [i, overlap] of overlaps.entries()) {
+              const narrow = Math.min(sorted[i]!.width, sorted[i + 1]!.width);
+              expect(overlap, `${where}: a card hides its neighbour`).toBeLessThan(narrow - 6);
+            }
+            for (const [i, slot] of sorted.slice(0, -1).entries()) {
+              const visible = Math.min(slot.width, sorted[i + 1]!.x - slot.x);
+              expect(visible, `${where}: a card keeps a visible strip`).toBeGreaterThan(6);
+            }
           }
         }
         const theirs = rows.filter((r) => !r.you).flatMap((r) => r.cards);

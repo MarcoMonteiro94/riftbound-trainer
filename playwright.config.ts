@@ -135,8 +135,10 @@ export default defineConfig({
   retries: process.env.CI && !realPlay && !property ? 2 : 0,
   // The online suite's fixture owns fixed port 3001, so it stays serial.
   workers: online ? onlineWorkers : process.env.CI ? ciWorkers : undefined,
+  // Falha com relatório antes de o job do CI (12 min) morrer sem nenhum.
+  globalTimeout: process.env.CI && !online && !realPlay && !property ? 9 * 60_000 : 0,
   reporter: process.env.CI
-    ? [["github"], ["html", { open: "never" }]]
+    ? [["list"], ["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,

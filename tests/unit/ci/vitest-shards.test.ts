@@ -50,6 +50,16 @@ describe("balanced Vitest shards (#915)", () => {
       ).toHaveLength(1);
   });
 
+  it("keeps the measured weights ordered from slowest to fastest above 4s (#1391)", () => {
+    const entries = Object.entries(FILE_WEIGHTS);
+    expect(entries.length).toBeGreaterThan(40);
+    for (const [file, weight] of entries) expect(weight, file).toBeGreaterThan(4);
+    const expected = [...entries].sort(
+      (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
+    );
+    expect(entries).toEqual(expected);
+  });
+
   it("falls back to the default weight for unknown files", () => {
     expect(fileWeight("tests/unit/new.test.ts")).toBe(DEFAULT_FILE_WEIGHT);
     const known = Object.keys(FILE_WEIGHTS)[0]!;
