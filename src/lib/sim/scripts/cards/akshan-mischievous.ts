@@ -25,7 +25,6 @@ export const AKSHAN_MISCHIEVOUS: CardScript = {
         steps: [
           {
             kind: "choose",
-            when: "resolution",
             filter: { type: "gear", controller: "enemy" },
             count: { exact: 1 },
             bind: "gear",

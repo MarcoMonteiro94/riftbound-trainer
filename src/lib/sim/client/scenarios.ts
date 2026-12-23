@@ -366,7 +366,7 @@ const INCINERATE_SETUP = starterMatchSetup(31);
 const INCINERATE: GameConfigInput = INCINERATE_SETUP.config;
 const INCINERATE_DEFS: CardDefinitionMap = INCINERATE_SETUP.defs;
 /** p1's 6 runes at the Base in turn 5 of the Incinerate match (#640). */
-const INCINERATE_RUNES = ["c118", "c119", "c137", "c138", "c147", "c148"] as const;
+const INCINERATE_RUNES = ["c118", "c119", "c138", "c139", "c148", "c149"] as const;
 
 const INCINERATE_INTENTS: readonly IntentInput[] = [
   { type: "mulligan", seat: "p1", cardIds: [] },
@@ -388,7 +388,7 @@ const INCINERATE_INTENTS: readonly IntentInput[] = [
   { type: "decide", seat: "p1", decisionId: "dc126", answer: [] },
   { type: "passPriority", seat: "p1" },
   { type: "passPriority", seat: "p2" },
-  // Turn 2: p2 plays First Mate at the Base (its play trigger goes on the chain).
+  // Turn 2: p2 plays First Mate at the Base (its play trigger chooses as it goes on the chain).
   {
     type: "playCard",
     seat: "p2",
@@ -400,8 +400,8 @@ const INCINERATE_INTENTS: readonly IntentInput[] = [
       { runeId: "c129", ability: "exhaust" },
     ],
   },
-  { type: "passPriority", seat: "p2" },
-  { type: "passPriority", seat: "p1" },
+  // The only other unit is p1's Pouty Poro: p2 declines to pay its Deflect.
+  { type: "decide", seat: "p2", decisionId: "dc137", answer: false },
   { type: "endTurn", seat: "p2" },
   // Turn 3: p1 moves Pouty Poro to Windswept Hillock and passes the Showdown.
   {

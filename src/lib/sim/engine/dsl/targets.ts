@@ -20,7 +20,9 @@
  *   targets go to the item's frame (`ExecutorFrame.targets`).
  * - **Triggered abilities** choose when they are finalized
  *   (`finalizeTriggerTargets`, 403.2): with too few options the item leaves
- *   the chain, which is not a counter (403.4, 403.4.a).
+ *   the chain, which is not a counter (403.4, 403.4.a). A target with
+ *   [Deflect] is only offered if it can be paid for, and the Power is paid
+ *   before the item is finalized (809.1.c–d, 405; declining removes it).
  * - **Resolution** (`revalidateTargets`, 359.3.e): a target that no longer
  *   matches, became untargetable (758.1) or changed zones (a new object, 124,
  *   359.3.e.4) is dropped; a target set with nothing left is `invalid`, and
@@ -31,10 +33,11 @@
 
 import type { Draft } from "immer";
 import { removeFromChain, type ChainContext, type EngineRules } from "../chain";
+import { deflectPowerOf } from "../costs";
 import { bonusDamageOf } from "../damage";
 import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
-import { InternalEngineError } from "../errors";
+import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../errors";
 import type { ChooseHook, FinalizationEnv } from "../finalize";
 import {
   cardInstanceId,
@@ -46,9 +49,13 @@ import {
   type GameEvent,
   type GameState,
   type Location,
+  type PowerSymbol,
   type Seat,
 } from "../types";
+import { canonicalPayment } from "../payment";
 import { locationOf } from "../query";
+import { payCost, spendContext } from "../runes";
+import { recordSpent } from "../turn-counters";
 import { locateCard } from "../zones";
 import type { Amount, FixedAmount } from "./amount";
 import type { Ability } from "./ability";
@@ -121,9 +128,10 @@ export interface ChooseOptionStep {
 }
 
 /**
- * "Choose up to one enemy unit at each location": a resolution-time choice
- * made once per Location (each Base and each battlefield) that has matching
- * candidates. All choices are bound together in the order of the Locations.
+ * "Choose up to one enemy unit at each location": targets (355.7) chosen once
+ * per Location (each Base and each battlefield) that has matching candidates,
+ * as the triggered ability is finalized (403.2). All choices are bound together
+ * in the order of the Locations.
  */
 export interface ChooseEachLocationStep {
   readonly kind: "chooseEachLocation";
@@ -132,6 +140,8 @@ export interface ChooseEachLocationStep {
   readonly bind: string;
   /** Who chooses (relative to the effect's controller); the acting seat by default. */
   readonly chooser?: PlayerExpr;
+  /** Only chooses targets when this holds as the choice is made. */
+  readonly condition?: Condition;
 }
 
 /**
@@ -150,7 +160,7 @@ export interface SplitStep {
   readonly condition?: Condition;
 }
 
-export type TargetSpec = ChooseStep | SplitStep;
+export type TargetSpec = ChooseStep | SplitStep | ChooseEachLocationStep;
 
 declare module "./step" {
   interface StepKinds {
@@ -210,6 +220,7 @@ export function targetSpecsOf(
         if (accept === undefined || accept(step)) out.push(step);
         return;
       case "split":
+      case "chooseEachLocation":
         if (accept === undefined || accept(step)) out.push(step);
         return;
       case "sequence":
@@ -755,20 +766,39 @@ export function finalizeTriggerTargets(
   const program = effectOfItem(state, item as ChainItem, ctx.defs);
   const itemFrame = frameOfItem(item as ChainItem);
   const conditionCtx = evalCtxOf(itemFrame, ctx.defs, ctx.rules);
-  for (const spec of targetSpecsOf(
-    program,
-    item.frame?.modes ?? [],
-    (candidate) => specApplies(state, candidate, conditionCtx),
-    (step) => ifAtPlay(state, step, evalCtxOf(frameOfItem(item as ChainItem), ctx.defs, ctx.rules)),
-  )) {
-    if (item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind)) continue;
+  // Read again after each choice: a later one may sit in an `if` that reads it.
+  const specs = () =>
+    targetSpecsOf(
+      program,
+      item.frame?.modes ?? [],
+      (candidate) => specApplies(state, candidate, conditionCtx),
+      (step) =>
+        ifAtPlay(state, step, evalCtxOf(frameOfItem(item as ChainItem), ctx.defs, ctx.rules)),
+    );
+  const done = (spec: TargetSpec) =>
+    spec.kind === "chooseEachLocation"
+      ? locationsAskedOf(item as ChainItem, spec.bind) >= boardLocations(state).length
+      : item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind);
+  for (;;) {
+    const spec = specs().find((candidate) => !done(candidate));
+    if (spec === undefined) break;
     const frame = frameOfItem(item as ChainItem);
     const optionsCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
-    const allOptions = legalTargets(state, spec, optionsCtx);
+    let allOptions = legalTargets(state, spec, optionsCtx);
+    // "At each location": one choice per Location, in order.
+    let location: number | undefined;
+    if (spec.kind === "chooseEachLocation") {
+      location = locationsAskedOf(item as ChainItem, spec.bind);
+      const here = boardLocations(state)[location]!;
+      allOptions = allOptions.filter((id) => {
+        const where = locationOf(state, id);
+        return where !== null && sameBoardLocation(where, here);
+      });
+    }
     // #787: a Weaponmaster choice only offers Equipment whose Equip cost can be paid;
     // with nothing payable the choice is skipped instead of offered.
     const payable = ctx.rules.weaponmasterEquipPayable;
-    const options =
+    const usable =
       spec.kind === "choose" && spec.payableEquip === true && payable !== undefined
         ? allOptions.filter((id) =>
             payable(
@@ -783,11 +813,25 @@ export function finalizeTriggerTargets(
             ),
           )
         : allOptions;
+    // 809.1.d: a unit whose Deflect cannot be paid is not a choice.
+    const values = usable.map((id) => deflectOf(state, item as ChainItem, ctx, [id]));
+    const budget = deflectBudget(
+      state,
+      item as ChainItem,
+      ctx,
+      values.reduce((sum, value) => sum + value, 0),
+    );
+    const options = usable.filter((_, index) => values[index]! <= budget);
+    if (location !== undefined) markLocationAsked(item, spec.bind, location);
     if (tooFew(spec, options, state, optionsCtx)) {
       removePending(draft, item.id, ctx);
       return "removed";
     }
-    const request = targetRequest(
+    if (location !== undefined && options.length === 0) {
+      appendTargets(item, spec.bind, []);
+      continue;
+    }
+    const base = targetRequest(
       spec,
       options,
       splitBonusOf(state, spec, item.controller, ctx.defs, ctx.rules),
@@ -795,9 +839,22 @@ export function finalizeTriggerTargets(
       optionsCtx,
       program,
     );
+    const costs = values.filter((value) => value <= budget);
+    // With several targets, their Deflect together must be payable.
+    const request =
+      base.max > 1 && costs.some((value) => value > 0)
+        ? { ...base, deflect: { max: budget, values: costs } }
+        : base;
+    if (request.min > 0 && request.deflect !== undefined) {
+      const cheapest = [...costs].sort((a, b) => a - b).slice(0, request.min);
+      if (cheapest.reduce((sum, value) => sum + value, 0) > budget) {
+        removePending(draft, item.id, ctx);
+        return "removed";
+      }
+    }
     if (request.max === 0) {
       // "Up to" with nothing to choose: no target, and no decision (355.13).
-      recordTargets(item, spec.bind, []);
+      appendTargets(item, spec.bind, []);
       continue;
     }
     const continuation: TriggerTargetsFrame = { item: item.id, bind: spec.bind };
@@ -812,25 +869,155 @@ export function finalizeTriggerTargets(
     if (asked !== null) return "waiting";
     // Answered at once (one legal answer): the continuation recorded it.
   }
+  // 404.2, 405: the Deflect of everything chosen is paid before it is finalized.
+  const owed = deflectOf(state, item as ChainItem, ctx);
+  if (owed > 0 && item.payload.deflectPaid !== true) {
+    const { seat, use, domains, cost, canPay } = deflectPayer(state, item as ChainItem, ctx);
+    askDecision(
+      draft,
+      seat,
+      {
+        kind: "yesNo",
+        yesViable: canPay(owed),
+        chainItem: item.id,
+        keyword: "deflect",
+        pays: { cost: cost(owed), domains, use },
+      },
+      TRIGGER_DEFLECT_CONTINUATION,
+      { item: item.id },
+      ctx,
+    );
+    return "waiting";
+  }
+  // 383.4.b: chosen units are `targeted` once the ability is finalized (not if it was removed).
+  for (const spec of specs()) {
+    const targets = item.frame?.targets[spec.bind] ?? [];
+    if (targets.length > 0) {
+      ctx.events.push(targetedEvent(item as ChainItem, targets, state));
+    }
+  }
 }
 
-/** Records the answer to a triggered ability's target decision. */
-export const resumeTriggerTargets: DecisionContinuation = (
+/** The Locations of "at each location", in the order they are asked. */
+function boardLocations(state: GameState): Location[] {
+  return [
+    { kind: "base", seat: "p1" },
+    { kind: "base", seat: "p2" },
+    ...state.battlefields.map((bf): Location => ({ kind: "battlefield", id: bf.card })),
+  ];
+}
+
+/** How many Locations of `bind` were already asked (kept in the item's payload). */
+function locationsAskedOf(item: ChainItem, bind: string): number {
+  const asked = item.payload.locationsAsked as Readonly<Record<string, number>> | undefined;
+  return asked?.[bind] ?? 0;
+}
+
+function markLocationAsked(item: Draft<ChainItem>, bind: string, location: number): void {
+  const asked = item.payload.locationsAsked as Record<string, number> | undefined;
+  item.payload = { ...item.payload, locationsAsked: { ...asked, [bind]: location + 1 } };
+}
+
+/** `recordTargets`, adding to what an earlier Location chose. */
+function appendTargets(
+  item: Draft<ChainItem>,
+  bind: string,
+  targets: readonly CardInstanceId[],
+): void {
+  recordTargets(item, bind, [...(item.frame?.targets[bind] ?? []), ...targets]);
+}
+
+/* ---------------------------------------------------------------- */
+/*  Deflect of a triggered ability (809.1.c–d, 404.2, 405)          */
+/* ---------------------------------------------------------------- */
+
+/** The continuation of the "pay Deflect?" decision of a triggered ability. */
+export const TRIGGER_DEFLECT_CONTINUATION = "triggerDeflect";
+
+/** What an item's controller pays, pays with and may still afford for [Deflect]. */
+function deflectPayer(state: GameState, item: ChainItem, ctx: ChainContext) {
+  const seat = item.frame?.actor ?? item.controller;
+  const defId = item.payload.defId;
+  const def = typeof defId === "string" && Object.hasOwn(ctx.defs, defId) ? ctx.defs[defId] : null;
+  const use = { kind: "triggeredAbility" as const, sourceType: def?.type ?? ("spell" as const) };
+  const domains = def?.domains ?? [];
+  const cost = (power: number) => ({ energy: 0, power: Array<PowerSymbol>(power).fill("A") });
+  const canPay = (power: number) =>
+    power === 0 ||
+    canonicalPayment(state, seat, cost(power), ctx.defs, domains, spendContext(state, use)) !==
+      null;
+  return { seat, use, domains, cost, canPay };
+}
+
+/** The Power [Deflect] adds to `item` for choosing `targets` (all of its targets by default). */
+function deflectOf(
+  state: GameState,
+  item: ChainItem,
+  ctx: ChainContext,
+  targets?: readonly CardInstanceId[],
+): number {
+  const chosen =
+    targets === undefined
+      ? item
+      : { ...item, frame: { ...frameOfItem(item), targets: { probe: targets } } };
+  return deflectPowerOf(state, chosen, ctx.defs, ctx.rules.effectProviders);
+}
+
+/**
+ * 809.1.d: the Power the controller can still add for [Deflect] after what the
+ * item already chose, counted up to `limit`.
+ */
+function deflectBudget(state: GameState, item: ChainItem, ctx: ChainContext, limit: number) {
+  const committed = deflectOf(state, item, ctx);
+  const { canPay } = deflectPayer(state, item, ctx);
+  let left = 0;
+  while (left < limit && canPay(committed + left + 1)) left += 1;
+  return left;
+}
+
+/** Records the answer to the "pay Deflect?" decision: no removes the ability (405.2). */
+export const resumeTriggerDeflect: DecisionContinuation = (
   draft,
   answer,
   saved,
   ctx: ResumeContext,
 ) => {
+  const { item: id } = saved as unknown as { item: ChainItemId };
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (!item || item.status !== "pending") {
+    throw new InternalEngineError(`No Pending item ${String(id)} to pay Deflect for`);
+  }
+  if (answer !== true) {
+    removeFromChain(draft, item.id, ctx);
+    return;
+  }
+  const state = draft as GameState;
+  const power = deflectOf(state, item as ChainItem, ctx);
+  const { seat, use, domains, cost } = deflectPayer(state, item as ChainItem, ctx);
+  const paid = payCost(draft.runePools[seat], cost(power), domains, {
+    context: spendContext(state, use),
+  });
+  if (isIllegalIntentError(paid)) {
+    throw new IllegalIntentError(
+      "cannot_pay_cost",
+      `Not enough Power to pay Deflect: ${paid.message}`,
+      null,
+    );
+  }
+  draft.runePools[seat] = paid;
+  recordSpent(draft, seat, { energy: 0, power });
+  item.payload = { ...item.payload, deflectPaid: true };
+};
+
+/** Records the answer to a triggered ability's target decision. */
+export const resumeTriggerTargets: DecisionContinuation = (draft, answer, saved) => {
   const { item: id, bind } = saved as unknown as TriggerTargetsFrame;
   const item = draft.chain.items.find((candidate) => candidate.id === id);
   if (!item || item.status !== "pending") {
     throw new InternalEngineError(`No Pending item ${String(id)} to choose targets for`);
   }
-  const targets = answer as CardInstanceId[];
-  recordTargets(item, bind, targets);
-  if (targets.length > 0) {
-    ctx.events.push(targetedEvent(item as ChainItem, targets, draft as GameState));
-  }
+  // `targeted` is emitted when the finalization completes, after Deflect is paid.
+  appendTargets(item, bind, answer as CardInstanceId[]);
 };
 
 /** 403.4: a Pending item leaves the chain without being Finalized (not a counter, 403.4.a). */
@@ -1123,16 +1310,16 @@ function eachLocationChoice(
 const chooseEachLocationHandler: StepHandler<ChooseEachLocationStep> = {
   run: (draft, step, env): StepOutcome => {
     const state = draft as GameState;
+    // Chosen as the ability was finalized: bind what is still legal.
+    if (Object.hasOwn(env.frame.targets, step.bind)) {
+      const targets = chosenTargets(step, env);
+      return { did: targets.length > 0, value: targets };
+    }
     const seat =
       step.chooser === undefined
         ? env.frame.controller
         : seatOfPlayer(state, env.evalCtx, step.chooser, env.ctx.events);
-    const locations: Location[] = [
-      { kind: "base", seat: "p1" },
-      { kind: "base", seat: "p2" },
-      ...state.battlefields.map((bf): Location => ({ kind: "battlefield", id: bf.card })),
-    ];
-    return eachLocationChoice(draft, step, env, seat, locations, 0, []);
+    return eachLocationChoice(draft, step, env, seat, boardLocations(state), 0, []);
   },
   resume: (draft, step, answer, env, memo): StepOutcome => {
     const saved = memo as unknown as EachLocationMemo;

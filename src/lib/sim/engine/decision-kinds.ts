@@ -266,6 +266,31 @@ function totalMightLimit(
   return { max, mights: mights as number[] };
 }
 
+/** The Power each option's [Deflect] adds, and the most the chooser can pay (809.1.d). */
+function deflectLimit(
+  decision: PendingDecision,
+): { readonly max: number; readonly values: readonly number[] } | undefined {
+  const raw = decision.params.deflect;
+  if (raw === undefined) return undefined;
+  const { max, values } = raw as { max?: unknown; values?: unknown };
+  if (
+    typeof max !== "number" ||
+    !Array.isArray(values) ||
+    values.length !== decision.options.length
+  ) {
+    throw new InternalEngineError("chooseObjects deflect must hold max and one value per option");
+  }
+  return { max, values: values as number[] };
+}
+
+/** Whether the Deflect of the objects `answer` names can be paid. */
+function withinDeflect(decision: PendingDecision, answer: readonly string[]): boolean {
+  const limit = deflectLimit(decision);
+  if (limit === undefined) return true;
+  const options = stringOptions(decision);
+  return answer.reduce((sum, id) => sum + (limit.values[options.indexOf(id)] ?? 0), 0) <= limit.max;
+}
+
 /** Whether the objects `answer` names add up to at most the Might cap. */
 function withinTotalMight(decision: PendingDecision, answer: readonly string[]): boolean {
   const limit = totalMightLimit(decision);
@@ -296,6 +321,7 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
       );
     }
     totalMightLimit(decision);
+    deflectLimit(decision);
   },
   isLegal: (_state, decision, answer) => {
     const { min, max } = objectBounds(decision);
@@ -303,14 +329,17 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
       answer.length >= min &&
       answer.length <= max &&
       distinctOptions(decision, answer) &&
-      withinTotalMight(decision, answer)
+      withinTotalMight(decision, answer) &&
+      withinDeflect(decision, answer)
     );
   },
   soleAnswer: (_state, options, decision) => {
     const { min, max } = objectBounds(decision);
     if (max === 0) return [];
     const all = stringOptions(decision);
-    return min === options.length && withinTotalMight(decision, all) ? all : undefined;
+    return min === options.length && withinTotalMight(decision, all) && withinDeflect(decision, all)
+      ? all
+      : undefined;
   },
   candidates: (state, decision, defs) => {
     const { min, max } = objectBounds(decision);
@@ -318,9 +347,11 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
     const distinct = decision.params.distinctNames === true && defs !== undefined;
     const limit = totalMightLimit(decision);
     const accept =
-      distinct || limit !== undefined
+      distinct || limit !== undefined || decision.params.deflect !== undefined
         ? (pick: readonly string[]) =>
-            (!distinct || haveDistinctNames(state, defs!, pick)) && withinTotalMight(decision, pick)
+            (!distinct || haveDistinctNames(state, defs!, pick)) &&
+            withinTotalMight(decision, pick) &&
+            withinDeflect(decision, pick)
         : undefined;
     const out: string[][] = [];
     for (let size = min; size <= max && out.length < MAX_DECISION_CANDIDATES; size += 1) {
@@ -750,6 +781,8 @@ export type DecisionRequest =
       readonly distinctNames?: true;
       /** The chosen objects' Might must add up to at most `max` ("total Might 4 or less"). */
       readonly totalMight?: { readonly max: number; readonly mights: readonly number[] };
+      /** The [Deflect] Power of each option and the most that can be paid (809.1.d). */
+      readonly deflect?: { readonly max: number; readonly values: readonly number[] };
       /**
        * #639: what is done to the chosen objects, for the prompt to name the
        * verb: the kind of the step that acts on them ("discard", "ready",
@@ -841,6 +874,9 @@ function optionsAndParams(request: DecisionRequest): {
                   mights: [...request.totalMight.mights],
                 },
               }
+            : {}),
+          ...(request.deflect
+            ? { deflect: { max: request.deflect.max, values: [...request.deflect.values] } }
             : {}),
         },
       };

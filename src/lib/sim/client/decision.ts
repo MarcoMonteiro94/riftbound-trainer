@@ -161,7 +161,9 @@ export function printedAbilityText(
  * the printed text it names the cost a "yes" pays when there is one.
  */
 export function yesNoQuestion(decision: PendingDecision, source?: QuestionSource): string {
-  if (source !== undefined && decision.params.replacement !== true) {
+  // The Deflect of a trigger's targets is not the card's own "you may".
+  const deflect = decision.params.keyword === "deflect";
+  if (source !== undefined && decision.params.replacement !== true && !deflect) {
     const clause = KEYWORD_NAMES[String(decision.params.keyword)]
       ? null
       : optionalClause(source.rulesText, source.printedLine);
@@ -179,6 +181,9 @@ function plainYesNoQuestion(decision: PendingDecision): string {
   }
   const keyword = KEYWORD_NAMES[String(decision.params.keyword)];
   const paid = paidCostOf(decision);
+  if (decision.params.keyword === "deflect" && paid !== null) {
+    return `Pay ${paid.cost.power.length} Power for Deflect? If you don't, the ability is removed.`;
+  }
   if (paid === null) return keyword === undefined ? "Use this optional effect?" : `Use ${keyword}?`;
   const parts: string[] = [];
   if (paid.cost.energy > 0) parts.push(`${paid.cost.energy} Energy`);

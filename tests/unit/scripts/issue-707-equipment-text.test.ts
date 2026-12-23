@@ -265,6 +265,10 @@ describe("#707: the printed effect of attached Equipment is applied to the equip
     const { game, unit } = equipped("Recurve Bow", { p2Base: [foe.id] });
     const [target] = namedIn(game, "p2", "base", foe.id);
     placeAt(game, 0, "p2", [target!]);
+    // Pouty Poro has [Deflect]: the trigger choosing it costs one Power (#1388).
+    game.edit((draft) => {
+      draft.runePools.p1.power.fury = 1;
+    });
     game.apply({
       type: "standardMove",
       seat: "p1",
@@ -272,7 +276,7 @@ describe("#707: the printed effect of attached Equipment is applied to the equip
       destination: { kind: "battlefield", id: game.state.battlefields[0]!.card },
     });
     settle(game);
-    if (game.state.pendingDecision !== null) game.decide([target!]);
+    if (game.state.pendingDecision?.kind === "yesNo") game.decide(true);
     resolveAll(game);
     const card = game.state.cards[target!];
     expect(card === undefined || card.damage >= 2).toBe(true);
