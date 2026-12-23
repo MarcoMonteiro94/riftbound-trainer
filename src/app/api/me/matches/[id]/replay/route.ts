@@ -1,7 +1,7 @@
 /**
  * GET /api/me/matches/[id]/replay (#1364): só quem jogou a partida e o admin.
  * Inexistente, malformada, de outra conta ou sem replay devolvem o mesmo 404.
- * A resposta traz o replay (nomes dos dois como apareciam, listas e jogadas),
+ * A resposta traz o replay (nomes, o de persona lido de `personas` na hora, listas e jogadas),
  * nunca conta, e-mail ou marca de persona.
  */
 import { isAdminEmail } from "@/lib/admin";

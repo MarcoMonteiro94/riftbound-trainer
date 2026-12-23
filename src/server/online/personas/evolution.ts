@@ -26,6 +26,7 @@ import {
 } from "@/lib/db/persona-measurements";
 import type { PersonaVersionRecord } from "@/lib/sim/online/persona-versions";
 import { wilsonInterval, type Interval } from "./learning";
+import { listPersonaNicks } from "@/lib/db/persona-nicks";
 import { PERSONAS, findPersona } from "./catalog";
 import type { PersonaStyleId } from "./style";
 import { summarizeGroup, type RulerDeckResult, type RulerPlayerName, type RulerRow } from "./ruler";
@@ -552,6 +553,7 @@ export async function readPersonaEvolution(
     },
   );
 
+  const nicks = await listPersonaNicks(db);
   const personas: PersonaEvolutionPersona[] = [];
   const allEffectiveRows: PersonaMeasurementRound[] = [];
   const virtualInherited = new Map<PersonaMeasurementRound, number>();
@@ -632,7 +634,7 @@ export async function readPersonaEvolution(
     const deckId = versions.at(-1)?.deckId ?? catalogDeckId ?? personaRows[0]?.deckId ?? "";
     personas.push({
       personaId,
-      nick: catalog?.nick ?? personaId,
+      nick: nicks?.[personaId] ?? "Unknown persona",
       styleId: catalog?.styleId ?? null,
       deckId,
       versions,

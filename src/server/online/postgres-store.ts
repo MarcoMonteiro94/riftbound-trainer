@@ -36,6 +36,7 @@ import {
   listPersonaVersions as listPersonaVersionRows,
   personaRecentMatches as personaRecentMatchRows,
 } from "@/lib/db/persona-versions";
+import { listPersonaNicks as listPersonaNickRows } from "@/lib/db/persona-nicks";
 import {
   appendIntent,
   createMatch,
@@ -264,6 +265,10 @@ export class PostgresOnlineStore implements OnlineStore {
         throw error;
       }
     });
+  }
+
+  listPersonaNicks(): Promise<Readonly<Record<string, string>> | null> {
+    return this.run("listPersonaNicks", () => listPersonaNickRows(this.db));
   }
 
   listPersonaVersions(personaId: string): Promise<PersonaVersionRecord[] | null> {

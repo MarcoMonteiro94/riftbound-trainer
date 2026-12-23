@@ -187,7 +187,6 @@ function spearman(xs: readonly number[], ys: readonly number[]): number | null {
 
 interface RatingsReport {
   readonly personaId: string;
-  readonly nick: string;
   readonly rankedId: string;
   readonly rating: number;
   readonly peakRating: number;
@@ -297,7 +296,6 @@ async function main(argv: readonly string[] = process.argv.slice(2)): Promise<vo
         if (persona === undefined) return null;
         return {
           personaId: persona.id,
-          nick: persona.nick,
           rankedId: profile.accountId,
           rating: profile.rating,
           peakRating: profile.peakRating,

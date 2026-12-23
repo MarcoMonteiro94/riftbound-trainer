@@ -52,8 +52,8 @@ describe("PracticeControls saved-deck availability", () => {
       "Saved decks are unavailable — the local database isn't connected. Built-in starters still work.",
     );
     expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Retry")).toBe(true);
-    expect(host.textContent).toContain("README");
-    expect(host.textContent).toContain(".env.example");
+    expect(host.textContent).not.toContain("README");
+    expect(host.textContent).not.toContain(".env.example");
   });
 
   it("does not show the database warning when a local draft is selected", () => {

@@ -12,15 +12,18 @@ trocarem de deck sem sair do estilo.
 ## Catálogo
 
 `src/server/online/personas/catalog.ts` versiona 24 personas (3 para cada um dos
-8 decks de torneio de `TOURNAMENT_DECKS`): nick inventado, card back, deck de
+8 decks de torneio de `TOURNAMENT_DECKS`): id (código interno), card back, deck de
 torneio, estilo (`styleId`: faixa dos pesos do planejador; `style`: pesos fixos
 da heurística), fidelidade ao deck (`loyalty`, 0–1), habilidade (0–100, vira
 chance de erro), faixa de
 tempo por jogada, horário (UTC) em que costuma jogar, chance de recusar Rematch
-e chance de desistir de partida perdida. Os nicks foram conferidos contra os
-nomes publicados dos eventos das fontes em `docs/tournament-decks.md` (lista no
-teste `tests/unit/online/personas-data.test.ts`). O nome de deck mostrado é o
-nick da persona, nunca o nome do deck de torneio.
+e chance de desistir de partida perdida. O nick que o jogador vê mora só na
+tabela `personas` e não se escreve no repositório; o `id` nunca aparece para o
+jogador. O servidor lê os nicks junto da preparação de cada partida (e do
+Rematch): se a leitura falhar vale o último lido, e sem nenhum a persona não
+joga. O nome de deck mostrado é o nome curto da Legend (ex.: "Fiora"). No
+histórico, no replay e nas Estatísticas, o nome de um assento de persona sai da
+tabela na leitura, também nas partidas antigas.
 
 Habilidades e horários são distribuídos de propósito: cada deck tem uma persona
 forte (70+), uma média (55–69) e uma fraca (<55), e as janelas UTC de 10–14 h
@@ -85,7 +88,7 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
 
 ## Catálogo atual (24 personas)
 
-| Nick         | Deck inicial                  | Estilo  | Fidelidade | Habilidade | Horário UTC | Chance de desistir |
+| Id           | Deck inicial                  | Estilo  | Fidelidade | Habilidade | Horário UTC | Chance de desistir |
 | ------------ | ----------------------------- | ------- | ---------: | ---------: | ----------: | -----------------: |
 | kuroz7       | Kennen – Heart of the Tempest | rusher  |       0.90 |         82 |       00–12 |               0.12 |
 | flickerfox   | Kennen – Heart of the Tempest | saver   |       0.35 |         64 |       01–14 |               0.18 |
@@ -115,7 +118,7 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
 ## Identidade, histórico e estatísticas (#1316)
 
 - `supabase/migrations/0016_personas_1316.sql` cria `personas` (id fixo do
-  catálogo, nick, `ranked_id` UUID fixo e RLS sem policies; nenhuma conta falsa
+  catálogo, o nick, `ranked_id` UUID fixo e RLS sem policies; nenhuma conta falsa
   no Auth) e adiciona a marca interna `p1_persona_id`/`p2_persona_id` em
   `match_history` (`winner_account_id` pode ser `null` quando a persona vence).
   A reversão está comentada no fim da migration; em produção a migration
@@ -352,7 +355,7 @@ Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior
   deck, se outra Legend compatível ganha 5+ pontos a mais nas partidas da
   temporada (mínimo 20, sem espelhos). A vontade cresce com a sequência ruim e
   a diferença, e a fidelidade a reduz; o sorteio é determinístico por persona +
-  última partida. Nick, lugar no catálogo, avatar e card back não mudam.
+  última partida. Nick, lugar no catálogo, avatar e card back não mudam com ela.
 
 **Migration ausente**: sem a 0017 (ou a 0016) o servidor joga com o catálogo,
 sem trocar de deck nem gravar; `personas:learn --apply` recusa. A 0017 e o

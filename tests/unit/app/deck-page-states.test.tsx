@@ -54,7 +54,7 @@ describe("/decks/[id] exception states", () => {
     expect(html).toContain('data-testid="deck-load-error"');
     expect(html).toContain("Saved decks are unavailable");
     expect(html).toContain("Retry");
-    expect(html).toContain("README");
+    expect(html).not.toContain("README");
     expect(html).not.toContain("Deck not found");
     expect(html).not.toContain("Try again");
   });

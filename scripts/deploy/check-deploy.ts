@@ -96,6 +96,7 @@ export const SERVER_CODE_FILES = [
   "src/lib/db/history.ts",
   "src/lib/db/match-replays.ts",
   "src/lib/db/online.ts",
+  "src/lib/db/persona-nicks.ts",
   "src/lib/db/persona-versions.ts",
   "src/lib/db/pool.ts",
   "src/lib/db/ranked.ts",

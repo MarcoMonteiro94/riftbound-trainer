@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryOnlineStore, PROTOCOL_VERSION, type ServerMessage } from "@/lib/sim/online";
 import { heuristicPersonaPlayer } from "@/server/online/personas";
+import { TEST_NICKS } from "./persona-test-nicks";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { ActiveRoom } from "@/server/online/room-types";
@@ -71,7 +72,8 @@ function makeHarness(
   } = {},
 ) {
   const clock = options.clock ?? makeClock();
-  const store = options.store ?? new MemoryOnlineStore({ now: clock.now });
+  const store =
+    options.store ?? new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock.now });
   const manager = new RoomManager({
     store,
     now: clock.now,
@@ -247,7 +249,7 @@ describe("#1360 persona tables and spectators", () => {
 
   it("does not lose the table on a server restart while someone watches", async () => {
     const clock = makeClock();
-    const store = new MemoryOnlineStore({ now: clock.now });
+    const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock.now });
     const first = makeHarness({ clock, store });
     const room = await theTable(first);
     const { code } = room.record;
@@ -280,7 +282,7 @@ describe("#1360 persona tables and spectators", () => {
 
   it("keeps one in-memory room when two loads of the same code race", async () => {
     const clock = makeClock();
-    const store = new MemoryOnlineStore({ now: clock.now });
+    const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock.now });
     const first = makeHarness({ clock, store });
     const { code } = (await theTable(first)).record;
     first.queue.close();
@@ -332,7 +334,7 @@ describe("#1360 a person against a persona", () => {
 
   it("starts the grace when the room is rehydrated only by a spectator", async () => {
     const clock = makeClock();
-    const store = new MemoryOnlineStore({ now: clock.now });
+    const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock.now });
     const first = makeHarness({ clock, store, tables: 0 });
     const { code, room } = await personaMatch(first);
     first.queue.close();

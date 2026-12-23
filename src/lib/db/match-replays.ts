@@ -8,11 +8,17 @@
 
 import { and, eq, or, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { pgTable } from "drizzle-orm/pg-core";
+import { alias, pgTable } from "drizzle-orm/pg-core";
 import { matchReplaySchema, type MatchReplay } from "../sim/replay/format";
-import { pack, replayForReader, type FrozenReplay, type Packed } from "../sim/replay/frozen";
+import {
+  pack,
+  renameReaderReplay,
+  replayForReader,
+  type FrozenReplay,
+  type Packed,
+} from "../sim/replay/frozen";
 import { decodeFrozenReplay, encodeFrozenReplay } from "./frozen-replay-codec";
-import { matchHistory, matchReplayColumns, matchReplays } from "./schema";
+import { matchHistory, matchReplayColumns, matchReplays, personas } from "./schema";
 import { isMissingPersonaSchemaError } from "./schema-compat";
 
 export type ReplayDb = NodePgDatabase<Record<string, unknown>>;
@@ -61,6 +67,7 @@ async function readReplaySteps(
   matchId: string,
   viewer: "p1" | "p2",
   spectator: boolean,
+  renames: ReadonlyMap<string, string>,
 ): Promise<Packed | undefined> {
   try {
     const [row] = await db
@@ -69,7 +76,7 @@ async function readReplaySteps(
       .where(eq(matchReplays.matchId, matchId));
     if (!row?.frozenSteps) return undefined;
     const frozen = await decodeFrozenReplay(row.frozenSteps);
-    return pack(replayForReader(frozen, viewer, spectator));
+    return pack(renameReaderReplay(replayForReader(frozen, viewer, spectator), renames));
   } catch (error) {
     if (!isMissingStepsColumnError(error)) {
       console.error("match_replay_steps_unreadable", {
@@ -78,6 +85,51 @@ async function readReplaySteps(
     }
     return undefined;
   }
+}
+
+/**
+ * O nick atual das personas da partida, por assento (#1467): o replay mostra o
+ * mesmo nome do histórico, não o gravado na época.
+ */
+async function personaSeatNicks(
+  db: ReplayDb,
+  matchId: string,
+): Promise<Partial<Record<"p1" | "p2", string>>> {
+  try {
+    const p1 = alias(personas, "p1_persona");
+    const p2 = alias(personas, "p2_persona");
+    const [row] = await db
+      .select({ p1: p1.nick, p2: p2.nick })
+      .from(matchHistory)
+      .leftJoin(p1, eq(p1.id, matchHistory.p1PersonaId))
+      .leftJoin(p2, eq(p2.id, matchHistory.p2PersonaId))
+      .where(eq(matchHistory.matchId, matchId));
+    return {
+      ...(row?.p1 ? { p1: row.p1 } : {}),
+      ...(row?.p2 ? { p2: row.p2 } : {}),
+    };
+  } catch (error) {
+    if (isMissingPersonaSchemaError(error)) return {};
+    throw error;
+  }
+}
+
+/** Nome gravado → nome atual, só dos assentos que mudaram. */
+function seatRenames(
+  stored: MatchReplay["players"],
+  current: MatchReplay["players"],
+): Map<string, string> {
+  const renames = new Map<string, string>();
+  for (const seat of ["p1", "p2"] as const) {
+    const before = stored[seat];
+    if (before === current[seat]) continue;
+    // Com nomes iguais, a mesa gravada os distingue pelo assento.
+    if (stored.p1 === stored.p2) {
+      renames.set(`${before} (Player ${seat === "p1" ? 1 : 2})`, current[seat]);
+    }
+    renames.set(before, current[seat]);
+  }
+  return renames;
 }
 
 /** Partidas entre duas personas: só as mais recentes ficam. */
@@ -153,7 +205,7 @@ export interface UserReplay {
 
 /**
  * O replay para quem jogou a partida (ou o admin). Inexistente, de outra conta
- * e sem a tabela devolvem o mesmo `null`. A projeção não lê conta nem persona.
+ * e sem a tabela devolvem o mesmo `null`. A resposta não leva conta nem persona.
  */
 export async function getMatchReplay(
   db: ReplayDb,
@@ -182,12 +234,15 @@ export async function getMatchReplay(
     if (!parsed.success) return null;
     const viewerSeat = row.p2AccountId === accountId ? "p2" : "p1";
     const spectator = row.p1AccountId !== accountId && row.p2AccountId !== accountId;
-    const steps = await readReplaySteps(db, matchId, viewerSeat, spectator);
+    const stored = parsed.data.players;
+    const players = { ...stored, ...(await personaSeatNicks(db, matchId)) };
+    const renames = seatRenames(stored, players);
+    const steps = await readReplaySteps(db, matchId, viewerSeat, spectator, renames);
     return {
       matchId,
       viewerSeat,
       spectator,
-      replay: parsed.data,
+      replay: { ...parsed.data, players },
       ...(steps === undefined ? {} : { steps }),
     };
   } catch (error) {

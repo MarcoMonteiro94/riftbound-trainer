@@ -5,7 +5,8 @@ import {
   type DeckChoice,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { PERSONAS, type Persona } from "@/server/online/personas";
+import { PERSONAS, personaTournamentDeck, type Persona } from "@/server/online/personas";
+import { TEST_NICKS, testNick } from "./persona-test-nicks";
 import { PERSONA_RETRY_INTERVAL_MS, QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
@@ -43,6 +44,7 @@ interface FurnitureOptions {
   readonly random?: () => number;
   readonly catalog?: readonly Persona[];
   readonly turnTimeScale?: number;
+  readonly store?: MemoryOnlineStore;
 }
 
 interface Furniture {
@@ -85,7 +87,8 @@ function furniture(options: FurnitureOptions = {}): Furniture {
       },
     };
   };
-  const store = new MemoryOnlineStore({ now: clock.now });
+  const store =
+    options.store ?? new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock.now });
   const manager = new RoomManager({
     store,
     now: clock.now,
@@ -172,16 +175,12 @@ describe("#1315 persona Casual queue", () => {
     const personaId = room?.seats.p2?.personaId;
     expect(personaId).toBeTruthy();
     const persona = PERSONAS.find((candidate) => candidate.id === personaId)!;
-    expect(room?.seats.p2?.name).toBe(persona.nick);
+    expect(room?.seats.p2?.name).toBe(testNick(persona.id));
     expect(room?.seats.p1?.personaId).toBeUndefined();
-    // The shown deck name is the persona's, never the tournament deck's.
-    expect(room?.resolvedDecks.p2?.summary.name).toBe(persona.nick);
-    expect(room?.resolvedDecks.p2?.summary.name).not.toBe(
-      room?.resolvedDecks.p2?.name === persona.nick
-        ? "Kennen – Heart of the Tempest"
-        : room?.resolvedDecks.p2?.name,
-    );
-    expect(room?.resolvedDecks.p2?.name).toBe(persona.nick);
+    // O deck mostra a Legend: nunca o nick do assento nem o deck de torneio.
+    const legend = personaTournamentDeck(persona).legend.split(" - ")[0]!;
+    expect(room?.resolvedDecks.p2?.summary.name).toBe(legend);
+    expect(room?.resolvedDecks.p2?.name).toBe(legend);
     // The persona seat never gets a client token and the marker stays internal.
     const welcomeOrStart = alice.messages.filter(
       (message) => message.type === "matchStart" || message.type === "queue",
@@ -429,5 +428,59 @@ describe("#1315 persona Casual queue", () => {
     await advance(f, 30_000);
     expect(f.manager.runtime.roomsByCode.size).toBe(2);
     expect(queueMessages(bob).filter((message) => message.state === "matched")).toHaveLength(1);
+  });
+});
+
+/** Store com os nicks na mão do teste. */
+class NickStore extends MemoryOnlineStore {
+  nicks: Readonly<Record<string, string>> = TEST_NICKS;
+  failing = false;
+  override async listPersonaNicks(): Promise<Readonly<Record<string, string>>> {
+    if (this.failing) throw new Error("personas unavailable");
+    return this.nicks;
+  }
+}
+
+const RENAMED = Object.fromEntries(Object.entries(TEST_NICKS).map(([id, n]) => [id, `New${n}`]));
+
+async function joinAndWait(f: Furniture, name: string) {
+  const connection = new TestConnection(name);
+  await f.manager.handleMessage(connection, queueMessage("join", { name, deck: ANNIE }));
+  await advance(f, 30_000);
+  const matched = queueMessages(connection).at(-1);
+  return matched?.state === "matched"
+    ? f.manager.runtime.roomsByCode.get(matched.roomCode!)!
+    : null;
+}
+
+describe("persona nick from the store (#1467)", () => {
+  it("uses the stored nick, and a changed one in the next match", async () => {
+    const store = new NickStore();
+    const f = furniture({ store });
+    const first = await joinAndWait(f, "Alice");
+    expect(first?.seats.p2?.name).toBe(testNick(first!.seats.p2!.personaId!));
+
+    store.nicks = RENAMED;
+    const second = await joinAndWait(f, "Bob");
+    expect(second?.seats.p2?.name).toBe(RENAMED[second!.seats.p2!.personaId!]);
+  });
+
+  it("keeps the last nick read when the read fails", async () => {
+    const store = new NickStore();
+    const f = furniture({ store });
+    await joinAndWait(f, "Alice");
+
+    store.failing = true;
+    const room = await joinAndWait(f, "Bob");
+    expect(room?.seats.p2?.name).toBe(testNick(room!.seats.p2!.personaId!));
+  });
+
+  it("seats no persona without a nick: the player keeps waiting for people", async () => {
+    const store = new NickStore();
+    store.failing = true;
+    const f = furniture({ store });
+    expect(await joinAndWait(f, "Alice")).toBeNull();
+    expect(f.queue.pendingCount).toBe(1);
+    expect(f.manager.runtime.roomsByCode.size).toBe(0);
   });
 });

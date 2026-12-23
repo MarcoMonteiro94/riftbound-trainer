@@ -58,27 +58,25 @@ describe("#1315 persona catalog", () => {
     expect(PERSONAS).toHaveLength(24);
     expect(TOURNAMENT_DECKS).toHaveLength(8);
     const ids = new Set(PERSONAS.map((persona) => persona.id));
-    const nicks = new Set(PERSONAS.map((persona) => persona.nick));
     expect(ids.size).toBe(24);
-    expect(nicks.size).toBe(24);
     for (const deck of TOURNAMENT_DECKS) {
       const group = personasByDeck(deck.id);
       expect(group, `deck ${deck.id}`).toHaveLength(3);
     }
   });
 
-  it("keeps invented nicks that match no real player handle or deck id", () => {
+  it("keeps invented ids that match no real player handle or deck id", () => {
     const forbidden = new Set([
       ...REAL_PLAYER_HANDLES.map((name) => name.toLowerCase()),
       ...TOURNAMENT_DECKS.map((deck) => deck.id.toLowerCase()),
     ]);
     for (const persona of PERSONAS) {
-      const nick = persona.nick.toLowerCase();
-      expect(nick.length).toBeGreaterThanOrEqual(3);
-      expect(nick.length).toBeLessThanOrEqual(24);
+      const id = persona.id.toLowerCase();
+      expect(id.length).toBeGreaterThanOrEqual(3);
+      expect(id.length).toBeLessThanOrEqual(24);
       for (const real of forbidden) {
-        expect(nick, `${persona.nick} vs ${real}`).not.toBe(real);
-        expect(nick, `${persona.nick} contains ${real}`).not.toContain(real);
+        expect(id, `${persona.id} vs ${real}`).not.toBe(real);
+        expect(id, `${persona.id} contains ${real}`).not.toContain(real);
       }
     }
   });

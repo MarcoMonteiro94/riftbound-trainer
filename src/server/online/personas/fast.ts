@@ -39,6 +39,7 @@ import {
   searchPersonaIntent,
   stableHash32,
   type PersonaPlayer,
+  personaDeckName,
 } from "./behavior";
 import { PERSONAS, type Persona } from "./catalog";
 import {
@@ -294,7 +295,7 @@ function deckMetaFor(persona: Persona, deck: TournamentDeck): DeckMeta {
   return {
     source: "custom",
     deckId: null,
-    name: persona.nick,
+    name: personaDeckName(deck),
     legend: deck.legend,
     champion: deck.champion,
   };
@@ -458,7 +459,6 @@ export async function runPersonaFastBatch(
 
 export interface PersonaFastPersonaStats {
   readonly personaId: string;
-  readonly nick: string;
   readonly deckId: string;
   readonly deckName: string;
   readonly games: number;
@@ -582,7 +582,6 @@ export function summarizePersonaFastRecords(
   }
   const personaStats: PersonaFastPersonaStats[] = [...personaRows.values()].map((row) => ({
     personaId: row.persona.id,
-    nick: row.persona.nick,
     deckId: row.deck.id,
     deckName: row.deck.name,
     games: row.games,

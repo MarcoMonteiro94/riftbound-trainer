@@ -10,6 +10,7 @@ import {
   personaErrorRate,
   personaSkillErrorRate,
 } from "@/server/online/personas";
+import { TEST_NICKS } from "./persona-test-nicks";
 import {
   harness,
   NoVersionsStore,
@@ -25,7 +26,7 @@ import {
 
 describe("#1318 deck e perfil no servidor", () => {
   it("troca antes da partida, grava a versão e não troca durante nem no rematch", async () => {
-    const store = new MemoryOnlineStore({ now: () => NOON });
+    const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: () => NOON });
     const newLegend = await seedLosingStreak(store);
     const { manager, connection, play, advance } = harness(store);
     const room = await play();
@@ -86,7 +87,7 @@ describe("#1318 deck e perfil no servidor", () => {
   });
 
   it("sem a migration 0017 joga com o catálogo, sem trocar nem gravar", async () => {
-    const store = new NoVersionsStore({ now: () => NOON });
+    const store = new NoVersionsStore({ personaNicks: TEST_NICKS, now: () => NOON });
     await seedLosingStreak(store);
     const { play, advance } = harness(store);
     const room = await play();
@@ -102,7 +103,7 @@ describe("#1318 deck e perfil no servidor", () => {
   });
 
   it("não abre sala quando a pessoa sai enquanto o perfil era lido", async () => {
-    const store = new SlowStore({ now: () => NOON });
+    const store = new SlowStore({ personaNicks: TEST_NICKS, now: () => NOON });
     let moves = 0;
     const { manager, connection, advance, join, fireDue } = harness(store, () => {
       moves += 1;

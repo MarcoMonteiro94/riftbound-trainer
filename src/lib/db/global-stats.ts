@@ -109,6 +109,18 @@ function whereClause(conditions: readonly SQL[]): SQL {
   return conditions.length === 0 ? sql`` : sql`where ${sql.join([...conditions], sql` and `)}`;
 }
 
+/**
+ * Nome do deck de um lado. O de persona sai da Legend (#1467): partidas antigas
+ * gravaram o nick da época no lugar.
+ */
+function deckNameColumn(seat: "p1" | "p2", personaSchema: boolean): SQL {
+  const stored = sql.raw(`m."${seat}_deck_name"`);
+  const value = personaSchema
+    ? sql`case when ${sql.raw(`m."${seat}_persona_id"`)} is null then ${stored} else split_part(${sql.raw(`m."${seat}_legend"`)}, ' - ', 1) end`
+    : stored;
+  return sql`${value} as ${sql.raw(`${seat}_deck_name`)}`;
+}
+
 function buildGlobalStatsQuery(query: GlobalStatsQuery, options: GlobalQueryOptions = {}): SQL {
   const personaSchema = options.personaSchema !== false;
   const periodWhere = whereClause(conditionsFor(query, false, options));
@@ -166,12 +178,12 @@ with base as materialized (
     ${personaSchema ? sql`m."p1_persona_id" as p1_persona_id, m."p2_persona_id" as p2_persona_id,` : sql``}
     m."p1_deck_source" as p1_deck_source,
     m."p1_deck_id" as p1_deck_id,
-    m."p1_deck_name" as p1_deck_name,
+    ${deckNameColumn("p1", personaSchema)},
     m."p1_legend" as p1_legend,
     m."p1_champion" as p1_champion,
     m."p2_deck_source" as p2_deck_source,
     m."p2_deck_id" as p2_deck_id,
-    m."p2_deck_name" as p2_deck_name,
+    ${deckNameColumn("p2", personaSchema)},
     m."p2_legend" as p2_legend,
     m."p2_champion" as p2_champion,
     m."finished_at" as finished_at,
