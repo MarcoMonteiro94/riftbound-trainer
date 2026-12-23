@@ -14,6 +14,8 @@ describe("Rumble × Lux", () => {
       const { config, defs } = randomMatch(
         ["Rumble - Mechanized Menace", "Lux - Light of Demacia"],
         seed,
+        undefined,
+        "crowded",
       );
       const result = await bench.compare(
         bench("playMatch", () => {

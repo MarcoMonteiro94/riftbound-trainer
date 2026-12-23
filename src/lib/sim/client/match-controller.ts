@@ -23,6 +23,7 @@ import {
   type BotInput,
   type DeterminizePool,
 } from "@/lib/sim/ai";
+import { AUTO_RESOLVE_DELAY_MS, AUTO_RESOLVE_HOLD_MS } from "./auto-resolve-pacer";
 import { DEFAULT_BOT_TIMEOUT_MS } from "./bot-runner";
 import { seenCards, type SeenCards } from "./log";
 import {
@@ -59,6 +60,8 @@ export interface MatchControllerOptions {
    * form the baseline: undo never goes past them.
    */
   readonly initialIntents?: readonly IntentInput[];
+  /** #1295: a ready state used as the baseline (the full-board fixture scenario). */
+  readonly baselineState?: GameState;
   /**
    * Retoma uma partida salva (#600): o log de intents depois do baseline,
    * inclusive o futuro desfeito, e quantos deles estão aplicados. Lança como
@@ -149,9 +152,28 @@ export type DispatchResult =
 
 export type MatchListener = () => void;
 
-/** Ritmo de um passe automático: agenda `run` e devolve como cancelá-lo (#1285). */
+/**
+ * Ritmo de um passe automático: agenda `run` e devolve como cancelá-lo (#1285).
+ * `holdMs` é a janela do Hold (#1296): o tempo exato, sem "Skip animation".
+ */
 export interface AutoResolvePacer {
-  schedule(run: () => void): () => void;
+  schedule(run: () => void, holdMs?: number): () => void;
+}
+
+/** A escolha do Setup (#1296). */
+export type AutoResolveMode = "off" | "on" | "hold";
+
+/** O passe automático que está contando o tempo, para o botão principal (#1296). */
+export interface AutoPass {
+  /** O item do topo da Chain que o passe deixa seguir. */
+  readonly itemId: string;
+  /** "hold": o viewer pode parar; "resolving": só mostra o tempo. */
+  readonly kind: "hold" | "resolving";
+  readonly delayMs: number;
+  /** Muda a cada contagem nova: a UI recomeça a animação do zero. */
+  readonly cycle: number;
+  /** Parado (modal aberto ou aba escondida); recomeça do zero depois. */
+  readonly paused: boolean;
 }
 
 /** A bot que joga um assento: o runner pede a jogada (de forma assíncrona). */
@@ -238,6 +260,19 @@ export interface MatchController {
   /** Liga/desliga o Auto resolve (#641, #1285): passou a valer na hora. */
   setAutoResolveTriggers(enabled: boolean): void;
   getAutoResolveTriggers(): boolean;
+  /** Off, On ou Hold (#1296); `setAutoResolveTriggers` é o atalho para On/Off. */
+  setAutoResolveMode(mode: AutoResolveMode): void;
+  /** A contagem em andamento (ou parada), ou `null`. A referência só muda quando ela muda. */
+  getAutoPass(): AutoPass | null;
+  /** "Hold" (#1296): o item que está contando passa a esperar o jogador. False se não há o que segurar. */
+  holdAutoResolve(): boolean;
+  /** Para a contagem (modal, aba escondida); `false` recomeça do zero a que estava esperando. */
+  setAutoResolvePaused(paused: boolean): void;
+  /**
+   * A barra de jogada aberta (o jogador está respondendo): para só a contagem do
+   * Hold, que recomeça do zero quando ela fecha. O On segue no ritmo normal.
+   */
+  setAutoResolveResponding(responding: boolean): void;
   /**
    * Instala o ritmo dos passes automáticos (#1285): o pacer agenda cada passe e devolve
    * o cancelamento; `null` aplica na hora (padrão dos testes e do motor puro).
@@ -265,7 +300,10 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   };
 
   // The baseline throws like `replay` on a bad config or prefix: a caller bug.
-  const baseline = apply(createGame(config, defs, rules), options.initialIntents ?? []);
+  const baseline =
+    options.baselineState === undefined
+      ? apply(createGame(config, defs, rules), options.initialIntents ?? [])
+      : { state: options.baselineState, entries: [] as LogEntry[] };
 
   interface HistoryRecord {
     readonly entry: LogEntry;
@@ -317,9 +355,17 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let events: readonly GameEvent[] = log.flatMap((entry) => entry.events);
   let historySnapshot: MatchHistory | null = null;
   let version = 0;
-  let autoResolve = options.autoResolveTriggers ?? false;
+  let autoMode: AutoResolveMode = options.autoResolveTriggers ? "on" : "off";
   let autoResolvePacer: AutoResolvePacer | null = null;
   let cancelAutoPass: (() => void) | null = null;
+  let autoPass: AutoPass | null = null;
+  let autoCycle = 0;
+  let autoPaused = false;
+  let autoResponding = false;
+  /** Há um passe que só espera o fim da pausa. */
+  let autoParked = false;
+  /** Itens do viewer segurados com Hold: só eles esperam o clique em Resolve. */
+  const heldItems = new Set<string>();
   let views = new Map<Seat, GameState>();
   const listeners = new Set<MatchListener>();
 
@@ -476,6 +522,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   /** Move the applied prefix, replaying backward from the baseline or forward from here. */
   const moveTo = (target: number, direction: "back" | "forward") => {
     clearAutoPass();
+    heldItems.clear();
     if (target === appliedCount) return;
     const records =
       direction === "back" ? history.slice(0, target) : history.slice(appliedCount, target);
@@ -518,12 +565,12 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
    * pendente, Pass Focus e End Turn esperam.
    */
   const autoResolvable = (): boolean => {
-    if (!autoResolve || state.status.kind !== "playing" || state.pendingDecision !== null) {
+    if (autoMode === "off" || state.status.kind !== "playing" || state.pendingDecision !== null) {
       return false;
     }
     const { chain } = state;
     const top = chain.items.at(-1);
-    if (top === undefined || chain.priority !== viewer) return false;
+    if (top === undefined || chain.priority !== viewer || heldItems.has(top.id)) return false;
     const legal = legalIntents(state, viewer, defs, rules);
     if (!legal.some((intent) => intent.type === "passPriority")) return false;
     if (top.controller === viewer) return true;
@@ -533,24 +580,70 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   function clearAutoPass() {
     cancelAutoPass?.();
     cancelAutoPass = null;
+    autoPass = null;
+    autoParked = false;
   }
 
   function scheduleAutoPass() {
-    if (cancelAutoPass !== null) return;
-    if (!autoResolvable()) return;
+    if (cancelAutoPass !== null || !autoResolvable()) return;
+    if (autoPaused && autoResolvePacer === null) {
+      autoParked = true;
+      return;
+    }
     if (autoResolvePacer === null) {
       dispatchIntent({ type: "passPriority", seat: viewer }, true);
       return;
     }
+    const top = state.chain.items.at(-1)!;
+    const hold = autoMode === "hold" && top.controller === viewer;
+    autoCycle += 1;
+    const paused = autoPaused || (hold && autoResponding);
+    autoPass = {
+      itemId: top.id,
+      kind: hold ? "hold" : "resolving",
+      delayMs: hold ? AUTO_RESOLVE_HOLD_MS : AUTO_RESOLVE_DELAY_MS,
+      cycle: autoCycle,
+      paused,
+    };
+    if (paused) {
+      autoParked = true;
+      notify();
+      return;
+    }
     const scheduledState = state;
     let ran = false;
-    const cancel = autoResolvePacer.schedule(() => {
-      ran = true;
+    const cancel = autoResolvePacer.schedule(
+      () => {
+        ran = true;
+        cancelAutoPass = null;
+        autoPass = null;
+        if (state !== scheduledState || !autoResolvable()) return notify();
+        dispatchIntent({ type: "passPriority", seat: viewer }, true);
+      },
+      hold ? AUTO_RESOLVE_HOLD_MS : undefined,
+    );
+    if (ran) return;
+    cancelAutoPass = cancel;
+    notify();
+  }
+
+  /** Para ou recomeça a contagem depois de uma mudança de modal, aba ou barra de jogada. */
+  function refreshAutoPause() {
+    const paused = autoPaused || (autoResponding && autoPass?.kind === "hold");
+    if (paused) {
+      if (cancelAutoPass === null) return;
+      cancelAutoPass();
       cancelAutoPass = null;
-      if (state !== scheduledState || !autoResolvable()) return;
-      dispatchIntent({ type: "passPriority", seat: viewer }, true);
-    });
-    if (!ran) cancelAutoPass = cancel;
+      autoParked = true;
+      if (autoPass !== null) autoPass = { ...autoPass, paused: true };
+      notify();
+      return;
+    }
+    if (!autoParked) return;
+    autoParked = false;
+    autoPass = null;
+    notify();
+    scheduleAutoPass();
   }
 
   function dispatchIntent(intent: IntentInput, auto: boolean): DispatchResult {
@@ -560,6 +653,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       result = applyIntent(state, intent, defs, rules);
     } catch (error) {
       if (isIllegalIntentError(error)) {
+        scheduleAutoPass();
         return { ok: false, error: { code: error.code, message: error.message } };
       }
       throw error;
@@ -601,11 +695,36 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     },
     dispatch: (intent) => dispatchIntent(intent, false),
     setAutoResolveTriggers(enabled) {
-      autoResolve = enabled;
-      if (enabled) scheduleAutoPass();
-      else clearAutoPass();
+      controller.setAutoResolveMode(enabled ? "on" : "off");
     },
-    getAutoResolveTriggers: () => autoResolve,
+    getAutoResolveTriggers: () => autoMode !== "off",
+    setAutoResolveMode(mode) {
+      if (mode !== autoMode) {
+        autoMode = mode;
+        if (mode === "off") heldItems.clear();
+        clearAutoPass();
+        notify();
+      }
+      scheduleAutoPass();
+    },
+    getAutoPass: () => autoPass,
+    holdAutoResolve() {
+      if (autoPass?.kind !== "hold") return false;
+      heldItems.add(autoPass.itemId);
+      clearAutoPass();
+      notify();
+      return true;
+    },
+    setAutoResolvePaused(paused) {
+      if (paused === autoPaused) return;
+      autoPaused = paused;
+      refreshAutoPause();
+    },
+    setAutoResolveResponding(responding) {
+      if (responding === autoResponding) return;
+      autoResponding = responding;
+      refreshAutoPause();
+    },
     setAutoResolvePacer(next) {
       clearAutoPass();
       autoResolvePacer = next;

@@ -25,6 +25,7 @@ export const PERSONA_WEIGHT_KEYS = [
   "hand",
   "unusedEnergy",
   "response",
+  "pressure",
 ] as const;
 export type PersonaWeightKey = (typeof PERSONA_WEIGHT_KEYS)[number];
 export type PersonaWeights = Readonly<Record<PersonaWeightKey, number>>;
@@ -62,6 +63,7 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       hand: [0, 0.08],
       unusedEnergy: [0.25, 0.55],
       response: [0.5, 1],
+      pressure: [0.5, 1.5],
     },
     legends: [KENNEN, REKSAI, IRELIA, DIANA],
   },
@@ -75,6 +77,7 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       hand: [0.02, 0.12],
       unusedEnergy: [0.15, 0.4],
       response: [0.9, 1.4],
+      pressure: [0, 0],
     },
     legends: [SETT, AZIR, NASUS, DIANA],
   },
@@ -88,6 +91,7 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       hand: [0.15, 0.5],
       unusedEnergy: [0.02, 0.2],
       response: [1, 1.6],
+      pressure: [0, 0],
     },
     legends: [KENNEN, SETT, AZIR, NASUS, FIORA],
   },
@@ -101,6 +105,7 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       hand: [0, 0.1],
       unusedEnergy: [0.2, 0.5],
       response: [0.2, 0.7],
+      pressure: [0, 0],
     },
     legends: [REKSAI, FIORA, IRELIA, DIANA],
   },

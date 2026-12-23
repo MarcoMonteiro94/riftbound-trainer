@@ -22,6 +22,7 @@
     "test:e2e:real": "E2E_REAL_PLAY=1 playwright test tests/e2e/real-play",
     "play:hands": "tsx scripts/play/hands.ts",
     "check:bundle": "tsx scripts/ci/check-client-bundle.ts",
+    "ci:weights": "tsx scripts/ci/vitest-weights.ts",
     "check:real-play": "tsx scripts/play/check-no-injected-state.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -42,7 +43,8 @@
     "ai:tournament": "tsx tools/tournament-arena.ts",
     "reset:matches": "tsx scripts/ops/reset-matches.ts",
     "personas:fast": "tsx tools/persona-arena.ts",
-    "personas:learn": "tsx tools/persona-learn.ts"
+    "personas:learn": "tsx tools/persona-learn.ts",
+    "personas:measure": "tsx tools/persona-measure.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

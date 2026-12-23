@@ -84,6 +84,12 @@ function runCommand(
       button.click();
       return true;
     }
+    case "hold": {
+      const button = clickable('[data-testid="match-table"] [data-testid="chain-action"]');
+      if (button === null || button.getAttribute("data-kind") !== "hold") return false;
+      button.click();
+      return true;
+    }
     case "endTurn": {
       const button = clickable('[data-testid="match-table"] [data-testid="chain-action"]');
       if (button === null || button.getAttribute("data-kind") !== "endTurn") return false;

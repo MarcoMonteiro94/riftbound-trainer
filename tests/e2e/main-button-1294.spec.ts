@@ -8,7 +8,7 @@ import {
   startMatch,
   turnNumber,
 } from "../../scripts/play/driver";
-import { closeSetup, openSetup } from "./helpers";
+import { chooseAutoResolve, closeSetup, openSetup } from "./helpers";
 
 // #1294: the primary action in the Center band on desktop, the Classic position
 // still available in Setup and remembered on the device, phones unchanged.
@@ -221,7 +221,15 @@ test("Setup: Center is the desktop default, clicking Classic updates live and su
     await expect(page.locator(BAND)).toHaveCount(0);
     await expect(page.locator(ACTION)).toHaveCount(1);
     await openSetup(page);
-    await expect(page.getByTestId("main-button-settings")).toBeHidden();
+    const settings = page.getByTestId("main-button-settings");
+    await expect(settings).toBeVisible();
+    await expect(settings.getByRole("radio")).toHaveCount(5);
+    await expect(settings.getByRole("radio", { name: /^Classic/ })).toBeChecked();
+    await expect(settings).toContainText("Tap the table");
+    await expect(settings).toContainText("Default");
+    await expect(settings).toContainText(
+      "Resolve and Pass Focus on the right, End Turn on the left.",
+    );
     return;
   }
   test.skip(testInfo.project.name !== "desktop", "desktop preference");
@@ -526,7 +534,7 @@ test("desktop: the target arrow stays on the Chain card and on the target after 
   await page.setViewportSize({ width: 1440, height: 900 });
   await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
   await endTurn(page);
-  await page.getByRole("checkbox", { name: "Auto resolve" }).uncheck();
+  await chooseAutoResolve(page, "Off");
   await playFromHand(page, "Clockwork Keeper");
   await answer(page, false);
   await playFromHand(page, "Block");

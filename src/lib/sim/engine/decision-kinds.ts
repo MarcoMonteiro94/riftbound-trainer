@@ -598,14 +598,34 @@ export const chooseOption: DecisionKind<string> = Object.freeze<DecisionKind<str
 
 const chooseNameAnswer = z.string().trim().min(1);
 
-/** Deterministic legal candidates for a free name: the tags or spell names of the match's definitions. */
+/**
+ * Fixed catalog names a free `chooseName` offers when the match definitions
+ * have none of the requested kind (#1372): a real spell and a real tag. The
+ * engine never imports the catalog; `tests/unit/cards/free-name-fallback-1372.test.ts`
+ * keeps both real catalog entries.
+ */
+export const FREE_NAME_FALLBACKS = Object.freeze({
+  spell: "Falling Star",
+  tag: "Poro",
+} as const);
+
+/**
+ * Deterministic legal candidates for a free name: the tags or spell names of
+ * the match's definitions. With none of that kind, the fixed catalog fallback
+ * (#1372), so an empty list is never offered and a bot is never left without
+ * an answer besides conceding.
+ */
 function freeNameCandidates(decision: PendingDecision, defs?: CardDefinitionMap): string[] {
-  if (defs === undefined) return [];
   const among = decision.params.among;
   const names = new Set<string>();
-  for (const def of Object.values(defs)) {
-    if (among !== "spell") for (const tag of def.tags) names.add(tag);
-    if (among !== "tag" && def.type === "spell") names.add(def.name);
+  if (defs !== undefined) {
+    for (const def of Object.values(defs)) {
+      if (among !== "spell") for (const tag of def.tags) names.add(tag);
+      if (among !== "tag" && def.type === "spell") names.add(def.name);
+    }
+  }
+  if (names.size === 0) {
+    return [among === "tag" ? FREE_NAME_FALLBACKS.tag : FREE_NAME_FALLBACKS.spell];
   }
   return [...names].sort().slice(0, MAX_DECISION_CANDIDATES);
 }

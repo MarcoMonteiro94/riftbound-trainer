@@ -120,11 +120,11 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(Math.max(...timeouts)).toBeLessThanOrEqual(15);
   });
 
-  it("shards the Vitest job into three shards (#1074)", () => {
+  it("shards the Vitest job into four shards (#1391)", () => {
     const test = jobBlock(workflow, "test");
-    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
-    expect(test).toContain("--shard=${{ matrix.shard }}/3");
-    expect(test).toContain("test (${{ matrix.shard }}/3)");
+    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3,\s*4\]/);
+    expect(test).toContain("--shard=${{ matrix.shard }}/4");
+    expect(test).toContain("test (${{ matrix.shard }}/4)");
     expect(test).toContain("timeout-minutes: 12");
     expect(test).toContain("fail-fast: false");
   });
@@ -167,6 +167,13 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(real).toContain("name: real-play-report-${{ matrix.slug }}");
     expect(real).toContain("path: playwright-report/");
     expect(real).toContain('E2E_REAL_PLAY: "1"');
+  });
+
+  it("compares red-first against the merged main commit (#1358)", () => {
+    const red = jobBlock(workflow, "red-first");
+    expect(red).toContain("--diff-filter=AM HEAD^1 HEAD");
+    expect(red).toContain("git checkout HEAD^1 -- src supabase tests/unit");
+    expect(red).not.toContain("origin/main");
   });
 });
 

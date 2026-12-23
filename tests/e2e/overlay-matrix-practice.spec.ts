@@ -292,10 +292,7 @@ test("board: Trash em 390x844 fica acima do aviso do bot (#1076)", async ({ page
   await expect(trigger).toHaveAttribute("aria-label", /5 cards/);
   for (const theme of OVERLAY_THEMES) {
     await resizeAndTheme(page, { width: 390, height: 844 }, theme);
-    // Portrait keeps the bot line in the bottom strip (#774): the toast is in
-    // the DOM but hidden, so it cannot cover the board or the target toast.
-    if ((await page.getByTestId("log-toast").count()) === 0) await endTurn(page);
-    await expect(page.getByTestId("log-toast")).toBeHidden();
+    // Portrait keeps the bot line in the bottom strip (#774).
     await expect(page.getByTestId("bot-status")).toBeVisible();
     await trigger.click();
     const viewer = page.locator('[data-testid="pile-viewer"]');
@@ -324,10 +321,6 @@ test("board: Trash em paisagem 844x390 fica acima do aviso do bot (#1076)", asyn
   await expect(trigger).toHaveAttribute("aria-label", /5 cards/);
   for (const theme of OVERLAY_THEMES) {
     await resizeAndTheme(page, { width: 844, height: 390 }, theme);
-    // Landing the bot action leaves the log toast in the DOM, hidden in
-    // landscape (the text is announced by the live region and stays in the Log).
-    if ((await page.getByTestId("log-toast").count()) === 0) await endTurn(page);
-    await expect(page.getByTestId("log-toast")).toBeHidden();
     await trigger.click();
     const viewer = page.locator('[data-testid="pile-viewer"]');
     await expect(viewer).toBeVisible();

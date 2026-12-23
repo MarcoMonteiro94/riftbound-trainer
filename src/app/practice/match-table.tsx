@@ -18,6 +18,7 @@ import type { BotLevel } from "@/lib/sim/ai";
 import type { RematchView } from "@/lib/sim/online";
 import type { SeatCosmetics } from "@/lib/cosmetics";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
+import { AutoResolveControl } from "./auto-resolve-control";
 import { BotStatus } from "./bot-status";
 import { TurnLog, type LogCardRef } from "./turn-log";
 import { LogToast } from "./log-toast";
@@ -1144,14 +1145,7 @@ export function MatchTable({
                 </nav>
                 <div className={styles.toasts} data-testid="match-toasts">
                   <MatchNotice notices={feedback.notices} />
-                  {bot && (
-                    <LogToast
-                      viewer={seat}
-                      bot={botSeat}
-                      logOpen={logOpen}
-                      onOpen={() => setLogOpen(true)}
-                    />
-                  )}
+                  {bot && <LogToast viewer={seat} bot={botSeat} logOpen={logOpen} />}
                 </div>
                 {helpView === "overlay" ? (
                   <HelpOverlay
@@ -1199,6 +1193,7 @@ export function MatchTable({
                       </div>
                       <div className={styles.drawerScroll}>
                         <MainButtonPositionControl />
+                        {bot ? <AutoResolveControl /> : null}
                         <BoardTextSizeControl />
                         <div
                           className={styles.setupBody}
@@ -1244,7 +1239,7 @@ export function MatchTable({
                   context={bugContext}
                   returnFocusFallbackRef={menuToggleRef}
                 />
-                {shortcutsOpen ? <ShortcutsDialog onClose={closeShortcuts} /> : null}
+                {shortcutsOpen ? <ShortcutsDialog onClose={closeShortcuts} hold={bot} /> : null}
               </main>
             </HighlightContext.Provider>
           </FeedbackContext.Provider>

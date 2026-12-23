@@ -21,8 +21,7 @@ import {
 import { playPersonaFastMatch } from "@/server/online/personas/fast";
 import {
   learnPersona,
-  LEARNING_FUTILITY_GAMES,
-  LEARNING_IDENTICAL_PAIRS,
+  LEARNING_FUTILITY_PAIRS,
   playLearningGame,
   proposeVariation,
   testVariation,
@@ -31,6 +30,7 @@ import {
   type LearningGameResult,
   type LearningGameSpec,
   type LearningOptions,
+  type ScreenResult,
 } from "@/server/online/personas/learning";
 
 const rusher = findPersona("kuroz7")!;
@@ -39,7 +39,15 @@ const opponent = findPersona("BrassBrawler")!;
 const options = (
   play: (spec: LearningGameSpec) => LearningGameResult,
   extra: Partial<LearningOptions> = {},
-): LearningOptions => ({ tuneGames: 40, confirmGames: 40, seed: 1, play, ...extra });
+): LearningOptions => ({
+  tuneGames: 80,
+  confirmGames: 80,
+  seed: 1,
+  play,
+  // Sem partidas de verdade: o descarte barato sempre deixa passar.
+  screen: () => ({ positions: 80, changed: 80 }),
+  ...extra,
+});
 
 /** Resultado de mentira: as duas partidas do par sempre diferentes. */
 function outcome(spec: LearningGameSpec, candidateWon: boolean): LearningGameResult {
@@ -72,30 +80,26 @@ describe("#1318 regra de aceite", () => {
       return outcome(spec, true);
     });
     expect(won).toMatchObject({ accepted: true, outcome: "accepted" });
-    expect(won.confirm).toMatchObject({ games: 40, wins: 40 });
-    expect(phases.filter((phase) => phase === "confirm")).toHaveLength(40);
+    expect(won.confirm).toMatchObject({ games: 80, differingPairs: 40, pairsWon: 40 });
+    expect(phases.filter((phase) => phase === "confirm")).toHaveLength(80);
 
     // Ganhou por sorte no ajuste: a confirmação barra.
-    const lucky = run((spec) =>
-      outcome(spec, spec.phase === "tune" || spec.candidateSeat === "p1"),
-    );
+    const lucky = run((spec) => outcome(spec, spec.phase === "tune" || spec.pair % 2 === 0));
     expect(lucky).toMatchObject({ accepted: false, outcome: "rejected-confirm" });
 
-    // Metade das vitórias não basta nem no ajuste.
-    const even = run((spec) => outcome(spec, spec.candidateSeat === "p1"));
+    // Metade dos pares decididos para cada lado não basta nem no ajuste.
+    const even = run((spec) => outcome(spec, spec.pair % 2 === 0));
     expect(even).toMatchObject({ accepted: false, outcome: "rejected-tune", confirm: null });
   });
 
-  it("larga cedo, sem aceitar, o que não muda nada ou é claramente pior", () => {
-    const same = run((spec) => ({
-      candidateWon: spec.candidateSeat === "p1",
-      logHash: `${spec.pair}`,
-    }));
-    expect(same).toMatchObject({ accepted: false, outcome: "no-difference" });
-    expect(same.tune.games).toBe(LEARNING_IDENTICAL_PAIRS * 2);
+  it("larga cedo, sem aceitar, o que não decide pares ou é claramente pior", () => {
+    // Cada par dá uma vitória para cada lado: nada a concluir.
+    const same = run((spec) => outcome(spec, spec.candidateSeat === "p1"));
+    expect(same).toMatchObject({ accepted: false, outcome: "too-few-differences" });
+    expect(same.gamesMissing).toBeNull();
     const worse = run((spec) => outcome(spec, false));
     expect(worse).toMatchObject({ accepted: false, outcome: "clearly-worse" });
-    expect(worse.tune.games).toBe(LEARNING_FUTILITY_GAMES);
+    expect(worse.tune.games).toBe(LEARNING_FUTILITY_PAIRS * 2);
   });
 
   it("joga com o orçamento pedido", () => {
@@ -137,16 +141,18 @@ describe("#1318 regra de aceite", () => {
       12,
       options((spec) => outcome(spec, false)),
     );
-    const variations = rejected.results.map((result) => `${result.key}:${result.to}`);
-    // Seis pesos, duas direções: doze rodadas, doze variações diferentes.
+    const variations = rejected.results.map((result) => JSON.stringify(result.changes));
     expect(new Set(variations).size).toBe(12);
   });
 
   it("retoma do que já foi jogado sem repetir partidas", () => {
     const store = new Map<string, LearningGameResult>();
+    const screens = new Map<string, ScreenResult>();
     const cache: LearningCache = {
       get: (key) => store.get(key),
       put: (key, value) => void store.set(key, value),
+      getScreen: (key) => screens.get(key),
+      putScreen: (key, value) => void screens.set(key, value),
     };
     let played = 0;
     const play = (spec: LearningGameSpec) => {
@@ -174,7 +180,7 @@ describe("#1318 regra de aceite", () => {
       options(play, { cache }),
     );
     expect(full.results.map((result) => result.outcome)).toEqual(["accepted", "accepted"]);
-    expect(played).toBe(2 * 80);
+    expect(played).toBe(2 * 160);
     const replayed = learnPersona(
       rusher,
       rusher.tournamentDeckId,

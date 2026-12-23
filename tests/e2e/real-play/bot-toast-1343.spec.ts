@@ -55,28 +55,6 @@ test("the bot toast stays off the opponent Base and the target toast (#1343)", a
       const r = el.getBoundingClientRect();
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     };
-    const visible = (el: Element | null) => {
-      if (el === null) return false;
-      const style = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      return (
-        style.display !== "none" &&
-        style.visibility !== "hidden" &&
-        Number(style.opacity) > 0 &&
-        r.width > 1 &&
-        r.height > 1 &&
-        !el.getAttribute("aria-hidden")
-      );
-    };
-    const overlap = (
-      a: { left: number; top: number; right: number; bottom: number } | null,
-      b: { left: number; top: number; right: number; bottom: number } | null,
-    ) =>
-      a !== null &&
-      b !== null &&
-      Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
-      Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
-    const toast = document.querySelector<HTMLElement>('[data-testid="log-toast"]');
     const status = document.querySelector<HTMLElement>('[data-testid="log-toast-status"]');
     const target = document.querySelector<HTMLElement>('[data-testid="target-toast"]');
     const baseCards = [
@@ -106,41 +84,39 @@ test("the bot toast stays off the opponent Base and the target toast (#1343)", a
         label: card.getAttribute("aria-label"),
         rect: rect(card),
         centerHit: center?.closest("button")?.getAttribute("aria-label") ?? center?.tagName ?? null,
-        centerCoveredByToast: center?.closest('[data-testid="log-toast"]') !== null,
         hits,
       };
     });
     return {
       viewport: { width: innerWidth, height: innerHeight },
-      logToast: { rect: rect(toast), visible: visible(toast) },
+      toastButton: document.querySelector('[data-testid="log-toast"]') !== null,
       status: {
         live: status?.getAttribute("aria-live") ?? null,
         atomic: status?.getAttribute("aria-atomic") ?? null,
         text: status?.textContent ?? null,
+        display: status === null ? null : getComputedStyle(status).display,
       },
       target: rect(target),
-      overlapsTarget: overlap(rect(toast), rect(target)) && visible(toast) && visible(target),
       baseCards: targets,
     };
   });
-  proof.note(`bot toast ${JSON.stringify(check.logToast)} status=${JSON.stringify(check.status)}`);
+  proof.note(`bot status live=${JSON.stringify(check.status)} button=${check.toastButton}`);
   proof.note(`Bot Base targets ${JSON.stringify(check.baseCards)}`);
   await proof.shot("bot-toast-1343-844x390");
 
-  expect(check.logToast.visible, "visual bot toast hidden in landscape").toBe(false);
-  expect(check.overlapsTarget).toBe(false);
+  expect(check.toastButton, "log-toast button removed from the DOM").toBe(false);
   expect(check.status.live).toBe("polite");
   expect(check.status.atomic).toBe("true");
   expect(check.status.text).toContain("Bot Ended the turn");
+  expect(check.status.display, "live region announced on landscape phone").not.toBe("none");
   expect(check.baseCards.length).toBeGreaterThan(0);
   for (const target of check.baseCards) {
-    expect(target.centerCoveredByToast, `${target.label} center covered by bot toast`).toBe(false);
     expect(target.hits, `${target.label} reachable`).toBeGreaterThanOrEqual(8);
   }
 
-  // The target toast is on screen at every size. The bot toast is hidden by
-  // design on portrait (#774) and replaced by the live region on landscape
-  // (#1343), so it can never overlap the target toast.
+  // The target toast is on screen at every size and the old button never exists.
+  // Portrait keeps the bot line in the strip (#774); landscape announces it in
+  // the live region (#1343) and the text stays in the Log.
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.waitForTimeout(120);
@@ -165,7 +141,7 @@ test("the bot toast stays off the opponent Base and the target toast (#1343)", a
       };
       const status = document.querySelector<HTMLElement>('[data-testid="log-toast-status"]');
       return {
-        log: state('[data-testid="log-toast"]'),
+        toastButton: document.querySelector('[data-testid="log-toast"]') !== null,
         target: state('[data-testid="target-toast"]'),
         status: status
           ? {
@@ -181,25 +157,20 @@ test("the bot toast stays off the opponent Base and the target toast (#1343)", a
       boxes.target?.visible,
       `${viewport.width}x${viewport.height}: target toast visible`,
     ).toBe(true);
-    expect(boxes.log?.visible, `${viewport.width}x${viewport.height}: bot visual toast`).toBe(
-      false,
-    );
-    if (boxes.log?.visible && boxes.target?.visible) {
-      const overlaps =
-        Math.min(boxes.log.right, boxes.target.right) >
-          Math.max(boxes.log.left, boxes.target.left) &&
-        Math.min(boxes.log.bottom, boxes.target.bottom) > Math.max(boxes.log.top, boxes.target.top);
-      expect(overlaps, `${viewport.width}x${viewport.height} bot and target toasts`).toBe(false);
-    }
+    expect(
+      boxes.toastButton,
+      `${viewport.width}x${viewport.height}: log-toast button removed`,
+    ).toBe(false);
     if (viewport.width === 390 && viewport.height === 844) {
       // Portrait keeps the bot line in the strip (#774): the live region is
       // still mounted with the text, and the target toast is visible above it.
       expect(boxes.status?.live).toBe("polite");
       expect(boxes.status?.text).toContain("Bot Ended the turn");
-      expect(
-        boxes.log,
-        "390x844: bot toast exists in the DOM (hidden by the portrait strip rule)",
-      ).not.toBeNull();
+    }
+    if (viewport.width === 844 && viewport.height === 390) {
+      expect(boxes.status?.live).toBe("polite");
+      expect(boxes.status?.text).toContain("Bot Ended the turn");
+      expect(boxes.status?.display).not.toBe("none");
     }
   }
 

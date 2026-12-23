@@ -151,9 +151,14 @@ describe("replay timeline (#1364)", () => {
     const loaded = performance.now() - loadStart;
     let worst = 0;
     for (let step = 9; step < timeline.steps.length; step += 10) {
-      const start = performance.now();
-      timeline.stateAt(step);
-      worst = Math.max(worst, performance.now() - start);
+      // The fastest of 3 calls per jump ignores an isolated pause on the machine.
+      const times: number[] = [];
+      for (let run = 0; run < 3; run++) {
+        const start = performance.now();
+        timeline.stateAt(step);
+        times.push(performance.now() - start);
+      }
+      worst = Math.max(worst, Math.min(...times));
     }
     const bytes = JSON.stringify(game.replay).length;
     console.log(

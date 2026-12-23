@@ -1,6 +1,7 @@
-/* Main button position preference in the match Setup (#1294). Hidden on phones
-   (the group is not offered there yet); radios are real inputs with visible
-   keyboard focus. Tokens only. */
+/* Main button position preference in the match Setup (#1294, #1295): five
+   positions with a small diagram and one line of help, on desktop and phones.
+   Radios are real inputs with visible keyboard focus; the selected card uses
+   the gold border and the marker in the diagram follows it. Tokens only. */
 
 .section {
   padding: var(--space-2) 0;
@@ -39,9 +40,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  padding: 6px;
+  padding: 7px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg-deep);
@@ -96,6 +97,10 @@
   stroke-width: 8;
 }
 
+.hand {
+  fill: var(--color-surface-3);
+}
+
 .rail {
   fill: var(--color-surface-2);
 }
@@ -104,15 +109,27 @@
   fill: var(--color-text-muted);
 }
 
+.markerSoft {
+  fill: color-mix(in srgb, var(--color-text-muted) 33%, transparent);
+  stroke: var(--color-text-muted);
+  stroke-width: 8;
+}
+
 .option:has(:checked) .marker {
   fill: var(--color-primary);
 }
 
+.option:has(:checked) .markerSoft {
+  fill: color-mix(in srgb, var(--color-primary) 33%, transparent);
+  stroke: var(--color-primary);
+}
+
 .name {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px;
+  gap: 2px 6px;
   font-size: var(--text-small);
   font-weight: 600;
   line-height: var(--leading-small);
@@ -133,8 +150,71 @@
 }
 
 @media (max-width: 899.98px), (max-height: 500px) {
-  .section {
-    display: none;
+  .options {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .option {
+    gap: 4px;
+    min-height: 140px;
+    padding: 5px;
+  }
+
+  .diagram {
+    border-radius: 2px;
+  }
+
+  .zone,
+  .markerSoft {
+    stroke-width: 16;
+  }
+
+  .name {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+    font-size: 11px;
+    line-height: 13px;
+  }
+
+  .default {
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .help {
+    min-height: 2.4em;
+    margin-top: 6px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .option {
+    min-height: 0;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .diagram {
+    width: auto;
+    max-width: 100%;
+    height: 48px;
+    margin-inline: auto;
+  }
+
+  .name {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 11px;
+    line-height: 13px;
+  }
+
+  .help {
+    min-height: 0;
+    margin-top: 6px;
   }
 }
 

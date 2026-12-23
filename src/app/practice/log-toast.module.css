@@ -1,55 +1,10 @@
-/* The opponent's last line as a short toast, phone only (#121). Tokens only. */
-
-.toast {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--touch-min);
-  pointer-events: auto;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow);
-  color: var(--color-text);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.toast:active {
-  background-color: var(--color-tint-pressed);
-}
-
-.label {
-  margin-right: var(--space-1);
-  color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-@media (min-width: 900px) {
-  .toast {
-    display: none;
-  }
-}
-
+/* Live region announcing the bot's last line on landscape phones (#1343/#1358).
+   Nothing is visible: the text also stays in the Log. */
 .srStatus {
   display: none;
 }
 
-/* #1343: landscape phones keep the board clear: the visual toast is replaced by
-   a visually hidden status announcement (the text stays in the Log). */
 @media (max-width: 899.98px) and (max-height: 500px) {
-  .toast {
-    display: none;
-  }
-
   .srStatus {
     display: block;
     position: absolute;

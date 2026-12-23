@@ -330,7 +330,7 @@ export async function passChain(page: Page): Promise<void> {
     if (!action.enabled) {
       if (action.text === "Waiting") return;
       // The button can be briefly disabled while the action is re-derived.
-      if (action.text === "Resolve" || action.text === "Pass" || action.text === "Pass Focus") {
+      if (["Resolve", "Resolving", "Pass", "Pass Focus"].includes(action.text)) {
         await page.waitForTimeout(120);
         continue;
       }

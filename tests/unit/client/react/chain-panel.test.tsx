@@ -57,7 +57,7 @@ it("ends the turn with the legal intent, then disables the action for the former
   expect(container.textContent).toContain("Opponent's turn");
   expect(button("End Turn").disabled).toBe(true);
 });
-it("shows the spell and passes Priority through both seats before resolving", () => {
+it("shows the spell and passes Priority through both seats before resolving", async () => {
   const controller = createScenarioController("spell-on-chain");
   render(controller);
   expect(container.textContent).toContain("Closed · Neutral");
@@ -71,6 +71,12 @@ it("shows the spell and passes Priority through both seats before resolving", ()
   // Hot-seat: Priority went to p2 and the screen followed it.
   expect(container.textContent).toContain("Priority: You");
   expect(container.textContent).toContain("Controller: Opponent");
+  // #1295: the shared 500ms lock ignores a click right after the action swaps.
+  act(() => button("Resolve").click());
+  expect(controller.getState().chain.items).toHaveLength(1);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 520));
+  });
   // #537: the last pass resolves the item, so the button says so.
   act(() => button("Resolve").click());
   expect(controller.getState().chain.items).toHaveLength(0);

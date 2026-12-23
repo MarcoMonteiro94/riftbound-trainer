@@ -6,7 +6,7 @@
  * do bot em vez de deixar a partida parada sem explicação.
  */
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { GameState, Seat } from "@/lib/sim/engine";
 import {
   useBotDeadline,
@@ -16,29 +16,8 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { botActionText, useLoggedActions } from "./turn-log";
-import { AUTO_RESOLVE_CHANGE_EVENT, storeAutoResolve, storedAutoResolve } from "./practice-params";
+import { useAutoResolve } from "./auto-resolve-control";
 import styles from "./bot-status.module.css";
-
-/** "Auto resolve" (#641, #1285): saved, applied to the controller. */
-function useAutoResolve(): readonly [boolean, (enabled: boolean) => void] {
-  const controller = useMatchController();
-  const enabled = useSyncExternalStore(
-    (notify) => {
-      window.addEventListener(AUTO_RESOLVE_CHANGE_EVENT, notify);
-      window.addEventListener("storage", notify);
-      return () => {
-        window.removeEventListener(AUTO_RESOLVE_CHANGE_EVENT, notify);
-        window.removeEventListener("storage", notify);
-      };
-    },
-    storedAutoResolve,
-    () => true,
-  );
-  useEffect(() => {
-    controller.setAutoResolveTriggers(enabled);
-  }, [controller, enabled]);
-  return [enabled, storeAutoResolve];
-}
 
 /** The slot when the bot has nothing of its own to show: whose turn it is, or the setup. */
 export function botIdleText(view: GameState, viewer: Seat): string {
@@ -73,7 +52,11 @@ export function BotStatus({
   onSkipAnimationChange,
 }: BotStatusProps) {
   const controller = useMatchController();
-  const [autoResolve, setAutoResolve] = useAutoResolve();
+  // The choice lives in Setup (#1296); this strip is always mounted against the bot.
+  const [autoResolve] = useAutoResolve();
+  useEffect(() => {
+    controller.setAutoResolveMode(autoResolve);
+  }, [controller, autoResolve]);
   const thinking = useBotThinking();
   const deadline = useBotDeadline();
   const error = useBotError();
@@ -156,15 +139,6 @@ export function BotStatus({
           </p>
         )}
       </div>
-      <label className={styles.speed}>
-        <input
-          type="checkbox"
-          data-testid="auto-resolve-toggle"
-          checked={autoResolve}
-          onChange={(event) => setAutoResolve(event.target.checked)}
-        />
-        <span>Auto resolve</span>
-      </label>
       {onSkipAnimationChange ? (
         <label className={styles.speed}>
           <input
