@@ -381,11 +381,12 @@ function projectFor(state: GameState, viewer: Seat | null, openSpectator = false
               ? { replacement: true }
               : state.pendingDecision.seat !== viewer &&
                   ("totalMight" in state.pendingDecision.params ||
+                    "deflect" in state.pendingDecision.params ||
                     "source" in state.pendingDecision.params)
                 ? Object.fromEntries(
                     Object.entries(state.pendingDecision.params).filter(
                       // #639: `source` may be a card still in its player's hand.
-                      ([key]) => key !== "totalMight" && key !== "source",
+                      ([key]) => key !== "totalMight" && key !== "deflect" && key !== "source",
                     ),
                   )
                 : state.pendingDecision.params,

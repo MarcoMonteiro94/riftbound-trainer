@@ -22,7 +22,13 @@ import {
 import { ACTIVATE_CHOICES_CONTINUATION, resumeActivateAbility } from "./dsl/activated";
 import { DEATHKNELL_HOOK } from "./dsl/keyword-triggers";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
-import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
+import {
+  chooseTargets,
+  resumeTriggerDeflect,
+  resumeTriggerTargets,
+  TRIGGER_DEFLECT_CONTINUATION,
+  TRIGGER_TARGETS_CONTINUATION,
+} from "./dsl/targets";
 import { weaponmasterEquipPayable } from "./dsl/steps/attachments";
 import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
 import { REFLEXIVE_CONTINUATIONS } from "./dsl/reflexive";
@@ -93,6 +99,7 @@ export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuatio
     ...REFLEXIVE_CONTINUATIONS,
     [PLAY_CHOICES_CONTINUATION]: resumePlayCard,
     [TRIGGER_TARGETS_CONTINUATION]: resumeTriggerTargets,
+    [TRIGGER_DEFLECT_CONTINUATION]: resumeTriggerDeflect,
     [TRIGGER_MODES_CONTINUATION]: resumeTriggerModes,
     [ACTIVATE_CHOICES_CONTINUATION]: resumeActivateAbility,
   },

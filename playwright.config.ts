@@ -114,6 +114,7 @@ const mobileSkip = [
   /real-play[\\/]hidden-battlefield-1387/,
   mobileRealPlayDuplicates,
   /real-play[\\/]auto-resolve-hold-1296/,
+  /real-play[\\/]trigger-deflect-1388/,
   mobileSmokeDuplicates,
   desktopOnlySpec,
 ];

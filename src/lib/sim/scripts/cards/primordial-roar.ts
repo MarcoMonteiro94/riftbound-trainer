@@ -16,7 +16,6 @@ export const PRIMORDIAL_ROAR: CardScript = {
       steps: [
         {
           kind: "choose",
-          when: "resolution",
           filter: { type: "unit" },
           count: { exact: 1 },
           bind: "target",
