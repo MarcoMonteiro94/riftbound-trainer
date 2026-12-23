@@ -168,6 +168,13 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(real).toContain("path: playwright-report/");
     expect(real).toContain('E2E_REAL_PLAY: "1"');
   });
+
+  it("compares red-first against the merged main commit (#1358)", () => {
+    const red = jobBlock(workflow, "red-first");
+    expect(red).toContain("--diff-filter=AM HEAD^1 HEAD");
+    expect(red).toContain("git checkout HEAD^1 -- src supabase tests/unit");
+    expect(red).not.toContain("origin/main");
+  });
 });
 
 describe("Playwright CI parallelism (#882)", () => {

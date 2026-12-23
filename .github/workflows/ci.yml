@@ -428,8 +428,8 @@ jobs:
           cache: pnpm
       - id: specs
         run: |
-          git fetch origin main
-          SPECS=$(git diff --name-only --diff-filter=AM origin/main...HEAD -- 'tests/e2e/real-play/*.spec.ts' | tr '\n' ' ')
+          # HEAD^1 é a main que o CI juntou: src, tools e scripts ficam sempre da mesma versão.
+          SPECS=$(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- 'tests/e2e/real-play/*.spec.ts' | tr '\n' ' ')
           echo "list=$SPECS" >> "$GITHUB_OUTPUT"
           echo "specs: ${SPECS:-none}"
       - if: steps.specs.outputs.list != ''
@@ -437,7 +437,10 @@ jobs:
           # main's app code, this PR's tests and driver. Clear those trees first so the
           # checkout is exactly main's (including files main deleted), never the PR's.
           rm -rf src supabase tests/unit
-          git checkout origin/main -- src supabase tests/unit
+          git checkout HEAD^1 -- src supabase tests/unit
+          # Os testes unitários da main podem importar scripts que o PR ainda não tem; as
+          # fixtures ficam, porque src/lib/sim/ai/levels-tactics.test.ts usa.
+          find tests/unit \( -name '*.test.ts' -o -name '*.test.tsx' \) -delete
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
           pnpm build
