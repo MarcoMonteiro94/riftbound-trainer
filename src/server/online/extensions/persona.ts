@@ -581,7 +581,9 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         persona,
         optionCount,
         actionTimeoutMs: rt.actionTimeoutMs,
-        scale: rt.personaSettings.turnTimeScale,
+        scale:
+          rt.personaSettings.turnTimeScale *
+          (isTable(room) ? rt.personaSettings.tableTimeScale : 1),
         matchId,
         seq,
         continuesTurn,

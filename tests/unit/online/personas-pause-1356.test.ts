@@ -11,7 +11,7 @@ import {
 } from "@/server/online/personas";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
-import type { ActiveRoom } from "@/server/online/room-types";
+import type { ActiveRoom, PersonaActionSample } from "@/server/online/room-types";
 
 const V = 1 as const;
 const NOON = Date.UTC(2026, 11, 22, 12, 0, 0);
@@ -40,6 +40,7 @@ function server(
     readonly store?: MemoryOnlineStore;
     readonly clock?: { now: number };
     readonly persona?: Partial<PersonaSettings>;
+    readonly onPersonaAction?: (sample: PersonaActionSample) => void;
   } = {},
 ) {
   const clock = options.clock ?? { now: NOON };
@@ -77,6 +78,7 @@ function server(
       ...options.persona,
     },
     personaPlayer: heuristicPersonaPlayer,
+    ...(options.onPersonaAction === undefined ? {} : { onPersonaAction: options.onPersonaAction }),
   });
   const queue = new QueueService(manager.runtime, {
     now: () => clock.now,
@@ -330,4 +332,59 @@ describe("#1356 pausa das mesas de personas", () => {
     expect(log(table).length).toBeGreaterThan(before);
     s.queue.close();
   });
+});
+
+describe("#1453 ONLINE_PERSONA_TABLE_TIME_SCALE", () => {
+  /** Atraso das jogadas de persona numa mesa e numa partida contra uma pessoa. */
+  async function delays(tableTimeScale: number) {
+    const samples: PersonaActionSample[] = [];
+    const s = server({
+      persona: {
+        pauseTables: false,
+        waitMinMs: 0,
+        waitMaxMs: 0,
+        turnTimeScale: 0.01,
+        tableTimeScale,
+      },
+      onPersonaAction: (sample) => samples.push(sample),
+    });
+    await s.advance(0);
+    const table = s.tables()[0]!.record.code;
+    const alice = new Person("alice");
+    await s.join(alice);
+    await s.advance(10);
+    const room = s.roomOf(alice);
+    const seat = s.manager.runtime.bindingOf(alice)!.seat;
+    const played = (code: string) => samples.some((sample) => sample.roomCode === code);
+    // Passos curtos: a pessoa só responde o que a partida exige, até as duas salas terem jogadas.
+    for (let step = 0; step < 200 && !(played(table) && played(room.record.code)); step += 1) {
+      await s.advance(200);
+      const legal = room.session!.legalFor(seat).find((intent) => intent.type !== "concede");
+      if (legal === undefined) continue;
+      await s.send(alice, {
+        type: "intent",
+        v: V,
+        intentId: `alice-${step}`,
+        expectedSeq: room.session!.seq,
+        intent: legal,
+      });
+    }
+    s.queue.close();
+    const of = (code: string) =>
+      samples.filter((sample) => sample.roomCode === code).map((sample) => sample.delayMs);
+    return { table: of(table), person: of(room.record.code) };
+  }
+
+  it("multiplica o tempo só na mesa persona x persona", async () => {
+    // turnTimeScale 0,01 deixa as duas partidas em dezenas de ms por jogada.
+    const base = await delays(1);
+    const slow = await delays(100);
+    expect(base.table.length).toBeGreaterThan(0);
+    expect(base.person.length).toBeGreaterThan(0);
+    expect(slow.table.length).toBeGreaterThan(0);
+    expect(slow.person.length).toBeGreaterThan(0);
+    expect(Math.max(...base.table, ...base.person, ...slow.person)).toBeLessThan(150);
+    // 0,01 × 100 volta aos tempos de catálogo, de centenas de ms para cima.
+    expect(Math.min(...slow.table)).toBeGreaterThan(200);
+  }, 60_000);
 });

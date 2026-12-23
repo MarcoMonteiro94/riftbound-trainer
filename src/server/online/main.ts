@@ -64,6 +64,7 @@ async function main(): Promise<void> {
       waitMinMs: config.personaWaitMinMs,
       waitMaxMs: config.personaWaitMaxMs,
       turnTimeScale: config.personaTurnTimeScale,
+      tableTimeScale: config.personaTableTimeScale,
       rematchRefuseRate: config.personaRematchRefuseRate,
     },
     personaPlayer: serverPersonaPlayer(config),

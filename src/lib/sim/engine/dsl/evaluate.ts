@@ -14,6 +14,7 @@
  * read (190.3.d): no filter asks for it.
  */
 
+import { readable } from "../readable";
 import { costOfCard } from "../card-cost";
 import { InternalEngineError } from "../errors";
 import { hasKeyword, keywordValue } from "../keywords";
@@ -1233,21 +1234,24 @@ export function objectsMatching(
   ctx: EvalContext,
   options: MatchOptions = {},
 ): CardInstanceId[] {
+  // #1453: a varredura só lê; num rascunho, cada acesso passaria por um trap do Immer.
+  // Os efeitos continuam vindo do rascunho, que é o que o cache de `allEffects` reconhece.
+  const plain = readable(state);
   // Os efeitos contínuos são derivados uma vez por chamada, não por objeto (#599).
   let derived: readonly ContinuousEffect[] | undefined;
   const effects = () =>
     (derived ??= allEffects(state, ctx.defs, ctx.rules.effectProviders, EVALUATE_EFFECTS));
-  const scan: MatchOptions = { locate: locatorOf(state), effects };
+  const scan: MatchOptions = { locate: locatorOf(plain), effects };
   const untargetable = (id: CardInstanceId) =>
-    isUntargetable(state, id, ctx, effects(), scan.locate!(id));
+    isUntargetable(plain, id, ctx, effects(), scan.locate!(id));
   return [
-    ...Object.keys(state.cards).map(cardInstanceId),
-    ...state.chain.items
+    ...Object.keys(plain.cards).map(cardInstanceId),
+    ...plain.chain.items
       .filter((item) => item.kind === "ability")
       .map((item) => cardInstanceId(item.id)),
   ].filter(
     (id) =>
-      matchesFilter(state, id, filter, ctx, scan) &&
+      matchesFilter(plain, id, filter, ctx, scan) &&
       !(options.targeting === true && untargetable(id)),
   );
 }

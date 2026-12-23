@@ -51,6 +51,8 @@ export interface PersonaSettings {
   readonly waitMaxMs: number;
   /** Multiplicador da faixa de tempo por jogada (1 = valores do catálogo). */
   readonly turnTimeScale: number;
+  /** Multiplicador extra só nas mesas persona x persona (#1453). */
+  readonly tableTimeScale: number;
   /** Override de teste/local da chance de recusar Rematch; null = valor da persona. */
   readonly rematchRefuseRate: number | null;
 }
@@ -64,6 +66,7 @@ export const DEFAULT_PERSONA_SETTINGS: PersonaSettings = Object.freeze({
   waitMinMs: 20_000,
   waitMaxMs: 30_000,
   turnTimeScale: 1,
+  tableTimeScale: 1,
   rematchRefuseRate: null,
 });
 

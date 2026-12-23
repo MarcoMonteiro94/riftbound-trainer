@@ -127,9 +127,12 @@ export function* legalIntentSteps(
     concede,
   ];
   const offeredAbilities = new Set<string>();
+  const runeVerdict = runeVerdicts(state, check);
   const legal: IntentInput[] = [];
   for (const intent of candidates) {
-    if (intent.type !== "activateAbility") {
+    if (intent.type === "activateRune") {
+      if (runeVerdict(intent)) legal.push(intent);
+    } else if (intent.type !== "activateAbility") {
       if (check(intent)) legal.push(intent);
     } else {
       const key = JSON.stringify([intent.sourceId, intent.abilityId]);
@@ -140,6 +143,38 @@ export function* legalIntentSteps(
     yield;
   }
   return legal;
+}
+
+/**
+ * #1453: runas iguais em tudo menos o id recebem o mesmo veredito, então um dry run basta por
+ * grupo (12 runas na Base davam 24 dry runs por lista). Uma runa que algum efeito, replacement
+ * ou contador cita pelo id é conferida sozinha.
+ */
+function runeVerdicts(
+  state: GameState,
+  check: (intent: IntentInput) => boolean,
+): (intent: Extract<IntentInput, { type: "activateRune" }>) => boolean {
+  const verdicts = new Map<string, boolean>();
+  let references: string | undefined;
+  return (intent) => {
+    const rune = state.cards[intent.runeId as CardInstanceId];
+    references ??= JSON.stringify([
+      state.effects,
+      state.replacements,
+      state.delayed,
+      state.abilityUses,
+      state.chain,
+      state.showdown,
+    ]);
+    // O timestamp só ordena os efeitos cuja fonte é a carta, e uma runa básica não tem passivo.
+    const { id, timestamp: _timestamp, ...traits } = rune!;
+    void _timestamp;
+    if (references.includes(`"${id}"`) || references.includes(`"${id}:`)) return check(intent);
+    const key = `${intent.ability}:${JSON.stringify(traits)}`;
+    let verdict = verdicts.get(key);
+    if (verdict === undefined) verdicts.set(key, (verdict = check(intent)));
+    return verdict;
+  };
 }
 
 /**

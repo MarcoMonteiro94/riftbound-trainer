@@ -133,6 +133,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     waitMinMs: options.waitMinMs ?? 0,
     waitMaxMs: options.waitMaxMs ?? 0,
     turnTimeScale: options.turnTimeScale ?? 1,
+    tableTimeScale: 1,
     rematchRefuseRate: 0,
   };
   const manager = new RoomManager({
