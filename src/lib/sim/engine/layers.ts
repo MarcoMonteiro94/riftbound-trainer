@@ -19,7 +19,7 @@
  * only `mightForReference` turns it into 0 (143.2.c).
  */
 
-import { castDraft, type Draft } from "immer";
+import { castDraft, original, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
 import { attachedEffectAlive, restoreCopiedTraits } from "./copies";
 import { changeController } from "./movement";
@@ -160,6 +160,16 @@ export function allEffects(
   filter?: EffectOpFilter,
 ): ContinuousEffect[] {
   const plain = readable(state);
+  // #1453: um rascunho já escrito vira um snapshot novo a cada leitura, quase sempre igual ao
+  // anterior (os dry runs de `legalIntents` leem os efeitos várias vezes entre duas escritas).
+  // Só vale sobre uma base imutável: o snapshot divide com ela o que não foi escrito.
+  const base =
+    plain === state || isReadOnly(plain)
+      ? undefined
+      : (original(state as Draft<GameState>) as GameState | undefined);
+  if (base !== undefined && isReadOnly(base)) {
+    return draftEffects(base, plain, defs, providers, filter);
+  }
   // #599: o resultado depende só do estado, das defs e dos providers. Um estado congelado
   // (saída de `produce`) nunca muda, então vale guardar o cálculo por identidade: sem isso,
   // cada leitura de Might/keyword de cada unidade refaz todos os passivos do jogo.
@@ -200,6 +210,71 @@ function computeEffects(
   const accepted =
     filter === undefined ? provided : provided.filter((effect) => filter.accepts(effect.op.kind));
   return [...stored, ...accepted];
+}
+
+interface DraftEffects {
+  readonly state: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly providers: readonly EffectProvider[];
+  readonly filter: EffectOpFilter | undefined;
+  readonly effects: readonly ContinuousEffect[];
+}
+
+/** Os últimos cálculos sobre rascunhos de um mesmo estado base, o mais recente primeiro. */
+const draftCache = new WeakMap<GameState, DraftEffects[]>();
+const DRAFT_CACHE_SIZE = 4;
+
+/**
+ * `computeEffects` de um rascunho: reaproveita um cálculo anterior só quando o snapshot é
+ * estruturalmente igual ao daquele (valores e ordem das chaves). Os providers são puros, então
+ * o resultado é o mesmo de calcular de novo (#1453).
+ */
+function draftEffects(
+  base: GameState,
+  plain: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+  filter: EffectOpFilter | undefined,
+): ContinuousEffect[] {
+  let entries = draftCache.get(base);
+  if (entries === undefined) draftCache.set(base, (entries = []));
+  const hit = entries.find(
+    (entry) =>
+      entry.filter === filter &&
+      entry.providers === providers &&
+      entry.defs === defs &&
+      sameValue(entry.state, plain),
+  );
+  if (hit !== undefined) return hit.effects.slice();
+  const effects = computeEffects(plain, defs, providers, filter);
+  entries.unshift({ state: plain, defs, providers, filter, effects });
+  if (entries.length > DRAFT_CACHE_SIZE) entries.pop();
+  return effects.slice();
+}
+
+/** Igualdade estrutural de dados do estado; referências compartilhadas param a descida. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") {
+    return Number.isNaN(a) && Number.isNaN(b);
+  }
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) if (!sameValue(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  const others = Object.keys(b);
+  if (keys.length !== others.length) return false;
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i]!;
+    if (others[i] !== key) return false;
+    if (!sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) {
+      return false;
+    }
+  }
+  return true;
 }
 
 interface EffectsCacheEntry {

@@ -206,6 +206,18 @@ ninguém presente não conta. A mesa pausada não tem prazo de ação nem expira
 Ligada por padrão; `ONLINE_PERSONA_PAUSE_TABLES=0` desliga. Quem assiste a uma
 mesa pausada vê o tabuleiro parado, sem aviso.
 
+## Ritmo das mesas e CPU (#1453)
+
+`ONLINE_PERSONA_TABLE_TIME_SCALE` (padrão `1`) multiplica o tempo por jogada só
+quando os dois assentos são personas; vale junto com
+`ONLINE_PERSONA_TURN_TIME_SCALE`, e a persona que enfrenta uma pessoa não muda
+de ritmo. `2` faz as mesas jogarem com metade da frequência.
+
+CPU por jogada de persona, partidas e seeds fixas (`scripts/bench/persona-moves.ts`):
+rode o bench empacotado nas duas versões e compare; `--hashes=arquivo` grava o
+hash da sequência de intents de cada partida, para conferir que um ganho de
+desempenho não mudou jogada nenhuma.
+
 ## Modo rápido e calibração (#1317)
 
 `pnpm personas:fast -- --games=1104 --seed=1 --mode=ranked` (`tools/persona-arena.ts`
@@ -349,6 +361,7 @@ servidor novo em produção aguardam o OK do Marco.
 | `ONLINE_PERSONA_RANKED`                  |               `0` | Permitir Ranked entre pessoa e persona (default desligado até os pontos estabilizarem; exige migration 0016) |
 | `ONLINE_PERSONA_WAIT_MIN_MS` / `_MAX_MS` | `20000` / `30000` | Faixa sorteada de espera do ticket antes da persona                                                          |
 | `ONLINE_PERSONA_TURN_TIME_SCALE`         |               `1` | Multiplicador da faixa de tempo por jogada (E2E local usa valor pequeno)                                     |
+| `ONLINE_PERSONA_TABLE_TIME_SCALE`        |               `1` | Multiplica o tempo por jogada só nas mesas persona × persona (maior = mesas mais lentas e menos CPU)         |
 | `ONLINE_PERSONA_REMATCH_REFUSE_RATE`     |             vazio | Override 0..1 da chance de recusar Rematch; vazio usa a da persona                                           |
 
 As variáveis estão documentadas em `.env.example`.

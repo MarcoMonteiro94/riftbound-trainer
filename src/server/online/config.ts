@@ -60,6 +60,7 @@ export interface OnlineServerConfig {
   readonly personaWaitMinMs: number;
   readonly personaWaitMaxMs: number;
   readonly personaTurnTimeScale: number;
+  readonly personaTableTimeScale: number;
   /** null: use each persona's own rematch refusal rate. */
   readonly personaRematchRefuseRate: number | null;
 }
@@ -98,6 +99,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   personaWaitMinMs: DEFAULT_PERSONA_SETTINGS.waitMinMs,
   personaWaitMaxMs: DEFAULT_PERSONA_SETTINGS.waitMaxMs,
   personaTurnTimeScale: DEFAULT_PERSONA_SETTINGS.turnTimeScale,
+  personaTableTimeScale: DEFAULT_PERSONA_SETTINGS.tableTimeScale,
   personaRematchRefuseRate: DEFAULT_PERSONA_SETTINGS.rematchRefuseRate,
 };
 
@@ -332,6 +334,12 @@ export function loadOnlineConfig(
       env,
       "ONLINE_PERSONA_TURN_TIME_SCALE",
       defaults.personaTurnTimeScale,
+      { min: 0 },
+    ),
+    personaTableTimeScale: parseEnvFloat(
+      env,
+      "ONLINE_PERSONA_TABLE_TIME_SCALE",
+      defaults.personaTableTimeScale,
       { min: 0 },
     ),
     personaRematchRefuseRate: parseOptionalRate(env, "ONLINE_PERSONA_REMATCH_REFUSE_RATE"),

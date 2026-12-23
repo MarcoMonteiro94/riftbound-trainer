@@ -10,6 +10,7 @@
 
 import { castDraft, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
+import { readable } from "./readable";
 import { endAttachedEffects } from "./copies";
 import { ConservationError } from "./errors";
 import type {
@@ -141,11 +142,13 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
     GameState["players"][Seat],
   ][]) {
     for (const zone of PLAYER_CARD_ZONES) {
-      const list = zones[zone];
+      // #1453: num rascunho, `includes` passa por um trap do Immer a cada id.
+      const list = zones[zone] && readable(zones[zone]);
       if (list !== undefined && list.includes(id)) return { zone, seat };
     }
   }
-  for (const [battlefield, bf] of state.battlefields.entries()) {
+  for (const [battlefield, draft] of state.battlefields.entries()) {
+    const bf = readable(draft);
     if (bf.card === id) return { zone: "battlefieldCard", battlefield };
     if (bf.units.includes(id)) return { zone: "battlefield", battlefield, slot: "units" };
     if (bf.gear.includes(id)) return { zone: "battlefield", battlefield, slot: "gear" };
