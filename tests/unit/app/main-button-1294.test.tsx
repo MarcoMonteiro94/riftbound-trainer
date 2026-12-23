@@ -119,11 +119,15 @@ describe("main button position preference (#1294)", () => {
   it("parses known choices, resolves defaults per layout and persists the device choice", () => {
     expect(parseMainButtonPosition("center")).toBe("center");
     expect(parseMainButtonPosition("classic")).toBe("classic");
-    expect(parseMainButtonPosition("side")).toBeNull();
+    expect(parseMainButtonPosition("side")).toBe("side");
+    expect(parseMainButtonPosition("hand")).toBe("hand");
+    expect(parseMainButtonPosition("table")).toBe("table");
+    expect(parseMainButtonPosition("nope")).toBeNull();
     expect(parseMainButtonPosition(null)).toBeNull();
     expect(resolveMainButtonPosition(null, true)).toBe("center");
     expect(resolveMainButtonPosition("classic", true)).toBe("classic");
-    expect(resolveMainButtonPosition("center", false)).toBe("classic");
+    expect(resolveMainButtonPosition(null, false)).toBe("classic");
+    expect(resolveMainButtonPosition("center", false)).toBe("center");
 
     const changed = vi.fn();
     window.addEventListener(MAIN_BUTTON_CHANGE_EVENT, changed);
@@ -143,17 +147,25 @@ describe("main button position preference (#1294)", () => {
     expect(settings.textContent).toContain("Main button");
     expect(settings.textContent).toContain("Where Resolve, Pass Focus and End Turn appear.");
     const radios = [...settings.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    expect(radios.map((radio) => radio.value)).toEqual(["center", "classic"]);
-    expect(radios[0]!.checked).toBe(true);
-    expect(radios[1]!.checked).toBe(false);
+    expect(radios.map((radio) => radio.value)).toEqual([
+      "center",
+      "side",
+      "hand",
+      "table",
+      "classic",
+    ]);
+    const centerRadio = radios.find((radio) => radio.value === "center")!;
+    const classicRadio = radios.find((radio) => radio.value === "classic")!;
+    expect(centerRadio.checked).toBe(true);
+    expect(classicRadio.checked).toBe(false);
     expect(settings.textContent).toContain("Between the battlefields and your zone.");
 
     const table = () => container.querySelector('[data-testid="match-table"]')!;
     expect(table().getAttribute("data-main-button")).toBe("center");
     expect(container.querySelector('[data-testid="main-action-band"]')).not.toBeNull();
 
-    act(() => radios[1]!.click());
-    expect(radios[1]!.checked).toBe(true);
+    act(() => classicRadio.click());
+    expect(classicRadio.checked).toBe(true);
     expect(settings.textContent).toContain(
       "Resolve in this side panel, Pass Focus on the battlefield, End Turn in the column.",
     );
@@ -161,19 +173,21 @@ describe("main button position preference (#1294)", () => {
     expect(table().getAttribute("data-main-button")).toBe("classic");
     expect(container.querySelector('[data-testid="main-action-band"]')).toBeNull();
 
-    act(() => radios[0]!.click());
+    act(() => centerRadio.click());
     expect(table().getAttribute("data-main-button")).toBe("center");
     expect(container.querySelector('[data-testid="main-action-band"]')).not.toBeNull();
   });
 
-  it("uses Classic on phones regardless of a stored Center", () => {
-    window.localStorage.setItem(MAIN_BUTTON_STORAGE_KEY, "center");
+  it("defaults to Classic on phones and honors a stored position on either layout", () => {
     setDesktop(false);
     function Probe() {
       return <span data-testid="position">{useMainButtonPosition()}</span>;
     }
     act(() => root.render(<Probe />));
     expect(container.querySelector('[data-testid="position"]')!.textContent).toBe("classic");
+    window.localStorage.setItem(MAIN_BUTTON_STORAGE_KEY, "center");
+    act(() => root.render(<Probe key="stored" />));
+    expect(container.querySelector('[data-testid="position"]')!.textContent).toBe("center");
   });
 });
 

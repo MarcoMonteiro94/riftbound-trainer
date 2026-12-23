@@ -51,6 +51,7 @@
 
 import {
   applyIntent,
+  cardInstanceId,
   getMight,
   hashState,
   hashValue,
@@ -95,6 +96,11 @@ export interface TurnPlannerWeights {
   readonly win: number;
   /** Peso da mudança causada pelo turno simulado do oponente. */
   readonly response: number;
+  /**
+   * Atacar cedo (#1354): por Might de unidade nossa posta em jogo neste turno e
+   * por Might movida para um campo que não controlamos. 0 (padrão) não muda nenhuma decisão.
+   */
+  readonly pressure: number;
 }
 
 export const DEFAULT_TURN_PLANNER_WEIGHTS: TurnPlannerWeights = Object.freeze({
@@ -105,6 +111,7 @@ export const DEFAULT_TURN_PLANNER_WEIGHTS: TurnPlannerWeights = Object.freeze({
   unusedEnergy: 0.25,
   win: 1000,
   response: 1,
+  pressure: 0,
 });
 
 export interface TurnPlannerOptions {
@@ -451,6 +458,65 @@ function* resolveToStable(
   return { status: "dead", state: current };
 }
 
+/**
+ * Pressão de uma jogada nossa, na posição antes dela (#1354): a Might da
+ * unidade que entra em jogo, ou a Might do Standard Move para um campo que não
+ * controlamos. 0 para qualquer outra jogada.
+ */
+function pressureMight(
+  view: GameState,
+  intent: IntentInput,
+  opts: NormalizedOptions,
+  rules: EngineRules,
+): number {
+  if (opts.weights.pressure === 0) return 0;
+  const { defs } = opts;
+  if (intent.type === "playCard") {
+    const card = view.cards[cardInstanceId(intent.cardId)];
+    const def = card === undefined ? undefined : defs[card.defId];
+    return def?.type === "unit" ? (def.might ?? 0) : 0;
+  }
+  if (intent.type !== "standardMove" || intent.destination.kind !== "battlefield") return 0;
+  const { id } = intent.destination;
+  const field = view.battlefields.find((candidate) => candidate.card === id);
+  if (field === undefined || field.controller === intent.seat) return 0;
+  return intent.unitIds.reduce(
+    (sum, unit) =>
+      sum + Math.max(0, getMight(view, defs, cardInstanceId(unit), rules.effectProviders)),
+    0,
+  );
+}
+
+/**
+ * Com peso de pressão, a maior unidade jogável e o maior ataque legal a cada
+ * campo também são candidatos: o heurístico pode deixá-los fora dos K melhores.
+ */
+function withPressure(
+  candidates: readonly IntentInput[],
+  view: GameState,
+  legal: readonly IntentInput[],
+  opts: NormalizedOptions,
+  rules: EngineRules,
+): readonly IntentInput[] {
+  if (opts.weights.pressure === 0) return candidates;
+  const best = new Map<string, { intent: IntentInput; might: number }>();
+  for (const intent of legal) {
+    const might = pressureMight(view, intent, opts, rules);
+    if (might <= 0) continue;
+    const slot =
+      intent.type === "standardMove" && intent.destination.kind === "battlefield"
+        ? intent.destination.id
+        : "play";
+    const current = best.get(slot);
+    if (current === undefined || might > current.might) best.set(slot, { intent, might });
+  }
+  const taken = new Set(candidates.map(intentKey));
+  const extra = [...best.values()]
+    .map((entry) => entry.intent)
+    .filter((intent) => !taken.has(intentKey(intent)));
+  return [...candidates, ...extra];
+}
+
 /** Melhores K pelo heurístico, mais os intents que fecham turno/chain/showdown. */
 function rankedCandidates(
   baseInput: BotInput,
@@ -743,6 +809,8 @@ function translateAction(
 
 interface PlanStep {
   readonly action: IntentInput;
+  /** Pressão desta ação (só nossas; ver `pressureMight`). */
+  readonly pressure?: number;
   /** Projeção prevista antes desta ação (para reaproveitar o plano). */
   readonly expectedView: GameState;
 }
@@ -769,6 +837,12 @@ interface Node {
 interface PendingPlan {
   readonly seat: Seat;
   readonly steps: readonly PlanStep[];
+}
+
+/** Parcela de pressão de um plano (0 quando o peso é 0). */
+function pressureValue(steps: readonly PlanStep[], weights: TurnPlannerWeights): number {
+  if (weights.pressure === 0) return 0;
+  return weights.pressure * steps.reduce((sum, step) => sum + (step.pressure ?? 0), 0);
 }
 
 /** Compara opções fora do turno próprio/chain/decisions com a mesma nota. */
@@ -1016,6 +1090,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         const step: PlanStep | null = isOwn
           ? {
               action: intent,
+              pressure: pressureMight(preState, intent, opts, rules),
               expectedView: steps.length === 0 ? view : picked.view,
             }
           : null;
@@ -1043,7 +1118,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         if (intent.type === "endTurn") {
           const baseline = evaluatePosition(preState, seat, opts.defs, rules, opts.weights);
           const wasted = opts.weights.unusedEnergy * unusedResources(preState, seat);
-          const ownScore = baseline - wasted;
+          const ownScore = baseline - wasted + pressureValue(steps, opts.weights);
           const plan: Plan = {
             steps,
             ownEndState: preState,
@@ -1087,7 +1162,13 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
               rules,
               legal: legalAtNode,
             });
-        const candidates = rankedCandidates(baseInput, legalAtNode, opts);
+        const candidates = withPressure(
+          rankedCandidates(baseInput, legalAtNode, opts),
+          node.state,
+          legalAtNode,
+          opts,
+          rules,
+        );
         for (const candidate of candidates) {
           if (budget.used >= budget.limit) {
             exhausted = true;
@@ -1101,7 +1182,11 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
             }
             continue;
           }
-          const step: PlanStep = { action: candidate, expectedView: nodeView };
+          const step: PlanStep = {
+            action: candidate,
+            expectedView: nodeView,
+            pressure: pressureMight(node.state, candidate, opts, rules),
+          };
           const steps = [...node.steps, step];
           const childRng = node.rng;
           if (applied.state.status.kind === "finished") {
@@ -1124,7 +1209,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
             const postEnd = applied.state;
             const baseline = evaluatePosition(ownEnd, seat, opts.defs, rules, opts.weights);
             const wasted = opts.weights.unusedEnergy * unusedResources(ownEnd, seat);
-            const ownScore = baseline - wasted;
+            const ownScore = baseline - wasted + pressureValue(steps, opts.weights);
             const finished = postEnd.status.kind === "finished";
             const finalScore = finished
               ? evaluatePosition(postEnd, seat, opts.defs, rules, opts.weights)
@@ -1193,7 +1278,10 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       nextNodes.sort((a, b) => {
         const ea = evaluatePosition(a.state, seat, opts.defs, rules, opts.weights);
         const eb = evaluatePosition(b.state, seat, opts.defs, rules, opts.weights);
-        return eb - ea || a.order - b.order;
+        return (
+          eb + pressureValue(b.steps, opts.weights) - (ea + pressureValue(a.steps, opts.weights)) ||
+          a.order - b.order
+        );
       });
       active = nextNodes.slice(0, opts.beamWidth);
     }

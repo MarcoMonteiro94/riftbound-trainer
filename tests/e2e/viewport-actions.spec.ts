@@ -157,7 +157,8 @@ test("mobile: play, move and finish the turn with no scroll and 44px targets", a
   await withinViewport(page, chainAction(page));
   const box = (await chainAction(page).boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
-  for (let i = 0; i < 5; i++) {
+  // #1295: the shared 500ms lock also guards Classic; wait for it to clear.
+  for (let i = 0; i < 20; i++) {
     const label = (await chainAction(page).textContent())?.trim();
     if (label === "End Turn") break;
     await answerChainWindow(page);
