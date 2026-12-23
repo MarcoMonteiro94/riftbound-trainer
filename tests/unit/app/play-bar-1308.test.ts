@@ -114,14 +114,23 @@ describe("play bar obstacles (#1308)", () => {
   });
 });
 
-describe("bot toast landscape CSS (#1343)", () => {
-  it("hides the visual toast and keeps a visually hidden status on landscape phones", () => {
+describe("bot status live region CSS (#1343/#1358)", () => {
+  it("keeps only the visually hidden live region on landscape phones", () => {
     const css = readFileSync(
       path.join(process.cwd(), "src/app/practice/log-toast.module.css"),
       "utf8",
     );
     expect(css).toMatch(/@media \(max-width: 899\.98px\) and \(max-height: 500px\)/);
     expect(css).toMatch(/\.srStatus\s*\{[^}]*clip-path:\s*inset\(50%\)/s);
-    expect(css).toMatch(/\.toast\s*\{\s*display:\s*none;/);
+    expect(css).not.toMatch(/\.toast\b/);
+    expect(css).not.toMatch(/\.label\b/);
+  });
+
+  it("no practice CSS targets the removed log-toast button", () => {
+    const css = readFileSync(
+      path.join(process.cwd(), "src/app/practice/match-table.module.css"),
+      "utf8",
+    );
+    expect(css).not.toMatch(/log-toast/);
   });
 });

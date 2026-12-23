@@ -160,8 +160,12 @@ for (const shape of SHAPES) {
     const page = await context.newPage();
 
     await page.goto("/online");
-    await page.getByTestId("quick-match").click();
-    await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, { timeout: 20_000 });
+    await page.getByTestId("play-go").click();
+    // The table counts down (#1302) without saying who the opponent is.
+    await expect(
+      page.getByTestId("match-found-countdown").or(page.getByTestId("match-table")),
+    ).toBeAttached({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, { timeout: 30_000 });
     await expect(page.getByTestId("match-table")).toBeVisible();
 
     // The persona deck is shown under the persona's nick, never the tournament name.

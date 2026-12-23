@@ -8,9 +8,14 @@ describe("scenarios", () => {
     const second = createScenarioController(id);
     expect(hashState(first.getState())).toBe(hashState(second.getState()));
     const scenario = SCENARIOS[id];
-    expect(hashState(first.getState())).toBe(
-      hashState(replay(scenario.config, scenario.intents, scenario.defs).state),
-    );
+    if (scenario.baselineState !== undefined) {
+      // #1295: the full-board fixture starts from a ready baseline state.
+      expect(hashState(first.getState())).toBe(hashState(scenario.baselineState));
+    } else {
+      expect(hashState(first.getState())).toBe(
+        hashState(replay(scenario.config, scenario.intents, scenario.defs).state),
+      );
+    }
     expect(first.viewer).toBe(scenario.viewer);
     // The prefix is the baseline: nothing to undo yet.
     expect(first.canUndo()).toBe(false);

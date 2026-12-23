@@ -803,7 +803,7 @@ export async function runFlowMatch(
 
   const openSpectator = async (code: string): Promise<PlayerSession> => {
     const session = await openSession("spectator", "desktop");
-    await session.page.goto("/online");
+    await session.page.goto("/online?view=room");
     await waitVisible(
       session.page.getByTestId("watch-room-code-input"),
       options.stallTimeoutMs,
@@ -990,20 +990,20 @@ export async function runFlowMatch(
     if (options.flow === "quick") {
       await Promise.all([p1.page.goto("/online"), p2.page.goto("/online")]);
       await waitVisible(
-        p1.page.getByTestId("quick-match"),
+        p1.page.getByTestId("play-go"),
         options.stallTimeoutMs,
         "lobby-stalled",
-        "Quick match button never appeared on p1",
+        "Find match button never appeared on p1",
         "p1",
       );
       await waitVisible(
-        p2.page.getByTestId("quick-match"),
+        p2.page.getByTestId("play-go"),
         options.stallTimeoutMs,
         "lobby-stalled",
-        "Quick match button never appeared on p2",
+        "Find match button never appeared on p2",
         "p2",
       );
-      await p1.page.getByTestId("quick-match").click();
+      await p1.page.getByTestId("play-go").click();
       await waitVisible(
         p1.page.getByTestId("queue-status").or(p1.page.getByTestId("match-table")),
         options.stallTimeoutMs,
@@ -1011,7 +1011,7 @@ export async function runFlowMatch(
         "Quick match did not start waiting on p1",
         "p1",
       );
-      await p2.page.getByTestId("quick-match").click();
+      await p2.page.getByTestId("play-go").click();
       await waitUrl(
         p1.page,
         /\/online\/room\/[A-Z2-9]{4,16}$/,

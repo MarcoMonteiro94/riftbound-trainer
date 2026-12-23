@@ -1,20 +1,20 @@
 # Hub entry
 
-A player opens `/online`, sees the create/join/Quick match/watch entries, gets clear English validation for bad seeds or room codes, creates a named room with an optional seed, shares its invite link, and joins a friend's room by code; a third player, an unknown code or an invalid route gets a readable error instead of a broken screen.
+A player opens `/online?view=room` (plain `/online` is the Play table, #1302), sees the private room and watch entries, gets clear English validation for bad seeds or room codes, creates a named room with an optional seed, shares its invite link, and joins a friend's room by code; a third player, an unknown code or an invalid route gets a readable error instead of a broken screen.
 
 ## Sub-features
 
 - `hub-seed` rejects a non-numeric seed from `?seed=` and disables Create room with the English range message.
 - `hub-join-code` validates a malformed room code locally (4–16 uppercase letters and digits) without leaving `/online`.
 - `hub-watch-code` validates the Watch a room code with the same rule.
-- `hub-create` creates a room as Player 1 with the typed name, optional seed and a sessionStorage token (never in the URL).
+- `hub-create` creates a room as Player 1 with the typed name, optional seed and a localStorage token (never in the URL).
 - `hub-copy-invite` copies `/online/room/<code>` and flips the button to `Link copied`.
 - `hub-join` lets Player 2 join through the hub with a name; both lobbies show presence and `Your opponent is here`.
 - `hub-errors` shows `Room is full` for a third seat, `Room ZZZZZZZZ was not found` for an unknown code, and `Room not found` / `That room code is not valid.` for a malformed route.
 
 ## How to get to it (user POV)
 
-- Open `/online` from the Play hub or directly; the hub has `Create room`, `Join with code`, `Quick match` and the `Watch a room` form.
+- Open `/online?view=room`; the hub has `Private room` (`open-private`, then `Create room` and `Join with code`) and the `Watch a room` form.
 - Open `/online?seed=abc` to see the seed validation state; open `/online/room/<code>` directly (or with a bad code) to hit the room route states.
 
 ## Driving it with verify-online
@@ -35,4 +35,4 @@ Preconditions:
 - Room codes exclude `0`, `1`, `I` and `O`; the generated code is 8 characters even though the schema accepts 4–16.
 - The hub input strips non-digits from the seed as you type, so `?seed=abc` is the reliable way to prove the validation message.
 - Clipboard writes need a secure context/host permission; if the clipboard cannot be read, the button state and fallback invite URL are still the proof.
-- `tests/e2e/online-entry-926.spec.ts` pins the Quick match button height (44–52px) and its top alignment with the Watch a room form after #939.
+- `tests/e2e/online-entry-926.spec.ts` pins the height of the table's search button.

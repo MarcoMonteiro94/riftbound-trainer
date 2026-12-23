@@ -68,14 +68,14 @@ describe("offline UI states (#997)", () => {
       </OfflineProvider>,
     );
     expect(host.querySelector('[data-testid="online-offline-banner"]')).toBeNull();
-    expect((host.querySelector('[data-testid="quick-match"]') as HTMLButtonElement).disabled).toBe(
+    expect((host.querySelector('[data-testid="open-private"]') as HTMLButtonElement).disabled).toBe(
       false,
     );
     setOnline(false);
     const banner = host.querySelector('[data-testid="online-offline-banner"]');
     expect(banner?.getAttribute("role")).toBe("status");
     expect(banner?.textContent).toContain("Online play needs a connection");
-    for (const testId of ["quick-match", "watch-room", "join-room-inline", "open-private"]) {
+    for (const testId of ["watch-room", "join-room-inline", "open-private"]) {
       const button = host.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement;
       expect(button, testId).not.toBeNull();
       expect(button.disabled, testId).toBe(true);

@@ -5,7 +5,7 @@ test.describe("property harness timeouts (#1292)", () => {
   test("click returns in a few seconds on a covered button that disappears", async ({ page }) => {
     await page.setContent(`
       <button id="target" style="position:absolute;left:100px;top:100px;width:120px;height:40px">Target</button>
-      <div data-testid="log-toast" style="position:absolute;left:0;top:0;width:400px;height:300px"></div>
+      <div data-testid="cover" style="position:absolute;left:0;top:0;width:400px;height:300px"></div>
     `);
     await page.evaluate(() => {
       window.setTimeout(() => document.getElementById("target")?.remove(), 150);

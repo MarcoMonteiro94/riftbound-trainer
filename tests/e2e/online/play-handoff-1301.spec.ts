@@ -1,6 +1,6 @@
 /**
- * #1301: Online e Friend saem do /play com deck e modo prontos. "Find Casual match" já chega
- * no /online buscando, e "Create a room" já abre a sala, sem um segundo toque.
+ * #1301/#1302: "Find Casual match" busca na própria mesa do /play, e "Create a room" sai dela
+ * com o deck pronto e já abre a sala, sem um segundo toque.
  */
 
 import { expect, test } from "@playwright/test";
@@ -17,7 +17,7 @@ test.afterAll(async () => {
   await fixture.stop();
 });
 
-test("Find Casual match on /play starts the search on arrival and pairs two players", async ({
+test("Find Casual match on /play searches on the table and pairs two players", async ({
   browser,
 }) => {
   const contexts = [await newAuthedContext(browser), await newAuthedContext(browser)];
@@ -26,7 +26,7 @@ test("Find Casual match on /play starts the search on arrival and pairs two play
   await openPlay(pageA!);
   await chooseDeck(pageA!, "garen");
   await pageA!.getByRole("button", { name: "Find Casual match" }).click();
-  await expect(pageA!).toHaveURL(/\/online$/);
+  await expect(pageA!).toHaveURL(/\/play$/);
   await expect(pageA!.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
 
   await openPlay(pageB!);
