@@ -4389,10 +4389,16 @@
   pointer-events: none;
 }
 
+.bfUnits:has(.fan[data-fan-laid]),
+.bfUnitsYou:has(.fan[data-fan-laid]) {
+  pointer-events: none;
+}
+
 .bfUnits .fan[data-fan-laid],
 .bfUnitsYou .fan[data-fan-laid] {
   position: relative;
   display: block;
+  pointer-events: none;
   width: 100%;
   height: var(--fan-height, var(--bf-unit-h));
   padding: 0;
@@ -4471,6 +4477,25 @@
 
   .bfUnitsYou[data-unit-row="you"]:has(.fan[data-fan-wide="true"]) {
     right: 0;
+  }
+
+  /* Com um lado só, a arte sai do meio e encosta no lado livre: logo depois do
+     Facedown quando as unidades são suas, na ponta direita quando são do
+     oponente (que então começa depois do Facedown). */
+  .bfSide[data-sides="you"]:has(.fan[data-fan-wide="true"]) {
+    justify-content: flex-start;
+  }
+
+  .bfSide[data-sides="you"]:has(.fan[data-fan-wide="true"]) > [data-bf-art] {
+    margin-left: var(--fan-facedown-w, 0px);
+  }
+
+  .bfSide[data-sides="opponent"]:has(.fan[data-fan-wide="true"]) {
+    justify-content: flex-end;
+  }
+
+  .bfSide[data-sides="opponent"] > .bfUnits:has(.fan[data-fan-wide="true"]) {
+    left: var(--fan-facedown-w, 0px);
   }
 
   .bfUnits:has(.fan[data-fan-wide="true"]) .bfRow,

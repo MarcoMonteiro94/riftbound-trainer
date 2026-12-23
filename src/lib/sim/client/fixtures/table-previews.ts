@@ -40,6 +40,11 @@ export const TABLE_PREVIEW_IDS = [
   "unit-fan-6",
   "unit-fan-10",
   "unit-fan-7-2",
+  "unit-solo-9-open",
+  "unit-solo-you-9",
+  "unit-solo-you-10",
+  "unit-solo-opp-9",
+  "unit-solo-opp-10",
   "unit-gear-1",
   "unit-gear-2",
   "unit-gear-4",
@@ -452,6 +457,34 @@ export function unitFanAsymmetricPreview(): TablePreview {
   return { state, defs, viewer };
 }
 
+/**
+ * #1341: 9 or 10 units on one side only, the other side empty; `facedown` puts a card of that
+ * side in the Facedown Zone.
+ */
+export function unitFanSoloPreview(seat: Seat, count: 9 | 10, facedown: boolean): TablePreview {
+  const { state: full, defs: baseDefs, viewer } = fullBoardPreview();
+  const defs = { ...baseDefs } as Record<string, CardDefinition>;
+  const names = seat === "p1" ? FAN_UNITS_P1 : FAN_UNITS_P2;
+  const unitDefs = names.map((name, index) => previewDef(defs, name, `fan-${seat}-${index}`));
+  const facedownDef = previewDef(defs, "Confront", "fan-facedown");
+  const state = produce(full, (draft) => {
+    for (const other of draft.battlefields) {
+      other.units = [];
+      other.gear = [];
+      other.facedown = null;
+      other.controller = null;
+      other.contestedBy = null;
+    }
+    const bf = draft.battlefields[0]!;
+    bf.controller = seat;
+    for (let index = 0; index < count; index += 1) {
+      bf.units.push(previewCard(draft, unitDefs[index]!, seat, { exhausted: index % 3 === 1 }));
+    }
+    if (facedown) bf.facedown = previewCard(draft, facedownDef, seat);
+  });
+  return { state, defs, viewer };
+}
+
 /** #1342: a unit with 1, 2, 4 or 6 Equipment, ready in the Base and exhausted at a battlefield. */
 export function unitGearPreview(count: 1 | 2 | 4 | 6): TablePreview {
   const { state: full, defs: baseDefs, viewer } = fullBoardPreview();
@@ -503,6 +536,11 @@ export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "unit-fan-6") return unitFanPreview(6);
   if (id === "unit-fan-10") return unitFanPreview(10);
   if (id === "unit-fan-7-2") return unitFanAsymmetricPreview();
+  if (id === "unit-solo-9-open") return unitFanSoloPreview("p1", 9, false);
+  if (id === "unit-solo-you-9") return unitFanSoloPreview("p1", 9, true);
+  if (id === "unit-solo-you-10") return unitFanSoloPreview("p1", 10, true);
+  if (id === "unit-solo-opp-9") return unitFanSoloPreview("p2", 9, true);
+  if (id === "unit-solo-opp-10") return unitFanSoloPreview("p2", 10, true);
   if (id === "unit-gear-1") return unitGearPreview(1);
   if (id === "unit-gear-2") return unitGearPreview(2);
   if (id === "unit-gear-4") return unitGearPreview(4);

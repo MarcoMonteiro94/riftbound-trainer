@@ -267,6 +267,64 @@ test("#1341 844x390: 3 a 5 unidades cabem numa fileira larga de cartas de 38px+ 
   }
 });
 
+const SOLO = [
+  "unit-solo-9-open",
+  "unit-solo-you-9",
+  "unit-solo-you-10",
+  "unit-solo-opp-9",
+  "unit-solo-opp-10",
+] as const;
+
+for (const scenario of SOLO) {
+  test(`#1341 ${scenario}: um lado só mantém a arte livre no centro e 24px por unidade`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "viewports vêm do teste, na mesma página");
+    test.setTimeout(120_000);
+    const count = scenario.endsWith("10") ? 10 : 9;
+    await page.setViewportSize(VIEWPORTS[0]);
+    await page.goto(`/dev/table?scenario=${scenario}`);
+    await expect(
+      page
+        .locator('section[data-area="battlefield"] [data-card-id][data-card-type="unit"]')
+        .first(),
+    ).toBeVisible();
+    for (const viewport of VIEWPORTS.slice(0, 3)) {
+      await page.setViewportSize(viewport);
+      const artOnTop = () =>
+        page.evaluate(() => {
+          const art = document.querySelector<HTMLElement>(
+            'section[data-area="battlefield"]:has([data-card-type="unit"]) [data-bf-art]',
+          )!;
+          const r = art.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return hit !== null && art.contains(hit);
+        });
+      await expect
+        .poll(async () => ok(await measure(page)) && (await artOnTop()), {
+          timeout: 8_000,
+          message: `${viewport.name} ${scenario}: art centre free and 24px strips`,
+        })
+        .toBe(true);
+      const result = await measure(page);
+      expect(result.items.length, `${viewport.name}: item count`).toBe(count);
+      expect(await artOnTop(), `${viewport.name}: art centre is the art`).toBe(true);
+      const size = await page.evaluate(() => {
+        const list = document.querySelector<HTMLElement>('ul[data-fan-laid="true"]')!;
+        return {
+          card: parseFloat(list.style.getPropertyValue("--fan-card-w")),
+          rows: list.dataset.rows ?? "1",
+        };
+      });
+      const strip = Math.min(...result.items.map((item) => item.strip));
+      console.log(
+        `#1341 ${scenario} ${viewport.name}: card ${size.card.toFixed(1)}px, strip ${strip}px, rows ${size.rows}`,
+      );
+      await page.screenshot({ path: testInfo.outputPath(`${scenario}-${viewport.name}.png`) });
+    }
+  });
+}
+
 /** Conta mutações de layout no `ul` durante 400ms depois de o leque já estar estável. */
 async function layoutMutations(page: Page): Promise<number> {
   return page.evaluate(

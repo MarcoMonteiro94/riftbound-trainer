@@ -639,7 +639,22 @@ function useUnitFan(
       );
       let availableHeight: number;
       if (overlay) {
-        availableHeight = sideContentHeight / sidesWithUnits;
+        // No retrato o leque não pode cobrir o centro da arte do battlefield:
+        // acima dele fica a fileira do oponente; abaixo, a sua (#1078/#1341).
+        const art = side.querySelector<HTMLElement>("[data-bf-art]");
+        const artRect = art?.getBoundingClientRect() ?? null;
+        const sideRect = side.getBoundingClientRect();
+        const artMid = artRect ? artRect.top + artRect.height / 2 : null;
+        if (artMid !== null && artRect !== null && artRect.height > 0) {
+          // Desconta o padding: a etiqueta de cima não é espaço de cartas.
+          const ownSpace =
+            units.dataset.unitRow === "you"
+              ? sideRect.bottom - sidePadBottom - artMid
+              : artMid - (sideRect.top + sidePadTop);
+          availableHeight = Math.max(0, Math.min(sideContentHeight, ownSpace - 1));
+        } else {
+          availableHeight = sideContentHeight / sidesWithUnits;
+        }
       } else if (landscape) {
         availableHeight = sideContentHeight;
       } else {
@@ -653,9 +668,22 @@ function useUnitFan(
       const normalWidth = landscape
         ? Math.max(0, Math.floor((sideContentWidth - artWidth) / 2 - 4))
         : unitsContentWidth;
+      const bf = side.closest<HTMLElement>('[data-area="battlefield"]');
+      const facedown = bf?.querySelector<HTMLElement>('[aria-label^="Facedown Zone"]') ?? null;
+      // Quanto o Facedown avança sobre o lado, em px de layout.
+      let facedownWidth = 0;
+      if (landscape && facedown !== null) {
+        const sideRect = side.getBoundingClientRect();
+        const fdRect = facedown.getBoundingClientRect();
+        const scale = side.offsetWidth > 0 ? sideRect.width / side.offsetWidth : 1;
+        facedownWidth = Math.max(0, (fdRect.right - sideRect.left) / (scale > 0 ? scale : 1));
+      }
+      // Com um lado só, a arte encosta no lado livre (CSS de data-fan-wide) e o
+      // leque fica com o resto. Aqui só entram larguras, nunca a posição da arte,
+      // para a medição não realimentar o próprio layout.
       const rowsWidth = landscape
         ? sidesWithUnits === 1
-          ? (sideContentWidth + artWidth) / 2 - 24.5
+          ? sideContentWidth - facedownWidth - artWidth - 8
           : sideContentWidth / 2 - 4
         : normalWidth;
       const wideValue = `${rowsWidth}px`;
@@ -663,19 +691,19 @@ function useUnitFan(
         if (units.style.getPropertyValue("--fan-wide-width") !== wideValue) {
           units.style.setProperty("--fan-wide-width", wideValue);
         }
-      } else if (units.style.getPropertyValue("--fan-wide-width") !== "") {
+        const facedownValue = `${facedownWidth}px`;
+        if (side.style.getPropertyValue("--fan-facedown-w") !== facedownValue) {
+          side.style.setProperty("--fan-facedown-w", facedownValue);
+        }
+      } else {
         units.style.removeProperty("--fan-wide-width");
+        side.style.removeProperty("--fan-facedown-w");
       }
-      const bf = side.closest<HTMLElement>('[data-area="battlefield"]');
-      const facedown = bf?.querySelector<HTMLElement>('[aria-label^="Facedown Zone"]') ?? null;
-      let insetLeft = 0;
-      if (landscape && units.dataset.unitRow === "opponent" && facedown !== null) {
-        const sideRect = side.getBoundingClientRect();
-        const fdRect = facedown.getBoundingClientRect();
-        const scale = side.offsetWidth > 0 ? sideRect.width / side.offsetWidth : 1;
-        const contentLeft = sideRect.left + sidePadLeft * (scale > 0 ? scale : 1);
-        insetLeft = Math.max(0, (fdRect.right - contentLeft) / (scale > 0 ? scale : 1) + 2);
-      }
+      // Com os dois lados, o leque do oponente começa na borda, sob o Facedown.
+      const insetLeft =
+        sidesWithUnits > 1 && units.dataset.unitRow === "opponent" && facedownWidth > 0
+          ? Math.max(0, facedownWidth - sidePadLeft + 2)
+          : 0;
       if (!(normalWidth > 0) || !(rowsWidth > 0) || !(availableHeight > 0)) {
         clear();
         return;
@@ -689,7 +717,8 @@ function useUnitFan(
         items: fan.items,
         gap: 4,
         minVisible: 24.2,
-        rowGap: 1,
+        // Retrato: a segunda fileira cobre 4px da primeira para caber em 360x740.
+        rowGap: overlay ? -4 : 1,
         insetLeft,
       });
       const key = JSON.stringify([

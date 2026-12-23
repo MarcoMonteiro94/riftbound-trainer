@@ -304,3 +304,45 @@ describe("unitFanLayout (#1341)", () => {
     });
   });
 });
+
+describe("unitFanLayout: um lado só (#1341)", () => {
+  const items = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ exhausted: i % 3 === 1 }));
+  const minTop = (layout: ReturnType<typeof unitFanLayout>) =>
+    Math.min(...layout.placements.map((p) => p.topVisible));
+
+  for (const count of [9, 10]) {
+    it(`retrato 360x740, ${count} unidades: rowGap -4 dá duas fileiras com 24px`, () => {
+      const layout = unitFanLayout({
+        availableWidth: 162,
+        rowsWidth: 162,
+        availableHeight: 65.5,
+        cardWidth: 43.4,
+        cardHeight: 60.5,
+        items: items(count),
+        minVisible: 24.2,
+        rowGap: -4,
+      });
+      expect(layout.feasible).toBe(true);
+      expect(layout.rows).toHaveLength(2);
+      expect(layout.height).toBeLessThanOrEqual(65.5 + 0.01);
+      expect(minTop(layout)).toBeGreaterThanOrEqual(24);
+    });
+
+    it(`844x390 com Facedown (fileira de 142px), ${count} unidades: faixa de 24px`, () => {
+      const layout = unitFanLayout({
+        availableWidth: 94,
+        rowsWidth: 142,
+        availableHeight: 131,
+        cardWidth: 40.89,
+        cardHeight: 56.97,
+        items: items(count),
+        minVisible: 24.2,
+        rowGap: 1,
+      });
+      expect(layout.feasible).toBe(true);
+      expect(layout.width).toBeLessThanOrEqual(142 + 0.01);
+      expect(minTop(layout)).toBeGreaterThanOrEqual(24);
+    });
+  }
+});
