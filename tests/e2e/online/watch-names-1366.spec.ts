@@ -31,6 +31,44 @@ const everyText = (page: Page) =>
     return texts.join("\n");
   });
 
+/** The two-line desktop score shows whole and covers nothing below it. */
+async function expectDesktopScoreFits(page: Page): Promise<void> {
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    const problems = await page.getByTestId("spectator-header").evaluate((header) => {
+      const found: string[] = [];
+      const score = header.querySelector('[aria-label="Score"]')!;
+      const victory = score.lastElementChild as HTMLElement;
+      const box = (node: Element) => node.getBoundingClientRect();
+      const crosses = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const code = header.querySelector('[data-testid="watch-room-code"]')!;
+      const seat = [...header.children].find((node) => node.textContent === "Spectator")!;
+      if (crosses(box(score), box(code))) found.push("score crosses the room code");
+      if (crosses(box(score), box(seat))) found.push("score crosses the Spectator tag");
+      const outer = box(score);
+      const inner = box(victory);
+      if (inner.top < outer.top || inner.bottom > outer.bottom) found.push("First to 8 cut");
+      const hit = document.elementFromPoint(
+        inner.left + inner.width / 2,
+        inner.top + inner.height / 2,
+      );
+      if (hit !== victory) found.push("First to 8 is covered");
+      for (const id of ["spectator-focus-hero", "log-section"]) {
+        const below = document.querySelector(`[data-testid="${id}"]`)!;
+        if (crosses(box(header), box(below))) found.push(`header covers ${id}`);
+      }
+      return found;
+    });
+    expect(problems, `${size.width}x${size.height}`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
 async function shoot(page: Page, state: string): Promise<void> {
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -115,6 +153,7 @@ test("a spectator reads both players' names everywhere, never Player 1 or Player
     );
     await expect(pageC.getByTestId("turn-log")).toContainText(HOST);
     expect(await everyText(pageC)).not.toMatch(/Player [12]/);
+    await expectDesktopScoreFits(pageC);
     await shoot(pageC, "playing");
 
     // A player drops: the name stays, in the notice and on the plate.

@@ -333,6 +333,8 @@
      covering the notice. */
   .watchTable .watchHeader {
     top: calc(24px + 5px);
+    /* #1366: the score row grows with its two lines; no actions row here. */
+    grid-template-rows: 44px auto 20px;
   }
   .watchTable .watchHeader > .chipSlot {
     grid-area: turn;
