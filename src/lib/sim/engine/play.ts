@@ -52,6 +52,7 @@ import { finalizeReflexive, prepareReflexive } from "./dsl/reflexive";
 import {
   finalizeTriggerTargets,
   frameOfItem,
+  possibleTargetsOf,
   REFLEXIVE_ITEM,
   revalidateTargets,
   targetSpecsOf,
@@ -126,6 +127,7 @@ import {
 } from "./additional-costs";
 import {
   chooseOptionalAdditionalComponents,
+  costModifierDependsOnTargets,
   hasCostComponentChoice,
   type PlayCostOverride,
 } from "./costs";
@@ -841,11 +843,25 @@ export function prospectiveCost(
     payload,
     ...(source === null ? {} : { playedVia: source.via }),
   };
+  const mode = modeStepOf(def.effect);
+  const possibleTargets =
+    options.assumeChoosesSource === true ||
+    def.type !== "spell" ||
+    !costModifierDependsOnTargets(priced, item, defs, rules.effectProviders)
+      ? undefined
+      : possibleTargetsOf(
+          priced,
+          item,
+          defs,
+          rules,
+          mode === undefined ? [] : mode.modes.map((_, index) => index),
+        );
   try {
     return totalCostOf(priced, item, source?.baseCost ?? printedCost(def), rules.finalization, {
       defs,
       rules,
       ...(options.assumeChoosesSource === true ? { assumeChoosesSource: true as const } : {}),
+      ...(possibleTargets === undefined ? {} : { possibleTargets }),
       reject: (code, message) => {
         throw new IllegalIntentError(code, message, null);
       },
@@ -1197,7 +1213,18 @@ function playWithAnswers(
         Object.keys(answers).length > 0 || Object.keys(pending.frame?.targets ?? {}).length > 0;
       const costChanged =
         total.energy !== baseCost.energy || total.power.join() !== baseCost.power.join();
-      if (hasChosen && costChanged) {
+      // A target-dependent cost (356.4: a discount that may have been priced,
+      // or Deflect) can raise the total once the step-2 targets are known.
+      const targetCost =
+        hasChosen &&
+        !costChanged &&
+        costModifierDependsOnTargets(
+          d as GameState,
+          pending as ChainItem,
+          defs,
+          rules.effectProviders,
+        );
+      if (hasChosen && (costChanged || targetCost)) {
         const context = spendContext(d as GameState, {
           kind: "playCard",
           cardType: def.type,

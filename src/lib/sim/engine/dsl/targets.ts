@@ -356,6 +356,71 @@ export function legalTargets(
 }
 
 /**
+ * The objects a play could choose as targets now (355.6–355.14): the legal
+ * options of its effect's target choices, before the choices are made. Used to
+ * price a play with "spells that choose me / a matching target" modifiers
+ * (356.4: Sandswept Tomb, Irelia - Graceful) without assuming a target the
+ * play could not choose. A choice that reads a binding nobody made yet is
+ * skipped.
+ */
+export function possibleTargetsOf(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  rules: Pick<EngineRules, "effectProviders">,
+  modes: readonly number[] = [],
+): CardInstanceId[] {
+  const program = effectOfItem(state, item, defs);
+  if (program === undefined) return [];
+  const frame = frameOfItem(item);
+  const initial = (frame.targets ?? {}) as Record<string, CardInstanceId[]>;
+  const knownOf = (targets: Readonly<Record<string, readonly CardInstanceId[]>>) =>
+    evalCtxOf(frame, defs, rules, targets);
+  const specs = targetSpecsOf(program, modes, undefined, (step) =>
+    ifAtPlay(state, step, knownOf(initial)),
+  );
+  if (specs.length === 0) return [];
+  const self = item.kind === "card" ? item.sourceId : undefined;
+  const found = new Set<CardInstanceId>();
+  let budget = 512;
+  const walk = (index: number, known: Record<string, CardInstanceId[]>): void => {
+    if (index >= specs.length || budget <= 0) return;
+    budget -= 1;
+    const spec = specs[index]!;
+    if (readsOtherThan(spec, Object.keys(known))) return;
+    const ctx = knownOf(known);
+    if (spec.condition !== undefined && !specApplies(state, spec, ctx)) {
+      walk(index + 1, known);
+      return;
+    }
+    const options = legalTargets(state, spec, ctx, self);
+    if (tooFew(spec, options, state, ctx)) return;
+    const request = targetRequest(
+      spec,
+      options,
+      splitBonusOf(state, spec, item.controller, defs, rules),
+      state,
+      ctx,
+      program,
+    );
+    if (request.max === 0) {
+      walk(index + 1, known);
+      return;
+    }
+    const choices: CardInstanceId[][] = [];
+    if (request.min === 0) choices.push([]);
+    for (const id of options) choices.push([id]);
+    if (request.max > 1) choices.push(options.slice(0, request.max));
+    for (const chosen of choices) {
+      for (const id of chosen) found.add(id);
+      walk(index + 1, { ...known, [spec.bind]: chosen });
+    }
+  };
+  walk(0, initial);
+  return [...found];
+}
+
+/**
  * 359.3.e.2: whether `id`, chosen for `spec`, is still a legal target. A card
  * that changed zones is a new object (124): its old id is gone (359.3.e.4).
  */
