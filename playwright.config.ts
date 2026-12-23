@@ -106,12 +106,16 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
 const mobileSmokeDuplicates = new RegExp(
   `[\\\\/]e2e[\\\\/](?:${MOBILE_SMOKE_VIEWPORT_NEUTRAL.join("|")})\\.spec\\.ts$`,
 );
+// Spec de real-play que só roda no desktop declara isso no nome (`<nome>.desktop.spec.ts`);
+// o projeto mobile ignora todos com esta regra única (#1395).
+const desktopOnlySpec = /\.desktop\.spec\.ts$/;
 const mobileSkip = [
   ...skip,
   mobileRealPlayDuplicates,
   /real-play[\\/]auto-resolve-hold-1296/,
   /real-play[\\/]trigger-deflect-1388/,
   mobileSmokeDuplicates,
+  desktopOnlySpec,
 ];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3

@@ -3859,6 +3859,12 @@
   .bfSide > .empty {
     align-self: center;
   }
+
+  /* #1396: a arte desce para a metade vazia e a segunda fileira do oponente passa
+     por baixo do Facedown. */
+  .battlefield:has(.facedown) .bfSide[data-sides="opponent"][data-fan-low] > [data-bf-art] {
+    align-self: end;
+  }
 }
 
 /* Landscape: the showdown line is hidden, so a showdown keeps the 12px label

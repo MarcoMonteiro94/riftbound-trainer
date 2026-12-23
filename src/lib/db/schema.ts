@@ -117,6 +117,23 @@ export const personaMeasurements = pgTable(
     avgTurns: doublePrecision("avg_turns").notNull(),
     avgPoints: doublePrecision("avg_points").notNull(),
     avgBotPoints: doublePrecision("avg_bot_points").notNull(),
+    roundId: text("round_id"),
+    pairs: integer("pairs"),
+    botDecks: jsonb("bot_decks").$type<readonly number[]>(),
+    deckResults:
+      jsonb("deck_results").$type<
+        readonly { readonly deckIndex: number; readonly games: number; readonly wins: number }[]
+      >(),
+    pairedVersion: integer("paired_version"),
+    pairedGames: integer("paired_games"),
+    pairedDifference: doublePrecision("paired_difference"),
+    pairedCiLow: doublePrecision("paired_ci_low"),
+    pairedCiHigh: doublePrecision("paired_ci_high"),
+    inheritedFromVersion: integer("inherited_from_version"),
+    noEffectOnPlay: boolean("no_effect_on_play").notNull().default(false),
+    rulerBots: jsonb("ruler_bots").$type<Readonly<Record<string, string>>>(),
+    rulerDecks: text("ruler_decks"),
+    rulerSeeds: text("ruler_seeds"),
     measuredAt: timestamp("measured_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -133,6 +150,31 @@ export const personaMeasurements = pgTable(
     check(
       "persona_measurements_games_check",
       sql`${t.games} > 0 and ${t.wins} >= 0 and ${t.unfinished} >= 0 and ${t.wins} + ${t.unfinished} <= ${t.games}`,
+    ),
+    check(
+      "persona_measurements_round_id_check",
+      sql`${t.roundId} is null or char_length(btrim(${t.roundId})) between 1 and 120`,
+    ),
+    check("persona_measurements_pairs_check", sql`${t.pairs} is null or ${t.pairs} >= 1`),
+    check(
+      "persona_measurements_bot_decks_check",
+      sql`${t.botDecks} is null or jsonb_typeof(${t.botDecks}) = 'array'`,
+    ),
+    check(
+      "persona_measurements_deck_results_check",
+      sql`${t.deckResults} is null or jsonb_typeof(${t.deckResults}) = 'array'`,
+    ),
+    check(
+      "persona_measurements_paired_check",
+      sql`((${t.pairedVersion} is null and ${t.pairedGames} is null and ${t.pairedDifference} is null and ${t.pairedCiLow} is null and ${t.pairedCiHigh} is null) or (${t.pairedVersion} is not null and ${t.pairedGames} is not null and ${t.pairedGames} > 0 and ${t.pairedDifference} is not null and ${t.pairedCiLow} is not null and ${t.pairedCiHigh} is not null))`,
+    ),
+    check(
+      "persona_measurements_inherited_check",
+      sql`${t.inheritedFromVersion} is null or ${t.inheritedFromVersion} >= 0`,
+    ),
+    check(
+      "persona_measurements_ruler_bots_check",
+      sql`${t.rulerBots} is null or jsonb_typeof(${t.rulerBots}) = 'object'`,
     ),
   ],
 );

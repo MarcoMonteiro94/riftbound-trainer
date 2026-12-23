@@ -9,7 +9,8 @@
  *
  * Quando não cabe numa fileira, a saída é, nesta ordem: os cards encolhem até
  * caberem com a faixa mínima; se nem no menor tamanho aceitável couberem, a
- * linha quebra em duas fileiras. Nada aqui depende do DOM.
+ * linha quebra em duas fileiras. Com `lowerRow` (#1396) a segunda usa a largura maior.
+ * Nada aqui depende do DOM.
  */
 
 export const PILE_EDGE_STEP = 4;
@@ -40,6 +41,12 @@ export interface UnitFanInput {
   readonly rowGap?: number;
   /** Recuo à esquerda (ex.: o Facedown no celular deitado), em px. */
   readonly insetLeft?: number;
+  /**
+   * #1396: espaço mais largo abaixo do Facedown, para quando o leque não cabe ao lado
+   * dele (quem chama decide). São sempre duas fileiras: a segunda começa `extend` px à esquerda do contêiner (a largura
+   * cresce o mesmo tanto) e nunca acima de `minTop`.
+   */
+  readonly lowerRow?: { readonly extend: number; readonly minTop: number };
   readonly items: readonly UnitFanItem[];
 }
 
@@ -134,6 +141,12 @@ interface FitOptions {
   readonly gap: number;
   readonly insetLeft: number;
   readonly items: readonly UnitFanItem[];
+  readonly lowerRow?: UnitFanInput["lowerRow"];
+}
+
+/** Topo da segunda fileira (ou de cada uma) na altura de card dada. */
+function rowTop(row: number, cardHeight: number, rowGap: number, minTop = 0): number {
+  return row === 0 ? 0 : Math.max(row * (cardHeight + rowGap), minTop);
 }
 
 function visualBases(input: Pick<UnitFanInput, "cardWidth" | "cardHeight" | "items">) {
@@ -186,12 +199,15 @@ function feasibleAt(
   scale: number,
 ): boolean {
   if (!(scale > 0)) return false;
-  const height = splits.length * options.cardHeight * scale + (splits.length - 1) * options.rowGap;
+  const cardHeight = options.cardHeight * scale;
+  const height =
+    rowTop(splits.length - 1, cardHeight, options.rowGap, options.lowerRow?.minTop) + cardHeight;
   if (Number.isFinite(options.availableHeight) && height > options.availableHeight + 0.01) {
     return false;
   }
-  for (const indices of splits) {
-    if (rowAt(bases, indices, options, scale, rowWidth) === null) return false;
+  for (const [row, indices] of splits.entries()) {
+    const width = rowWidth + (row === 0 ? 0 : (options.lowerRow?.extend ?? 0));
+    if (rowAt(bases, indices, options, scale, width) === null) return false;
   }
   return true;
 }
@@ -249,6 +265,7 @@ export function unitFanLayout(input: UnitFanInput): UnitFanLayout {
     gap,
     insetLeft,
     items: input.items,
+    lowerRow: input.lowerRow,
   };
   // Ordem: (a) uma fileira em availableWidth na escala 1, como hoje;
   // (b) uma fileira em rowsWidth; (c) duas fileiras em rowsWidth. Entre as que
@@ -256,11 +273,11 @@ export function unitFanLayout(input: UnitFanInput): UnitFanLayout {
   // passa por cima da arte (a ordem a, b, c já resolve os dois desempates).
   const candidates: { scale: number; splits: number[][]; rowWidths: number[]; wide: boolean }[] =
     [];
-  if (feasibleAt(bases, [all], input.availableWidth, options, 1)) {
+  if (!input.lowerRow && feasibleAt(bases, [all], input.availableWidth, options, 1)) {
     candidates.push({ scale: 1, splits: [all], rowWidths: [input.availableWidth], wide: false });
   }
   const rowsWidth = input.rowsWidth ?? input.availableWidth;
-  const wideSingle = bestScale(bases, [all], rowsWidth, options);
+  const wideSingle = input.lowerRow ? null : bestScale(bases, [all], rowsWidth, options);
   if (wideSingle !== null) {
     candidates.push({ scale: wideSingle, splits: [all], rowWidths: [rowsWidth], wide: true });
   }
@@ -345,11 +362,12 @@ function buildLayout(
     const budgets = indices.map((index) => bases[index]! * scale);
     const leadings = indices.map((index) => leadingOf(input.items[index]!));
     const widths = budgets.map((visual, position) => visual + leadings[position]!);
-    const budgetWidth = (rowWidths[row] ?? input.availableWidth) - insetLeft;
+    const extend = row === 0 ? 0 : (input.lowerRow?.extend ?? 0);
+    const budgetWidth = (rowWidths[row] ?? input.availableWidth) + extend - insetLeft;
     const layout = fanRow(widths, budgetWidth, gap);
-    const start = insetLeft + (budgetWidth - layout.width) / 2;
+    const start = insetLeft - extend + (budgetWidth - layout.width) / 2;
     rows.push({ indices: [...indices], ...layout });
-    const top = row * (cardHeight + rowGap);
+    const top = rowTop(row, cardHeight, rowGap, input.lowerRow?.minTop);
     maxWidth = Math.max(maxWidth, layout.width);
     indices.forEach((index, position) => {
       const width = layout.widths[position]!;
@@ -374,7 +392,7 @@ function buildLayout(
     rows,
     placements,
     width: maxWidth,
-    height: splits.length * cardHeight + (splits.length - 1) * rowGap,
+    height: rowTop(splits.length - 1, cardHeight, rowGap, input.lowerRow?.minTop) + cardHeight,
     rowGap,
     feasible,
     wide,

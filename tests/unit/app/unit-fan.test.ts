@@ -346,3 +346,47 @@ describe("unitFanLayout: um lado só (#1341)", () => {
     });
   }
 });
+
+// #1396: retrato, só o oponente tem unidades e há Facedown ao lado delas. A fileira ao
+// lado do Facedown tem 114px (360x740) ou 129px (390x844); abaixo dele cabe a largura toda.
+describe("unitFanLayout: fileira de baixo sob o Facedown (#1396)", () => {
+  const PORTRAIT = [
+    { name: "360x740", row: 114, w: 43.4, h: 60.5, height: 110, minTop: 50 },
+    { name: "390x844", row: 129, w: 49.7, h: 69.2, height: 157, minTop: 55 },
+  ];
+  const EXTEND = 48;
+
+  for (const view of PORTRAIT) {
+    for (const count of [9, 10]) {
+      for (const pattern of ["R", "E", "RE", "RER"]) {
+        it(`${view.name}: ${count} units (${pattern}) keep 24px`, () => {
+          const layout = unitFanLayout({
+            availableWidth: view.row,
+            rowsWidth: view.row,
+            availableHeight: view.height,
+            cardWidth: view.w,
+            cardHeight: view.h,
+            minVisible: 24.2,
+            rowGap: -4,
+            lowerRow: { extend: EXTEND, minTop: view.minTop },
+            items: [...pattern.repeat(10).slice(0, count)].map((flag) => ({
+              exhausted: flag === "E",
+            })),
+          });
+          expect(layout.feasible).toBe(true);
+          expect(layout.height).toBeLessThanOrEqual(view.height + 0.01);
+          for (const placement of layout.placements) {
+            expect(placement.topVisible).toBeGreaterThanOrEqual(24);
+            expect(placement.left + placement.width).toBeLessThanOrEqual(view.row + 0.01);
+            if (placement.row === 0) {
+              expect(placement.left).toBeGreaterThanOrEqual(-0.01);
+            } else {
+              expect(placement.left).toBeGreaterThanOrEqual(-EXTEND - 0.01);
+              expect(placement.top).toBeGreaterThanOrEqual(view.minTop - 0.01);
+            }
+          }
+        });
+      }
+    }
+  }
+});
