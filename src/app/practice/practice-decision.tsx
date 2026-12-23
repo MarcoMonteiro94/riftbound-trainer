@@ -24,7 +24,7 @@ import {
   isolateDecisionBackground,
   restoreDecisionBackground,
 } from "@/components/table/decision-background";
-import { useDesktopPanel } from "@/components/table/use-desktop-panel";
+import { useDesktopPanel, useMobileSheet } from "@/components/table/use-desktop-panel";
 import {
   decisionBarForTargets,
   decisionLayout,
@@ -76,8 +76,8 @@ export function PracticeDecisionSection({
       : "open";
   const visibleSheet = mine !== null && targetSheet !== "hidden";
   const [toggledId, setToggledId] = useState<string | null>(null);
-  const [mobile, setMobile] = useState(false);
   const desktop = useDesktopPanel();
+  const mobile = useMobileSheet();
   const decisionId = decision?.id;
   const toggled = decisionId !== undefined && toggledId === decisionId;
   // #1389: a Location to play to is picked on the table, as for a unit: the dialog starts folded.
@@ -107,19 +107,6 @@ export function PracticeDecisionSection({
   useEffect(() => {
     setupOpenRef.current = setupOpen;
   }, [setupOpen]);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(max-width: 899.98px)");
-    const update = () => setMobile(query.matches);
-    update();
-    if (typeof query.addEventListener === "function") {
-      query.addEventListener("change", update);
-      return () => query.removeEventListener("change", update);
-    }
-    query.addListener(update);
-    return () => query.removeListener(update);
-  }, []);
-
   // #1284: while the decision is open the side panel (desktop) or board rail
   // (phones) stays live, only the board field is inert unless the choice is
   // made on it, and Tab reaches both the dialog and the panel (no aria-modal

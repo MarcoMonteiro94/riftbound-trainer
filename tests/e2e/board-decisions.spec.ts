@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectDecisionCentred, expectDecisionNotModal } from "./support/decision-center";
-import { useClassicMainButton } from "./helpers";
+import { openMenu, openSetup, useClassicMainButton } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await useClassicMainButton(page);
@@ -15,7 +15,18 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 360, height: 740 },
   { width: 844, height: 390 },
+  { width: 915, height: 412 },
+  { width: 932, height: 430 },
 ] as const;
+
+// #1432: wide landscape phones (900+ wide, <=500 tall) use the phone layout too.
+const WIDE_LANDSCAPE = [
+  { width: 915, height: 412 },
+  { width: 932, height: 430 },
+  { width: 956, height: 440 },
+] as const;
+
+const BOARD_WITHOUT_DECISION = ["large-hand", "showdown", "crowded-field-1078"] as const;
 
 const PROMPT_SCENARIOS = [
   "decision-yes-no",
@@ -293,6 +304,121 @@ test.describe("board decisions and setup overlays (#474)", () => {
       await expect(ready.locator("[data-starts]")).toHaveCount(1);
       await expectNoPageScroll(page, `${label} ready`);
       await expectInViewport(page, page.getByRole("button", { name: "Start game" }), label);
+    }
+  });
+
+  test("#1432: wide landscape phones hide the empty decision placeholder in the rail", async ({
+    page,
+  }) => {
+    for (const viewport of WIDE_LANDSCAPE) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      for (const scenario of BOARD_WITHOUT_DECISION) {
+        await page.goto(`/practice?scenario=${scenario}`);
+        await expect(page.getByTestId("match-table")).toBeVisible();
+        await expect(
+          page.getByText("No decision pending."),
+          `${label} ${scenario}: placeholder hidden`,
+        ).toBeHidden();
+        await expect(page.getByTestId("decision"), `${label} ${scenario}: empty rail`).toBeHidden();
+        await expectNoPageScroll(page, `${label} ${scenario}`);
+      }
+    }
+  });
+
+  test("#1432: wide landscape phones keep every decision panel inside the viewport, dark and light", async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const entries = [
+      { scenario: "decision-choose-option", action: "Cards" },
+      { scenario: "decision-look-top", action: "Confirm" },
+      { scenario: "decision-yes-no", action: "Yes" },
+      { scenario: "decision-fallback", action: "Confirm" },
+      { scenario: "decision-distribute", action: "Confirm" },
+      { scenario: "decision-order-items", action: "Confirm order" },
+      { scenario: "decision-choose-mode", action: "Confirm" },
+      { scenario: "decision-choose-objects", action: "Confirm" },
+      { scenario: "assign-damage", action: "Confirm damage" },
+    ] as const;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    for (const viewport of [...WIDE_LANDSCAPE, { width: 390, height: 844 }]) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      for (const scenario of entries) {
+        await page.goto(`/practice?scenario=${scenario.scenario}`);
+        const sheet = page.getByTestId("decision");
+        await expect(sheet, `${label} ${scenario.scenario}`).toBeVisible();
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((next) => {
+            document.documentElement.setAttribute("data-theme", next);
+          }, theme);
+          await page.waitForTimeout(30);
+          const at = `${label} ${scenario.scenario} ${theme}`;
+          await expectNoPageScroll(page, at);
+          await expectInViewport(page, sheet, at);
+          const action = sheet.getByRole("button", { name: scenario.action, exact: true });
+          await expect(action, `${at}: action`).toBeVisible();
+          await expectInViewport(page, action, `${at}: action`);
+          expect(
+            await action.evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return hit !== null && (hit === el || el.contains(hit));
+            }),
+            `${at}: action hit`,
+          ).toBe(true);
+        }
+        expect(errors, `${label} ${scenario.scenario}: no page errors`).toEqual([]);
+      }
+    }
+    expect(errors, "no page errors across the decision scenes").toEqual([]);
+  });
+
+  test("#1432: wide landscape phones keep Setup and the turn log inside the viewport, dark and light", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    for (const viewport of WIDE_LANDSCAPE) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?scenario=main-phase");
+      await expect(page.getByTestId("match-table")).toBeVisible();
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((next) => {
+          document.documentElement.setAttribute("data-theme", next);
+        }, theme);
+        const at = `${label} ${theme}`;
+        // Setup
+        await openSetup(page);
+        const setup = page.getByRole("dialog", { name: "Setup" });
+        await expect(setup, `${at}: Setup`).toBeVisible();
+        const close = setup.getByRole("button", { name: "Close setup" });
+        await expectInViewport(page, close, `${at}: Close setup`);
+        expect(
+          await close.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return hit !== null && (hit === el || el.contains(hit));
+          }),
+          `${at}: Close setup hit`,
+        ).toBe(true);
+        await expectNoPageScroll(page, `${at}: Setup`);
+        await close.click();
+        await expect(setup).toHaveCount(0);
+
+        // Turn log
+        await openMenu(page);
+        await page.getByRole("button", { name: "Log", exact: true }).click();
+        const log = page.locator('[data-testid="log-section"][data-open="true"]');
+        await expect(log, `${at}: Log`).toBeVisible();
+        const closeLog = log.getByRole("button", { name: "Close log" });
+        await expectInViewport(page, closeLog, `${at}: Close log`);
+        await expectNoPageScroll(page, `${at}: Log`);
+        await closeLog.click();
+        await expect(log).toHaveCount(0);
+      }
     }
   });
 });

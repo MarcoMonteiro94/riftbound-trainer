@@ -2,7 +2,7 @@
 .arrow {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: 38;
   width: 100vw;
   height: 100dvh;
   overflow: visible;

@@ -414,7 +414,7 @@
   }
 }
 
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .reopen {
     position: fixed;
     top: calc(var(--header-height, 48px) + 6px);
@@ -445,7 +445,7 @@
   }
 }
 
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .minimize {
     padding: 0 6px;
     font-size: var(--text-caption);
@@ -458,7 +458,7 @@
   width: 100%;
 }
 
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .layer {
     padding: 8px;
   }
@@ -636,7 +636,7 @@
    they are all on the opponent's side), clear of the right rail. With targets
    on both sides it folds to a single compact row at the bottom, leaving every
    target on screen; opening the player's list brings the normal panel back. */
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   /* #1309: the decision phrase keeps its whole line and never shrinks; only
      the list scrolls when the player opens it. */
   .dialog[data-passthrough="true"][data-target-bar] .body form > div > p:not([data-objects-hint]) {

@@ -310,7 +310,7 @@
 
 /* Phone header: two rows of 44px controls (back + status + score/seat, then
    actions + Concede). Fits under 140px, stays at the top of the viewport. */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .header {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -603,7 +603,7 @@
 }
 
 /* Decision on a phone: a compact modal bottom sheet (40% / 55% landscape). */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .sheet {
     position: fixed;
     right: 0;
@@ -683,7 +683,7 @@
   }
 }
 
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .sheet {
     max-height: 55dvh;
     padding-top: var(--space-1);
@@ -741,7 +741,7 @@
   overscroll-behavior: contain;
 }
 
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .drawer {
     width: 100%;
     height: auto;
@@ -1127,7 +1127,7 @@
 }
 
 /* Phone header: one compact line (score + Menu); the controls live in the menu. */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .header {
     display: flex;
     flex-wrap: nowrap;
@@ -1255,7 +1255,7 @@
   }
 }
 
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .areaRunes .runeDeckCount,
   .runeDeckCount {
     right: 0;
@@ -1965,7 +1965,7 @@
 
 /* #532: in a landscape phone sheet the hint line gives its height to the list
    so Confirm stays above the bottom edge; the table still marks the targets. */
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .sheet [data-objects-hint] {
     display: none;
   }
@@ -1974,7 +1974,7 @@
 /* #533: a choice of objects on the table. On a phone the sheet is a bar under
    the table: the prompt and its controls, then the counter, "List" and
    Confirm; in landscape one row. The table above stays live and in sight. */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .sheet[data-layout="objects"]:not([data-collapsed]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2004,7 +2004,7 @@
   }
 }
 
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .sheet[data-layout="objects"]:not([data-collapsed]) {
     grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-areas:
@@ -2019,7 +2019,7 @@
    clear of the 44px rail, so the hand at the bottom stays whole and is tapped
    directly. The list, when opened, is a grid of compact rows that fits without
    a scroll. */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .sheet[data-from-hand="true"] {
     top: 0;
     right: 44px;
@@ -2065,13 +2065,13 @@
 
 /* #534: the units stay bright (no dimming), and on a landscape phone the
    prompt keeps to the half of the row away from the contested battlefield. */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .sheet[data-table-prompt="true"][data-layout="prompt"][data-anchored]:not([data-collapsed]) {
     box-shadow: var(--shadow-strong);
   }
 }
 
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .sheet[data-table-prompt="true"][data-layout="prompt"][data-anchored][data-side="left"]:not(
       [data-collapsed]
     ) {
@@ -2594,7 +2594,7 @@
 
 /* Phones: the mulligan and ready overlays already name the step, so the
    header keeps its room for the score and the menu (#503 P3). */
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .header[data-phase="mulligan"] > .status,
   .header[data-phase="ready"] > .status {
     visibility: hidden;

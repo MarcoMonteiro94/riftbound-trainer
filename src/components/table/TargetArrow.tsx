@@ -182,6 +182,6 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
         </g>
       ))}
     </svg>,
-    document.body,
+    document.querySelector('[data-testid="match-table"]') ?? document.body,
   );
 }
