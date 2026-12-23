@@ -30,8 +30,7 @@ import { Table } from "@/components/table/Table";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { CardImage } from "@/components/cards/CardImage";
 import type { SeatNames } from "@/lib/sim/client/seat-names";
-import type { CardDefinitionMap, GameState, Seat } from "@/lib/sim/engine";
-import type { MatchReplay } from "@/lib/sim/replay/format";
+import type { Seat } from "@/lib/sim/engine";
 import {
   headline,
   momentFrom,
@@ -41,7 +40,7 @@ import {
   type ReplayModel,
   type ReplaySpeed,
 } from "@/lib/sim/replay/player-model";
-import { replayTable } from "@/lib/sim/replay/table";
+import type { ReplayFrame } from "@/lib/sim/replay/table";
 import type { ReplayTimeline } from "@/lib/sim/replay/timeline";
 import matchStyles from "@/app/practice/match-table.module.css";
 import watchStyles from "@/app/online/online-watch.module.css";
@@ -50,23 +49,16 @@ import { ReplayTimelineBar } from "./replay-timeline-bar";
 import styles from "./replay.module.css";
 
 export interface ReplayPlayerProps {
-  readonly replay: MatchReplay;
-  readonly timeline: ReplayTimeline;
+  readonly timeline: Pick<ReplayTimeline, "status">;
+  /** A mesa de um passo: refeita na hora ou guardada no fim da partida (#1440). */
+  readonly frameAt: (step: number, openHands: boolean) => ReplayFrame;
   readonly model: ReplayModel;
-  readonly defs: CardDefinitionMap;
   readonly names: SeatNames;
   /** O assento de baixo. */
   readonly viewer: Seat;
   /** Quem assiste não jogou (admin). */
   readonly spectator: boolean;
   readonly backHref: string;
-}
-
-/** O item de cima da Chain: a mesa não o desenha, e jogar uma carta não pode passar em branco. */
-function chainCard(view: GameState, defs: CardDefinitionMap) {
-  const source = view.chain.items.at(-1)?.sourceId;
-  const name = source === undefined ? undefined : defs[view.cards[source]?.defId ?? ""]?.name;
-  return name === undefined ? null : catalogPreview(name);
 }
 
 function usePageVisible(): boolean {
@@ -86,7 +78,7 @@ const previewIsOpen = () =>
   ) !== null;
 
 export function ReplayPlayer(props: ReplayPlayerProps) {
-  const { replay, timeline, model, defs, names, viewer, spectator, backHref } = props;
+  const { timeline, frameAt, model, names, viewer, spectator, backHref } = props;
   const last = model.plays.length - 1;
   const outdated = timeline.status === "outdated";
   const [index, setIndex] = useState(0);
@@ -157,12 +149,12 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [model, index, last, jump, toggle]);
 
-  const { view, table } = useMemo(
-    () => replayTable(timeline.stateAt(current.step), { replay, defs, names, viewer, openHands }),
-    [timeline, current.step, replay, defs, names, viewer, openHands],
+  const { table, chain, winner } = useMemo(
+    () => frameAt(current.step, openHands),
+    [frameAt, current.step, openHands],
   );
   const plates = useMemo(() => ({ p1: { name: names.p1 }, p2: { name: names.p2 } }), [names]);
-  const onChain = chainCard(view, defs);
+  const onChain = chain === null ? null : catalogPreview(chain);
 
   const describe = useCallback(
     (play: number) => {
@@ -183,7 +175,6 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
   const caption = line?.card ? catalogPreview(line.card.name) : null;
   const detail = current.lines.find((other) => other !== headline(current))?.text;
 
-  const winner = view.status.kind === "finished" ? view.status.winner : null;
   /** A linha que decidiu a partida: o último ponto ou a desistência. */
   const reason = useMemo(
     () =>

@@ -11,11 +11,13 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, EyeOff, WifiOff } from "lucide-react";
 import { readTrainingReplay } from "@/lib/offline/replays";
 import { resolveSeatNames, type SeatNames } from "@/lib/sim/client/seat-names";
-import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
+import type { Seat } from "@/lib/sim/engine";
 import { replayDefinitions } from "@/lib/sim/replay/definitions";
+import { frozenPlayback, readPackedReplay, type Playback } from "@/lib/sim/replay/frozen";
 import { matchReplaySchema, type MatchReplay } from "@/lib/sim/replay/format";
 import { buildReplayModel, type ReplayModel } from "@/lib/sim/replay/player-model";
-import { loadReplayTimelineInParts, type ReplayTimeline } from "@/lib/sim/replay/timeline";
+import { replayFrame } from "@/lib/sim/replay/table";
+import { loadReplayTimelineInParts } from "@/lib/sim/replay/timeline";
 import matchStyles from "@/app/practice/match-table.module.css";
 import { ReplayPlayer } from "./replay-player";
 import styles from "./replay.module.css";
@@ -25,10 +27,9 @@ export type ReplaySource =
   | { readonly kind: "training"; readonly id: string };
 
 interface Ready {
-  readonly replay: MatchReplay;
-  readonly timeline: ReplayTimeline;
+  readonly timeline: Playback["timeline"];
+  readonly frameAt: Playback["frameAt"];
   readonly model: ReplayModel;
-  readonly defs: CardDefinitionMap;
   readonly names: SeatNames;
   readonly viewer: Seat;
   readonly spectator: boolean;
@@ -43,13 +44,15 @@ interface Fetched {
   readonly replay: MatchReplay;
   readonly viewer: Seat;
   readonly spectator: boolean;
+  /** Os passos guardados no fim da partida (#1440); `null` refaz pelas jogadas. */
+  readonly frozen: Playback | null;
 }
 
 /** `null` quando não há replay; lança quando a rede ou o servidor falham. */
 async function fetchReplay(source: ReplaySource, signal: AbortSignal): Promise<Fetched | null> {
   if (source.kind === "training") {
     const replay = await readTrainingReplay(source.id);
-    return replay === null ? null : { replay, viewer: "p1", spectator: false };
+    return replay === null ? null : { replay, viewer: "p1", spectator: false, frozen: null };
   }
   const response = await fetch(`/api/me/matches/${encodeURIComponent(source.matchId)}/replay`, {
     cache: "no-store",
@@ -61,14 +64,17 @@ async function fetchReplay(source: ReplaySource, signal: AbortSignal): Promise<F
     viewerSeat?: Seat | null;
     spectator?: boolean;
     replay?: unknown;
+    steps?: unknown;
   };
   // Um formato que este código não lê é o mesmo que não ter replay.
   const parsed = matchReplaySchema.safeParse(body.replay);
   if (!parsed.success) return null;
+  const stored = readPackedReplay(body.steps);
   return {
     replay: parsed.data,
     viewer: body.viewerSeat ?? "p1",
     spectator: body.spectator === true,
+    frozen: stored === null ? null : frozenPlayback(stored, parsed.data.players),
   };
 }
 
@@ -76,17 +82,28 @@ async function loadReplay(source: ReplaySource, signal: AbortSignal): Promise<Lo
   const fetched = await fetchReplay(source, signal);
   signal.throwIfAborted();
   if (fetched === null) return { status: "gone" };
-  const { replay, viewer, spectator } = fetched;
-  const defs = replayDefinitions(replay.config);
-  const timeline = await loadReplayTimelineInParts(replay, { viewer, spectator, defs, signal });
-  if (timeline.lastReliableStep === null) return { status: "gone" };
+  const { replay, viewer, spectator, frozen } = fetched;
+  const names = resolveSeatNames(replay.players);
+  let playback = frozen;
+  if (playback === null) {
+    const defs = replayDefinitions(replay.config);
+    const timeline = await loadReplayTimelineInParts(replay, { viewer, spectator, defs, signal });
+    if (timeline.lastReliableStep === null) return { status: "gone" };
+    playback = {
+      timeline,
+      frameAt: (step, openHands) =>
+        replayFrame(timeline.stateAt(step), { replay, defs, names, viewer, openHands }),
+    };
+  }
   return {
     status: "ready",
-    replay,
-    timeline,
-    model: buildReplayModel(timeline, replay.intents.length + 1),
-    defs,
-    names: resolveSeatNames(replay.players),
+    ...playback,
+    model: buildReplayModel(
+      playback.timeline,
+      // Passos guardados são a partida inteira.
+      frozen === null ? replay.intents.length + 1 : playback.timeline.steps.length,
+    ),
+    names,
     viewer,
     spectator,
   };

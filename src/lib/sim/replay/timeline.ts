@@ -12,11 +12,11 @@
  * conferido existem: nunca mostramos uma partida diferente da jogada.
  */
 
-import { formatEvents, seenCards, type LogEntry, type SeenCards } from "@/lib/sim/client/log";
+// Primeiro: carrega o motor pela ordem que o ciclo de imports dele aceita.
+import { describeLines, marksOf } from "./describe";
 import { applyIntent } from "@/lib/sim/engine/apply-intent";
 import { createGame } from "@/lib/sim/engine/create-game";
 import { hashState } from "@/lib/sim/engine/hash";
-import { projectState } from "@/lib/sim/engine/projection";
 import { DEFAULT_RULES } from "@/lib/sim/engine/rules";
 import type {
   CardDefinitionMap,
@@ -102,53 +102,6 @@ export interface ReplayTimelineOptions {
   readonly snapshotEvery?: number;
 }
 
-function marksOf(
-  step: number,
-  events: readonly GameEvent[],
-  scoreBefore: Readonly<Record<Seat, number>>,
-): ReplayMark[] {
-  const score = { ...scoreBefore };
-  const marks: ReplayMark[] = [];
-  // A marca de Conquer/Hold que ainda espera o `pointsGained` dela.
-  let scoring: number | null = null;
-  const point = (kind: ReplayPointMark["kind"], seat: Seat) =>
-    marks.push({ step, kind, seat, points: 0, score: { ...score } }) - 1;
-  for (const event of events) {
-    if (event.kind === "turnStarted") marks.push({ step, kind: "turn", seat: event.turnPlayer });
-    else if (event.kind === "combatStarted") marks.push({ step, kind: "combat", seat: null });
-    else if (event.kind === "gameEnded") marks.push({ step, kind: "end", seat: null });
-    else if (event.kind === "scored") scoring = point(event.method, event.seat);
-    else if (event.kind === "pointsGained" || event.kind === "pointsLost") {
-      const delta = event.kind === "pointsGained" ? event.amount : -event.amount;
-      score[event.seat] += delta;
-      const waiting = scoring === null ? undefined : (marks[scoring] as ReplayPointMark);
-      const index =
-        waiting?.seat === event.seat && delta > 0 ? scoring! : point("point", event.seat);
-      const mark = marks[index] as ReplayPointMark;
-      marks[index] = { ...mark, points: mark.points + delta, score: { ...score } };
-      scoring = null;
-    }
-  }
-  return marks;
-}
-
-/** A carta nomeada primeiro no texto da linha. */
-function mainCard(entry: LogEntry, state: GameState, seen: SeenCards): ReplayLine["card"] {
-  let first = -1;
-  let at = Infinity;
-  entry.cardNames.forEach((name, index) => {
-    const position = entry.text.indexOf(name);
-    if (position >= 0 && position < at) [first, at] = [index, position];
-  });
-  if (first < 0) return null;
-  const id = entry.cardRefs[first]!;
-  return {
-    id,
-    defId: state.cards[id]?.defId ?? seen[id] ?? null,
-    name: entry.cardNames[first]!,
-  };
-}
-
 /**
  * Monta a linha do tempo um passo por vez; cada `yield` diz quantas jogadas já
  * foram refeitas e é onde a carga em partes pode parar.
@@ -180,9 +133,6 @@ function* buildTimeline(
     type: ReplayStep["type"],
   ) => {
     const index = steps.length;
-    const seen = seenCards(before, state, events, viewer);
-    const view = projectState(state, viewer);
-    const lines = formatEvents(events, { view, defs, viewer, seen, playerNames });
     const previous = table;
     table = tableKey(state, defs);
     steps.push({
@@ -191,12 +141,7 @@ function* buildTimeline(
       seat,
       player: seat === null ? null : replay.players[seat],
       type,
-      lines: lines.map((entry) => ({
-        text: entry.text,
-        minor: entry.minor,
-        seat: entry.seat,
-        card: mainCard(entry, state, seen),
-      })),
+      lines: describeLines(before, state, events, { defs, viewer, playerNames }),
       score: { p1: state.players.p1.points, p2: state.players.p2.points },
       changesTable: table !== previous,
     });

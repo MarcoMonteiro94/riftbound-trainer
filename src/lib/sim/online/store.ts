@@ -7,6 +7,7 @@
  */
 
 import type { DeckList } from "@/lib/sim/cards/deck-list";
+import type { FrozenReplay } from "../replay/frozen";
 import type { MatchReplay } from "@/lib/sim/replay/format";
 import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
@@ -195,6 +196,8 @@ export interface OnlineStore {
    * `matchId`. `false` sem a migration 0018. Sem o método, não há replay.
    */
   recordMatchReplay?(matchId: string, replay: MatchReplay): Promise<boolean>;
+  /** Os passos prontos de um replay já gravado (#1440); `false` sem a coluna. */
+  recordReplaySteps?(matchId: string, frozen: FrozenReplay): Promise<boolean>;
   /** Totals (and account W/L when filtered by account) for the matching matches. */
   getMatchHistorySummary(filter?: MatchHistoryFilter): Promise<MatchHistorySummary>;
   /**

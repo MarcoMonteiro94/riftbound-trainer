@@ -54,7 +54,10 @@ export interface ReplayModel {
 
 const TURN_LINE = /^Turn \d+ · /;
 
-export function buildReplayModel(timeline: ReplayTimeline, totalSteps: number): ReplayModel {
+export function buildReplayModel(
+  timeline: Pick<ReplayTimeline, "steps" | "marks">,
+  totalSteps: number,
+): ReplayModel {
   const plays: {
     step: number;
     turn: number;

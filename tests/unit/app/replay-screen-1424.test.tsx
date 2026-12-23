@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ReplayPlayer } from "@/app/replay/replay-player";
 import { loadReplayTimeline, type MatchReplay, type ReplayTimeline } from "@/lib/sim/replay";
 import { buildReplayModel, type ReplayModel } from "@/lib/sim/replay/player-model";
-import { replayTable } from "@/lib/sim/replay/table";
+import { replayFrame, replayTable } from "@/lib/sim/replay/table";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import { recordedMatch } from "../replay/support/matches";
 
@@ -38,10 +38,11 @@ function show(viewer: Seat = "p1", from: ReplayTimeline = timeline) {
   act(() =>
     reactRoot.render(
       <ReplayPlayer
-        replay={replay}
         timeline={from}
+        frameAt={(step, openHands) =>
+          replayFrame(from.stateAt(step), { replay, defs, names: NAMES, viewer, openHands })
+        }
         model={buildReplayModel(from, replay.intents.length + 1)}
-        defs={defs}
         names={NAMES}
         viewer={viewer}
         spectator={false}
