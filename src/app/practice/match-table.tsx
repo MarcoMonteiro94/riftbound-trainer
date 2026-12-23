@@ -63,6 +63,7 @@ import { useResponseWindow } from "@/components/table/response-window-context";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import { PracticeDecisionSection } from "./practice-decision";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
+import { useMobileSheet } from "@/components/table/use-desktop-panel";
 import { UndoRedoControls } from "./undo-redo";
 import { ShortcutKey } from "@/components/table/ShortcutKey";
 import { shortcutAriaKeys } from "@/components/table/shortcuts";
@@ -1642,22 +1643,4 @@ function useDesktopSetup(): boolean {
     return () => query.removeListener(update);
   }, []);
   return desktop;
-}
-
-/** Below 900px a pending decision is a modal bottom sheet over the board. */
-function useMobileSheet(): boolean {
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(max-width: 899.98px)");
-    const update = () => setMobile(query.matches);
-    update();
-    if (typeof query.addEventListener === "function") {
-      query.addEventListener("change", update);
-      return () => query.removeEventListener("change", update);
-    }
-    query.addListener(update);
-    return () => query.removeListener(update);
-  }, []);
-  return mobile;
 }

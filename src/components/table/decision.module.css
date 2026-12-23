@@ -259,7 +259,7 @@
 }
 
 /* #119: lists that can be long ("any number") scroll inside the panel. */
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .options {
     max-height: 40vh;
     overflow-y: auto;
@@ -425,7 +425,7 @@
   list-style: none;
 }
 
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .panel {
     gap: 4px;
   }
@@ -614,7 +614,7 @@
   display: none;
 }
 
-@media (max-width: 899.98px) {
+@media (max-width: 899.98px), (max-height: 500px) {
   .panel[data-on-table],
   .panel[data-on-table] > .panel {
     display: contents;
@@ -667,7 +667,7 @@
   }
 }
 
-@media (max-width: 899.98px) and (max-height: 500px) {
+@media (max-height: 500px) {
   .panel[data-on-table] > .options {
     max-height: calc(55dvh - 64px);
   }
