@@ -1145,14 +1145,7 @@ export function MatchTable({
                 </nav>
                 <div className={styles.toasts} data-testid="match-toasts">
                   <MatchNotice notices={feedback.notices} />
-                  {bot && (
-                    <LogToast
-                      viewer={seat}
-                      bot={botSeat}
-                      logOpen={logOpen}
-                      onOpen={() => setLogOpen(true)}
-                    />
-                  )}
+                  {bot && <LogToast viewer={seat} bot={botSeat} logOpen={logOpen} />}
                 </div>
                 {helpView === "overlay" ? (
                   <HelpOverlay

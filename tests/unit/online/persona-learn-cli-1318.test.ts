@@ -33,12 +33,13 @@ const args = (...extra: string[]) =>
     "--",
     `--personas=${ids.join(",")}`,
     "--rounds=2",
-    "--tune-games=40",
-    "--confirm-games=40",
+    "--tune-games=80",
+    "--confirm-games=80",
     ...extra,
   ]);
 
 /** A variação vence sempre na rodada 0 e nunca na rodada 1. */
+const screen = () => ({ positions: 80, changed: 8 });
 const play = (spec: LearningGameSpec) => ({
   candidateWon: spec.round === 0,
   logHash: `${spec.phase}:${spec.pair}:${spec.candidateSeat}`,
@@ -49,24 +50,24 @@ describe("#1318 personas:learn", () => {
     const store = new MemoryOnlineStore();
     const report = await runPersonaLearning(
       { ...args(), apply: true },
-      { store, cache: fileLearningCache(undefined, 0), now: () => 1_000, play },
+      { store, cache: fileLearningCache(undefined, 0), now: () => 1_000, play, screen },
     );
     expect(report.totals).toMatchObject({
       variationsTested: 6,
       accepted: 3,
       clearlyWorse: 3,
-      gamesUsed: 3 * (80 + 24),
+      gamesUsed: 3 * (160 + 40),
     });
     for (const entry of report.personas) {
       const persona = findPersona(entry.personaId)!;
       expect(weightsWithinStyle(persona.styleId, entry.endWeights)).toBe(true);
       const [accepted] = entry.variations;
-      expect(accepted!.confirm).toMatchObject({ games: 40, wins: 40 });
+      expect(accepted!.confirm).toMatchObject({ games: 80, differingPairs: 40, pairsWon: 40 });
       expect(accepted!.confirm!.interval.low).toBeGreaterThan(0.5);
       expect(entry.applied).toEqual([1]);
       const saved = currentVersion(persona, await store.listPersonaVersions(persona.id));
       expect(saved.weights).toEqual(entry.endWeights);
-      expect(saved.reason).toMatch(/^learning: \w+ .+ -> .+; confirmed 40 of 40 new-seed games/);
+      expect(saved.reason).toMatch(/^learning: \w+ .+ -> .+; won 40 of 40 decisive new-seed pairs/);
     }
   });
 
@@ -83,6 +84,7 @@ describe("#1318 personas:learn", () => {
         store,
         cache: fileLearningCache(undefined, 0),
         now: () => 2_000,
+        screen,
         play: (spec) => {
           // O servidor troca o deck no meio do aprendizado.
           if (!switched) {
@@ -115,6 +117,7 @@ describe("#1318 personas:learn", () => {
           cache: fileLearningCache(undefined, index),
           now: () => 0,
           play,
+          screen,
         }),
       );
     }
@@ -136,6 +139,7 @@ describe("#1318 personas:learn", () => {
       cache: fileLearningCache(dir, 0),
       now: () => 0,
       play: counting,
+      screen,
     });
     let left = 50;
     const cut = await runPersonaLearning(args(), { ...deps(), shouldStop: () => left-- <= 0 });
