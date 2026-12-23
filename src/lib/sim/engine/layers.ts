@@ -174,12 +174,7 @@ export function allEffects(
   // (saída de `produce`) nunca muda, então vale guardar o cálculo por identidade: sem isso,
   // cada leitura de Might/keyword de cada unidade refaz todos os passivos do jogo.
   if (!isReadOnly(plain)) return computeEffects(plain, defs, providers, filter);
-  let byDefs = effectsCache.get(plain);
-  if (byDefs === undefined) effectsCache.set(plain, (byDefs = new WeakMap()));
-  let byProviders = byDefs.get(defs);
-  if (byProviders === undefined) byDefs.set(defs, (byProviders = new WeakMap()));
-  let entry = byProviders.get(providers);
-  if (entry === undefined) byProviders.set(providers, (entry = {}));
+  const entry = effectsEntry(plain, defs, providers);
   if (filter === undefined) {
     if (entry.all === undefined) {
       entry.all = Object.freeze(computeEffects(plain, defs, providers)) as ContinuousEffect[];
@@ -214,14 +209,11 @@ function computeEffects(
 
 interface DraftEffects {
   readonly state: GameState;
-  readonly defs: CardDefinitionMap;
-  readonly providers: readonly EffectProvider[];
   readonly filter: EffectOpFilter | undefined;
   readonly effects: readonly ContinuousEffect[];
 }
 
-/** Os últimos cálculos sobre rascunhos de um mesmo estado base, o mais recente primeiro. */
-const draftCache = new WeakMap<GameState, DraftEffects[]>();
+/** Quantos cálculos sobre rascunhos de um mesmo estado base ficam guardados. */
 const DRAFT_CACHE_SIZE = 4;
 
 /**
@@ -236,18 +228,12 @@ function draftEffects(
   providers: readonly EffectProvider[],
   filter: EffectOpFilter | undefined,
 ): ContinuousEffect[] {
-  let entries = draftCache.get(base);
-  if (entries === undefined) draftCache.set(base, (entries = []));
-  const hit = entries.find(
-    (entry) =>
-      entry.filter === filter &&
-      entry.providers === providers &&
-      entry.defs === defs &&
-      sameValue(entry.state, plain),
-  );
+  const entries = (effectsEntry(base, defs, providers).drafts ??= []);
+  const hit = entries.find((draft) => draft.filter === filter && sameValue(draft.state, plain));
   if (hit !== undefined) return hit.effects.slice();
   const effects = computeEffects(plain, defs, providers, filter);
-  entries.unshift({ state: plain, defs, providers, filter, effects });
+  // O mais recente primeiro.
+  entries.unshift({ state: plain, filter, effects });
   if (entries.length > DRAFT_CACHE_SIZE) entries.pop();
   return effects.slice();
 }
@@ -280,6 +266,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 interface EffectsCacheEntry {
   all?: ContinuousEffect[];
   byFilter?: WeakMap<EffectOpFilter, ContinuousEffect[]>;
+  /** Cálculos sobre rascunhos desse estado (#1453). */
+  drafts?: DraftEffects[];
 }
 
 /** `allEffects` por estado congelado, defs, lista de providers e filtro (identidade). */
@@ -287,6 +275,21 @@ const effectsCache = new WeakMap<
   GameState,
   WeakMap<CardDefinitionMap, WeakMap<readonly EffectProvider[], EffectsCacheEntry>>
 >();
+
+/** A entrada de `effectsCache` de um estado imutável, criada na primeira leitura. */
+function effectsEntry(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): EffectsCacheEntry {
+  let byDefs = effectsCache.get(state);
+  if (byDefs === undefined) effectsCache.set(state, (byDefs = new WeakMap()));
+  let byProviders = byDefs.get(defs);
+  if (byProviders === undefined) byDefs.set(defs, (byProviders = new WeakMap()));
+  let entry = byProviders.get(providers);
+  if (entry === undefined) byProviders.set(providers, (entry = {}));
+  return entry;
+}
 
 /**
  * The stored and provided effects on `id`, checked against their layer. Shared
