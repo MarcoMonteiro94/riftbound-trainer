@@ -195,6 +195,17 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   player. O player pode ser injetado em `RoomManagerOptions.personaPlayer` e em
   `runPersonaFastBatch({ player })`.
 
+## Pausa das mesas com pessoa jogando (#1356)
+
+Com pelo menos uma partida com pessoa em andamento (pessoa × pessoa ou pessoa ×
+persona), as mesas persona × persona param: a jogada pendente é cancelada e
+nenhuma mesa nova abre. Quando a última acaba, cada mesa retoma do mesmo estado.
+A persona que enfrenta a pessoa continua jogando. Sala esperando amigo não conta.
+Quem cai segura a pausa só até a carência de desconexão conceder; partida sem
+ninguém presente não conta. A mesa pausada não tem prazo de ação nem expira.
+Ligada por padrão; `ONLINE_PERSONA_PAUSE_TABLES=0` desliga. Quem assiste a uma
+mesa pausada vê o tabuleiro parado, sem aviso.
+
 ## Modo rápido e calibração (#1317)
 
 `pnpm personas:fast -- --games=1104 --seed=1 --mode=ranked` (`tools/persona-arena.ts`
@@ -228,7 +239,12 @@ muda.
 
 Uma decisão do planejador pode levar mais de 1 s, então ela nunca roda de uma vez:
 `search-queue.ts` consome o gerador `search` em fatias de até ~8 ms, devolvendo
-o event loop entre elas, com **uma busca por vez no processo**. A busca começa
+o event loop entre elas, com **uma fatia por vez no processo**. Busca de sala
+com pessoa passa na frente (#1356), inclusive de uma busca de mesa já começada,
+que fica suspensa. Toda busca tem prazo de 4 s desde o pedido
+(`PERSONA_SEARCH_DEADLINE_MS`, ou metade do relógio de ação se for menor):
+vencido, ela é cancelada e a heurística do estilo joga (log
+`persona_search_deadline`). A busca começa
 quando o estado chega e a jogada entra quando o tempo de gente vence (o que
 demorar mais); uma mudança de estado cancela a busca. O planejador pausa também
 entre os dry runs dos intents legais (`pauseInLegal`, `legalIntentSteps` no
@@ -300,8 +316,13 @@ cada persona. Rodadas:
 [`personas-learning-1354.md`](./personas-learning-1354.md) e
 [`personas-learning-1318.md`](./personas-learning-1318.md).
 
-**No começo de cada partida** (`persona-profiles.ts`) o servidor lê a versão
-atual e a prática e guarda no assento; a partida inteira usa esse perfil.
+**Antes de cada partida** (`persona-profiles.ts`) o servidor lê a versão atual e
+a prática e grava o perfil já no assento; a partida inteira usa esse perfil. São
+idas ao banco, então rodam fora da fila de controle (Find match, criação de sala
+e pareamento entre pessoas não esperam, #1356), com a persona reservada e um
+limite total de 1,5 s: estourou, ela joga com o catálogo. As Estatísticas só são
+lidas quando a troca de deck é possível (12+ partidas seguidas com o deck). No
+Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior.
 
 - **Prática**: deck novo começa com +20 pontos de chance de erro, que caem em
   linha até zero em 30 partidas com ele (o deck do catálogo já conta como

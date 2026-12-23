@@ -419,3 +419,33 @@ export const HUNT_BOT_POROBOT_DECK: DeckFile = {
   ],
   battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
 };
+
+// #1374: Viktor (mind/order) with Frigid Jewel, Dredge Up and two cheap units. Seed 50 opens
+// with Watchful Sentry, Daring Poro, Dredge Up and Frigid Jewel: turn 1 plays Daring Poro,
+// turn 2 plays Watchful Sentry and Frigid Jewel, turn 3's automatic draw is the first of the
+// turn (Frigid Jewel must wait), and Dredge Up's draw is the second.
+export const FRIGID_JEWEL_DECK: DeckFile = {
+  legend: "Viktor - Herald of the Arcane",
+  champion: "Viktor - Innovator",
+  mainDeck: [
+    { name: "Frigid Jewel", count: 3 },
+    { name: "Dredge Up", count: 3 },
+    { name: "Icevale Archer", count: 3 },
+    { name: "Forecaster", count: 3 },
+    { name: "Watchful Sentry", count: 3 },
+    { name: "Daring Poro", count: 3 },
+    { name: "Ravenbloom Student", count: 3 },
+    { name: "Patched Porobot", count: 3 },
+    { name: "Keeper of Masks", count: 3 },
+    { name: "Retreat", count: 3 },
+    { name: "Stupefy", count: 3 },
+    { name: "Bellows Breath", count: 3 },
+    { name: "Smoke Screen", count: 2 },
+    { name: "Temporal Breach", count: 2 },
+  ],
+  runes: [
+    { name: "Mind Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"],
+};

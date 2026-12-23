@@ -14,6 +14,13 @@
  * below reads the draft's internal state directly to copy only modified
  * nodes; it returns the same values as `current`, and falls back to it for
  * the collection types this engine does not use.
+ *
+ * #1359: Immer's production builds rename the fields of that internal state
+ * (`modified_`, `copy_`, `base_`, `type_`); only the draft symbol is stable.
+ * The fast path runs only when the internal state has the shape read here
+ * (`typeof modified_ === "boolean"`); otherwise, and for child drafts inside
+ * `snapshot`, it falls back to the public `current`. Never name the renamed
+ * fields here: they change between Immer versions.
  */
 
 import { current, isDraft, original, type Draft } from "immer";
@@ -35,28 +42,23 @@ function snapshot(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   const state = draftState(value);
   if (state === undefined) {
-    // A plain object assigned to the draft can hold child drafts (a spread of a
-    // draft card): resolve those direct children and keep the rest by reference.
+    // A plain object or array assigned to the draft is not a draft: it can hold
+    // child drafts (a spread of a draft card) and the engine keeps changing it
+    // after this snapshot. Frozen values are immutable and stay by reference;
+    // any other is copied deeply, as `current` does, so writes to the draft do
+    // not reach it.
+    if (Object.isFrozen(value)) return value;
     if (Array.isArray(value)) {
-      let out: unknown[] | undefined;
-      for (let i = 0; i < value.length; i++) {
-        const item = value[i];
-        if (!isDraft(item)) continue;
-        out ??= [...value];
-        out[i] = snapshot(item);
-      }
-      return out ?? value;
+      const out = new Array(value.length);
+      for (let i = 0; i < value.length; i++) out[i] = snapshot(value[i]);
+      return out;
     }
     const record = value as Record<string, unknown>;
-    let out: Record<string, unknown> | undefined;
-    for (const key of Object.keys(record)) {
-      const item = record[key];
-      if (!isDraft(item)) continue;
-      out ??= { ...record };
-      out[key] = snapshot(item);
-    }
-    return out ?? value;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(record)) out[key] = snapshot(record[key]);
+    return out;
   }
+  if (typeof state.modified_ !== "boolean") return current(value as object);
   if (!state.modified_) return state.base_;
   if (state.type_ !== 0 && state.type_ !== 1) return current(value as object);
   const copy = state.copy_;
@@ -85,7 +87,9 @@ function snapshot(value: unknown): unknown {
 export function readable<T extends object>(state: T): T {
   if (!isDraft(state)) return state;
   const internal = draftState(state as object);
-  if (internal === undefined) return original(state as Draft<T>) as T;
+  if (internal === undefined || typeof internal.modified_ !== "boolean") {
+    return current(state as Draft<T>) as T;
+  }
   if (!internal.modified_) return original(state as Draft<T>) as T;
   return snapshot(state) as T;
 }

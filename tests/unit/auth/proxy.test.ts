@@ -288,3 +288,38 @@ describe("proxy auth gating (#1042)", () => {
     expect(persistentFresh).toMatch(/Max-Age=34560000/i);
   });
 });
+
+describe("proxy admin area (#1362)", () => {
+  const signIn = (email: string) =>
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: "u", email, created_at: "2026-01-01T00:00:00Z" } },
+      error: null,
+    });
+
+  it("rewrites a regular account to a route that does not exist", async () => {
+    vi.stubEnv("ADMIN_EMAILS", "boss@riftbound.gg");
+    signIn("player@riftbound.gg");
+    for (const [path, target] of [
+      ["/admin/personas", "/admin/_"],
+      ["/api/admin/personas", "/api/admin/_"],
+    ] as const) {
+      const response = await proxy(request(path));
+      expect(response.headers.get("x-middleware-rewrite"), path).toBe(
+        `http://localhost:3100${target}`,
+      );
+    }
+    vi.unstubAllEnvs();
+  });
+
+  it("lets the admin through and treats a guest like any protected page", async () => {
+    vi.stubEnv("ADMIN_EMAILS", "boss@riftbound.gg");
+    const guest = await proxy(request("/admin/personas", { session: false }));
+    expect(guest.status).toBe(307);
+    expect((await proxy(request("/api/admin/personas", { session: false }))).status).toBe(401);
+    signIn("boss@riftbound.gg");
+    const response = await proxy(request("/admin/personas"));
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(response.status).toBe(200);
+    vi.unstubAllEnvs();
+  });
+});
