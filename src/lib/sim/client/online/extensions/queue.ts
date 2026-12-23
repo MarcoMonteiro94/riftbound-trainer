@@ -121,7 +121,18 @@ export function connectQuickMatch(options: QuickMatchClientOptions): QuickMatchC
     if (disposed) return;
     const raw = typeof event.data === "string" ? event.data : String(event.data);
     const parsed = parseServerMessage(raw);
-    if (!parsed.ok) return;
+    if (!parsed.ok) {
+      // Servidor mais novo que a página: sem isto a fila esperaria para sempre.
+      if (parsed.code === "unsupported_version") {
+        options.onError({
+          type: "error",
+          v: PROTOCOL_VERSION,
+          code: "unsupported_version",
+          message: parsed.message,
+        });
+      }
+      return;
+    }
     const message = parsed.message;
     if (message.type === "queue") options.onQueue(message);
     else if (message.type === "error") options.onError(message);

@@ -202,18 +202,16 @@ test("bot level, who goes first and Surprise me carry into the match", async ({ 
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("Find Casual match opens /online and hands the search over", async ({ page }) => {
+test("Find Casual match searches on the table without leaving /play", async ({ page }) => {
+  // O socket abre e ninguém responde: a mesa fica em "Connecting", sem servidor online.
+  await page.routeWebSocket(/\/ws$/, () => {});
   await openPlay(page);
   const go = page.getByRole("button", { name: "Find Casual match" });
   const box = (await go.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.width).toBeGreaterThanOrEqual(44);
   await go.click();
-  await expect(page).toHaveURL(/\/online$/);
-  await expect(page.getByTestId("online-hub")).toBeVisible();
-  // The hub consumed the request: the search starts without a second tap.
-  await expect
-    .poll(() => page.evaluate(() => sessionStorage.getItem("riftbound.online.requeue")))
-    .toBeNull();
+  await expect(page.getByTestId("search-name")).toBeVisible();
+  await expect(page).toHaveURL(/\/play$/);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

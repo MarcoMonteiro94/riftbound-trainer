@@ -307,9 +307,11 @@ export function OnlineRoom({
     const origin = readMatchOrigin(code);
     if (origin !== null) {
       const deckKey = origin.deckKey ?? selectedDeck ?? undefined;
+      const opponentName = room?.seats[seat === "p1" ? "p2" : "p1"]?.name?.trim();
       writeRequeueRequest({
         mode: origin.mode,
         ...(deckKey === undefined || deckKey === "" ? {} : { deckKey }),
+        ...(opponentName ? { opponentName } : {}),
       });
     }
     disposedRef.current = true;
@@ -323,7 +325,7 @@ export function OnlineRoom({
     const params = new URLSearchParams({ notice: "opponent-left" });
     if (origin !== null) params.set("mode", origin.mode);
     router.replace(`/online?${params.toString()}`);
-  }, [code, router, selectedDeck]);
+  }, [code, router, selectedDeck, room, seat]);
 
   useEffect(() => {
     if (!matchFoundOpen || room === null || seat === null) return;

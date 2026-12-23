@@ -7,11 +7,7 @@ import OnlineLoading from "@/app/online/loading";
 import OnlineRoomLoading from "@/app/online/room/[code]/loading";
 import OnlineWatchLoading from "@/app/online/watch/[code]/loading";
 import PlayLoading from "@/app/play/loading";
-import {
-  OnlineHubSkeleton,
-  OnlineRoomSkeleton,
-  OnlineWatchSkeleton,
-} from "@/components/states/Skeletons";
+import { OnlineRoomSkeleton, OnlineWatchSkeleton } from "@/components/states/Skeletons";
 import { PlaySkeleton } from "@/app/play/play-skeleton";
 
 const root = process.cwd();
@@ -34,7 +30,6 @@ describe("loading stability (#1035)", () => {
 
   it.each([
     ["play", <PlaySkeleton key="play" />, "play-loading", "Loading your decks"],
-    ["online hub", <OnlineHubSkeleton key="hub" />, "online-hub-loading", "Loading online…"],
     ["online room", <OnlineRoomSkeleton key="room" />, "online-room-loading", "Loading room…"],
     [
       "online watch",
@@ -66,7 +61,7 @@ describe("loading stability (#1035)", () => {
 
   it("the play, online hub, room and watch routes wire their own loading skeletons", () => {
     expect(renderToStaticMarkup(<PlayLoading />)).toContain('data-testid="play-loading"');
-    expect(renderToStaticMarkup(<OnlineLoading />)).toContain('data-testid="online-hub-loading"');
+    expect(renderToStaticMarkup(<OnlineLoading />)).toContain('data-testid="play-loading"');
     expect(renderToStaticMarkup(<OnlineRoomLoading />)).toContain(
       'data-testid="online-room-loading"',
     );

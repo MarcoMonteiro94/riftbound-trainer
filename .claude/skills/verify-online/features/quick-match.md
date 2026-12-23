@@ -1,20 +1,20 @@
 # Quick match
 
-A player chooses a deck on the hub (starters + legal saved decks, default Annie), presses Quick match and waits in the queue, can cancel and return to the hub, is paired with the next player into one shared room, sees the **Match found** modal (both players, own deck, opponent legend, mode, ranked ratings) before the interactive setup, while a third player stays in the queue and is not pulled into the already matched pair. Each ticket carries its own deck choice to the match.
+A player on the Play table (`/online`, #1302) picks a deck, presses Find Casual match and waits in the opponent's seat, can cancel, is paired with the next player into one shared room, sees **Match found** on the same table (opponent name and Legend, countdown, **Enter now**) before the interactive setup, while a third player stays in the queue and is not pulled into the already matched pair. Each ticket carries its own deck choice to the match.
 
 ## Sub-features
 
-- `quick-deck` offers `quick-match-deck` (44px, default `starter:annie`) and sends the chosen `DeckChoice` in `queue join`; old clients that omit it fall back to Annie.
-- `quick-wait` shows `Searching for an opponent…` and a Cancel button after pressing Quick match.
-- `quick-cancel` cancels during the wait, restores Quick match and keeps the player on `/online`.
-- `quick-pair` pairs two contexts that pressed Quick match into the same `/online/room/<code>` with Player 1/Player 2 seats and the setup board.
-- `match-found` (#1164/#1206) shows the Match found dialog for up to 5 seconds or until **Enter match**, with both real account names on the cards, subtitle and avatar initials; if the opponent leaves while it is open, the remaining seat returns to the queue with a clear notice. `tests/e2e/online/match-found-1164.spec.ts` drives casual, ranked, private room by code and opponent-drop with two browsers; `tests/e2e/online/match-found-names-1206.spec.ts` checks the real names in all three modes.
-- `quick-third` keeps a third waiter on `/online` with no table and no pairing, and lets them cancel.
+- `quick-deck` picks the deck with `Change deck` (tiles `deck-tile-annie`/`deck-tile-garen`, default Annie) and sends the chosen `DeckChoice` in `queue join`; old clients that omit it fall back to Annie.
+- `quick-wait` shows `Searching for a Casual opponent…` (`queue-status`) and `Cancel search` (`queue-cancel`) after `play-go`.
+- `quick-cancel` cancels during the wait, restores `play-go` and keeps the player on `/online`.
+- `quick-pair` pairs two contexts that pressed `play-go` into the same `/online/room/<code>` with Player 1/Player 2 seats and the setup board.
+- `match-found` (#1164/#1206/#1302) shows the found state on the table for up to 5 seconds or until **Enter now** (`match-found-enter`); if the opponent leaves first, the remaining seat returns to the queue with a clear notice. Rooms joined by code still use the Match found dialog. `tests/e2e/online/match-found-1164.spec.ts` drives casual, ranked, private room by code and opponent-drop with two browsers; `tests/e2e/online/match-found-names-1206.spec.ts` checks the real names in all three modes.
+- `quick-third` keeps a third waiter on `/online` with no match and no pairing, and lets them cancel.
 
 ## How to get to it (user POV)
 
-- Open `/online` and press `Quick match`; the hub shows the waiting status and Cancel until another player presses Quick match.
-- Cancel during the wait to return to the hub; with two players the browser navigates automatically to the room.
+- Open `/online` (or `/play` in Online mode) and press `Find Casual match`; the opponent's seat shows the search until another player queues.
+- `Cancel search` gives the table back; with two players the browser navigates automatically to the room.
 
 ## Driving it with verify-online
 
@@ -30,6 +30,6 @@ Preconditions:
 
 ## Gotchas
 
-- Quick match creates the room and starts the interactive setup behind the Match found dialog; the dialog is modal (`inert` table) and closes by **Enter match** or the 5s countdown. The verify driver and flow harness auto-click **Enter match**; E2E specs that assert the dialog pass `autoEnterMatch: false` to `newAuthedContext`.
+- The match creates the room and the table counts down before navigating; the verify driver and flow harness auto-click **Enter now**; E2E specs that assert the found state pass `autoEnterMatch: false` to `newAuthedContext`.
 - The third context must not receive a `matched` frame; the driver's DOM check is the quick proof, while the CI spec also scans frames.
 - If a queue request races the server, cancel may complete after the other context already leaves; always use fresh contexts for a rerun.

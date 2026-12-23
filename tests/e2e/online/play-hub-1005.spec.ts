@@ -1,8 +1,8 @@
 /**
- * E2E #1005: hub /online com a Opção A (Match Finder) do craft #996 — home
- * logada, deck picker, fila Casual/Ranked, fila Casual (status ao vivo,
- * timer, Hide/Show, Cancel), erro com Retry, paridade de duas abas, sala
- * privada/código/convite/watch e medidas de mobile/paisagem/alvos.
+ * E2E #1005/#1302: `/online` é a mesa do Play (fila Casual/Ranked, status ao
+ * vivo, timer, Cancel, erro com Try again, paridade de duas abas) e a sala com
+ * amigo fica em `/online?view=room` (criar, convite, código e watch), com
+ * medidas de mobile/paisagem/alvos.
  */
 
 import { expect, test, type Page } from "@playwright/test";
@@ -70,32 +70,34 @@ async function auditTouchTargets(page: Page, label: string): Promise<number> {
   return result.length;
 }
 
-test("match finder home, deck picker and ranked match across desktop, mobile, small and landscape", async ({
+test("/online is the Play table: deck change and Ranked at desktop, mobile, small and landscape", async ({
   browser,
 }) => {
   const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.goto("/online");
+    const you = page.getByTestId("play-you");
+    const ranked = page
+      .getByRole("group", { name: "Match type" })
+      .getByRole("button", { name: /^Ranked/ });
+    const casual = page
+      .getByRole("group", { name: "Match type" })
+      .getByRole("button", { name: /^Casual/ });
 
     for (const [index, viewport] of VIEWPORTS.entries()) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Play online");
-      await expect(page.getByTestId("selected-deck-name")).toHaveText(
-        index === 0 ? "Annie – Dark Child" : "Garen – Might of Demacia",
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Play");
+      await expect(you.getByRole("heading")).toHaveText(
+        index === 0 ? "Annie, Dark Child" : "Garen, Might of Demacia",
       );
-      if (index > 0)
-        await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByTestId("mode-ranked")).toBeVisible();
-      await expect(page.getByTestId("quick-match")).toContainText("Find Casual match");
-      await expect(page.getByTestId("account-chip")).toHaveAttribute("data-account", "signed-in");
-      await expect(page.getByTestId("join-code-inline")).toBeVisible();
-      await expect(page.getByTestId("watch-room-code-input")).toBeVisible();
+      await expect(casual).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByTestId("play-go")).toContainText("Find Casual match");
       expect(await overflowOf(page), `${viewport.name}: horizontal overflow`).toBeLessThanOrEqual(
         0,
       );
 
-      const ctaBox = await page.getByTestId("quick-match").boundingBox();
+      const ctaBox = await page.getByTestId("play-go").boundingBox();
       expect(ctaBox, `${viewport.name}: CTA box`).not.toBeNull();
       if (viewport.name === "mobile" || viewport.name === "small") {
         expect(
@@ -104,32 +106,22 @@ test("match finder home, deck picker and ranked match across desktop, mobile, sm
         ).toBeLessThanOrEqual(viewport.height);
       }
 
-      const targets = await auditTouchTargets(page, `${viewport.name} home`);
+      const targets = await auditTouchTargets(page, `${viewport.name} table`);
       expect(targets, `${viewport.name}: interactive controls`).toBeGreaterThan(3);
 
       if (viewport.name === "desktop") {
         await expect(
           page.getByTestId("site-sidebar").getByRole("link", { name: "Play", exact: true }),
         ).toHaveAttribute("aria-current", "page");
-        await page.getByTestId("deck-change").click();
-        await expect(page.getByTestId("deck-picker")).toBeVisible();
-        await expect(page.getByTestId("deck-option-starter-annie")).toHaveAttribute(
-          "aria-checked",
-          "true",
-        );
-        await page.getByTestId("deck-option-starter-garen").click();
-        await page.getByTestId("deck-use").click();
-        await expect(page.getByTestId("deck-picker")).toHaveCount(0);
-        await expect(page.getByTestId("selected-deck-name")).toHaveText("Garen – Might of Demacia");
+        await you.getByRole("button", { name: "Change deck", exact: true }).click();
+        await page.getByTestId("deck-tile-garen").click();
+        await expect(you.getByRole("heading")).toHaveText("Garen, Might of Demacia");
       }
 
-      // Signed-in accounts can pick Ranked directly; Casino is one click away.
-      await page.getByTestId("mode-ranked").click();
-      await expect(page.getByTestId("ranked-locked")).toHaveCount(0);
-      await expect(page.getByTestId("quick-match")).toContainText("Find Ranked match");
-      await page.getByTestId("mode-casual").click();
-      await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByTestId("quick-match")).toBeVisible();
+      await ranked.click();
+      await expect(page.getByTestId("play-go")).toContainText("Find Ranked match");
+      await casual.click();
+      await expect(casual).toHaveAttribute("aria-pressed", "true");
 
       for (const theme of ["light", "dark"] as const) {
         await page.evaluate(
@@ -146,14 +138,14 @@ test("match finder home, deck picker and ranked match across desktop, mobile, sm
   }
 });
 
-test("casual queue: live status, timer, Hide/Show in flow, landscape and Cancel search", async ({
+test("casual queue: live status, timer, locked table, landscape and Cancel search", async ({
   browser,
 }) => {
   const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
     await page.goto("/online");
-    await page.getByTestId("quick-match").click();
+    await page.getByTestId("play-go").click();
 
     const status = page.getByTestId("queue-status");
     await expect(status).toHaveText("Searching for a Casual opponent…");
@@ -170,36 +162,24 @@ test("casual queue: live status, timer, Hide/Show in flow, landscape and Cancel 
     const after = await page.getByTestId("queue-timer").getAttribute("aria-label");
     expect(after, "timer advances while searching").not.toBe(before);
     expect(
-      await page
-        .getByTestId("queue-status")
-        .evaluate((node) => node.contains(document.querySelector('[role="timer"]'))),
+      await status.evaluate((node) => node.contains(document.querySelector('[role="timer"]'))),
     ).toBe(false);
     await expect(page.getByText("Usually under a minute.")).toBeVisible();
-    await expect(page.getByTestId("queue-panel")).toContainText(
-      "Cancel search to change your deck or mode.",
-    );
+    const modes = page.getByRole("group", { name: "Play against" }).getByRole("button");
+    for (const mode of await modes.all()) await expect(mode).toBeDisabled();
+    await expect(
+      page.getByTestId("play-you").getByRole("button", { name: "Change deck" }),
+    ).toHaveCount(0);
 
     await page.setViewportSize({ width: 844, height: 390 });
     expect(await overflowOf(page), "landscape queue overflow").toBeLessThanOrEqual(0);
     await auditTouchTargets(page, "landscape queue");
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    await page.getByTestId("queue-hide").click();
-    await expect(page.getByTestId("queue-bar")).toBeVisible();
-    await expect(page.getByTestId("find-panel")).toHaveCount(0);
-    await expect(page.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
-    await expect(page.getByText("Casual · No rating")).toBeVisible();
-    await expect(page.getByTestId("queue-show")).toBeFocused();
-    await expect(page.getByTestId("open-private")).toBeVisible();
-
-    await page.getByTestId("queue-show").click();
-    await expect(page.getByTestId("queue-panel")).toBeVisible();
-    await expect(page.getByTestId("queue-hide")).toBeFocused();
-
     await page.getByTestId("queue-cancel").click();
-    await expect(page.getByTestId("quick-match")).toBeVisible();
-    await expect(page.getByTestId("online-hub-notice")).toHaveText("Search cancelled.");
-    await expect(page.getByTestId("queue-error")).toHaveCount(0);
+    await expect(page.getByTestId("play-go")).toBeVisible();
+    await expect(page.getByTestId("play-announcement")).toHaveText("Search cancelled.");
+    await expect(page.getByTestId("play-notice")).toHaveCount(0);
     await expect(page).toHaveURL(/\/online$/);
   } finally {
     await context.close();
@@ -217,9 +197,9 @@ test("two contexts pair from Find Casual match and land in the room", async ({ b
     const pageA = await desktop.newPage();
     const pageB = await mobile.newPage();
     await Promise.all([pageA.goto("/online"), pageB.goto("/online")]);
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toBeVisible();
-    await pageB.getByTestId("quick-match").tap();
+    await pageB.getByTestId("play-go").tap();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     expect(pageA.url().split("/").at(-1)).toBe(pageB.url().split("/").at(-1));
@@ -231,7 +211,9 @@ test("two contexts pair from Find Casual match and land in the room", async ({ b
   }
 });
 
-test("network error keeps deck and mode and Retry starts the search again", async ({ browser }) => {
+test("server down keeps deck and mode and Try again starts the search again", async ({
+  browser,
+}) => {
   const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
@@ -240,16 +222,15 @@ test("network error keeps deck and mode and Retry starts the search again", asyn
         "ws://127.0.0.1:1/ws";
     });
     await page.goto("/online");
-    await page.getByTestId("mode-casual").click();
-    await page.getByTestId("quick-match").click();
-    const alert = page.getByTestId("queue-error");
-    await expect(alert).toHaveText(
-      /Could not reach the game server.*Check your connection and try again\./,
+    await page.getByTestId("play-go").click();
+    const alert = page.getByTestId("play-notice");
+    await expect(alert).toContainText(
+      "Couldn’t reach the game server. Your deck and mode are kept.",
     );
     await expect(alert).toHaveAttribute("role", "alert");
-    await expect(page.getByTestId("selected-deck-name")).toHaveText("Annie – Dark Child");
-    await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByText("Your deck and mode are kept.")).toBeVisible();
+    await expect(page.getByTestId("play-you").getByRole("heading")).toHaveText("Annie, Dark Child");
+    await expect(page.getByTestId("play-type-casual")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("retry-match")).toHaveText("Try again");
 
     await page.evaluate((url) => {
       (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
@@ -258,7 +239,7 @@ test("network error keeps deck and mode and Retry starts the search again", asyn
     await page.getByTestId("retry-match").click();
     await expect(page.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
     await page.getByTestId("queue-cancel").click();
-    await expect(page.getByTestId("quick-match")).toBeVisible();
+    await expect(page.getByTestId("play-go")).toBeVisible();
   } finally {
     await context.close();
   }
@@ -278,7 +259,7 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     const pageB = await contextB.newPage();
     const pageC = await contextC.newPage();
 
-    await pageA.goto("/online");
+    await pageA.goto("/online?view=room");
     await openPrivateRoom(pageA);
     await expect(pageA.getByRole("heading", { level: 1 })).toHaveText("Private room");
     await pageA.getByTestId("online-join").click();
@@ -301,7 +282,7 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     const copied = await pageA.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain(`/online/room/${code}`);
 
-    await pageB.goto("/online");
+    await pageB.goto("/online?view=room");
     await openPrivateRoom(pageB);
     await pageB.getByTestId("online-join-name").fill("Bia");
     await pageB.getByTestId("online-join-code").fill("ABC");
@@ -316,7 +297,7 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
     await expect(pageA.getByTestId("online-seat-p2")).toContainText("Bia");
 
-    await pageC.goto("/online");
+    await pageC.goto("/online?view=room");
     await pageC.getByTestId("join-room-inline").click();
     await expect(pageC.getByTestId("join-error-inline")).toHaveText(
       "Enter a room code (4–16 uppercase letters and digits).",
@@ -332,7 +313,7 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
 
-    await pageA.goto("/online");
+    await pageA.goto("/online?view=room");
     await pageA.getByTestId("open-private").click();
     await pageA.getByTestId("back-home").click();
     await expect(pageA.getByRole("heading", { level: 1 })).toHaveText("Play online");
