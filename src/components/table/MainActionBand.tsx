@@ -56,6 +56,12 @@ export function decisionSourceName(
   defs: CardDefinitionMap,
   decision: PendingDecision,
 ): string | null {
+  // A replacement names its own source; the Chain holds the event's cause, not the replacement.
+  if (decision.params.replacement === true) {
+    return typeof decision.params.replacementSource === "string"
+      ? decision.params.replacementSource
+      : null;
+  }
   const nameOf = (id: unknown): string | null => {
     if (typeof id !== "string") return null;
     const card = view.cards[id as keyof typeof view.cards];
@@ -64,6 +70,14 @@ export function decisionSourceName(
   if (typeof decision.params.source === "string") return nameOf(decision.params.source);
   const item = askingChainItem(view, decision);
   return item === undefined ? null : nameOf(item.sourceId);
+}
+
+/** The collapsed bar's question: drops a leading "Card name: " already shown as the title. */
+export function decisionCollapsedQuestion(title: string, question: string): string {
+  const prefix = `${title}: `;
+  if (!question.startsWith(prefix)) return question;
+  const rest = question.slice(prefix.length);
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
 /**
@@ -146,6 +160,8 @@ export function decisionQuestion(
       return "Put the items in order.";
     case "distribute":
       return "Split the damage among the targets.";
+    case "assignCombatDamage":
+      return "Assign combat damage";
     default: {
       if (decision.kind === "chooseObjects") {
         const bounds = objectBounds(decision);

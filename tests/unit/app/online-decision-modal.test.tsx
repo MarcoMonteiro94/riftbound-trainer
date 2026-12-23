@@ -217,10 +217,11 @@ describe("OnlineDecisionDialog (#1031)", () => {
     expect(panel.hasAttribute("inert")).toBe(false);
     const reopen = document.querySelector<HTMLButtonElement>('[data-testid="decision-reopen"]');
     expect(reopen?.textContent).toContain("a-exhaust-two");
-    expect(reopen?.textContent).toContain("a-exhaust-two: exhaust up to 2 units");
+    expect(reopen?.textContent).toContain("Exhaust up to 2 units");
+    expect(reopen?.textContent).not.toContain("a-exhaust-two: exhaust up to 2 units");
     expect(reopen?.textContent).toContain("No timer");
     expect(reopen?.getAttribute("aria-label")).toMatch(/^Show decision:/);
-    expect(reopen?.getAttribute("aria-label")).toContain("a-exhaust-two: exhaust up to 2 units");
+    expect(reopen?.getAttribute("aria-label")).toContain("a-exhaust-two, Exhaust up to 2 units");
     expect(reopen?.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(reopen);
     act(() => reopen!.click());

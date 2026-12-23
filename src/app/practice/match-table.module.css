@@ -547,7 +547,7 @@
 }
 
 /* #1419: the rail is narrow; the copy takes the full row and the buttons sit below. */
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .collapsedHead {
     flex-direction: column;
     align-items: stretch;
@@ -632,8 +632,8 @@
     bottom: auto;
     left: calc((100vw - 52px) / 2);
     z-index: 62;
-    width: calc(100vw - 68px);
-    max-width: calc(100vw - 68px);
+    width: min(calc(100vw - 68px), 340px);
+    max-width: min(calc(100vw - 68px), 340px);
     margin: 0;
     padding: 4px var(--space-2);
     translate: -50% 0;
@@ -654,6 +654,32 @@
   /* #1419: Setup keeps only its icon where the phone strip is tight. */
   .sheetCollapsed .sheetControls [data-label] {
     display: none;
+  }
+}
+
+/* #1419: on a short screen (landscape phone or short laptop) the strip stays a
+   single top row, tucked against the menu column, so the opponent's cards stay clear. */
+@media (max-height: 500px) {
+  .sheetCollapsed {
+    position: fixed;
+    top: calc(4px + env(safe-area-inset-top));
+    right: 60px;
+    bottom: auto;
+    left: auto;
+    z-index: 62;
+    width: min(calc(100vw - 68px), 340px);
+    max-width: 340px;
+    margin: 0;
+    padding: 4px var(--space-2);
+    translate: none;
+  }
+  .collapsedHead {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .sheetCollapsed .sheetControls {
+    justify-content: flex-end;
   }
 }
 

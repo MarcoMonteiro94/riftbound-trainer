@@ -23,6 +23,7 @@ import {
 import { askingChainItem, replacementOrderOptions } from "@/lib/sim/client";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import {
+  decisionCollapsedQuestion,
   decisionQuestion,
   decisionSourceName as collapsedSourceName,
   decisionTokenStep,
@@ -195,9 +196,12 @@ export function OnlineDecisionDialog({ seat, connection }: OnlineDecisionDialogP
 
   if (mine === null) return null;
   if (minimized) {
-    const title = collapsedSourceName(view, controller.defs, mine) ?? sourceName ?? "Decision";
+    const title = collapsedSourceName(view, controller.defs, mine) ?? "Decision";
     const tokenStep = decisionTokenStep(controller.defs, mine);
-    const question = decisionQuestion(view, controller.defs, mine, seat, opponentName);
+    const question = decisionCollapsedQuestion(
+      title,
+      decisionQuestion(view, controller.defs, mine, seat, opponentName),
+    );
     const summary = [title, tokenStep, question]
       .filter((part): part is string => part !== null && part !== "")
       .join(", ");

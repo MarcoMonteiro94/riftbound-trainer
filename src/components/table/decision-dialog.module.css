@@ -414,16 +414,33 @@
   }
 }
 
-@media (max-width: 899.98px), (max-height: 500px) {
+@media (max-width: 899.98px) {
   .reopen {
     position: fixed;
     top: calc(var(--header-height, 48px) + 6px);
     left: calc((100vw - 52px) / 2);
     z-index: 81;
-    width: calc(100vw - 68px);
-    max-width: calc(100vw - 68px);
+    width: min(calc(100vw - 68px), 340px);
+    max-width: min(calc(100vw - 68px), 340px);
     margin: 0;
     transform: translateX(-50%);
+    box-shadow: var(--shadow-strong);
+  }
+}
+
+/* #1419: on a short screen (landscape phone or short laptop) the bar stays a
+   single row against the menu column, clear of the opponent's cards. */
+@media (max-height: 500px) {
+  .reopen {
+    position: fixed;
+    top: calc(var(--header-height, 48px) + 6px);
+    right: 60px;
+    left: auto;
+    z-index: 81;
+    width: min(calc(100vw - 68px), 340px);
+    max-width: 340px;
+    margin: 0;
+    transform: none;
     box-shadow: var(--shadow-strong);
   }
 }

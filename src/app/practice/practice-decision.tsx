@@ -14,6 +14,7 @@ import { objectBounds, targetSides } from "@/lib/sim/client";
 import { useMatchController, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import {
+  decisionCollapsedQuestion,
   decisionQuestion,
   decisionSourceName,
   decisionTokenStep,
@@ -201,7 +202,10 @@ export function PracticeDecisionSection({
   if (collapsed) {
     const title = decisionSourceName(view, defs, mine) ?? "Decision";
     const tokenStep = decisionTokenStep(defs, mine);
-    const question = decisionQuestion(view, defs, mine, seat, opponentName);
+    const question = decisionCollapsedQuestion(
+      title,
+      decisionQuestion(view, defs, mine, seat, opponentName),
+    );
     const summary = [title, tokenStep, question]
       .filter((part): part is string => part !== null && part !== "")
       .join(", ");

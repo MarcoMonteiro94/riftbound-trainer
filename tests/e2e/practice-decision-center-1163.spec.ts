@@ -11,6 +11,13 @@ const VIEWPORTS = [
   { name: "844x390", width: 844, height: 390 },
 ] as const;
 const THEMES = ["dark", "light"] as const;
+const COLLAPSED_VIEWPORTS = [...VIEWPORTS, { name: "932x430", width: 932, height: 430 }] as const;
+const LANDSCAPE_VIEWPORTS = [
+  { name: "844x390", width: 844, height: 390 },
+  { name: "740x360", width: 740, height: 360 },
+  { name: "667x375", width: 667, height: 375 },
+  { name: "932x430", width: 932, height: 430 },
+] as const;
 
 async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
   await page.evaluate((next) => {
@@ -26,7 +33,7 @@ test("minimized decision shows card and question whole in four viewports and the
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one pass sets all viewports itself");
   test.setTimeout(240_000);
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of COLLAPSED_VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/practice?scenario=annie-ready-runes-late");
     const dialog = page.getByTestId("decision");
@@ -103,9 +110,7 @@ test("minimized decision shows card and question whole in four viewports and the
       });
       const label = `${viewport.name} ${theme}`;
       expect(metrics.title.text, `${label}: card name`).toBe("Annie - Dark Child");
-      expect(metrics.question.text, `${label}: question`).toBe(
-        "Annie - Dark Child: ready up to 2 runes",
-      );
+      expect(metrics.question.text, `${label}: question`).toBe("Ready up to 2 runes");
       for (const part of [metrics.title, metrics.question]) {
         expect(part.textOverflow, `${label}: no ellipsis`).not.toBe("ellipsis");
         expect(part.lineClamp, `${label}: no line clamp`).toMatch(/^(?:|none)$/);
@@ -131,7 +136,7 @@ test("minimized decision shows card and question whole in four viewports and the
       expect(metrics.covered, `${label}: nothing covered`).toEqual([]);
       expect(metrics.setup.name, `${label}: Setup name`).toBe("Setup");
       expect(metrics.show.name, `${label}: Show decision reads the question`).toContain(
-        "Annie - Dark Child: ready up to 2 runes",
+        "Annie - Dark Child, Ready up to 2 runes",
       );
       expect(metrics.setup.labelVisible, `${label}: Setup icon only on narrow phones`).toBe(
         viewport.width > 480,
@@ -140,6 +145,94 @@ test("minimized decision shows card and question whole in four viewports and the
         expect(button.width, `${label}: button width`).toBeGreaterThanOrEqual(43.5);
         expect(button.height, `${label}: button height`).toBeGreaterThanOrEqual(43.5);
       }
+    }
+  }
+});
+
+// #1419: on a short screen the minimized strip hugs the menu column, leaves
+// the opponent's Legend, Champion and Menu uncovered, and stays one compact row.
+test("landscape minimized decision clears opponent Legend, Champion and Menu (#1419)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one pass sets all viewports itself");
+  test.setTimeout(180_000);
+  for (const viewport of LANDSCAPE_VIEWPORTS) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/practice?scenario=decision-choose-objects");
+    const dialog = page.getByTestId("decision");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Minimize" }).click();
+    await expect(dialog).toHaveAttribute("data-collapsed", "true");
+    for (const theme of THEMES) {
+      await setTheme(page, theme);
+      const metrics = await page.evaluate(() => {
+        const round = (n: number) => Math.round(n * 10) / 10;
+        const bar = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
+        const barRect = bar.getBoundingClientRect();
+        const probe = (el: HTMLElement | null) => {
+          if (el === null || el.getClientRects().length === 0) return null;
+          const r = el.getBoundingClientRect();
+          const x = r.x + r.width / 2;
+          const y = r.y + r.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          return {
+            inBar: hit !== null && (hit === bar || bar.contains(hit)),
+            self: hit !== null && (hit === el || el.contains(hit)),
+            center: [round(x), round(y)],
+          };
+        };
+        const opponent = document.querySelector<HTMLElement>('[data-area="opponent"]');
+        const legend =
+          opponent?.querySelector<HTMLElement>('section[aria-label$="Legend"]') ?? null;
+        const champion =
+          opponent?.querySelector<HTMLElement>('section[aria-label$="Champion Zone"]') ?? null;
+        const legendCard = legend?.querySelector<HTMLElement>("[data-card-id]") ?? null;
+        const championCard = champion?.querySelector<HTMLElement>("[data-card-id]") ?? null;
+        const menu = document.querySelector<HTMLElement>('[data-testid="match-menu-toggle"]');
+        return {
+          bar: {
+            x: round(barRect.x),
+            y: round(barRect.y),
+            width: round(barRect.width),
+            height: round(barRect.height),
+            right: round(barRect.right),
+            bottom: round(barRect.bottom),
+          },
+          viewport: { width: innerWidth, height: innerHeight },
+          legend,
+          legendCard,
+          champion,
+          championCard,
+          probes: {
+            legend: probe(legend),
+            legendCard: probe(legendCard),
+            champion: probe(champion),
+            championCard: probe(championCard),
+            menu: probe(menu),
+          },
+          menuVisible: menu !== null && menu.getClientRects().length > 0,
+        };
+      });
+      const label = `${viewport.name} ${theme}`;
+      expect(metrics.bar.width, `${label}: strip width`).toBeLessThanOrEqual(340.5);
+      expect(metrics.bar.height, `${label}: one compact row`).toBeLessThanOrEqual(64);
+      expect(metrics.bar.right, `${label}: strip against the menu column`).toBeLessThanOrEqual(
+        metrics.viewport.width - 59,
+      );
+      expect(metrics.bar.x, `${label}: strip left`).toBeGreaterThanOrEqual(-1);
+      expect(metrics.bar.y, `${label}: strip top`).toBeGreaterThanOrEqual(-1);
+      expect(metrics.bar.bottom, `${label}: strip bottom`).toBeLessThanOrEqual(
+        metrics.viewport.height + 1,
+      );
+      expect(metrics.legend, `${label}: opponent Legend`).not.toBeNull();
+      expect(metrics.champion, `${label}: opponent Champion`).not.toBeNull();
+      expect(metrics.probes.legend?.inBar, `${label}: Legend zone center clear`).toBe(false);
+      expect(metrics.probes.legendCard?.inBar, `${label}: Legend center clear`).toBe(false);
+      expect(metrics.probes.champion?.inBar, `${label}: Champion zone center clear`).toBe(false);
+      expect(metrics.probes.championCard?.inBar, `${label}: Champion center clear`).toBe(false);
+      expect(metrics.menuVisible, `${label}: Menu visible`).toBe(true);
+      expect(metrics.probes.menu?.inBar, `${label}: Menu clear of the strip`).toBe(false);
+      expect(metrics.probes.menu?.self, `${label}: Menu clickable`).toBe(true);
     }
   }
 });
