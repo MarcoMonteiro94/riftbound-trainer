@@ -134,23 +134,22 @@ test.describe("non-beta account (#1209)", () => {
     await page.goto("/decks");
     await expect(page.getByTestId("deck-list")).toBeVisible();
 
-    await page.goto("/online");
-    await expect(page.getByTestId("online-hub")).toBeVisible();
-    await expect(page.getByTestId("mode-ranked")).toHaveCount(0);
-    await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("leaderboard-link")).toHaveCount(0);
-    await expect(page.getByTestId("quick-match")).toContainText("Find Casual match");
+    for (const path of ["/online", "/online?mode=ranked"]) {
+      await page.goto(path);
+      await expect(page.getByTestId("online-hub")).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Ranked/ })).toHaveCount(0);
+      await expect(page.getByTestId("online-hub")).toHaveAttribute("data-mode", "casual");
+      await expect(page.getByTestId("play-leaderboard-link")).toHaveCount(0);
+      await expect(page.getByTestId("play-go")).toContainText("Find Casual match");
+      await expect(page.getByTestId("online-hub")).not.toContainText("Ranked");
+      expect(await overflowOf(page), `${path} horizontal overflow`).toBeLessThanOrEqual(0);
+    }
+
+    await page.goto("/online?view=room");
     await expect(page.getByTestId("open-private")).toBeVisible();
     await expect(page.getByTestId("join-code-inline")).toBeVisible();
     await expect(page.getByTestId("watch-room-code-input")).toBeVisible();
-    expect(await overflowOf(page), "/online horizontal overflow").toBeLessThanOrEqual(0);
-
-    await page.goto("/online?mode=ranked");
-    await expect(page.getByTestId("online-hub")).toBeVisible();
-    await expect(page.getByTestId("mode-ranked")).toHaveCount(0);
-    await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("quick-match")).toContainText("Find Casual match");
-    await expect(page.getByTestId("online-hub")).not.toContainText("Ranked");
+    expect(await overflowOf(page), "room page horizontal overflow").toBeLessThanOrEqual(0);
   });
 });
 

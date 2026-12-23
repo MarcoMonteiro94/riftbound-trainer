@@ -114,9 +114,9 @@ test("a real Ranked match shows up on You with its score, hand and the Leaderboa
   const b = await player(browser);
   try {
     await Promise.all([a.page.goto("/online?mode=ranked"), b.page.goto("/online?mode=ranked")]);
-    await a.page.getByTestId("quick-match").click();
+    await a.page.getByTestId("play-go").click();
     await expect(a.page.getByTestId("queue-status")).toBeVisible();
-    await b.page.getByTestId("quick-match").click();
+    await b.page.getByTestId("play-go").click();
     for (const { page } of [a, b]) {
       await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
       await expect(page.getByTestId("match-table")).toBeVisible();

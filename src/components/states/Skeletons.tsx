@@ -173,45 +173,6 @@ export function RootLoading() {
   );
 }
 
-/** `/online/loading.tsx`: the Match Finder hub reserves its centered column and cards. */
-export function OnlineHubSkeleton() {
-  return (
-    <main aria-busy="true" data-testid="online-hub-loading" className={styles.onlineHub}>
-      <p role="status" className={styles.srOnly}>
-        Loading online…
-      </p>
-      <div aria-hidden="true" className={styles.onlineHubInner}>
-        <div className={styles.onlineHubHead}>
-          <Line className={styles.playKicker} />
-          <Line className={styles.playTitle} />
-          <Line className={styles.playLede} />
-        </div>
-        <div className={styles.onlineHubCard}>
-          <Line className={styles.playModeTitle} />
-          <div className={styles.onlineHubFind}>
-            <span className={`${styles.bone} ${styles.onlineHubDeck}`} />
-            <div className={styles.onlineHubFindCopy}>
-              <Line className={styles.playDeckName} />
-              <Line className={styles.playLabel} />
-              <span className={`${styles.bone} ${styles.playModeCta}`} />
-            </div>
-          </div>
-        </div>
-        <div className={styles.onlineHubGrid}>
-          {range(2).map((index) => (
-            <div key={index} className={styles.onlineHubCard}>
-              <Line className={styles.playModeTitle} />
-              <Line className={styles.playLabel} />
-              <Line className={styles.playLede} />
-              <span className={`${styles.bone} ${styles.playModeCta}`} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </main>
-  );
-}
-
 export interface OnlineConnectionSkeletonProps {
   readonly code?: string;
   readonly connectionLabel?: string;

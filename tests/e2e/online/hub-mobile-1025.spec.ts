@@ -140,9 +140,6 @@ async function expectHubLayout(
     expect(boxSizing, `${label} ${inputId} box sizing`).toBe("border-box");
   }
 
-  if (!viewport.stacked) {
-    await expect(page.getByTestId("quick-match")).toBeVisible();
-  }
   expect(await overflowX(page), `${label}: horizontal overflow`).toBeLessThanOrEqual(0);
   await auditTouchTargets(page, label);
   if (viewport.name === "390x844" || viewport.name === "360x740") {
@@ -157,7 +154,7 @@ test("signed-in hub stacks Private room and Watch on phones and keeps two column
   const context = await newAuthedContext(browser, { viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
-    await page.goto("/online");
+    await page.goto("/online?view=room");
     await expect(page.getByTestId("account-chip")).toHaveAttribute("data-account", "signed-in");
 
     for (const viewport of VIEWPORTS) {
@@ -181,7 +178,7 @@ test("account hub keeps the same stacked mobile layout without overflow", async 
       ).__RIFTBOUND_ONLINE_AUTH_TOKEN__ = "tok-e2e-1025";
     });
     const page = await context.newPage();
-    await page.goto("/online");
+    await page.goto("/online?view=room");
     await expect(page.getByTestId("account-chip")).toHaveAttribute("data-account", "signed-in");
     for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[3]!] as const) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -204,7 +201,7 @@ test("private room view stacks its cards and keeps inputs inside them on phones"
   const context = await newAuthedContext(browser, { viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
-    await page.goto("/online");
+    await page.goto("/online?view=room");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await page.getByTestId("open-private").click();
     await expect(page.getByTestId("online-hub")).toHaveAttribute("data-view", "private");

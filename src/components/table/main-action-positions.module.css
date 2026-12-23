@@ -1,0 +1,330 @@
+/* #1295: the new main-button positions (beside the hand, click-the-table on
+   the battlefields, the phone Center card) plus the click-target rules. New
+   module so the mobile battlefield/card refactor (#1357) does not conflict.
+   Tokens only; layout follows the approved prototype at 1440x900 and 390x844. */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+}
+
+.layer > * {
+  pointer-events: auto;
+}
+
+/* Host for the click-the-table hotspot and pill: positioned without touching
+   the board grid. Only when the empty battlefield click is active, the
+   battlefield surfaces let the hit test reach the hotspot; every control,
+   card, unit, art button and header inside them stays pickable. */
+.battlefieldsHost {
+  position: relative;
+}
+
+.battlefieldsHost[data-table-action="true"] > [data-area="battlefield"] {
+  pointer-events: none;
+}
+
+.battlefieldsHost[data-table-action="true"]
+  > [data-area="battlefield"]
+  :is(button, a, summary, header, [role="button"], [role="link"], input, select, textarea, label) {
+  pointer-events: auto;
+}
+
+.tableHot {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--color-playable) 53%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+}
+
+.tableHot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tableHot:disabled {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .tableHot:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-playable) 80%, transparent);
+    background: color-mix(in srgb, var(--color-playable) 5%, transparent);
+  }
+}
+
+.tablePillWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.tablePillText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tablePill {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: auto;
+  max-width: calc(100% - 16px);
+  height: 38px;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-playable);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg-deep) 95%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* #1295: full-board fallbacks — the Chain band on phones and the action
+   column on desktop show the same warning instead of covering cards. */
+.chainActionNotice {
+  color: var(--color-text);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.tableActionFallback {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 4px 5px;
+  border: 1px solid var(--color-playable);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-bg-deep) 94%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+}
+
+/* ---- Beside the hand (desktop): 176x62 right of the hand, context above ---- */
+.handLayer {
+  position: absolute;
+  right: 139px;
+  bottom: 27px;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 176px;
+  height: 62px;
+}
+
+.handLayer > div {
+  width: 100%;
+  height: 100%;
+}
+
+.handContext {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 180px;
+  height: 26px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.handContext strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.handContext span {
+  flex: none;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+/* ---- Center on phones: a 118px card between the battlefields ---- */
+.centerMobile {
+  position: absolute;
+  z-index: 26;
+  box-sizing: border-box;
+  width: 118px;
+  height: 166px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-bg-2) 96%, transparent);
+  box-shadow: var(--shadow-strong);
+}
+
+.centerMobile > [data-testid="chain-dock"][data-place="center-mobile"] {
+  position: absolute;
+  top: 109px;
+  left: 50%;
+  width: 98px;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.centerArt {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  display: block;
+  width: 62px;
+  height: 74px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--color-surface-2);
+  transform: translateX(-50%);
+}
+
+.centerArt img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.centerContext {
+  position: absolute;
+  top: 83px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 106px;
+  height: 24px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.centerContext strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.centerContext span {
+  flex: none;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.centerMobile[data-chain="false"] {
+  height: 102px;
+}
+
+.centerMobile[data-chain="false"] > [data-testid="chain-dock"][data-place="center-mobile"] {
+  top: 49px;
+}
+
+.centerMobile[data-chain="false"] .centerContext {
+  top: 11px;
+}
+
+.centerMobile[data-crowded="true"] {
+  width: 98px;
+  height: 44px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.centerMobile[data-crowded="true"] > [data-testid="chain-dock"][data-place="center-mobile"] {
+  top: 0;
+  width: 98px;
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .tablePill {
+    gap: 8px;
+    height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .tableActionFallback {
+    font-size: 10px;
+    padding: 3px 4px;
+  }
+
+  .handLayer {
+    position: fixed;
+    top: calc(var(--chain-slot-top, 0px) + 2px);
+    right: auto;
+    bottom: auto;
+    left: calc(var(--chain-slot-left, 0px) + var(--chain-slot-width, 0px) - 127px);
+    z-index: 8;
+    width: 124px;
+    height: 48px;
+  }
+
+  .handContext {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  /* Landscape phone: the beside-the-hand button sits above the chain slot, at
+     the right edge beside the hand and clear of cards, units, runes and hand. */
+  .handLayer {
+    top: 178px;
+    right: calc(44px + 2px + (166px - 124px) / 2);
+    bottom: auto;
+    left: auto;
+    width: 124px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tableHot,
+  .centerMobile {
+    transition: none;
+  }
+}

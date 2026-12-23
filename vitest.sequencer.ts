@@ -19,6 +19,7 @@ export const DEFAULT_FILE_WEIGHT = 2;
 
 export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/ai/decision-invariant.test.ts": 229.1,
+  "tests/unit/online/personas-learning-1354.test.ts": 200,
   "tests/unit/ai/match-progress-1372.test.ts": 89.6,
   "tests/unit/ai/mass-invariants.test.ts": 164.3,
   "tests/unit/cards/starter-coverage.test.ts": 93.9,

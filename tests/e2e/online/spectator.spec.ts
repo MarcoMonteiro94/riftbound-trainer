@@ -294,7 +294,7 @@ test("a spectator watches a live match with open hands, sees the played card, ca
     );
 
     // Third context opens the hub entry "Watch a room" with the code.
-    await pageC.goto("/online");
+    await pageC.goto("/online?view=room");
     await pageC.getByTestId("watch-room-code-input").fill(code);
     await pageC.getByTestId("watch-room").click();
     await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
@@ -535,7 +535,7 @@ test("a spectator leaves the stale lobby and sees the error when the host closes
   const pageC = await contextC.newPage();
   try {
     // Two players sit in the lobby; the spectator enters through the hub's Watch form.
-    await pageC.goto("/online");
+    await pageC.goto("/online?view=room");
     await pageC.getByTestId("watch-room-code-input").fill(code);
     await pageC.getByTestId("watch-room").click();
     await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));

@@ -155,15 +155,15 @@ test("casual logged-in: cancel, pair, setup and concede without ranked rating", 
     await Promise.all([pageA.goto("/online"), pageB.goto("/online")]);
 
     // Cancelar na espera volta ao botão de Quick match sem erro.
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toBeVisible();
     await pageA.getByTestId("queue-cancel").click();
-    await expect(pageA.getByTestId("quick-match")).toBeVisible();
-    await expect(pageA.getByTestId("queue-error")).toHaveCount(0);
+    await expect(pageA.getByTestId("play-go")).toBeVisible();
+    await expect(pageA.getByTestId("play-notice")).toHaveCount(0);
 
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toBeVisible();
-    await pageB.getByTestId("quick-match").click();
+    await pageB.getByTestId("play-go").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     expect(pageA.url().split("/").at(-1)).toBe(pageB.url().split("/").at(-1));
@@ -249,16 +249,16 @@ test("ranked accounts: cancel, pair, reconnect, concede and update own rating", 
     await Promise.all([pageA.goto("/online?mode=ranked"), pageB.goto("/online?mode=ranked")]);
 
     // Cancelar ranked durante a espera volta ao hub sem erro.
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toBeVisible();
     await pageA.getByTestId("queue-cancel").click();
-    await expect(pageA.getByTestId("quick-match")).toBeVisible();
-    await expect(pageA.getByTestId("queue-error")).toHaveCount(0);
+    await expect(pageA.getByTestId("play-go")).toBeVisible();
+    await expect(pageA.getByTestId("play-notice")).toHaveCount(0);
 
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toBeVisible();
     await screenshot(testInfo, "ranked-waiting", pageA);
-    await pageB.getByTestId("quick-match").click();
+    await pageB.getByTestId("play-go").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     expect(pageA.url().split("/").at(-1)).toBe(pageB.url().split("/").at(-1));
