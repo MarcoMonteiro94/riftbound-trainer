@@ -530,6 +530,70 @@ test.describe("property invariants classification (#1292)", () => {
     expect(found[0]!.kind).toBe("covered");
     expect(found[0]!.detail).toContain("button[Preview Trifarian War Camp]");
   });
+
+  const previewUnderUnits = (decision: string, extra = "") =>
+    html(`
+    <div data-testid="match-table" data-seat="p1">
+      <section aria-label="Battlefield Grove of the God-Willow" data-area="battlefield">
+        <button style="left:100px;top:100px;width:83px;height:60px"
+          aria-label="Preview Grove of the God-Willow">
+          <img style="display:block;width:83px;height:60px" alt=""
+            src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+        </button>
+        ${decision}
+        <ul style="position:absolute;left:136px;top:126px;width:12px;height:12px;margin:0;padding:0;list-style:none;z-index:3"
+          aria-label="Bot's units at Grove of the God-Willow">
+          <li>
+            <button style="left:136px;top:126px;width:12px;height:12px;padding:0;border:0"
+              aria-label="View Traveling Merchant, unit, cost 2, 4 Might, exhausted">
+              <span data-card-id="unit-1" data-card-type="unit"
+                style="display:block;width:12px;height:12px"></span>
+            </button>
+          </li>
+        </ul>
+        ${extra}
+      </section>
+    </div>
+  `);
+  const decisionWithMinimize = (attrs = "", extra = "") =>
+    `<section data-testid="decision" data-decision="pending"
+      style="position:absolute;left:100px;top:100px;width:83px;height:60px;z-index:2;background:#111">
+      <button style="left:0;top:0;width:40px;height:20px" aria-label="Minimize" ${attrs}>Minimize</button>
+      ${extra}
+    </section>`;
+
+  test("a battlefield Preview covered by units and the Decision with a clickable Minimize is accepted (#1460)", async ({
+    page,
+  }) => {
+    await page.setContent(previewUnderUnits(decisionWithMinimize()));
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a battlefield Preview covered by units and a Decision with an unclickable Minimize is still a violation (#1460)", async ({
+    page,
+  }) => {
+    await page.setContent(previewUnderUnits(decisionWithMinimize("disabled")));
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Preview Grove of the God-Willow]");
+  });
+
+  test("a battlefield Preview under a clickable Decision but also another control is still a violation (#1460)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      previewUnderUnits(
+        decisionWithMinimize(),
+        `<button style="left:174px;top:146px;width:9px;height:10px;z-index:4"
+          aria-label="Other action">Other</button>`,
+      ),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Preview Grove of the God-Willow]");
+  });
 });
 
 // #1451: em 844x390 o Cancel do aviso de alvo fica atrás da barra do Decision; só vale se o
