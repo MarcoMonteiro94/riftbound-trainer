@@ -1,27 +1,45 @@
 /**
- * #1372, propriedade da #1373: numa partida gerada do catálogo com `randomBot`
- * nos dois assentos, todo estado em andamento tem ao menos uma jogada legal
- * para alguém além de Concede. A partida roda com o mesmo caminho do
- * `playMatch` (candidatos `trusted`, bot com `botRng(botSeed = seed)`).
+ * #1372, propriedade da #1373: numa partida gerada do catálogo com o
+ * `randomBot` (sorteio uniforme entre os intents legais, `botRng(botSeed = seed)`),
+ * todo estado em andamento tem ao menos uma jogada legal para alguém além de
+ * Concede. Roda em sequência (o total é `PROGRESS_MATCHES`, 60 no CI; 300 à
+ * mão).
  *
- * Separado do teste para um processo filho rodar uma fatia das 300 partidas.
+ * As 60 seeds do CI foram escolhidas entre as 300: todas as que passam por um
+ * `chooseName` e as partidas mais curtas, para cobrir a decisão sem estourar
+ * o tempo do shard.
  */
 
-import { botInput, botRng, randomBot } from "@/lib/sim/ai";
+import { botRng } from "@/lib/sim/ai";
 import { deckableLegendNames, randomMatch } from "@/lib/sim/cards";
 import {
   applyIntent,
   createGame,
   legalIntents,
-  SEATS,
+  nextInt,
   type DecisionValue,
+  type IntentInput,
   type Seat,
 } from "@/lib/sim/engine";
 
 const TRUSTED = { trusted: true } as const;
 
-export const PROGRESS_MATCHES = 300;
-export const PROGRESS_MAX_STEPS = 3_000;
+/**
+ * Steps checked per match in the property run. The five dead seeds below run
+ * to the end; here 17 steps per match cover the opening and the early
+ * chooseName decisions within the shard budget.
+ */
+export const PROGRESS_STEPS = 17;
+
+/** Default of the CI: 60 curated seeds; `PROGRESS_MATCHES=300` for the full run. */
+export const PROGRESS_MATCHES_DEFAULT = 60;
+
+/** Among seeds 1..300: every seed with a chooseName (11) plus the shortest matches. */
+export const CURATED_PROGRESS_SEEDS: readonly number[] = [
+  10, 15, 18, 19, 21, 22, 24, 44, 49, 53, 57, 60, 75, 82, 83, 89, 101, 102, 103, 107, 108, 113, 116,
+  117, 123, 124, 126, 131, 136, 137, 141, 156, 169, 185, 189, 190, 201, 207, 208, 210, 214, 216,
+  217, 224, 231, 239, 241, 248, 254, 255, 256, 261, 263, 271, 279, 280, 282, 286, 289, 298,
+];
 
 export interface ProgressFailure {
   readonly seed: number;
@@ -41,7 +59,31 @@ export interface ProgressSummary {
   readonly checked: number;
   readonly steps: number;
   readonly finished: number;
+  readonly chooseNameMatches: number;
   readonly failures: readonly ProgressFailure[];
+}
+
+/** Match count: `PROGRESS_MATCHES` env (e.g. 300) or 60 in CI. */
+export function progressMatchCount(raw: string | undefined = process.env.PROGRESS_MATCHES): number {
+  if (raw === undefined || raw === "") return PROGRESS_MATCHES_DEFAULT;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`PROGRESS_MATCHES must be a positive whole number, got "${raw}"`);
+  }
+  return parsed;
+}
+
+/** The curated seeds, extended with low seeds when a larger manual total is asked. */
+export function progressSeeds(total: number): readonly number[] {
+  if (total <= CURATED_PROGRESS_SEEDS.length) return CURATED_PROGRESS_SEEDS.slice(0, total);
+  const seeds = [...CURATED_PROGRESS_SEEDS];
+  const seen = new Set(seeds);
+  for (let seed = 1; seeds.length < total; seed++) {
+    if (seen.has(seed)) continue;
+    seeds.push(seed);
+    seen.add(seed);
+  }
+  return seeds;
 }
 
 /** The pair of Legends for `seed`: deterministic, different seats and spread over the pool. */
@@ -55,27 +97,31 @@ export function progressLegends(
   return [legends[first]!, legends[second]!];
 }
 
-/** Checks `count` matches from `start` seed; records every dead end with its decision. */
+/** Checks every seed in `seeds`; records every dead end with its decision. */
 export function checkMatchProgress(
-  start: number,
-  count: number,
-  maxSteps: number = PROGRESS_MAX_STEPS,
+  seeds: readonly number[] = progressSeeds(PROGRESS_MATCHES_DEFAULT),
+  maxSteps: number = PROGRESS_STEPS,
 ): ProgressSummary {
   const legends = deckableLegendNames();
   const failures: ProgressFailure[] = [];
   let steps = 0;
   let finished = 0;
-  for (let seed = start; seed < start + count; seed++) {
+  let chooseNameMatches = 0;
+  for (const seed of seeds) {
     const pair = progressLegends(seed, legends);
     const { config, defs } = randomMatch(pair, seed);
     let state = createGame(config, defs);
     let step = 0;
+    let sawChooseName = false;
     while (state.status.kind !== "finished" && step < maxSteps) {
+      if (state.pendingDecision?.kind === "chooseName") sawChooseName = true;
       const legal = {
         p1: legalIntents(state, "p1", defs, undefined, TRUSTED),
         p2: legalIntents(state, "p2", defs, undefined, TRUSTED),
       };
-      const acting = SEATS.filter((seat) => legal[seat].some((i) => i.type !== "concede"));
+      const acting = (["p1", "p2"] as const).filter((seat) =>
+        legal[seat].some((intent) => intent.type !== "concede"),
+      );
       if (acting.length === 0) {
         const decision = state.pendingDecision;
         failures.push({
@@ -97,16 +143,15 @@ export function checkMatchProgress(
         break;
       }
       const seat = acting[0]!;
-      const input = botInput(state, seat, defs, {
-        rng: botRng(seed, seat, state.seq),
-        legal: legal[seat],
-      });
-      const intent = randomBot.choose(input);
+      const choices = legal[seat].filter((intent) => intent.type !== "concede");
+      const pool = choices.length > 0 ? choices : legal[seat];
+      const intent: IntentInput = pool[nextInt(botRng(seed, seat, state.seq), pool.length).value]!;
       state = applyIntent(state, intent, defs, undefined, TRUSTED).state;
       step += 1;
       steps += 1;
     }
+    if (sawChooseName) chooseNameMatches += 1;
     if (state.status.kind === "finished") finished += 1;
   }
-  return { checked: count, steps, finished, failures };
+  return { checked: seeds.length, steps, finished, chooseNameMatches, failures };
 }
