@@ -108,6 +108,12 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
   for (const el of interactive) {
     if (!shown(el)) continue;
     if (el.closest("[inert]") || el.closest('[aria-hidden="true"]')) continue;
+    // #1341: cartas de dentro de uma pilha de cópias idênticas ficam sob a carta de
+    // cima (a pilha é um item; só o topo precisa de faixa própria).
+    const pileSlot = el.closest("li");
+    if (pileSlot !== null && pileSlot.nextElementSibling?.hasAttribute("data-stacked") === true) {
+      continue;
+    }
     const c = clipped(el);
     const visibleW = c.right - c.left;
     const visibleH = c.bottom - c.top;
@@ -247,7 +253,14 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
       /^(Move |Preview |Select |View |Exhaust |Recycle |Abilities of )/.test(label)
     )
       continue;
-    if (decisionCover && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
+    // #1342: a etiqueta "N Equipment" é o controle da própria unidade (como View/Move),
+    // e o painel de decisão já lista os Equipment quando cobre a carta.
+    if (
+      decisionCover &&
+      /^(Move |Preview |Select |View |Exhaust |Recycle |\d+ Equipment$)/.test(label)
+    ) {
+      continue;
+    }
     if (decisionCover && /^[^:]+: (?:Trash|Main Deck|Banishment|Rune Deck), /.test(label)) continue;
     const coveredBy = centerHit ? nameOf(centerHit) : "nothing";
     // O contêiner da barra flutuante no detalhe permite reconhecer o #1308 sem aceitar

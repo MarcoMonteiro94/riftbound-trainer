@@ -10,11 +10,17 @@
  */
 
 import { produce, type Draft } from "immer";
-import { starterConfig, starterDefinitionMap } from "@/lib/sim/cards";
+import {
+  findCatalogCard,
+  starterConfig,
+  starterDefinitionMap,
+  toCardDefinition,
+} from "@/lib/sim/cards";
 import {
   mintInstanceId,
   projectState,
   tokenDefinitionId,
+  type CardDefinition,
   type CardDefinitionMap,
   type CardInstance,
   type CardInstanceId,
@@ -31,6 +37,13 @@ export const TABLE_PREVIEW_IDS = [
   "board-1440",
   "recruit-swarm",
   "token-board",
+  "unit-fan-6",
+  "unit-fan-10",
+  "unit-fan-7-2",
+  "unit-gear-1",
+  "unit-gear-2",
+  "unit-gear-4",
+  "unit-gear-6",
   ...SCENARIO_IDS,
 ] as const;
 export type TablePreviewId = (typeof TABLE_PREVIEW_IDS)[number];
@@ -319,15 +332,166 @@ export function tokenBoardPreview(): TablePreview {
   return { state, defs, viewer: "p1" };
 }
 
+const FAN_UNITS_P1 = [
+  "Daring Poro",
+  "Clockwork Keeper",
+  "Traveling Merchant",
+  "Steel Paws",
+  "Apprentice Smith",
+  "Crackshot Corsair",
+  "Dune Drake",
+  "Vanguard Sergeant",
+  "Sai Scout",
+  "Mystic Poro",
+] as const;
+
+const FAN_UNITS_P2 = [
+  "Pouty Poro",
+  "Faithful Manufactor",
+  "Honest Broker",
+  "Noxian Drummer",
+  "Vanguard Attendant",
+  "Petty Officer",
+  "Royal Guard",
+  "Adaptatron",
+  "Affectionate Poro",
+  "Bandle Soldier",
+] as const;
+
+const PREVIEW_GEAR = [
+  "Hand Hammer",
+  "Brutalizer",
+  "B.F. Sword",
+  "Sacred Shears",
+  "Doran's Shield",
+  "Soul Sword",
+] as const;
+
+/** Adds a real catalog card definition under a preview-only id. */
+function previewDef(defs: Record<string, CardDefinition>, name: string, id: string) {
+  const catalog = findCatalogCard(name);
+  if (!catalog) throw new Error(`table preview: missing catalog card "${name}"`);
+  const existing = Object.entries(defs).find(([, def]) => def.name === name);
+  if (existing) return existing[0];
+  const def: CardDefinition = { ...toCardDefinition(catalog), id };
+  defs[id] = def;
+  return id;
+}
+
+function previewCard(
+  draft: Draft<GameState>,
+  defId: string,
+  seat: Seat,
+  patch: Partial<Draft<CardInstance>> = {},
+): CardInstanceId {
+  const id = mintInstanceId(draft);
+  draft.cards[id] = {
+    id,
+    defId,
+    owner: seat,
+    controller: seat,
+    exhausted: false,
+    damage: 0,
+    damageBy: {},
+    lastDamage: null,
+    timestamp: draft.nextTimestamp++,
+    ...patch,
+  };
+  return id;
+}
+
+/** #1341: six or ten mixed ready/exhausted units on each side of one battlefield. */
+export function unitFanPreview(count: 6 | 10): TablePreview {
+  const { state: full, defs: baseDefs, viewer } = fullBoardPreview();
+  const defs = { ...baseDefs } as Record<string, CardDefinition>;
+  const p1Defs = FAN_UNITS_P1.map((name, index) => previewDef(defs, name, `fan-p1-${index}`));
+  const p2Defs = FAN_UNITS_P2.map((name, index) => previewDef(defs, name, `fan-p2-${index}`));
+  const state = produce(full, (draft) => {
+    for (const other of draft.battlefields) {
+      other.units = [];
+      other.gear = [];
+      other.facedown = null;
+      other.controller = null;
+      other.contestedBy = null;
+    }
+    const bf = draft.battlefields[0]!;
+    bf.controller = "p1";
+    for (let index = 0; index < count; index += 1) {
+      bf.units.push(previewCard(draft, p1Defs[index]!, "p1", { exhausted: index % 3 === 1 }));
+      bf.units.push(previewCard(draft, p2Defs[index]!, "p2", { exhausted: index % 3 === 0 }));
+    }
+  });
+  return { state, defs, viewer };
+}
+
+/** #1341: an asymmetric battlefield, 7 units on one side and 2 on the other with a Facedown. */
+export function unitFanAsymmetricPreview(): TablePreview {
+  const { state: full, defs: baseDefs, viewer } = fullBoardPreview();
+  const defs = { ...baseDefs } as Record<string, CardDefinition>;
+  const p1Defs = FAN_UNITS_P1.map((name, index) => previewDef(defs, name, `fan-p1-${index}`));
+  const p2Defs = FAN_UNITS_P2.map((name, index) => previewDef(defs, name, `fan-p2-${index}`));
+  const facedownDef = previewDef(defs, "Confront", "fan-facedown");
+  const state = produce(full, (draft) => {
+    for (const other of draft.battlefields) {
+      other.units = [];
+      other.gear = [];
+      other.facedown = null;
+      other.controller = null;
+      other.contestedBy = null;
+    }
+    const bf = draft.battlefields[0]!;
+    bf.controller = "p1";
+    for (let index = 0; index < 7; index += 1) {
+      bf.units.push(previewCard(draft, p1Defs[index]!, "p1", { exhausted: index % 3 === 1 }));
+    }
+    for (let index = 0; index < 2; index += 1) {
+      bf.units.push(previewCard(draft, p2Defs[index]!, "p2", { exhausted: index === 0 }));
+    }
+    bf.facedown = previewCard(draft, facedownDef, "p2");
+  });
+  return { state, defs, viewer };
+}
+
+/** #1342: a unit with 1, 2, 4 or 6 Equipment, ready in the Base and exhausted at a battlefield. */
+export function unitGearPreview(count: 1 | 2 | 4 | 6): TablePreview {
+  const { state: full, defs: baseDefs, viewer } = fullBoardPreview();
+  const defs = { ...baseDefs } as Record<string, CardDefinition>;
+  const names = PREVIEW_GEAR.slice(0, count);
+  const gearDefs = names.map((name, index) => previewDef(defs, name, `gear-1342-${index}`));
+  const baseUnitDef = previewDef(defs, "Apprentice Smith", "gear-unit-base");
+  const fieldUnitDef = previewDef(defs, "Steel Paws", "gear-unit-field");
+  const state = produce(full, (draft) => {
+    const p1 = draft.players.p1 as Draft<PlayerZones>;
+    p1.base = [];
+    const bf = draft.battlefields[0]!;
+    bf.units = [];
+    bf.gear = [];
+    bf.facedown = null;
+    bf.controller = "p1";
+    bf.contestedBy = null;
+
+    const baseUnit = previewCard(draft, baseUnitDef, "p1");
+    const baseGear = gearDefs.map((defId) =>
+      previewCard(draft, defId, "p1", { attachedTo: baseUnit }),
+    );
+    draft.cards[baseUnit]!.attachments = baseGear;
+    p1.base.push(baseUnit, ...baseGear);
+
+    const fieldUnit = previewCard(draft, fieldUnitDef, "p1", { exhausted: true });
+    const fieldGear = gearDefs.map((defId) =>
+      previewCard(draft, defId, "p1", { attachedTo: fieldUnit }),
+    );
+    draft.cards[fieldUnit]!.attachments = fieldGear;
+    bf.units.push(fieldUnit);
+    bf.gear.push(...fieldGear);
+  });
+  return { state, defs, viewer };
+}
+
 /** The seat a preview is seen from, without building it. */
 export function tablePreviewViewer(id: TablePreviewId): Seat {
-  return id === "full-board" ||
-    id === "crowded-battlefield" ||
-    id === "board-1440" ||
-    id === "recruit-swarm" ||
-    id === "token-board"
-    ? "p1"
-    : SCENARIOS[id].viewer;
+  if (id in SCENARIOS) return SCENARIOS[id as keyof typeof SCENARIOS].viewer;
+  return "p1";
 }
 
 export function tablePreview(id: TablePreviewId): TablePreview {
@@ -336,6 +500,13 @@ export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "board-1440") return crowdedBoardPreview();
   if (id === "recruit-swarm") return recruitSwarmPreview();
   if (id === "token-board") return tokenBoardPreview();
+  if (id === "unit-fan-6") return unitFanPreview(6);
+  if (id === "unit-fan-10") return unitFanPreview(10);
+  if (id === "unit-fan-7-2") return unitFanAsymmetricPreview();
+  if (id === "unit-gear-1") return unitGearPreview(1);
+  if (id === "unit-gear-2") return unitGearPreview(2);
+  if (id === "unit-gear-4") return unitGearPreview(4);
+  if (id === "unit-gear-6") return unitGearPreview(6);
   const { defs, viewer } = SCENARIOS[id];
   return { state: createScenarioController(id).getState(), defs, viewer };
 }

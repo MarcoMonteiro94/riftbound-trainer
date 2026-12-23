@@ -47,6 +47,11 @@ import {
   BASE_GEAR_1337_DEFS,
   BASE_GEAR_1337_INTENTS,
 } from "./fixtures/base-gear-1337";
+import {
+  UNIT_GEAR_1342_CONFIG,
+  UNIT_GEAR_1342_DEFS,
+  UNIT_GEAR_1342_INTENTS,
+} from "./fixtures/unit-gear-1342";
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
@@ -628,6 +633,7 @@ export const SCENARIO_IDS = [
   "hall-discipline-defy",
   "guardian-angel",
   "base-gear-1337",
+  "unit-gear-1342",
   ...RECYCLE_1336_IDS,
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
@@ -784,6 +790,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: BASE_GEAR_1337_DEFS,
     viewer: "p1",
     intents: BASE_GEAR_1337_INTENTS,
+  },
+  "unit-gear-1342": {
+    description:
+      "#1342: Apprentice Smith holds six Equipment at the Base while Turn to Dust asks which Equipment to give [Temporary] to.",
+    config: UNIT_GEAR_1342_CONFIG,
+    defs: UNIT_GEAR_1342_DEFS,
+    viewer: "p1",
+    intents: UNIT_GEAR_1342_INTENTS,
   },
   "spell-on-chain": {
     description: "A spell awaits both players passing Priority.",
