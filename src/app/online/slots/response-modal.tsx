@@ -45,6 +45,8 @@ import {
   type ResponseWindowHandle,
 } from "@/components/table/response-window-context";
 import { formatClock } from "./online-plates";
+import { ShortcutKey } from "@/components/table/ShortcutKey";
+import { shortcutAriaKeys } from "@/components/table/shortcuts";
 import styles from "./response-modal.module.css";
 
 const FOCUSABLE =
@@ -251,6 +253,12 @@ function ResponseDialog({
   const titleId = `${baseId}-title`;
   const descId = `${baseId}-desc`;
   const dialogRef = useRef<HTMLElement>(null);
+  const setDialogNode = useCallback((node: HTMLElement | null) => {
+    dialogRef.current = node;
+    if (node !== null && !node.hasAttribute("data-opened-at")) {
+      node.setAttribute("data-opened-at", String(Date.now()));
+    }
+  }, []);
   const [selectedKey, setSelectedKey] = useState<string | null>(
     () => response.responses[0]?.key ?? null,
   );
@@ -373,7 +381,7 @@ function ResponseDialog({
       }}
     >
       <section
-        ref={dialogRef}
+        ref={setDialogNode}
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
@@ -463,10 +471,12 @@ function ResponseDialog({
               type="button"
               className={styles.pass}
               data-testid="response-pass"
+              aria-keyshortcuts={shortcutAriaKeys("main")}
               disabled={actionsDisabled || response.passIntent === null}
               onClick={pass}
             >
               {responsePassLabel(response.top)}
+              <ShortcutKey shortcut="main" />
             </button>
           </span>
           <p className={styles.passHint} data-testid="response-pass-hint">

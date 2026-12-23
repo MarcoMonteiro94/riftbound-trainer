@@ -75,6 +75,8 @@ import { usePick } from "./pick-interaction";
 import { decisionFromChain, offBoardOptions } from "./decision-layout";
 import styles from "./decision.module.css";
 import { useOpponentName } from "./opponent-name";
+import { ShortcutKey } from "./ShortcutKey";
+import { shortcutAriaKeys } from "./shortcuts";
 
 export interface DecisionPanelProps {
   /** The seat that decides: the one the screen plays. */
@@ -141,6 +143,32 @@ function ErrorLine({ error }: { error: string | null }) {
       {error}
     </p>
   ) : null;
+}
+
+/** The key number of the Nth decision option (1–9), or undefined past nine. */
+function optionNumber(index: number): number | undefined {
+  const number = index + 1;
+  return number <= 9 ? number : undefined;
+}
+
+/** The attributes that tie a direct option button to its number key. */
+function optionAttributes(index: number): {
+  readonly "data-shortcut-option"?: string;
+  readonly "aria-keyshortcuts"?: string;
+  readonly number?: number;
+} {
+  const number = optionNumber(index);
+  return number === undefined
+    ? {}
+    : { "data-shortcut-option": String(number), "aria-keyshortcuts": String(number), number };
+}
+
+/** Enter confirms the open decision when its Confirm button is enabled. */
+function confirmAttributes(): {
+  readonly "data-shortcut": string;
+  readonly "aria-keyshortcuts": string;
+} {
+  return { "data-shortcut": "confirm", "aria-keyshortcuts": shortcutAriaKeys("confirm") };
 }
 
 /**
@@ -237,13 +265,23 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
           type="button"
           className={styles.primary}
           data-cued="true"
+          data-shortcut-option="1"
+          aria-keyshortcuts="1"
           disabled={!canYes}
           onClick={() => send(true)}
         >
           Yes
+          <ShortcutKey shortcut="option" option={1} />
         </button>
-        <button type="button" className={styles.secondary} onClick={() => send(false)}>
+        <button
+          type="button"
+          className={styles.secondary}
+          data-shortcut-option="2"
+          aria-keyshortcuts="2"
+          onClick={() => send(false)}
+        >
           No
+          <ShortcutKey shortcut="option" option={2} />
         </button>
       </div>
       <ErrorLine error={error} />
@@ -264,13 +302,25 @@ export function ReplacementOrderPanel({ seat, decision }: DecisionPanelProps) {
       <p className={styles.lead}>Choose which replacement effect applies first.</p>
       <p className={styles.muted}>The others apply after it, if they still apply.</p>
       <ul className={styles.options}>
-        {options.map((option) => (
-          <li key={option.answer[0]}>
-            <button type="button" className={styles.secondary} onClick={() => send(option.answer)}>
-              {option.label}
-            </button>
-          </li>
-        ))}
+        {options.map((option, index) => {
+          const optionAttr = optionAttributes(index);
+          return (
+            <li key={option.answer[0]}>
+              <button
+                type="button"
+                className={styles.secondary}
+                data-shortcut-option={optionAttr["data-shortcut-option"]}
+                aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
+                onClick={() => send(option.answer)}
+              >
+                {option.label}
+                {optionAttr.number === undefined ? null : (
+                  <ShortcutKey shortcut="option" option={optionAttr.number} />
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <ErrorLine error={error} />
     </div>
@@ -326,9 +376,14 @@ function ModesPanel({ seat, decision }: DecisionPanelProps) {
                 type="button"
                 className={styles.toggle}
                 aria-pressed={(counts[mode] ?? 0) > 0}
+                aria-keyshortcuts={optionNumber(index)?.toString()}
+                data-shortcut-option={optionNumber(index)?.toString()}
                 onClick={() => set(mode, (counts[mode] ?? 0) > 0 ? 0 : 1)}
               >
                 {label(index)}
+                {optionNumber(index) === undefined ? null : (
+                  <ShortcutKey shortcut="option" option={optionNumber(index)} />
+                )}
               </button>
             </li>
           ),
@@ -338,8 +393,16 @@ function ModesPanel({ seat, decision }: DecisionPanelProps) {
         {problem === null ? "Ready to confirm." : `${answer.length} chosen.`}
       </p>
       <DecisionFooter>
-        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+        <button
+          type="submit"
+          className={styles.primary}
+          data-cued="true"
+          data-shortcut="confirm"
+          aria-keyshortcuts={shortcutAriaKeys("confirm")}
+          disabled={!ready}
+        >
           Confirm
+          <ShortcutKey shortcut="confirm" />
         </button>
       </DecisionFooter>
       <ErrorLine error={error} />
@@ -384,8 +447,15 @@ export function ChooseNumberPanel({ seat, decision }: DecisionPanelProps) {
         {problem ?? "Ready to confirm."}
       </p>
       <DecisionFooter>
-        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+        <button
+          type="submit"
+          className={styles.primary}
+          data-cued="true"
+          {...confirmAttributes()}
+          disabled={!ready}
+        >
           Confirm
+          <ShortcutKey shortcut="confirm" />
         </button>
       </DecisionFooter>
       <ErrorLine error={error} />
@@ -501,8 +571,15 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
           </p>
         ) : null}
         {offBoard ? (
-          <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+          <button
+            type="submit"
+            className={styles.primary}
+            data-cued="true"
+            {...confirmAttributes()}
+            disabled={!ready}
+          >
             Confirm
+            <ShortcutKey shortcut="confirm" />
           </button>
         ) : null}
       </div>
@@ -558,9 +635,10 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
               );
             })
           : null}
-        {(!offBoard && groups ? [] : options).map((id) => {
+        {(!offBoard && groups ? [] : options).map((id, index) => {
           const chosen = selected.includes(id);
           const name = names[id] ?? id;
+          const optionAttr = optionAttributes(index);
           return (
             <li key={id}>
               <button
@@ -568,6 +646,8 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
                 className={offBoard ? styles.peekCard : styles.toggle}
                 aria-pressed={chosen}
                 aria-label={offBoard ? name : undefined}
+                data-shortcut-option={optionAttr["data-shortcut-option"]}
+                aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
                 disabled={!chosen && selected.length >= bounds.max}
                 onClick={() => toggle(id)}
               >
@@ -577,6 +657,13 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
                     {chosen ? "Selected" : "Select"}
                   </span>
                 ) : null}
+                {optionAttr.number === undefined ? null : (
+                  <ShortcutKey
+                    shortcut="option"
+                    option={optionAttr.number}
+                    className={offBoard ? styles.peekKey : undefined}
+                  />
+                )}
               </button>
               {offBoard ? (
                 <ViewCardButton
@@ -611,8 +698,15 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
             >
               {listOpen ? "Hide list" : "List"}
             </button>
-            <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+            <button
+              type="submit"
+              className={styles.primary}
+              data-cued="true"
+              {...confirmAttributes()}
+              disabled={!ready}
+            >
               Confirm
+              <ShortcutKey shortcut="confirm" />
             </button>
           </div>
         </>
@@ -665,18 +759,24 @@ export function ChooseLocationPanel({ seat, decision, defs }: DecisionPanelProps
     <div className={styles.panel} role="group" aria-label="Choose a location">
       <p className={styles.lead}>Choose a location.</p>
       <ul className={styles.options}>
-        {options.map((option) => {
+        {options.map((option, index) => {
           const label = locationLabel(option, battlefields);
           const canChoose = accepts(option);
+          const optionAttr = optionAttributes(index);
           return (
             <li key={option}>
               <button
                 type="button"
                 className={styles.secondary}
+                data-shortcut-option={optionAttr["data-shortcut-option"]}
+                aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
                 disabled={!canChoose}
                 onClick={() => send(option)}
               >
                 {label}
+                {optionAttr.number === undefined ? null : (
+                  <ShortcutKey shortcut="option" option={optionAttr.number} />
+                )}
               </button>
             </li>
           );
@@ -787,8 +887,15 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
         ))}
       </ol>
       <DecisionFooter>
-        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+        <button
+          type="submit"
+          className={styles.primary}
+          data-cued="true"
+          {...confirmAttributes()}
+          disabled={!ready}
+        >
           Confirm order
+          <ShortcutKey shortcut="confirm" />
         </button>
       </DecisionFooter>
       <ErrorLine error={error} />
@@ -841,8 +948,15 @@ export function DistributePanel({ seat, decision, defs }: DecisionPanelProps) {
         {problem === null ? "Ready to confirm." : `${problem} (${left} left)`}
       </p>
       <DecisionFooter>
-        <button type="submit" className={styles.primary} data-cued="true" disabled={!ready}>
+        <button
+          type="submit"
+          className={styles.primary}
+          data-cued="true"
+          {...confirmAttributes()}
+          disabled={!ready}
+        >
           Confirm
+          <ShortcutKey shortcut="confirm" />
         </button>
       </DecisionFooter>
       <ErrorLine error={error} />
@@ -915,16 +1029,22 @@ export function FallbackPanel({ seat, decision, defs }: DecisionPanelProps) {
         <p className={styles.muted}>No option can be chosen now.</p>
       ) : (
         <ul className={styles.options}>
-          {offers.map((offer) => {
+          {offers.map((offer, index) => {
             const text = describeAnswer(offer.answer as DecisionValue, nameOf);
+            const optionAttr = optionAttributes(index);
             return (
               <li key={JSON.stringify(offer.answer)}>
                 <button
                   type="button"
                   className={styles.secondary}
+                  data-shortcut-option={optionAttr["data-shortcut-option"]}
+                  aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
                   onClick={() => send(offer.answer as DecisionValue)}
                 >
                   {text}
+                  {optionAttr.number === undefined ? null : (
+                    <ShortcutKey shortcut="option" option={optionAttr.number} />
+                  )}
                 </button>
               </li>
             );
@@ -945,13 +1065,25 @@ export function ChooseTopOrBottomPanel({ seat, decision, defs }: DecisionPanelPr
       <DecisionSource seat={seat} defs={defs} />
       <p className={styles.lead}>{topOrBottomQuestion}</p>
       <ul className={styles.choices}>
-        {options.map((option) => (
-          <li key={option}>
-            <button type="button" className={styles.secondary} onClick={() => send(option)}>
-              {option}
-            </button>
-          </li>
-        ))}
+        {options.map((option, index) => {
+          const optionAttr = optionAttributes(index);
+          return (
+            <li key={option}>
+              <button
+                type="button"
+                className={styles.secondary}
+                data-shortcut-option={optionAttr["data-shortcut-option"]}
+                aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
+                onClick={() => send(option)}
+              >
+                {option}
+                {optionAttr.number === undefined ? null : (
+                  <ShortcutKey shortcut="option" option={optionAttr.number} />
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <ErrorLine error={error} />
     </div>
@@ -967,18 +1099,26 @@ export function ChooseOptionPanel({ seat, decision, defs }: DecisionPanelProps) 
       <DecisionSource seat={seat} defs={defs} />
       <p className={styles.lead}>{chooseOptionQuestion(decision)}</p>
       <ul className={styles.choices}>
-        {options.map((option) => (
-          <li key={option}>
-            <button
-              type="button"
-              className={styles.secondary}
-              disabled={!accepts(option)}
-              onClick={() => send(option)}
-            >
-              {option}
-            </button>
-          </li>
-        ))}
+        {options.map((option, index) => {
+          const optionAttr = optionAttributes(index);
+          return (
+            <li key={option}>
+              <button
+                type="button"
+                className={styles.secondary}
+                data-shortcut-option={optionAttr["data-shortcut-option"]}
+                aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
+                disabled={!accepts(option)}
+                onClick={() => send(option)}
+              >
+                {option}
+                {optionAttr.number === undefined ? null : (
+                  <ShortcutKey shortcut="option" option={optionAttr.number} />
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <ErrorLine error={error} />
     </div>
@@ -995,18 +1135,26 @@ export function ChoosePlayerPanel({ seat, decision, defs }: DecisionPanelProps) 
       <DecisionSource seat={seat} defs={defs} />
       <p className={styles.lead}>Choose a player.</p>
       <ul className={styles.choices}>
-        {options.map((option) => (
-          <li key={option}>
-            <button
-              type="button"
-              className={styles.secondary}
-              disabled={!accepts(option)}
-              onClick={() => send(option)}
-            >
-              {playerChoiceLabel(option, seat, opponentName)}
-            </button>
-          </li>
-        ))}
+        {options.map((option, index) => {
+          const optionAttr = optionAttributes(index);
+          return (
+            <li key={option}>
+              <button
+                type="button"
+                className={styles.secondary}
+                data-shortcut-option={optionAttr["data-shortcut-option"]}
+                aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
+                disabled={!accepts(option)}
+                onClick={() => send(option)}
+              >
+                {playerChoiceLabel(option, seat, opponentName)}
+                {optionAttr.number === undefined ? null : (
+                  <ShortcutKey shortcut="option" option={optionAttr.number} />
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <ErrorLine error={error} />
     </div>
@@ -1026,13 +1174,25 @@ export function ChooseNamePanel({ seat, decision }: DecisionPanelProps) {
       <div className={styles.panel} role="group" aria-label={chooseNameQuestion(decision)}>
         <p className={styles.lead}>{chooseNameQuestion(decision)}</p>
         <ul className={styles.options}>
-          {options.map((option) => (
-            <li key={option}>
-              <button type="button" className={styles.secondary} onClick={() => send(option)}>
-                {option}
-              </button>
-            </li>
-          ))}
+          {options.map((option, index) => {
+            const optionAttr = optionAttributes(index);
+            return (
+              <li key={option}>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  data-shortcut-option={optionAttr["data-shortcut-option"]}
+                  aria-keyshortcuts={optionAttr["aria-keyshortcuts"]}
+                  onClick={() => send(option)}
+                >
+                  {option}
+                  {optionAttr.number === undefined ? null : (
+                    <ShortcutKey shortcut="option" option={optionAttr.number} />
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
         <ErrorLine error={error} />
       </div>
@@ -1061,8 +1221,15 @@ export function ChooseNamePanel({ seat, decision }: DecisionPanelProps) {
         </p>
       ) : null}
       <DecisionFooter>
-        <button type="submit" className={styles.primary} data-cued="true" disabled={!canSend}>
+        <button
+          type="submit"
+          className={styles.primary}
+          data-cued="true"
+          {...confirmAttributes()}
+          disabled={!canSend}
+        >
           Confirm
+          <ShortcutKey shortcut="confirm" />
         </button>
       </DecisionFooter>
       <ErrorLine error={error} />

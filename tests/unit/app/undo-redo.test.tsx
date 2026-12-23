@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController } from "@/lib/sim/client";
 import type { IntentInput } from "@/lib/sim/engine";
-import { shortcutAction, UndoRedoControls } from "@/app/practice/undo-redo";
+import { UndoRedoControls } from "@/app/practice/undo-redo";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -53,20 +53,6 @@ function key(init: KeyboardEventInit, target: EventTarget = window) {
   });
   return event;
 }
-
-describe("shortcutAction", () => {
-  const base = { key: "z", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false };
-  it("maps Ctrl/Cmd+Z to undo and with Shift to redo", () => {
-    expect(shortcutAction(base)).toBe("undo");
-    expect(shortcutAction({ ...base, ctrlKey: false, metaKey: true })).toBe("undo");
-    expect(shortcutAction({ ...base, shiftKey: true, key: "Z" })).toBe("redo");
-  });
-  it("ignores other keys and combinations", () => {
-    expect(shortcutAction({ ...base, ctrlKey: false })).toBeNull();
-    expect(shortcutAction({ ...base, key: "y" })).toBeNull();
-    expect(shortcutAction({ ...base, altKey: true })).toBeNull();
-  });
-});
 
 describe("UndoRedoControls", () => {
   it("starts with both buttons disabled and shows the empty history position", () => {
@@ -152,36 +138,12 @@ describe("UndoRedoControls", () => {
     expect(button("Undo").disabled).toBe(false);
   });
 
-  it("Ctrl+Z undoes and Ctrl+Shift+Z redoes", () => {
-    const controller = mount();
-    const seq = controller.getState().seq;
-    act(() => void controller.dispatch(plays(controller)[0]!));
-    const played = controller.getState().seq;
-    const undone = key({ key: "z", ctrlKey: true });
-    expect(undone.defaultPrevented).toBe(true);
-    expect(controller.getState().seq).toBe(seq);
-    key({ key: "Z", ctrlKey: true, shiftKey: true });
-    expect(controller.getState().seq).toBe(played);
-    // Cmd (Mac) works the same.
-    key({ key: "z", metaKey: true });
-    expect(controller.getState().seq).toBe(seq);
-  });
-
-  it("leaves the shortcut to a text field", () => {
+  it("does not bind its own keyboard listener: the match owns the single one", () => {
     const controller = mount();
     act(() => void controller.dispatch(plays(controller)[0]!));
-    const field = container.querySelector<HTMLInputElement>('[data-testid="field"]')!;
-    const event = key({ key: "z", ctrlKey: true }, field);
+    const event = key({ key: "z", ctrlKey: true });
     expect(event.defaultPrevented).toBe(false);
     expect(controller.canUndo()).toBe(true);
-  });
-
-  it("does nothing on the shortcut when there is nothing to undo", () => {
-    const controller = mount();
-    key({ key: "z", ctrlKey: true });
-    key({ key: "z", ctrlKey: true, shiftKey: true });
-    expect(controller.canUndo()).toBe(false);
-    expect(controller.canRedo()).toBe(false);
   });
 
   it("outside practice mode shows nothing and binds no shortcut", () => {

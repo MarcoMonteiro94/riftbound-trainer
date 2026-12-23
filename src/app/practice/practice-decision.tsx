@@ -204,6 +204,7 @@ export function PracticeDecisionSection({
               ref={reopenRef}
               type="button"
               className={styles.sheetToggle}
+              data-shortcut-control="reopen"
               aria-label="Show decision"
               aria-expanded="false"
               aria-controls={dialogId}
@@ -270,6 +271,7 @@ export function PracticeDecisionSection({
               type="button"
               className={modalStyles.minimize}
               data-testid="decision-minimize"
+              data-shortcut-control="minimize"
               aria-label="Minimize"
               aria-expanded="true"
               aria-controls={dialogId}

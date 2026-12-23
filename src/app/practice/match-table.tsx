@@ -9,7 +9,7 @@
  */
 
 import Link from "next/link";
-import { Bug } from "lucide-react";
+import { Bug, Keyboard } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
@@ -63,6 +63,10 @@ import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import { PracticeDecisionSection } from "./practice-decision";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { UndoRedoControls } from "./undo-redo";
+import { ShortcutKey } from "@/components/table/ShortcutKey";
+import { shortcutAriaKeys } from "@/components/table/shortcuts";
+import { useMatchShortcuts } from "@/components/table/use-match-shortcuts";
+import { ShortcutsDialog } from "@/components/table/ShortcutsDialog";
 import { ConcedeControl, MatchLifecycle, type OnlineLifecycle } from "./match-lifecycle";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import {
@@ -390,6 +394,7 @@ export function MatchTable({
   // "Setup"; on desktop they stay at the top of the panel (#272).
   const [setupOpen, setSetupOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const setupOverlayRef = useRef<HTMLDivElement>(null);
   const setupDialogRef = useRef<HTMLElement>(null);
@@ -627,6 +632,8 @@ export function MatchTable({
     };
   }, []);
   const closeHelp = useCallback(() => setHelpView(null), []);
+  const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   // Once help is gone (after its dialogs unmount), focus goes back to the control
   // that opened it, or to the menu toggle when that control is folded away.
   useEffect(() => {
@@ -747,6 +754,16 @@ export function MatchTable({
     setMenuOpen(false);
     setSetupOpen((open) => !open);
   };
+  // #1286: the match's one shortcut listener; it acts only on the controls
+  // already on screen (and never behind another modal).
+  useMatchShortcuts({
+    undoEnabled: undoEnabled && !finished,
+    finished,
+    blocked: setupOpen || leave !== null || bugDialogOpen || helpOpen,
+    shortcutsOpen,
+    onOpenShortcuts: openShortcuts,
+    onCloseShortcuts: closeShortcuts,
+  });
   const setupButton = (
     <button
       type="button"
@@ -823,6 +840,7 @@ export function MatchTable({
                   onToggleLog={() => setLogOpen((open) => !open)}
                   onPlayLinkClick={protectPlayLink}
                   onOpenHelp={openHelp}
+                  onOpenShortcuts={openShortcuts}
                   onReportBug={openBugReport}
                   concede={coach === undefined}
                   online={online}
@@ -1221,6 +1239,7 @@ export function MatchTable({
                   context={bugContext}
                   returnFocusFallbackRef={menuToggleRef}
                 />
+                {shortcutsOpen ? <ShortcutsDialog onClose={closeShortcuts} /> : null}
               </main>
             </HighlightContext.Provider>
           </FeedbackContext.Provider>
@@ -1268,15 +1287,18 @@ function RailUndoRedo({ enabled }: { readonly enabled: boolean }) {
         type="button"
         className={styles.boardRailButton}
         aria-label="Board undo"
+        aria-keyshortcuts={shortcutAriaKeys("undo")}
         disabled={!canUndo}
         onClick={() => undo()}
       >
         Undo
+        <ShortcutKey shortcut="undo" />
       </button>
       <button
         type="button"
         className={styles.boardRailButton}
         aria-label="Board redo"
+        aria-keyshortcuts={shortcutAriaKeys("redo")}
         disabled={!canRedo}
         onClick={() => redo()}
       >
@@ -1351,6 +1373,7 @@ function MatchHeader({
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
+  onOpenShortcuts,
   onReportBug,
   concede,
   online,
@@ -1384,6 +1407,7 @@ function MatchHeader({
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
+  onOpenShortcuts: () => void;
   onReportBug?: () => void;
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
@@ -1560,6 +1584,17 @@ function MatchHeader({
               ?
             </span>{" "}
             <span data-label>Help</span>
+          </button>
+          <button
+            type="button"
+            className={styles.shortcutsToggle}
+            aria-label="Keyboard shortcuts"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="?"
+            title="Keyboard shortcuts"
+            onClick={onOpenShortcuts}
+          >
+            <Keyboard aria-hidden="true" size={15} strokeWidth={1.8} />
           </button>
           <button
             type="button"

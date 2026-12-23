@@ -40,6 +40,8 @@ import styles from "./chain-panel.module.css";
 import { useOpponentName } from "./opponent-name";
 import { useBeacon, useFocusSpotlight } from "@/components/focus/focus-context";
 import { useMainButtonPosition } from "./use-main-button-position";
+import { ShortcutKey } from "./ShortcutKey";
+import { shortcutAriaKeys } from "./shortcuts";
 
 export interface ChainPanelProps {
   /** The seat the screen plays now: "You" in the copy. */
@@ -57,6 +59,12 @@ const LABELS: Readonly<Record<MainAction["type"], string>> = {
 
 function isMainAction(intent: IntentInput): intent is MainAction {
   return intent.type === "passPriority" || intent.type === "passFocus" || intent.type === "endTurn";
+}
+
+/** The key that triggers an available main action, or null when it cannot fire. */
+function actionShortcut(intent: MainAction | undefined): "main" | "endTurn" | null {
+  if (intent === undefined) return null;
+  return intent.type === "endTurn" ? "endTurn" : "main";
 }
 
 /**
@@ -249,6 +257,7 @@ export function ChainAction({
       );
     }
     const { intent } = action;
+    const shortcut = actionShortcut(intent);
     return (
       <div className={styles.actionDock} data-testid="chain-dock" data-place="band">
         <button
@@ -262,6 +271,7 @@ export function ChainAction({
           data-locked={locked ? "true" : undefined}
           data-cued={bandBeaconActive ? "true" : undefined}
           data-beacon={beacon ? "true" : undefined}
+          aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
           // The lock is not `disabled`: the button keeps taking focus back when a
           // decision closes, while clicks are ignored below.
           disabled={!intent}
@@ -279,6 +289,7 @@ export function ChainAction({
           }}
         >
           {bandAction}
+          {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
         </button>
         {error && (
           <p role="alert" className={styles.error}>
@@ -325,6 +336,7 @@ export function ChainAction({
     );
   }
   const { intent } = action;
+  const shortcut = actionShortcut(intent);
   return (
     <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
       <button
@@ -335,6 +347,7 @@ export function ChainAction({
         data-place={place}
         data-cued={classicBeaconActive ? "true" : undefined}
         data-beacon={beacon ? "true" : undefined}
+        aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
         disabled={!intent}
         onClick={() => {
           if (!intent) return;
@@ -343,6 +356,7 @@ export function ChainAction({
         }}
       >
         {action.label}
+        {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
       </button>
       {error && (
         <p role="alert" className={styles.error}>
