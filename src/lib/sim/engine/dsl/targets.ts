@@ -54,9 +54,9 @@ import {
 } from "../types";
 import { canonicalPayment } from "../payment";
 import { locationOf } from "../query";
+import { locateCard } from "../zones";
 import { payCost, spendContext } from "../runes";
 import { recordSpent } from "../turn-counters";
-import { locateCard } from "../zones";
 import type { Amount, FixedAmount } from "./amount";
 import type { Ability } from "./ability";
 import type { ChooserExpr, Condition, PlayerExpr, SeatOrder } from "./condition";

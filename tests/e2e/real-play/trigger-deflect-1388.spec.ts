@@ -19,14 +19,16 @@ test("#1388: a play trigger targets as it goes on the chain and pays Deflect", a
   proof,
 }) => {
   proof.seed = SEED;
+  // With Auto resolve off (#1296) the response window stays on screen.
+  await page.addInitScript(() =>
+    window.localStorage.setItem("riftbound.autoResolveTriggers", "off"),
+  );
   await startMatch(page, {
     deck: "tracker-deflect",
     opponent: "tracker-deflect-bot",
     seed: SEED,
     skipAnimation: true,
   });
-  // With Auto resolve off the response window stays on screen.
-  await page.getByRole("checkbox", { name: "Auto resolve" }).uncheck();
   await endTurn(page);
 
   const runes = page

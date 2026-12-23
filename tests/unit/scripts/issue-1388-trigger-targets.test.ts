@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { botInput, botRng, heuristicBot } from "@/lib/sim/ai";
 import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
 import { legalIntents, projectState, type CardDefinition } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
@@ -105,6 +106,15 @@ describe("#1388: a trigger chooses its targets as it goes on the Chain (383.3, 4
     expect(game.state.chain.items).toHaveLength(0);
     expect(power(game)).toBe(1);
     expect(game.state.cards[id!]!.damage).toBe(0);
+  });
+
+  it("is paid by the heuristic bot, which would otherwise waste its choice", () => {
+    const shield = warded("warded-bot");
+    const game = trackerGame([shield], 1);
+    const [id] = namedIn(game, "p2", "base", shield.id);
+    game.decide([id!]);
+    const input = botInput(game.state, "p1", game.defs, { rng: botRng(1, "p1", 0) });
+    expect(heuristicBot.choose(input)).toMatchObject({ type: "decide", answer: true });
   });
 
   it("does not offer a Deflect unit that cannot be paid for", () => {

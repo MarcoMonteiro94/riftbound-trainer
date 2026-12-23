@@ -110,6 +110,7 @@ const mobileSkip = [
   ...skip,
   mobileRealPlayDuplicates,
   /real-play[\\/]auto-resolve-hold-1296/,
+  /real-play[\\/]trigger-deflect-1388/,
   mobileSmokeDuplicates,
 ];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
