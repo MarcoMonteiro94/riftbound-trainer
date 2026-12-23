@@ -270,6 +270,22 @@ export function PlayTable({
       });
     }
   }
+  // #1390: "Deal 3 to a unit. Deal 3 to a unit." asks one target per line while
+  // the spell is played. Keep the table target mode on the next choice of the
+  // same play (same source card) instead of falling back to a decision modal.
+  if (targetSource !== null) {
+    const pending = view.pendingDecision;
+    if (pending === null) {
+      setTargetSourceState(null);
+    } else if (
+      pending.seat === me &&
+      pending.kind === "chooseObjects" &&
+      pending.params.source === targetSource.cardId &&
+      pending.id !== targetSource.decisionId
+    ) {
+      setTargetSourceState({ ...targetSource, decisionId: pending.id });
+    }
+  }
   if (rejection !== null && rejection.nonce !== rejectionNonce.current) {
     rejectionNonce.current = rejection.nonce;
     setError(rejection.message);

@@ -161,6 +161,42 @@ describe("friendly-only targets (#735)", () => {
   });
 });
 
+describe("Falling Star: both targets chosen while playing (#1390)", () => {
+  it("keeps the table target mode for the second line and commits one spell item", () => {
+    const controller: MatchController = createScenarioController("falling-star");
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller}>
+          <MatchTable sourceLabel="Scenario falling-star" />
+        </MatchProvider>,
+      ),
+    );
+    act(() => button(/^Select Falling Star/)!.click());
+    act(() => button("Confirm play")!.click());
+    const toast = container.querySelector('[data-testid="target-toast"]');
+    expect(toast?.textContent).toContain("Choose target from Falling Star");
+    const first = container.querySelector<HTMLButtonElement>('[data-pick="eligible"]')!;
+    const targetId = first.getAttribute("data-pick-id");
+    expect(targetId).toBeTruthy();
+    act(() => first.click());
+    // The second target is still chosen while playing: the toast and the same
+    // eligible unit stay available, and the play is not on the Chain yet.
+    expect(controller.getState().pendingDecision).not.toBeNull();
+    expect(controller.getState().chain.items).toHaveLength(0);
+    expect(container.querySelector('[data-testid="target-toast"]')?.textContent).toContain(
+      "Choose target from Falling Star",
+    );
+    const second = container.querySelector<HTMLButtonElement>(`[data-pick-id="${targetId}"]`)!;
+    expect(second.getAttribute("data-pick")).toBe("eligible");
+    act(() => second.click());
+    const state = controller.getState();
+    expect(state.pendingDecision).toBeNull();
+    expect(state.chain.items).toHaveLength(1);
+    expect(container.querySelector('[data-testid="target-toast"]')).toBeNull();
+    expect(JSON.stringify(state.chain.items[0]!.frame)).toContain(String(targetId));
+  });
+});
+
 describe("auto pay contextual chip (§5)", () => {
   it("pays and plays a card with a single legal location from its hand chip", () => {
     const controller = createScenarioController("main-three-runes");
