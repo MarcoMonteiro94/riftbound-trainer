@@ -76,14 +76,20 @@ async function recordDetails(
 /**
  * Os passos prontos (#1440): aqui o servidor está na versão em que a partida foi
  * jogada. Vêm depois da linha do replay, então uma falha deixa a partida
- * gravada como antes.
+ * gravada como antes. Persona x persona não gera os passos (#1448): só partidas
+ * com pelo menos uma pessoa, o backfill preenche as demais no PC.
  */
 async function recordSteps(
   rt: RoomRuntime,
   replay: MatchReplay,
   defs: CardDefinitionMap,
   matchId: string,
+  personasOnly: boolean,
 ): Promise<void> {
+  if (personasOnly) {
+    rt.logger.info("replay_steps_skipped", { matchId, reason: "personas_only" });
+    return;
+  }
   if (rt.store.recordReplaySteps === undefined) return;
   try {
     const startedAt = performance.now();
@@ -119,6 +125,7 @@ async function recordReplay(
   session: MatchSession,
   match: MatchRecord | null,
   matchId: string,
+  personasOnly: boolean,
 ): Promise<void> {
   try {
     const p1List = match?.deckLists?.p1 ?? room.resolvedDecks.p1?.list;
@@ -146,7 +153,7 @@ async function recordReplay(
       rt.logger.info("replay_skipped", { matchId, reason: "missing_schema" });
       return;
     }
-    await recordSteps(rt, record, session.defs, matchId);
+    await recordSteps(rt, record, session.defs, matchId, personasOnly);
   } catch (error) {
     rt.logger.warn("replay_failed", { matchId, error: errorSummary(error) });
   }
@@ -251,7 +258,8 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
             mode: input.mode,
             season: input.season,
           });
-          void recordReplay(rt, room, session, match, matchId);
+          const personasOnly = personaP1 !== null && personaP2 !== null;
+          void recordReplay(rt, room, session, match, matchId, personasOnly);
           await recordDetails(rt, room, session, match, matchId);
           return;
         } catch (error) {
