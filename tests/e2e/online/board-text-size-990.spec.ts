@@ -177,7 +177,7 @@ test("#990 online: slider scales the Might badge for each seat, persists on relo
       .locator("[data-might]:visible")
       .first();
     const badgeC = pageC
-      .getByRole("region", { name: "Player 1's Base" })
+      .getByRole("region", { name: "Ana's Base" })
       .locator("[data-might]:visible")
       .first();
     await expect(badgeA).toBeVisible();

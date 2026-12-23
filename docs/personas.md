@@ -256,17 +256,19 @@ Cada estilo tem uma faixa fechada por peso (`src/server/online/personas/style.ts
 a versão 0 é o meio da faixa e o aprendizado nunca sai dela. Os pesos da
 heurística (`Persona.style`) ficam fixos.
 
-| Estilo  | Joga para       | point   | hold    | unit      | hand      | unusedEnergy | response |
-| ------- | --------------- | ------- | ------- | --------- | --------- | ------------ | -------- |
-| rusher  | atacar cedo     | 5,5–8   | 3–5     | 0,25–0,55 | 0–0,08    | 0,25–0,55    | 0,5–1    |
-| holder  | segurar campo   | 3,5–5,5 | 4,5–7   | 0,45–0,85 | 0,02–0,12 | 0,15–0,4     | 0,9–1,4  |
-| saver   | guardar recurso | 3,5–5   | 3–5     | 0,55–0,95 | 0,15–0,5  | 0,02–0,2     | 1–1,6    |
-| gambler | arriscar        | 6–9     | 2,5–4,5 | 0,2–0,5   | 0–0,1     | 0,2–0,5      | 0,2–0,7  |
+| Estilo  | Joga para       | point   | hold    | unit      | hand      | unusedEnergy | response | pressure |
+| ------- | --------------- | ------- | ------- | --------- | --------- | ------------ | -------- | -------- |
+| rusher  | atacar cedo     | 5,5–8   | 3–5     | 0,25–0,55 | 0–0,08    | 0,25–0,55    | 0,5–1    | 0,5–1,5  |
+| holder  | segurar campo   | 3,5–5,5 | 4,5–7   | 0,45–0,85 | 0,02–0,12 | 0,15–0,4     | 0,9–1,4  | 0        |
+| saver   | guardar recurso | 3,5–5   | 3–5     | 0,55–0,95 | 0,15–0,5  | 0,02–0,2     | 1–1,6    | 0        |
+| gambler | arriscar        | 6–9     | 2,5–4,5 | 0,2–0,5   | 0–0,1     | 0,2–0,5      | 0,2–0,7  | 0        |
 
-"Joga para" é a intenção dos pesos. O efeito deles sozinhos é pequeno: na mesma
-persona, `rusher` × `saver` mudou as jogadas em 6 de 24 seeds e o turno do
-primeiro ataque em nenhuma (ver
-[`personas-learning-1318.md`](./personas-learning-1318.md) e a issue #1354).
+`pressure` (#1354) paga, por Might, a unidade posta em jogo no turno e a movida
+para um campo que a persona não controla. O padrão do planejador é 0 (os bots e
+os outros estilos decidem como antes); com o peso ligado, a maior unidade
+jogável e o maior ataque a cada campo também viram candidatos da busca. A
+medida do turno do primeiro ataque está em
+[`personas-learning-1354.md`](./personas-learning-1354.md).
 
 Legends compatíveis (a troca de deck só sai daqui):
 
@@ -289,21 +291,29 @@ Voltar para a anterior grava uma cópia dela
 (`pnpm personas:learn -- --store=postgres --rollback=<id>`; `--history=<id>`
 lista). Deck fora do estilo ou desconhecido numa linha gravada é ignorado.
 
-**Aprendizado** (`learning.ts`, só `pnpm personas:learn`, nunca no servidor):
-cada rodada muda um peso em 25% da largura da faixa e joga a variação contra a
-versão atual, no mesmo deck, em pares com o mesmo embaralho e RNG (um de cada
-lado). A variação só é aceita se o limite inferior do IC95% (Wilson) das
-vitórias passar de 50% nas seeds de ajuste **e** de novo em seeds de
-confirmação. Padrão: 200 + 200 partidas por variação. Larga cedo, sempre
-recusando, o que não muda nenhuma jogada (8 pares idênticos) ou é claramente
-pior (24+ partidas com o limite superior abaixo de 50%). `--state=<dir>` guarda
-cada partida (retoma e fatia com `--shard=i/n`, `--max-minutes`,
-`--replay-only`); sem `--apply` nada é gravado, e com `--apply` a amostra não
-pode ser menor que 200 + 200. As seeds incluem os pesos atuais, então uma versão
-aceita não é julgada de novo nas mesmas partidas. Trava de banco igual à do
+**Aprendizado** (`learning.ts`, só `pnpm personas:learn`, nunca no servidor),
+regra da #1354:
+
+1. Cada rodada muda 1 ou 2 pesos. O passo começa em metade da largura da faixa,
+   cai pela metade a cada aceitação e a cada 4 recusas, até 1/8.
+2. Descarte barato: variação e versão atual escolhem em 80 posições fixas
+   gravadas (com pelo menos duas jogadas reais); quem muda menos de 5% das escolhas é descartado sem jogar.
+3. Pares com o mesmo embaralho e RNG, um de cada lado. Só contam os pares em que
+   a variação venceu as duas ou perdeu as duas. Aceita com pelo menos 30 desses
+   pares e o IC95% (Wilson) da proporção inteiro acima de 50%, nas seeds de
+   ajuste **e** de novo em seeds de confirmação.
+
+Padrão: 400 + 400 partidas por variação; `--apply` exige 200 + 200. Parar cedo só
+recusa (claramente pior, ou já sem como chegar a 30 pares). O relatório estima
+`gamesMissing`, as partidas que faltariam mantidas as taxas observadas; para
+ampliar a amostra de uma variação sem olhar o mesmo resultado duas vezes, rode
+com outra `--seed`. `--state=<dir>` guarda partidas e descartes (retoma e fatia
+com `--shard=i/n`, `--max-minutes`, `--replay-only`); sem `--apply` nada é
+gravado. `--style-check=N` mede o turno do primeiro ataque de rusher × saver.
+Nunca rodar com `NODE_ENV=production` (#1359). Trava de banco igual à do
 `personas:fast` (`--allow-production`). `personas:fast` usa a versão atual de
-cada persona. Na primeira rodada nada foi aceito, e um passo de 25% muda poucas
-jogadas: números e propostas em
+cada persona. Rodadas:
+[`personas-learning-1354.md`](./personas-learning-1354.md) e
 [`personas-learning-1318.md`](./personas-learning-1318.md).
 
 **Antes de cada partida** (`persona-profiles.ts`) o servidor lê a versão atual e

@@ -100,15 +100,14 @@ test("non-beta hub hides Ranked, keeps Casual queue and private rooms working", 
     const page = await context.newPage();
     await page.goto("/online?mode=ranked");
     await expect(page.getByTestId("online-hub")).toBeVisible();
-    await expect(page.getByTestId("mode-ranked")).toHaveCount(0);
-    await expect(page.getByTestId("mode-casual")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("quick-match")).toContainText("Find Casual match");
+    await expect(page.getByRole("button", { name: /^Ranked/ })).toHaveCount(0);
+    await expect(page.getByTestId("online-hub")).toHaveAttribute("data-mode", "casual");
+    await expect(page.getByTestId("play-go")).toContainText("Find Casual match");
 
-    await page.getByTestId("quick-match").click();
+    await page.getByTestId("play-go").click();
     await expect(page.getByTestId("queue-status")).toContainText("Casual");
-    await expect(page.getByTestId("queue-panel")).toHaveAttribute("data-queue-kind", "casual");
     await page.getByTestId("queue-cancel").click();
-    await expect(page.getByTestId("quick-match")).toBeVisible();
+    await expect(page.getByTestId("play-go")).toBeVisible();
 
     await openPrivateRoom(page);
     await page.getByTestId("online-create-name").fill("New Player");
@@ -212,14 +211,14 @@ test("beta account still sees Ranked in the hub and enters the ranked queue", as
   try {
     const page = await context.newPage();
     await page.goto("/online?mode=ranked");
-    await expect(page.getByTestId("mode-ranked")).toBeVisible();
-    await expect(page.getByTestId("mode-ranked")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("quick-match")).toContainText("Find Ranked match");
-    await page.getByTestId("quick-match").click();
+    await expect(page.getByTestId("play-type-ranked")).toBeVisible();
+    await expect(page.getByTestId("play-type-ranked")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("play-go")).toContainText("Find Ranked match");
+    await page.getByTestId("play-go").click();
     await expect(page.getByTestId("queue-status")).toContainText("Ranked");
-    await expect(page.getByTestId("queue-panel")).toHaveAttribute("data-queue-kind", "ranked");
+    await expect(page.getByTestId("online-hub")).toHaveAttribute("data-mode", "ranked");
     await page.getByTestId("queue-cancel").click();
-    await expect(page.getByTestId("quick-match")).toBeVisible();
+    await expect(page.getByTestId("play-go")).toBeVisible();
   } finally {
     await context.close();
   }

@@ -19,6 +19,7 @@ import { DEFAULT_RULES } from "@/lib/sim/engine/rules";
 import type { CardDefinitionMap, GameEvent, GameState, Intent, Seat } from "@/lib/sim/engine";
 import { replayDefinitions } from "./definitions";
 import type { MatchReplay } from "./format";
+import { resolveSeatNames } from "@/lib/sim/client/seat-names";
 
 export const REPLAY_SNAPSHOT_EVERY = 10;
 
@@ -86,7 +87,9 @@ export function loadReplayTimeline(
   let lastReliableStep: number | null = null;
   let matches = true;
   const opponent: Seat = viewer === "p1" ? "p2" : "p1";
-  const playerNames = spectator ? replay.players : { [opponent]: replay.players[opponent] };
+  const playerNames = spectator
+    ? resolveSeatNames(replay.players)
+    : { [opponent]: replay.players[opponent] };
 
   const push = (
     state: GameState,

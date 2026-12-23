@@ -49,9 +49,9 @@ async function playerContext(browser: Browser, storageState: string): Promise<Br
 
 async function pairRanked(pageA: Page, pageB: Page): Promise<void> {
   await Promise.all([pageA.goto("/online?mode=ranked"), pageB.goto("/online?mode=ranked")]);
-  await pageA.getByTestId("quick-match").click();
+  await pageA.getByTestId("play-go").click();
   await expect(pageA.getByTestId("queue-status")).toBeVisible();
-  await pageB.getByTestId("quick-match").click();
+  await pageB.getByTestId("play-go").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(pageA.getByTestId("match-table")).toBeVisible();

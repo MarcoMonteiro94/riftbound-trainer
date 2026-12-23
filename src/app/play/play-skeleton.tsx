@@ -53,11 +53,15 @@ export function PlaySkeleton({ leaderboard = true }: { readonly leaderboard?: bo
             <div className={`${styles.art} ${styles.blank}`} />
           </div>
           <div className={styles.mid}>
-            <Bar width="80px" height={48} className={styles.deskOnly} />
+            <div className={styles.above}>
+              <Bar width="80px" height={48} className={styles.deskOnly} />
+            </div>
             <span className={`btn btn-secondary ${styles.go}`} data-testid="play-skeleton-go">
               <Bar width="55%" height={14} />
             </span>
-            <Bar width="150px" height={18} className={styles.deskOnly} />
+            <div className={styles.below}>
+              <Bar width="150px" height={18} className={styles.deskOnly} />
+            </div>
           </div>
           <div className={`${styles.side} ${styles.op}`}>
             {back}

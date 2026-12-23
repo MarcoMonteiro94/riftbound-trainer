@@ -248,10 +248,10 @@ test.describe("against the real API", () => {
 
     await page.getByTestId("leaderboard-play").click();
     await expect(page).toHaveURL(/\/online\?mode=ranked$/);
-    await expect(page.getByTestId("mode-ranked")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("play-type-ranked")).toHaveAttribute("aria-pressed", "true");
 
-    // O atalho discreto da sala Ranked continua levando ao ranking.
-    await page.getByTestId("leaderboard-link").click();
+    // O atalho da mesa continua levando ao ranking.
+    await page.getByTestId("play-leaderboard-link").click();
     await expect(page).toHaveURL(/\/leaderboard$/);
   });
 });

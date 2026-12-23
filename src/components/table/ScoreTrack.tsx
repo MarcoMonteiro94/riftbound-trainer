@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import styles from "./score-track.module.css";
 import { spectatorSeatName } from "@/lib/sim/client";
 import { useOpponentName } from "./opponent-name";
+import { useSeatPlate } from "./player-names";
 
 /** Geometry in node units: a node is 1×1. */
 const COLUMN_GAP = 0.34; // gap between the two zig-zag columns
@@ -84,6 +85,8 @@ export function ScoreTrack({
   readonly spectator?: boolean;
 }) {
   const opponentName = useOpponentName();
+  const spectatorSeat = side === "you" ? "p1" : "p2";
+  const spectatorName = useSeatPlate(spectatorSeat)?.name ?? spectatorSeatName(spectatorSeat);
   const score = Math.max(0, Math.min(points, max));
   // The ring marks a change of score, not the first paint of the board.
   const [firstScore] = useState(score);
@@ -105,7 +108,7 @@ export function ScoreTrack({
       role="img"
       aria-label={
         spectator
-          ? `${spectatorSeatName(side === "you" ? "p1" : "p2")} score track: ${points} of ${max}`
+          ? `${spectatorName} score track: ${points} of ${max}`
           : `${side === "you" ? "Your" : opponentName} score track: ${points} of ${max}`
       }
       data-testid={`score-track-${side}`}

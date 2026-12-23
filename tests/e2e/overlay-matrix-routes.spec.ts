@@ -37,7 +37,7 @@ const ROUTES: readonly RouteCase[] = [
   ...(COSMETICS_ENABLED
     ? [{ path: "/cosmetics", ready: '[data-testid="cosmetics-screen"]', h1: /Cosmetics/ }]
     : []),
-  { path: "/online", ready: '[data-testid="online-hub"]', h1: /Play online/ },
+  { path: "/online", ready: '[data-testid="online-hub"]', h1: /^Play$/ },
   {
     path: "/practice?seed=1&vs=bot&setup=auto&first=p1",
     ready: '[data-testid="match-table"]',

@@ -7,7 +7,7 @@ import { PlayScreen } from "@/app/play/play-screen";
 import { PlaySkeleton } from "@/app/play/play-skeleton";
 import { playStarterDecks, playTournamentDecks, savedPlayDeck } from "@/app/play/play-decks";
 import { FIRST_MATCH_DONE_KEY } from "@/app/play/tutorial";
-import { takeRequeueRequest, takeRoomRequest } from "@/app/online/online-session";
+import { takeRoomRequest } from "@/app/online/online-session";
 import { STARTER_DECKS } from "@/lib/sim/cards";
 
 const push = vi.fn();
@@ -463,14 +463,6 @@ describe("history", () => {
 });
 
 describe("going online", () => {
-  it("takes the deck and the queue to /online", () => {
-    render();
-    click(byTestId("play-type-ranked")!);
-    click(byTestId("play-go")!);
-    expect(takeRequeueRequest()).toEqual({ mode: "ranked", deckKey: "starter:annie" });
-    expect(push).toHaveBeenCalledWith("/online?notice=find-match");
-  });
-
   it("creates a room with the deck and the undo choice", () => {
     render();
     tab("Friend");

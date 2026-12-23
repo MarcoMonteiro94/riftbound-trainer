@@ -103,7 +103,7 @@ for (const { name, options } of VIEWPORTS) {
 
       // The guest does not stay waiting for an absent host: it returns to the hub with a notice.
       await expect(guest.page).toHaveURL(/\/online$/);
-      await expect(guest.page.getByTestId("online-hub-notice")).toContainText(/room was closed/i);
+      await expect(guest.page.getByTestId("play-notice")).toContainText(/room was closed/i);
       await expect(guest.page.getByTestId("online-lobby")).toHaveCount(0);
       expect(
         await guest.page.evaluate((key) => window.localStorage.getItem(key), sessionKey),

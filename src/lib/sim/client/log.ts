@@ -23,6 +23,7 @@
  * `events` belong to the turn before the first one started there.
  */
 
+import { DEFAULT_SEAT_NAMES } from "./seat-names";
 import { playerTurnNumbers } from "./turn-number";
 import {
   HIDDEN_DEF_ID,
@@ -218,7 +219,7 @@ function seatWords(
   names: Readonly<Partial<Record<Seat, string>>> = {},
 ): SeatWords {
   if (spectator) {
-    const name = (seat: Seat) => (seat === "p1" ? "Player 1" : "Player 2");
+    const name = (seat: Seat) => names[seat] ?? DEFAULT_SEAT_NAMES[seat];
     return {
       who: (seat) => name(seat),
       whom: (seat) => name(seat),

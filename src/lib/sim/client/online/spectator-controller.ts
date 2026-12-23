@@ -12,6 +12,7 @@ import type { DeterminizePool } from "@/lib/sim/ai";
 import type { AltArtMap, MatchCosmetics, MatchSnapshot, ServerMessage } from "@/lib/sim/online";
 import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
 import { DEFAULT_MATCH_COSMETICS, EMPTY_ALT_ART } from "../table-decor";
+import { latchSeatNames, resolveSeatNames, type SeatNames } from "../seat-names";
 import type { DispatchResult, LogEntry, MatchController, MatchHistory } from "../match-controller";
 
 const EMPTY_HISTORY: MatchHistory = { steps: [], position: 0, total: 0 };
@@ -42,6 +43,8 @@ export interface SpectatorMatchController extends MatchController {
   getLastLocalIntent(): null;
   getClocks(): MatchSnapshot["clocks"];
   getPresence(): MatchSnapshot["presence"];
+  /** Nomes por assento, guardados mesmo se o jogador cair (#1366). */
+  getSeatNames(): SeatNames;
   getRematch(): MatchSnapshot["rematch"];
   getCosmetics(): MatchCosmetics;
   getAltArt(): AltArtMap;
@@ -64,8 +67,21 @@ export function createSpectatorMatchController(
     readonly events: ReturnType<MatchController["getEvents"]>;
   } | null = null;
   const listeners = new Set<() => void>();
+  const rawNames = () => ({
+    p1: snapshot.presence.seats.p1.name,
+    p2: snapshot.presence.seats.p2.name,
+  });
+  let latched = latchSeatNames({}, rawNames());
+  let seatNames = resolveSeatNames(latched);
+  let namedMatch = snapshot.matchId;
 
   const notify = () => {
+    const next = latchSeatNames(namedMatch === snapshot.matchId ? latched : {}, rawNames());
+    namedMatch = snapshot.matchId;
+    if (next !== latched) {
+      latched = next;
+      seatNames = resolveSeatNames(latched);
+    }
     version += 1;
     for (const listener of [...listeners]) listener();
   };
@@ -223,6 +239,7 @@ export function createSpectatorMatchController(
     getLastLocalIntent: () => null,
     getClocks: () => snapshot.clocks,
     getPresence: () => snapshot.presence,
+    getSeatNames: () => seatNames,
     getRematch: () => snapshot.rematch,
     getCosmetics: () => snapshot.cosmetics ?? DEFAULT_MATCH_COSMETICS,
     getAltArt: () => snapshot.altArt ?? EMPTY_ALT_ART,

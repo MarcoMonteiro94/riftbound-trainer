@@ -201,7 +201,7 @@ test("two desktop players see both prompts at once, lock in without waiting, and
     await pageC.goto(`/online/watch/${code}`);
     await expect(pageC.getByTestId("spectator-table")).toBeVisible();
     await expect(pageC.getByTestId("watch-status")).toHaveText(
-      "Mulligan · Player 1 choosing · Player 2 choosing",
+      /^Mulligan · Ana choosing · .+ choosing$/,
     );
 
     // p1 selects 2 cards and locks in immediately; p2 does not need to have chosen.
@@ -219,7 +219,7 @@ test("two desktop players see both prompts at once, lock in without waiting, and
     ).toBeVisible();
     await expect(pageB.getByRole("button", { name: "Keep hand" })).toBeEnabled();
     await expect(pageC.getByTestId("watch-status")).toHaveText(
-      "Mulligan · Player 1 locked in · Player 2 choosing",
+      /^Mulligan · Ana locked in · .+ choosing$/,
     );
     // The hidden choice did not leak: p2's frames carry only the public pending flag.
     const p2LockedEntries = p2MulliganEntries(framesB).filter((record) => {

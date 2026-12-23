@@ -37,12 +37,24 @@ async function playerContext(
   return context;
 }
 
-async function openHub(page: Page, path = "/online"): Promise<string> {
-  await page.goto(path);
+/** Reads the account name on the room page, then opens `path` when it is elsewhere. */
+async function openHub(page: Page, path = "/online?view=room"): Promise<string> {
+  await page.goto("/online?view=room");
   const name = (await page.getByTestId("account-name").textContent())?.trim() ?? "";
   expect(name, "signed-in account name").not.toBe("");
   expect(name, "signed-in account name").not.toBe("Player");
+  if (path !== "/online?view=room") await page.goto(path);
   return name;
+}
+
+/** A queue match shows the opponent on the Play table, before entering the room (#1302). */
+async function expectTableOpponent(page: Page, opponent: string): Promise<void> {
+  await expect(page.getByTestId("search-name")).toHaveText(opponent);
+  await expect(page.getByTestId("match-found-countdown")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow, "table overflow").toBeLessThanOrEqual(0);
 }
 
 function escapeRegExp(value: string): string {
@@ -88,68 +100,41 @@ async function expectNoOverflow(page: Page, label: string): Promise<void> {
   expect(metrics, label).toEqual({ pageOverflow: 0, dialogOverflow: 0 });
 }
 
-test("Casual queue shows the real account names on both Match found cards", async ({
-  browser,
-}, testInfo) => {
-  const contextA = await playerContext(browser);
-  const contextB = await playerContext(browser);
-  const pageA = await contextA.newPage();
-  const pageB = await contextB.newPage();
-  try {
-    const nameA = await openHub(pageA);
-    const nameB = await openHub(pageB);
-    expect(nameA).not.toBe(nameB);
+for (const { mode, path } of [
+  { mode: "Casual", path: "/online" },
+  { mode: "Ranked", path: "/online?mode=ranked" },
+] as const) {
+  test(`${mode} queue shows the real account names on the table`, async ({ browser }, testInfo) => {
+    const contextA = await playerContext(browser);
+    const contextB = await playerContext(browser);
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+    try {
+      const nameA = await openHub(pageA, path);
+      const nameB = await openHub(pageB, path);
+      expect(nameA).not.toBe(nameB);
 
-    await pageA.getByTestId("quick-match").click();
-    await pageB.getByTestId("quick-match").click();
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+      await pageA.getByTestId("play-go").click();
+      await pageB.getByTestId("play-go").click();
+      await Promise.all([expectTableOpponent(pageA, nameB), expectTableOpponent(pageB, nameA)]);
+      if (mode === "Ranked") {
+        await expect(pageA.getByTestId("match-found-legend-opponent")).toContainText("1,500");
+      }
+      await testInfo.attach(`${mode.toLowerCase()}-match-found-names`, {
+        body: await pageA.screenshot(),
+        contentType: "image/png",
+      });
 
-    await expectModalNames(pageA, { you: nameA, opponent: nameB, mode: "Casual" });
-    await expectModalNames(pageB, { you: nameB, opponent: nameA, mode: "Casual" });
-    await expectNoOverflow(pageA, "casual modal desktop");
-    await testInfo.attach("casual-match-found-names", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
-  } finally {
-    await contextA.close();
-    await contextB.close();
-  }
-});
-
-test("Ranked queue shows the real account names on both Match found cards", async ({
-  browser,
-}, testInfo) => {
-  const contextA = await playerContext(browser);
-  const contextB = await playerContext(browser);
-  const pageA = await contextA.newPage();
-  const pageB = await contextB.newPage();
-  try {
-    const nameA = await openHub(pageA, "/online?mode=ranked");
-    const nameB = await openHub(pageB, "/online?mode=ranked");
-    expect(nameA).not.toBe(nameB);
-
-    await pageA.getByTestId("quick-match").click();
-    await pageB.getByTestId("quick-match").click();
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-    await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
-
-    await expect(pageA.getByTestId("match-found-mode")).toHaveText("Ranked");
-    await expectModalNames(pageA, { you: nameA, opponent: nameB, mode: "Ranked" });
-    await expectModalNames(pageB, { you: nameB, opponent: nameA, mode: "Ranked" });
-    await expect(pageA.getByTestId("match-found-rating-you")).toContainText("1500");
-    await expect(pageA.getByTestId("match-found-rating-opponent")).toContainText("1500");
-    await expectNoOverflow(pageA, "ranked modal desktop");
-    await testInfo.attach("ranked-match-found-names", {
-      body: await pageA.screenshot(),
-      contentType: "image/png",
-    });
-  } finally {
-    await contextA.close();
-    await contextB.close();
-  }
-});
+      // Sem clique, a contagem termina e os dois entram na mesma sala, sem o modal.
+      await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, { timeout: 20_000 });
+      await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, { timeout: 20_000 });
+      await expect(pageA.getByTestId("match-found-dialog")).toHaveCount(0);
+    } finally {
+      await contextA.close();
+      await contextB.close();
+    }
+  });
+}
 
 test("private room modal shows the prefilled account names and the direct-link guest name", async ({
   browser,

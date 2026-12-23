@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { produce } from "immer";
-import { createBot, createTurnPlanner } from "@/lib/sim/ai";
+import { createBot, createTurnPlanner, DEFAULT_TURN_PLANNER_WEIGHTS } from "@/lib/sim/ai";
 import { botInput, botRng } from "@/lib/sim/ai/bot";
 import { heuristicBot } from "@/lib/sim/ai/heuristic";
 import { buildState } from "@tests/unit/engine/fixtures/build-state";
@@ -412,6 +412,44 @@ describe("turn planner: tactics", () => {
     const planner = plannerFor(state, defs, { budget: 240 });
     const choice = planner.choose(inputAt(state, "p1", defs, 3));
     expect(choice.type).toBe("endTurn");
+  }, 30_000);
+});
+
+describe("turn planner: pressure (#1354)", () => {
+  // p2 segura os dois campos com unidades maiores: atacar é perder a unidade.
+  const guarded = () =>
+    produce(
+      buildState({
+        p1: { base: ["a-unit-1"] },
+        p2: { base: ["b-unit-5", "b-unit-4"], mainDeck: ["b-unit-3"] },
+      }),
+      (draft) => {
+        draft.battlefields[0]!.controller = "p2";
+        draft.battlefields[0]!.units = [draft.players.p2.base[0]!];
+        draft.battlefields[1]!.controller = "p2";
+        draft.battlefields[1]!.units = [draft.players.p2.base[1]!];
+        draft.players.p2.base = [];
+      },
+    );
+
+  const decide = (weights?: { pressure: number }) => {
+    const state = guarded();
+    const planner = plannerFor(state, DECK_DEFS, weights === undefined ? {} : { weights });
+    planner.choose(inputAt(state, "p1", DECK_DEFS, 3));
+    return planner.lastDecision()!;
+  };
+
+  it("is off by default: weight 0 decides exactly like no weight at all", () => {
+    expect(DEFAULT_TURN_PLANNER_WEIGHTS.pressure).toBe(0);
+    expect(decide({ pressure: 0 })).toEqual(decide());
+    expect(decide().intent.type).toBe("endTurn");
+  }, 30_000);
+
+  it("attacks a guarded Battlefield when the weight pays for it", () => {
+    expect(decide({ pressure: 20 }).intent).toMatchObject({
+      type: "standardMove",
+      destination: { kind: "battlefield" },
+    });
   }, 30_000);
 });
 

@@ -36,7 +36,7 @@ test("admin watches a live table and sees it move to Recent matches", async ({ b
   ).newPage();
 
   await player.goto("/online");
-  await player.getByTestId("quick-match").click();
+  await player.getByTestId("play-go").click();
   await expect(player).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, { timeout: 20_000 });
   await expect(player.getByTestId("match-table")).toBeVisible();
   const code = player.url().split("/").pop()!;

@@ -19,11 +19,4 @@ export const KNOWN: readonly KnownViolation[] = [
       /^button\[View [^\]]* with (?:[^,\]]+, ){2,}[^,\]]+ attached\] is covered by (?:span|button)\[[^\]]*\] \(0\/49 points reach it, at \d+,\d+\)/,
     issue: 1342,
   },
-  // #1309: o Decision cobre um alvo Choose ... do board (runas no celular deitado, Equipment).
-  {
-    kind: "covered",
-    detail:
-      /^button\[Choose .+\] is covered by (?:span\[[^\]]*Rune|button\[(?:Hide list|[^\]]*\(at )[^\]]*\]|p\[0 of up to \d+ chosen\])/,
-    issue: 1309,
-  },
 ];

@@ -1,23 +1,43 @@
 /**
- * Where the primary action (Resolve, Pass Focus, End Turn) sits on desktop
- * (#1294): Center, in a band between the battlefields and the player's zone,
- * or Classic (the existing places). The choice is per device, in localStorage;
- * phones always keep Classic. Without storage the desktop defaults to Center.
+ * Where the primary action (Resolve, Pass Focus, End Turn) sits (#1294,
+ * #1295): the five positions of the approved prototype, saved per device.
+ * Desktop defaults to Center; phones default to Classic. The layout follows
+ * the screen, not the stored value: the desktop board is >=900x501, the phone
+ * layouts are anything else (portrait or landscape).
  */
 
 import { rememberPreference } from "@/lib/offline/store";
 
-export type MainButtonPosition = "center" | "classic";
+export type MainButtonPosition = "center" | "side" | "hand" | "table" | "classic";
 
-export const MAIN_BUTTON_POSITIONS: readonly MainButtonPosition[] = ["center", "classic"];
+export const MAIN_BUTTON_POSITIONS: readonly MainButtonPosition[] = [
+  "center",
+  "side",
+  "hand",
+  "table",
+  "classic",
+];
 export const MAIN_BUTTON_STORAGE_KEY = "riftbound.mainButtonPosition";
 export const MAIN_BUTTON_CHANGE_EVENT = "riftbound-main-button-position-change";
-/** The layout that uses Center and shows the preference: the desktop board. */
+/** The desktop board (the one with the canvas and the side panel). */
 export const MAIN_BUTTON_DESKTOP_MEDIA = "(min-width: 900px) and (min-height: 501px)";
+
+/** The default position for this layout: Center on desktop, Classic on phones. */
+export function defaultMainButtonPosition(desktop: boolean): MainButtonPosition {
+  return desktop ? "center" : "classic";
+}
 
 /** The stored choice, or null when missing, blocked or not a known position. */
 export function parseMainButtonPosition(raw: string | null | undefined): MainButtonPosition | null {
-  if (raw === "center" || raw === "classic") return raw;
+  if (
+    raw === "center" ||
+    raw === "side" ||
+    raw === "hand" ||
+    raw === "table" ||
+    raw === "classic"
+  ) {
+    return raw;
+  }
   return null;
 }
 
@@ -30,13 +50,12 @@ export function readStoredMainButtonPosition(): MainButtonPosition | null {
   }
 }
 
-/** The position for this screen: Classic on phones; desktop uses the stored choice or Center. */
+/** The position for this screen: the stored choice, or the layout's default. */
 export function resolveMainButtonPosition(
   stored: MainButtonPosition | null,
   desktop: boolean,
 ): MainButtonPosition {
-  if (!desktop) return "classic";
-  return stored ?? "center";
+  return stored ?? defaultMainButtonPosition(desktop);
 }
 
 /** Persists the choice for this device; a blocked storage keeps the current match's choice. */

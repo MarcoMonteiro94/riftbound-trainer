@@ -302,10 +302,10 @@ test("long names in the online side-panel scoreboard keep First to 8 inside the 
       pageB.getByRole("group", { name: "You: 0 of 8 points", exact: true }),
     ).toBeVisible();
     await expect(
-      pageC.getByRole("group", { name: "Player 1: 0 of 8 points", exact: true }),
+      pageC.getByRole("group", { name: `${P1_NAME}: 0 of 8 points`, exact: true }),
     ).toBeVisible();
     await expect(
-      pageC.getByRole("group", { name: "Player 2: 0 of 8 points", exact: true }),
+      pageC.getByRole("group", { name: `${P2_NAME}: 0 of 8 points`, exact: true }),
     ).toBeVisible();
 
     const pages = [
@@ -348,12 +348,7 @@ test("long names in the online side-panel scoreboard keep First to 8 inside the 
       expectInsidePanel(metrics, MOBILE_SHAPE.name, entry.label);
       expectVictoryInside(metrics, MOBILE_SHAPE.name, entry.label);
       for (const part of metrics.groups.flatMap((group) => group.parts)) {
-        if (
-          part.text === P1_NAME ||
-          part.text === P2_NAME ||
-          part.text === "Player 1" ||
-          part.text === "Player 2"
-        ) {
+        if (part.text === P1_NAME || part.text === P2_NAME) {
           expect(
             part.display,
             `${MOBILE_SHAPE.name} ${entry.label}: ${part.text} hidden on phone`,

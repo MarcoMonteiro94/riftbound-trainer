@@ -168,6 +168,7 @@ export function obstacleElements(scope: HTMLElement | null, anchor: HTMLElement)
   const found = [...cards, ...controls].filter(
     (el) =>
       el !== anchor &&
+      !el.matches('[data-testid="chain-action"][data-hotspot="true"]') &&
       !anchor.contains(el) &&
       !el.closest("[data-card-action]") &&
       (anchorInHand || el.closest('[data-area="hand"]') === null),
@@ -259,8 +260,13 @@ export function CardAction({
             docks: [...(scope.current?.querySelectorAll("[data-chain-slot]") ?? [])].map((el) =>
               el.getBoundingClientRect(),
             ),
+            // #1295: Click the table's hotspot is the whole battlefield area; count
+            // the visible warning as the hard obstacle instead, not the area.
             hard: [
-              ...document.querySelectorAll('[data-action-hard], [data-testid="chain-action"]'),
+              ...document.querySelectorAll("[data-action-hard]"),
+              ...document.querySelectorAll(
+                '[data-testid="chain-action"]:not([data-hotspot="true"])',
+              ),
             ].map((el) => el.getBoundingClientRect()),
           },
         );
