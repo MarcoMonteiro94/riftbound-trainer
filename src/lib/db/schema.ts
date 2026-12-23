@@ -99,7 +99,6 @@ export type DeckSlot = (typeof DECK_SLOTS)[number];
 
 /** Cópias de uma carta por slot: 1..12 (runas chegam a 12 num rune deck). */
 export const DECK_CARD_COUNT_MIN = 1;
-export const DECK_CARD_COUNT_MAX = 12;
 
 /**
  * Deck salvo. `owner_id` é nullable até a F7 (sem auth); já existe para a RLS
