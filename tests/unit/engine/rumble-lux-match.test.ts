@@ -13,7 +13,7 @@ describe("Rumble × Lux, bot heurístico (#599)", () => {
   it.each([1, 3, 4])(
     "seed %i termina em menos de 15 s e é reproduzível",
     (seed) => {
-      const { config, defs } = randomMatch(legends, seed);
+      const { config, defs } = randomMatch(legends, seed, undefined, "crowded");
       const play = () =>
         playMatch(
           config,

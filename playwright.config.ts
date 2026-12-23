@@ -40,7 +40,7 @@ const skip = [
 // toque, layout, preview e overlay (mobile-preview, battlefield-preview,
 // hand-layout, decision-sheet, issue-914, etc.).
 const mobileRealPlayDuplicates =
-  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|auto-resolve-1285|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|issue-1247-unit-gear|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
+  /real-play[\\/](?:abandoned-hall|annie-runes|attached-unit-gear-move-1165|auto-resolve-1285|bot-block-target-825|bot-no-suicide-824|card-art-842|card-art-880|choose-player-bot-836|equipment-bot-822|fallen-feline-1372|falling-star|gear-might|guardian-angel|hextech-gauntlets|hidden|hwei-brooding-painter-1176|import-rune-pool|issue-826-bot-spells|issue-827-swap-combat|issue-923-stunned-combat-damage|issue-1247-unit-gear|jagged-cutlass|kato-the-arm|legend-ability-823|legend-empower|meta-top-cards|order-source-1138|recall-attachments-1137|rematch|sand-soldier-token-865|soul-sword-level3|token-banish-829|tryndamere-ganking|undo-resume-auto|weaponmaster-no-cost|weaponmaster)\.spec\.ts$/;
 // Specs de smoke sem diferença de layout/interação entre desktop e celular rodam uma vez
 // no desktop (#1226). Ficam de fora os que medem viewports, toque, hover, overlays, PWA
 // e o modal de Trash; quem mede layout/overflow em 390x844 continua no projeto mobile.
@@ -106,7 +106,16 @@ const MOBILE_SMOKE_VIEWPORT_NEUTRAL = [
 const mobileSmokeDuplicates = new RegExp(
   `[\\\\/]e2e[\\\\/](?:${MOBILE_SMOKE_VIEWPORT_NEUTRAL.join("|")})\\.spec\\.ts$`,
 );
-const mobileSkip = [...skip, mobileRealPlayDuplicates, mobileSmokeDuplicates];
+// Spec de real-play que só roda no desktop declara isso no nome (`<nome>.desktop.spec.ts`);
+// o projeto mobile ignora todos com esta regra única (#1395).
+const desktopOnlySpec = /\.desktop\.spec\.ts$/;
+const mobileSkip = [
+  ...skip,
+  mobileRealPlayDuplicates,
+  /real-play[\\/]auto-resolve-hold-1296/,
+  mobileSmokeDuplicates,
+  desktopOnlySpec,
+];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
 // workers instead of serializing (#882).
@@ -126,8 +135,10 @@ export default defineConfig({
   retries: process.env.CI && !realPlay && !property ? 2 : 0,
   // The online suite's fixture owns fixed port 3001, so it stays serial.
   workers: online ? onlineWorkers : process.env.CI ? ciWorkers : undefined,
+  // Falha com relatório antes de o job do CI (12 min) morrer sem nenhum.
+  globalTimeout: process.env.CI && !online && !realPlay && !property ? 9 * 60_000 : 0,
   reporter: process.env.CI
-    ? [["github"], ["html", { open: "never" }]]
+    ? [["list"], ["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,

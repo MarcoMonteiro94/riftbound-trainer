@@ -8,7 +8,7 @@ import {
   startMatch,
   turnNumber,
 } from "../../scripts/play/driver";
-import { closeSetup, openSetup } from "./helpers";
+import { chooseAutoResolve, closeSetup, openSetup } from "./helpers";
 
 // #1294: the primary action in the Center band on desktop, the Classic position
 // still available in Setup and remembered on the device, phones unchanged.
@@ -534,7 +534,7 @@ test("desktop: the target arrow stays on the Chain card and on the target after 
   await page.setViewportSize({ width: 1440, height: 900 });
   await startMatch(page, { deck: "azir", seed: 1, skipAnimation: true });
   await endTurn(page);
-  await page.getByRole("checkbox", { name: "Auto resolve" }).uncheck();
+  await chooseAutoResolve(page, "Off");
   await playFromHand(page, "Clockwork Keeper");
   await answer(page, false);
   await playFromHand(page, "Block");

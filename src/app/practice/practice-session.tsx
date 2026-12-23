@@ -22,6 +22,7 @@ import type { BotLevel } from "@/lib/sim/ai";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
 import { MatchTable } from "./match-table";
+import { watchInterruptions } from "./watch-interruptions";
 import type { HotSeatPrefs } from "./practice-controls";
 import { createPersistedController, persistMatch } from "./practice-persistence";
 import {
@@ -210,9 +211,17 @@ function AutoResolver({ controller, skip }: { controller: MatchController; skip:
   useEffect(() => {
     const pacer = createAutoResolvePacer({ skip: () => skipRef.current });
     pacerRef.current = pacer;
+    // #1296: the countdown stops behind a modal or a hidden tab and starts over after.
+    const unwatch = watchInterruptions((paused, responding) => {
+      controller.setAutoResolveResponding(responding);
+      controller.setAutoResolvePaused(paused);
+    });
     controller.setAutoResolvePacer(pacer);
     return () => {
+      unwatch();
       controller.setAutoResolvePacer(null);
+      controller.setAutoResolvePaused(false);
+      controller.setAutoResolveResponding(false);
       pacer.dispose();
       pacerRef.current = null;
     };

@@ -3859,6 +3859,12 @@
   .bfSide > .empty {
     align-self: center;
   }
+
+  /* #1396: a arte desce para a metade vazia e a segunda fileira do oponente passa
+     por baixo do Facedown. */
+  .battlefield:has(.facedown) .bfSide[data-sides="opponent"][data-fan-low] > [data-bf-art] {
+    align-self: end;
+  }
 }
 
 /* Landscape: the showdown line is hidden, so a showdown keeps the 12px label
@@ -4372,4 +4378,389 @@
     left: calc(50% - min(var(--hand-n, 1), 5.5) * var(--thand-w) / 2 - 4px);
     transform: translateX(-100%);
   }
+}
+
+/* ---------- #1341: leque de unidades medido (unit-fan.ts) ----------
+   A linha de unidades do battlefield recebe posições e escala calculadas em JS
+   quando não cabe no leque simples; cada unidade mantém uma faixa à mostra de
+   pelo menos 24px. Até 4 unidades (e até 6 no desktop comum) nada muda: o CSS
+   anterior continua valendo sem data-fan-laid. */
+.unitProbe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--bf-unit-w);
+  height: var(--bf-unit-h);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.bfUnits:has(.fan[data-fan-laid]),
+.bfUnitsYou:has(.fan[data-fan-laid]) {
+  pointer-events: none;
+}
+
+.bfUnits .fan[data-fan-laid],
+.bfUnitsYou .fan[data-fan-laid] {
+  position: relative;
+  display: block;
+  pointer-events: none;
+  width: 100%;
+  height: var(--fan-height, var(--bf-unit-h));
+  padding: 0;
+  gap: 0;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.bfUnits .fan[data-fan-laid] > .cardSlot,
+.bfUnitsYou .fan[data-fan-laid] > .cardSlot {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  height: var(--fan-card-h, var(--bf-unit-h));
+  margin-left: 0;
+}
+
+.bfUnits .fan[data-fan-laid] > .cardSlot + .cardSlot,
+.bfUnitsYou .fan[data-fan-laid] > .cardSlot + .cardSlot {
+  margin-left: 0;
+}
+
+.bfUnits .fan[data-fan-laid] .card,
+.bfUnitsYou .fan[data-fan-laid] .card {
+  width: var(--fan-card-w, var(--bf-unit-w));
+  height: var(--fan-card-h, var(--bf-unit-h));
+}
+
+.bfUnits .fan[data-fan-laid] .cardSlot > button,
+.bfUnitsYou .fan[data-fan-laid] .cardSlot > button,
+.bfUnits .fan[data-fan-laid] .cardSlot > div,
+.bfUnitsYou .fan[data-fan-laid] .cardSlot > div {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.bfUnits .fan[data-fan-laid] .cardSlot > div > button,
+.bfUnitsYou .fan[data-fan-laid] .cardSlot > div > button {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .bfSide:has(.fan[data-fan-wide="true"]) {
+    position: relative;
+  }
+
+  .bfUnits:has(.fan[data-fan-wide="true"]),
+  .bfUnitsYou:has(.fan[data-fan-wide="true"]) {
+    position: absolute;
+    top: var(--bf-label-h);
+    bottom: 2px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    width: var(--fan-wide-width, calc(50% - 4px));
+    max-width: none;
+  }
+
+  .bfUnits[data-unit-row="opponent"]:has(.fan[data-fan-wide="true"]) {
+    left: 0;
+  }
+
+  .bfUnitsYou[data-unit-row="you"]:has(.fan[data-fan-wide="true"]) {
+    right: 0;
+  }
+
+  /* Com um lado só, a arte sai do meio e encosta no lado livre: logo depois do
+     Facedown quando as unidades são suas, na ponta direita quando são do
+     oponente (que então começa depois do Facedown). */
+  .bfSide[data-sides="you"]:has(.fan[data-fan-wide="true"]) {
+    justify-content: flex-start;
+  }
+
+  .bfSide[data-sides="you"]:has(.fan[data-fan-wide="true"]) > [data-bf-art] {
+    margin-left: var(--fan-facedown-w, 0px);
+  }
+
+  .bfSide[data-sides="opponent"]:has(.fan[data-fan-wide="true"]) {
+    justify-content: flex-end;
+  }
+
+  .bfSide[data-sides="opponent"] > .bfUnits:has(.fan[data-fan-wide="true"]) {
+    left: var(--fan-facedown-w, 0px);
+  }
+
+  .bfUnits:has(.fan[data-fan-wide="true"]) .bfRow,
+  .bfUnitsYou:has(.fan[data-fan-wide="true"]) .bfRow {
+    align-items: center;
+    width: 100%;
+  }
+
+  .bfUnits:has(.fan[data-fan-wide="true"]) .bfRow > .fan,
+  .bfUnitsYou:has(.fan[data-fan-wide="true"]) .bfRow > .fan {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+/* ---------- #1342: unidade com 4+ Equipment ----------
+   Com 1 a 3 Equipment as etiquetas continuam como antes (#1291). De 4 em diante
+   uma etiqueta única abre a lista: o centro, o nome e o Might da unidade ficam
+   livres, e cada Equipment mantém a prévia e o alvo próprio dentro da lista. */
+.attached[data-collapsed] {
+  top: 1px;
+  right: 2px;
+  bottom: auto;
+  left: 2px;
+  align-items: center;
+  transform: none;
+  container-type: inline-size;
+}
+
+.attached[data-collapsed][data-exhausted] {
+  top: calc((var(--fan-card-h, var(--bf-unit-h)) - var(--fan-card-w, var(--bf-unit-w))) / 2 + 1px);
+  bottom: auto;
+  transform: none;
+  align-items: center;
+}
+
+.attachedSummary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 13px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-primary-line) 80%, var(--color-border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg-deep) 90%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* #1342: área de toque transparente de 24px de altura, sem tomar o centro da
+   unidade nem o Might (a etiqueta fica no topo do card). */
+.attachedSummary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 24px;
+  pointer-events: auto;
+}
+
+.attached[data-exhausted] .attachedSummary::after {
+  top: -6px;
+}
+
+.attachedSummaryText {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attachedCount,
+.attachedWord {
+  pointer-events: none;
+}
+
+@container (max-width: 84px) {
+  .attachedWord {
+    display: none;
+  }
+
+  .attachedSummary {
+    gap: 1px;
+    padding: 0 2px;
+  }
+
+  .attachedSummary .attachedIcon {
+    flex: none;
+    width: 8px;
+    height: 8px;
+  }
+}
+
+.attachedSummary:hover,
+.attachedSummary[aria-expanded="true"] {
+  border-color: var(--color-primary);
+}
+
+.attachedSummary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.attachedList {
+  position: fixed;
+  z-index: 58;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(220px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 6px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.attachedListTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.attachedListTitle {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.attachedListClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.attachedListClose:hover {
+  border-color: var(--color-border-hover);
+}
+
+.attachedListClose:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.attachedListItems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachedRowButton,
+.attachedRowPick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg-deep) 70%, transparent);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .attachedRowButton:hover,
+  .attachedRowPick:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.attachedRowButton:focus-visible,
+.attachedRowPick:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.attachedRowPick[data-pick="eligible"] {
+  border-color: var(--color-target);
+  outline: 2px solid var(--color-target);
+  outline-offset: -1px;
+}
+
+.attachedRowPick[data-pick="chosen"] {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+
+.attachedRowInner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.attachedList .attachedIcon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.attachedRowName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attachedListRow {
+  min-width: 0;
+}
+
+/* #1341: no layout medido o total de Might do seu lado vai para o header, longe
+   do canto inferior onde ficam o Might das unidades. */
+.bfHead > .bfMight[data-side="you"] {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  flex: none;
+  align-self: center;
 }

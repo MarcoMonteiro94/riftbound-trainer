@@ -120,26 +120,28 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(Math.max(...timeouts)).toBeLessThanOrEqual(15);
   });
 
-  it("shards the Vitest job into three shards (#1074)", () => {
+  it("shards the Vitest job into four shards (#1391)", () => {
     const test = jobBlock(workflow, "test");
-    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
-    expect(test).toContain("--shard=${{ matrix.shard }}/3");
-    expect(test).toContain("test (${{ matrix.shard }}/3)");
+    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3,\s*4\]/);
+    expect(test).toContain("--shard=${{ matrix.shard }}/4");
+    expect(test).toContain("test (${{ matrix.shard }}/4)");
     expect(test).toContain("timeout-minutes: 12");
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards desktop smoke into three balanced shards and keeps mobile in one job (#915/#1226)", () => {
+  it("shards desktop smoke into four balanced shards and keeps mobile in two jobs (#915/#1226/#1395)", () => {
     const e2e = jobBlock(workflow, "e2e");
-    expect(e2e).toContain("--project=desktop --shard=1/3");
-    expect(e2e).toContain("--project=desktop --shard=2/3");
-    expect(e2e).toContain("--project=desktop --shard=3/3");
-    // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
-    expect(e2e.match(/weights: "138:208:182"/g)).toHaveLength(3);
+    for (const shard of [1, 2, 3, 4]) {
+      expect(e2e).toContain(`--project=desktop --shard=${shard}/4`);
+      expect(e2e).toContain(`slug: desktop-${shard}`);
+    }
+    // Tempo real por arquivo do run 51260168921: ~929-961 s de teste por shard (~5,3 min).
+    expect(e2e.match(/weights: "295:234:192:264"/g)).toHaveLength(4);
+    expect(e2e).not.toContain("desktop 1/3");
+    expect(e2e).not.toContain("138:208:182");
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("args: --project=mobile --project=no-db --shard=1/2");
     expect(e2e).toContain("args: --project=mobile --project=no-db --shard=2/2");
-    expect(e2e).not.toContain("240:288");
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });
@@ -167,6 +169,13 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(real).toContain("name: real-play-report-${{ matrix.slug }}");
     expect(real).toContain("path: playwright-report/");
     expect(real).toContain('E2E_REAL_PLAY: "1"');
+  });
+
+  it("compares red-first against the merged main commit (#1358)", () => {
+    const red = jobBlock(workflow, "red-first");
+    expect(red).toContain("--diff-filter=AM HEAD^1 HEAD");
+    expect(red).toContain("git checkout HEAD^1 -- src supabase tests/unit");
+    expect(red).not.toContain("origin/main");
   });
 });
 

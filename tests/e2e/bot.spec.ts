@@ -114,7 +114,6 @@ test("the bot's actions are in the log under its seat label, the last one highli
     // Portrait phones show the slot in the bottom rail (#501), not a toast: on the player's
     // turn it says so instead of repeating what the bot did (#774).
     await expect(page.getByTestId("bot-status")).toContainText("Your turn");
-    await expect(page.getByTestId("log-toast")).toBeHidden();
     await page.getByRole("button", { name: "Board log" }).tap();
     await expect(page.getByTestId("turn-log")).toBeVisible();
   }

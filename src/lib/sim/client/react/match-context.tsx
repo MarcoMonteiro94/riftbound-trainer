@@ -18,7 +18,13 @@ import {
 } from "react";
 import type { GameState, IntentInput, PendingDecision, Seat } from "@/lib/sim/engine";
 import { installE2eProbe } from "./e2e-probe";
-import type { DispatchResult, LogEntry, MatchController, MatchHistory } from "../match-controller";
+import type {
+  AutoPass,
+  DispatchResult,
+  LogEntry,
+  MatchController,
+  MatchHistory,
+} from "../match-controller";
 
 /** The controller plus the caches its hooks share. */
 interface MatchStore {
@@ -210,6 +216,12 @@ export function useBotThinking(): boolean {
 export function useBotDeadline(): number | null {
   const { controller } = useStore();
   return useMatchSnapshot(useCallback(() => controller.getBotDeadline(), [controller]));
+}
+
+/** The auto resolve countdown in progress, or null (#1296). */
+export function useAutoPass(): AutoPass | null {
+  const { controller } = useStore();
+  return useMatchSnapshot(useCallback(() => controller.getAutoPass(), [controller]));
 }
 
 /** The last bot failure (an illegal move, a worker error) or null. */

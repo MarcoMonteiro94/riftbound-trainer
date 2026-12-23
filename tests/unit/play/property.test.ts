@@ -152,7 +152,7 @@ describe("selectViewports (#1292)", () => {
 });
 
 describe("click helper (#1292)", () => {
-  it("bounds the toast probe and returns the click failure when the button vanishes", async () => {
+  it("bounds the reachable-point probe and returns the click failure when the button vanishes", async () => {
     const evaluateArgs: unknown[][] = [];
     const button = {
       click: async () => {
@@ -173,8 +173,7 @@ describe("click helper (#1292)", () => {
     } as unknown as Page;
     const result = await click(page, "Target");
     expect(result).toBe("locator.click: Timeout 2500ms exceeded.");
-    expect(evaluateArgs).toHaveLength(2);
+    expect(evaluateArgs).toHaveLength(1);
     expect(evaluateArgs[0]![2]).toEqual({ timeout: 500 });
-    expect(evaluateArgs[1]![2]).toEqual({ timeout: 500 });
   });
 });

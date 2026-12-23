@@ -241,15 +241,15 @@ jobs:
           retention-days: 14
 
   test:
-    name: test (${{ matrix.shard }}/3)
+    name: test (${{ matrix.shard }}/4)
     needs: checks
     runs-on: ubuntu-latest
-    # 3 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~6 min cada (#1074).
+    # 4 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~6 min cada (#1391).
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -258,34 +258,38 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
 
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})
     needs: checks
     if: ${{ github.event_name != 'pull_request' || needs.checks.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
-    # Desktops em 3 shards e mobile em 2 shards (no-db junto), 3 workers por job
+    # Desktops em 4 shards e mobile em 2 shards (no-db junto), 3 workers por job
     # para sobrar núcleo ao Next server e evitar flakes de hidratação (#882/#1074/#1226).
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: desktop 1/3
+          - name: desktop 1/4
             slug: desktop-1
-            args: --project=desktop --shard=1/3
-            # Reequilibrado no run 50956307269 (260/299/426s de teste): o 3/3 tinha
-            # overlay-matrix-r2/routes/side-panel; 138:208:182 tira testes do 3/3 (#1226).
-            weights: "138:208:182"
-          - name: desktop 2/3
+            args: --project=desktop --shard=1/4
+            # Pesos medidos por arquivo no run 51260168921 (985 testes no total);
+            # cada shard fica com ~929-961 s de teste (~5,2-5,3 min com 3 workers) (#1395).
+            weights: "295:234:192:264"
+          - name: desktop 2/4
             slug: desktop-2
-            args: --project=desktop --shard=2/3
-            weights: "138:208:182"
-          - name: desktop 3/3
+            args: --project=desktop --shard=2/4
+            weights: "295:234:192:264"
+          - name: desktop 3/4
             slug: desktop-3
-            args: --project=desktop --shard=3/3
-            weights: "138:208:182"
+            args: --project=desktop --shard=3/4
+            weights: "295:234:192:264"
+          - name: desktop 4/4
+            slug: desktop-4
+            args: --project=desktop --shard=4/4
+            weights: "295:234:192:264"
           - name: mobile 1/2
             slug: mobile-1
             args: --project=mobile --project=no-db --shard=1/2
@@ -428,8 +432,8 @@ jobs:
           cache: pnpm
       - id: specs
         run: |
-          git fetch origin main
-          SPECS=$(git diff --name-only --diff-filter=AM origin/main...HEAD -- 'tests/e2e/real-play/*.spec.ts' | tr '\n' ' ')
+          # HEAD^1 é a main que o CI juntou: src, tools e scripts ficam sempre da mesma versão.
+          SPECS=$(git diff --name-only --diff-filter=AM HEAD^1 HEAD | node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/red-first-specs.ts)
           echo "list=$SPECS" >> "$GITHUB_OUTPUT"
           echo "specs: ${SPECS:-none}"
       - if: steps.specs.outputs.list != ''
@@ -437,7 +441,10 @@ jobs:
           # main's app code, this PR's tests and driver. Clear those trees first so the
           # checkout is exactly main's (including files main deleted), never the PR's.
           rm -rf src supabase tests/unit
-          git checkout origin/main -- src supabase tests/unit
+          git checkout HEAD^1 -- src supabase tests/unit
+          # Os testes unitários da main podem importar scripts que o PR ainda não tem; as
+          # fixtures ficam, porque src/lib/sim/ai/levels-tactics.test.ts usa.
+          find tests/unit \( -name '*.test.ts' -o -name '*.test.tsx' \) -delete
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
           pnpm build

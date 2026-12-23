@@ -1,0 +1,33 @@
+/* Auto resolve countdown (#1296): a bar along the bottom edge of the action.
+   Absolute, so it never changes the size of the button. Tokens only. */
+
+.timer {
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  left: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.85;
+  transform-origin: left center;
+  animation: drain linear forwards;
+  pointer-events: none;
+}
+
+.timer[data-paused="true"] {
+  animation: none;
+}
+
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* No continuous motion: the time still shows, in four discrete steps. */
+@media (prefers-reduced-motion: reduce) {
+  .timer {
+    animation-timing-function: steps(4, end);
+  }
+}
