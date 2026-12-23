@@ -1,5 +1,6 @@
 "use client";
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import { Bug, CheckCircle2, ImagePlus, MessageSquare, Trash2 } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
@@ -71,6 +72,8 @@ function FeedbackDialogInner({
   const [sendError, setSendError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [sentId, setSentId] = useState<string | null>(null);
+  const written = title.trim() !== "" || description.trim() !== "" || file !== null;
+  useUpdateHold(written && sentId === null ? "unsaved" : null);
 
   const bug = type === "bug";
   const titleError = touched && title.trim() === "" ? "Add a title." : null;

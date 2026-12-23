@@ -25,20 +25,31 @@
 }
 
 .updateToast {
-  position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
-  z-index: 60;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  max-width: calc(100vw - var(--space-8));
+  margin: max(var(--space-3), env(safe-area-inset-top, 0px)) var(--space-3) var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-primary-line);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-strong);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.updateInline {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-md);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
@@ -112,14 +123,4 @@
 
 .packActions button {
   min-height: var(--touch-min);
-}
-
-@media (max-width: 979.98px) {
-  .updateToast {
-    right: var(--space-3);
-    bottom: calc(var(--tabbar-height) + var(--space-3) + env(safe-area-inset-bottom, 0px));
-    left: var(--space-3);
-    justify-content: space-between;
-    max-width: none;
-  }
 }

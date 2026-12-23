@@ -15,7 +15,7 @@ const ROOT = process.cwd();
 const APP_DIR = path.join(ROOT, "src", "app");
 const PUBLIC_DIR = path.join(ROOT, "public");
 
-const PUBLIC_APP_PATHS = new Set(["/login", "/auth/callback", "/readyz"]);
+const PUBLIC_APP_PATHS = new Set(["/login", "/auth/callback", "/readyz", "/version"]);
 const PUBLIC_METADATA_PATHS = new Set([
   "/manifest.webmanifest",
   "/robots.txt",

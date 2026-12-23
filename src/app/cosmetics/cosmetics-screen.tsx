@@ -1,5 +1,6 @@
 "use client";
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { CardImage } from "@/components/cards";
@@ -288,6 +289,7 @@ export function CosmeticsScreen({
   }, [view]);
 
   const dirty = draft.playmat !== saved.playmat || draft.cardback !== saved.cardback;
+  useUpdateHold(dirty ? "unsaved" : null);
   const altArtTotal = altArtDecks.reduce((total, deck) => total + deck.count, 0);
   const firstAltArtDeck = altArtDecks[0] ?? null;
 

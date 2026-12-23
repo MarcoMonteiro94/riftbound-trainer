@@ -76,6 +76,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/auth/callback",
   "/readyz",
+  "/version",
   "/sw.js",
   "/manifest.webmanifest",
   "/robots.txt",
@@ -179,7 +180,13 @@ test("guest sweep: every app route and bypass variant redirects to login or retu
   expect(apis.length).toBeGreaterThan(5);
 
   for (const route of pages) {
-    if (route === "/login" || route === "/auth/callback" || route === "/readyz") continue;
+    if (
+      route === "/login" ||
+      route === "/auth/callback" ||
+      route === "/readyz" ||
+      route === "/version"
+    )
+      continue;
     const prefix = route === "/" ? "" : route;
     const variants: { path: string; extension?: boolean }[] =
       route === "/"

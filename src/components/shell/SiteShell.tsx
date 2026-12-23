@@ -1,5 +1,6 @@
 "use client";
 
+import { PageUpdateNotice } from "@/components/offline/OfflineProvider";
 import { usePathname } from "next/navigation";
 import {
   ChartColumn,
@@ -465,6 +466,7 @@ export function ShellFrame({
       <div className={styles.main}>
         <TopBar pathname={pathname} viewer={viewer} />
         {offlineBanner ? <OfflineStatusBanner /> : null}
+        <PageUpdateNotice />
         <div id="main-content" className={styles.content} tabIndex={-1}>
           {children}
         </div>
@@ -484,7 +486,14 @@ export function SiteShell({
 }) {
   const pathname = usePathname() ?? "/";
   // #1307: guests never get the workspace menu/shell, including 404 and errors.
-  if (viewer === null) return <>{children}</>;
+  if (viewer === null) {
+    return (
+      <>
+        <PageUpdateNotice />
+        {children}
+      </>
+    );
+  }
   // A sala já tem o próprio aviso de conexão.
   const frame = (content: ReactNode) => (
     <ShellFrame pathname={pathname} viewer={viewer} offlineBanner={false}>
@@ -495,7 +504,10 @@ export function SiteShell({
   return (
     <ShellFrameContext.Provider value={frame}>
       {hidesSiteShell(pathname, true) ? (
-        children
+        <>
+          <PageUpdateNotice />
+          {children}
+        </>
       ) : (
         // #1301: a mesa do /play tem o próprio aviso offline, no lugar da escolha.
         // A mesa do Play (também em /online, #1302) tem o próprio aviso.

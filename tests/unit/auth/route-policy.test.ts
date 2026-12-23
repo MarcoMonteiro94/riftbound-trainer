@@ -17,6 +17,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/auth/callback",
   "/readyz",
+  "/version",
   "/sw.js",
   "/manifest.webmanifest",
   "/robots.txt",

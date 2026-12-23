@@ -1,5 +1,6 @@
 "use client";
 
+import { useUpdateHold } from "@/components/offline/use-update-hold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -368,6 +369,7 @@ export function DeckEditor({
       opener.current = null;
     }
   }, [leave]);
+  useUpdateHold(dirty ? "unsaved" : null);
   const leaveGuard = useLeaveGuard({
     active: dirty,
     fallbackHref: "/decks",
