@@ -1,9 +1,9 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Reaction]. Choose a friendly unit. The next time it dies this turn, recall it exhausted
- * instead.": a Delayed Replacement for the turn over that unit's kill (391.3). The recall is
- * not a Move (459.1) and the exhaust makes it enter the Base exhausted.
+ * "[Reaction]. Choose a friendly unit. The next time it would die this turn,
+ * heal it, exhaust it, and recall it instead." (errata, #1405): a Delayed
+ * Replacement for the turn over that unit's kill (391.3).
  */
 export const HIGHLANDER: CardScript = {
   name: "Highlander",
@@ -28,6 +28,7 @@ export const HIGHLANDER: CardScript = {
             filter: { in: { bound: "unit" } },
             mode: "instead",
             replaceWith: [
+              { kind: "heal", target: { bound: "event" } },
               { kind: "recall", target: { bound: "event" } },
               { kind: "exhaust", target: { bound: "event" } },
             ],

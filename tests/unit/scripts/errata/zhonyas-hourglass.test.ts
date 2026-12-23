@@ -53,7 +53,8 @@ describe("Zhonya's Hourglass", () => {
         asked.push(decision.kind);
         const options = (decision as { options: readonly string[] }).options;
         // The owner picks the second unit.
-        const pick = options.find((option) => String(option).includes(String(second))) ?? options[0]!;
+        const pick =
+          options.find((option) => String(option).includes(String(second))) ?? options[0]!;
         g.decide(decision.kind === "orderItems" ? [...options].reverse() : ([pick] as never));
         continue;
       }
