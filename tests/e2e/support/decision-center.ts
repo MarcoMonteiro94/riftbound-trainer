@@ -104,7 +104,14 @@ export async function expectPanelControlsHit(page: Page, label: string): Promise
         }
         parent = parent.parentElement;
       }
-      return true;
+      // A log line scrolled under its sticky turn title is out of view too.
+      const over = document.elementFromPoint(cx, cy);
+      return !(
+        over !== null &&
+        element.closest('[data-testid="turn-log"]') !== null &&
+        over.closest('[data-testid="turn-log"]') !== null &&
+        getComputedStyle(over).position === "sticky"
+      );
     };
     const buttons = [
       ...document.querySelectorAll<HTMLElement>(
