@@ -233,13 +233,15 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     }
     // #541: a prévia da battlefield fica atrás das unidades (dos dois lados) e do Facedown,
     // que são clicáveis; o botão de prévia continua válido na faixa que sobra.
+    // #1444: com a barra de Play aberta (some ao cancelar), ela também pode ficar por cima.
     if (
       /^Preview /.test(label) &&
       !missingHit &&
       outsideHits.every(
         (hit) =>
           hit.closest("ul[aria-label*='units' i]") !== null ||
-          hit.closest('[aria-label^="Facedown Zone"]') !== null,
+          hit.closest('[aria-label^="Facedown Zone"]') !== null ||
+          hit.closest('[data-testid="play-action"]') !== null,
       )
     )
       continue;
@@ -250,7 +252,7 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     // obrigatórios à vista (#1284).
     if (
       targetOverlay &&
-      /^(Move |Preview |Select |View |Exhaust |Recycle |Abilities of )/.test(label)
+      /^(Move |Preview |Select |View |Exhaust |Recycle |Abilities of |\d+ Equipment$)/.test(label)
     )
       continue;
     // #1342: a etiqueta "N Equipment" é o controle da própria unidade (como View/Move),

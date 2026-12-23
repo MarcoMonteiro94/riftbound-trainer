@@ -1,5 +1,48 @@
-import { expect, test } from "@playwright/test";
-import { click, newPlayContext, VIEWPORTS } from "../../../scripts/play/property-run";
+import { expect, test, type Page } from "@playwright/test";
+import { click, newPlayContext, playRun, VIEWPORTS } from "../../../scripts/play/property-run";
+
+/** Página de prática mínima para exercitar o harness (o botão End Turn roda `onEndTurn`). */
+async function serveFakePractice(page: Page, onEndTurn: string): Promise<void> {
+  await page.route("**/practice**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html>
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+      [data-testid="match-table"] { position: relative; width: 100%; height: 100%; }
+      button { position: absolute; width: 100px; height: 40px; }
+    </style>
+  </head>
+  <body>
+    <div data-testid="match-table" data-seat="p1" data-seq="0" data-status="playing">
+      <button style="left:10px;top:10px" aria-label="Keep hand">Keep hand</button>
+      <button id="start" style="left:10px;top:60px;display:none" aria-label="Start game">Start game</button>
+    </div>
+    <script>
+      document.querySelector('[aria-label="Keep hand"]').addEventListener("click", function () {
+        document.getElementById("start").style.display = "block";
+      });
+      document.getElementById("start").addEventListener("click", function () {
+        document.getElementById("start").remove();
+        const turn = document.createElement("header");
+        turn.innerHTML = "<span>Turn 1</span>";
+        const end = document.createElement("button");
+        end.style.cssText = "left:10px;top:120px";
+        end.setAttribute("aria-label", "End Turn");
+        end.textContent = "End Turn";
+        end.addEventListener("click", function () {
+          ${onEndTurn}
+        });
+        document.querySelector('[data-testid="match-table"]').append(turn, end);
+      });
+    </script>
+  </body>
+</html>`,
+    }),
+  );
+}
 
 test.describe("property harness timeouts (#1292)", () => {
   test("click returns in a few seconds on a covered button that disappears", async ({ page }) => {
@@ -54,5 +97,62 @@ test.describe("property harness timeouts (#1292)", () => {
     } finally {
       await context.close().catch(() => {});
     }
+  });
+
+  test("playRun reports a missing match-table as a crash violation with screen and console (#1444)", async ({
+    page,
+  }) => {
+    await serveFakePractice(
+      page,
+      `console.error("boom: table crashed");
+          document.querySelector('[data-testid="match-table"]').remove();
+          const screen = document.createElement("main");
+          screen.setAttribute("data-testid", "error-boundary");
+          screen.textContent = "Error Something went wrong Try again";
+          document.body.appendChild(screen);`,
+    );
+    const result = await playRun(
+      page,
+      {
+        deck: "azir",
+        seed: 1,
+        viewport: VIEWPORTS[0]!,
+        mode: "greedy",
+        steps: 1,
+        playSeed: 1,
+      },
+      ["End Turn"],
+      { screenshot: true },
+    );
+    expect(result.violation?.kind).toBe("crash");
+    expect(result.violation?.detail).toContain("Something went wrong");
+    expect(result.violation?.detail).toContain("console: boom: table crashed");
+    expect(result.actions).toEqual(["End Turn"]);
+    expect(result.step).toBe(1);
+    expect(result.finished).toBe(false);
+    expect(result.screenshot?.subarray(0, 4).toString("hex")).toBe("89504e47");
+  });
+
+  test("playRun rejects instead of reporting a crash when the page closes (#1444)", async ({
+    page,
+  }) => {
+    await serveFakePractice(page, `window.confirm("close the page");`);
+    page.on("dialog", () => {
+      void page.close().catch(() => {});
+    });
+    await expect(
+      playRun(
+        page,
+        {
+          deck: "azir",
+          seed: 1,
+          viewport: VIEWPORTS[0]!,
+          mode: "greedy",
+          steps: 1,
+          playSeed: 1,
+        },
+        ["End Turn"],
+      ),
+    ).rejects.toThrow();
   });
 });
