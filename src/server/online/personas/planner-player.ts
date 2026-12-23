@@ -34,7 +34,7 @@ import {
 } from "@/lib/sim/cards";
 import type { CardDefinition, CardDefinitionMap, DeckConfig, IntentInput } from "@/lib/sim/engine";
 import type { Persona } from "./catalog";
-import { deterministicDraw } from "./hash";
+import { scatteredDraw } from "./hash";
 import { MAX_PERSONA_NOISE, PRACTICE_GAMES, personaErrorRate } from "./practice";
 import { baselineWeights, plannerWeightsOf, type PersonaWeights } from "./style";
 
@@ -148,12 +148,26 @@ export function opponentPoolGuess(legendDefId: string | undefined): PoolGuess {
   };
 }
 
+/** Sorteio do erro de uma jogada: determinístico por persona + partida + seq. */
+export function personaSlips(
+  personaId: string,
+  matchId: string,
+  seat: string,
+  seq: number,
+  errorRate: number,
+): boolean {
+  return scatteredDraw(`error:${personaId}:${matchId}`, `${seat}:${seq}`) < errorRate;
+}
+
 function errorStrikes(persona: Persona, context: PersonaSeatContext, input: BotInput): boolean {
   if (context.profile.errorRate <= 0) return false;
   if (input.legal.filter((intent) => intent.type !== "concede").length < 2) return false;
-  return (
-    deterministicDraw(`error:${persona.id}:${context.matchId}`, `${input.seat}:${input.view.seq}`) <
-    context.profile.errorRate
+  return personaSlips(
+    persona.id,
+    context.matchId,
+    input.seat,
+    input.view.seq,
+    context.profile.errorRate,
   );
 }
 

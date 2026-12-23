@@ -12,12 +12,18 @@ mesmas condições.
 - **Com este tamanho de amostra, nenhuma das variações testadas podia passar** (ver
   "Por que nada passou"). A rodada mostra que o processo funciona, não que as
   personas melhoraram.
-- **O "atacar cedo" do estilo é fraco.** Estilos opostos jogam partidas
-  diferentes, mas os pesos sozinhos não fazem o `rusher` atacar sempre antes.
-- **A carga cabe no servidor:** p99 do atraso do event loop abaixo de 50 ms com o
-  orçamento 120, sem orçamento reduzido.
+- **O efeito dos pesos sozinhos é pequeno.** Na mesma persona, os pesos de
+  `rusher` e de `saver` mudam poucas partidas e não mudam o turno do primeiro
+  ataque. Fazer o estilo atacar cedo de verdade ficou na issue #1354.
+- **Atraso do event loop:** p99 abaixo de 50 ms com o orçamento 120. Isso não
+  mede se a máquina da Fly aguenta a carga (ver "Carga no servidor").
 
 ## Rodada de aprendizado
+
+Os números desta rodada são do commit `a0568bda`. Depois dele mudaram o sorteio
+do erro (antes vinha em rajada), as seeds do aprendizado (agora incluem os pesos
+atuais) e a amostra mínima do `--apply`; repetir o comando não joga as mesmas
+partidas.
 
 Três processos, um por persona, `nice -n 10`, limite de 36 minutos:
 
@@ -76,30 +82,29 @@ pares, então os pesos chegam ao planejador.
 
 Propostas, não feitas aqui:
 
-1. passo maior (hoje 25% da faixa) ou dois pesos por variação;
+1. passo maior (hoje 25% da faixa) ou dois pesos por variação (issue #1354);
 2. rodar o padrão 200 + 200 numa máquina livre (cerca de 17 s por partida por
    processo aqui, quase 2 h por variação que vá até a confirmação);
-3. testar só os pares que diferem (teste de sinal). Muda a leitura da regra de
-   aceitação, então depende de decisão do Marco.
+3. testar só os pares que diferem (teste de sinal, issue #1354). Muda a leitura
+   da regra de aceitação, então depende de decisão do Marco.
 
 ## Estilo
 
-kuroz7 (`rusher`) e TempoBlade (`saver`) com os pesos da versão 0, sem erro, no
-mesmo deck (Kennen) contra BrassBrawler, seeds 1 a 24, até o primeiro combate em
-que a persona ataca (ou o turno 10):
+A mesma persona (kuroz7, mesmo id e mesmos pesos de heurística) com os pesos do
+planejador da versão 0 de `rusher` e de `saver`, sem erro, deck Kennen contra
+BrassBrawler, seeds 1 a 24, até o primeiro ataque ou o turno 10:
 
-| Medida                                           | rusher | saver |
-| ------------------------------------------------ | -----: | ----: |
-| Seeds em que atacou antes                        |      7 |     4 |
-| Turno médio do primeiro ataque (11 = não atacou) |   8,54 |  8,88 |
-| Seeds sem ataque até o turno 10                  |     12 |    11 |
+| Medida                                       | Resultado                     |
+| -------------------------------------------- | ----------------------------- |
+| Seeds em que as jogadas diferem              | 6 de 24 (2, 5, 7, 10, 15, 18) |
+| Seeds com turno do primeiro ataque diferente | 0 de 24                       |
 
-Houve empate em 13 seeds. As jogadas diferiram em 23 das 24. Ou seja: os dois
-continuam jogando diferente, mas a diferença de "atacar cedo" não é confiável. A
-avaliação do planejador (#1329) não tem um termo de pressão ou ataque; criar um é
-a forma provável de o `rusher` atacar de fato mais cedo (proposta de issue). O
-teste do aceite afirma só a diferença (jogadas e turno do primeiro ataque em três
-seeds), não a direção.
+Só o id da persona já muda o sorteio da heurística, então comparar duas personas
+diferentes não mede o estilo. O efeito dos pesos sozinhos é pequeno. A avaliação
+do planejador (#1329) não tem um termo de pressão ou ataque; isso e o "turno do
+primeiro ataque" estão na issue #1354. O teste cobre o que a versão 0 garante:
+jogadas diferentes nas seeds 2, 5 e 7, com controle negativo (pesos iguais, log
+igual).
 
 ## Carga no servidor
 
@@ -123,8 +128,16 @@ Uma segunda execução de 120 s com o planejador, com a máquina mais carregada
 184,2 MiB (sem controle nessa carga). Na #1317 o mesmo cenário usava 9,3% de CPU
 e 173 MiB.
 
-Meta de p99 < 50 ms: **atendida com o orçamento 120**. O maior atraso é parecido
-com e sem o planejador, então os picos vêm do resto do servidor ou da máquina.
+Meta de p99 < 50 ms: **atendida com o orçamento 120** neste bench. O maior atraso
+é parecido com e sem o planejador, então os picos vêm do resto do servidor ou da
+máquina.
+
+`CPUQuota=100%` é um núcleo inteiro deste PC, não o `shared-cpu-1x` da Fly: a
+cota garantida dele é 1/16 de CPU (6,25%), com rajada enquanto houver saldo
+([documentação](https://fly.io/docs/machines/cpu-performance/)). O bench mede o
+atraso do event loop, não se a máquina aguenta; o uso medido neste PC (26% com o
+planejador, 14% com a heurística)
+fica acima da cota garantida. Medir com a cota real fica para outra issue.
 
 ### Fatias
 

@@ -15,6 +15,7 @@ import {
   findPersona,
   isCompatibleDeck,
   nextVersion,
+  PERSONA_HISTORY_LIMIT,
   PERSONA_STYLE_IDS,
   PERSONA_STYLES,
   PERSONAS,
@@ -22,6 +23,7 @@ import {
   personaErrorRate,
   personaPracticeError,
   personaSkillErrorRate,
+  personaSlips,
   PRACTICE_GAMES,
   rollbackVersion,
   weightsWithinStyle,
@@ -37,7 +39,11 @@ function catalogLegend(persona: Persona): string {
 
 /** `n` derrotas seguidas com a Legend, da mais nova à mais antiga. */
 function losses(legend: string, n: number): PersonaMatchSample[] {
-  return Array.from({ length: n }, (_, i) => ({ legend, won: false, finishedAt: NOW - i }));
+  return Array.from({ length: n }, (_, i) => ({
+    legend,
+    won: false,
+    finishedAt: NOW + (n - i) * 60_000,
+  }));
 }
 
 /** Estatísticas em que todas as Legends compatíveis ganham mais que a atual. */
@@ -160,6 +166,37 @@ describe("#1318 prática", () => {
   });
 });
 
+describe("#1318 erro por jogada", () => {
+  it("erra na taxa certa também logo depois de um erro (sem rajada)", () => {
+    const rate = 0.108;
+    const games = 500;
+    let moves = 0;
+    let slips = 0;
+    let afterSlip = 0;
+    let slipsAfterSlip = 0;
+    let cleanGames = 0;
+    for (let game = 0; game < games; game += 1) {
+      let previous = false;
+      let any = false;
+      for (let seq = 0; seq < 120; seq += 1) {
+        const slip = personaSlips("kuroz7", `match-${game}`, "p1", seq, rate);
+        moves += 1;
+        if (slip) slips += 1;
+        if (previous) {
+          afterSlip += 1;
+          if (slip) slipsAfterSlip += 1;
+        }
+        previous = slip;
+        any ||= slip;
+      }
+      if (!any) cleanGames += 1;
+    }
+    expect(slips / moves).toBeCloseTo(rate, 2);
+    expect(Math.abs(slipsAfterSlip / afterSlip - rate)).toBeLessThan(0.02);
+    expect(cleanGames / games).toBeLessThan(0.01);
+  });
+});
+
 describe("#1318 troca de deck", () => {
   const restless = findPersona("IoniaOrBust")!;
 
@@ -207,6 +244,24 @@ describe("#1318 troca de deck", () => {
       }
     }
     expect(switches).toBeGreaterThan(0);
+  });
+
+  it("continua sorteando depois que o histórico lido chega ao limite", () => {
+    const legend = catalogLegend(restless);
+    const meta = metaAgainst(restless);
+    let switched = 0;
+    for (let played = 0; played < 200; played += 1) {
+      // Sempre `PERSONA_HISTORY_LIMIT` partidas; só a mais recente muda.
+      const samples = Array.from({ length: PERSONA_HISTORY_LIMIT }, (_, i) => ({
+        legend,
+        won: false,
+        finishedAt: NOW + (played - i) * 60_000,
+      }));
+      const input = { persona: restless, currentDeckId: restless.tournamentDeckId, samples, meta };
+      if (decideDeckSwitch(input) !== null) switched += 1;
+    }
+    expect(switched).toBeGreaterThan(0);
+    expect(switched).toBeLessThan(200);
   });
 
   it("não troca cedo, sem nada melhor nas Estatísticas, nem quem é fiel", () => {

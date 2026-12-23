@@ -154,8 +154,18 @@ export function playLearningGame(
   spec: LearningGameSpec,
   player?: PersonaPlayer,
 ): LearningGameResult {
-  // O mesmo id (e, com ele, o mesmo embaralho e RNG) para as duas do par.
-  const matchId = `learn:${spec.seed}:${spec.persona.id}:${spec.phase}:${spec.round}:${spec.pair}`;
+  // O mesmo id (e, com ele, o mesmo embaralho e RNG) para as duas do par. Os
+  // pesos atuais entram no id: depois de um `--apply`, a próxima execução não
+  // julga a variação nas mesmas seeds que aprovaram a versão atual.
+  const matchId = [
+    "learn",
+    spec.seed,
+    spec.persona.id,
+    spec.phase,
+    spec.round,
+    spec.pair,
+    weightsKey(spec.current),
+  ].join(":");
   const profile = (weights: PersonaWeights) => ({
     version: 0,
     weights,

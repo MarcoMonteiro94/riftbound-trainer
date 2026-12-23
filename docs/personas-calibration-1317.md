@@ -108,7 +108,7 @@ online (`ranked_profiles`/`ranked_matches`).
 Medido no PC com `scripts/bench/persona-tables-load.ts`, que roda o mesmo
 `RoomManager` + `QueueService` do servidor (`MemoryOnlineStore`, sem DB) num
 processo sob `systemd-run --user --scope -p MemoryMax=512M -p CPUQuota=100%`
-(1 CPU e 512 MB, o tamanho do `shared-cpu-1x` da Fly) e `nice -n 10`, garantindo
+(um núcleo inteiro do PC e 512 MB) e `nice -n 10`, garantindo
 em amostras de 100 ms **2 mesas persona × persona** e **1 partida humano ×
 humano** `playing` o tempo todo (`min = max` abaixo).
 
@@ -136,7 +136,9 @@ Para ver a margem de CPU com as mesas aceleradas, o mesmo bench por 30 s com
 175,1 MiB, ainda com 2 mesas e 1 partida entre pessoas em todas as amostras.
 
 Conclusão de custo: com o ritmo real, 2 mesas de personas + 1 partida entre
-pessoas usam menos de 10 % de um `shared-cpu-1x` e ~173 MiB de RSS; mesmo com as
-mesas 15× mais rápidas o processo fica em ~metade de 1 CPU e abaixo de 180 MiB.
+pessoas usam menos de 10 % de um núcleo do PC e ~173 MiB de RSS; mesmo com as
+mesas 15× mais rápidas o processo fica em ~metade do núcleo e abaixo de 180 MiB.
+O `shared-cpu-1x` da Fly só garante 1/16 de CPU (com rajada enquanto houver
+saldo), então este bench mede o processo, não se aquela máquina aguenta.
 O custo operacional real de ligar as mesas na Fly é manter a máquina ligada (ver
 `docs/personas.md` e `docs/DEPLOY.md`): hoje ela para sem conexões de cliente.

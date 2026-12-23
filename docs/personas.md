@@ -244,9 +244,10 @@ heurística (`Persona.style`) ficam fixos.
 | saver   | guardar recurso | 3,5–5   | 3–5     | 0,55–0,95 | 0,15–0,5  | 0,02–0,2     | 1–1,6    |
 | gambler | arriscar        | 6–9     | 2,5–4,5 | 0,2–0,5   | 0–0,1     | 0,2–0,5      | 0,2–0,7  |
 
-"Joga para" é a intenção dos pesos. Os estilos jogam diferente, mas na medição
-o `rusher` não ataca sempre antes (ver
-[`personas-learning-1318.md`](./personas-learning-1318.md)).
+"Joga para" é a intenção dos pesos. O efeito deles sozinhos é pequeno: na mesma
+persona, `rusher` × `saver` mudou as jogadas em 6 de 24 seeds e o turno do
+primeiro ataque em nenhuma (ver
+[`personas-learning-1318.md`](./personas-learning-1318.md) e a issue #1354).
 
 Legends compatíveis (a troca de deck só sai daqui):
 
@@ -278,7 +279,9 @@ confirmação. Padrão: 200 + 200 partidas por variação. Larga cedo, sempre
 recusando, o que não muda nenhuma jogada (8 pares idênticos) ou é claramente
 pior (24+ partidas com o limite superior abaixo de 50%). `--state=<dir>` guarda
 cada partida (retoma e fatia com `--shard=i/n`, `--max-minutes`,
-`--replay-only`); sem `--apply` nada é gravado. Trava de banco igual à do
+`--replay-only`); sem `--apply` nada é gravado, e com `--apply` a amostra não
+pode ser menor que 200 + 200. As seeds incluem os pesos atuais, então uma versão
+aceita não é julgada de novo nas mesmas partidas. Trava de banco igual à do
 `personas:fast` (`--allow-production`). `personas:fast` usa a versão atual de
 cada persona. Na primeira rodada nada foi aceito, e um passo de 25% muda poucas
 jogadas: números e propostas em
@@ -295,7 +298,7 @@ atual e a prática e guarda no assento; a partida inteira usa esse perfil.
   deck, se outra Legend compatível ganha 5+ pontos a mais nas partidas da
   temporada (mínimo 20, sem espelhos). A vontade cresce com a sequência ruim e
   a diferença, e a fidelidade a reduz; o sorteio é determinístico por persona +
-  partidas jogadas. Nick, lugar no catálogo, avatar e card back não mudam.
+  última partida. Nick, lugar no catálogo, avatar e card back não mudam.
 
 **Migration ausente**: sem a 0017 (ou a 0016) o servidor joga com o catálogo,
 sem trocar de deck nem gravar; `personas:learn --apply` recusa. A 0017 e o

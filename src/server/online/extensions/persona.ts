@@ -500,6 +500,10 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
   }
 
   function sync(room: ActiveRoom): void {
+    // Sala já descartada: a pessoa pode sair enquanto o perfil é lido do banco,
+    // e quem começou a partida ainda notifica a sala. Recriar o estado dela
+    // faria a persona jogar numa sala que não existe mais.
+    if (rt.roomsByCode.get(room.record.code) !== room) return;
     const state = stateOf(room);
     if (!rt.personaSettings.enabled) {
       clearMoves(state);

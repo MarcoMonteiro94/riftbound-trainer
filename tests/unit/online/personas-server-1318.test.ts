@@ -36,6 +36,8 @@ const PERSONA: Persona = {
   activeHours: { startHour: 0, endHour: 24 },
 };
 const START_DECK = findTournamentDeck(PERSONA.tournamentDeckId)!;
+/** Com esta seed a persona (p2) tem a primeira decisão da partida. */
+const PERSONA_STARTS_SEED = 1;
 
 class TestConnection implements RoomConnection {
   readonly id = "alice";
@@ -56,6 +58,15 @@ class NoVersionsStore extends MemoryOnlineStore {
   override async appendPersonaVersion(): Promise<boolean> {
     this.appended += 1;
     return false;
+  }
+}
+
+/** Store que segura a leitura das versões quando o teste pede. */
+class SlowStore extends MemoryOnlineStore {
+  hold: (() => Promise<void>) | null = null;
+  override async listPersonaVersions(personaId: string): Promise<PersonaVersionRecord[]> {
+    await this.hold?.();
+    return super.listPersonaVersions(personaId);
   }
 }
 
@@ -112,10 +123,12 @@ async function seedLosingStreak(store: MemoryOnlineStore): Promise<string> {
   await seedMeta(store, strong.legend, START_DECK.legend);
   const legendResults = await store.legendResults(seasonFor(NOON));
   for (let games = DECK_SWITCH_MIN_GAMES; games < 80; games += 1) {
-    const samples = Array.from({ length: games }, () => ({
+    // Os mesmos horários que `record` vai gravar: a partida mais nova entra no sorteio.
+    const newest = NOON - 100_000_000 + (historyId + games) * 1_000;
+    const samples = Array.from({ length: games }, (_, i) => ({
       legend: START_DECK.legend,
       won: false,
-      finishedAt: 0,
+      finishedAt: newest - i * 1_000,
     }));
     const decision = decideDeckSwitch({
       persona: PERSONA,
@@ -137,7 +150,7 @@ async function seedLosingStreak(store: MemoryOnlineStore): Promise<string> {
   throw new Error("the persona never wanted to switch");
 }
 
-function harness(store: MemoryOnlineStore) {
+function harness(store: MemoryOnlineStore, onPersonaAction: () => void = () => {}) {
   let now = NOON;
   let order = 0;
   const schedules: { at: number; order: number; callback: () => void; cancelled: boolean }[] = [];
@@ -168,6 +181,7 @@ function harness(store: MemoryOnlineStore) {
       rematchRefuseRate: 0,
     },
     personaPlayer: heuristicPersonaPlayer,
+    onPersonaAction,
   });
   new QueueService(manager.runtime, {
     now: () => now,
@@ -193,7 +207,14 @@ function harness(store: MemoryOnlineStore) {
     await manager.drain();
   }
   const connection = new TestConnection();
-  async function play() {
+  /** Dispara o que já venceu sem esperar o trabalho terminar. */
+  function fireDue(): void {
+    for (const item of schedules.filter((entry) => !entry.cancelled && entry.at <= now)) {
+      item.cancelled = true;
+      item.callback();
+    }
+  }
+  async function join(): Promise<void> {
     await manager.handleMessage(connection, {
       type: "queue",
       v: V,
@@ -202,11 +223,14 @@ function harness(store: MemoryOnlineStore) {
       deck: { kind: "starter", id: "annie" },
       mode: "casual",
     });
+  }
+  async function play() {
+    await join();
     await advance(0);
     const room = [...manager.runtime.roomsByCode.values()].at(-1)!;
     return room;
   }
-  return { manager, connection, advance, play };
+  return { manager, connection, advance, play, join, fireDue };
 }
 
 describe("#1318 deck e perfil no servidor", () => {
@@ -285,5 +309,44 @@ describe("#1318 deck e perfil no servidor", () => {
     expect(store.appended).toBe(0);
     await advance(500);
     expect(room.session!.seq).toBeGreaterThan(0);
+  });
+
+  it("não joga numa sala descartada enquanto o perfil era lido", async () => {
+    const store = new SlowStore({ now: () => NOON });
+    let moves = 0;
+    const { manager, connection, advance, join, fireDue } = harness(store, () => {
+      moves += 1;
+    });
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Seed fixa: sem ela, quem age primeiro muda de uma execução para outra.
+    const rooms = manager.runtime.roomsByCode;
+    const set = rooms.set.bind(rooms);
+    rooms.set = (code, room) => set(code, Object.assign(room, { seed: PERSONA_STARTS_SEED }));
+    let reading = false;
+    // Só a leitura do começo da partida (a sala já existe), não a escolha do deck.
+    store.hold = () => {
+      if (manager.runtime.roomsByCode.size === 0) return Promise.resolve();
+      reading = true;
+      return gate;
+    };
+    await join();
+    fireDue();
+    for (let i = 0; i < 100 && !reading; i += 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+    expect(reading).toBe(true);
+    const session = [...rooms.values()][0]!.session!;
+    // Pré-condição: a persona tem o que jogar, senão o teste passaria à toa.
+    expect(session.legalFor("p2").some((intent) => intent.type !== "concede")).toBe(true);
+    await manager.handleMessage(connection, { type: "leave", v: V });
+    expect(manager.runtime.roomsByCode.size).toBe(0);
+    release();
+    // Primeiro o começo da partida termina; só então os timers que ele criou vencem.
+    await manager.drain();
+    await advance(30_000);
+    expect(moves).toBe(0);
   });
 });

@@ -148,6 +148,18 @@ describe("#1318 personas:learn", () => {
     expect(played).toBe(total);
   });
 
+  it("com --apply exige a amostra padrão de ajuste e de confirmação", () => {
+    const apply = (...extra: string[]) =>
+      parsePersonaLearnArgs(["--apply", "--store=postgres", ...extra]);
+    // 4 vitórias em 4 passam no Wilson: amostra assim não vira versão.
+    expect(() => apply("--tune-games=4", "--confirm-games=4")).toThrow(/at least 200/);
+    expect(() => apply("--tune-games=199")).toThrow(/at least 200/);
+    expect(() => apply("--confirm-games=198")).toThrow(/at least 200/);
+    expect(apply().apply).toBe(true);
+    // Sem gravar, qualquer amostra serve para olhar.
+    expect(parsePersonaLearnArgs(["--tune-games=4"]).tuneGames).toBe(4);
+  });
+
   it("protege o banco e valida os argumentos", () => {
     const remote = "postgresql://u:p@db.example.com:5432/postgres";
     expect(() =>

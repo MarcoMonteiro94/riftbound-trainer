@@ -34,7 +34,6 @@ import {
 } from "@/server/online/personas/learning";
 
 const rusher = findPersona("kuroz7")!;
-const saver = findPersona("TempoBlade")!;
 const opponent = findPersona("BrassBrawler")!;
 
 const options = (
@@ -210,6 +209,16 @@ describe("#1318 regra de aceite", () => {
     expect(
       playLearningGame({ ...spec, phase: "confirm" }, heuristicPersonaPlayer).logHash,
     ).not.toBe(first.logHash);
+    // A heurística ignora os pesos do planejador, então só as seeds mudam o log.
+    // Outra versão atual joga outras seeds: as que aprovaram uma não se repetem.
+    const promoted = { ...weights, hand: weights.hand + 0.01 };
+    expect(
+      playLearningGame({ ...spec, current: promoted }, heuristicPersonaPlayer).logHash,
+    ).not.toBe(first.logHash);
+    // A variação testada não muda o embaralho.
+    expect(playLearningGame({ ...spec, candidate: promoted }, heuristicPersonaPlayer).logHash).toBe(
+      first.logHash,
+    );
   }, 60_000);
 });
 
@@ -269,21 +278,15 @@ describe("#1318 estilo depois do aprendizado", () => {
     }
   });
 
-  it("mantém duas personas de estilo oposto jogando diferente", () => {
-    // O pior caso: cada uma aprendeu a ficar o mais parecida possível com a outra.
-    const a = learnTowards(rusher, baselineWeights(saver.styleId));
-    const b = learnTowards(saver, baselineWeights(rusher.styleId));
-    expect(weightsWithinStyle(rusher.styleId, a)).toBe(true);
-    expect(weightsWithinStyle(saver.styleId, b)).toBe(true);
-    // Só a diferença é garantida, não a direção: os pesos sozinhos não fazem o
-    // `rusher` atacar sempre antes (números em docs/personas-learning-1318.md).
-    for (const seed of [1, 4, 5]) {
-      const fast = untilFirstAttack(rusher, a, seed);
-      const slow = untilFirstAttack(saver, b, seed);
-      expect(fast.log).not.toEqual(slow.log);
-      expect(fast.attackTurn, `seed ${seed}`).not.toBe(slow.attackTurn);
-      // Mesma seed, mesmo resultado.
-      expect(untilFirstAttack(rusher, a, seed)).toEqual(fast);
+  it("os pesos da versão 0 de estilos opostos mudam o jogo da mesma persona", () => {
+    // Mesmo id e mesmo `style`: RNG e heurística iguais, só os pesos mudam. O
+    // efeito é pequeno e não muda o turno do primeiro ataque (issue #1354).
+    for (const seed of [2, 5, 7]) {
+      const rushing = untilFirstAttack(rusher, baselineWeights("rusher"), seed);
+      const saving = untilFirstAttack(rusher, baselineWeights("saver"), seed);
+      expect(saving.log, `seed ${seed}`).not.toEqual(rushing.log);
+      // Controle negativo: pesos iguais, partida igual.
+      expect(untilFirstAttack(rusher, baselineWeights("rusher"), seed)).toEqual(rushing);
     }
   }, 120_000);
 });

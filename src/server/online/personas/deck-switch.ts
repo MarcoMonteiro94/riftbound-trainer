@@ -6,7 +6,7 @@
  *
  * A vontade de trocar cresce com a sequência ruim e com um deck melhor nas
  * Estatísticas, e a fidelidade da persona (`loyalty`) a reduz. O sorteio é
- * determinístico por persona + partidas jogadas: perguntar duas vezes sem
+ * determinístico por persona + última partida: perguntar duas vezes sem
  * partida nova dá a mesma resposta.
  *
  * Puro: os números entram como argumento.
@@ -15,7 +15,7 @@
 import type { LegendResult, PersonaMatchSample } from "@/lib/sim/online";
 import { findTournamentDeck, type TournamentDeck } from "@/lib/sim/cards";
 import type { Persona } from "./catalog";
-import { deterministicDraw } from "./hash";
+import { scatteredDraw } from "./hash";
 import { compatibleDecks } from "./style";
 
 /** Partidas seguidas com o deck atual antes de julgá-lo (evita vaivém). */
@@ -124,7 +124,9 @@ export function decideDeckSwitch(input: DeckSwitchInput): DeckSwitch | null {
   const behind = Math.min(1, Math.max(0, (candidate.winRate - (currentMeta ?? own)) * 4));
   const loyalty = Math.min(1, Math.max(0, input.persona.loyalty));
   const urge = (1 - loyalty) * Math.min(1, losing + behind * (losing > 0 ? 1 : 0.5));
-  const draw = deterministicDraw(`deck-switch:${input.persona.id}`, `${input.samples.length}`);
+  // A partida mais recente muda a cada jogo; o tamanho do histórico para em
+  // `PERSONA_HISTORY_LIMIT` e congelaria o sorteio.
+  const draw = scatteredDraw(`deck-switch:${input.persona.id}`, `${input.samples[0]!.finishedAt}`);
   if (draw >= urge) return null;
   return {
     deckId: candidate.deck.id,

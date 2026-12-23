@@ -16,7 +16,7 @@
  * `--state=<dir>` guarda cada partida jogada (JSONL), então um lote
  * interrompido (ou fatiado em vários processos) é retomado sem repetir nada;
  * `--replay-only` remonta o relatório só com o que está guardado. Sem
- * `--apply` nada é gravado. `--store=postgres` usa `DATABASE_URL` (ou
+ * `--apply` nada é gravado, e com ele a amostra não pode ser menor que 200 + 200. `--store=postgres` usa `DATABASE_URL` (ou
  * `--database-url`); fora de loopback exige `--allow-production` (produção só
  * com o OK do Marco). Trabalho pesado: `nice -n 10` e no máximo 3 processos no
  * PC compartilhado.
@@ -134,6 +134,17 @@ export function parsePersonaLearnArgs(argv: readonly string[]): PersonaLearnOpti
   if (needsStore && values.store !== "postgres") {
     throw new Error("--apply, --history and --rollback need --store=postgres");
   }
+  const tuneGames = wholeNumber(values["tune-games"], "--tune-games", 2);
+  const confirmGames = wholeNumber(values["confirm-games"], "--confirm-games", 2);
+  // Amostra pequena passa no IC95% por sorte (4 vitórias em 4): não vira versão.
+  if (
+    values.apply === true &&
+    (tuneGames < DEFAULT_TUNE_GAMES || confirmGames < DEFAULT_CONFIRM_GAMES)
+  ) {
+    throw new Error(
+      `--apply needs at least ${DEFAULT_TUNE_GAMES} --tune-games and ${DEFAULT_CONFIRM_GAMES} --confirm-games`,
+    );
+  }
   const seed = Number(values.seed);
   if (!Number.isSafeInteger(seed))
     throw new Error(`--seed must be an integer, got "${values.seed}"`);
@@ -144,8 +155,8 @@ export function parsePersonaLearnArgs(argv: readonly string[]): PersonaLearnOpti
         : values.personas.split(",").map((id) => personaById(id.trim())),
     rounds: wholeNumber(values.rounds, "--rounds", 1),
     firstRound: wholeNumber(values["first-round"], "--first-round", 0),
-    tuneGames: wholeNumber(values["tune-games"], "--tune-games", 2),
-    confirmGames: wholeNumber(values["confirm-games"], "--confirm-games", 2),
+    tuneGames,
+    confirmGames,
     seed,
     budget: wholeNumber(values.budget, "--budget", 1),
     stateDir: values.state,
