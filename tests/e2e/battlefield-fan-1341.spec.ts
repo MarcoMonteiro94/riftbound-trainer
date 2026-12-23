@@ -283,12 +283,7 @@ for (const scenario of SOLO) {
     test.skip(testInfo.project.name !== "desktop", "viewports vêm do teste, na mesma página");
     test.setTimeout(120_000);
     const count = scenario.endsWith("10") ? 10 : 9;
-    // Em pé, o Facedown do oponente deixa a fileira dele com 114 a 129px: 5 cartas por
-    // fileira não cabem com 24px cada. Esse caso só é cobrado deitado.
-    const viewports =
-      scenario === "unit-solo-opp-9" || scenario === "unit-solo-opp-10"
-        ? VIEWPORTS.slice(0, 1)
-        : VIEWPORTS.slice(0, 3);
+    const viewports = VIEWPORTS.slice(0, 3);
     await page.setViewportSize(VIEWPORTS[0]);
     await page.goto(`/dev/table?scenario=${scenario}`);
     await expect(
@@ -328,6 +323,14 @@ for (const scenario of SOLO) {
         `#1341 ${scenario} ${viewport.name}: card ${size.card.toFixed(1)}px, strip ${strip}px, rows ${size.rows}`,
       );
       await page.screenshot({ path: testInfo.outputPath(`${scenario}-${viewport.name}.png`) });
+      // #1396: o toque no centro da arte continua abrindo o battlefield.
+      await page
+        .locator('section[data-area="battlefield"]:has([data-card-type="unit"]) [data-bf-art]')
+        .click();
+      const preview = page.getByRole("dialog");
+      await expect(preview, `${viewport.name}: art tap opens the preview`).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
     }
   });
 }
