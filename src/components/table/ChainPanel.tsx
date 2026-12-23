@@ -1207,7 +1207,15 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
                     {index === 0 && <span className={styles.top}>Top</span>}
                     <strong className={styles.source}>{itemLabel(item)}</strong>
                     <span>Controller: {who(item.controller)}</span>
-                    <span>Targets: {targets.length ? targetsText(item) : "None"}</span>
+                    <span
+                      data-repeated={
+                        Object.keys(item.frame?.targets ?? {}).some((key) => key.includes("#"))
+                          ? "true"
+                          : undefined
+                      }
+                    >
+                      Targets: {targets.length ? targetsText(item) : "None"}
+                    </span>
                   </span>
                   {index === 0 && targets.length > 0 ? (
                     <button

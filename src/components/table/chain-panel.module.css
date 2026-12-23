@@ -512,6 +512,11 @@
     text-overflow: ellipsis;
   }
 
+  /* 820.2: the targets of a repeated spell are public in full (#1407). */
+  .itemText > [data-repeated] {
+    white-space: normal;
+  }
+
   .top {
     font-size: 8px;
     line-height: 10px;
