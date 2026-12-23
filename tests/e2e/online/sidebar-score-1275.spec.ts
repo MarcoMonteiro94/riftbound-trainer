@@ -9,9 +9,10 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import {
   newAuthedContext,
-  openPrivateRoom,
   startOnlineFixture,
   type OnlineFixture,
+  createRoom,
+  joinRoomByCode,
 } from "./fixture";
 import { passSetup } from "./setup";
 import { OVERLAY_THEMES, setOverlayTheme } from "../support/overlay-matrix";
@@ -259,19 +260,14 @@ test("long names in the online side-panel scoreboard keep First to 8 inside the 
   const pageC = await contextC.newPage();
   try {
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill(P1_NAME);
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: P1_NAME });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = ((await pageA.getByTestId("online-room-code").textContent()) ?? "").trim();
     await expect(pageA.getByTestId("online-lobby")).toBeVisible();
 
     await pageB.goto(`/online?seed=${SEED}`);
     await expect(pageB.getByTestId("online-hub")).toBeVisible();
-    await openPrivateRoom(pageB);
-    await pageB.getByTestId("online-join-name").fill(P2_NAME);
-    await pageB.getByTestId("online-join-code").fill(code);
-    await pageB.getByTestId("online-join").click();
+    await joinRoomByCode(pageB, code, { name: P2_NAME });
     await expect(pageB).toHaveURL(new RegExp(`/online/room/${code}$`));
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 

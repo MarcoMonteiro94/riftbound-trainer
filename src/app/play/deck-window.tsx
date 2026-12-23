@@ -73,6 +73,8 @@ export interface DeckWindowProps {
   readonly opponent: boolean;
   /** Só o deck do bot pode ser sorteado. */
   readonly surprise: boolean;
+  /** Sala online: o servidor não aceita deck de torneio nem rascunho. */
+  readonly onlineOnly?: boolean;
   readonly savedDecksUnavailable: boolean;
   readonly returnFocus: HTMLElement | null;
   readonly onPick: (id: string) => void;
@@ -85,6 +87,7 @@ export function DeckWindow({
   selected,
   opponent,
   surprise,
+  onlineOnly = false,
   savedDecksUnavailable,
   returnFocus,
   onPick,
@@ -114,7 +117,7 @@ export function DeckWindow({
             />
           </label>
           <div className={styles.seg} role="group" aria-label="Deck type">
-            {FILTERS.map(({ id, label }) => (
+            {FILTERS.filter(({ id }) => !onlineOnly || id !== "tournament").map(({ id, label }) => (
               <button
                 key={id}
                 type="button"

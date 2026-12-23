@@ -1,18 +1,13 @@
 /**
  * E2E #1243: trocar de conta na mesma aba não pode fazer o assento online herdar o
- * nome escolhido pela conta anterior. A cria sala (grava o nome em sessionStorage),
+ * nome da conta anterior. A cria sala com o nome da própria conta (#1303),
  * os cookies da aba passam para B, e ao entrar pelo link numa sala com vaga o
  * assento p2 mostra o nome da conta B, não o de A.
  */
 
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { AUTH_STATE_PATH, AUTH_STATE_PATHS } from "../support/auth-state";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -46,12 +41,8 @@ async function authCookies(context: BrowserContext) {
   );
 }
 
-async function createRoom(page: Page): Promise<string> {
-  await page.goto("/online");
-  await expect(page.getByTestId("online-hub")).toBeVisible();
-  await openPrivateRoom(page);
-  await page.getByTestId("online-create").click();
-  await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+async function openRoom(page: Page): Promise<string> {
+  await createRoom(page);
   await expect(page.getByTestId("online-lobby")).toBeVisible();
   return (await page.getByTestId("online-room-code").textContent())!.trim();
 }
@@ -70,28 +61,14 @@ test("account switch in the same tab does not reuse the previous account's onlin
     const pageC = await contextC.newPage();
 
     await pageA.goto("/online?view=room");
-    await expect(pageA.getByTestId("account-name")).toHaveText("Player One");
-    await openPrivateRoom(pageA);
-    await expect(pageA.getByTestId("online-create-name")).toHaveValue("Player One");
-    await pageA.getByTestId("online-create").click();
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await createRoom(pageA);
     await expect(pageA.getByTestId("online-lobby")).toBeVisible();
-    await expect
-      .poll(() =>
-        pageA.evaluate(() =>
-          Object.entries(window.sessionStorage)
-            .filter(([key]) => key.startsWith("riftbound.online.name"))
-            .map(([, value]) => value),
-        ),
-      )
-      .toContain("Player One");
+    await expect(pageA.getByTestId("online-seat-p1")).toContainText("Player One");
 
     // Account C opens a room with only p1, leaving p2 open.
-    const codeC = await createRoom(pageC);
-    await expect(pageC.getByTestId("online-seat-p1").locator("strong")).toHaveText("E2E Player 2");
-    await expect(pageC.getByTestId("online-seat-p2").locator("strong")).toHaveText(
-      "Waiting for opponent",
-    );
+    const codeC = await openRoom(pageC);
+    await expect(pageC.getByTestId("online-seat-p1")).toContainText("E2E Player 2");
+    await expect(pageC.getByTestId("online-seat-p2").getByRole("heading")).toHaveText("Empty seat");
 
     // Same tab (pageA keeps its sessionStorage): swap the cookies to account B.
     const cookiesB = await authCookies(contextB);
@@ -103,9 +80,11 @@ test("account switch in the same tab does not reuse the previous account's onlin
     await expect(pageA.getByTestId("online-lobby")).toBeVisible();
     const seatP2 = pageA.getByTestId("online-seat-p2");
     await expect(seatP2).toHaveAttribute("data-you", "true");
-    await expect(seatP2.locator("strong")).toHaveText("E2E Player 1");
+    await expect(seatP2).toContainText("E2E Player 1");
     await expect(seatP2).not.toContainText("Player One");
-    await expect(pageC.getByTestId("online-seat-p2").locator("strong")).toHaveText("E2E Player 1");
+    await expect(pageC.getByTestId("online-seat-p2").getByRole("heading")).toHaveText(
+      "E2E Player 1",
+    );
 
     await testInfo.attach("account-switch-name-lobby", {
       body: await pageA.screenshot(),

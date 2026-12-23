@@ -9,9 +9,12 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   newAuthedContext,
   startOnlineFixture,
-  openPrivateRoom,
-  openRoomOptions,
   type OnlineFixture,
+  createRoom,
+  joinRoomByCode,
+  watchRoomByCode,
+  enterRoomCode,
+  openFriendTable,
 } from "./fixture";
 
 let fixture: OnlineFixture;
@@ -245,9 +248,7 @@ test("server down keeps deck and mode and Try again starts the search again", as
   }
 });
 
-test("private room create, copy invite, join by code, invalid code errors and watch", async ({
-  browser,
-}) => {
+test("friend room create, copy invite, join by code, wrong code and watch", async ({ browser }) => {
   const contextA = await newAuthedContext(browser, {
     viewport: { width: 1440, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
@@ -259,64 +260,36 @@ test("private room create, copy invite, join by code, invalid code errors and wa
     const pageB = await contextB.newPage();
     const pageC = await contextC.newPage();
 
-    await pageA.goto("/online?view=room");
-    await openPrivateRoom(pageA);
-    await expect(pageA.getByRole("heading", { level: 1 })).toHaveText("Private room");
-    await pageA.getByTestId("online-join").click();
-    await expect(pageA.getByTestId("join-error")).toHaveText(
-      "Enter a room code (4–16 uppercase letters and digits).",
-    );
-    await expect(pageA.getByTestId("online-join-code")).toBeFocused();
-    await expect(pageA.getByTestId("online-join-code")).toHaveAttribute("aria-invalid", "true");
-
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await openRoomOptions(pageA);
-    await pageA.getByTestId("online-seed").fill("7");
-    await pageA.getByTestId("online-create").click();
-    await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+    await pageA.goto("/online?seed=7");
+    await openFriendTable(pageA);
+    // Sem código completo não há o que entrar nem assistir.
+    await expect(pageA.getByTestId("room-join")).toBeDisabled();
+    await expect(pageA.getByTestId("room-watch")).toBeDisabled();
+    await createRoom(pageA, { name: "Ana" });
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-    await expect(pageA.getByTestId("online-lobby")).toBeVisible();
+    await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-seed", "7");
 
     await pageA.getByTestId("online-copy-invite").click();
-    await expect(pageA.getByTestId("online-copy-invite")).toHaveText("Link copied");
+    await expect(pageA.getByTestId("online-copy-invite")).toHaveText("Copied");
     const copied = await pageA.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain(`/online/room/${code}`);
 
-    await pageB.goto("/online?view=room");
-    await openPrivateRoom(pageB);
-    await pageB.getByTestId("online-join-name").fill("Bia");
-    await pageB.getByTestId("online-join-code").fill("ABC");
-    await pageB.getByTestId("online-join").click();
-    await expect(pageB.getByTestId("join-error")).toHaveText(
-      "Enter a room code (4–16 uppercase letters and digits).",
+    await openFriendTable(pageB);
+    await enterRoomCode(pageB, "ABCD2345");
+    await expect(pageB.getByTestId("join-error").filter({ visible: true })).toHaveText(
+      "No room with this code. Check it with your friend.",
     );
-    await expect(pageB.getByTestId("online-join-code")).toBeFocused();
-    await pageB.getByTestId("online-join-code").fill(code);
-    await pageB.getByTestId("online-join").click();
-    await expect(pageB).toHaveURL(new RegExp(`/online/room/${code}$`));
+    await expect(pageB.getByTestId("room-code-input")).toHaveAttribute("aria-invalid", "true");
+    await joinRoomByCode(pageB, code, { name: "Bia" });
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
     await expect(pageA.getByTestId("online-seat-p2")).toContainText("Bia");
 
-    await pageC.goto("/online?view=room");
-    await pageC.getByTestId("join-room-inline").click();
-    await expect(pageC.getByTestId("join-error-inline")).toHaveText(
-      "Enter a room code (4–16 uppercase letters and digits).",
-    );
-    await expect(pageC.getByTestId("join-code-inline")).toBeFocused();
-    await pageC.getByTestId("watch-room").click();
-    await expect(pageC.getByTestId("watch-entry-error")).toHaveText(
-      "Enter a room code (4–16 uppercase letters and digits).",
-    );
-    await expect(pageC.getByTestId("watch-room-code-input")).toBeFocused();
-    await pageC.getByTestId("watch-room-code-input").fill(code);
-    await pageC.getByTestId("watch-room").click();
-    await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
+    await watchRoomByCode(pageC, code);
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
 
-    await pageA.goto("/online?view=room");
-    await pageA.getByTestId("open-private").click();
-    await pageA.getByTestId("back-home").click();
-    await expect(pageA.getByRole("heading", { level: 1 })).toHaveText("Play online");
+    await pageA.getByTestId("online-leave").click();
+    await expect(pageA).toHaveURL(/\/online\?view=room$/);
+    await expect(pageA.getByTestId("play-go")).toHaveText("Create a room");
   } finally {
     await contextA.close();
     await contextB.close();

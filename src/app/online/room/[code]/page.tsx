@@ -7,7 +7,7 @@ import { getViewer } from "@/lib/auth/profile";
 import { displayNameForAccount } from "@/lib/auth/user-metadata";
 import { DEFAULT_SEAT_COSMETICS, normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { OnlineRoom } from "../online-room";
-import { onlineDeckOptions } from "../../online-decks";
+import { legendLooks } from "@/lib/sim/cards/legend-art";
 
 export const metadata: Metadata = { title: "Online room · Riftbound Trainer" };
 export const dynamic = "force-dynamic";
@@ -17,8 +17,7 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
   const betaAccess = canUseBetaFeatures(user);
   const authToken = (await getSessionAccessToken()) ?? undefined;
   const { code } = await params;
-  const { decks } = await loadDeckCatalog(await getOwnerId());
-  const options = onlineDeckOptions(decks);
+  const { decks, unavailable } = await loadDeckCatalog(await getOwnerId());
   const viewer = await getViewer();
   let seatCosmetics = DEFAULT_SEAT_COSMETICS;
   try {
@@ -39,10 +38,11 @@ export default async function OnlineRoomPage({ params }: { params: Promise<{ cod
   return (
     <OnlineRoom
       code={decodeURIComponent(code).toUpperCase()}
-      decks={options}
+      decks={decks.filter((deck) => deck.kind === "starter" || deck.kind === "saved")}
+      savedDecksUnavailable={unavailable}
+      legends={legendLooks()}
       seatCosmetics={seatCosmetics}
       authToken={authToken}
-      accountId={user.id}
       accountName={accountName}
       betaAccess={betaAccess}
     />

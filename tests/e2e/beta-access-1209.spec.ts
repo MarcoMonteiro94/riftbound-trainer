@@ -146,9 +146,13 @@ test.describe("non-beta account (#1209)", () => {
     }
 
     await page.goto("/online?view=room");
-    await expect(page.getByTestId("open-private")).toBeVisible();
-    await expect(page.getByTestId("join-code-inline")).toBeVisible();
-    await expect(page.getByTestId("watch-room-code-input")).toBeVisible();
+    await expect(page.getByTestId("play-go")).toHaveText("Create a room");
+    // On the phone the code field opens in a window behind "I have a code".
+    const phoneEntry = page.getByRole("button", { name: "I have a code" });
+    if (await phoneEntry.isVisible()) await phoneEntry.click();
+    await expect(page.getByTestId("room-code-input").filter({ visible: true })).toBeVisible();
+    const watch = page.getByTestId("room-watch").or(page.getByTestId("room-watch-sheet"));
+    await expect(watch.filter({ visible: true })).toBeVisible();
     expect(await overflowOf(page), "room page horizontal overflow").toBeLessThanOrEqual(0);
   });
 });

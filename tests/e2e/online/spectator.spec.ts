@@ -23,9 +23,11 @@ import { clickHeaderButton } from "../helpers";
 import {
   newAuthedContext,
   startOnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
   type OnlineFixture,
+  createRoom,
+  joinRoomByCode,
+  watchRoomByCode,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -249,18 +251,13 @@ async function startMatch(
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await selectLobbyDeck(pageA, "starter:annie");
 
   await pageB.goto("/online");
-  await openPrivateRoom(pageB);
-  await pageB.getByTestId("online-join-name").fill("Bia");
-  await pageB.getByTestId("online-join-code").fill(code);
-  await pageB.getByTestId("online-join").click();
+  await joinRoomByCode(pageB, code, { name: "Bia" });
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   await selectLobbyDeck(pageB, "starter:garen");
 
@@ -287,16 +284,9 @@ test("a spectator watches a live match with open hands, sees the played card, ca
   const pageC = await contextC.newPage();
   const framesC = recordFrames(pageC);
   try {
-    // Lobby watch link points at /online/watch/<code>.
-    await expect(pageA.getByTestId("watch-link-lobby")).toHaveAttribute(
-      "href",
-      `/online/watch/${code}`,
-    );
-
     // Third context opens the hub entry "Watch a room" with the code.
     await pageC.goto("/online?view=room");
-    await pageC.getByTestId("watch-room-code-input").fill(code);
-    await pageC.getByTestId("watch-room").click();
+    await watchRoomByCode(pageC, code);
     await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
     await expect(pageC.getByTestId("watch-lobby-status")).toHaveText("Match not started yet");
@@ -536,15 +526,14 @@ test("a spectator leaves the stale lobby and sees the error when the host closes
   try {
     // Two players sit in the lobby; the spectator enters through the hub's Watch form.
     await pageC.goto("/online?view=room");
-    await pageC.getByTestId("watch-room-code-input").fill(code);
-    await pageC.getByTestId("watch-room").click();
+    await watchRoomByCode(pageC, code);
     await expect(pageC).toHaveURL(new RegExp(`/online/watch/${code}$`));
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
     await expect(pageC.getByTestId("watch-lobby-status")).toHaveText("Match not started yet");
 
     // The host leaves the lobby: the room is closed and removed.
     await pageA.getByTestId("online-leave").click();
-    await expect(pageA).toHaveURL(/\/online$/);
+    await expect(pageA).toHaveURL(/\/online\?view=room$/);
 
     // The spectator leaves the obsolete lobby and sees the closed/not-found error.
     await expect(pageC.getByTestId("online-watch-lobby")).toHaveCount(0, { timeout: 10_000 });

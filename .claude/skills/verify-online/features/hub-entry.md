@@ -1,21 +1,19 @@
-# Hub entry
+# Friend room entry
 
-A player opens `/online?view=room` (plain `/online` is the Play table, #1302), sees the private room and watch entries, gets clear English validation for bad seeds or room codes, creates a named room with an optional seed, shares its invite link, and joins a friend's room by code; a third player, an unknown code or an invalid route gets a readable error instead of a broken screen.
+A player opens `/online?view=room` (the Play table in Friend mode, #1303; plain `/online` searches for an opponent), creates a room, shares its code or invite link, or joins a friend's room by code. A wrong code or a full room shows the error on the code field; a full room can be watched.
 
 ## Sub-features
 
-- `hub-seed` rejects a non-numeric seed from `?seed=` and disables Create room with the English range message.
-- `hub-join-code` validates a malformed room code locally (4–16 uppercase letters and digits) without leaving `/online`.
-- `hub-watch-code` validates the Watch a room code with the same rule.
-- `hub-create` creates a room as Player 1 with the typed name, optional seed and a localStorage token (never in the URL).
-- `hub-copy-invite` copies `/online/room/<code>` and flips the button to `Link copied`.
-- `hub-join` lets Player 2 join through the hub with a name; both lobbies show presence and `Your opponent is here`.
-- `hub-errors` shows `Room is full` for a third seat, `Room ZZZZZZZZ was not found` for an unknown code, and `Room not found` / `That room code is not valid.` for a malformed route.
+- `hub-join-code` keeps Join and Watch disabled until the code is complete.
+- `hub-create` creates a room with the account's name, optional `?seed=` and a localStorage token (never in the URL).
+- `hub-copy-invite` copies `/online/room/<code>` and flips the button to `Copied`.
+- `hub-join` lets Player 2 join by code; both see the other on the table.
+- `hub-errors` shows `No room with this code. Check it with your friend.` and `This room is full. You can watch instead.`
 
 ## How to get to it (user POV)
 
-- Open `/online?view=room`; the hub has `Private room` (`open-private`, then `Create room` and `Join with code`) and the `Watch a room` form.
-- Open `/online?seed=abc` to see the seed validation state; open `/online/room/<code>` directly (or with a bad code) to hit the room route states.
+- Open `/online?view=room`: Create a room, `Have a room code?` (phone: `I have a code`), Join and Watch.
+- Open `/online/room/<code>` directly, or with a bad code, to hit the link states.
 
 ## Driving it with verify-online
 
@@ -24,15 +22,12 @@ Preconditions:
 - `.claude/skills/verify-online/scripts/doctor.sh` exits 0 on the launched stack.
 
 - **Run.** `pnpm exec tsx .claude/skills/verify-online/scripts/driver.ts --feature hub-entry` (add `--headed` to watch). Evidence lands in `out/verify/evidence/hub-entry/`.
-- **Seed.** `report.json` records `seed validation` with `Seed must be a whole number between 0 and 4294967295.` and `createDisabled: true`; screenshot `01-hub-seed-error.png`.
-- **Create/copy.** The `create room` observation lists a `[A-Z2-9]{4,16}` code, `tokenStored: true` and a URL without the token; `copy invite link` shows `Link copied` and the `/online/room/<code>` URL; screenshots `02-hub.png`, `03-lobby-created.png`, `04-both-in-lobby.png`.
-- **Rejections.** `third seat rejected` has `Room is full`, `unknown room` has `Room ZZZZZZZZ was not found`, `invalid room route` has `That room code is not valid.`; screenshot `05-room-full.png`.
-- **CI parity.** The same create/join/error paths are covered by `tests/e2e/online/lobby-table.spec.ts` and `match-cards.spec.ts`.
+- **Create/copy.** `create room` lists a `[A-Z2-9]{4,16}` code, `tokenStored: true` and a URL without the token; `copy invite link` shows `Copied`; screenshots `01-friend-table.png`, `02-room-created.png`, `04-both-in-room.png`.
+- **Rejections.** `unknown code` (`03-no-room.png`), `third seat can only watch` (`05-room-full.png`) and `invalid room route`.
+- **CI parity.** `tests/e2e/online/friend-room-1303.spec.ts` and `play-hub-1005.spec.ts`.
 
 ## Gotchas
 
-- The Create room name is optional; an empty name becomes `Player 1`. Names over 24 characters are blocked by the input's `maxLength`.
-- Room codes exclude `0`, `1`, `I` and `O`; the generated code is 8 characters even though the schema accepts 4–16.
-- The hub input strips non-digits from the seed as you type, so `?seed=abc` is the reliable way to prove the validation message.
-- Clipboard writes need a secure context/host permission; if the clipboard cannot be read, the button state and fallback invite URL are still the proof.
-- `tests/e2e/online-entry-926.spec.ts` pins the height of the table's search button.
+- The screen has no name or seed field: the seat name is the account's (tests override it with `__RIFTBOUND_ONLINE_NAME__`) and the seed only comes from `?seed=`.
+- A guest brings the equipped deck (Annie by default); the driver equips Garen before joining.
+- Clipboard writes need a secure context/host permission; if the clipboard cannot be read, the button state is still the proof.

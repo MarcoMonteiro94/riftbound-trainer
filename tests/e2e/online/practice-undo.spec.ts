@@ -14,9 +14,8 @@ import {
   newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
-  openRoomOptions,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -202,22 +201,16 @@ test("practice room enables Undo/Redo for both seats and the spectator, survives
 
     // A creates a Practice room from the hub (checkbox on).
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await openRoomOptions(pageA);
-    await expect(pageA.getByTestId("online-practice")).toBeVisible();
-    await pageA.getByTestId("online-practice").check();
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana", undo: true });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-    await expect(pageA.getByTestId("online-lobby-mode")).toHaveAttribute("data-practice", "true");
-    await expect(pageA.getByTestId("online-lobby-mode")).toContainText("Practice room");
-    await expect(pageA.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+    await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-practice", "true");
+    await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-seed", String(SEED));
 
     // B joins by code (mobile) and the spectator opens the watch page.
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-    await expect(pageB.getByTestId("online-lobby-mode")).toContainText("Practice room");
+    await expect(pageB.getByTestId("online-seat-p1")).toContainText("Undo allowed.");
     await pageC.goto(`/online/watch/${code}`);
     await expect(pageC.getByTestId("online-watch-lobby")).toBeVisible();
     await expect(pageC.getByTestId("watch-lobby-status")).toContainText("Match not started yet");
@@ -422,17 +415,13 @@ test("normal room shows no Undo/Redo controls on desktop or mobile", async ({ br
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await openRoomOptions(pageA);
-    await expect(pageA.getByTestId("online-practice")).not.toBeChecked();
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana", undo: false });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-    await expect(pageA.getByTestId("online-lobby-mode")).toHaveAttribute("data-practice", "false");
-    await expect(pageA.getByTestId("online-lobby-mode")).toContainText("Standard room");
+    await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-practice", "false");
     await pageB.goto(`/online/room/${code}`);
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
+    await expect(pageB.getByTestId("online-seat-p1")).not.toContainText("Undo allowed");
     await pageA.getByTestId("online-ready").click();
     await pageB.getByTestId("online-ready").click();
     await expect(pageA.getByTestId("match-table")).toBeVisible();

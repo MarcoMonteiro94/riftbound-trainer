@@ -1,5 +1,5 @@
-import { OnlineRoomSkeleton } from "@/components/states/Skeletons";
+import { PlaySkeleton } from "@/app/play/play-skeleton";
 
 export default function Loading() {
-  return <OnlineRoomSkeleton />;
+  return <PlaySkeleton />;
 }

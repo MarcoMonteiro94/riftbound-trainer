@@ -8,13 +8,7 @@
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-  openRoomOptions,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -141,13 +135,7 @@ async function openRoom(
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  if (options.practice) {
-    await openRoomOptions(pageA);
-    await pageA.getByTestId("online-practice").check();
-  }
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana", undo: options.practice === true });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await pageB.goto(`/online/room/${code}`);
