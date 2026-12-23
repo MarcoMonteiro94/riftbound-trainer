@@ -3,7 +3,8 @@ import type { CardScript } from "../schema";
 /**
  * "[Action]. Deal 3 to a unit at a battlefield. If this kills it, draw 1."
  * Lethal damage only kills at the Cleanup (323.4), so the condition reads whether this Deal
- * left the unit with lethal damage (`bindLethal` + `dealtLethal`, #148).
+ * left the unit with lethal damage (`bindLethal` + `dealtLethal`, #148) that would be killed:
+ * a death replaced (Guardian Angel, 370.1.a.1) is not "killed" (429.5.c).
  */
 export const DISINTEGRATE: CardScript = {
   name: "Disintegrate",
