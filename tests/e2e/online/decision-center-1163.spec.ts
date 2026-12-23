@@ -124,6 +124,7 @@ interface LayoutMetrics {
     readonly bottom: number;
   };
   readonly placement: string;
+  readonly targetBar: string;
   readonly passthrough: boolean;
   readonly headingFocused: boolean;
   readonly mainInert: boolean;
@@ -178,6 +179,7 @@ async function readDecision(page: Page): Promise<LayoutMetrics> {
         bottom: round(rect.bottom),
       },
       placement: dialog.dataset.placement ?? "",
+      targetBar: dialog.dataset.targetBar ?? "",
       passthrough: dialog.dataset.passthrough === "true",
       headingFocused: document.activeElement === dialog.querySelector("h2"),
       mainInert: main.hasAttribute("inert"),
@@ -388,7 +390,11 @@ test("online decision stays centred, targets stay clickable and the top strip is
         await pageA.waitForTimeout(120);
         const metrics = await readDecision(pageA);
         const label = `${viewport.name} ${theme}`;
-        expect(metrics.placement, `${label}: centered placement`).toBe("center");
+        const landscape = viewport.name === "landscape-844x390";
+        expect(metrics.targetBar, `${label}: bar opposite the runes`).toBe("top");
+        if (!landscape) {
+          expect(metrics.placement, `${label}: centered placement`).toBe("center");
+        }
         expect(metrics.passthrough, `${label}: board stays live`).toBe(true);
         expect(metrics.mainInert, `${label}: main not inert`).toBe(false);
         expect(metrics.fieldInert, `${label}: field live`).toBe(false);
@@ -402,8 +408,17 @@ test("online decision stays centred, targets stay clickable and the top strip is
         const expectedY = desktopBoard
           ? metrics.field.y + metrics.field.height / 2
           : viewport.height / 2;
-        expect(Math.abs(centreX - expectedX), `${label}: centered x`).toBeLessThanOrEqual(2);
-        expect(Math.abs(centreY - expectedY), `${label}: centered y`).toBeLessThanOrEqual(2);
+        if (landscape) {
+          // #1309: the bar goes to the top, opposite the runes, clear of the rail.
+          expect(metrics.dialog.y, `${label}: anchored at the top`).toBeLessThanOrEqual(1);
+          expect(metrics.dialog.x, `${label}: left edge`).toBeGreaterThanOrEqual(-1);
+          expect(metrics.dialog.right, `${label}: right clear of the rail`).toBeLessThanOrEqual(
+            viewport.width - 44 + 1,
+          );
+        } else {
+          expect(Math.abs(centreX - expectedX), `${label}: centered x`).toBeLessThanOrEqual(2);
+          expect(Math.abs(centreY - expectedY), `${label}: centered y`).toBeLessThanOrEqual(2);
+        }
         expect(metrics.dialog.x, `${label}: left inside viewport`).toBeGreaterThanOrEqual(-1);
         expect(metrics.dialog.y, `${label}: top inside viewport`).toBeGreaterThanOrEqual(-1);
         expect(metrics.dialog.right, `${label}: right inside viewport`).toBeLessThanOrEqual(
@@ -539,14 +554,19 @@ test("online decision stays centred, targets stay clickable and the top strip is
       const restoredY = restoredDesktop
         ? restored.field.y + restored.field.height / 2
         : viewport.height / 2;
-      expect(
-        Math.abs(restored.dialog.x + restored.dialog.width / 2 - restoredX),
-        `${viewport.name} restored: centered x`,
-      ).toBeLessThanOrEqual(2);
-      expect(
-        Math.abs(restored.dialog.y + restored.dialog.height / 2 - restoredY),
-        `${viewport.name} restored: centered y`,
-      ).toBeLessThanOrEqual(2);
+      if (viewport.name === "landscape-844x390") {
+        expect(restored.targetBar, `${viewport.name} restored: target bar`).toBe("top");
+        expect(restored.dialog.y, `${viewport.name} restored: anchored top`).toBeLessThanOrEqual(1);
+      } else {
+        expect(
+          Math.abs(restored.dialog.x + restored.dialog.width / 2 - restoredX),
+          `${viewport.name} restored: centered x`,
+        ).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(restored.dialog.y + restored.dialog.height / 2 - restoredY),
+          `${viewport.name} restored: centered y`,
+        ).toBeLessThanOrEqual(2);
+      }
     }
 
     // Minimize is the clear escape hatch for board targets: it restores the
