@@ -1,0 +1,73 @@
+{
+  "legend": "Azir - Emperor of the Sands",
+  "champion": "Azir - Ascendant",
+  "mainDeck": [
+    {
+      "name": "Daring Poro",
+      "count": 3
+    },
+    {
+      "name": "Apprentice Smith",
+      "count": 3
+    },
+    {
+      "name": "Clockwork Keeper",
+      "count": 3
+    },
+    {
+      "name": "Honest Broker",
+      "count": 3
+    },
+    {
+      "name": "Disciple of Shen",
+      "count": 3
+    },
+    {
+      "name": "Affectionate Poro",
+      "count": 3
+    },
+    {
+      "name": "Allay, Eager Admirer",
+      "count": 3
+    },
+    {
+      "name": "Battlefield Armorer",
+      "count": 3
+    },
+    {
+      "name": "Black Rose Dignitary",
+      "count": 3
+    },
+    {
+      "name": "Carrion Dredger",
+      "count": 3
+    },
+    {
+      "name": "Conflicted Conscript",
+      "count": 3
+    },
+    {
+      "name": "Crimson Pigeons",
+      "count": 3
+    },
+    {
+      "name": "Demacian Illuminators",
+      "count": 3
+    },
+    {
+      "name": "Enthralling Protector",
+      "count": 3
+    }
+  ],
+  "runes": [
+    {
+      "name": "Calm Rune",
+      "count": 6
+    },
+    {
+      "name": "Order Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"]
+}

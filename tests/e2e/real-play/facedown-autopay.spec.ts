@@ -94,7 +94,8 @@ test("Your Facedown Block stays inside Altar to Unity and Auto pay is clickable"
   await expect(card).toHaveAttribute("aria-pressed", "true");
 
   await auto.click({ timeout: 2_500 });
-  await expect(page.getByTestId("target-toast")).toContainText("Choose target from Block");
-  proof.note("Auto pay for Block click completed and the Block target prompt opened");
+  // 811.1.d.2: the Keeper is the only unit where Block was hidden, so it comes preselected.
+  await expect(page.getByTestId("auto-play-summary")).toContainText("Block: Clockwork Keeper");
+  proof.note("Auto pay for Block click completed and only the Keeper was offered as Block target");
   await proof.shot("2-after-auto-pay");
 });
