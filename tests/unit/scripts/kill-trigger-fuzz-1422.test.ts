@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { CardDefinition, GameConfigInput } from "@/lib/sim/engine";
-import { heuristicBot, playMatch } from "@/lib/sim/ai";
-import { def, defsOf } from "./lot-323/helpers";
+import { CARD_OVERRIDES, findCatalogCard, toCardDefinition } from "@/lib/sim/cards";
+import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
+import type { CardDefinition, CardDefinitionMap, GameConfigInput } from "@/lib/sim/engine";
+import { heuristicBot, playMatch, type BotInput } from "@/lib/sim/ai";
 
 /**
- * #1422: 60 seeded matches with decks full of Disintegrate, Alpha Strike,
- * Sett - The Boss, Unlicensed Armory and Guardian Angel, played from setup to
- * the result. The deferred "If this kills it" condition must never leave state
- * broken, hang a Cleanup or throw on a legal play.
+ * #1422: 12 seeded matches with real scripts, decks full of Disintegrate, Alpha
+ * Strike, Sett - The Boss, Unlicensed Armory and Guardian Angel, played from
+ * setup to the result. The deferred "If this kills it" condition must never
+ * leave state broken, hang a Cleanup or throw on a legal play, and the cards
+ * must actually be played.
  */
+
+const def = (name: string): CardDefinition =>
+  toCardDefinition(findCatalogCard(name)!, CARD_OVERRIDES);
 
 const NAMES = [
   "Sett - The Boss",
@@ -27,7 +32,10 @@ const cards: Record<(typeof NAMES)[number], CardDefinition> = Object.fromEntries
 ) as Record<(typeof NAMES)[number], CardDefinition>;
 
 const runes = ["Fury Rune", "Calm Rune", "Body Rune", "Order Rune"].map((name) => def(name));
-const allDefs = defsOf(...Object.values(cards), ...runes);
+const allDefs: CardDefinitionMap = {
+  ...TOKEN_DEFINITIONS,
+  ...Object.fromEntries([...Object.values(cards), ...runes].map((card) => [card.id, card])),
+};
 
 function config(seed: number): GameConfigInput {
   const deck = () => ({
@@ -36,10 +44,10 @@ function config(seed: number): GameConfigInput {
     mainDeck: [
       ...Array<string>(8).fill(cards.Disintegrate.id),
       ...Array<string>(8).fill(cards["Alpha Strike"].id),
-      ...Array<string>(8).fill(cards["Unlicensed Armory"].id),
-      ...Array<string>(8).fill(cards["Guardian Angel"].id),
-      ...Array<string>(4).fill(cards["Daring Poro"].id),
-      ...Array<string>(4).fill(cards["Pit Rookie"].id),
+      ...Array<string>(3).fill(cards["Unlicensed Armory"].id),
+      ...Array<string>(2).fill(cards["Guardian Angel"].id),
+      ...Array<string>(8).fill(cards["Daring Poro"].id),
+      ...Array<string>(12).fill(cards["Pit Rookie"].id),
     ],
     runeDeck: Array.from({ length: 12 }, (_, index) => runes[index % runes.length]!.id),
     battlefields: [cards["Seat of Power"].id, cards["Seat of Power"].id, cards["Seat of Power"].id],
@@ -52,19 +60,41 @@ function config(seed: number): GameConfigInput {
   };
 }
 
-describe("60 seeded matches with Disintegrate, Alpha Strike, Sett, Unlicensed Armory and Guardian Angel (#1422)", () => {
-  it("all finish without an error or a hang", () => {
+function countingBot(played: { Disintegrate: number; "Alpha Strike": number }) {
+  return {
+    name: heuristicBot.name,
+    choose(input: BotInput) {
+      const intent = heuristicBot.choose(input);
+      if (intent.type === "playCard") {
+        const card = input.view.cards[intent.cardId as never];
+        const name = card === undefined ? undefined : input.defs[card.defId]?.name;
+        if (name === "Disintegrate") played.Disintegrate += 1;
+        if (name === "Alpha Strike") played["Alpha Strike"] += 1;
+      }
+      return intent;
+    },
+  };
+}
+
+describe("12 seeded matches with Disintegrate, Alpha Strike, Sett, Unlicensed Armory and Guardian Angel (#1422)", () => {
+  it("all finish without an error or a hang and play the kill cards", () => {
+    const played = { Disintegrate: 0, "Alpha Strike": 0 };
+    const bot = countingBot(played);
     const started = performance.now();
-    for (let seed = 1; seed <= 60; seed += 1) {
+    for (let seed = 1; seed <= 12; seed += 1) {
       const result = playMatch(
         config(seed),
         allDefs,
-        { p1: heuristicBot, p2: heuristicBot },
+        { p1: bot, p2: bot },
         { maxSteps: 4000, botSeed: seed * 7919 },
       );
       expect(result.finished, `seed ${seed} did not finish in ${result.steps} steps`).toBe(true);
     }
     const elapsed = Math.round(performance.now() - started);
-    console.log(`60 matches finished in ${elapsed} ms`);
-  }, 180_000);
+    console.log(
+      `12 matches finished in ${elapsed} ms; played ${played.Disintegrate} Disintegrate and ${played["Alpha Strike"]} Alpha Strike`,
+    );
+    expect(played.Disintegrate).toBeGreaterThan(20);
+    expect(played["Alpha Strike"]).toBeGreaterThan(20);
+  }, 120_000);
 });

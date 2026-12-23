@@ -2,7 +2,8 @@
  * #1422: em partida online real (seed 22, decks salvos Sett × Annie, sem estado
  * injetado), a Disintegrate do p2 mata o Pit Rookie com buff do p1 no
  * battlefield. O controlador paga o Sett - The Boss, a unidade volta à Base
- * exausta e ninguém compra carta (a mão do p1 continua com 4 cartas).
+ * exausta e o p2 (dono da Disintegrate) não compra: a mão dele continua com o
+ * mesmo número de cartas, contado com a Disintegrate já fora da mão.
  */
 
 import postgres from "postgres";
@@ -318,7 +319,6 @@ test("Disintegrate on a buffed unit saved by Sett - The Boss draws nothing (seed
     await passChain(p1, p2);
 
     // Vez do p2: Disintegrate mata o Pit Rookie com buff (3 de dano em 3 Might).
-    const handBefore = await handCount(p1);
     await click(p2, /^(Select|Choose) Disintegrate, .*playable$/, false, false);
     const confirmPlay = p2
       .getByRole("button", { name: /^(Confirm play|Auto pay for Disintegrate)$/ })
@@ -341,9 +341,12 @@ test("Disintegrate on a buffed unit saved by Sett - The Boss draws nothing (seed
     const question = p1.getByRole("group", { name: "Yes or no" });
     await expect(question.getByRole("button", { name: "Yes" })).toBeEnabled();
     await expect(p2.getByText(QUESTION)).toHaveCount(0);
+    // Quem jogou a Disintegrate foi o p2: a mão dele, já sem a Disintegrate,
+    // não pode crescer quando o Sett salva a unidade.
+    const p2HandBefore = await handCount(p2);
     await p1.screenshot({ path: testInfo.outputPath("sett-question.png") });
     await click(p1, "Yes", true);
-    // Resolve o gatilho/stack restante: sem compra, a mão do p1 continua igual.
+    // Resolve o gatilho/stack restante: sem compra, a mão do p2 continua igual.
     await passChain(p1, p2);
     const base = p1.getByRole("region", { name: "Your Base" });
     // Os dois Pit Rookies estão na Base (o segundo ficou lá e o primeiro foi
@@ -360,11 +363,11 @@ test("Disintegrate on a buffed unit saved by Sett - The Boss draws nothing (seed
             .count(),
       )
       .toBe(0);
-    expect(await handCount(p1)).toBe(handBefore);
+    expect(await handCount(p2)).toBe(p2HandBefore);
     const observed = {
       seed: 22,
-      handBefore,
-      handAfter: await handCount(p1),
+      p2HandBefore,
+      p2HandAfter: await handCount(p2),
       base: await base.textContent(),
     };
     await testInfo.attach("disintegrate-sett-1422.json", {
