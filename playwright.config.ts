@@ -109,7 +109,13 @@ const mobileSmokeDuplicates = new RegExp(
 // Spec de real-play que só roda no desktop declara isso no nome (`<nome>.desktop.spec.ts`);
 // o projeto mobile ignora todos com esta regra única (#1395).
 const desktopOnlySpec = /\.desktop\.spec\.ts$/;
-const mobileSkip = [...skip, mobileRealPlayDuplicates, mobileSmokeDuplicates, desktopOnlySpec];
+const mobileSkip = [
+  ...skip,
+  mobileRealPlayDuplicates,
+  /real-play[\\/]auto-resolve-hold-1296/,
+  mobileSmokeDuplicates,
+  desktopOnlySpec,
+];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
 // and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
 // workers instead of serializing (#882).

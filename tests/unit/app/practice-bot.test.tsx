@@ -54,10 +54,8 @@ it("against the bot the screen stays on Player 1 and has no hot-seat controls", 
   expect(container.textContent).not.toContain("Reveal the opponent");
   const status = container.querySelector<HTMLElement>('[data-testid="bot-status"]')!;
   expect(status).not.toBeNull();
-  expect(status.textContent).toContain("Auto resolve");
-  expect(
-    status.querySelector('[data-testid="auto-resolve-toggle"]')?.closest("label")?.textContent,
-  ).toContain("Auto resolve");
+  // #1296: Auto resolve is a Setup group now, not a checkbox of the strip.
+  expect(status.textContent).not.toContain("Auto resolve");
   expect(container.textContent).toContain("Skip animation");
 });
 

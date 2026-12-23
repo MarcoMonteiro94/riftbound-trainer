@@ -774,6 +774,12 @@
     letter-spacing: 0.02em;
   }
 
+  /* #1296: "Resolving" keeps the width of "Resolve" (same size, same place). */
+  .action[data-place="chain"][data-kind="resolving"] {
+    padding-inline: 2px;
+    letter-spacing: 0;
+  }
+
   /* The card shows Priority; the chain state stays for screen readers only. */
   .panel .state[data-testid="chain-state"] {
     position: absolute;
@@ -1262,5 +1268,41 @@
     min-height: 0;
     height: auto;
     grid-template-rows: auto;
+  }
+}
+
+/* ---- #1296: Hold and Resolving, the same in every position that has a button.
+   Hold is quiet and Resolving is dimmed: waiting is the normal path there.
+   The doubled class outranks the per-position colors above. The table hotspot is
+   an invisible area, not a button: it keeps its own look. */
+.action.action:not([data-place="table"])[data-kind="hold"],
+.action.action:not([data-place="table"])[data-kind="resolving"] {
+  position: relative; /* the time bar stays inside the button */
+}
+
+.action.action:not([data-place="table"])[data-kind="hold"]:enabled,
+.action.action:not([data-place="table"])[data-kind="hold"]:enabled:active {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.action.action:not([data-place="table"])[data-kind="resolving"]:enabled,
+.action.action:not([data-place="table"])[data-kind="resolving"]:enabled:active {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .action.action:not([data-place="table"])[data-kind="hold"]:enabled:hover {
+    border-color: var(--color-text-muted);
+    background: var(--color-surface-3);
+  }
+
+  .action.action:not([data-place="table"])[data-kind="resolving"]:enabled:hover {
+    border-color: var(--color-border-hover);
+    background: var(--color-surface);
   }
 }

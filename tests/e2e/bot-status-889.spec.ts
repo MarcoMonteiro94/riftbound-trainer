@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loadDeck } from "../../scripts/play/driver";
 
-// #889: on portrait phones the two toggles in the bot status used to overlap and spill out
+// #889: on portrait phones the toggles in the bot status used to overlap and spill out
 // of the strip: a 9px label with no width bound put the first text over the second
 // checkbox. They now stack in their own column with the caption size; the bot's last action
 // stays on the left of the strip.
@@ -29,12 +29,6 @@ function inside(inner: Box, outer: Box): boolean {
   );
 }
 
-function intersects(a: Box, b: Box): boolean {
-  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-  return width > 0.5 && height > 0.5;
-}
-
 async function startAzirMatch(page: Page): Promise<void> {
   const deck = loadDeck("azir");
   await page.addInitScript((list) => {
@@ -56,23 +50,20 @@ async function startAzirMatch(page: Page): Promise<void> {
 for (const viewport of VIEWPORTS) {
   const size = `${viewport.width}x${viewport.height}`;
 
-  test(`bot status toggles fit inside the strip at ${size}`, async ({ page }, testInfo) => {
+  test(`bot status toggle fits inside the strip at ${size}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "phone layout");
     await page.setViewportSize(viewport);
     await startAzirMatch(page);
 
     const strip = await box(status(page));
     const spans = status(page).locator("label > span");
-    await expect(spans).toHaveCount(2);
-    const [first, second] = [await box(spans.nth(0)), await box(spans.nth(1))];
-
-    expect(intersects(first, second), `${size}: the two toggle texts overlap`).toBe(false);
-    expect(inside(first, strip), `${size}: Auto resolve inside the strip`).toBe(true);
-    expect(inside(second, strip), `${size}: Skip animation inside the strip`).toBe(true);
-    for (const span of [spans.nth(0), spans.nth(1)]) {
-      const fontSize = await span.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-      expect(fontSize, `${size}: caption size, not 9px`).toBeGreaterThanOrEqual(11);
-    }
+    await expect(spans).toHaveCount(1);
+    const only = await box(spans.first());
+    expect(inside(only, strip), `${size}: Skip animation inside the strip`).toBe(true);
+    const fontSize = await spans
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(fontSize, `${size}: caption size, not 9px`).toBeGreaterThanOrEqual(11);
 
     const scroll = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
@@ -83,23 +74,15 @@ for (const viewport of VIEWPORTS) {
     expect(scroll.width, `${size}: no horizontal scroll`).toBeLessThanOrEqual(scroll.innerWidth);
     expect(scroll.height, `${size}: no vertical scroll`).toBeLessThanOrEqual(scroll.innerHeight);
 
-    // Clicking the text of each label toggles its checkbox, and both survive a reload.
-    const auto = page.getByTestId("auto-resolve-toggle");
+    // Clicking the text of the label toggles its checkbox, and it survives a reload.
+    // Auto resolve moved to Setup (#1296).
     const skip = page.getByTestId("bot-speed-toggle");
-    await expect(auto).toBeChecked();
     await expect(skip).not.toBeChecked();
-    await status(page).locator("label").filter({ hasText: "Auto resolve" }).locator("span").click();
-    await expect(auto).not.toBeChecked();
-    await status(page)
-      .locator("label")
-      .filter({ hasText: "Skip animation" })
-      .locator("span")
-      .click();
+    await spans.first().click();
     await expect(skip).toBeChecked();
 
     await page.reload();
     await expect(status(page)).toBeVisible();
-    await expect(auto).not.toBeChecked();
     await expect(skip).toBeChecked();
   });
 }

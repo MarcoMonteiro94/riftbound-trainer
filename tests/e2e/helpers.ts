@@ -189,3 +189,14 @@ export async function useClassicMainButton(page: Page): Promise<void> {
     }
   });
 }
+
+/** #1296: choose Off, On or Hold in the Setup group, then close Setup. */
+export async function chooseAutoResolve(page: Page, name: "Off" | "On" | "Hold"): Promise<void> {
+  await openMenu(page);
+  await openSetup(page);
+  const radio = page.getByTestId("auto-resolve-control").getByRole("radio", { name });
+  await radio.check();
+  await expect(radio).toBeChecked();
+  await closeSetup(page);
+  await closeMenu(page);
+}

@@ -11,6 +11,9 @@ import type { AutoResolvePacer } from "./match-controller";
 /** Pausa entre passes automáticos, em ms: a mesma leitura do ritmo do bot. */
 export const AUTO_RESOLVE_DELAY_MS = 350;
 
+/** Janela do modo Hold (#1296) antes de o item do próprio jogador resolver. */
+export const AUTO_RESOLVE_HOLD_MS = 2000;
+
 export interface PacedAutoResolveOptions {
   readonly delayMs?: number;
   /** Lido ao agendar; `true` tira a pausa ("Skip animation"). */
@@ -36,16 +39,18 @@ export function createAutoResolvePacer(options: PacedAutoResolveOptions = {}): P
   interface Pending {
     readonly release: () => void;
     readonly cancel: () => void;
+    readonly fixed: boolean;
   }
   const pending = new Set<Pending>();
 
-  const schedule = (run: () => void, delay: number): (() => void) => {
+  const schedule = (run: () => void, delay: number, fixed: boolean): (() => void) => {
     let settled = false;
     const timer: { handle?: unknown } = {};
     const clear = () => {
       if (timer.handle !== undefined) clearTimer(timer.handle);
     };
     const entry: Pending = {
+      fixed,
       release: () => {
         if (settled) return;
         settled = true;
@@ -67,11 +72,12 @@ export function createAutoResolvePacer(options: PacedAutoResolveOptions = {}): P
   };
 
   return {
-    schedule(run) {
-      return schedule(run, skip() ? 0 : delayMs);
+    schedule(run, holdMs) {
+      if (holdMs !== undefined) return schedule(run, holdMs, true);
+      return schedule(run, skip() ? 0 : delayMs, false);
     },
     flush() {
-      for (const entry of [...pending]) entry.release();
+      for (const entry of [...pending]) if (!entry.fixed) entry.release();
     },
     dispose() {
       for (const entry of [...pending]) entry.cancel();
