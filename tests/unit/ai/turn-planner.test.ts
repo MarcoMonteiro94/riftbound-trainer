@@ -283,6 +283,34 @@ describe("turn planner: determinism and hidden information", () => {
     expect(input.legal).toContainEqual(choice);
     expect(tiny.lastDecision()?.simulatedPlays).toBeLessThanOrEqual(1);
   });
+
+  it("pauses inside legal-intent generation without changing the decision (#1318)", () => {
+    const state = buildState({
+      p1: {
+        base: ["a-unit-1"],
+        hand: ["a-unit-1", "a-unit-2"],
+        runes: ["a-rune-fury", "a-rune-calm", "a-rune-fury"],
+      },
+      p2: { base: ["b-unit-1"], mainDeck: ["b-unit-3", "b-unit-4"] },
+    });
+    const defs = DECK_DEFS;
+    const input = inputAt(state, "p1", defs, 5);
+    const run = (pauseInLegal: boolean) => {
+      const planner = plannerFor(state, defs, { budget: 120, pauseInLegal });
+      const gen = planner.search(input);
+      let pauses = 0;
+      let next = gen.next();
+      while (!next.done) {
+        pauses += 1;
+        next = gen.next();
+      }
+      return { pauses, decision: next.value };
+    };
+    const coarse = run(false);
+    const fine = run(true);
+    expect(fine.decision).toEqual(coarse.decision);
+    expect(fine.pauses).toBeGreaterThan(coarse.pauses);
+  });
 });
 
 describe("turn planner: tactics", () => {

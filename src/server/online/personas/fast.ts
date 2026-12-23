@@ -34,13 +34,20 @@ import {
 import { seasonFor, type DeckMeta, type MatchHistoryInput, type MatchMode } from "@/lib/sim/online";
 import {
   buildPersonaInput,
-  choosePersonaIntent,
   DEFAULT_PERSONA_PLAYER,
   personaTournamentDeck,
+  searchPersonaIntent,
   stableHash32,
   type PersonaPlayer,
 } from "./behavior";
 import { PERSONAS, type Persona } from "./catalog";
+import {
+  catalogProfile,
+  drainSearch,
+  openPersonaBrain,
+  type PersonaBrain,
+  type PersonaMatchProfile,
+} from "./planner-player";
 
 const TRUSTED = { trusted: true } as const;
 export const DEFAULT_FAST_MAX_STEPS = 2_000;
@@ -55,6 +62,17 @@ export interface PersonaFastMatchOptions {
   readonly maxSteps?: number;
   readonly rules?: EngineRules;
   readonly player?: PersonaPlayer;
+  /** Orçamento do planejador dos dois assentos; padrão: o do servidor. */
+  readonly budget?: number;
+  /** Pesos e erro de cada assento; padrão: o perfil do catálogo (versão 0). */
+  readonly profiles?: Readonly<Record<Seat, PersonaMatchProfile>>;
+  /** Deck de torneio de cada assento; padrão: o do catálogo da persona. */
+  readonly deckIds?: Readonly<Record<Seat, string>>;
+  /**
+   * Chamado antes de cada jogada aplicada; `true` para a partida aqui (para
+   * medir um ponto específico, como o primeiro ataque).
+   */
+  readonly onStep?: (seat: Seat, intent: IntentInput, state: GameState) => boolean;
 }
 
 export interface PersonaFastMatchOutcome {
@@ -67,6 +85,8 @@ export interface PersonaFastMatchOutcome {
   readonly config: GameConfigInput;
   readonly defs: CardDefinitionMap;
   readonly state: GameState;
+  /** As jogadas aplicadas, na ordem (o replay do engine as reproduz). */
+  readonly log: readonly IntentInput[];
 }
 
 function actingSeat(state: GameState, legal: Readonly<Record<Seat, readonly IntentInput[]>>): Seat {
@@ -88,9 +108,10 @@ export function personaFastMatchSetup(
   p1: Persona,
   p2: Persona,
   seed: number,
+  deckIds?: Readonly<Record<Seat, string>>,
 ): { readonly config: GameConfigInput; readonly defs: CardDefinitionMap } {
-  const deck1 = personaTournamentDeck(p1);
-  const deck2 = personaTournamentDeck(p2);
+  const deck1 = personaTournamentDeck(p1, deckIds?.p1);
+  const deck2 = personaTournamentDeck(p2, deckIds?.p2);
   const config: GameConfigInput = {
     seed,
     mode: "duel",
@@ -113,7 +134,22 @@ export function playPersonaFastMatch(options: PersonaFastMatchOptions): PersonaF
   const rules = options.rules ?? DEFAULT_RULES;
   const maxSteps = options.maxSteps ?? DEFAULT_FAST_MAX_STEPS;
   const player = options.player ?? DEFAULT_PERSONA_PLAYER;
-  const { config, defs } = personaFastMatchSetup(options.p1, options.p2, options.seed);
+  const { config, defs } = personaFastMatchSetup(
+    options.p1,
+    options.p2,
+    options.seed,
+    options.deckIds,
+  );
+  const brainFor = (seat: Seat): PersonaBrain => {
+    const persona = seat === "p1" ? options.p1 : options.p2;
+    return openPersonaBrain(player, persona, {
+      matchId: options.matchId,
+      profile: options.profiles?.[seat] ?? catalogProfile(persona),
+      ownDeck: config.players[seat],
+      ...(options.budget === undefined ? {} : { budget: options.budget }),
+    });
+  };
+  const brains: Partial<Record<Seat, PersonaBrain>> = {};
   let state = createGame(config, defs, rules);
   const log: IntentInput[] = [];
   let error: string | null = null;
@@ -162,11 +198,15 @@ export function playPersonaFastMatch(options: PersonaFastMatchOptions): PersonaF
         rules,
         legal: seatLegal,
       });
-      const intent: IntentInput = choosePersonaIntent(input, persona, options.matchId, player);
+      const brain = (brains[seat] ??= brainFor(seat));
+      const intent: IntentInput = drainSearch(
+        searchPersonaIntent(input, persona, options.matchId, brain),
+      );
       if (intent.seat !== seat) {
         error = `persona ${persona.id} answered for ${intent.seat} instead of ${seat}`;
         break;
       }
+      if (options.onStep?.(seat, intent, state) === true) break;
       state = applyIntent(state, intent, defs, rules, TRUSTED).state;
       log.push(intent);
     } catch (caught) {
@@ -189,6 +229,7 @@ export function playPersonaFastMatch(options: PersonaFastMatchOptions): PersonaF
     config,
     defs,
     state,
+    log,
   };
 }
 
@@ -269,6 +310,7 @@ function historyFor(
   },
   p1: Persona,
   p2: Persona,
+  deckIds: Readonly<Record<Seat, string>>,
   outcome: PersonaFastMatchOutcome,
 ): MatchHistoryInput | null {
   if (!outcome.finished || outcome.winner === null || outcome.reason === null) return null;
@@ -291,10 +333,16 @@ function historyFor(
     p1PersonaId: p1.id,
     p2PersonaId: p2.id,
     winnerAccountId: null,
-    p1Deck: deckMetaFor(p1, personaTournamentDeck(p1)),
-    p2Deck: deckMetaFor(p2, personaTournamentDeck(p2)),
+    p1Deck: deckMetaFor(p1, personaTournamentDeck(p1, deckIds.p1)),
+    p2Deck: deckMetaFor(p2, personaTournamentDeck(p2, deckIds.p2)),
     createdAt: finishedAt,
   };
+}
+
+/** Com que deck e com que perfil uma persona entra numa partida. */
+export interface PersonaLineup {
+  readonly deckId: string;
+  readonly profile: PersonaMatchProfile;
 }
 
 export interface PersonaFastBatchOptions {
@@ -306,6 +354,11 @@ export interface PersonaFastBatchOptions {
   readonly mode?: MatchMode;
   readonly maxSteps?: number;
   readonly player?: PersonaPlayer;
+  /**
+   * Deck e perfil (versão atual) de cada persona, lidos no começo de cada
+   * partida. Padrão: deck do catálogo e pesos base.
+   */
+  readonly lineupFor?: (persona: Persona) => PersonaLineup | Promise<PersonaLineup>;
   /** Base timestamp (ms) for match records; default caller supplies `Date.now()`. */
   readonly now?: number;
   /** Called for each game in order (also for unfinished ones with history null). */
@@ -345,15 +398,31 @@ export async function runPersonaFastBatch(
     const matchSeed = personaFastMatchSeed(seed, index);
     const matchId = deterministicUuid(`persona-fast:${seed}:${index}:match`);
     const roomId = deterministicUuid(`persona-fast:${seed}:${index}:room`);
+    const lineups =
+      options.lineupFor === undefined
+        ? null
+        : { p1: await options.lineupFor(p1), p2: await options.lineupFor(p2) };
+    const deckIds = {
+      p1: lineups?.p1.deckId ?? p1.tournamentDeckId,
+      p2: lineups?.p2.deckId ?? p2.tournamentDeckId,
+    };
     const outcome = playPersonaFastMatch({
       p1,
       p2,
       matchId,
       seed: matchSeed,
+      deckIds,
+      ...(lineups === null ? {} : { profiles: { p1: lineups.p1.profile, p2: lineups.p2.profile } }),
       ...(options.maxSteps === undefined ? {} : { maxSteps: options.maxSteps }),
       ...(options.player === undefined ? {} : { player: options.player }),
     });
-    const history = historyFor({ index, matchId, roomId, mode, now: baseNow }, p1, p2, outcome);
+    const history = historyFor(
+      { index, matchId, roomId, mode, now: baseNow },
+      p1,
+      p2,
+      deckIds,
+      outcome,
+    );
     const record: PersonaFastRecord = {
       index,
       matchId,
@@ -362,8 +431,8 @@ export async function runPersonaFastBatch(
       mode,
       p1,
       p2,
-      p1DeckId: p1.tournamentDeckId,
-      p2DeckId: p2.tournamentDeckId,
+      p1DeckId: deckIds.p1,
+      p2DeckId: deckIds.p2,
       winnerSeat: outcome.winner,
       winnerPersonaId: outcome.winner === null ? null : outcome.winner === "p1" ? p1.id : p2.id,
       reason: outcome.reason,
@@ -479,8 +548,9 @@ export function summarizePersonaFastRecords(
       p2Stats.wins += 1;
       p2Stats.asP2Wins += 1;
     }
-    const deck1 = p1Stats.deck;
-    const deck2 = p2Stats.deck;
+    // O deck de cada partida (a persona pode ter trocado de deck).
+    const deck1 = personaTournamentDeck(record.p1, record.p1DeckId);
+    const deck2 = personaTournamentDeck(record.p2, record.p2DeckId);
     if (deck1.id === deck2.id) {
       const row = deckRows.get(deck1.id) ?? {
         deck: deck1,

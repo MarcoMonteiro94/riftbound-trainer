@@ -489,11 +489,16 @@ export class QueueService {
     return check;
   }
 
-  private async resolvePersonaDeck(persona: Persona): Promise<ResolvedDeck> {
+  /**
+   * O deck da próxima partida da persona. Só aqui ela pode trocar (#1318):
+   * entre partidas, nunca numa sala já jogando ou num Rematch.
+   */
+  private async resolvePersonaDeck(rt: RoomRuntime, persona: Persona): Promise<ResolvedDeck> {
+    const deckId = await rt.personaProfiles.nextDeckId(persona);
     return resolveDeckChoice(
       {
         kind: "list",
-        list: personaDeckList(persona),
+        list: personaDeckList(persona, deckId),
         cosmetics: normalizeSeatCosmetics({ cardback: persona.cardBack }),
       },
       { deckName: persona.nick },
@@ -543,8 +548,8 @@ export class QueueService {
     let p2Deck: ResolvedDeck;
     try {
       [p1Deck, p2Deck] = await Promise.all([
-        this.resolvePersonaDeck(p1),
-        this.resolvePersonaDeck(p2),
+        this.resolvePersonaDeck(rt, p1),
+        this.resolvePersonaDeck(rt, p2),
       ]);
     } catch (error) {
       rt.onError(error);
@@ -674,7 +679,7 @@ export class QueueService {
 
     let personaDeck: ResolvedDeck;
     try {
-      personaDeck = await this.resolvePersonaDeck(persona);
+      personaDeck = await this.resolvePersonaDeck(rt, persona);
     } catch (error) {
       rt.onError(error);
       this.schedulePersonaRetry(rt, ticket);

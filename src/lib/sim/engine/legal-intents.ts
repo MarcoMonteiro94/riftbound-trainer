@@ -75,6 +75,25 @@ export function legalIntents(
   rules: EngineRules = DEFAULT_RULES,
   options: ApplyOptions = {},
 ): IntentInput[] {
+  const steps = legalIntentSteps(state, seat, defs, rules, options);
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  return step.value;
+}
+
+/**
+ * `legalIntents` em passos: um `yield` depois de cada dry run, que num estado
+ * com muitas opções de uma decisão pendente passa de centenas de ms no total.
+ * Quem divide o processo com outras partidas (o planejador das personas, #1318)
+ * pode devolver o controle entre eles. Lista e ordem são as mesmas.
+ */
+export function* legalIntentSteps(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
+  options: ApplyOptions = {},
+): Generator<undefined, IntentInput[], void> {
   if (state.status.kind === "finished") return [];
   // #126/#471: the candidates are built right here, so their confirmation is a dry run (no
   // Zod parse, settle, conservation per candidate or freeze); the same list, in the same order.
@@ -89,7 +108,16 @@ export function legalIntents(
     const candidates = decideCandidates(state, seat, defs, rules);
     // #599: the candidates of such a kind are legal by construction; skip their dry runs.
     const sure = decision.seat === seat && decisionKind(decision.kind, rules).candidatesAreLegal;
-    return [...(sure ? candidates : candidates.filter(check)), ...[concede].filter(check)];
+    const answers: IntentInput[] = [];
+    for (const candidate of candidates) {
+      if (sure) answers.push(candidate);
+      else {
+        if (check(candidate)) answers.push(candidate);
+        yield;
+      }
+    }
+    if (check(concede)) answers.push(concede);
+    return answers;
   }
   const candidates: IntentInput[] = [
     ...setupCandidates(state, seat),
@@ -99,13 +127,19 @@ export function legalIntents(
     concede,
   ];
   const offeredAbilities = new Set<string>();
-  return candidates.filter((intent) => {
-    if (intent.type !== "activateAbility") return check(intent);
-    const key = JSON.stringify([intent.sourceId, intent.abilityId]);
-    if (offeredAbilities.has(key) || !check(intent)) return false;
-    offeredAbilities.add(key);
-    return true;
-  });
+  const legal: IntentInput[] = [];
+  for (const intent of candidates) {
+    if (intent.type !== "activateAbility") {
+      if (check(intent)) legal.push(intent);
+    } else {
+      const key = JSON.stringify([intent.sourceId, intent.abilityId]);
+      if (offeredAbilities.has(key) || !check(intent)) continue;
+      offeredAbilities.add(key);
+      legal.push(intent);
+    }
+    yield;
+  }
+  return legal;
 }
 
 /**

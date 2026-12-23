@@ -231,6 +231,10 @@ estado vive no Supabase.
    mantê-las rodando sem interrupção é preciso `auto_stop_machines = "off"` (ou
    `min_machines_running = 1`), com o custo de 1 máquina `shared-cpu-1x` 512 MB
    sempre ligada; detalhes e o agendador em `docs/personas.md`.
+   A partir da #1318 as personas jogam com o planejador de turno (mais CPU que a
+   heurística; medição em `docs/personas-learning-1318.md`) e, com a migration
+   0017, guardam versões e trocam de deck. Sem a 0017 o servidor joga com o
+   catálogo. Migration e servidor novo só com o OK do Marco.
 
 4. Valide o servidor pelo hostname da Fly:
 

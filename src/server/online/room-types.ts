@@ -6,7 +6,8 @@
 import type { DeckIssue } from "@/lib/sim/cards";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import type { AccessTokenVerifier } from "./identity";
-import type { PersonaPlayer, PersonaSettings } from "./personas";
+import type { PersonaMatchProfile, PersonaPlayer, PersonaSettings } from "./personas";
+import type { SearchQueue } from "./search-queue";
 import type { OnlineLogger } from "./log";
 import type {
   GetSavedDeck,
@@ -68,8 +69,10 @@ export interface RoomManagerOptions {
   readonly schedule?: RoomScheduler;
   /** Persona simulation settings (#1315/#1317); disabled by default. */
   readonly persona?: Partial<PersonaSettings>;
-  /** Pluggable persona move chooser (#1317/#1329); default heuristic player. */
+  /** Pluggable persona move chooser (#1317/#1329); default turn planner. */
   readonly personaPlayer?: PersonaPlayer;
+  /** Persona search queue (default: the single queue of the process). */
+  readonly personaSearch?: SearchQueue;
   /** Optional observer for persona move timings (benchmarks/tests, #1315). */
   readonly onPersonaAction?: (sample: PersonaActionSample) => void;
 }
@@ -81,6 +84,8 @@ export interface SeatRuntime {
   readonly accountId?: string;
   /** Marca interna de persona (#1315); nunca vai para a view/protocolo. */
   readonly personaId?: string;
+  /** Versão, pesos e erro da persona nesta partida (#1318); interno. */
+  readonly personaProfile?: PersonaMatchProfile;
 }
 
 export type RoomStatus = "lobby" | "playing" | "finished" | "closed";
@@ -119,11 +124,11 @@ export interface PersonaActionSample {
   readonly seq: number;
   readonly optionCount: number;
   readonly delayMs: number;
-  /** Wall time of the persona's own decision (projected input + heuristic). */
+  /** Time the persona's search kept the CPU, summed over its slices (#1318). */
   readonly thinkMs: number;
-  /** Wall time of the whole persona move (choose + authoritative apply). */
+  /** Longest synchronous stretch of the move: a search slice or the apply. */
   readonly blockMs: number;
-  /** Process CPU time during the persona move (benchmarks). */
+  /** Process CPU time during the apply (benchmarks). */
   readonly cpuMs: number;
   readonly ok: boolean;
 }
