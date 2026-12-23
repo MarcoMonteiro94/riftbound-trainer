@@ -23,6 +23,8 @@ import {
   ONLY_FRIENDLY_TARGETS_WARNING,
   autoPlayPreview,
   autoPlaySummary,
+  executionLabel,
+  objectBounds,
   targetSides,
   targetSidesLabel,
   type CardView,
@@ -230,6 +232,8 @@ export function PlayTable({
     decisionId: string;
     cardId: string;
     name: string;
+    /** 820.2: the latest [Repeat] execution whose choice opened on the table. */
+    execution?: number;
   } | null>(null);
   // #579: the pick learns, in the same update, that the choice is a play's
   // target, so one tap answers it and the phone opens no sheet over the hand.
@@ -272,9 +276,9 @@ export function PlayTable({
       });
     }
   }
-  // #1390: "Deal 3 to a unit. Deal 3 to a unit." asks one target per line while
-  // the spell is played. Keep the table target mode on the next choice of the
-  // same play (same source card) instead of falling back to a decision modal.
+  // #1390: "Deal 3 to a unit. Deal 3 to a unit." asks one target per line while the spell is
+  // played; #1407: each [Repeat] execution starts on the table too. Keep the table target mode
+  // for those choices of the same play; the others ("up to 1 other") open the decision sheet.
   if (targetSource !== null) {
     const pending = view.pendingDecision;
     if (pending === null) {
@@ -285,7 +289,11 @@ export function PlayTable({
       pending.params.source === targetSource.cardId &&
       pending.id !== targetSource.decisionId
     ) {
-      setTargetSourceState({ ...targetSource, decisionId: pending.id });
+      const { min, max } = objectBounds(pending);
+      const execution = Number(pending.params.execution ?? 1);
+      if ((min === 1 && max === 1) || execution > (targetSource.execution ?? 1)) {
+        setTargetSourceState({ ...targetSource, decisionId: pending.id, execution });
+      }
     }
   }
   if (rejection !== null && rejection.nonce !== rejectionNonce.current) {
@@ -1104,6 +1112,9 @@ export function PlayTable({
                   <ToastIcon kind="target" />
                   <p>
                     Choose target from {targetMode.sourceName}
+                    {pendingDecision !== null && executionLabel(pendingDecision) !== null
+                      ? ` (${executionLabel(pendingDecision)})`
+                      : null}
                     {targetTally !== null ? (
                       <>
                         {" · "}

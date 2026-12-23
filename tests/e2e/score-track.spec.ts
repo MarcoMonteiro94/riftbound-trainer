@@ -153,3 +153,113 @@ test("844x390: each track has its own room and overlaps no zone", async ({ page 
   expect(result.overlaps).toEqual([]);
   expect(result.scroll).toEqual([0, 0]);
 });
+
+const WIDE_LANDSCAPE = [
+  [915, 412],
+  [926, 428],
+  [932, 430],
+  [956, 440],
+] as const;
+
+type LandscapeMeasure = {
+  nodeWidths: number[];
+  cut: string[];
+  overlaps: string[];
+  cards: {
+    hand: { w: number; h: number }[];
+    base: { w: number; h: number }[];
+    battlefield: { w: number; h: number }[];
+  };
+  scroll: [number, number];
+};
+
+async function measureLandscape(
+  page: Page,
+  scenario: string,
+  width: number,
+  height: number,
+): Promise<LandscapeMeasure> {
+  await page.setViewportSize({ width, height });
+  await page.goto(`/practice?scenario=${scenario}`);
+  await expect(page.locator(TABLE)).toBeVisible();
+  return page.evaluate((TABLE) => {
+    const root = document.querySelector<HTMLElement>(TABLE)!;
+    const nodes: { side: string; rect: DOMRect }[] = [];
+    for (const side of ["you", "opponent"] as const) {
+      const track = root.querySelector<HTMLElement>(`[data-testid="score-track-${side}"]`)!;
+      for (const node of track.querySelectorAll<HTMLElement>("[data-node]")) {
+        nodes.push({ side, rect: node.getBoundingClientRect() });
+      }
+    }
+    const cut: string[] = [];
+    for (const { side, rect } of nodes) {
+      if (
+        rect.left < -0.5 ||
+        rect.top < -0.5 ||
+        rect.right > innerWidth + 0.5 ||
+        rect.bottom > innerHeight + 0.5
+      ) {
+        cut.push(`${side} node off screen`);
+      }
+    }
+    const overlaps: string[] = [];
+    const obstacles = root.querySelectorAll<HTMLElement>(
+      '[data-card-id], [data-testid^="player-plate-"], [data-pile="rune-deck"], section[aria-label*="Rune"]',
+    );
+    for (const el of obstacles) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.display === "none") continue;
+      const name =
+        el.getAttribute("aria-label") ??
+        el.dataset.testid ??
+        el.dataset.cardId ??
+        el.dataset.pile ??
+        el.tagName;
+      for (const { side, rect } of nodes) {
+        const x = Math.min(rect.right, r.right) - Math.max(rect.left, r.left);
+        const y = Math.min(rect.bottom, r.bottom) - Math.max(rect.top, r.top);
+        if (x > 1 && y > 1) overlaps.push(`${side} × ${name}`);
+      }
+    }
+    const sizes = (selector: string) =>
+      [...root.querySelectorAll<HTMLElement>(selector)].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width * 100) / 100, h: Math.round(r.height * 100) / 100 };
+      });
+    const cards = {
+      hand: sizes('[data-area="hand"] [data-card-id]'),
+      base: sizes('[data-area="you"] section[aria-label="Your Base"] [data-card-id]'),
+      battlefield: sizes('[data-area="battlefield"] [data-card-id]'),
+    };
+    const scrolling = document.scrollingElement!;
+    return {
+      nodeWidths: nodes.map(({ rect }) => Math.round(rect.width * 100) / 100).sort((a, b) => a - b),
+      cut,
+      overlaps: [...new Set(overlaps)],
+      cards,
+      scroll: [scrolling.scrollWidth - innerWidth, scrolling.scrollHeight - innerHeight],
+    };
+  }, TABLE);
+}
+
+test("wide landscape phone: same 14px track and cards as 844x390, nothing cut or covered", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  for (const scenario of ["main-phase", "annie-ready-runes-late", "base-fan-1244"] as const) {
+    const baseline = await measureLandscape(page, scenario, 844, 390);
+    expect(baseline.scroll, `${scenario} 844x390 scroll`).toEqual([0, 0]);
+    for (const [width, height] of WIDE_LANDSCAPE) {
+      const label = `${scenario} ${width}x${height}`;
+      const result = await measureLandscape(page, scenario, width, height);
+      expect(result.nodeWidths, `${label} node count`).toHaveLength(18);
+      expect(result.nodeWidths, `${label} nodes same size as 844x390`).toEqual(baseline.nodeWidths);
+      expect(result.cut, `${label} cut nodes`).toEqual([]);
+      expect(result.overlaps, `${label} covered nodes`).toEqual([]);
+      expect(result.scroll, `${label} scroll`).toEqual([0, 0]);
+      expect(result.cards, `${label} cards same size as 844x390`).toEqual(baseline.cards);
+    }
+  }
+});

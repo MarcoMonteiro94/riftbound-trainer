@@ -123,8 +123,8 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 - `ready`
 - `recall`
 - `recycle`
-- `remakeChoices`
 - `removeCounter`
+- `repeatExecution`
 - `replaceBattlefield`
 - `restoreBattlefield`
 - `restrictPlayer`

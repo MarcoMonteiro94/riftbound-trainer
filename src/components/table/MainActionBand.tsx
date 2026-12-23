@@ -21,6 +21,7 @@ import {
   chooseOptionQuestion,
   locationLabel,
   modeBounds,
+  executionLabel,
   modeInstruction,
   numberBounds,
   objectBounds,
@@ -131,7 +132,7 @@ export function decisionQuestion(
       return `Choose a number from ${bounds.min} to ${bounds.max}.`;
     }
     case "chooseMode":
-      return modeInstruction(modeBounds(decision));
+      return modeInstruction(modeBounds(decision), executionLabel(decision));
     case "choosePlayer": {
       const options = decision.options.filter(
         (option): option is string => typeof option === "string",

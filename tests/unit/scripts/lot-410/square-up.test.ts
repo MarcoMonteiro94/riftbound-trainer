@@ -71,16 +71,13 @@ describe("Square Up: [Repeat] — Discard 1. Give a unit [Assault 4] this turn."
       cost: { energy: 4, power: [] },
     });
     game.apply(answerOffer(game, true));
-    expect(game.state.runePools.p1.energy).toBe(0);
-    // The spell resolves; the Repeat asks for the target again.
-    while (game.state.pendingDecision === null && game.state.chain.items.length > 0) {
-      game.passBoth();
-    }
+    // 820.2: the second target is chosen as it is played.
     expect(game.state.pendingDecision).toMatchObject({
       kind: "chooseObjects",
       seat: "p1",
     });
     answer(game, [second!]);
+    expect(game.state.runePools.p1.energy).toBe(0);
     resolveAll(game);
     expect(namedIn(game, "p1", "trash", filler.id)).toHaveLength(1);
     expect(assaultOf(game, first!)).toBe(4);

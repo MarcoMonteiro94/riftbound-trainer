@@ -111,6 +111,12 @@ export interface ExecutorFrame {
    */
   readonly modes: readonly number[];
   /**
+   * 820.2: the modes of each additional execution of a [Repeat], chosen as the
+   * spell is played (`[0]` is the second execution). Its targets are in
+   * `targets`, under `executionBind(bind, execution)`.
+   */
+  readonly repeatModes?: readonly (readonly number[])[];
+  /**
    * 359.3.e.7: the targets (names in `targets`) of which none is still legal
    * as the effect begins resolving. An action that reads one is not executed
    * (it is skipped like an impossible step, 359.3.e.6).
@@ -177,12 +183,13 @@ export type StepOutcome =
       /** Per-card Locations a step binds (`bindLocations`). */
       readonly cardLocations?: Readonly<Record<string, Readonly<Record<string, Location>>>>;
       /**
-       * New targets for the effect's `choose`/`split` steps (820.2: a [Repeat]
-       * makes its choices again): they replace `frame.targets`, and what was
-       * invalid is valid again.
+       * The targets, modes and bindings of the next execution of a [Repeat]
+       * (820.1.d): they replace the frame's, with what is `invalid` among them.
        */
       readonly remodes?: readonly number[];
       readonly retarget?: Readonly<Record<string, readonly CardInstanceId[]>>;
+      readonly invalid?: readonly string[];
+      readonly rebind?: Readonly<Record<string, BoundValue>>;
     }
   | {
       readonly ask: DecisionRequest;
@@ -575,6 +582,12 @@ function settle(
       Object.entries(outcome.retarget).map(([bind, ids]) => [bind, [...ids]]),
     );
     delete run.frame.invalid;
+  }
+  if (outcome.invalid !== undefined) run.frame.invalid = [...outcome.invalid];
+  if (outcome.rebind !== undefined) {
+    run.frame.bindings = Object.fromEntries(
+      Object.entries(outcome.rebind).map(([name, value]) => [name, copyValue(value)]),
+    );
   }
   for (const [name, value] of Object.entries(outcome.binds ?? {})) {
     run.frame.bindings[name] = copyValue(value);

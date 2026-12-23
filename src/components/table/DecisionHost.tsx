@@ -38,6 +38,8 @@ import {
   objectNoun,
   objectsCounter,
   objectsProblem,
+  earlierChoices,
+  executionLabel,
   objectsPrompt,
   isWeaponmasterChoice,
   describeEquipmentOptions,
@@ -363,7 +365,7 @@ function ModesPanel({ seat, decision }: DecisionPanelProps) {
         if (ready) send(answer);
       }}
     >
-      <p className={styles.lead}>{modeInstruction(bounds)}</p>
+      <p className={styles.lead}>{modeInstruction(bounds, executionLabel(decision))}</p>
       <ul className={styles.options}>
         {modes.map((mode, index) =>
           bounds.repeat ? (
@@ -537,6 +539,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // behind a toggle so the sheet stays a bar under the table.
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
+  const earlier = earlierChoices(decision, (id) => peekName(id, "Unknown card"));
   return (
     <form
       className={styles.panel}
@@ -569,6 +572,11 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
             </>
           ) : null}
         </p>
+        {earlier === null ? null : (
+          <p className={styles.muted} data-testid="objects-earlier">
+            {earlier}
+          </p>
+        )}
         {offBoard ? null : (
           <p className={`${styles.muted} ${styles.tableHint}`} data-objects-hint="">
             Tap them on the table or in the list.
