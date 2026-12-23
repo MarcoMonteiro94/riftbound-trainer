@@ -429,7 +429,7 @@ jobs:
       - id: specs
         run: |
           # HEAD^1 é a main que o CI juntou: src, tools e scripts ficam sempre da mesma versão.
-          SPECS=$(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- 'tests/e2e/real-play/*.spec.ts' | tr '\n' ' ')
+          SPECS=$(git diff --name-only --diff-filter=AM HEAD^1 HEAD | node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/red-first-specs.ts)
           echo "list=$SPECS" >> "$GITHUB_OUTPUT"
           echo "specs: ${SPECS:-none}"
       - if: steps.specs.outputs.list != ''
