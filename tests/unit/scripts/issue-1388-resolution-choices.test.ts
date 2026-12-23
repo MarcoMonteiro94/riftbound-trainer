@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
+import type { CardDefinition } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
+import { defsOf, dummy, free, makeGame, namedIn, setPool } from "./lot-487/helpers";
 
 /**
  * #1388: um alvo (355.10) é escolhido quando a mágica ou habilidade entra na Chain
@@ -42,12 +44,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "Chronobreak:unit": "order among the units it just banished",
   "Arise!:chosen": "tokens created by this resolution (#1390)",
   // Desvios conhecidos, fora desta issue.
-  "Falling Star:second": "388.1.a Do this twice (#1390)",
-  "Icathian Rain:t2": "388.1.a Do this 6 times (same model as #1390)",
-  "Icathian Rain:t3": "388.1.a Do this 6 times",
-  "Icathian Rain:t4": "388.1.a Do this 6 times",
-  "Icathian Rain:t5": "388.1.a Do this 6 times",
-  "Icathian Rain:t6": "388.1.a Do this 6 times",
   "Dragon's Rage:other": "needs the move destination at play time (355.4)",
   "Battle Preparations:runes": "friendly runes, chosen after the cost exhausts them",
   "Relentless Pursuit:equipment": "friendly Equipment, no Deflect",
@@ -77,5 +73,29 @@ describe("#1388: choices made at resolution", () => {
         .filter((key) => !Object.hasOwn(ALLOWED, key)),
     );
     expect(unlisted).toEqual([]);
+  });
+});
+
+describe("#1388: Deflect on a spell's play-time targets", () => {
+  it("Falling Star charges Deflect twice for the same unit chosen by both lines (809.1.c)", () => {
+    const star = free("Falling Star");
+    const shield: CardDefinition = {
+      ...dummy("star-deflect", 10),
+      keywords: [{ id: "deflect" }],
+    };
+    const game = makeGame(
+      { p1: { hand: [star.id] }, p2: { base: [shield.id] } },
+      defsOf(star, shield),
+    );
+    const [shieldId] = namedIn(game, "p2", "base", shield.id);
+    setPool(game, 0, { fury: 2 });
+    game.play(star.id);
+    // One legal unit: both lines choose it while playing, and Deflect is added twice to the play's cost.
+    const item = game.state.chain.items[0]!;
+    expect(game.state.pendingDecision).toBeNull();
+    expect(item.frame?.targets).toEqual({ first: [shieldId], second: [shieldId] });
+    expect(item.paidCost).toEqual({ energy: 0, power: ["A", "A"] });
+    expect(game.state.runePools.p1.power.fury).toBe(0);
+    expect(game.state.cards[shieldId!]!.damage).toBe(0);
   });
 });
