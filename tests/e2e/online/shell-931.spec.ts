@@ -58,7 +58,7 @@ for (const viewport of VIEWPORTS) {
       const pageB = await contextB.newPage();
 
       // Hub: keeps the workspace shell and labels the breadcrumb "Online".
-      await pageA.goto("/online?seed=7");
+      await pageA.goto("/online");
       await expect(pageA.getByTestId("play-go")).toBeVisible();
       const header = pageA.getByTestId("site-header");
       await expect(header).toBeVisible();
@@ -77,6 +77,8 @@ for (const viewport of VIEWPORTS) {
       }
 
       // Create a room; the room route (lobby and match) owns the viewport.
+      // Com seed, /online abre o hub de sala, e a partida fica reproduzível.
+      await pageA.goto("/online?seed=7");
       await openPrivateRoom(pageA);
       await pageA.getByTestId("online-create-name").fill("Ana");
       await pageA.getByTestId("online-create").click();

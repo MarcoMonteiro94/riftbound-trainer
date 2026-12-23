@@ -316,14 +316,23 @@ async function openContext(
   return { context, page, track, close };
 }
 
+/** O hub de sala com amigo (#1303); `/online` puro é a mesa do Play. */
+async function openPrivate(page: Page): Promise<void> {
+  await page.goto("/online?view=room");
+  await page.getByTestId("open-private").click();
+}
+
 async function createRoom(
   page: Page,
   options: { readonly name?: string; readonly seed?: number } = {},
 ): Promise<string> {
-  await page.goto("/online");
+  await openPrivate(page);
   await expect(page.getByTestId("online-lobby")).toHaveCount(0);
   if (options.name !== undefined) await page.getByTestId("online-create-name").fill(options.name);
-  if (options.seed !== undefined) await page.getByTestId("online-seed").fill(String(options.seed));
+  if (options.seed !== undefined) {
+    await page.getByText("Room options", { exact: true }).click();
+    await page.getByTestId("online-seed").fill(String(options.seed));
+  }
   await page.getByTestId("online-create").click();
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
   await expect(page.getByTestId("online-lobby")).toBeVisible(EXPECT);
@@ -331,7 +340,7 @@ async function createRoom(
 }
 
 async function joinRoomByCode(page: Page, code: string, name?: string): Promise<void> {
-  await page.goto("/online");
+  await openPrivate(page);
   if (name !== undefined) await page.getByTestId("online-join-name").fill(name);
   await page.getByTestId("online-join-code").fill(code);
   await page.getByTestId("online-join").click();
@@ -458,7 +467,7 @@ async function hiddenOpponentInDom(page: Page, forbidden: readonly string[]): Pr
 
 async function sessionToken(page: Page, code: string): Promise<string | null> {
   return page.evaluate((roomCode) => {
-    const stored = window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`);
+    const stored = window.localStorage.getItem(`riftbound.online.session.${roomCode}`);
     if (stored === null) return null;
     return (JSON.parse(stored) as { token?: string }).token ?? null;
   }, code);
@@ -478,6 +487,7 @@ async function hubEntry(scenario: ScenarioInput): Promise<void> {
   const a = await scenario.openContext("a", DESKTOP);
 
   await a.page.goto("/online?seed=abc");
+  await a.page.getByTestId("open-private").click();
   await expect(a.page.getByTestId("online-seed-error")).toContainText(
     "Seed must be a whole number between 0 and 4294967295.",
   );
@@ -488,26 +498,10 @@ async function hubEntry(scenario: ScenarioInput): Promise<void> {
     createDisabled: await a.page.getByTestId("online-create").isDisabled(),
   });
 
-  await a.page.goto("/online");
-  await expect(a.page.getByRole("heading", { name: "Online 1v1" })).toBeVisible();
-  await measureTargets(ev, a.page, "hub-desktop", [
-    "online-create",
-    "online-join",
-    "quick-match-deck",
-    "quick-match",
-    "watch-room",
-  ]);
+  await a.page.goto("/online?view=room");
+  await expect(a.page.getByRole("heading", { name: "Play online" })).toBeVisible();
+  await measureTargets(ev, a.page, "hub-desktop", ["open-private", "watch-room"]);
   await shot(ev, a.page, "02-hub");
-
-  await a.page.getByTestId("online-join-code").fill("ab");
-  await a.page.getByTestId("online-join").click();
-  await expect(a.page.getByTestId("online-hub-error")).toContainText(
-    "Enter a room code (4–16 uppercase letters and digits).",
-  );
-  await expect(a.page).toHaveURL(/\/online$/);
-  record(ev, "invalid join code", {
-    error: await a.page.getByTestId("online-hub-error").textContent(),
-  });
 
   await a.page.getByTestId("watch-room-code-input").fill("ab");
   await a.page.getByTestId("watch-room").click();
@@ -518,7 +512,20 @@ async function hubEntry(scenario: ScenarioInput): Promise<void> {
     error: await a.page.getByTestId("watch-entry-error").textContent(),
   });
 
+  await a.page.getByTestId("open-private").click();
+  await measureTargets(ev, a.page, "hub-private", ["online-create", "online-join"]);
+  await a.page.getByTestId("online-join-code").fill("ab");
+  await a.page.getByTestId("online-join").click();
+  await expect(a.page.locator("#join-error")).toContainText(
+    "Enter a room code (4–16 uppercase letters and digits).",
+  );
+  await expect(a.page).toHaveURL(/\/online\?view=room$/);
+  record(ev, "invalid join code", {
+    error: await a.page.locator("#join-error").textContent(),
+  });
+
   await a.page.getByTestId("online-create-name").fill("Ana");
+  await a.page.getByText("Room options", { exact: true }).click();
   await a.page.getByTestId("online-seed").fill(String(SEED));
   await a.page.getByTestId("online-create").click();
   await expect(a.page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
@@ -667,6 +674,13 @@ async function roomLobby(scenario: ScenarioInput): Promise<void> {
   await shot(ev, pageA, "04-setup");
 }
 
+async function chooseDeck(page: Page, id: "annie" | "garen"): Promise<void> {
+  await page.getByTestId("play-you").getByRole("button", { name: "Change deck" }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose your deck" });
+  await dialog.getByTestId(`deck-tile-${id}`).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 async function quickMatch(scenario: ScenarioInput): Promise<void> {
   const { ev } = scenario;
   const a = await scenario.openContext("a", DESKTOP);
@@ -674,24 +688,21 @@ async function quickMatch(scenario: ScenarioInput): Promise<void> {
   const c = await scenario.openContext("c", DESKTOP);
 
   await a.page.goto("/online");
-  await a.page.getByTestId("quick-match").click();
-  await expect(a.page.getByTestId("quick-match-waiting")).toBeVisible();
-  await expect(a.page.getByTestId("quick-match-waiting")).toHaveText("Searching for an opponent…");
-  await expect(a.page.getByTestId("quick-match-cancel")).toBeVisible();
+  await a.page.getByTestId("play-go").click();
+  await expect(a.page.getByTestId("queue-status")).toHaveText("Searching for a Casual opponent…");
+  await expect(a.page.getByTestId("queue-cancel")).toHaveText("Cancel search");
   await shot(ev, a.page, "01-searching");
-  await a.page.getByTestId("quick-match-cancel").click();
-  await expect(a.page.getByTestId("quick-match")).toBeVisible();
-  await expect(a.page.getByTestId("quick-match-waiting")).toHaveCount(0);
+  await a.page.getByTestId("queue-cancel").click();
+  await expect(a.page.getByTestId("play-go")).toBeVisible();
   await expect(a.page).toHaveURL(/\/online$/);
   record(ev, "cancel wait", { url: a.page.url() });
 
-  await expect(a.page.getByTestId("quick-match-deck")).toHaveValue("starter:annie");
-  await a.page.getByTestId("quick-match-deck").selectOption("starter:garen");
-  await a.page.getByTestId("quick-match").click();
-  await expect(a.page.getByTestId("quick-match-waiting")).toBeVisible();
+  await chooseDeck(a.page, "garen");
+  await a.page.getByTestId("play-go").click();
+  await expect(a.page.getByTestId("queue-cancel")).toHaveText("Cancel search");
   await b.page.goto("/online");
-  await expect(b.page.getByTestId("quick-match-deck")).toHaveValue("starter:annie");
-  await b.page.getByTestId("quick-match").click();
+  await chooseDeck(b.page, "annie");
+  await b.page.getByTestId("play-go").click();
   await expect(a.page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
   await expect(b.page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
   const codeA = a.page.url().split("/").at(-1)!;
@@ -718,13 +729,13 @@ async function quickMatch(scenario: ScenarioInput): Promise<void> {
   await shot(ev, a.page, "02-paired-setup");
 
   await c.page.goto("/online");
-  await c.page.getByTestId("quick-match").click();
-  await expect(c.page.getByTestId("quick-match-waiting")).toBeVisible();
+  await c.page.getByTestId("play-go").click();
+  await expect(c.page.getByTestId("queue-cancel")).toHaveText("Cancel search");
   await c.page.waitForTimeout(800);
   await expect(c.page).toHaveURL(/\/online$/);
   await expect(c.page.getByTestId("match-table")).toHaveCount(0);
-  await c.page.getByTestId("quick-match-cancel").click();
-  await expect(c.page.getByTestId("quick-match")).toBeVisible();
+  await c.page.getByTestId("queue-cancel").click();
+  await expect(c.page.getByTestId("play-go")).toBeVisible();
   record(ev, "third player stays out", { url: c.page.url() });
 }
 
@@ -1184,7 +1195,7 @@ async function spectatorWatch(scenario: ScenarioInput): Promise<void> {
     "href",
     `/online/watch/${code}`,
   );
-  await c.page.goto("/online");
+  await c.page.goto("/online?view=room");
   await c.page.getByTestId("watch-room-code-input").fill(code);
   await c.page.getByTestId("watch-room").click();
   await expect(c.page).toHaveURL(new RegExp(`/online/watch/${code}$`), EXPECT);
@@ -1280,16 +1291,10 @@ async function mobileFlow(scenario: ScenarioInput): Promise<void> {
   const a = await scenario.openContext("a", MOBILE, { mobile: true });
   const b = await scenario.openContext("b", MOBILE, { mobile: true });
 
-  await a.page.goto("/online");
-  await expect(a.page.getByRole("heading", { name: "Online 1v1" })).toBeVisible();
+  await a.page.goto("/online?view=room");
+  await expect(a.page.getByRole("heading", { name: "Play online" })).toBeVisible();
   await assertNoHorizontalOverflow(ev, a.page, "hub");
-  await measureTargets(ev, a.page, "hub", [
-    "online-create",
-    "online-join",
-    "quick-match-deck",
-    "quick-match",
-    "watch-room",
-  ]);
+  await measureTargets(ev, a.page, "hub", ["open-private", "watch-room"]);
   await shot(ev, a.page, "01-hub-mobile");
 
   const code = await createRoom(a.page, { name: "Ana", seed: SEED });

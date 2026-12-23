@@ -323,7 +323,9 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
   await expect(offlineTable).toContainText("Bot and Same device still work.");
   await expect(page.getByTestId("play-go")).toBeDisabled();
   await chooseMode(page, "Friend");
-  for (const name of ["Join", "Watch"]) {
+  // No celular, Join e Watch ficam dentro da janela "I have a code".
+  const roomButtons = page.viewportSize()!.width < 980 ? ["I have a code"] : ["Join", "Watch"];
+  for (const name of roomButtons) {
     await expect(page.getByTestId("play-opponent").getByRole("button", { name })).toBeDisabled();
   }
   await expect(page.getByTestId("play-notice")).toHaveCount(0);
