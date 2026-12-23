@@ -20,6 +20,28 @@ const MAX_OPTIONAL_STEPS = 6;
 
 const OPTIONAL_KEYWORDS = new Set(["accelerate", "repeat", "showOff"]);
 
+const INSTANCE_ID = /^(?:c|ch|tr|dl|dc|pv)(\d+)$/;
+
+/**
+ * One above every id derived from `nextInstance` exposed in `state`: the
+ * projected view scrubs the counter to 0, so a dry run must mint above the
+ * visible ids instead of colliding with them (#1443).
+ */
+function nextInstanceAbove(state: GameState): number {
+  let next = state.nextInstance;
+  const scan = (id: string) => {
+    const match = INSTANCE_ID.exec(id);
+    if (match !== null) next = Math.max(next, Number(match[1]) + 1);
+  };
+  for (const id of Object.keys(state.cards)) scan(id);
+  for (const item of state.chain.items) scan(item.id);
+  for (const trigger of state.pendingTriggers) scan(trigger.id);
+  for (const delayed of state.delayed) scan(delayed.id);
+  if (state.pendingDecision !== null) scan(state.pendingDecision.id);
+  for (const replacement of state.replacements) scan(replacement.id);
+  return next;
+}
+
 export interface AutoPlayTarget {
   readonly id: string;
   readonly name: string;
@@ -71,7 +93,9 @@ export function autoPlayPreview(
   const cardId = intent.cardId as CardInstanceId;
   const cardName = defs[state.cards[cardId]?.defId ?? ""]?.name ?? "this card";
   try {
-    let next = applyIntent(state, intent, defs, rules).state;
+    const ceiling = nextInstanceAbove(state);
+    const start = state.nextInstance < ceiling ? { ...state, nextInstance: ceiling } : state;
+    let next = applyIntent(start, intent, defs, rules).state;
     for (let step = 0; step < MAX_OPTIONAL_STEPS; step += 1) {
       const pending = next.pendingDecision;
       if (pending === null) break;
