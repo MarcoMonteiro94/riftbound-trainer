@@ -91,6 +91,14 @@ export function isBetaGatedApiPath(pathname: string): boolean {
   return BETA_API_ROUTES.some((route) => matchesRoute(pathname, route));
 }
 
+/**
+ * Área do admin (#1362): para quem não é admin estes caminhos respondem como uma
+ * rota que não existe.
+ */
+export function isAdminOnlyPath(pathname: string): boolean {
+  return matchesRoute(pathname, "/admin") || matchesRoute(pathname, "/api/admin");
+}
+
 export const UNAUTHORIZED_MESSAGE = "Sign in to continue.";
 
 const CONTROL_OR_BACKSLASH = /[\\\u0000-\u001f\u007f]/;
