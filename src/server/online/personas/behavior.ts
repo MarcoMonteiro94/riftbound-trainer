@@ -42,6 +42,8 @@ export interface PersonaSettings {
   readonly maxConcurrentMatches: number;
   /** Mesas simultâneas persona x persona (0 desliga; 2 por padrão quando ligadas, #1317). */
   readonly tables: number;
+  /** Mesas persona x persona param enquanto uma pessoa joga (#1356). */
+  readonly pauseTables: boolean;
   /** Ranked entre pessoa e persona (desligado até os pontos das personas estabilizarem, #1317). */
   readonly rankedMatches: boolean;
   /** Espera mínima/máxima do ticket Casual antes da persona entrar (sorteada). */
@@ -57,6 +59,7 @@ export const DEFAULT_PERSONA_SETTINGS: PersonaSettings = Object.freeze({
   enabled: false,
   maxConcurrentMatches: 3,
   tables: 2,
+  pauseTables: true,
   rankedMatches: false,
   waitMinMs: 20_000,
   waitMaxMs: 30_000,

@@ -6,6 +6,7 @@ import { listInvitesForAdmin } from "@/lib/auth/invite-service";
 import { toInviteListItem, type InviteListItem } from "@/lib/auth/invites";
 import { getViewer } from "@/lib/auth/profile";
 import { isAdminEmail } from "@/lib/admin";
+import { adminLinksFor } from "@/lib/admin-links";
 import { getDb } from "@/lib/db";
 import { readWithDeadline } from "@/lib/db/read";
 import { getOwnerId } from "@/lib/auth/server";
@@ -49,6 +50,7 @@ export default async function AccountPage() {
       premium={viewer?.premium === true}
       showStatsLink={canUseBetaFeatures(user)}
       admin={admin}
+      adminLinks={adminLinksFor(user.email)}
       invitesConfigured={configured}
       initialInvites={initialInvites}
       offlinePack={<AccountOfflinePack decks={decks} />}

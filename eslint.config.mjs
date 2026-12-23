@@ -72,6 +72,42 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // The replay timeline (#1364) is pure too; it only reads the client's log formatter.
+  {
+    files: ["src/lib/sim/replay/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              ...PURE_IMPORTS,
+              group: PURE_IMPORTS.group.filter((path) => path !== "@/lib/sim/client/*"),
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // The database schema never reaches the browser bundle (#1370): UI code may only read its types.
+  {
+    files: ["src/app/**", "src/components/**", "src/lib/sim/client/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^@/lib/db|(^|/)lib/db)/schema$",
+              allowTypeImports: true,
+              message:
+                "the schema must not reach the client bundle: put shared constants in a dependency-free module",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Dependencies only go down: scripts import the engine, never the other way round.
   {
     files: ["src/lib/sim/engine/**"],

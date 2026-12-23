@@ -1,5 +1,5 @@
 /**
- * Medição da #1317: processo do servidor online (RoomManager + QueueService
+ * Medição da #1317/#1356: processo do servidor online (RoomManager + QueueService
  * em memória, o mesmo runtime do `main.ts`) com 2 mesas de personas
  * (persona x persona) e 1 partida entre pessoas (humano x humano) ao mesmo
  * tempo. Mede CPU e memória do processo durante uma janela fixa, garantindo
@@ -9,10 +9,29 @@
  * traz o atraso do event loop (`monitorEventLoopDelay`, que inclui o
  * intervalo de amostragem de 5 ms) e o tempo de busca por jogada.
  *
- * Uso:
- *   nice -n 10 taskset -c 0 pnpm exec tsx scripts/bench/persona-tables-load.ts --seconds=60
- *   ... --turn-scale=0.05 (mesas mais rápidas para estressar CPU)
- *   ... --player=heuristic (controle: o jogador das personas da #1317)
+ * #1356: o motor precisa rodar empacotado, como no deploy (com
+ * `NODE_ENV=production` o `tsx` carrega o build de produção do Immer e o
+ * `readable` do engine devolve estado velho, #1359). Empacote com as opções do
+ * `build-online.ts` e rode o .cjs com `node`:
+ *
+ *   pnpm exec esbuild scripts/bench/persona-tables-load.ts --bundle \
+ *     --platform=node --format=cjs --target=node22 --alias:@=./src \
+ *     --outfile=dist/persona-bench.cjs
+ *   NODE_ENV=production nice -n 10 taskset -c 0 node dist/persona-bench.cjs
+ *
+ * A cota da Fly (`shared-cpu-1x`: 5 ms a cada 80 ms, saldo esgotado) vem de um
+ * container: `scripts/bench/persona-fly-quota.sh`.
+ *
+ * Opções:
+ *   --seconds=60            janela medida
+ *   --turn-scale=1          < 1 acelera o ritmo das personas
+ *   --player=planner        ou heuristic (jogador das partidas com pessoa e mesas)
+ *   --tables=2              mesas persona x persona (0: pausadas)
+ *   --table-player=same     ou planner | heuristic: jogador só das mesas
+ *   --table-budget=N        orçamento do planejador nas mesas (padrão 120)
+ *   --pause-tables=1        mesas param com pessoa jogando (0: desliga)
+ *   --persona-matches=0     partidas pessoa x persona além da entre pessoas
+ *   --settle-ms=0           espera depois do setup (para o host aplicar a cota)
  *
  * O relatório sai em JSON no stdout (RSS/VmHWM em MiB, CPU em ms e % de 1 CPU).
  */
@@ -27,8 +46,18 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { DEFAULT_PERSONA_SETTINGS, heuristicPersonaPlayer } from "@/server/online/personas";
-import { SearchQueue, type SearchOutcome } from "@/server/online/search-queue";
+import {
+  DEFAULT_PERSONA_SETTINGS,
+  heuristicPersonaPlayer,
+  openPersonaBrain,
+  plannerPersonaPlayer,
+  type PersonaPlayer,
+} from "@/server/online/personas";
+import {
+  SearchQueue,
+  type SearchOutcome,
+  type SearchRunOptions,
+} from "@/server/online/search-queue";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { PersonaActionSample } from "@/server/online/room-types";
@@ -42,18 +71,36 @@ const { values } = parseArgs({
     "turn-scale": { type: "string", default: "1" },
     "human-delay-ms": { type: "string", default: "700" },
     player: { type: "string", default: "planner" },
+    tables: { type: "string", default: "2" },
+    "table-player": { type: "string", default: "same" },
+    "table-budget": { type: "string" },
+    "persona-matches": { type: "string", default: "0" },
+    "pause-tables": { type: "string", default: "1" },
+    "settle-ms": { type: "string", default: "0" },
   },
 });
 const seconds = Math.max(1, Number(values.seconds));
 const turnScale = Math.max(0, Number(values["turn-scale"]));
 const humanDelayMs = Math.max(0, Number(values["human-delay-ms"]));
-if (![seconds, turnScale, humanDelayMs].every(Number.isFinite)) {
+const tables = Math.max(0, Math.trunc(Number(values.tables)));
+const personaMatches = Math.max(0, Math.trunc(Number(values["persona-matches"])));
+const settleMs = Math.max(0, Number(values["settle-ms"]));
+const pauseTables = values["pause-tables"] !== "0";
+const tableBudget =
+  values["table-budget"] === undefined ? undefined : Number(values["table-budget"]);
+const tablePlayer = values["table-player"] === "same" ? values.player : values["table-player"];
+if (![seconds, turnScale, humanDelayMs, tables, personaMatches, settleMs].every(Number.isFinite)) {
   throw new Error("numeric options must be finite");
 }
 
-if (values.player !== "planner" && values.player !== "heuristic") {
-  throw new Error("--player must be planner or heuristic");
+for (const player of [values.player, tablePlayer]) {
+  if (player !== "planner" && player !== "heuristic") {
+    throw new Error("--player and --table-player must be planner or heuristic");
+  }
 }
+
+const playerNamed = (name: string | undefined): PersonaPlayer =>
+  name === "heuristic" ? heuristicPersonaPlayer : plannerPersonaPlayer;
 
 /** A fila de busca do servidor, guardando a fatia mais longa de cada busca. */
 class RecordingSearchQueue extends SearchQueue {
@@ -62,8 +109,9 @@ class RecordingSearchQueue extends SearchQueue {
   override async run<T>(
     start: () => Generator<unknown, T, void>,
     isCancelled: () => boolean = () => false,
+    options: SearchRunOptions = {},
   ): Promise<SearchOutcome<T> | null> {
-    const outcome = await super.run(start, isCancelled);
+    const outcome = await super.run(start, isCancelled, options);
     if (outcome !== null) this.maxSlices.push(outcome.maxSliceMs);
     return outcome;
   }
@@ -81,6 +129,8 @@ interface HumanSeat extends RoomConnection {
   sentCount: number;
   timer: ReturnType<typeof setTimeout> | null;
   counter: number;
+  /** When the last intent was sent, to time the server's answer. */
+  sentAt: number | null;
 }
 
 function readProcStatus(): { rssKb: number; hwmKb: number } {
@@ -96,6 +146,28 @@ async function main(): Promise<void> {
   const store = new MemoryOnlineStore();
   const samples: PersonaActionSample[] = [];
   const search = new RecordingSearchQueue();
+  let searchDeadlines = 0;
+  const humanLatencies: number[] = [];
+  // Mesas e partidas com pessoa podem ter jogadores diferentes: quem decide é a
+  // sala em que a partida está.
+  const isTableMatch = (matchId: string): boolean =>
+    [...manager.runtime.roomsByCode.values()].some(
+      (room) =>
+        room.session?.matchId === matchId &&
+        room.seats.p1?.personaId !== undefined &&
+        room.seats.p2?.personaId !== undefined,
+    );
+  const personaPlayer: PersonaPlayer = {
+    name: `bench:${values.player}:${tablePlayer}`,
+    choose: (input, persona) => playerNamed(values.player).choose(input, persona),
+    open: (persona, context) => {
+      const table = isTableMatch(context.matchId);
+      return openPersonaBrain(playerNamed(table ? tablePlayer : values.player), persona, {
+        ...context,
+        ...(table && tableBudget !== undefined ? { budget: tableBudget } : {}),
+      });
+    },
+  };
   const manager = new RoomManager({
     store,
     sweepIntervalMs: 0,
@@ -104,7 +176,8 @@ async function main(): Promise<void> {
       ...DEFAULT_PERSONA_SETTINGS,
       enabled: true,
       maxConcurrentMatches: 3,
-      tables: 2,
+      tables,
+      pauseTables,
       waitMinMs: 0,
       waitMaxMs: 0,
       turnTimeScale: turnScale,
@@ -112,9 +185,11 @@ async function main(): Promise<void> {
     },
     onPersonaAction: (sample) => samples.push(sample),
     personaSearch: search,
-    ...(values.player === "heuristic" ? { personaPlayer: heuristicPersonaPlayer } : {}),
+    personaPlayer,
     logger: {
-      info: () => {},
+      info: (event) => {
+        if (event === "persona_search_deadline") searchDeadlines += 1;
+      },
       warn: (event, fields) => {
         if (event.includes("failed") || event.includes("rejected")) {
           console.error(event, fields);
@@ -144,6 +219,7 @@ async function main(): Promise<void> {
       if (intent === undefined) return;
       seat.lastSentSeq = message.seq;
       seat.sentCount += 1;
+      seat.sentAt = performance.now();
       const outbound: ClientMessage = {
         type: "intent",
         v: V,
@@ -155,7 +231,7 @@ async function main(): Promise<void> {
     }, humanDelayMs);
   };
 
-  const makeHumanSeat = (generation: number, index: number): HumanSeat => {
+  const makeHumanSeat = (generation: number, index: number, onFinished: () => void): HumanSeat => {
     const id = `human-${generation}-${index}`;
     const seat: HumanSeat = {
       id,
@@ -165,8 +241,13 @@ async function main(): Promise<void> {
       sentCount: 0,
       timer: null,
       counter: 0,
+      sentAt: null,
       send(message: ServerMessage): void {
         if (message.type === "state") {
+          if (seat.sentAt !== null) {
+            humanLatencies.push(performance.now() - seat.sentAt);
+            seat.sentAt = null;
+          }
           seat.latest = { seq: message.seq, legal: message.legal, view: message.view };
         } else if (message.type === "matchStart") {
           seat.latest = {
@@ -178,7 +259,7 @@ async function main(): Promise<void> {
           return;
         }
         if (seat.latest.view.status.kind === "finished") {
-          if (generation === humanGeneration) void startHumanPair();
+          onFinished();
           return;
         }
         scheduleHumanAction(seat);
@@ -189,21 +270,34 @@ async function main(): Promise<void> {
     return seat;
   };
 
+  const join = (seat: HumanSeat, index: number): Promise<void> =>
+    manager.handleMessage(seat, {
+      type: "queue",
+      v: V,
+      action: "join",
+      name: `Bench ${seat.id}`,
+      deck: { kind: "starter", id: index === 0 ? "annie" : "garen" },
+      mode: "casual",
+    });
+
   const startHumanPair = async (): Promise<void> => {
     humanGeneration += 1;
     const generation = humanGeneration;
-    const first = makeHumanSeat(generation, 1);
-    const second = makeHumanSeat(generation, 2);
-    for (const [index, seat] of [first, second].entries()) {
-      await manager.handleMessage(seat, {
-        type: "queue",
-        v: V,
-        action: "join",
-        name: `Bench ${index + 1}`,
-        deck: { kind: "starter", id: index === 0 ? "annie" : "garen" },
-        mode: "casual",
-      });
-    }
+    const restart = (): void => {
+      if (generation === humanGeneration) void startHumanPair();
+    };
+    const first = makeHumanSeat(generation, 1, restart);
+    const second = makeHumanSeat(generation, 2, restart);
+    await join(first, 0);
+    await join(second, 1);
+  };
+
+  let solos = 0;
+  /** Uma pessoa sozinha na fila: a persona entra como oponente. */
+  const startSolo = async (): Promise<void> => {
+    solos += 1;
+    const seat = makeHumanSeat(-solos, 1, () => void startSolo());
+    await join(seat, solos % 2);
   };
 
   const tableRooms = () =>
@@ -221,22 +315,51 @@ async function main(): Promise<void> {
         room.seats.p2?.personaId === undefined,
     );
 
+  // Com a pausa, as mesas precisam abrir antes de a primeira pessoa chegar.
+  const tablesDeadline = Date.now() + 20_000;
+  while (Date.now() < tablesDeadline && tableRooms().length !== tables) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
   await startHumanPair();
+  const soloRooms = () =>
+    [...manager.runtime.roomsByCode.values()].filter(
+      (room) =>
+        room.status === "playing" &&
+        room.seats.p1?.personaId === undefined &&
+        room.seats.p2?.personaId !== undefined,
+    );
+  for (let i = 0; i < personaMatches; i += 1) {
+    await startSolo();
+    const soloDeadline = Date.now() + 20_000;
+    while (Date.now() < soloDeadline && soloRooms().length <= i) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
   const setupDeadline = Date.now() + 20_000;
-  while (Date.now() < setupDeadline && (tableRooms().length !== 2 || humanRooms().length !== 1)) {
+  while (
+    Date.now() < setupDeadline &&
+    (tableRooms().length !== tables || humanRooms().length !== 1)
+  ) {
     await new Promise((resolve) => setTimeout(resolve, 10));
     await manager.drain();
   }
   const initialTables = tableRooms().length;
   const initialHuman = humanRooms().length;
-  if (initialTables !== 2 || initialHuman < 1) {
+  if (initialTables !== tables || initialHuman < 1 || soloRooms().length !== personaMatches) {
     queue.close();
     throw new Error(`load setup failed: tables=${initialTables} humanMatches=${initialHuman}`);
   }
 
+  if (settleMs > 0) {
+    console.error("bench-ready");
+    await new Promise((resolve) => setTimeout(resolve, settleMs));
+  }
+  const tableCodes = new Set(tableRooms().map((room) => room.record.code));
   const loopDelay = monitorEventLoopDelay({ resolution: 5 });
   samples.length = 0;
   search.maxSlices.length = 0;
+  humanLatencies.length = 0;
+  searchDeadlines = 0;
   loopDelay.enable();
   const cpuStart = process.cpuUsage();
   const wallStart = performance.now();
@@ -297,8 +420,12 @@ async function main(): Promise<void> {
       turnScale,
       humanDelayMs,
       player: values.player,
+      tablePlayer,
+      tableBudget: tableBudget ?? null,
       nodeEnv: process.env.NODE_ENV ?? "development",
-      personaTables: 2,
+      personaTables: tables,
+      pauseTables,
+      personaMatches,
       humanMatches: 1,
     },
     window: {
@@ -306,6 +433,7 @@ async function main(): Promise<void> {
       processCpuMs: Math.round(cpuMs),
       cpuPercentOfOneCore: Math.round((cpuMs / wallMs) * 10000) / 100,
       personaMoves,
+      tableMoves: samples.filter((sample) => tableCodes.has(sample.roomCode)).length,
       personaMoveP95BlockMs: round(percentile(blocks, 0.95)),
       personaMoveMaxBlockMs: round(percentile(blocks, 1)),
       personaSearchP50Ms: round(percentile(thinks, 0.5)),
@@ -321,6 +449,9 @@ async function main(): Promise<void> {
       humanMatchesMin: minHuman,
       humanMatchesMax: maxHuman,
       humanActionsSent: [...humanSeats].reduce((sum, seat) => sum + seat.sentCount, 0),
+      humanActionAnswerP50Ms: round(percentile(humanLatencies, 0.5)),
+      humanActionAnswerP99Ms: round(percentile(humanLatencies, 0.99)),
+      personaSearchDeadlines: searchDeadlines,
     },
     memory: {
       rssMiB: Math.round((memory.rss / (1024 * 1024)) * 10) / 10,
@@ -333,7 +464,10 @@ async function main(): Promise<void> {
     playingRoomsAtEnd: (await store.listPlayingRooms()).length,
   };
   console.log(JSON.stringify(report, null, 2));
-  if (minTables < 2 || minHuman < 1 || personaMoves === 0) process.exitCode = 1;
+  // With tables only, a match may end inside the window; with none there may be
+  // no persona move at all.
+  const expectsMoves = personaMatches > 0 || (tables > 0 && !pauseTables);
+  if (minHuman < 1 || (expectsMoves && personaMoves === 0)) process.exitCode = 1;
 }
 
 void main().catch((error: unknown) => {

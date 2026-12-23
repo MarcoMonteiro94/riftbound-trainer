@@ -20,6 +20,7 @@ import type { DeckList } from "../sim/cards/deck-list";
 import type { BugReportContext, FeedbackStatus, FeedbackType } from "../feedback";
 import type { DeckMeta } from "../sim/online/decks";
 import type { RoomRecord } from "../sim/online/store";
+import type { MatchReplay } from "../sim/replay/format";
 
 /**
  * Profile da conta (F8, issue #1003): 1 linha por usuário do Supabase Auth.
@@ -98,7 +99,6 @@ export type DeckSlot = (typeof DECK_SLOTS)[number];
 
 /** Cópias de uma carta por slot: 1..12 (runas chegam a 12 num rune deck). */
 export const DECK_CARD_COUNT_MIN = 1;
-export const DECK_CARD_COUNT_MAX = 12;
 
 /**
  * Deck salvo. `owner_id` é nullable até a F7 (sem auth); já existe para a RLS
@@ -413,6 +413,29 @@ export const matchHistoryDeckCards = pgTable(
     index("match_history_deck_cards_card_name_idx").on(t.cardName, t.section),
   ],
 );
+
+/**
+ * Replay de uma partida online terminada (#1364), no formato de
+ * `src/lib/sim/replay/format.ts`. Sobrevive à sala; só o servidor lê e escreve
+ * (RLS ligada, sem policy). Nunca guarda conta nem marca de persona.
+ */
+export const matchReplays = pgTable("match_replays", {
+  matchId: uuid("match_id")
+    .primaryKey()
+    .references(() => matchHistory.matchId, { onDelete: "cascade" }),
+  formatVersion: integer("format_version").notNull(),
+  config: jsonb("config").$type<MatchReplay["config"]>().notNull(),
+  players: jsonb("players").$type<MatchReplay["players"]>().notNull(),
+  deckLists: jsonb("deck_lists").$type<MatchReplay["deckLists"]>().notNull(),
+  cosmetics: jsonb("cosmetics").$type<MatchReplay["cosmetics"]>(),
+  cardArts: jsonb("card_arts").$type<MatchReplay["cardArts"]>(),
+  intents: jsonb("intents").$type<MatchReplay["intents"]>().notNull(),
+  defsHash: text("defs_hash").notNull(),
+  finalHash: text("final_hash").notNull(),
+  engineVersion: text("engine_version").notNull(),
+  checkpoints: jsonb("checkpoints").$type<MatchReplay["checkpoints"]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Perfil Ranked por conta e temporada UTC (`YYYY-MM`, F8 #1008). Cada mês tem

@@ -37,13 +37,21 @@ export interface PersonaTablesHost {
   readonly enqueue: (task: () => Promise<void>) => Promise<void>;
   /** True when migration 0016 exists; false keeps tables off without errors. */
   readonly ensureSchema: () => Promise<boolean>;
+  /** True while a person plays: no new table starts (#1356). */
+  readonly paused: () => boolean;
   /** Human tickets currently waiting in any queue (unexpired). */
   readonly waitingHumans: () => number;
   /** Personas already in a playing room (human or persona seat). */
   readonly busyPersonaIds: () => ReadonlySet<string>;
   /** Playing persona-only rooms to resume after a restart. */
   readonly restoreTables: () => Promise<readonly ActiveRoom[]>;
+  /**
+   * Called outside the control queue (#1356): the host reads both personas and
+   * then serializes the room creation itself.
+   */
   readonly createTable: (p1: Persona, p2: Persona, mode: MatchMode) => Promise<ActiveRoom | null>;
+  /** Keeps `drain` waiting for a table being opened. */
+  readonly track: (work: Promise<unknown>) => void;
   /** True only for rooms whose two seats are personas. */
   readonly isTableRoom: (room: ActiveRoom) => boolean;
   /** The room the runtime holds for a code; undefined once discarded. */
@@ -84,6 +92,8 @@ export class PersonaTables {
   private readonly host: PersonaTablesHost;
   private readonly maxTables: number;
   private tables: ActiveRoom[] = [];
+  /** Personas of the tables still being opened (they count as slots). */
+  private readonly opening = new Set<readonly [string, string]>();
   private refreshHandle: RoomScheduleHandle | null = null;
   private refreshAt: number | null = null;
   private modeCursor = 0;
@@ -183,15 +193,14 @@ export class PersonaTables {
       }
     }
 
-    let blocked = false;
     for (;;) {
       if (this.closed) return;
       this.prune();
       const waiting = Math.max(0, Math.trunc(this.host.waitingHumans()));
       // While any human waits, no new table starts. Tables in progress finish
       // normally; a freed slot is only refilled after the queue empties.
-      if (waiting > 0) break;
-      if (blocked || this.tables.length >= this.maxTables) break;
+      if (waiting > 0 || this.host.paused()) break;
+      if (this.tables.length + this.opening.size >= this.maxTables) break;
       const busy = new Set<string>(this.host.busyPersonaIds());
       for (const table of this.tables) {
         for (const seat of ["p1", "p2"] as const) {
@@ -199,33 +208,40 @@ export class PersonaTables {
           if (personaId !== undefined) busy.add(personaId);
         }
       }
+      for (const ids of this.opening) for (const id of ids) busy.add(id);
       const pair = pickPersonaPair({
         personas: this.host.catalog,
         now: this.host.now(),
         busyPersonaIds: busy,
         random: this.host.random,
       });
-      if (pair === null) {
-        blocked = true;
-        break;
-      }
-      const mode = PERSONA_TABLE_MODES[this.modeCursor % PERSONA_TABLE_MODES.length]!;
-      let room: ActiveRoom | null = null;
-      try {
-        room = await this.host.createTable(pair.p1, pair.p2, mode);
-      } catch (error) {
-        this.host.onError(error);
-        room = null;
-      }
-      if (room === null) {
-        blocked = true;
-        break;
-      }
-      this.modeCursor += 1;
-      this.tables.push(room);
+      if (pair === null) break;
+      this.openTable(pair.p1, pair.p2);
     }
     // Always check again: a table can vanish from the runtime without a finish
-    // or a queue change to announce it (#1360).
+    // or a queue change to announce it (#1360). A table that failed to open is
+    // also retried here, not right away.
     this.requestRefresh(PERSONA_TABLE_RETRY_MS);
+  }
+
+  private openTable(p1: Persona, p2: Persona): void {
+    const position = this.modeCursor + this.opening.size;
+    const mode = PERSONA_TABLE_MODES[position % PERSONA_TABLE_MODES.length]!;
+    const ids = [p1.id, p2.id] as const;
+    this.opening.add(ids);
+    this.host.track(
+      this.host
+        .createTable(p1, p2, mode)
+        .catch((error: unknown) => {
+          this.host.onError(error);
+          return null;
+        })
+        .then((room) => {
+          this.opening.delete(ids);
+          if (room === null || this.closed) return;
+          this.modeCursor += 1;
+          this.tables.push(room);
+        }),
+    );
   }
 }

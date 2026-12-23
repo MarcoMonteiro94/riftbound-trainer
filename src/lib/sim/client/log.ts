@@ -23,6 +23,7 @@
  * `events` belong to the turn before the first one started there.
  */
 
+import { DEFAULT_SEAT_NAMES } from "./seat-names";
 import { playerTurnNumbers } from "./turn-number";
 import {
   HIDDEN_DEF_ID,
@@ -88,6 +89,11 @@ export interface LogContext {
   readonly opponentName?: "Opponent" | "Bot";
   /** Neutral spectator log: "Player 1"/"Player 2" instead of "You"/"Opponent". */
   readonly spectator?: boolean;
+  /**
+   * Seats named by their player name instead of "You"/"Opponent" (replays,
+   * #1364). A named viewer reads in the third person.
+   */
+  readonly playerNames?: Readonly<Partial<Record<Seat, string>>>;
 }
 
 /** Card id → the `defId` a seat saw for it (never a hidden card). */
@@ -210,9 +216,10 @@ function seatWords(
   viewer: Seat,
   other: "Opponent" | "Bot" = "Opponent",
   spectator = false,
+  names: Readonly<Partial<Record<Seat, string>>> = {},
 ): SeatWords {
   if (spectator) {
-    const name = (seat: Seat) => (seat === "p1" ? "Player 1" : "Player 2");
+    const name = (seat: Seat) => names[seat] ?? DEFAULT_SEAT_NAMES[seat];
     return {
       who: (seat) => name(seat),
       whom: (seat) => name(seat),
@@ -221,16 +228,17 @@ function seatWords(
       own: () => "their",
     };
   }
-  const you = (seat: Seat) => seat === viewer;
+  const you = (seat: Seat) => seat === viewer && names[seat] === undefined;
+  const them = (seat: Seat) => names[seat] ?? other;
   return {
     /** Subject: "You" or "Opponent". */
-    who: (seat: Seat) => (you(seat) ? "You" : other),
+    who: (seat: Seat) => (you(seat) ? "You" : them(seat)),
     /** Object: "you" or "Opponent". */
-    whom: (seat: Seat) => (you(seat) ? "you" : other),
+    whom: (seat: Seat) => (you(seat) ? "you" : them(seat)),
     /** Possessive: "your" or "Opponent's". */
-    whose: (seat: Seat) => (you(seat) ? "your" : `${other}'s`),
+    whose: (seat: Seat) => (you(seat) ? "your" : `${them(seat)}'s`),
     /** "you have" or "Opponent has". */
-    has: (seat: Seat) => (you(seat) ? "you have" : `${other} has`),
+    has: (seat: Seat) => (you(seat) ? "you have" : `${them(seat)} has`),
     /** "your" or "their", after the seat was named. */
     own: (seat: Seat) => (you(seat) ? "your" : "their"),
   };
@@ -321,7 +329,12 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
   const { viewer } = context;
   const spectator = context.spectator === true;
   const ownSeat = (seat: Seat) => !spectator && seat === viewer;
-  const { who, whom, whose, has, own } = seatWords(viewer, context.opponentName, spectator);
+  const { who, whom, whose, has, own } = seatWords(
+    viewer,
+    context.opponentName,
+    spectator,
+    context.playerNames,
+  );
   const names = knownNames(events, context);
   const boardRefs = new Map<CardInstanceId, CardInstanceId>();
   for (const event of events) {

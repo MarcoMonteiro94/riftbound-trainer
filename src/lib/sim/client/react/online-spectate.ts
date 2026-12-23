@@ -17,6 +17,7 @@ import type {
   RematchView,
 } from "@/lib/sim/online";
 import type { LogEntry, MatchController } from "../match-controller";
+import type { SeatNames } from "../seat-names";
 import type { SpectatorMatchController } from "../online/spectator-controller";
 import { useMatchController } from "./match-context";
 
@@ -26,6 +27,7 @@ export interface SpectatorSnapshot {
   readonly log: readonly LogEntry[];
   readonly clocks: MatchClocks;
   readonly presence: PresenceView;
+  readonly seatNames: SeatNames;
   readonly rematch: RematchView;
   readonly cosmetics: MatchCosmetics;
   readonly altArt: AltArtMap;
@@ -55,6 +57,7 @@ export function useSpectatorSnapshot(): SpectatorSnapshot {
     log: controller.getLog(),
     clocks: controller.getClocks(),
     presence: controller.getPresence(),
+    seatNames: controller.getSeatNames(),
     rematch: controller.getRematch(),
     cosmetics: controller.getCosmetics(),
     altArt: controller.getAltArt(),

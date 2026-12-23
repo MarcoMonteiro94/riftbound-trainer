@@ -13,6 +13,7 @@ import { useLogHighlight } from "./highlight";
 import { useBattlefieldFeedback } from "./feedback";
 import styles from "./table.module.css";
 import { useOpponentName } from "./opponent-name";
+import { useSeatPlate } from "./player-names";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
 export function Battlefield({
@@ -29,9 +30,11 @@ export function Battlefield({
     battlefield;
   const opponentName = useOpponentName();
   const viewerSeat = viewer === "p2" ? "p2" : "p1";
-  const yourLabel = spectator ? spectatorSeatName(viewerSeat) : "You";
+  const viewerName = useSeatPlate(viewerSeat)?.name ?? spectatorSeatName(viewerSeat);
+  const otherName = useSeatPlate(viewerSeat === "p1" ? "p2" : "p1")?.name;
+  const yourLabel = spectator ? viewerName : "You";
   const opponentLabel = spectator
-    ? spectatorSeatName(viewerSeat === "p1" ? "p2" : "p1")
+    ? (otherName ?? spectatorSeatName(viewerSeat === "p1" ? "p2" : "p1"))
     : opponentName;
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
   const feedback = useBattlefieldFeedback(battlefield.id);
@@ -255,13 +258,10 @@ function MightBadge({
   readonly viewer?: "p1" | "p2";
 }) {
   const opponentName = useOpponentName();
-  if (might === null) return null;
   const seat = side === "you" ? viewer : viewer === "p1" ? "p2" : "p1";
-  const whose = spectator
-    ? `${spectatorSeatName(seat)}'s`
-    : side === "you"
-      ? "Your"
-      : `${opponentName}'s`;
+  const seatName = useSeatPlate(seat)?.name ?? spectatorSeatName(seat);
+  if (might === null) return null;
+  const whose = spectator ? `${seatName}'s` : side === "you" ? "Your" : `${opponentName}'s`;
   return (
     <span
       className={styles.bfMight}

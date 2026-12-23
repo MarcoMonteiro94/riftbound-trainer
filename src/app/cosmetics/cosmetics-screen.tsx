@@ -330,7 +330,7 @@ export function CosmeticsScreen({
             <span className={styles.kicker}>You</span>
             <h1 className={styles.title}>Cosmetics</h1>
             <p className={styles.lede}>
-              Personalize your table with a playmat, a card back and official alternate art.
+              Customize your table with a playmat, a card back and official alternate art.
             </p>
           </div>
           <AccountChip account={account} displayName={displayName} email={email} />

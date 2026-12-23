@@ -3,7 +3,7 @@
  * do `locateCard` com uma passada só, e `readable` lê um draft sem proxies.
  */
 
-import { current, produce } from "immer";
+import { current, isDraft, produce } from "immer";
 import { describe, expect, it } from "vitest";
 import { cardInstanceId, SEATS, type CardInstanceId, type GameState } from "@/lib/sim/engine";
 import { locateCard, locatorOf } from "@/lib/sim/engine/zones";
@@ -106,6 +106,74 @@ describe("readable", () => {
       draft.turn.number += 1;
       const seen = readable(draft);
       expect(seen.cards).toBe(state!.cards);
+    });
+  });
+
+  it("does not change the snapshot when the draft changes a new object later (#1374)", () => {
+    const base: { child: { value: number }; box: { a: number } | null } = {
+      child: { value: 1 },
+      box: null,
+    };
+    produce(base, (draft) => {
+      draft.child.value = 2;
+      draft.box = { a: 1 };
+      const seen = readable(draft);
+      draft.box.a = 2;
+      expect(seen.box!.a).toBe(1);
+      expect(current(draft).box!.a).toBe(2);
+    });
+  });
+
+  it("does not change the snapshot when the draft changes a new array later (#1374)", () => {
+    const base: { items: number[] } = { items: [1] };
+    produce(base, (draft) => {
+      draft.items = [1, 2];
+      const seen = readable(draft);
+      draft.items.push(3);
+      expect(seen.items).toEqual([1, 2]);
+      expect(current(draft).items).toEqual([1, 2, 3]);
+    });
+  });
+
+  it("resolves a draft inside a new object without sharing the object later (#1374)", () => {
+    const base: {
+      child: { value: number };
+      wrap: { child: { value: number }; list: { value: number }[] } | null;
+    } = {
+      child: { value: 1 },
+      wrap: null,
+    };
+    produce(base, (draft) => {
+      draft.child.value = 2;
+      draft.wrap = { child: draft.child, list: [draft.child] };
+      const seen = readable(draft);
+      draft.child.value = 3;
+      expect(seen.wrap!.child.value).toBe(2);
+      expect(seen.wrap!.list[0]!.value).toBe(2);
+      expect(isDraft(seen.wrap!.child)).toBe(false);
+      expect(isDraft(seen.wrap!.list[0])).toBe(false);
+      expect(current(draft).wrap!.child.value).toBe(3);
+    });
+  });
+
+  it("copies a new object nested in another new object (#1374)", () => {
+    const base: { outer: { inner: { value: number } } | null } = { outer: null };
+    produce(base, (draft) => {
+      draft.outer = { inner: { value: 1 } };
+      const seen = readable(draft);
+      draft.outer.inner.value = 2;
+      expect(seen.outer!.inner.value).toBe(1);
+      expect(current(draft).outer!.inner.value).toBe(2);
+    });
+  });
+
+  it("keeps a frozen plain object by reference (#1374)", () => {
+    const frozen = Object.freeze({ value: 1 });
+    const base: { wrap: { frozen: { value: number } } | null } = { wrap: null };
+    produce(base, (draft) => {
+      draft.wrap = { frozen };
+      const seen = readable(draft);
+      expect(seen.wrap!.frozen).toBe(frozen);
     });
   });
 });

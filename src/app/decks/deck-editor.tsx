@@ -70,7 +70,7 @@ import {
   subscribeDrafts,
   writeDraft,
 } from "./deck-draft";
-import { DECK_NAME_MAX } from "./deck-handlers";
+import { DECK_NAME_MAX } from "@/lib/deck-limits";
 import { deleteLocalDeck, isLocalDeckId, writeLocalDeck } from "./local-deck";
 import styles from "./deck-editor.module.css";
 import { deckSupportSummary } from "@/components/cards/support-labels";

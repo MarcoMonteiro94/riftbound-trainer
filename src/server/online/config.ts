@@ -49,6 +49,8 @@ export interface OnlineServerConfig {
   /** Persona simulation (#1315): off by default; nothing changes in production until enabled. */
   readonly personasEnabled: boolean;
   readonly personaMaxMatches: number;
+  /** Persona x persona tables pause while a person plays (#1356); on unless "0". */
+  readonly personaPauseTables: boolean;
   /** Turn planner for persona moves (#1356); off: the heuristic plays. */
   readonly personaPlanner: boolean;
   /** Max simultaneous persona x persona tables (#1317); 0 disables them. */
@@ -91,6 +93,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   personaMaxMatches: DEFAULT_PERSONA_SETTINGS.maxConcurrentMatches,
   personaPlanner: false,
   personaTables: DEFAULT_PERSONA_SETTINGS.tables,
+  personaPauseTables: DEFAULT_PERSONA_SETTINGS.pauseTables,
   personaRanked: DEFAULT_PERSONA_SETTINGS.rankedMatches,
   personaWaitMinMs: DEFAULT_PERSONA_SETTINGS.waitMinMs,
   personaWaitMaxMs: DEFAULT_PERSONA_SETTINGS.waitMaxMs,
@@ -319,6 +322,10 @@ export function loadOnlineConfig(
     }),
     personaTables: parseEnvInt(env, "ONLINE_PERSONA_TABLES", defaults.personaTables, { min: 0 }),
     personaRanked: parseEnvBool(env.ONLINE_PERSONA_RANKED),
+    personaPauseTables:
+      (env.ONLINE_PERSONA_PAUSE_TABLES?.trim() ?? "") === ""
+        ? defaults.personaPauseTables
+        : parseEnvBool(env.ONLINE_PERSONA_PAUSE_TABLES),
     personaPlanner: parseEnvBool(env.ONLINE_PERSONA_PLANNER),
     ...personaWaitRange(env, defaults),
     personaTurnTimeScale: parseEnvFloat(

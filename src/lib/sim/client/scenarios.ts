@@ -599,6 +599,10 @@ export const SCENARIO_IDS = [
   "decision-fallback",
   "decision-opponent",
   "decision-choose-objects",
+  "decision-targets-own-field",
+  "decision-targets-opponent-field",
+  "decision-targets-both-field",
+  "decision-targets-battlefield",
   "decision-order-items",
   "trigger-order-742",
   "trigger-order-748",
@@ -781,8 +785,181 @@ const RECYCLE_1336_SCENARIOS = Object.fromEntries(
   }),
 ) as unknown as Readonly<Record<Recycle1336Id, Scenario>>;
 
+/** #1309: a 0-cost spell that resolves asking for up to 2 units on a battlefield. */
+const FIELD_CHOICE_DEF: CardDefinition = {
+  id: "a-exhaust-field",
+  name: "a-exhaust-field",
+  type: "spell",
+  domains: ["fury"],
+  energyCost: 0,
+  powerCost: [],
+  tags: [],
+  effect: {
+    kind: "sequence",
+    steps: [
+      {
+        kind: "choose",
+        filter: { type: "unit", location: "battlefield" },
+        count: { upTo: 2 },
+        bind: "t",
+      },
+      { kind: "exhaust", target: { bound: "t" } },
+    ],
+  },
+};
+const FIELD_CHOICE_DEFS: CardDefinitionMap = {
+  ...DECK_DEFS,
+  [FIELD_CHOICE_DEF.id]: FIELD_CHOICE_DEF,
+};
+const FIELD_BATTLEFIELD_DEF: CardDefinition = {
+  id: "a-choose-battlefield",
+  name: "a-choose-battlefield",
+  type: "spell",
+  domains: ["fury"],
+  energyCost: 0,
+  powerCost: [],
+  tags: [],
+  effect: {
+    kind: "sequence",
+    steps: [
+      { kind: "choose", filter: { type: "battlefield" }, count: { exact: 1 }, bind: "t" },
+      { kind: "draw", amount: 1 },
+    ],
+  },
+};
+const FIELD_BATTLEFIELD_DEFS: CardDefinitionMap = {
+  ...DECK_DEFS,
+  [FIELD_BATTLEFIELD_DEF.id]: FIELD_BATTLEFIELD_DEF,
+};
+const OWN_FIELD_INTENTS: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c75",
+    location: BASE_P2,
+    payWith: [{ runeId: "c84", ability: "exhaust" }],
+  },
+  { type: "endTurn", seat: "p2" },
+  { type: "endTurn", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c28" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+  { type: "playCard", seat: "p1", cardId: "c73" },
+];
+const OPPONENT_FIELD_INTENTS: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c75",
+    location: BASE_P2,
+    payWith: [{ runeId: "c84", ability: "exhaust" }],
+  },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c76",
+    location: BASE_P2,
+    payWith: [{ runeId: "c85", ability: "exhaust" }],
+  },
+  { type: "endTurn", seat: "p2" },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "standardMove",
+    seat: "p2",
+    unitIds: ["c90"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p2" },
+  { type: "passFocus", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "playCard", seat: "p1", cardId: "c73" },
+];
+const BOTH_FIELD_INTENTS: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c75",
+    location: BASE_P2,
+    payWith: [{ runeId: "c84", ability: "exhaust" }],
+  },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c76",
+    location: BASE_P2,
+    payWith: [{ runeId: "c85", ability: "exhaust" }],
+  },
+  { type: "endTurn", seat: "p2" },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "standardMove",
+    seat: "p2",
+    unitIds: ["c90"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p2" },
+  { type: "passFocus", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c28" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+  { type: "playCard", seat: "p1", cardId: "c73" },
+];
+
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   ...RECYCLE_1336_SCENARIOS,
+  "decision-targets-own-field": {
+    description: "#1309: pending choice of up to 2 units, all on your side of a battlefield.",
+    config: spellsConfig("p1", FIELD_CHOICE_DEF.id),
+    defs: FIELD_CHOICE_DEFS,
+    viewer: "p1",
+    intents: OWN_FIELD_INTENTS,
+  },
+  "decision-targets-opponent-field": {
+    description:
+      "#1309: pending choice of up to 2 units, all on the opponent's side of a battlefield.",
+    config: spellsConfig("p1", FIELD_CHOICE_DEF.id),
+    defs: FIELD_CHOICE_DEFS,
+    viewer: "p1",
+    intents: OPPONENT_FIELD_INTENTS,
+  },
+  "decision-targets-both-field": {
+    description:
+      "#1309: pending choice of up to 2 units, with targets on both sides of a battlefield.",
+    config: spellsConfig("p1", FIELD_CHOICE_DEF.id),
+    defs: FIELD_CHOICE_DEFS,
+    viewer: "p1",
+    intents: BOTH_FIELD_INTENTS,
+  },
+  "decision-targets-battlefield": {
+    description: "#1309: pending choice of a battlefield (a target on the table with no side).",
+    config: spellsConfig("p1", FIELD_BATTLEFIELD_DEF.id),
+    defs: FIELD_BATTLEFIELD_DEFS,
+    viewer: "p1",
+    intents: [...KEEP_BOTH_AND_START, { type: "playCard", seat: "p1", cardId: "c73" }],
+  },
   "base-gear-1337": {
     description:
       "#1337: p1's Base holds a selectable Equipment, a read-only Gear and an exhausted Equipment beside a unit.",

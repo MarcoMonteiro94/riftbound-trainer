@@ -5,21 +5,25 @@
  * perdida e responde ao pedido de Rematch (às vezes recusa). Também mantém a
  * presença do assento como conectada para a UI, sem qualquer etiqueta.
  *
- * No começo de cada partida (#1318) lê a versão atual e a prática de cada
- * persona e guarda no assento; a partida inteira usa esse perfil. A escolha da
- * jogada é o planejador de turno em fatias (`search-queue.ts`), começada assim
- * que o estado chega e aplicada quando o tempo da persona vence.
+ * O perfil da partida (versão atual e prática, #1318) já vem no assento:
+ * quem cria a sala lê antes, fora das filas (#1356); o Rematch faz o mesmo
+ * antes do voto da persona. A escolha da jogada é feita em fatias
+ * (`search-queue.ts`), começada assim que o estado chega e aplicada quando o
+ * tempo da persona vence; sala com pessoa passa na frente e, vencido o prazo,
+ * joga a heurística.
  *
  * A partida continua autoritativa no `MatchSession`/`room-match`: cada jogada
  * da persona entra por `applyIntentEnvelope` (strict, persistido), e por isso
  * sobrevive a restart/reidratação, spectators e Rematch.
  */
 
+import { TOURNAMENT_DECKS } from "@/lib/sim/cards";
 import type { IntentInput, Seat } from "@/lib/sim/engine";
 import { chooseTimeoutIntent, type RoomRecord } from "@/lib/sim/online";
 import {
   buildPersonaInput,
   catalogProfile,
+  choosePersonaIntent,
   findPersona,
   heuristicPersonaPlayer,
   openPersonaBrain,
@@ -30,8 +34,9 @@ import {
   personaActionableCount,
   personaRematchDelayMs,
   personaTurnDelayMs,
+  type PersonaMatchProfile,
 } from "../personas";
-import type { SearchOutcome } from "../search-queue";
+import { PERSONA_SEARCH_DEADLINE_MS, type SearchOutcome } from "../search-queue";
 import { applyIntentEnvelope } from "../room-match";
 import { castRematchVote } from "../handlers/rematch";
 import { SEATS } from "../room-support";
@@ -68,8 +73,6 @@ interface PersonaRoomState {
   /** A sessão do planejador de cada assento vale para uma partida. */
   readonly brains: Map<Seat, { readonly matchId: string; readonly brain: PersonaBrain }>;
   loggedMatchId: string | null;
-  /** Partida cujo perfil ainda está sendo lido: nada é jogado antes. */
-  profiling: string | null;
 }
 
 function personaOfRoomSeat(room: ActiveRoom, seat: Seat) {
@@ -79,8 +82,30 @@ function personaOfRoomSeat(room: ActiveRoom, seat: Seat) {
   return persona === undefined ? null : persona;
 }
 
+/** O deck que a persona joga nesta sala (pode não ser o do catálogo, #1318). */
+function playedDeckId(room: ActiveRoom, seat: Seat, persona: Persona): string {
+  const summary = room.resolvedDecks[seat]?.summary;
+  const deck = TOURNAMENT_DECKS.find(
+    (candidate) => candidate.legend === summary?.legend && candidate.champion === summary?.champion,
+  );
+  return deck?.id ?? persona.tournamentDeckId;
+}
+
+/** Guarda no assento o perfil com que a próxima partida começa. */
+function setSeatProfile(room: ActiveRoom, seat: Seat, personaProfile: PersonaMatchProfile): void {
+  const runtimeSeat = room.seats[seat];
+  const recordSeat = room.record.seats[seat];
+  if (runtimeSeat === undefined || recordSeat === undefined) return;
+  room.seats = { ...room.seats, [seat]: { ...runtimeSeat, personaProfile } };
+  room.record = {
+    ...room.record,
+    seats: { ...room.record.seats, [seat]: { ...recordSeat, personaProfile } },
+  };
+}
+
 /** Uma persona só pode jogar uma partida por vez, inclusive contra um Rematch. */
 function personaPlayingElsewhere(rt: RoomRuntime, room: ActiveRoom, personaId: string): boolean {
+  if (rt.personaProfiles.reservedIds().has(personaId)) return true;
   for (const other of rt.roomsByCode.values()) {
     if (other === room || other.status !== "playing") continue;
     for (const seat of SEATS) {
@@ -102,7 +127,6 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         rejections: new Map(),
         brains: new Map(),
         loggedMatchId: null,
-        profiling: null,
       };
       states.set(room, state);
     }
@@ -196,11 +220,29 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         seat,
         personaId: persona.id,
         nick: persona.nick,
-        deckId: persona.tournamentDeckId,
+        deckId: playedDeckId(room, seat, persona),
         mode: room.record.mode,
       });
     }
   };
+
+  /** O perfil do Rematch; `null` quando a persona vai recusar. */
+  async function rematchProfile(
+    room: ActiveRoom,
+    seat: Seat,
+    persona: Persona,
+    matchId: string,
+  ): Promise<PersonaMatchProfile | null> {
+    const legend = room.resolvedDecks[seat]?.summary.legend;
+    if (
+      legend === undefined ||
+      personaPlayingElsewhere(rt, room, persona.id) ||
+      !personaAcceptsRematch(persona, matchId, rt.personaSettings.rematchRefuseRate)
+    ) {
+      return null;
+    }
+    return rt.personaProfiles.profileFor(persona, legend, room.seats[seat]?.personaProfile);
+  }
 
   function scheduleRematch(room: ActiveRoom, state: PersonaRoomState): void {
     if (!rt.personaSettings.enabled) return;
@@ -241,8 +283,8 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         matchId,
         votesKey,
         handle: rt.schedule(() => {
-          void rt
-            .enqueueRoom(room, async () => {
+          const vote = (profile: PersonaMatchProfile | null): Promise<void> =>
+            rt.enqueueRoom(room, async () => {
               try {
                 if (state.rematches.get(seat)?.handle !== pending.handle) return;
                 state.rematches.delete(seat);
@@ -283,6 +325,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                   await personaLeavesRoom(room, seat);
                   return;
                 }
+                if (profile !== null) setSeatProfile(room, seat, profile);
                 const result = await castRematchVote(rt, room, seat);
                 if (!result.ok) {
                   rt.onError(
@@ -293,45 +336,12 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                 rt.onError(error);
                 sync(room);
               }
-            })
-            .catch((error: unknown) => rt.onError(error));
+            });
+          // O banco é lido fora da fila da sala, antes do voto que começa a partida.
+          rt.trackBackground(rematchProfile(room, seat, persona, matchId).then(vote));
         }, delayMs),
       };
       state.rematches.set(seat, pending);
-    }
-  }
-
-  /**
-   * Versão atual, pesos e erro de cada persona na partida que começa, guardados
-   * no assento (a sala reidratada continua com o mesmo perfil).
-   */
-  async function assignProfiles(room: ActiveRoom, matchId: string): Promise<void> {
-    const profiles: Partial<Record<Seat, Awaited<ReturnType<typeof catalogProfile>>>> = {};
-    for (const seat of SEATS) {
-      const persona = personaOfRoomSeat(room, seat);
-      const legend = room.resolvedDecks[seat]?.summary.legend;
-      if (persona === null || legend === undefined) continue;
-      profiles[seat] = await rt.personaProfiles.matchProfile(persona, legend);
-    }
-    if (room.session?.matchId !== matchId) return;
-    let changed = false;
-    for (const seat of SEATS) {
-      const profile = profiles[seat];
-      const runtimeSeat = room.seats[seat];
-      const recordSeat = room.record.seats[seat];
-      if (profile === undefined || runtimeSeat === undefined || recordSeat === undefined) continue;
-      changed = true;
-      room.seats = { ...room.seats, [seat]: { ...runtimeSeat, personaProfile: profile } };
-      room.record = {
-        ...room.record,
-        seats: { ...room.record.seats, [seat]: { ...recordSeat, personaProfile: profile } },
-      };
-    }
-    if (!changed) return;
-    try {
-      await rt.store.updateRoom(room.record);
-    } catch (error) {
-      rt.onError(error);
     }
   }
 
@@ -499,10 +509,27 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     }
   }
 
+  let tablesPaused = false;
+
+  const isTable = (room: ActiveRoom): boolean =>
+    SEATS.every((seat) => room.seats[seat]?.personaId !== undefined);
+
+  /**
+   * Para ou retoma as mesas persona x persona (#1356) quando a primeira
+   * partida com pessoa começa ou a última acaba. Parar cancela a jogada
+   * pendente; retomar a agenda de novo do mesmo estado.
+   */
+  function syncPause(): void {
+    const paused = rt.personaTablesPaused();
+    if (paused === tablesPaused) return;
+    tablesPaused = paused;
+    rt.logger.info(paused ? "persona_tables_paused" : "persona_tables_resumed", {});
+    for (const room of rt.roomsByCode.values()) if (isTable(room)) sync(room);
+  }
+
   function sync(room: ActiveRoom): void {
-    // Sala já descartada: a pessoa pode sair enquanto o perfil é lido do banco,
-    // e quem começou a partida ainda notifica a sala. Recriar o estado dela
-    // faria a persona jogar numa sala que não existe mais.
+    // Sala já descartada: recriar o estado dela faria a persona jogar numa sala
+    // que não existe mais.
     if (rt.roomsByCode.get(room.record.code) !== room) return;
     const state = stateOf(room);
     if (!rt.personaSettings.enabled) {
@@ -522,7 +549,10 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       return;
     }
     logPersonaMatch(room, state);
-    if (state.profiling === session.matchId) return;
+    if (isTable(room) && rt.personaTablesPaused()) {
+      clearMoves(state);
+      return;
+    }
     const matchId = session.matchId;
     const seq = session.seq;
     for (const seat of SEATS) {
@@ -567,6 +597,15 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       const search = rt.personaSearch.run(
         () => searchPersonaIntent(input, persona, matchId, brain),
         () => flag.cancelled,
+        {
+          urgent: SEATS.some(
+            (other) => room.seats[other] !== undefined && !personaSeats.includes(other),
+          ),
+          deadlineMs:
+            rt.actionTimeoutMs > 0
+              ? Math.min(PERSONA_SEARCH_DEADLINE_MS, rt.actionTimeoutMs / 2)
+              : PERSONA_SEARCH_DEADLINE_MS,
+        },
       );
       search.catch(() => {});
       const next: PendingMove = {
@@ -585,9 +624,18 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
             rt.enqueueRoom(room, async () => {
               if (state.moves.get(seat) !== next) return;
               state.moves.delete(seat);
+              if (outcome === null) {
+                rt.logger.info("persona_search_deadline", {
+                  roomCode: room.record.code,
+                  matchId,
+                  seat,
+                  seq,
+                  personaId: persona.id,
+                });
+              }
               await runMove(room, state, seat, next, outcome, () =>
-                // A busca falhou: a heurística do estilo joga no lugar.
-                heuristicPersonaPlayer.choose(input, persona),
+                // A busca falhou ou estourou o prazo: a heurística do estilo joga.
+                choosePersonaIntent(input, persona, matchId, heuristicPersonaPlayer),
               );
             });
           rt.trackBackground(
@@ -627,33 +675,21 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       }
       return changed ? { ...base, seats } : base;
     },
-    async onMatchStarted(room, session) {
+    onMatchStarted(room) {
       const state = stateOf(room);
       clearMoves(state);
       clearRematches(state);
       clearRejections(state);
       state.brains.clear();
       state.loggedMatchId = null;
-      logPersonaMatch(room, state);
-      if (
-        rt.personaSettings.enabled &&
-        SEATS.some((seat) => room.seats[seat]?.personaId !== undefined)
-      ) {
-        state.profiling = session.matchId;
-        try {
-          await assignProfiles(room, session.matchId);
-        } catch (error) {
-          rt.onError(error);
-        } finally {
-          if (state.profiling === session.matchId) state.profiling = null;
-        }
-      }
+      syncPause();
       sync(room);
     },
     onMatchFinished(room) {
       const state = stateOf(room);
       clearMoves(state);
       clearRematches(state);
+      syncPause();
     },
     onStateCommitted(room, info) {
       if (info.finished) {
@@ -667,19 +703,23 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       sync(room);
     },
     onRoomLoaded(room) {
+      syncPause();
       sync(room);
     },
     onSeatConnected(room) {
+      syncPause();
       sync(room);
     },
     onSeatDisconnected(room) {
       // Presença de persona não depende de socket; mantém o ritmo.
+      syncPause();
       sync(room);
     },
     onRematchBroadcast(room) {
       scheduleRematch(room, stateOf(room));
     },
     onRoomDiscarded(room) {
+      syncPause();
       const state = states.get(room);
       if (state === undefined) return;
       clearMoves(state);

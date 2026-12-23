@@ -64,6 +64,7 @@ test("practice decision is centred in every viewport/theme with Minimize and boa
           .getBoundingClientRect();
         const desktop = window.innerWidth >= 900 && window.innerHeight > 500;
         return {
+          targetBar: d.dataset.targetBar ?? "",
           dialog: {
             x: round(r.x),
             y: round(r.y),
@@ -92,14 +93,27 @@ test("practice decision is centred in every viewport/theme with Minimize and boa
         };
       });
       const label = `${viewport.name} ${theme}`;
-      expect(
-        Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - metrics.center.x),
-        `${label}: centred x`,
-      ).toBeLessThanOrEqual(1.5);
-      expect(
-        Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - metrics.center.y),
-        `${label}: centred y`,
-      ).toBeLessThanOrEqual(1.5);
+      const landscape = viewport.width === 844 && viewport.height === 390;
+      expect(metrics.targetBar, `${label}: bar opposite your runes`).toBe("top");
+      if (landscape) {
+        // #1309: on a landscape phone the bar goes to the top, opposite the
+        // runes at the bottom, and stays clear of the right rail.
+        expect(metrics.dialog.y, `${label}: bar at the top`).toBeLessThanOrEqual(1);
+        expect(metrics.dialog.x, `${label}: bar left`).toBeGreaterThanOrEqual(-1);
+        expect(metrics.dialog.x, `${label}: bar left edge`).toBeLessThanOrEqual(1);
+        expect(metrics.dialog.right, `${label}: right clear of the rail`).toBeLessThanOrEqual(
+          viewport.width - 44 + 1,
+        );
+      } else {
+        expect(
+          Math.abs(metrics.dialog.x + metrics.dialog.width / 2 - metrics.center.x),
+          `${label}: centred x`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(
+          Math.abs(metrics.dialog.y + metrics.dialog.height / 2 - metrics.center.y),
+          `${label}: centred y`,
+        ).toBeLessThanOrEqual(1.5);
+      }
       expect(metrics.dialog.x, `${label}: left`).toBeGreaterThanOrEqual(-1);
       expect(metrics.dialog.y, `${label}: top`).toBeGreaterThanOrEqual(-1);
       expect(metrics.dialog.right, `${label}: right`).toBeLessThanOrEqual(viewport.width + 1);

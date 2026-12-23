@@ -29,7 +29,7 @@ export function PlayerPlate({
 }) {
   const plate = useSeatPlate(player.seat);
   const opponentName = useOpponentName();
-  const name = spectator ? spectatorSeatName(player.seat) : (plate?.name ?? player.title);
+  const name = plate?.name ?? (spectator ? spectatorSeatName(player.seat) : player.title);
   const side = player.isViewer ? "you" : "opponent";
   const who = spectator ? name : player.isViewer ? "You" : opponentName;
   const taskLabel = task === undefined || task === "" ? undefined : task;

@@ -609,3 +609,205 @@
     gap: 4px;
   }
 }
+
+/* #1309: on a landscape phone an on-table chooseObjects bar goes to the edge
+   opposite its legal targets (top when they are all on your side, bottom when
+   they are all on the opponent's side), clear of the right rail. With targets
+   on both sides it folds to a single compact row at the bottom, leaving every
+   target on screen; opening the player's list brings the normal panel back. */
+@media (max-width: 899.98px) and (max-height: 500px) {
+  /* #1309: the decision phrase keeps its whole line and never shrinks; only
+     the list scrolls when the player opens it. */
+  .dialog[data-passthrough="true"][data-target-bar] .body form > div > p:not([data-objects-hint]) {
+    flex: none;
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="top"] {
+    position: fixed;
+    inset: 0 44px auto 0;
+    width: auto;
+    max-width: none;
+    max-height: min(52dvh, 210px);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    animation: none;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="bottom"] {
+    position: fixed;
+    inset: auto 44px 0 0;
+    width: auto;
+    max-width: none;
+    max-height: min(52dvh, 210px);
+    border-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: none;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has(
+      [data-on-table] > ul[data-folded]
+    ) {
+    position: fixed;
+    inset: auto 44px 0 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    min-height: var(--touch-min);
+    padding: 0 8px;
+    border-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: none;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .head {
+    flex: none;
+    gap: 4px;
+    padding: 0;
+    border-bottom: 0;
+    background: none;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .headCopy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .headTitle {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .headTools {
+    gap: 4px;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .headTools
+    > * {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    padding: 0 4px;
+    font-size: var(--text-caption);
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body {
+    position: static;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    > * {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: var(--touch-min);
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    form
+    > div
+    > p {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: visible;
+    font-size: var(--text-small);
+    font-weight: 600;
+    line-height: var(--leading-small);
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    [data-objects-hint] {
+    display: none;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    [data-testid="objects-counter"] {
+    position: static;
+    right: auto;
+    bottom: auto;
+    flex: none;
+    display: block;
+    z-index: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+    white-space: nowrap;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    [data-decision-footer] {
+    position: static;
+    display: flex;
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    z-index: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    [data-decision-footer]
+    button {
+    width: auto;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    padding: 0 10px;
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+    white-space: nowrap;
+  }
+
+  .dialog[data-passthrough="true"][data-target-bar="compact"]:has([data-on-table] > ul[data-folded])
+    .body
+    [role="alert"] {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 4px);
+    left: 8px;
+    margin: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+}
