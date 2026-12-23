@@ -267,6 +267,30 @@ describe("creating and joining from the table", () => {
     expect(connections[0]!.dispose).toHaveBeenCalled();
   });
 
+  it("keeps the socket after welcome until the room page takes the seat", () => {
+    table();
+    click("play-go");
+    receive(connections[0]!, { type: "welcome", roomCode: CODE, seat: "p1", token: "t" });
+    expect(push).toHaveBeenCalledWith(`/online/room/${CODE}`);
+    expect(connections[0]!.dispose).not.toHaveBeenCalled();
+    // Já entrou: o "Cancel" fica no lugar, escondido.
+    expect((byTestId("room-cancel") as HTMLButtonElement).disabled).toBe(true);
+    // Se o socket cair agora, não reconecta (criaria outra sala).
+    act(() => connections[0]!.handlers.onStatus("reconnecting"));
+    expect(connections[0]!.dispose).toHaveBeenCalled();
+    expect(byTestId("play-notice")).toBeNull();
+  });
+
+  it("closes the entry socket after 10 s if the room page never opens", () => {
+    table();
+    click("play-go");
+    receive(connections[0]!, { type: "welcome", roomCode: CODE, seat: "p1", token: "t" });
+    act(() => vi.advanceTimersByTime(9_999));
+    expect(connections[0]!.dispose).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(connections[0]!.dispose).toHaveBeenCalled();
+  });
+
   it.each([
     ["no-room", "No room with this code. Check it with your friend."],
     ["room-full", "This room is full. You can watch instead."],
@@ -372,6 +396,39 @@ describe("the room on the table", () => {
     act(() => root.render(<OnlineRoom code={CODE} decks={DECKS} />));
     receive(connections[0]!, { type: "error", code, message: "x" });
     expect(replace).toHaveBeenCalledWith(`/online?notice=${notice}&code=${CODE}`);
+  });
+
+  function takenOver() {
+    const connection = room();
+    welcome(connection, { p1: seatView("p1") });
+    act(() => connection.handlers.onStatus("closed", { code: 4001, reason: "replaced" }));
+    return connection;
+  }
+
+  it("goes back to Play from a replaced tab without touching the seat", () => {
+    const connection = takenOver();
+    expect(text("online-leave")).toBe("Back to Play");
+    click("online-leave");
+    expect(push).toHaveBeenCalledWith("/online?view=room");
+    expect(sent(connection, "leave")).toHaveLength(0);
+    expect(connections).toHaveLength(1);
+    expect(readOnlineSession(CODE)).not.toBeNull();
+  });
+
+  it("does not take the seat back by itself when the network returns", () => {
+    takenOver();
+    const render = () =>
+      act(() =>
+        root.render(<OnlineRoom code={CODE} decks={DECKS} authToken="auth" accountName="Ana" />),
+      );
+    online = false;
+    render();
+    online = true;
+    render();
+    expect(connections).toHaveLength(1);
+    expect(text("play-notice")).toBe("This room is open in another tab.");
+    click("room-use-here");
+    expect(connections).toHaveLength(2);
   });
 
   it("keeps the layout for the phone: code on the friend side, leave below", () => {

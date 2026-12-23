@@ -267,7 +267,8 @@ test("watch, room and reconnect skeletons keep the layout with zero CLS (#1035)"
     expect(await clsOf(guest), "reconnect skeleton -> table CLS").toBeLessThan(0.01);
     expect(tableBox.x, "match table fills the viewport").toBe(0);
     expect(tableBox.w, "match table fills the viewport width").toBe(1440);
-    expect(reconnectBox.x + reconnectBox.w / 2, "skeleton stays centered").toBe(720);
+    // O esqueleto da sala vem com o menu do site (#1303): centrado na coluna ao lado dele.
+    expect(reconnectBox.x + reconnectBox.w / 2, "skeleton stays centered").toBe((232 + 1440) / 2);
     await guestContext.close();
   } finally {
     await hostContext.close();
@@ -303,16 +304,22 @@ async function expectLobbyFitsPhones(page: Page, testIds: string[]): Promise<voi
           });
         }
       }
+      const tabBar = document.querySelector('[data-testid="mobile-tab-bar"]');
       return {
-        scrollHeight: document.documentElement.scrollHeight,
+        // A sala tem o menu do site (#1303): o rodapé fica abaixo da dobra, como no
+        // `/play`; a mesa e os seus botões cabem acima da barra de abas.
+        mainBottom: root!.getBoundingClientRect().bottom,
+        fold:
+          tabBar !== null && tabBar.checkVisibility()
+            ? tabBar.getBoundingClientRect().top
+            : window.innerHeight,
         scrollWidth: document.documentElement.scrollWidth,
-        innerHeight: window.innerHeight,
         innerWidth: window.innerWidth,
         small,
       };
     });
-    expect(metrics.scrollHeight, `${viewport.name}: vertical page scroll`).toBeLessThanOrEqual(
-      metrics.innerHeight,
+    expect(metrics.mainBottom, `${viewport.name}: table below the fold`).toBeLessThanOrEqual(
+      metrics.fold + 0.5,
     );
     expect(metrics.scrollWidth, `${viewport.name}: horizontal page scroll`).toBeLessThanOrEqual(
       metrics.innerWidth,

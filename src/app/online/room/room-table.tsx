@@ -21,6 +21,7 @@ import type { Seat } from "@/lib/sim/engine";
 import type { RoomView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import { CopyInviteButton } from "../copy-invite-button";
+import { RoomShell } from "./room-shell";
 
 export interface OnlineDeckError {
   readonly message: string;
@@ -217,7 +218,7 @@ export function RoomTable({
 
   const leave = joined ? (
     <button type="button" className="btn btn-ghost" data-testid="online-leave" onClick={onLeave}>
-      {host ? "Close room" : "Leave room"}
+      {replaced ? "Back to Play" : host ? "Close room" : "Leave room"}
     </button>
   ) : (
     <Link href="/online?view=room" className="btn btn-ghost">
@@ -290,140 +291,144 @@ export function RoomTable({
   ) : null;
 
   return (
-    <main
-      className={styles.page}
-      data-testid={joined ? "online-lobby" : "online-room-loading"}
-      data-mode="friend"
-      data-practice={room?.practice}
-      data-seed={room?.seed}
-      aria-busy={joined ? undefined : true}
-    >
-      <p
-        className={styles.sr}
-        role="status"
-        aria-live="polite"
-        data-testid="online-lobby-status"
-        data-self-ready={selfReady}
-        data-opponent-ready={friendReady}
+    <RoomShell>
+      <main
+        className={styles.page}
+        data-testid={joined ? "online-lobby" : "online-room-loading"}
+        data-mode="friend"
+        data-practice={room?.practice}
+        data-seed={room?.seed}
+        aria-busy={joined ? undefined : true}
       >
-        {status}
-      </p>
-      <div className={styles.screen} data-notice={notice === null ? undefined : "true"}>
-        <TableHeader tab="friend" disabled />
-        {notice}
-        <section
-          className={cx("panel", styles.table)}
-          style={
-            {
-              "--y": domainColor(you),
-              "--o": look?.domain
-                ? `var(--color-domain-${look.domain})`
-                : "var(--color-border-hover)",
-            } as CSSProperties
-          }
-          aria-label="Match setup"
-          data-testid="prematch"
-          data-phase="room"
+        <p
+          className={styles.sr}
+          role="status"
+          aria-live="polite"
+          data-testid="online-lobby-status"
+          data-self-ready={selfReady}
+          data-opponent-ready={friendReady}
         >
-          {you === undefined ? (
-            <div className={cx(styles.side, styles.me)} />
-          ) : (
-            <MySide
-              deck={you}
-              kicker={selfReady ? "You, ready" : "You"}
-              canChange={joined && connected && !selfReady && !replaced}
-              onChange={setPicker}
-              testId={seat === null ? "play-you" : `online-seat-${seat}`}
-              data={{
-                "data-you": "true",
-                "data-ready": String(selfReady),
-                "data-connected": String(connected),
-              }}
-              extra={self === undefined ? null : <span className={styles.sr}>{self.name}</span>}
-            />
-          )}
-
-          <div className={styles.mid}>
-            <div className={styles.above}>
-              {title !== null ? (
-                <p className={cx(styles.midTitle, styles.deskOnly)}>{title}</p>
-              ) : waiting && wide ? (
-                <>
-                  <p className={styles.note}>Send this code to your friend.</p>
-                  {invite}
-                </>
-              ) : null}
-            </div>
-            {button}
-            <div className={styles.below}>
-              {under === null ? null : <p className={cx(styles.note, styles.deskOnly)}>{under}</p>}
-              {wide ? leave : null}
-            </div>
-          </div>
-
-          <div
-            className={cx(styles.side, styles.op)}
-            data-testid={joined ? `online-seat-${opponentSeat}` : "play-opponent"}
-            data-ready={friendReady}
-            data-connected={them !== undefined && !friendGone}
+          {status}
+        </p>
+        <div className={styles.screen} data-notice={notice === null ? undefined : "true"}>
+          <TableHeader tab="friend" disabled />
+          {notice}
+          <section
+            className={cx("panel", styles.table)}
+            style={
+              {
+                "--y": domainColor(you),
+                "--o": look?.domain
+                  ? `var(--color-domain-${look.domain})`
+                  : "var(--color-border-hover)",
+              } as CSSProperties
+            }
+            aria-label="Match setup"
+            data-testid="prematch"
+            data-phase="room"
           >
-            {look?.art !== undefined && !replaced ? (
-              <div className={cx(styles.art, friendGone ? styles.gone : styles.flip)}>
-                <CardImage src={look.art} sizes="220px" frameClassName={styles.frame} />
-              </div>
+            {you === undefined ? (
+              <div className={cx(styles.side, styles.me)} />
             ) : (
-              <div className={cx(styles.art, styles.cardBack, !replaced && styles.seek)}>
-                <span
-                  style={{
-                    backgroundImage: `url(${cardbackAssetUrl(DEFAULT_SEAT_COSMETICS.cardback)})`,
-                  }}
-                />
-              </div>
+              <MySide
+                deck={you}
+                kicker={selfReady ? "You, ready" : "You"}
+                canChange={joined && connected && !selfReady && !replaced}
+                onChange={setPicker}
+                testId={seat === null ? "play-you" : `online-seat-${seat}`}
+                data={{
+                  "data-you": "true",
+                  "data-ready": String(selfReady),
+                  "data-connected": String(connected),
+                }}
+                extra={self === undefined ? null : <span className={styles.sr}>{self.name}</span>}
+              />
             )}
-            <div className={styles.text}>
-              {waiting && !wide ? (
-                <>
-                  <h2>{opponentName}</h2>
-                  {invite}
-                </>
-              ) : (
-                <>
-                  {wide ? (
-                    <p className={styles.who}>Friend</p>
-                  ) : them !== undefined && !replaced ? (
-                    <p className={styles.note}>Your friend</p>
-                  ) : null}
-                  <h2>{opponentName}</h2>
-                  <p className={styles.note}>{opponentNote}</p>
-                </>
-              )}
+
+            <div className={styles.mid}>
+              <div className={styles.above}>
+                {title !== null ? (
+                  <p className={cx(styles.midTitle, styles.deskOnly)}>{title}</p>
+                ) : waiting && wide ? (
+                  <>
+                    <p className={styles.note}>Send this code to your friend.</p>
+                    {invite}
+                  </>
+                ) : null}
+              </div>
+              {button}
+              <div className={styles.below}>
+                {under === null ? null : (
+                  <p className={cx(styles.note, styles.deskOnly)}>{under}</p>
+                )}
+                {wide ? leave : null}
+              </div>
             </div>
+
+            <div
+              className={cx(styles.side, styles.op)}
+              data-testid={joined ? `online-seat-${opponentSeat}` : "play-opponent"}
+              data-ready={friendReady}
+              data-connected={them !== undefined && !friendGone}
+            >
+              {look?.art !== undefined && !replaced ? (
+                <div className={cx(styles.art, friendGone ? styles.gone : styles.flip)}>
+                  <CardImage src={look.art} sizes="220px" frameClassName={styles.frame} />
+                </div>
+              ) : (
+                <div className={cx(styles.art, styles.cardBack, !replaced && styles.seek)}>
+                  <span
+                    style={{
+                      backgroundImage: `url(${cardbackAssetUrl(DEFAULT_SEAT_COSMETICS.cardback)})`,
+                    }}
+                  />
+                </div>
+              )}
+              <div className={styles.text}>
+                {waiting && !wide ? (
+                  <>
+                    <h2>{opponentName}</h2>
+                    {invite}
+                  </>
+                ) : (
+                  <>
+                    {wide ? (
+                      <p className={styles.who}>Friend</p>
+                    ) : them !== undefined && !replaced ? (
+                      <p className={styles.note}>Your friend</p>
+                    ) : null}
+                    <h2>{opponentName}</h2>
+                    <p className={styles.note}>{opponentNote}</p>
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <div className={styles.links}>
+            {wide ? <RecordLinks betaAccess={betaAccess} tutorial="done" /> : leave}
           </div>
-        </section>
-
-        <div className={styles.links}>
-          {wide ? <RecordLinks betaAccess={betaAccess} tutorial="done" /> : leave}
         </div>
-      </div>
 
-      {picker !== null && you !== undefined ? (
-        <DeckWindow
-          title="Choose your deck"
-          decks={decks}
-          selected={you.id}
-          opponent
-          surprise={false}
-          onlineOnly
-          savedDecksUnavailable={savedDecksUnavailable}
-          returnFocus={picker}
-          onClose={() => setPicker(null)}
-          onPick={(id) => {
-            setPicker(null);
-            const deck = decks.find((candidate) => candidate.id === id);
-            if (deck !== undefined) onSelectDeck(deck);
-          }}
-        />
-      ) : null}
-    </main>
+        {picker !== null && you !== undefined ? (
+          <DeckWindow
+            title="Choose your deck"
+            decks={decks}
+            selected={you.id}
+            opponent
+            surprise={false}
+            onlineOnly
+            savedDecksUnavailable={savedDecksUnavailable}
+            returnFocus={picker}
+            onClose={() => setPicker(null)}
+            onPick={(id) => {
+              setPicker(null);
+              const deck = decks.find((candidate) => candidate.id === id);
+              if (deck !== undefined) onSelectDeck(deck);
+            }}
+          />
+        ) : null}
+      </main>
+    </RoomShell>
   );
 }

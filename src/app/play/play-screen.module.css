@@ -242,6 +242,8 @@
 .who,
 .note {
   margin: 0;
+  /* Nome de 24 letras sem espaço não invade a arte (#1303). */
+  overflow-wrap: anywhere;
   color: var(--color-text-muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
@@ -269,7 +271,17 @@
 }
 
 .wn {
+  /* Ícone ao lado do texto mesmo quando o nome quebra no meio. */
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  overflow-wrap: anywhere;
   color: var(--color-warn-text);
+}
+
+.wn svg {
+  flex: none;
+  margin: 2px 0 0;
 }
 
 .lnk {

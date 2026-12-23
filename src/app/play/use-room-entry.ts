@@ -22,6 +22,8 @@ import { failureNotice, type SearchNotice } from "./search-model";
 const CONNECT_LIMIT_MS = 15_000;
 /** Depois de "Cancel", quanto esperar o servidor para devolver o assento. */
 const CANCEL_LIMIT_MS = 3_000;
+/** Depois do `welcome`, quanto a página da sala tem para retomar o assento. */
+const HANDOFF_LIMIT_MS = 10_000;
 
 export type EntryError = "nocode" | "full";
 
@@ -44,6 +46,8 @@ export function useRoomEntry({
   const router = useRouter();
   const [phase, setPhase] = useState<"idle" | "creating" | "joining">("idle");
   const [error, setError] = useState<EntryError | null>(null);
+  /** O servidor já deu o assento; a página da sala está abrindo. */
+  const [entered, setEntered] = useState(false);
   const attempt = useRef<(() => void) | null>(null);
 
   const cancel = useCallback(() => {
@@ -59,10 +63,12 @@ export function useRoomEntry({
       attempt.current?.();
       setPhase(next);
       setError(null);
+      setEntered(false);
       const token = readOnlineAuthToken(authToken);
       const name = onlineSeatName(accountName) ?? "Player";
       let done = false;
       let cancelled = false;
+      let handedOff = false;
       let timer = 0;
       let connection: OnlineConnection | null = null;
       const finish = () => {
@@ -91,6 +97,8 @@ export function useRoomEntry({
           }),
           handlers: {
             onStatus(status) {
+              // Sem reconexão depois do assento: o `hello` criaria ou entraria de novo.
+              if (handedOff && status === "reconnecting") connection?.dispose();
               if (!done && (status === "reconnecting" || status === "closed")) fail("network");
             },
             onMessage(message) {
@@ -106,7 +114,13 @@ export function useRoomEntry({
               if (message.token !== undefined && message.seat !== undefined) {
                 writeOnlineSession(message.roomCode, message.token, message.seat);
               }
-              finish();
+              // O socket fica aberto até o `resume` da sala fechá-lo (4001):
+              // fechar agora faria o amigo ver "lost connection" (#1303).
+              done = true;
+              handedOff = true;
+              window.clearTimeout(timer);
+              window.setTimeout(() => connection?.dispose(), HANDOFF_LIMIT_MS);
+              setEntered(true);
               router.push(`/online/room/${message.roomCode}`);
             },
           },
@@ -150,5 +164,5 @@ export function useRoomEntry({
   );
   const clearError = useCallback(() => setError(null), []);
 
-  return { phase, error, setError, clearError, create, join, cancel };
+  return { phase, entered, error, setError, clearError, create, join, cancel };
 }

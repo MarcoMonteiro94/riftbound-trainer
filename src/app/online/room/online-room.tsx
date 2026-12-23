@@ -115,6 +115,8 @@ export function OnlineRoom({
   const [deckError, setDeckError] = useState<OnlineDeckError | null>(null);
   const [presence, setPresence] = useState<PresenceView | null>(null);
   const [replaced, setReplaced] = useState(false);
+  // Quem perdeu o assento só volta por "Use it here", nem quando a rede volta.
+  const replacedRef = useRef(false);
   // "Use it here": uma conexão nova retoma o assento da outra aba.
   const [takeover, setTakeover] = useState(0);
   const [unready, setUnready] = useState(false);
@@ -136,7 +138,7 @@ export function OnlineRoom({
       router.replace("/online?notice=no-room");
       return;
     }
-    if (!online) return;
+    if (!online || replacedRef.current) return;
     disposedRef.current = false;
     const saved = readOnlineSession(code);
     tokenRef.current = saved?.token ?? null;
@@ -212,6 +214,8 @@ export function OnlineRoom({
             settleUnready(message.room, activeSeat, true);
           }
           gotRoom = true;
+          replacedRef.current = false;
+          setReplaced(false);
           setRoom(message.room);
           setError(null);
           if (message.snapshot !== undefined && seatRef.current !== null) {
@@ -354,6 +358,7 @@ export function OnlineRoom({
           setStatus(next);
           if (next === "closed" && !disposedRef.current) {
             if (info?.code === 4001 || info?.reason === "replaced") {
+              replacedRef.current = true;
               setReplaced(true);
               setError("This seat was opened in another tab.");
             }
@@ -450,6 +455,11 @@ export function OnlineRoom({
   };
 
   const leaveRoom = () => {
+    // O assento (e a sessão guardada) é da outra aba: só sai desta tela.
+    if (replaced) {
+      router.push("/online?view=room");
+      return;
+    }
     disposedRef.current = true;
     setMatchFoundOpen(false);
     // Sair da sala volta ao modo Friend; sair de uma partida volta à busca, como antes.
@@ -469,6 +479,7 @@ export function OnlineRoom({
   };
 
   const useHere = () => {
+    replacedRef.current = false;
     setReplaced(false);
     setError(null);
     setTakeover((value) => value + 1);

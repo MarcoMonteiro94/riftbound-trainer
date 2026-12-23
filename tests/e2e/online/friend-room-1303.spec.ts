@@ -158,3 +158,117 @@ test("the host closing the room sends the friend back to Friend mode", async ({ 
     await contextB.close();
   }
 });
+
+/** Repassa o socket ao servidor com atraso, para o "Creating room" durar; conta as aberturas. */
+async function slowSocket(page: Page, delayMs: number): Promise<{ opened: number }> {
+  const sockets = { opened: 0 };
+  await page.routeWebSocket(/\/ws$/, (route) => {
+    sockets.opened += 1;
+    const server = route.connectToServer();
+    server.onMessage((message) => setTimeout(() => route.send(message), delayMs));
+  });
+  return sockets;
+}
+
+for (const viewport of VIEWPORTS.slice(0, 2)) {
+  test(`the site menu stays and the table does not move at ${viewport.name}`, async ({
+    browser,
+  }) => {
+    const size = { width: viewport.width, height: viewport.height };
+    const contextA = await newAuthedContext(browser, { viewport: size });
+    const contextB = await newAuthedContext(browser, { viewport: size });
+    try {
+      const host = await contextA.newPage();
+      const guest = await contextB.newPage();
+      const sockets = await slowSocket(host, 1_500);
+      const menu = host.getByTestId(viewport.width >= 980 ? "site-sidebar" : "mobile-tab-bar");
+
+      await openFriendTable(host);
+      await host.getByTestId("play-go").click();
+      await expect(host.getByTestId("room-cancel")).toBeVisible();
+      const before = (await host.getByTestId("prematch").boundingBox())!;
+      await expect(host.getByTestId("online-lobby")).toBeVisible();
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("link", { name: "Play", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      const after = (await host.getByTestId("prematch").boundingBox())!;
+      for (const key of ["x", "y", "width", "height"] as const) {
+        expect(Math.abs(after[key] - before[key]), `prematch ${key}`).toBeLessThanOrEqual(1);
+      }
+
+      // Da sala até a partida, o mesmo socket.
+      const inRoom = sockets.opened;
+      const code = await roomCode(host);
+      await guest.goto(`/online/room/${code}`);
+      await host.getByTestId("online-ready").click();
+      await guest.getByTestId("online-ready").click();
+      await expect(host.getByTestId("match-table")).toBeVisible();
+      await expect(menu).toBeHidden();
+      expect(sockets.opened).toBe(inRoom);
+    } finally {
+      await contextA.close();
+      await contextB.close();
+    }
+  });
+}
+
+test("a friend entering by code never shows as disconnected to the host", async ({ browser }) => {
+  const contextA = await newAuthedContext(browser);
+  const contextB = await newAuthedContext(browser);
+  try {
+    const host = await contextA.newPage();
+    const guest = await contextB.newPage();
+    await createRoom(host);
+    const code = await roomCode(host);
+    await host.evaluate(() => {
+      const state = window as unknown as { dropped: boolean };
+      state.dropped = false;
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="presence-notice"]') !== null) {
+          state.dropped = true;
+        }
+      }).observe(document.body, { subtree: true, childList: true });
+    });
+
+    await joinRoomByCode(guest, code);
+    await expect(guest.getByTestId("online-lobby")).toBeVisible();
+    await guest.getByTestId("online-ready").click();
+    await expect(host.getByTestId("online-seat-p2")).toHaveAttribute("data-ready", "true");
+    expect(await host.evaluate(() => (window as unknown as { dropped: boolean }).dropped)).toBe(
+      false,
+    );
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
+
+test("Back to Play in the old tab leaves the other tab in the match", async ({ browser }) => {
+  const contextA = await newAuthedContext(browser);
+  const contextB = await newAuthedContext(browser);
+  try {
+    const oldTab = await contextA.newPage();
+    const guest = await contextB.newPage();
+    await createRoom(oldTab);
+    const code = await roomCode(oldTab);
+    const newTab = await contextA.newPage();
+    await newTab.goto(`/online/room/${code}`);
+    await expect(oldTab.getByTestId("play-notice")).toBeVisible();
+
+    await guest.goto(`/online/room/${code}`);
+    await newTab.getByTestId("online-ready").click();
+    await guest.getByTestId("online-ready").click();
+    await expect(newTab.getByTestId("match-table")).toBeVisible();
+
+    await expect(oldTab.getByTestId("online-leave")).toHaveText("Back to Play");
+    await oldTab.getByTestId("online-leave").click();
+    await expect(oldTab).toHaveURL(/\/online\?view=room$/);
+    await newTab.reload();
+    await expect(newTab.getByTestId("match-table")).toBeVisible();
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});

@@ -415,6 +415,8 @@ function PlayBoard({
   };
 
   // Um só botão no meio da mesa, do "Find match" ao "Enter now".
+  // A sala não tem o convite: sai já no "Creating room", para a mesa não pular (#1303).
+  const welcome = newbie && entry.phase === "idle";
   const goClass = cx("btn", newbie ? "btn-secondary" : "btn-primary", styles.go);
   const retry = notified?.kind === "noserver" || notified?.kind === "rate";
   const action = ((): {
@@ -875,7 +877,8 @@ function PlayBoard({
       <div className={styles.quit}>
         <button
           type="button"
-          className="btn btn-ghost"
+          className={cx("btn", "btn-ghost", creating && entry.entered && styles.ghost)}
+          disabled={creating && entry.entered}
           data-testid={creating ? "room-cancel" : "queue-cancel"}
           onClick={creating ? entry.cancel : cancel}
         >
@@ -904,13 +907,13 @@ function PlayBoard({
       </p>
       <div
         className={styles.screen}
-        data-notice={notified !== null || newbie || !online ? "true" : undefined}
+        data-notice={notified !== null || welcome || !online ? "true" : undefined}
       >
         <TableHeader tab={tab} disabled={busy} onChoose={chooseTab} />
 
         {notified !== null ? (
           <SearchNoticeBar notice={notified} onDismiss={dismiss} />
-        ) : newbie ? (
+        ) : welcome ? (
           <div className={styles.notice} data-testid="guided-tutorial">
             <BookOpen aria-hidden="true" size={20} />
             <b>
