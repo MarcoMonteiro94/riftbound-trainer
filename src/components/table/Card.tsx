@@ -1,7 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { useContext, useState, type ContextType, type MouseEvent } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ContextType,
+  type MouseEvent,
+} from "react";
+import { createPortal } from "react-dom";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
@@ -13,7 +22,14 @@ import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
 import { EquippedSlot, useUnitTapSlot } from "./equipment-touch";
-import { baseIsWide, unitStackKey, unitStacks } from "./unit-stack";
+import {
+  baseIsWide,
+  UNIT_STACK_EDGES,
+  unitStackKey,
+  unitStacks,
+  type UnitStacks,
+} from "./unit-stack";
+import { PILE_EDGE_STEP, unitFanLayout, type UnitFanItem, type UnitFanLayout } from "./unit-fan";
 import { useSeatCosmetics } from "./cosmetics-context";
 import { cardbackAssetUrl } from "@/lib/cosmetics";
 import type { CSSProperties, ReactNode } from "react";
@@ -424,6 +440,316 @@ function isBoardButton(
   return move?.canMove(card.id) ?? false;
 }
 
+interface FanGroups {
+  readonly items: readonly UnitFanItem[];
+  readonly groups: readonly (readonly number[])[];
+  readonly itemOfCard: readonly number[];
+  readonly cardOffset: readonly number[];
+}
+
+/** Agrupa cópias empilhadas (#683): cada pilha vira um item do leque. */
+function fanGroups(cards: readonly CardView[], piled: readonly boolean[]): FanGroups {
+  const items: UnitFanItem[] = [];
+  const groups: number[][] = [];
+  const itemOfCard: number[] = [];
+  const cardOffset: number[] = [];
+  cards.forEach((card, index) => {
+    if (piled[index] === true && items.length > 0) {
+      const itemIndex = items.length - 1;
+      itemOfCard[index] = itemIndex;
+      groups[itemIndex]!.push(index);
+    } else {
+      itemOfCard[index] = items.length;
+      groups.push([index]);
+      items.push({ exhausted: card.exhausted });
+    }
+  });
+  groups.forEach((group, itemIndex) => {
+    const edges = Math.min(group.length - 1, UNIT_STACK_EDGES);
+    items[itemIndex] = {
+      exhausted: cards[group[0]!]!.exhausted,
+      ...(edges > 0 ? { pileEdges: edges } : {}),
+    };
+    group.forEach((cardIndex, position) => {
+      cardOffset[cardIndex] = Math.min(position, UNIT_STACK_EDGES) * PILE_EDGE_STEP;
+    });
+  });
+  return { items, groups, itemOfCard, cardOffset };
+}
+
+/**
+ * #1341: mede o leque de unidades do battlefield e o dispõe pela geometria pura
+ * de `unit-fan.ts`. O CSS atual só é mantido quando ele já dá uma faixa de pelo
+ * menos 24px para cada unidade/pilha em todos os tamanhos; quando não dá, as
+ * posições e a escala vêm daqui.
+ */
+function useUnitFan(
+  cards: readonly CardView[],
+  stacks: UnitStacks | null,
+  battlefield: boolean,
+  onLaidChange?: (laid: boolean) => void,
+) {
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const rowRef = useRef<HTMLUListElement>(null);
+  const [state, setState] = useState<{ key: string | null; layout: UnitFanLayout | null }>({
+    key: null,
+    layout: null,
+  });
+  const cardKeys = cards.map((card) => `${card.id}:${card.exhausted ? 1 : 0}`).join("|");
+  const piledKey = stacks?.piled.map((on) => (on ? "1" : "0")).join("") ?? "";
+  const enabled = battlefield && cards.length > 0;
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const probe = probeRef.current;
+    const clear = () =>
+      setState((prev) =>
+        prev.key === null && prev.layout === null ? prev : { key: null, layout: null },
+      );
+    if (!enabled || !row || !probe) {
+      clear();
+      return;
+    }
+    const piled =
+      piledKey.length === cards.length
+        ? [...piledKey].map((flag) => flag === "1")
+        : cards.map(() => false);
+    const fan = fanGroups(cards, piled);
+    const side = row.closest<HTMLElement>("[data-bf-side]");
+    const units = row.closest<HTMLElement>("[data-unit-row]");
+
+    /** Mede o leque do CSS atual (sem o nosso layout) e diz se toda faixa chega a 24px. */
+    const cssSupports = (): boolean => {
+      const slots = [...row.children] as HTMLElement[];
+      if (slots.length !== cards.length) return false;
+      const savedLaid = row.getAttribute("data-fan-laid");
+      const savedRows = row.getAttribute("data-rows");
+      const savedWide = row.getAttribute("data-fan-wide");
+      const savedRowStyle = row.getAttribute("style");
+      const savedSlotStyles = slots.map((slot) => slot.getAttribute("style"));
+      if (savedLaid !== null) {
+        row.removeAttribute("data-fan-laid");
+        row.removeAttribute("data-rows");
+        row.removeAttribute("data-fan-wide");
+        row.style.removeProperty("--fan-height");
+        row.style.removeProperty("--fan-card-w");
+        row.style.removeProperty("--fan-card-h");
+        for (const slot of slots) {
+          slot.style.removeProperty("left");
+          slot.style.removeProperty("top");
+          slot.style.removeProperty("width");
+        }
+      }
+      const rects = slots.map(
+        (slot) =>
+          slot.querySelector<HTMLElement>("[data-card-id]")?.getBoundingClientRect() ?? null,
+      );
+      if (savedLaid !== null) {
+        row.setAttribute("data-fan-laid", savedLaid);
+        if (savedRows !== null) row.setAttribute("data-rows", savedRows);
+        if (savedWide !== null) row.setAttribute("data-fan-wide", savedWide);
+      } else {
+        row.removeAttribute("data-fan-laid");
+        row.removeAttribute("data-rows");
+        row.removeAttribute("data-fan-wide");
+      }
+      if (savedRowStyle === null) row.removeAttribute("style");
+      else row.setAttribute("style", savedRowStyle);
+      slots.forEach((slot, index) => {
+        const style = savedSlotStyles[index] ?? null;
+        if (style === null) slot.removeAttribute("style");
+        else slot.setAttribute("style", style);
+      });
+      if (rects.some((rect) => rect === null)) return false;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const bf = side?.closest<HTMLElement>('[data-area="battlefield"]') ?? null;
+      const bfRect = bf?.getBoundingClientRect() ?? null;
+      const clip = {
+        left: Math.max(0, bfRect?.left ?? 0),
+        top: Math.max(0, bfRect?.top ?? 0),
+        right: Math.min(vw, bfRect?.right ?? vw),
+        bottom: Math.min(vh, bfRect?.bottom ?? vh),
+      };
+      for (const rect of rects) {
+        const r = rect!;
+        if (r.left < -0.5 || r.top < -0.5 || r.right > vw + 0.5 || r.bottom > vh + 0.5) {
+          return false;
+        }
+      }
+      const facedown =
+        bf?.querySelector<HTMLElement>('[aria-label^="Facedown Zone"]')?.getBoundingClientRect() ??
+        null;
+      for (let g = 0; g < fan.groups.length; g++) {
+        const group = fan.groups[g]!;
+        const top = rects[group[group.length - 1]!]!;
+        let start = Math.max(top.left, clip.left);
+        let end = Math.min(top.right, clip.right);
+        const next = fan.groups[g + 1];
+        if (next !== undefined) {
+          const nextLeft = Math.min(...next.map((index) => rects[index]!.left));
+          end = Math.min(end, nextLeft);
+        }
+        if (
+          facedown !== null &&
+          top.top < facedown.bottom &&
+          top.bottom > facedown.top &&
+          facedown.right > start &&
+          facedown.left < end
+        ) {
+          start = Math.max(start, facedown.right);
+        }
+        if (end - start < 24.5) return false;
+      }
+      return true;
+    };
+
+    const read = () => {
+      if (!side || !units) {
+        clear();
+        return;
+      }
+      const probeStyle = getComputedStyle(probe);
+      const cardWidth = parseFloat(probeStyle.width);
+      const cardHeight = parseFloat(probeStyle.height);
+      if (cardWidth <= 0 || cardHeight <= 0) {
+        clear();
+        return;
+      }
+      if (cssSupports()) {
+        clear();
+        return;
+      }
+      const cs = getComputedStyle(side);
+      const sidePadTop = parseFloat(cs.paddingTop) || 0;
+      const sidePadBottom = parseFloat(cs.paddingBottom) || 0;
+      const sidePadLeft = parseFloat(cs.paddingLeft) || 0;
+      const sidePadRight = parseFloat(cs.paddingRight) || 0;
+      const sideContentWidth = side.clientWidth - sidePadLeft - sidePadRight;
+      const sideContentHeight = side.clientHeight - sidePadTop - sidePadBottom;
+      const unitsCs = getComputedStyle(units);
+      const unitsPadLeft = parseFloat(unitsCs.paddingLeft) || 0;
+      const unitsPadRight = parseFloat(unitsCs.paddingRight) || 0;
+      const unitsContentWidth = units.clientWidth - unitsPadLeft - unitsPadRight;
+      const landscape = window.matchMedia("(max-height: 500px) and (min-width: 640px)").matches;
+      const overlay = window.matchMedia("(max-width: 480px) and (min-height: 501px)").matches;
+      const rows = [...side.querySelectorAll<HTMLElement>("[data-unit-row]")];
+      const sidesWithUnits = Math.max(
+        1,
+        rows.filter((element) => element.querySelector("li") !== null).length,
+      );
+      let availableHeight: number;
+      if (overlay) {
+        // No retrato o leque não pode cobrir o centro da arte do battlefield:
+        // acima dele fica a fileira do oponente; abaixo, a sua (#1078/#1341).
+        const art = side.querySelector<HTMLElement>("[data-bf-art]");
+        const artRect = art?.getBoundingClientRect() ?? null;
+        const sideRect = side.getBoundingClientRect();
+        const artMid = artRect ? artRect.top + artRect.height / 2 : null;
+        if (artMid !== null && artRect !== null && artRect.height > 0) {
+          // Desconta o padding: a etiqueta de cima não é espaço de cartas.
+          const ownSpace =
+            units.dataset.unitRow === "you"
+              ? sideRect.bottom - sidePadBottom - artMid
+              : artMid - (sideRect.top + sidePadTop);
+          availableHeight = Math.max(0, Math.min(sideContentHeight, ownSpace - 1));
+        } else {
+          availableHeight = sideContentHeight / sidesWithUnits;
+        }
+      } else if (landscape) {
+        availableHeight = sideContentHeight;
+      } else {
+        const art = side.querySelector<HTMLElement>("[data-bf-art]");
+        const artHeight = art?.offsetHeight ?? 0;
+        availableHeight =
+          sidesWithUnits > 1 ? (sideContentHeight - artHeight) / 2 : sideContentHeight - artHeight;
+      }
+      const art = side.querySelector<HTMLElement>("[data-bf-art]");
+      const artWidth = art?.offsetWidth ?? 0;
+      const normalWidth = landscape
+        ? Math.max(0, Math.floor((sideContentWidth - artWidth) / 2 - 4))
+        : unitsContentWidth;
+      const bf = side.closest<HTMLElement>('[data-area="battlefield"]');
+      const facedown = bf?.querySelector<HTMLElement>('[aria-label^="Facedown Zone"]') ?? null;
+      // Quanto o Facedown avança sobre o lado, em px de layout.
+      let facedownWidth = 0;
+      if (landscape && facedown !== null) {
+        const sideRect = side.getBoundingClientRect();
+        const fdRect = facedown.getBoundingClientRect();
+        const scale = side.offsetWidth > 0 ? sideRect.width / side.offsetWidth : 1;
+        facedownWidth = Math.max(0, (fdRect.right - sideRect.left) / (scale > 0 ? scale : 1));
+      }
+      // Com um lado só, a arte encosta no lado livre (CSS de data-fan-wide) e o
+      // leque fica com o resto. Aqui só entram larguras, nunca a posição da arte,
+      // para a medição não realimentar o próprio layout.
+      const rowsWidth = landscape
+        ? sidesWithUnits === 1
+          ? sideContentWidth - facedownWidth - artWidth - 8
+          : sideContentWidth / 2 - 4
+        : normalWidth;
+      const wideValue = `${rowsWidth}px`;
+      if (landscape) {
+        if (units.style.getPropertyValue("--fan-wide-width") !== wideValue) {
+          units.style.setProperty("--fan-wide-width", wideValue);
+        }
+        const facedownValue = `${facedownWidth}px`;
+        if (side.style.getPropertyValue("--fan-facedown-w") !== facedownValue) {
+          side.style.setProperty("--fan-facedown-w", facedownValue);
+        }
+      } else {
+        units.style.removeProperty("--fan-wide-width");
+        side.style.removeProperty("--fan-facedown-w");
+      }
+      // Com os dois lados, o leque do oponente começa na borda, sob o Facedown.
+      const insetLeft =
+        sidesWithUnits > 1 && units.dataset.unitRow === "opponent" && facedownWidth > 0
+          ? Math.max(0, facedownWidth - sidePadLeft + 2)
+          : 0;
+      if (!(normalWidth > 0) || !(rowsWidth > 0) || !(availableHeight > 0)) {
+        clear();
+        return;
+      }
+      const layout = unitFanLayout({
+        availableWidth: normalWidth,
+        rowsWidth,
+        availableHeight,
+        cardWidth,
+        cardHeight,
+        items: fan.items,
+        gap: 4,
+        minVisible: 24.2,
+        // Retrato: a segunda fileira cobre 4px da primeira para caber em 360x740.
+        rowGap: overlay ? -4 : 1,
+        insetLeft,
+      });
+      const key = JSON.stringify([
+        layout.scale,
+        layout.height,
+        layout.rows.length,
+        layout.feasible,
+        layout.wide,
+        layout.placements.map((p) => [p.left, p.top, p.width, p.visualWidth, p.topVisible, p.row]),
+      ]);
+      setState((prev) => (prev.key === key ? prev : { key, layout }));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    // Só o contêiner e o probe: mexer no leque durante a medição (data-fan-wide)
+    // não pode realimentar o observador e alternar layout/medição sem fim (#1341).
+    const observer = new ResizeObserver(read);
+    observer.observe(probe);
+    if (side) observer.observe(side);
+    const bf = side?.closest<HTMLElement>('[data-area="battlefield"]');
+    const facedown = bf?.querySelector<HTMLElement>('[aria-label^="Facedown Zone"]');
+    if (facedown) observer.observe(facedown);
+    return () => observer.disconnect();
+  }, [enabled, cards, cardKeys, piledKey]);
+  const laid = state.layout !== null;
+  useEffect(() => {
+    onLaidChange?.(laid);
+  }, [laid, onLaidChange]);
+  return { probeRef, rowRef, layout: state.layout };
+}
+
 /**
  * A list of cards; `strip` scrolls horizontally inside its own band.
  * `playable` makes each card a play button (the viewer's hand and Champion Zone).
@@ -437,6 +763,7 @@ export function CardList({
   playable = size === "hand",
   stack = false,
   forceWide = false,
+  onFanLaidChange,
 }: {
   readonly cards: readonly CardView[];
   readonly size?: "board" | "hand";
@@ -454,6 +781,8 @@ export function CardList({
   readonly stack?: boolean | "group";
   /** #1250: the Base has a third pile (Banishment), so 3 cards take the wide row. */
   readonly forceWide?: boolean;
+  /** #1341: avisa a Battlefield quando o leque medido assumiu o lugar do CSS. */
+  readonly onFanLaidChange?: (laid: boolean) => void;
 }) {
   const play = useContext(PlayContext);
   const move = useContext(MoveContext);
@@ -479,6 +808,18 @@ export function CardList({
   const pilesWide = fan && stack === "group" && baseIsWide(cards.length, forceWide ? 1 : 0);
   const threeWide = fan && stack === "group" && cards.length === 3 && exhaustedCount >= 2;
   const wideMode = pilesWide ? "rows" : threeWide ? "three" : undefined;
+  const battlefieldFan = fan && stack === true && !playable;
+  const fanShape = fanGroups(cards, stacks?.piled ?? cards.map(() => false));
+  const {
+    probeRef,
+    rowRef,
+    layout: fanLayout,
+  } = useUnitFan(cards, stacks, battlefieldFan, onFanLaidChange);
+  const laid =
+    battlefieldFan &&
+    fanLayout !== null &&
+    fanLayout.placements.length === fanShape.items.length &&
+    fanShape.items.length > 0;
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
@@ -491,66 +832,91 @@ export function CardList({
           (card, index) => card.exhausted && !(stacks?.piled[index] ?? false),
         ).length,
         "--piled-count": edges,
+        ...(laid
+          ? ({
+              "--fan-height": `${fanLayout.height}px`,
+              "--fan-card-w": `${fanLayout.cardWidth}px`,
+              "--fan-card-h": `${fanLayout.cardHeight}px`,
+            } as CSSProperties)
+          : {}),
       } as CSSProperties)
     : undefined;
   const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
   return (
-    <ul
-      className={className}
-      aria-label={label}
-      style={style}
-      tabIndex={strip ? 0 : undefined}
-      data-wide={wideMode}
-      data-three={threeWide ? "true" : undefined}
-    >
-      {cards.map((card, index) => {
-        const slot = arc?.[index];
-        return (
-          <EquippedSlot
-            unit={card}
-            key={card.id}
-            className={styles.cardSlot}
-            data-equipped={card.equipped ? "true" : undefined}
-            style={
-              slot === undefined
-                ? undefined
-                : ({
-                    "--fan-angle": `${slot.angle}deg`,
-                    "--fan-drop": `${slot.drop}px`,
-                  } as CSSProperties)
-            }
-            data-fan-angle={slot?.angle}
-            data-fan-drop={slot?.drop}
-            data-stacked={stacks?.piled[index] ? (stacks.deep[index] ? "deep" : "") : undefined}
-          >
-            <PickCard
-              card={card}
-              otherwise={
-                playable ? (
-                  <HandCard card={card} size={size}>
-                    <Card card={card} size={size} />
-                  </HandCard>
-                ) : (
-                  <AbilityCard card={card} interactive={isBoardButton(card, play, move)}>
-                    <BoardCard card={card}>
-                      <Card card={card} size={size} />
-                    </BoardCard>
-                  </AbilityCard>
-                )
-              }
+    <>
+      {fan && stack === true ? (
+        <span ref={probeRef} className={styles.unitProbe} aria-hidden="true" />
+      ) : null}
+      <ul
+        ref={rowRef}
+        className={className}
+        aria-label={label}
+        style={style}
+        tabIndex={strip ? 0 : undefined}
+        data-wide={wideMode}
+        data-three={threeWide ? "true" : undefined}
+        data-fan-laid={laid ? "true" : undefined}
+        data-rows={laid && fanLayout.rows.length > 1 ? "2" : undefined}
+        data-fan-wide={laid && fanLayout.wide ? "true" : undefined}
+      >
+        {cards.map((card, index) => {
+          const slot = arc?.[index];
+          const itemIndex = fanShape.itemOfCard[index] ?? index;
+          const place = laid ? fanLayout.placements[itemIndex] : undefined;
+          return (
+            <EquippedSlot
+              unit={card}
+              key={card.id}
+              className={styles.cardSlot}
+              data-equipped={card.equipped ? "true" : undefined}
+              style={{
+                ...(slot === undefined
+                  ? undefined
+                  : ({
+                      "--fan-angle": `${slot.angle}deg`,
+                      "--fan-drop": `${slot.drop}px`,
+                    } as CSSProperties)),
+                ...(place === undefined
+                  ? undefined
+                  : ({
+                      left: `${place.left + (fanShape.cardOffset[index] ?? 0)}px`,
+                      top: `${place.top}px`,
+                      width: `${place.visualWidth}px`,
+                    } as CSSProperties)),
+              }}
+              data-fan-angle={slot?.angle}
+              data-fan-drop={slot?.drop}
+              data-stacked={stacks?.piled[index] ? (stacks.deep[index] ? "deep" : "") : undefined}
             >
-              <Card card={card} size={size} />
-            </PickCard>
-            {card.equipped ? <AttachedGear unit={card} /> : null}
-            {(stacks?.count[index] ?? 0) > 1 ? (
-              <b className={styles.unitStack} aria-hidden="true" data-unit-stack="">
-                ×{stacks!.count[index]}
-              </b>
-            ) : null}
-          </EquippedSlot>
-        );
-      })}
-    </ul>
+              <PickCard
+                card={card}
+                otherwise={
+                  playable ? (
+                    <HandCard card={card} size={size}>
+                      <Card card={card} size={size} />
+                    </HandCard>
+                  ) : (
+                    <AbilityCard card={card} interactive={isBoardButton(card, play, move)}>
+                      <BoardCard card={card}>
+                        <Card card={card} size={size} />
+                      </BoardCard>
+                    </AbilityCard>
+                  )
+                }
+              >
+                <Card card={card} size={size} />
+              </PickCard>
+              {card.equipped ? <AttachedGear unit={card} /> : null}
+              {(stacks?.count[index] ?? 0) > 1 ? (
+                <b className={styles.unitStack} aria-hidden="true" data-unit-stack="">
+                  ×{stacks!.count[index]}
+                </b>
+              ) : null}
+            </EquippedSlot>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -720,35 +1086,391 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
   );
 }
 
+/** #1342: a partir de quantos Equipment o leque vira uma etiqueta única. */
+export const EQUIPMENT_LIST_MIN = 4;
+
+/** One Equipment inside the opened list: its own preview, or its own target while a decision asks. */
+function EquipmentRow({ gear, unit }: { gear: CardView; unit: CardView }) {
+  const highlight = useLogHighlight<HTMLButtonElement>(gear.id);
+  const targetMark = useTargetMark(gear.id);
+  const pick = usePick();
+  const eligible = pick !== null && pick.eligible.has(gear.id);
+  const { bind, portal } = useCardPreview(previewOf(gear), {
+    placement: "center",
+    clickToOpen: true,
+    peek: false,
+  });
+  const content = (
+    <span className={styles.attachedRowInner} data-gear-row={gear.id}>
+      <GearIcon />
+      <span className={styles.attachedRowName}>{gear.name}</span>
+    </span>
+  );
+  if (eligible) {
+    return (
+      <li className={styles.attachedListRow}>
+        <PickTarget
+          id={gear.id}
+          label={`${gear.label} to ${unit.name}`}
+          className={styles.attachedRowPick}
+          otherwise={null}
+        >
+          {content}
+        </PickTarget>
+      </li>
+    );
+  }
+  return (
+    <li className={styles.attachedListRow}>
+      <button
+        type="button"
+        className={styles.attachedRowButton}
+        aria-label={`View ${gear.label}`}
+        aria-haspopup="dialog"
+        data-card-id={gear.id}
+        data-card-type="gear"
+        data-attached-to={unit.id}
+        data-target={targetMark}
+        {...highlight}
+        {...bind}
+      >
+        {content}
+      </button>
+      {portal}
+    </li>
+  );
+}
+
+/** The opened list of a unit with 4+ Equipment (#1342), a floating dialog beside the unit. */
+function EquipmentList({
+  unit,
+  gears,
+  anchorRef,
+  onClose,
+}: {
+  readonly unit: CardView;
+  readonly gears: readonly CardView[];
+  readonly anchorRef: { readonly current: HTMLElement | null };
+  readonly onClose: (restoreFocus: boolean) => void;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const panel = panelRef.current;
+      const anchor = anchorRef.current;
+      if (!panel || !anchor) return;
+      const slot = anchor.closest("li")?.getBoundingClientRect() ?? anchor.getBoundingClientRect();
+      const decisionEl = document.querySelector<HTMLElement>('[data-testid="decision"]');
+      const decisionRect =
+        decisionEl !== null &&
+        (decisionEl.offsetWidth > 0 || decisionEl.offsetHeight > 0) &&
+        decisionEl.getBoundingClientRect().width > 0
+          ? decisionEl.getBoundingClientRect()
+          : null;
+      const obstacles = [slot, ...(decisionRect === null ? [] : [decisionRect])];
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 8;
+      const gap = 8;
+      const topLimit = Math.min(...obstacles.map((rect) => rect.top)) - gap;
+      const bottomLimit = Math.max(...obstacles.map((rect) => rect.bottom)) + gap;
+      const leftLimit = Math.min(...obstacles.map((rect) => rect.left)) - gap;
+      const rightLimit = Math.max(...obstacles.map((rect) => rect.right)) + gap;
+      const desiredWidth = Math.min(220, vw - 2 * margin);
+      const naturalHeight = panel.scrollHeight;
+      const clamp = (value: number, low: number, high: number) =>
+        Math.min(Math.max(low, value), Math.max(low, high));
+      const bands = [
+        {
+          side: "top" as const,
+          left: margin,
+          top: margin,
+          width: vw - 2 * margin,
+          availH: topLimit - margin,
+          availW: vw - 2 * margin,
+        },
+        {
+          side: "bottom" as const,
+          left: margin,
+          top: bottomLimit,
+          width: vw - 2 * margin,
+          availH: vh - margin - bottomLimit,
+          availW: vw - 2 * margin,
+        },
+        {
+          side: "left" as const,
+          left: margin,
+          top: margin,
+          width: leftLimit - margin,
+          availH: vh - 2 * margin,
+          availW: leftLimit - margin,
+        },
+        {
+          side: "right" as const,
+          left: rightLimit,
+          top: margin,
+          width: vw - margin - rightLimit,
+          availH: vh - 2 * margin,
+          availW: vw - margin - rightLimit,
+        },
+      ].filter((band) => band.availH > 24 && band.availW > 80);
+      const ranked = bands
+        .map((band) => {
+          const width = Math.min(desiredWidth, band.availW);
+          const maxHeight = Math.min(naturalHeight, band.availH);
+          const full = naturalHeight <= band.availH + 1 && desiredWidth <= band.availW + 1;
+          return { ...band, width, maxHeight, score: (full ? 1_000_000 : 0) + width * maxHeight };
+        })
+        .sort((a, b) => b.score - a.score);
+      const chosen = ranked[0];
+      let next: { left: number; top: number; width: number; maxHeight: number };
+      if (chosen === undefined) {
+        next = {
+          left: margin,
+          top: margin,
+          width: desiredWidth,
+          maxHeight: Math.min(naturalHeight, vh - 2 * margin),
+        };
+      } else if (chosen.side === "top") {
+        next = {
+          left: clamp(
+            slot.left + slot.width / 2 - chosen.width / 2,
+            chosen.left,
+            chosen.left + chosen.availW - chosen.width,
+          ),
+          top: Math.max(margin, chosen.top + chosen.availH - chosen.maxHeight),
+          width: chosen.width,
+          maxHeight: chosen.maxHeight,
+        };
+      } else if (chosen.side === "bottom") {
+        next = {
+          left: clamp(
+            slot.left + slot.width / 2 - chosen.width / 2,
+            chosen.left,
+            chosen.left + chosen.availW - chosen.width,
+          ),
+          top: chosen.top,
+          width: chosen.width,
+          maxHeight: chosen.maxHeight,
+        };
+      } else if (chosen.side === "left") {
+        next = {
+          left: chosen.left + chosen.availW - chosen.width,
+          top: clamp(
+            slot.top + slot.height / 2 - chosen.maxHeight / 2,
+            margin,
+            vh - margin - chosen.maxHeight,
+          ),
+          width: chosen.width,
+          maxHeight: chosen.maxHeight,
+        };
+      } else {
+        next = {
+          left: chosen.left,
+          top: clamp(
+            slot.top + slot.height / 2 - chosen.maxHeight / 2,
+            margin,
+            vh - margin - chosen.maxHeight,
+          ),
+          width: chosen.width,
+          maxHeight: chosen.maxHeight,
+        };
+      }
+      setPosition((prev) =>
+        prev !== null &&
+        prev.left === next.left &&
+        prev.top === next.top &&
+        prev.width === next.width &&
+        prev.maxHeight === next.maxHeight
+          ? prev
+          : next,
+      );
+    };
+    place();
+    window.addEventListener("resize", place);
+    const decisionEl = document.querySelector<HTMLElement>('[data-testid="decision"]');
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => place());
+    observer?.observe(document.documentElement);
+    if (decisionEl) observer?.observe(decisionEl);
+    const slot = anchorRef.current?.closest("li");
+    if (slot) observer?.observe(slot);
+    return () => {
+      window.removeEventListener("resize", place);
+      observer?.disconnect();
+    };
+  }, [anchorRef, gears.length]);
+  useEffect(() => {
+    const onDown = (e: Event) => {
+      const target = e.target as Node | null;
+      if (panelRef.current?.contains(target ?? null)) return;
+      if (anchorRef.current?.contains(target ?? null)) return;
+      if (
+        document.querySelector(
+          '[data-testid="card-preview"][data-mode="dialog"], [data-testid="card-preview"][data-mode="touch"]',
+        ) !== null
+      ) {
+        return;
+      }
+      onClose(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (
+        document.querySelector(
+          '[data-testid="card-preview"][data-mode="dialog"], [data-testid="card-preview"][data-mode="touch"]',
+        ) !== null
+      ) {
+        return;
+      }
+      onClose(true);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [anchorRef, onClose]);
+  useEffect(() => {
+    if (position === null) return;
+    const focus = () => {
+      const panel = panelRef.current;
+      const row = panel
+        ?.querySelector<HTMLElement>("[data-gear-row]")
+        ?.closest<HTMLElement>("button");
+      row?.focus({ preventScroll: true });
+    };
+    const id = setTimeout(focus, 0);
+    return () => clearTimeout(id);
+  }, [position]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      ref={panelRef}
+      className={styles.attachedList}
+      role="dialog"
+      aria-label={`${unit.name} Equipment`}
+      data-attached-list=""
+      style={
+        position === null
+          ? { visibility: "hidden", left: 0, top: 0 }
+          : {
+              left: position.left,
+              top: position.top,
+              width: position.width,
+              maxHeight: position.maxHeight,
+            }
+      }
+    >
+      <div className={styles.attachedListTop}>
+        <span className={styles.attachedListTitle}>Equipment</span>
+        <button
+          type="button"
+          className={styles.attachedListClose}
+          aria-label="Close Equipment list"
+          onClick={() => onClose(true)}
+        >
+          Close
+        </button>
+      </div>
+      <ul className={styles.attachedListItems}>
+        {gears.map((gear) => (
+          <EquipmentRow key={gear.id} gear={gear} unit={unit} />
+        ))}
+      </ul>
+    </div>,
+    document.body,
+  );
+}
+
 /**
  * The gear attached to a unit (#618), drawn over the unit's own card instead
  * of as loose cards. A sibling of the unit's button, so an attached gear that
  * is one of the objects to choose stays its own target, and one that can be
  * Equipped again stays selectable (#611).
+ *
+ * #1342: with 4+ Equipment a single tag opens the list; each Equipment keeps its
+ * own preview (tap and keyboard) and stays a target when a decision asks for it.
+ * Tapping the unit itself stays the unit's own action (#1291).
  */
 function AttachedGear({ unit }: { unit: CardView }) {
+  const gears = unit.equipped ?? [];
+  const pick = usePick();
+  const targeting = useTargeting();
+  const [open, setOpen] = useState(false);
+  const summaryRef = useRef<HTMLButtonElement>(null);
+  if (gears.length < EQUIPMENT_LIST_MIN) {
+    return (
+      <span
+        className={styles.attached}
+        data-attachments={unit.id}
+        data-exhausted={unit.exhausted || undefined}
+        data-crowded={gears.length >= 3 || undefined}
+      >
+        {gears.map((gear) => (
+          <PickTarget
+            key={gear.id}
+            id={gear.id}
+            label={`${gear.label} to ${unit.name}`}
+            className={styles.attachedPick}
+            otherwise={
+              <BoardCard card={gear}>
+                <GearTag gear={gear} unit={unit} />
+              </BoardCard>
+            }
+          >
+            <GearTag gear={gear} unit={unit} />
+          </PickTarget>
+        ))}
+      </span>
+    );
+  }
+  const pickOnTable = pick !== null && pick.onTable;
+  const marked = gears.some(
+    (gear) =>
+      (pickOnTable && pick.eligible.has(gear.id)) || (targeting?.eligible.has(gear.id) ?? false),
+  );
+  const close = (restoreFocus: boolean) => {
+    setOpen(false);
+    if (restoreFocus) summaryRef.current?.focus({ preventScroll: true });
+  };
   return (
-    <span
-      className={styles.attached}
-      data-attachments={unit.id}
-      data-exhausted={unit.exhausted || undefined}
-      data-crowded={(unit.equipped?.length ?? 0) >= 3 || undefined}
-    >
-      {(unit.equipped ?? []).map((gear) => (
-        <PickTarget
-          key={gear.id}
-          id={gear.id}
-          label={`${gear.label} to ${unit.name}`}
-          className={styles.attachedPick}
-          otherwise={
-            <BoardCard card={gear}>
-              <GearTag gear={gear} unit={unit} />
-            </BoardCard>
-          }
+    <>
+      <span
+        className={styles.attached}
+        data-attachments={unit.id}
+        data-exhausted={unit.exhausted || undefined}
+        data-collapsed="true"
+      >
+        <button
+          ref={summaryRef}
+          type="button"
+          className={styles.attachedSummary}
+          data-equipment-summary=""
+          aria-label={`${gears.length} Equipment`}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-target={marked ? "target" : undefined}
+          data-pick={marked ? "eligible" : undefined}
+          onClick={() => setOpen((value) => !value)}
         >
-          <GearTag gear={gear} unit={unit} />
-        </PickTarget>
-      ))}
-    </span>
+          <GearIcon />
+          <span className={styles.attachedSummaryText}>
+            <span className={styles.attachedCount}>{gears.length}</span>
+            <span className={styles.attachedWord}> Equipment</span>
+          </span>
+        </button>
+      </span>
+      {open ? (
+        <EquipmentList unit={unit} gears={gears} anchorRef={summaryRef} onClose={close} />
+      ) : null}
+    </>
   );
 }

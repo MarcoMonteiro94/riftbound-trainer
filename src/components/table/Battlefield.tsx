@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { HandCard, HideDestination, PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
 import { PickTarget } from "./pick-interaction";
@@ -42,6 +43,7 @@ export function Battlefield({
   const opponentGear = gear.filter((card) => viewer !== undefined && card.controller !== viewer);
   const yourGear = gear.filter((card) => !opponentGear.includes(card));
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
+  const [youLaid, setYouLaid] = useState(false);
   const printed = findCatalogCard(name);
   const controllerSide =
     battlefield.controller === null
@@ -116,6 +118,14 @@ export function Battlefield({
           spectator={spectator}
           viewer={viewerSeat}
         />
+        {youLaid ? (
+          <MightBadge
+            side="you"
+            might={battlefield.yourMight}
+            spectator={spectator}
+            viewer={viewerSeat}
+          />
+        ) : null}
         <b className={styles.bfUnitCount} aria-hidden="true" data-testid="battlefield-unit-count">
           {unitCount}
         </b>
@@ -126,9 +136,9 @@ export function Battlefield({
         </p>
       ) : null}
       <div className={styles.bfBody}>
-        <div className={styles.bfSide} data-sides={sides}>
+        <div className={styles.bfSide} data-sides={sides} data-bf-side="">
           {opponentRow ? (
-            <div className={styles.bfUnits}>
+            <div className={styles.bfUnits} data-unit-row="opponent">
               {bothSides ? <span className={styles.unitOwner}>{opponentLabel}</span> : null}
               <div className={styles.bfRow}>
                 {opponentUnits.length > 0 ? (
@@ -163,11 +173,17 @@ export function Battlefield({
             <span className={styles.bfRune} aria-hidden="true" data-bf-art="" />
           )}
           {yourRow ? (
-            <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
+            <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`} data-unit-row="you">
               {bothSides ? <span className={styles.unitOwner}>{yourLabel}</span> : null}
               <div className={styles.bfRow}>
                 {yourUnits.length > 0 ? (
-                  <CardList cards={yourUnits} fan stack label={`${yourLabel}'s units at ${name}`} />
+                  <CardList
+                    cards={yourUnits}
+                    fan
+                    stack
+                    label={`${yourLabel}'s units at ${name}`}
+                    onFanLaidChange={setYouLaid}
+                  />
                 ) : null}
                 <LooseGear cards={yourGear} label={`${yourLabel}'s gear at ${name}`} />
               </div>
@@ -195,12 +211,14 @@ export function Battlefield({
           </section>
         ) : null}
       </div>
-      <MightBadge
-        side="you"
-        might={battlefield.yourMight}
-        spectator={spectator}
-        viewer={viewerSeat}
-      />
+      {youLaid ? null : (
+        <MightBadge
+          side="you"
+          might={battlefield.yourMight}
+          spectator={spectator}
+          viewer={viewerSeat}
+        />
+      )}
       {portal}
       {feedback ? (
         <span
