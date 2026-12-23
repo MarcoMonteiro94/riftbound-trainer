@@ -134,6 +134,13 @@
       "when": 1799200000000,
       "tag": "0018_match_replays_1364",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1799300000000,
+      "tag": "0019_persona_measurements_1365",
+      "breakpoints": true
     }
   ]
 }
