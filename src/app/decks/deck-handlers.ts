@@ -16,7 +16,7 @@ import {
   type DeckSummary,
   type SavedDeck,
 } from "@/lib/db/decks";
-import { DECK_CARD_COUNT_MAX } from "@/lib/db/schema";
+import { DECK_CARD_COUNT_MAX, DECK_NAME_MAX } from "@/lib/deck-limits";
 import {
   deckListSchema,
   getCardCatalog,
@@ -27,8 +27,6 @@ import {
   type DeckList,
 } from "@/lib/sim/cards";
 import { DECKS_UNAVAILABLE_MESSAGE } from "./messages";
-
-export const DECK_NAME_MAX = 80;
 
 const deckNameSchema = z.string().trim().min(1, "Deck name is required").max(DECK_NAME_MAX);
 

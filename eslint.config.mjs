@@ -89,6 +89,25 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // The database schema never reaches the browser bundle (#1370): UI code may only read its types.
+  {
+    files: ["src/app/**", "src/components/**", "src/lib/sim/client/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^@/lib/db|(^|/)lib/db)/schema$",
+              allowTypeImports: true,
+              message:
+                "the schema must not reach the client bundle: put shared constants in a dependency-free module",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Dependencies only go down: scripts import the engine, never the other way round.
   {
     files: ["src/lib/sim/engine/**"],
