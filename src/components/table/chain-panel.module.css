@@ -774,6 +774,12 @@
     letter-spacing: 0.02em;
   }
 
+  /* #1296: "Resolving" keeps the width of "Resolve" (same size, same place). */
+  .action[data-place="chain"][data-kind="resolving"] {
+    padding-inline: 2px;
+    letter-spacing: 0;
+  }
+
   /* The card shows Priority; the chain state stays for screen readers only. */
   .panel .state[data-testid="chain-state"] {
     position: absolute;

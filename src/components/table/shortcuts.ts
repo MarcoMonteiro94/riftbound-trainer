@@ -5,7 +5,7 @@
  */
 
 export type ShortcutId =
-  "main" | "endTurn" | "confirm" | "option" | "undo" | "redo" | "minimize" | "help";
+  "main" | "hold" | "endTurn" | "confirm" | "option" | "undo" | "redo" | "minimize" | "help";
 
 export interface ShortcutDefinition {
   readonly id: ShortcutId;
@@ -27,6 +27,13 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = Object.freeze([
     keys: "Space",
     label: "Resolve, Pass or Pass Focus (the main action, never End Turn)",
     ariaKeys: "Space",
+  }),
+  Object.freeze({
+    id: "hold",
+    keyHint: "H",
+    keys: "H",
+    label: "Hold: stop your Chain from resolving by itself (Auto resolve: Hold)",
+    ariaKeys: "H",
   }),
   Object.freeze({
     id: "endTurn",
@@ -100,6 +107,7 @@ export function shortcutAriaKeys(id: ShortcutId): string {
 
 export type ShortcutCommand =
   | { readonly id: "main" }
+  | { readonly id: "hold" }
   | { readonly id: "endTurn" }
   | { readonly id: "confirm" }
   | { readonly id: "option"; readonly number: number }
@@ -133,6 +141,7 @@ export function shortcutForEvent(event: ShortcutKeyEvent): ShortcutCommand | nul
   if (event.shiftKey) return null;
   if (key === " " || key === "Spacebar") return { id: "main" };
   if (key === "Enter") return { id: "confirm" };
+  if (key === "h" || key === "H") return { id: "hold" };
   if (key === "e" || key === "E") return { id: "endTurn" };
   if (key === "m" || key === "M") return { id: "minimize" };
   if (/^[1-9]$/.test(key)) return { id: "option", number: Number(key) };

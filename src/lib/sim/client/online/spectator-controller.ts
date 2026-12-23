@@ -226,6 +226,10 @@ export function createSpectatorMatchController(
     setAutoResolveTriggers: () => undefined,
     getAutoResolveTriggers: () => false,
     setAutoResolvePacer: () => undefined,
+    setAutoResolveMode: () => undefined,
+    getAutoPass: () => null,
+    holdAutoResolve: () => false,
+    setAutoResolvePaused: () => undefined,
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);

@@ -10,6 +10,7 @@ import {
 } from "@/lib/sim/engine";
 import { BASIC_RUNE_ABILITIES } from "@/lib/sim/scripts/cards";
 import {
+  AUTO_RESOLVE_HOLD_MS,
   createAutoResolvePacer,
   createMatchController,
   SCENARIOS,
@@ -193,14 +194,15 @@ function manualPacer(): {
   readonly pending: () => number;
   readonly releaseNext: () => void;
   readonly schedules: () => number;
+  readonly holds: () => (number | undefined)[];
 } {
-  const queue: { run: () => void; cancelled: boolean }[] = [];
+  const queue: { run: () => void; cancelled: boolean; holdMs: number | undefined }[] = [];
   let schedules = 0;
   return {
     pacer: {
-      schedule(run) {
+      schedule(run, holdMs) {
         schedules += 1;
-        const item = { run, cancelled: false };
+        const item = { run, cancelled: false, holdMs };
         queue.push(item);
         return () => {
           item.cancelled = true;
@@ -215,6 +217,7 @@ function manualPacer(): {
       item.run();
     },
     schedules: () => schedules,
+    holds: () => queue.filter((item) => !item.cancelled).map((item) => item.holdMs),
   };
 }
 
@@ -615,5 +618,152 @@ describe("Auto resolve pacing and Skip animation (#1285)", () => {
     timers.fireAll();
     expect(c.getState().chain.priority).toBe("p2");
     expect(c.exportHistory().auto).toHaveLength(2);
+  });
+});
+
+describe("Auto resolve Hold (#1296)", () => {
+  /** p1 casts a spell that triggers its own unit: two own items, with the timer of the top one. */
+  function twoOwnItems(mode: "on" | "hold" = "hold") {
+    const c = controllerFor(mix("trigger-unit", "p1-spell"), six("p2-unit"));
+    reachMain(c, "p1");
+    playAndResolve(c, "p1", "trigger-unit");
+    const manual = manualPacer();
+    c.setAutoResolvePacer(manual.pacer);
+    c.setAutoResolveMode(mode);
+    dispatch(c, playCardOf(c, "p1", "p1-spell"));
+    return { c, manual };
+  }
+  const topId = (c: MatchController) => c.getState().chain.items.at(-1)?.id;
+  const passes = (c: MatchController) => c.exportHistory().auto?.length ?? 0;
+
+  it("gives your top item a 2 second timer, one at a time, then passes like On", () => {
+    const { c, manual } = twoOwnItems();
+    expect(manual.holds()).toEqual([AUTO_RESOLVE_HOLD_MS]);
+    expect(AUTO_RESOLVE_HOLD_MS).toBe(2000);
+    expect(c.getAutoPass()).toMatchObject({
+      itemId: topId(c),
+      kind: "hold",
+      delayMs: 2000,
+      paused: false,
+    });
+    manual.releaseNext();
+    expect(c.getAutoPass()).toBeNull();
+    expect(lastLog(c)).toMatchObject({ intent: { type: "passPriority", seat: "p1" } });
+    expect(passes(c)).toBe(1);
+  });
+
+  it("On reports a resolving pass that cannot be held", () => {
+    const { c, manual } = twoOwnItems("on");
+    expect(manual.holds()).toEqual([undefined]);
+    expect(c.getAutoPass()).toMatchObject({ kind: "resolving" });
+    expect(c.holdAutoResolve()).toBe(false);
+    expect(manual.pending()).toBe(1);
+  });
+
+  it("Hold stops that item only; Resolve passes it and the next item gets its own timer", () => {
+    const { c, manual } = twoOwnItems();
+    const held = topId(c);
+    expect(c.holdAutoResolve()).toBe(true);
+    expect(manual.pending()).toBe(0);
+    expect(c.getAutoPass()).toBeNull();
+    expect(passes(c)).toBe(0);
+    // A second H does nothing.
+    expect(c.holdAutoResolve()).toBe(false);
+
+    dispatch(c, { type: "passPriority", seat: "p1" });
+    dispatch(c, { type: "passPriority", seat: "p2" });
+    expect(topId(c)).not.toBe(held);
+    expect(manual.holds()).toEqual([AUTO_RESOLVE_HOLD_MS]);
+    expect(c.getAutoPass()).toMatchObject({ itemId: topId(c), kind: "hold" });
+  });
+
+  it("a new item entering during the countdown restarts it for the new item", () => {
+    const c = controllerFor(mix("ability-unit", "p1-spell"), six("p2-unit"));
+    reachMain(c, "p1");
+    playAndResolve(c, "p1", "ability-unit");
+    const manual = manualPacer();
+    c.setAutoResolvePacer(manual.pacer);
+    c.setAutoResolveMode("hold");
+    dispatch(c, playCardOf(c, "p1", "p1-spell"));
+    const first = c.getAutoPass()!;
+    const ability = c
+      .legalIntents("p1")
+      .find((i) => i.type === "activateAbility" && defIdOf(c, i.sourceId) === "ability-unit");
+    dispatch(c, ability!);
+    expect(manual.pending()).toBe(1);
+    const second = c.getAutoPass()!;
+    expect(second.itemId).toBe(topId(c));
+    expect(second.itemId).not.toBe(first.itemId);
+    expect(second.cycle).toBeGreaterThan(first.cycle);
+  });
+
+  it("pausing stops the timer and resuming starts it again from zero", () => {
+    const { c, manual } = twoOwnItems();
+    const before = c.getAutoPass()!;
+    c.setAutoResolvePaused(true);
+    expect(manual.pending()).toBe(0);
+    expect(c.getAutoPass()).toMatchObject({ itemId: before.itemId, paused: true });
+    c.setAutoResolvePaused(false);
+    expect(manual.holds()).toEqual([AUTO_RESOLVE_HOLD_MS]);
+    expect(c.getAutoPass()).toMatchObject({ itemId: before.itemId, paused: false });
+    expect(c.getAutoPass()!.cycle).toBeGreaterThan(before.cycle);
+    expect(passes(c)).toBe(0);
+  });
+
+  it("Hold works while paused", () => {
+    const { c, manual } = twoOwnItems();
+    c.setAutoResolvePaused(true);
+    expect(c.holdAutoResolve()).toBe(true);
+    c.setAutoResolvePaused(false);
+    expect(manual.pending()).toBe(0);
+  });
+
+  it("an item that becomes passable while paused waits for the resume", () => {
+    const c = controllerFor(six("p1-unit"), six("p2-spell"), true);
+    reachMain(c, "p2");
+    const manual = manualPacer();
+    c.setAutoResolvePacer(manual.pacer);
+    dispatch(c, playCardOf(c, "p2", "p2-spell"));
+    c.setAutoResolvePaused(true);
+    dispatch(c, { type: "passPriority", seat: "p2" });
+    expect(manual.pending()).toBe(0);
+    c.setAutoResolvePaused(false);
+    expect(manual.pending()).toBe(1);
+  });
+
+  it("Undo during the countdown cancels it, and resuming does not pass after the Undo", () => {
+    const { c, manual } = twoOwnItems();
+    c.setAutoResolvePaused(true);
+    expect(c.undo()).toBe(true);
+    c.setAutoResolvePaused(false);
+    expect(manual.pending()).toBe(0);
+    expect(c.getAutoPass()).toBeNull();
+    // Playing again gives the item a fresh countdown.
+    dispatch(c, playCardOf(c, "p1", "p1-spell"));
+    expect(manual.pending()).toBe(1);
+  });
+
+  it("an opponent's item keeps the #1285 pace and never gets a Hold", () => {
+    const c = controllerFor(six("p1-unit"), six("p2-spell"));
+    reachMain(c, "p2");
+    const manual = manualPacer();
+    c.setAutoResolvePacer(manual.pacer);
+    c.setAutoResolveMode("hold");
+    dispatch(c, playCardOf(c, "p2", "p2-spell"));
+    dispatch(c, { type: "passPriority", seat: "p2" });
+    expect(manual.holds()).toEqual([undefined]);
+    expect(c.getAutoPass()).toMatchObject({ kind: "resolving" });
+  });
+
+  it("Off cancels the timer; disposing the pacer leaves none behind", () => {
+    const { c, manual } = twoOwnItems();
+    c.setAutoResolveMode("off");
+    expect(manual.pending()).toBe(0);
+    expect(c.getAutoPass()).toBeNull();
+    c.setAutoResolveMode("hold");
+    expect(manual.pending()).toBe(1);
+    c.setAutoResolvePacer(null);
+    expect(manual.pending()).toBe(0);
+    expect(c.getAutoPass()).toBeNull();
   });
 });

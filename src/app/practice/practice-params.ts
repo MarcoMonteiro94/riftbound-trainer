@@ -9,6 +9,7 @@
  * hot-seat unless it asks for the bot.
  */
 
+import type { AutoResolveMode } from "@/lib/sim/client";
 import {
   createMatchController,
   createScenarioController,
@@ -159,27 +160,33 @@ export function storeSkipAnimation(skip: boolean): void {
   }
 }
 
-/** Remembers "Auto resolve" (#641, #1285): on unless the player turned it off. */
+/**
+ * The "Auto resolve" choice (#641, #1285, #1296): "on" unless the player chose
+ * otherwise. The key is the one the old checkbox saved "true"/"false" in, so a
+ * checked box reads as On and an unchecked one as Off.
+ */
 export const AUTO_RESOLVE_STORAGE_KEY = "riftbound.autoResolveTriggers";
 export const AUTO_RESOLVE_CHANGE_EVENT = "riftbound-auto-resolve-triggers-change";
 
-export function storedAutoResolve(): boolean {
-  if (typeof window === "undefined") return true;
+export function storedAutoResolve(): AutoResolveMode {
+  if (typeof window === "undefined") return "on";
   try {
-    return window.localStorage.getItem(AUTO_RESOLVE_STORAGE_KEY) !== "false";
+    const raw = window.localStorage.getItem(AUTO_RESOLVE_STORAGE_KEY);
+    if (raw === "off" || raw === "false") return "off";
+    return raw === "hold" ? "hold" : "on";
   } catch {
-    return true;
+    return "on";
   }
 }
 
-export function storeAutoResolve(enabled: boolean): void {
+export function storeAutoResolve(mode: AutoResolveMode): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(AUTO_RESOLVE_STORAGE_KEY, String(enabled));
+    window.localStorage.setItem(AUTO_RESOLVE_STORAGE_KEY, mode);
   } catch {
     // Storage blocked: the choice still applies to this match.
   }
-  rememberPreference(AUTO_RESOLVE_STORAGE_KEY, String(enabled));
+  rememberPreference(AUTO_RESOLVE_STORAGE_KEY, mode);
   try {
     window.dispatchEvent(new Event(AUTO_RESOLVE_CHANGE_EVENT));
   } catch {

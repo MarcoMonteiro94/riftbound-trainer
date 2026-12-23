@@ -32,12 +32,14 @@ import type {
   Seat,
 } from "@/lib/sim/engine";
 import {
+  useAutoPass,
   useDispatch,
   useLegalIntents,
   useMatchController,
   usePendingDecision,
   useView,
 } from "@/lib/sim/client/react";
+import type { AutoPass } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
@@ -48,6 +50,7 @@ import { useBeacon, useFocusSpotlight } from "@/components/focus/focus-context";
 import { useMainButtonDesktop, useMainButtonPosition } from "./use-main-button-position";
 import positionStyles from "./main-action-positions.module.css";
 import { ShortcutKey } from "./ShortcutKey";
+import { AutoPassTimer } from "./AutoPassTimer";
 import { shortcutAriaKeys } from "./shortcuts";
 
 export interface ChainPanelProps {
@@ -205,12 +208,14 @@ function TableActionPill({
   controller,
   text,
   shortcut,
+  autoPass,
   seq,
   desktop,
 }: {
   readonly controller: object;
   readonly text: string;
-  readonly shortcut: "main" | "endTurn" | null;
+  readonly shortcut: "main" | "endTurn" | "hold" | null;
+  readonly autoPass: AutoPass | null;
   readonly seq: number;
   readonly desktop: boolean;
 }) {
@@ -356,6 +361,7 @@ function TableActionPill({
       >
         <span className={positionStyles.tablePillText}>{text}</span>
         {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+        {autoPass === null ? null : <AutoPassTimer autoPass={autoPass} />}
       </span>
     </div>
   );
@@ -540,14 +546,24 @@ export function ChainAction({
 
   // Displayed text of the one action (#1294 band, #1295 every position).
   const respond = windowOpen !== null;
-  const newText = respond ? "Respond…" : waiting ? "Waiting" : action.label;
+  // #1296: while Auto resolve counts down, the Resolve button is the countdown
+  // itself ("Hold" or "Resolving"), in the same place and with the same size.
+  const pending = useAutoPass();
+  const autoPass = !respond && !over && action.kind === "passPriority" ? pending : null;
+  const holding = autoPass?.kind === "hold";
+  const resolving = autoPass?.kind === "resolving";
+  const label = autoPass === null ? action.label : holding ? "Hold" : "Resolving";
+  const kind = holding ? "hold" : resolving ? "resolving" : action.kind;
+  // Hold is never swallowed by the shared lock: the player has the whole window.
+  const lockShown = autoPass === null && locked;
+  const newText = respond ? "Respond…" : waiting ? "Waiting" : label;
   const displayText =
     variant === "table-click"
-      ? action.label
+      ? label
       : variant === "classic"
         ? respond && place === "chain"
           ? "Respond…"
-          : action.label
+          : label
         : variant === "table-dock" || variant === null
           ? null
           : newText;
@@ -565,6 +581,11 @@ export function ChainAction({
   }, [activeKey, controller]);
 
   const runAction = (event?: { preventDefault(): void }) => {
+    if (autoPass !== null) {
+      // Stopping is always safe, so it skips the lock; "Resolving" takes no click.
+      if (holding) controller.holdAutoResolve();
+      return;
+    }
     const { intent } = action;
     if (!intent) return;
     if (lockIsActive(controller)) {
@@ -592,7 +613,12 @@ export function ChainAction({
     spotlight.yours;
   const beacon = useBeacon(cuedActive || classicBeaconActive, spotlight?.key ?? null);
 
-  const shortcut = action.intent === undefined ? null : actionShortcut(action.intent);
+  const shortcut = holding
+    ? "hold"
+    : resolving || action.intent === undefined
+      ? null
+      : actionShortcut(action.intent);
+  const timer = autoPass === null ? null : <AutoPassTimer autoPass={autoPass} />;
 
   // Classic (#537, #578): the existing places and rules, plus the shared lock.
   if (variant === "classic") {
@@ -622,18 +648,19 @@ export function ChainAction({
           type="button"
           className={styles.action}
           data-testid="chain-action"
-          data-kind={action.kind}
+          data-kind={kind}
           data-place={place}
           data-cued={classicBeaconActive ? "true" : undefined}
           data-beacon={beacon ? "true" : undefined}
-          data-locked={locked ? "true" : undefined}
-          aria-disabled={locked ? true : undefined}
+          data-locked={lockShown ? "true" : undefined}
+          aria-disabled={lockShown || resolving ? true : undefined}
           aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
           disabled={!intent}
           onClick={(event) => runAction(event)}
         >
-          {action.label}
+          {label}
           {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+          {timer}
         </button>
         {error && (
           <p role="alert" className={styles.error}>
@@ -653,11 +680,11 @@ export function ChainAction({
           type="button"
           className={styles.action}
           data-testid="chain-action"
-          data-kind={respond ? "respond" : action.kind}
+          data-kind={respond ? "respond" : kind}
           data-place="band"
           data-gold={bandGold ? "true" : undefined}
           data-waiting={waiting && !respond ? "true" : undefined}
-          data-locked={!respond && locked ? "true" : undefined}
+          data-locked={!respond && lockShown ? "true" : undefined}
           data-cued={cuedActive ? "true" : undefined}
           data-beacon={beacon ? "true" : undefined}
           data-respond={respond ? "true" : undefined}
@@ -665,7 +692,7 @@ export function ChainAction({
           aria-expanded={respond ? response?.open : undefined}
           aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
           disabled={respond ? false : !intent}
-          aria-disabled={!respond && locked ? true : undefined}
+          aria-disabled={!respond && (lockShown || resolving) ? true : undefined}
           onClick={(event) => {
             if (respond) {
               response?.reopen();
@@ -676,6 +703,7 @@ export function ChainAction({
         >
           {newText}
           {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+          {timer}
         </button>
         {error && (
           <p role="alert" className={styles.error}>
@@ -702,11 +730,11 @@ export function ChainAction({
           type="button"
           className={styles.action}
           data-testid="chain-action"
-          data-kind={respond ? "respond" : action.kind}
+          data-kind={respond ? "respond" : kind}
           data-place={placeValue}
           data-gold={bandGold ? "true" : undefined}
           data-waiting={waiting && !respond ? "true" : undefined}
-          data-locked={!respond && locked ? "true" : undefined}
+          data-locked={!respond && lockShown ? "true" : undefined}
           data-cued={cuedActive ? "true" : undefined}
           data-beacon={beacon ? "true" : undefined}
           data-respond={respond ? "true" : undefined}
@@ -714,7 +742,7 @@ export function ChainAction({
           aria-expanded={respond ? response?.open : undefined}
           aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
           disabled={respond ? false : !intent}
-          aria-disabled={!respond && locked ? true : undefined}
+          aria-disabled={!respond && (lockShown || resolving) ? true : undefined}
           onClick={(event) => {
             if (respond) {
               response?.reopen();
@@ -725,6 +753,7 @@ export function ChainAction({
         >
           {newText}
           {shortcut === null ? null : <ShortcutKey shortcut={shortcut} />}
+          {timer}
         </button>
         {error && (
           <p role="alert" className={styles.error}>
@@ -812,14 +841,19 @@ export function ChainAction({
     const top = view.chain.items[view.chain.items.length - 1];
     const topCard = top?.sourceId ? view.cards[top.sourceId] : undefined;
     const topName = topCard ? (controller.defs[topCard.defId]?.name ?? "Unknown card") : null;
+    const item = topName ?? "the Chain";
     const verb =
       action.kind === "passFocus"
         ? "pass Focus"
         : action.label === "Resolve"
-          ? `resolve ${topName ?? "the Chain"}`
+          ? `resolve ${item}`
           : "pass";
     const word = desktop ? "Click" : "Tap";
-    const pillText = `${word} the table to ${verb}`;
+    const pillText = holding
+      ? `Resolving ${item} · ${word.toLowerCase()} to hold`
+      : resolving
+        ? `Resolving ${item}`
+        : `${word} the table to ${verb}`;
     const blocked = () =>
       modalOpen() || decisionAny || view.status.kind === "finished" || windowOpen !== null;
     return (
@@ -828,14 +862,14 @@ export function ChainAction({
           type="button"
           className={positionStyles.tableHot}
           data-testid="chain-action"
-          data-kind={action.kind}
+          data-kind={kind}
           data-place="table"
           data-hotspot="true"
-          data-locked={locked ? "true" : undefined}
-          aria-label={action.label}
+          data-locked={lockShown ? "true" : undefined}
+          aria-label={label}
           aria-keyshortcuts={shortcut === null ? undefined : shortcutAriaKeys(shortcut)}
           disabled={!intent}
-          aria-disabled={locked ? true : undefined}
+          aria-disabled={lockShown || resolving ? true : undefined}
           onPointerDown={(event) => {
             if (event.pointerType === "mouse" && event.button !== 0) return;
             pointerRef.current = { x: event.clientX, y: event.clientY, t: Date.now() };
@@ -879,6 +913,7 @@ export function ChainAction({
           controller={controller}
           text={pillText}
           shortcut={shortcut}
+          autoPass={autoPass}
           seq={view.seq}
           desktop={desktop}
         />
