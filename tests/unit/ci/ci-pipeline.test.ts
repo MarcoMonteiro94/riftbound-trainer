@@ -129,17 +129,19 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards desktop smoke into three balanced shards and keeps mobile in one job (#915/#1226)", () => {
+  it("shards desktop smoke into four balanced shards and keeps mobile in two jobs (#915/#1226/#1395)", () => {
     const e2e = jobBlock(workflow, "e2e");
-    expect(e2e).toContain("--project=desktop --shard=1/3");
-    expect(e2e).toContain("--project=desktop --shard=2/3");
-    expect(e2e).toContain("--project=desktop --shard=3/3");
-    // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
-    expect(e2e.match(/weights: "138:208:182"/g)).toHaveLength(3);
+    for (const shard of [1, 2, 3, 4]) {
+      expect(e2e).toContain(`--project=desktop --shard=${shard}/4`);
+      expect(e2e).toContain(`slug: desktop-${shard}`);
+    }
+    // Tempo real por arquivo do run 51260168921: ~929-961 s de teste por shard (~5,3 min).
+    expect(e2e.match(/weights: "295:234:192:264"/g)).toHaveLength(4);
+    expect(e2e).not.toContain("desktop 1/3");
+    expect(e2e).not.toContain("138:208:182");
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("args: --project=mobile --project=no-db --shard=1/2");
     expect(e2e).toContain("args: --project=mobile --project=no-db --shard=2/2");
-    expect(e2e).not.toContain("240:288");
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });

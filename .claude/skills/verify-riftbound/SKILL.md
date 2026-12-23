@@ -52,6 +52,8 @@ Two entry points share one driver, `scripts/play/driver.ts` (the E2E specs in `t
    ```bash
    E2E_BASE_URL=http://localhost:3110 pnpm exec playwright test tests/e2e/real-play/ --workers=1
    ```
+   A real-play spec that only makes sense on desktop declares it in the name (`<name>.desktop.spec.ts`):
+   the `mobile` project ignores `*.desktop.spec.ts` and it runs only on `desktop` (#1395).
 
 Stable handles (accessible names, no coordinates): hand cards `Select <Name>, <type>, cost N, …` inside the list
 `Cards in your hand`; `Confirm play`; `Auto pay for <Name>` (desktop) / `Confirm play` (phone) for a spell; `Hide card`;

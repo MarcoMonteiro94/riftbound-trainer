@@ -516,6 +516,10 @@ function useUnitFan(
     const fan = fanGroups(cards, piled);
     const side = row.closest<HTMLElement>("[data-bf-side]");
     const units = row.closest<HTMLElement>("[data-unit-row]");
+    // #1396: só o leque do oponente desce a arte, para a segunda fileira caber sob o Facedown.
+    const lowerArt = (on: boolean) => {
+      if (units?.dataset.unitRow === "opponent") side?.toggleAttribute("data-fan-low", on);
+    };
 
     /** Mede o leque do CSS atual (sem o nosso layout) e diz se toda faixa chega a 24px. */
     const cssSupports = (): boolean => {
@@ -608,6 +612,8 @@ function useUnitFan(
         clear();
         return;
       }
+      // Mede sempre com a arte no lugar de origem, para o resultado não depender dele mesmo.
+      lowerArt(false);
       const probeStyle = getComputedStyle(probe);
       const cardWidth = parseFloat(probeStyle.width);
       const cardHeight = parseFloat(probeStyle.height);
@@ -708,7 +714,7 @@ function useUnitFan(
         clear();
         return;
       }
-      const layout = unitFanLayout({
+      const input = {
         availableWidth: normalWidth,
         rowsWidth,
         availableHeight,
@@ -720,7 +726,33 @@ function useUnitFan(
         // Retrato: a segunda fileira cobre 4px da primeira para caber em 360x740.
         rowGap: overlay ? -4 : 1,
         insetLeft,
-      });
+      };
+      let layout = unitFanLayout(input);
+      // #1396: retrato, só o oponente tem unidades e elas não cabem ao lado do Facedown.
+      if (
+        !layout.feasible &&
+        overlay &&
+        sidesWithUnits === 1 &&
+        units.dataset.unitRow === "opponent" &&
+        facedown !== null &&
+        art !== null
+      ) {
+        const sideRect = side.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        const lowArtMid = sideRect.bottom - sidePadBottom - art.getBoundingClientRect().height / 2;
+        const lower = unitFanLayout({
+          ...input,
+          availableHeight: lowArtMid - rowRect.top - 1,
+          lowerRow: {
+            extend: units.getBoundingClientRect().left + unitsPadLeft - sideRect.left - sidePadLeft,
+            minTop: facedown.getBoundingClientRect().bottom - rowRect.top + 1,
+          },
+        });
+        if (lower.feasible) {
+          layout = lower;
+          lowerArt(true);
+        }
+      }
       const key = JSON.stringify([
         layout.scale,
         layout.height,
@@ -732,7 +764,7 @@ function useUnitFan(
       setState((prev) => (prev.key === key ? prev : { key, layout }));
     };
     read();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return () => lowerArt(false);
     // Só o contêiner e o probe: mexer no leque durante a medição (data-fan-wide)
     // não pode realimentar o observador e alternar layout/medição sem fim (#1341).
     const observer = new ResizeObserver(read);
@@ -741,7 +773,10 @@ function useUnitFan(
     const bf = side?.closest<HTMLElement>('[data-area="battlefield"]');
     const facedown = bf?.querySelector<HTMLElement>('[aria-label^="Facedown Zone"]');
     if (facedown) observer.observe(facedown);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      lowerArt(false);
+    };
   }, [enabled, cards, cardKeys, piledKey]);
   const laid = state.layout !== null;
   useEffect(() => {
