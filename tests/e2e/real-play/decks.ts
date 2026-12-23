@@ -503,3 +503,16 @@ export const NO_SPELL_DECK: DeckFile = {
   ],
   battlefields: ["Altar to Unity", "Navori Fighting Pit", "Trifarian War Camp"],
 };
+
+// #1400: o Fiora – Grand Duelist de torneio com 3 Portable Portal e só runas Body.
+export const PORTAL_DECK: DeckFile = (() => {
+  const fiora = tournamentDeckFile(findTournamentDeck("fiora-grand-duelist")!);
+  const counts: Record<string, number> = { "Portable Portal": 3, Repulse: 0, Riposte: 1 };
+  return {
+    ...fiora,
+    mainDeck: fiora.mainDeck
+      .map((entry) => ({ ...entry, count: counts[entry.name] ?? entry.count }))
+      .filter((entry) => entry.count > 0),
+    runes: [{ name: "Body Rune", count: 12 }],
+  };
+})();

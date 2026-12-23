@@ -328,7 +328,7 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   }
   // 430.3: Add abilities activated while paying the cost a "yes" pays.
   const payWith = intent.payWith ?? [];
-  if (payWith.length > 0 && (paidCostOf(decision) === null || parsed.data !== true)) {
+  if (payWith.length > 0 && (paidCostOf(decision, parsed.data) === null || parsed.data === false)) {
     reject(
       "invalid_intent",
       "Add abilities are activated here only to pay the cost of a yes (430.3)",
