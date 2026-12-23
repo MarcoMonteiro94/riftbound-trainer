@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RULES, hasKeyword } from "@/lib/sim/engine";
 import {
+  attack,
   cast,
   defsOf,
   def,
@@ -511,6 +512,48 @@ describe("RAD lot 3 — Chaos", () => {
     });
     expect(namedIn(game, "p1", "hand", big.id)).toHaveLength(1);
     expect(namedIn(game, "p1", "base", small.id)).toHaveLength(1);
+  });
+
+  it("Ziggs - Explosive: a replaced kill of the gear does not give the Might (359.3.e.14.b)", () => {
+    const ziggs = free("Ziggs - Explosive");
+    const gear = free("Long Sword");
+    const attacker = free("Vanguard Sergeant");
+    const savior = { ...free("Demacian Diplomat"), id: "gear-savior", name: "Gear Savior" };
+    const defs = defsOf(ziggs, gear, attacker, savior);
+    const saviorScript = {
+      name: "Gear Savior",
+      abilities: [
+        {
+          id: "gearSurvivesKill",
+          kind: "replacement",
+          event: "kill",
+          filter: { type: "gear", controller: "friendly" },
+          mode: "instead",
+          replaceWith: [{ kind: "draw", amount: 0 }],
+        },
+      ],
+    };
+    const game = makeGame(
+      {
+        p1: { base: [attacker.id] },
+        p2: { base: [ziggs.id, gear.id, savior.id] },
+      },
+      defs,
+      [saviorScript],
+    );
+    const [ziggsId] = namedIn(game, "p2", "base", ziggs.id);
+    const [attackerId] = namedIn(game, "p1", "base", attacker.id);
+    placeAt(game, 0, "p2", [ziggsId!]);
+    const before = mightOf(game, ziggsId!);
+    attack(game, [attackerId!]);
+    driveWith(game, (decision) => {
+      if (decision.kind === "chooseObjects") {
+        return [...(decision.options as readonly string[])];
+      }
+      throw new Error(`Unexpected decision ${decision.kind}`);
+    });
+    expect(namedIn(game, "p2", "base", gear.id)).toHaveLength(1);
+    expect(mightOf(game, ziggsId!)).toBe(before);
   });
 
   it("Ziggs - Explosive: exhausts for energy to play a Bomb on a chosen battlefield", () => {
