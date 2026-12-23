@@ -704,7 +704,15 @@ function offerable(
     ).length > 0;
   const completes = (answer: DecisionValue) =>
     completeWith(state, request, hooks, env, awaiting, answer).ok;
-  if (asked.kind === "chooseObjects" && asked.target === true && asked.min <= 1) {
+  // Só em cartas com [Repeat] (#1407): nas demais, a opção impagável continua
+  // oferecida e recusada ao ser escolhida (#650).
+  const { sourceId } = trial.item;
+  const card = sourceId === undefined ? undefined : trial.state.cards[sourceId];
+  const repeats =
+    (asked.kind === "chooseObjects" && (asked.execution ?? 1) > 1) ||
+    (card !== undefined &&
+      env.defs[card.defId]?.keywords?.some((keyword) => keyword.id === "repeat") === true);
+  if (asked.kind === "chooseObjects" && asked.target === true && asked.min <= 1 && repeats) {
     const options = asked.options.filter((id) => !warded(id) || completes([id]));
     return { ...asked, options, max: Math.min(asked.max, options.length) };
   }
