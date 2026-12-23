@@ -10,6 +10,8 @@ const PIXEL = Buffer.from(
 );
 
 const DB_URL = process.env.DATABASE_URL;
+test.use({ trace: "retain-on-failure" });
+
 const VIEWPORTS = [
   { name: "1440x900", width: 1440, height: 900, project: "desktop" },
   { name: "390x844", width: 390, height: 844, project: "mobile" },
@@ -303,7 +305,7 @@ test("board Report a bug returns focus to a visible control in all viewports (#1
 test("deck leave and delete confirmations trap focus, isolate the editor and restore focus (#1236)", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(60_000);
   const runId = randomUUID().slice(0, 8);
 
   for (const viewport of viewportsFor(testInfo)) {
