@@ -26,9 +26,8 @@ import {
   newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
-  openRoomOptions,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { OVERLAY_THEMES, assertOverlay, setOverlayTheme } from "../support/overlay-matrix";
 import { passSetup } from "./setup";
@@ -367,14 +366,7 @@ async function startRoom(
   const pageB = await contextB.newPage();
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  if (options.practice === true) {
-    await openRoomOptions(pageA);
-    await expect(pageA.getByTestId("online-practice")).toBeVisible();
-    await pageA.getByTestId("online-practice").check();
-  }
-  await press(pageA.getByTestId("online-create"), shape.mobile);
+  await createRoom(pageA, { name: "Ana", undo: options.practice === true });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await expect(pageA.getByTestId("online-lobby")).toBeVisible();
@@ -383,7 +375,7 @@ async function startRoom(
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   const opponentName = (await pageA
     .getByTestId("online-seat-p2")
-    .locator("strong")
+    .getByRole("heading")
     .textContent())!.trim();
   expect(opponentName).not.toBe("Player 2");
 

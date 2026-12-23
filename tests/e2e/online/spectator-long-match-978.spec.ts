@@ -23,8 +23,8 @@ import {
   E2E_WS_AUTH_SECRET,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -339,9 +339,7 @@ test("spectator joins a long match with a >64 KiB welcome and sees the board plu
   let contextC: BrowserContext | null = null;
   try {
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await selectLobbyDeck(pageA, "starter:annie");

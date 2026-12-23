@@ -16,10 +16,10 @@ import {
 } from "@playwright/test";
 import {
   newAuthedContext,
-  openPrivateRoom,
   selectLobbyDeck,
   startOnlineFixture,
   type OnlineFixture,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -107,9 +107,7 @@ async function createAndJoin(
   if (prepare !== undefined) await prepare({ pageA, pageB });
 
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await selectLobbyDeck(pageA, "starter:annie");

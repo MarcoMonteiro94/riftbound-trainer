@@ -242,6 +242,8 @@
 .who,
 .note {
   margin: 0;
+  /* Nome de 24 letras sem espaço não invade a arte (#1303). */
+  overflow-wrap: anywhere;
   color: var(--color-text-muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
@@ -270,6 +272,19 @@
 
 .wn {
   color: var(--color-warn-text);
+}
+
+/* O amigo caiu (sala, #1303): ícone ao lado do texto mesmo com o nome quebrado no meio. */
+.lost {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.lost svg {
+  flex: none;
+  margin: 2px 0 0;
 }
 
 .lnk {
@@ -573,6 +588,13 @@
   gap: 6px;
 }
 
+/* O erro troca o texto acima do campo: duas linhas reservadas, nada se move. */
+.codeLabel {
+  display: grid;
+  align-content: end;
+  min-height: 36px;
+}
+
 .joinActions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -588,6 +610,11 @@
   min-width: 0;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.join .code[aria-invalid="true"],
+.joinSheet .code[aria-invalid="true"] {
+  border-color: var(--color-danger-text);
 }
 
 .toggle[aria-pressed="true"] svg {
@@ -1314,5 +1341,39 @@
   .joinSheet :global(.btn) {
     min-height: 54px;
     padding-inline: var(--space-2);
+  }
+}
+
+/* ---------- sala com amigo (#1303) ---------- */
+.roomCode {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 36px;
+}
+
+/* "Copied" é mais curto que "Copy invite link": a largura não muda. */
+.table :global([data-testid="online-copy-invite"]) {
+  min-width: 178px;
+}
+
+.below > :global(.btn-ghost) {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 979.98px) {
+  .roomCode {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .table :global([data-testid="online-copy-invite"]) {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .links > :global(.btn-ghost) {
+    align-self: center;
   }
 }

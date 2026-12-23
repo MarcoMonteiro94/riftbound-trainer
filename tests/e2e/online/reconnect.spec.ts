@@ -14,7 +14,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { newAuthedContext, startOnlineFixture, selectLobbyDeck, createRoom } from "./fixture";
 
 test.use({
   video: "on-first-retry",
@@ -137,9 +137,7 @@ async function startSetupMatch(
   const framesB = recordFrames(pageB);
 
   await pageA.goto(`/online?seed=${seed}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await selectLobbyDeck(pageA, "starter:annie");

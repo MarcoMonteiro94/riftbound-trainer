@@ -12,8 +12,8 @@ import {
   newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
+  createRoom,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -142,23 +142,21 @@ test("two contexts play from the hand with fixed decks/seed and hide the opponen
 
   // A creates a room with a fixed seed and explicitly selects Annie in the lobby.
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
-  await expect(pageA.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+  await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-seed", String(SEED));
   await selectLobbyDeck(pageA, "starter:annie");
-  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Annie – Dark Child");
+  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Annie, Dark Child");
 
   // B joins by code and selects Garen.
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
   await selectLobbyDeck(pageB, "starter:garen");
-  await expect(pageB.getByTestId("online-seat-p2")).toContainText("Garen – Might of Demacia");
+  await expect(pageB.getByTestId("online-seat-p2")).toContainText("Garen, Might of Demacia");
   // Each seat sees only the public deck summary of the opponent.
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Garen - Commander");
-  await expect(pageB.getByTestId("online-seat-p1")).toContainText("Annie - Fiery");
+  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Garen. Not ready yet.");
+  await expect(pageB.getByTestId("online-seat-p1")).toContainText("Annie. Not ready yet.");
 
   await pageA.getByTestId("online-ready").click();
   await expect(pageB.getByTestId("online-lobby-status")).toContainText("Ana is ready");

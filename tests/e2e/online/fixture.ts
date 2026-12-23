@@ -59,6 +59,20 @@ async function pointContextToFixture(context: BrowserContext): Promise<void> {
   }, fixtureWsUrl());
 }
 
+/**
+ * A room link opened without a seat or a chosen deck plays Garen: the Play table
+ * brings the equipped deck (Annie by default) and the specs expect Annie vs Garen.
+ */
+async function installGuestDeck(context: BrowserContext): Promise<void> {
+  await context.addInitScript((equippedKey) => {
+    const code = /^\/online\/room\/([A-Z2-9]+)$/.exec(window.location.pathname)?.[1];
+    if (code === undefined) return;
+    if (window.localStorage.getItem(`riftbound.online.session.${code}`) !== null) return;
+    if (window.localStorage.getItem(equippedKey) !== null) return;
+    window.localStorage.setItem(equippedKey, "garen");
+  }, "riftbound.play.equippedDeck");
+}
+
 /** Instala o clique automático no "Enter match" para specs que não testam o modal (#1164). */
 async function installAutoEnterMatch(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
@@ -85,6 +99,7 @@ export async function newAuthedContext(
   const storageState = contextOptions.storageState ?? nextTestAuthState();
   const context = await browser.newContext({ ...contextOptions, storageState });
   await pointContextToFixture(context);
+  await installGuestDeck(context);
   if (autoEnterMatch) await installAutoEnterMatch(context);
   return context;
 }
@@ -189,26 +204,103 @@ export async function startOnlineFixture(
   return { port, httpUrl, wsUrl, logs: () => output, stop };
 }
 
+const EQUIPPED_DECK_KEY = "riftbound.play.equippedDeck";
+
+/** A click or a change before hydration is lost: wait until React owns the table. */
+export async function waitForTable(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const table = document.querySelector('[data-testid="prematch"]');
+    return table !== null && Object.keys(table).some((key) => key.startsWith("__reactFiber"));
+  });
+}
+
 /**
- * Opens the Private room view (create room + join with code). `/online` is the
- * Play table (#1302); the room-with-a-friend page is `/online?view=room`.
+ * The Play table in Friend mode (#1303), where rooms are created and joined.
+ * `/online?seed=N` is already there; anything else goes to `/online?view=room`.
  */
-export async function openPrivateRoom(page: Page): Promise<void> {
-  if ((await page.getByTestId("open-private").count()) === 0) await page.goto("/online?view=room");
-  await page.getByTestId("open-private").click();
-  await expect(page.getByTestId("online-create-name")).toBeVisible();
+export async function openFriendTable(page: Page): Promise<void> {
+  const url = new URL(page.url(), "http://unknown");
+  const there =
+    url.pathname === "/online" &&
+    (url.searchParams.has("seed") || url.searchParams.get("view") === "room");
+  if (!there) await page.goto("/online?view=room");
+  await waitForTable(page);
 }
 
-/** Opens Room options (seed + Practice room) in the private create form. */
-export async function openRoomOptions(page: Page): Promise<void> {
-  await page.getByText("Room options", { exact: true }).click();
+/** Seat name for this page: the screen has no name field, the harness overrides the account's. */
+export async function setSeatName(page: Page, name: string): Promise<void> {
+  await page.evaluate((value) => {
+    (window as unknown as { __RIFTBOUND_ONLINE_NAME__?: string }).__RIFTBOUND_ONLINE_NAME__ = value;
+  }, name);
 }
 
-/** Picks a deck in the lobby's shared deck picker (`starter:annie`, `saved:<id>`...). */
+/** Sets "undo" before creating: a checkbox on desktop, a toggle on the phone. */
+export async function setUndo(page: Page, allowed: boolean): Promise<void> {
+  const box = page.getByTestId("online-practice");
+  if (await box.isVisible()) {
+    await box.setChecked(allowed);
+    return;
+  }
+  const toggle = page.getByTestId("online-practice-toggle");
+  if ((await toggle.getAttribute("aria-pressed")) !== String(allowed)) await toggle.click();
+}
+
+export interface CreateRoomOptions {
+  readonly name?: string;
+  /** Off by default, as the specs that predate the table expect. */
+  readonly undo?: boolean;
+}
+
+/** Creates a room from the Play table and waits for its page. */
+export async function createRoom(page: Page, options: CreateRoomOptions = {}): Promise<void> {
+  await openFriendTable(page);
+  if (options.name !== undefined) await setSeatName(page, options.name);
+  await setUndo(page, options.undo === true);
+  await page.getByTestId("play-go").click();
+  await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
+}
+
+/** On the phone the code field lives in a window; opens it once. `true` on the phone. */
+async function openCodeWindow(page: Page): Promise<boolean> {
+  if ((await page.getByTestId("room-join-sheet").count()) > 0) return true;
+  const phoneEntry = page.getByRole("button", { name: "I have a code" });
+  if (!(await phoneEntry.isVisible())) return false;
+  await phoneEntry.click();
+  return true;
+}
+
+/** Types a code on the table (a window at the top on the phone) without waiting for the result. */
+export async function enterRoomCode(page: Page, code: string): Promise<void> {
+  const onPhone = await openCodeWindow(page);
+  await page.getByTestId("room-code-input").filter({ visible: true }).fill(code);
+  await page.getByTestId(onPhone ? "room-join-sheet" : "room-join").click();
+}
+
+/** Joins by code from the table. The guest plays Garen, the server's default for seat 2. */
+export async function joinRoomByCode(
+  page: Page,
+  code: string,
+  options: { readonly name?: string } = {},
+): Promise<void> {
+  await openFriendTable(page);
+  if (options.name !== undefined) await setSeatName(page, options.name);
+  await page.evaluate((key) => window.localStorage.setItem(key, "garen"), EQUIPPED_DECK_KEY);
+  await enterRoomCode(page, code);
+  await expect(page).toHaveURL(new RegExp(`/online/room/${code}$`));
+}
+
+/** Opens the watch page of a code typed on the table. */
+export async function watchRoomByCode(page: Page, code: string): Promise<void> {
+  await openFriendTable(page);
+  const onPhone = await openCodeWindow(page);
+  await page.getByTestId("room-code-input").filter({ visible: true }).fill(code);
+  await page.getByTestId(onPhone ? "room-watch-sheet" : "room-watch").click();
+  await expect(page).toHaveURL(new RegExp(`/online/watch/${code}$`));
+}
+
+/** Picks a deck in the room through the Play deck window (`starter:annie`, `saved:<id>`). */
 export async function selectLobbyDeck(page: Page, key: string): Promise<void> {
-  const slug = key.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   await page.getByTestId("deck-change").click();
-  await page.getByTestId(`deck-option-${slug}`).click();
-  await page.getByTestId("deck-use").click();
-  await expect(page.getByTestId("deck-picker")).toHaveCount(0);
+  await page.getByTestId(`deck-tile-${key.replace(/^(starter|saved):/, "")}`).click();
+  await expect(page.getByTestId("deck-window")).toHaveCount(0);
 }

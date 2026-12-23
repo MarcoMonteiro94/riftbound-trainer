@@ -23,20 +23,15 @@ import {
   Bot,
   Check,
   Eye,
-  Globe,
-  History,
   KeyRound,
   LoaderCircle,
-  Monitor,
   Play,
   Plus,
   RefreshCw,
   Search,
   Settings2,
   TriangleAlert,
-  Trophy,
   UserRound,
-  Users,
   WifiOff,
   X,
 } from "lucide-react";
@@ -44,14 +39,9 @@ import { CardImage } from "@/components/cards/CardImage";
 import { DeckSnapshotSync, useOfflineDeckSnapshot } from "@/components/offline/DeckSnapshotSync";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { RankEmblem } from "@/components/ranks/RankEmblem";
-import { DomainGlyphs } from "@/app/decks/deck-art";
 import { useLocalDecks, type LocalDeckRecord } from "@/app/decks/local-deck";
-import { onlineDeckOptions } from "@/app/online/online-decks";
-import {
-  takePendingMatch,
-  takeRequeueRequest,
-  writeRoomRequest,
-} from "@/app/online/online-session";
+import { deckChoiceOf, deckOptionKey, onlineDeckOptions } from "@/app/online/online-decks";
+import { takePendingMatch, takeRequeueRequest } from "@/app/online/online-session";
 import {
   BOT_LEVEL_LABELS,
   DEFAULT_BOT_LEVEL,
@@ -79,11 +69,9 @@ import {
   readEquippedDeck,
   writeEquippedDeck,
 } from "./equipped-deck";
-import { MatchHistory } from "./match-history";
 import { localPlayDecks, type PlayDeckView } from "./play-decks";
 import {
   botDeck,
-  deckOrigin,
   playDeckName,
   deckProblem,
   matchHref,
@@ -102,9 +90,11 @@ import {
 } from "./play-model";
 import { SearchNoticeBar, searchView } from "./play-search";
 import { PlaySkeleton } from "./play-skeleton";
+import { cx, domainColor, MySide, noEffect, RecordLinks, TableHeader } from "./table-parts";
 import { PlayWindow } from "./play-window";
 import { useMatchSearch } from "./use-match-search";
 import { useOwnRank } from "./use-own-rank";
+import { ENTRY_ERROR_TEXT, useRoomEntry } from "./use-room-entry";
 import { FIRST_MATCH_DONE_EVENT, hasCompletedFirstMatch } from "./tutorial";
 import styles from "./play-screen.module.css";
 
@@ -122,18 +112,15 @@ export interface PlayScreenProps {
   /** Nome da Legend → arte e Domain, para o oponente encontrado. */
   readonly legends?: Readonly<Record<string, LegendLook>>;
   /** `/online` abre no modo Online, sem trocar o modo lembrado do `/play`. */
-  readonly initialMode?: "casual" | "ranked";
+  readonly initialMode?: "casual" | "ranked" | "friend";
   /** `?notice=` do `/online`. */
   readonly notice?: string;
+  /** `?code=` do `/online`: o código que não deu para entrar. */
+  readonly roomCode?: string;
+  /** `?seed=` do `/online` (só testes). */
+  readonly seed?: number;
   readonly route?: "play" | "online";
 }
-
-const TABS = [
-  { tab: "online", label: "Online", Icon: Globe },
-  { tab: "friend", label: "Friend", Icon: Users },
-  { tab: "bot", label: "Bot", Icon: Bot },
-  { tab: "seat", label: "Same device", Icon: Monitor },
-] as const;
 
 const ACTIONS = {
   casual: { label: "Find Casual match", Icon: Search },
@@ -157,11 +144,6 @@ const FIRST_OPTIONS: Readonly<Record<"bot" | "seat", readonly [FirstChoice, stri
 };
 
 const ROOM_CODE_LENGTH = 8;
-
-const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
-
-const noEffect = (count: number) =>
-  `${count === 1 ? "1 card has" : `${count} cards have`} no effect in the game yet.`;
 
 /** "Garen - Might of Demacia" → "Garen". */
 const shortLegend = (name: string) => name.split(" - ")[0]!;
@@ -240,7 +222,7 @@ export function PlayScreen(props: PlayScreenProps) {
   return <PlayBoard {...props} localRecords={localRecords} />;
 }
 
-type OpenWindow = "you" | "bot" | "seat" | "options" | "code" | "history" | "unscripted";
+type OpenWindow = "you" | "bot" | "seat" | "options" | "code";
 
 function PlayBoard({
   decks: serverDecks,
@@ -251,6 +233,8 @@ function PlayBoard({
   legends = {},
   initialMode,
   notice,
+  roomCode: linkedCode,
+  seed,
   route = "play",
 }: PlayScreenProps & { readonly localRecords: readonly LocalDeckRecord[] }) {
   const router = useRouter();
@@ -288,7 +272,14 @@ function PlayBoard({
   );
   const { search, now, start, cancel, enter, dismiss, announce } = useMatchSearch(setup, online);
   const view = searchView(search, now);
-  const busy = view !== null;
+  const entry = useRoomEntry({
+    accountName,
+    ...(authToken === undefined ? {} : { authToken }),
+    onNotice: announce,
+  });
+  const creating = entry.phase === "creating";
+  const { setError: setEntryError } = entry;
+  const busy = view !== null || creating;
   const found = search.phase === "found";
   const notified = search.phase === "found" ? null : search.notice;
   const goRef = useRef<HTMLButtonElement>(null);
@@ -327,11 +318,15 @@ function PlayBoard({
   };
   const [first, setFirst] = useState<FirstChoice>("random");
   const [undo, setUndo] = useState(true);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(linkedCode ?? "");
 
   const rank = useOwnRank(betaAccess && online);
 
-  const tutorial = useSyncExternalStore(subscribeTutorialStore, tutorialStatus, () => "new");
+  const tutorial = useSyncExternalStore<TutorialStatus>(
+    subscribeTutorialStore,
+    tutorialStatus,
+    () => "new",
+  );
   const played = useSyncExternalStore(subscribePlayed, hasPlayed, () => true);
   const [dismissed, setDismissed] = useState(() => readStored(PLAY_TUTORIAL_DISMISSED_KEY) === "1");
   const newbie = !dismissed && !played && tutorial === "new";
@@ -360,8 +355,16 @@ function PlayBoard({
         return;
       }
       if (notice === "room-closed") {
-        setMode("friend");
         announce({ kind: "room-closed" });
+        window.history.replaceState(null, "", window.location.pathname);
+        return;
+      }
+      if (notice === "no-room" || notice === "room-full") {
+        setEntryError(notice === "no-room" ? "nocode" : "full");
+        // No celular o campo vive na janela do alto.
+        if (window.matchMedia("(max-width: 979.98px)").matches) {
+          setOpen({ kind: "code", trigger: null });
+        }
         window.history.replaceState(null, "", window.location.pathname);
         return;
       }
@@ -384,7 +387,7 @@ function PlayBoard({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [announce, betaAccess, decks, notice, router, start, you]);
+  }, [announce, betaAccess, decks, notice, router, setEntryError, start, you]);
 
   const problem = deckProblem(you);
   const editHref = you.editHref ?? "/decks";
@@ -399,12 +402,21 @@ function PlayBoard({
     if (mode === "casual" || mode === "ranked") {
       start(mode, deckKey);
     } else {
-      writeRoomRequest({ deckKey, undo });
-      router.push("/online?notice=create-room");
+      const option = options.find((candidate) => deckOptionKey(candidate) === deckKey);
+      dismiss();
+      entry.create({
+        undo,
+        ...(seed === undefined ? {} : { seed }),
+        ...(option?.isLegal === true
+          ? { deck: deckChoiceOf(option, seatCosmetics ?? DEFAULT_SEAT_COSMETICS) }
+          : {}),
+      });
     }
   };
 
   // Um só botão no meio da mesa, do "Find match" ao "Enter now".
+  // A sala não tem o convite: sai já no "Creating room", para a mesa não pular (#1303).
+  const welcome = newbie && entry.phase === "idle";
   const goClass = cx("btn", newbie ? "btn-secondary" : "btn-primary", styles.go);
   const retry = notified?.kind === "noserver" || notified?.kind === "rate";
   const action = ((): {
@@ -461,6 +473,19 @@ function PlayBoard({
             // `aria-disabled` para o foco não se perder no botão.
             busy: true,
           };
+    }
+    if (creating) {
+      return {
+        label: (
+          <>
+            <LoaderCircle className={styles.spin} aria-hidden="true" size={18} />
+            Creating room
+          </>
+        ),
+        testId: "room-creating",
+        className: cx("btn", "btn-primary", styles.go),
+        busy: true,
+      };
     }
     if (notified?.kind === "newver") {
       return {
@@ -554,39 +579,6 @@ function PlayBoard({
       </p>
     );
 
-  const yourLine =
-    problem !== null ? (
-      <>
-        <span className={styles.down}>
-          {problem.kind === "short" ? `${problem.count} of 40 cards.` : "Not legal yet."}
-        </span>{" "}
-        <Link href={editHref} className={styles.lnk}>
-          {problem.kind === "short" ? `Add ${problem.missing}` : "Fix deck"}
-        </Link>
-      </>
-    ) : you.unscriptedCount > 0 ? (
-      <>
-        <span className={styles.wn}>
-          <TriangleAlert aria-hidden="true" size={15} />
-          {noEffect(you.unscriptedCount)}
-        </span>{" "}
-        <button
-          type="button"
-          className={styles.lnk}
-          onClick={(event) => show("unscripted", event.currentTarget)}
-        >
-          See which
-        </button>
-      </>
-    ) : (
-      <>
-        {deckOrigin(you)}
-        <span className={styles.domains}>
-          <DomainGlyphs domains={you.domains} />
-        </span>
-      </>
-    );
-
   const otherName = surprise ? "a surprise deck" : other ? shortLegend(other.legendName) : "";
   // "with Garen" quebra junto: nunca o nome sozinho na segunda linha.
   const withDeck = <span className={styles.nowrap}>with {otherName}</span>;
@@ -654,12 +646,23 @@ function PlayBoard({
     </button>
   );
 
+  const codeReady = code.length === ROOM_CODE_LENGTH && online;
+  const joining = entry.phase === "joining";
+  const joinReady = codeReady && !joining && entry.error === null;
   const join = (event: FormEvent) => {
     event.preventDefault();
-    if (code.length === ROOM_CODE_LENGTH && online) router.push(`/online/room/${code}`);
+    if (joinReady) entry.join(code);
   };
   const watch = () => router.push(`/online/watch/${code}`);
-  const codeReady = code.length === ROOM_CODE_LENGTH && online;
+  const watchReady = codeReady && entry.error !== "nocode";
+  const codeLabel = (hint: string) =>
+    entry.error === null ? (
+      hint
+    ) : (
+      <span className={styles.down} role="alert" data-testid="join-error">
+        {ENTRY_ERROR_TEXT[entry.error]}
+      </span>
+    );
   const codeInput = (id?: string) => (
     <input
       id={id}
@@ -672,14 +675,17 @@ function PlayBoard({
       // Na janela do celular o campo já abre focado, com o teclado.
       data-autofocus
       value={code}
-      onChange={(event) =>
+      data-testid="room-code-input"
+      aria-invalid={entry.error !== null || undefined}
+      onChange={(event) => {
+        entry.clearError();
         setCode(
           event.target.value
             .toUpperCase()
             .replace(/[^A-Z2-9]/g, "")
             .slice(0, ROOM_CODE_LENGTH),
-        )
-      }
+        );
+      }}
     />
   );
 
@@ -721,24 +727,33 @@ function PlayBoard({
           <input
             type="checkbox"
             checked={undo}
+            data-testid="online-practice"
             onChange={(event) => setUndo(event.target.checked)}
           />
           <span>Both players can undo</span>
         </label>
         <form className={styles.join} onSubmit={join}>
           <label className={styles.joinField}>
-            <span className={styles.note}>Have a room code?</span>
+            <span className={cx(styles.note, styles.codeLabel)}>
+              {codeLabel("Have a room code?")}
+            </span>
             {codeInput()}
           </label>
           <div className={styles.joinActions}>
-            <button type="submit" className="btn btn-secondary" disabled={!codeReady}>
-              Join
+            <button
+              type="submit"
+              className="btn btn-secondary"
+              disabled={!joinReady}
+              data-testid="room-join"
+            >
+              {joining ? "Joining…" : "Join"}
             </button>
             <button
               type="button"
               className="btn btn-secondary"
-              disabled={!codeReady}
+              disabled={!watchReady}
               onClick={watch}
+              data-testid="room-watch"
             >
               <Eye aria-hidden="true" size={16} />
               Watch
@@ -807,6 +822,7 @@ function PlayBoard({
           aria-pressed={undo}
           disabled={offline}
           onClick={() => setUndo(!undo)}
+          data-testid="online-practice-toggle"
         >
           {undo ? <Check aria-hidden="true" size={16} /> : <X aria-hidden="true" size={16} />}
           {undo ? "Undo allowed" : "No undo"}
@@ -833,16 +849,15 @@ function PlayBoard({
     );
   }
 
-  const domainColor = (deck: PlayDeckView | undefined) =>
-    deck?.domains[0] ? `var(--color-domain-${deck.domains[0]})` : "var(--color-border-hover)";
-
   const foundLegend = search.phase === "found" ? search.opponent.legend : undefined;
   const foundLook = foundLegend === undefined ? undefined : legends[foundLegend];
-  const opponentColor = found
-    ? foundLook?.domain
-      ? `var(--color-domain-${foundLook.domain})`
-      : "var(--color-border-hover)"
-    : domainColor(busy || surprise ? undefined : other);
+  const opponentColor = creating
+    ? domainColor(undefined)
+    : found
+      ? foundLook?.domain
+        ? `var(--color-domain-${foundLook.domain})`
+        : "var(--color-border-hover)"
+      : domainColor(busy || surprise ? undefined : other);
   const botInstead = view?.quiet ? (
     <button
       type="button"
@@ -858,9 +873,15 @@ function PlayBoard({
     </button>
   ) : null;
   const cancelConnecting =
-    search.phase === "searching" && !search.joined ? (
+    creating || (search.phase === "searching" && !search.joined) ? (
       <div className={styles.quit}>
-        <button type="button" className="btn btn-ghost" data-testid="queue-cancel" onClick={cancel}>
+        <button
+          type="button"
+          className={cx("btn", "btn-ghost", creating && entry.entered && styles.ghost)}
+          disabled={creating && entry.entered}
+          data-testid={creating ? "room-cancel" : "queue-cancel"}
+          onClick={creating ? entry.cancel : cancel}
+        >
           Cancel
         </button>
       </div>
@@ -886,29 +907,13 @@ function PlayBoard({
       </p>
       <div
         className={styles.screen}
-        data-notice={notified !== null || newbie || !online ? "true" : undefined}
+        data-notice={notified !== null || welcome || !online ? "true" : undefined}
       >
-        <header className={styles.head}>
-          <h1>Play</h1>
-          <div className={cx(styles.seg, styles.tabs)} role="group" aria-label="Play against">
-            {TABS.map(({ tab: id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={tab === id}
-                disabled={busy}
-                onClick={() => chooseTab(id)}
-              >
-                <Icon aria-hidden="true" size={16} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-        </header>
+        <TableHeader tab={tab} disabled={busy} onChoose={chooseTab} />
 
         {notified !== null ? (
           <SearchNoticeBar notice={notified} onDismiss={dismiss} />
-        ) : newbie ? (
+        ) : welcome ? (
           <div className={styles.notice} data-testid="guided-tutorial">
             <BookOpen aria-hidden="true" size={20} />
             <b>
@@ -958,44 +963,18 @@ function PlayBoard({
           data-phase={search.phase === "idle" ? undefined : search.phase}
           data-hit={search.phase === "found" && search.connected ? "true" : undefined}
         >
-          <div className={cx(styles.side, styles.me)} data-testid="play-you">
-            <div className={styles.text}>
-              <p className={styles.who}>You</p>
-              <h2>{you.name}</h2>
-              <p className={styles.note}>{yourLine}</p>
-              {onlineRefuses && problem === null && !offline ? (
+          <MySide
+            deck={you}
+            canChange={!busy}
+            onChange={(trigger) => show("you", trigger)}
+            extra={
+              onlineRefuses && problem === null && !offline ? (
                 <p className={cx(styles.note, styles.phoneOnly)}>
                   <span className={styles.wn}>Not available online.</span>
                 </p>
-              ) : null}
-              {/* Travado durante a busca: some sem mudar o tamanho da coluna. */}
-              <button
-                type="button"
-                className={cx("btn", "btn-secondary", busy && styles.ghost)}
-                disabled={busy}
-                onClick={(event) => show("you", event.currentTarget)}
-              >
-                <RefreshCw aria-hidden="true" size={16} />
-                Change deck
-              </button>
-            </div>
-            <div className={styles.art}>
-              <CardImage
-                src={you.artUrls[0]}
-                sizes="220px"
-                priority
-                frameClassName={styles.frame}
-              />
-              {busy ? null : (
-                <button
-                  type="button"
-                  className={styles.artButton}
-                  aria-label={`Change your deck: ${you.name}`}
-                  onClick={(event) => show("you", event.currentTarget)}
-                />
-              )}
-            </div>
-          </div>
+              ) : null
+            }
+          />
 
           <div className={styles.mid}>
             {/* Acima e abaixo do botão, alturas fixas: ele não muda de lugar. */}
@@ -1045,7 +1024,7 @@ function PlayBoard({
                 className={cx(
                   styles.art,
                   styles.cardBack,
-                  search.phase === "searching" && !search.paused && styles.seek,
+                  (creating || (search.phase === "searching" && !search.paused)) && styles.seek,
                 )}
               >
                 <span
@@ -1064,7 +1043,14 @@ function PlayBoard({
               </div>
             )}
             <div className={styles.text}>
-              {view !== null ? (
+              {creating ? (
+                <>
+                  <p className={cx(styles.who, styles.deskOnly)}>Friend</p>
+                  <h2>Connecting</h2>
+                  <p className={styles.note}>One moment.</p>
+                  {cancelConnecting}
+                </>
+              ) : view !== null ? (
                 <>
                   {found ? (
                     <p className={cx(styles.hot, styles.phoneOnly)}>Match found</p>
@@ -1115,32 +1101,7 @@ function PlayBoard({
         </section>
 
         <div className={styles.links} data-testid="play-record-links">
-          {newbie ? null : (
-            <Link
-              href="/tutorial"
-              className={styles.lnk2}
-              data-testid="guided-tutorial-cta"
-              data-status={tutorial}
-            >
-              <BookOpen aria-hidden="true" size={16} />
-              {tutorial === "inProgress" ? "Resume tutorial" : "Tutorial"}
-            </Link>
-          )}
-          <button
-            type="button"
-            className={styles.lnk2}
-            data-testid="play-history"
-            onClick={(event) => show("history", event.currentTarget)}
-          >
-            <History aria-hidden="true" size={16} />
-            History
-          </button>
-          {betaAccess ? (
-            <Link href="/leaderboard" className={styles.lnk2} data-testid="play-leaderboard-link">
-              <Trophy aria-hidden="true" size={16} />
-              Leaderboard
-            </Link>
-          ) : null}
+          <RecordLinks betaAccess={betaAccess} tutorial={newbie ? null : tutorial} />
         </div>
       </div>
 
@@ -1199,44 +1160,28 @@ function PlayBoard({
         >
           <form className={cx(styles.join, styles.joinSheet)} onSubmit={join}>
             <label className={cx(styles.note, styles.joinLabel)} htmlFor="play-room-code">
-              8 letters and numbers
+              {codeLabel("8 letters and numbers")}
             </label>
             {codeInput("play-room-code")}
-            <button type="submit" className="btn btn-primary" disabled={!codeReady}>
-              Join
+            <button
+              type="submit"
+              className={cx("btn", entry.error === "full" ? "btn-secondary" : "btn-primary")}
+              disabled={!joinReady}
+              data-testid="room-join-sheet"
+            >
+              {joining ? "Joining…" : "Join"}
             </button>
             <button
               type="button"
-              className="btn btn-secondary"
-              disabled={!codeReady}
+              className={cx("btn", entry.error === "full" ? "btn-primary" : "btn-secondary")}
+              disabled={!watchReady}
               onClick={watch}
+              data-testid="room-watch-sheet"
             >
               <Eye aria-hidden="true" size={16} />
               Watch instead
             </button>
           </form>
-        </PlayWindow>
-      ) : null}
-
-      {open?.kind === "history" ? (
-        <PlayWindow title="Match history" returnFocus={open.trigger} onClose={close}>
-          <MatchHistory
-            showFullHistory={betaAccess}
-            empty={<p className={styles.note}>No matches yet. Finished matches show up here.</p>}
-          />
-        </PlayWindow>
-      ) : null}
-
-      {open?.kind === "unscripted" ? (
-        <PlayWindow title="Cards with no effect yet" returnFocus={open.trigger} onClose={close}>
-          <ul className={styles.unscripted}>
-            {(you.unscriptedCards ?? []).map((card) => (
-              <li key={card.name}>
-                <span>{card.name}</span>
-                <span className="mono">×{card.count}</span>
-              </li>
-            ))}
-          </ul>
         </PlayWindow>
       ) : null}
     </main>

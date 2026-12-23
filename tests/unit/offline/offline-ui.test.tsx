@@ -6,7 +6,8 @@ import { OfflinePack } from "@/components/offline/OfflinePack";
 import { OfflineProvider } from "@/components/offline/OfflineProvider";
 import { OfflineStatusBanner } from "@/components/offline/OfflineStatus";
 import { PwaInstall } from "@/components/offline/PwaInstall";
-import { OnlineHub } from "@/app/online/online-hub";
+import { playStarterDecks } from "@/app/play/play-decks";
+import { PlayScreen } from "@/app/play/play-screen";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -61,69 +62,20 @@ describe("offline UI states (#997)", () => {
     expect(host.querySelector('[data-testid="offline-banner"]')).toBeNull();
   });
 
-  it("blocks the online hub actions with a clear message while offline", () => {
+  it("blocks the friend room actions while offline", () => {
     render(
       <OfflineProvider>
-        <OnlineHub decks={[]} account={{ kind: "signed-in", name: "Player One" }} />
+        <PlayScreen decks={playStarterDecks()} route="online" initialMode="friend" />
       </OfflineProvider>,
     );
-    expect(host.querySelector('[data-testid="online-offline-banner"]')).toBeNull();
-    expect((host.querySelector('[data-testid="open-private"]') as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    const byTestId = (id: string) =>
+      document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+    expect(byTestId("play-go").disabled).toBe(false);
     setOnline(false);
-    const banner = host.querySelector('[data-testid="online-offline-banner"]');
-    expect(banner?.getAttribute("role")).toBe("status");
-    expect(banner?.textContent).toContain("Online play needs a connection");
-    for (const testId of ["watch-room", "join-room-inline", "open-private"]) {
-      const button = host.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement;
-      expect(button, testId).not.toBeNull();
-      expect(button.disabled, testId).toBe(true);
-    }
-    const joinForm = host.querySelector('[data-testid="join-code-inline"]')?.closest("form");
-    expect(joinForm).not.toBeNull();
-    act(() => {
-      joinForm!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    });
-    expect(host.querySelector('[data-testid="join-error-inline"]')?.textContent).toContain(
-      "You're offline. Online play needs a connection.",
-    );
-  });
-
-  it("blocks the private room create and join actions while offline", () => {
-    render(
-      <OfflineProvider>
-        <OnlineHub decks={[]} account={{ kind: "signed-in", name: "Player One" }} />
-      </OfflineProvider>,
-    );
-    act(() => {
-      host.querySelector<HTMLButtonElement>('[data-testid="open-private"]')!.click();
-    });
-    setOnline(false);
-    const banner = host.querySelector('[data-testid="online-offline-banner"]');
-    expect(banner?.getAttribute("role")).toBe("status");
-    expect(banner?.textContent).toContain("Online play needs a connection");
-    for (const testId of ["online-create", "online-join"]) {
-      const button = host.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement;
-      expect(button, testId).not.toBeNull();
-      expect(button.disabled, testId).toBe(true);
-    }
-    const joinForm = host.querySelector('[data-testid="online-join-code"]')?.closest("form");
-    expect(joinForm).not.toBeNull();
-    act(() => {
-      joinForm!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    });
-    expect(host.querySelector('[data-testid="join-error"]')?.textContent).toContain(
-      "You're offline. Online play needs a connection.",
-    );
-    const createForm = host.querySelector('[data-testid="online-create-name"]')?.closest("form");
-    expect(createForm).not.toBeNull();
-    act(() => {
-      createForm!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    });
-    expect(host.querySelector('[data-testid="online-hub-error"]')?.textContent).toContain(
-      "You're offline. Online play needs a connection.",
-    );
+    expect(byTestId("play-go").disabled).toBe(true);
+    expect(byTestId("room-join").disabled).toBe(true);
+    expect(byTestId("room-watch").disabled).toBe(true);
+    expect(document.body.textContent).toContain("Needs a connection");
   });
 
   it("offers the native install prompt and reports when the app is installed", async () => {

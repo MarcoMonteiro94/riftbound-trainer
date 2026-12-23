@@ -36,6 +36,7 @@ import { MUSIC_ENABLED } from "@/components/audio/music-store";
 import { COSMETICS_ENABLED } from "@/lib/cosmetics";
 import { OfflineStatusBanner } from "@/components/offline/OfflineStatus";
 import { SignOutButton } from "./SignOutButton";
+import { ShellFrameContext } from "./shell-frame-context";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./SiteShell.module.css";
 
@@ -433,17 +434,18 @@ function SiteFooter({ signedIn }: { readonly signedIn: boolean }) {
   );
 }
 
-export function SiteShell({
+/** A moldura do workspace: menu lateral, topo, rodapé e barra de abas. */
+export function ShellFrame({
   children,
-  viewer = null,
+  pathname,
+  viewer,
+  offlineBanner,
 }: {
   readonly children: ReactNode;
-  readonly viewer?: ShellViewer | null;
+  readonly pathname: string;
+  readonly viewer: ShellViewer;
+  readonly offlineBanner: boolean;
 }) {
-  const pathname = usePathname() ?? "/";
-  // #1307: guests never get the workspace menu/shell, including 404 and errors.
-  if (viewer === null) return <>{children}</>;
-  if (hidesSiteShell(pathname, true)) return <>{children}</>;
   const betaAccess = viewer.beta !== false;
 
   return (
@@ -462,15 +464,49 @@ export function SiteShell({
       </div>
       <div className={styles.main}>
         <TopBar pathname={pathname} viewer={viewer} />
-        {/* #1301: a mesa do /play tem o próprio aviso offline, no lugar da escolha. */}
-        {/* A mesa do Play (também em /online, #1302) tem o próprio aviso. */}
-        {pathname === "/play" || pathname === "/online" ? null : <OfflineStatusBanner />}
+        {offlineBanner ? <OfflineStatusBanner /> : null}
         <div id="main-content" className={styles.content} tabIndex={-1}>
           {children}
         </div>
-        <SiteFooter signedIn={viewer !== null} />
+        <SiteFooter signedIn />
       </div>
-      <MobileTabBar pathname={pathname} signedIn={viewer !== null} betaAccess={betaAccess} />
+      <MobileTabBar pathname={pathname} signedIn betaAccess={betaAccess} />
     </div>
+  );
+}
+
+export function SiteShell({
+  children,
+  viewer = null,
+}: {
+  readonly children: ReactNode;
+  readonly viewer?: ShellViewer | null;
+}) {
+  const pathname = usePathname() ?? "/";
+  // #1307: guests never get the workspace menu/shell, including 404 and errors.
+  if (viewer === null) return <>{children}</>;
+  // A sala já tem o próprio aviso de conexão.
+  const frame = (content: ReactNode) => (
+    <ShellFrame pathname={pathname} viewer={viewer} offlineBanner={false}>
+      {content}
+    </ShellFrame>
+  );
+
+  return (
+    <ShellFrameContext.Provider value={frame}>
+      {hidesSiteShell(pathname, true) ? (
+        children
+      ) : (
+        // #1301: a mesa do /play tem o próprio aviso offline, no lugar da escolha.
+        // A mesa do Play (também em /online, #1302) tem o próprio aviso.
+        <ShellFrame
+          pathname={pathname}
+          viewer={viewer}
+          offlineBanner={pathname !== "/play" && pathname !== "/online"}
+        >
+          {children}
+        </ShellFrame>
+      )}
+    </ShellFrameContext.Provider>
   );
 }

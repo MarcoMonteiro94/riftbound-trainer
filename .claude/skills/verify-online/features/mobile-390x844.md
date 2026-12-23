@@ -4,8 +4,8 @@ On a 390×844 touch viewport a player can open the online hub, create a room, se
 
 ## Sub-features
 
-- `mobile-hub` opens `/online` on 390×844 with the create/join/Quick match/watch entries reachable.
-- `mobile-lobby` creates a room and shows the lobby with deck select, Ready and Leave room reachable.
+- `mobile-hub` opens `/online?view=room` on 390×844 with Create a room and `I have a code` reachable.
+- `mobile-lobby` creates a room and shows the room with Change deck and Close room reachable.
 - `mobile-setup-table` joins a second player, readies both, completes the interactive setup and reaches Turn 1 on the phone layout.
 - `mobile-play` plays `Traveling Merchant` from hand and the opponent's phone sees it on `Ana's Base` and in the turn log.
 - `mobile-concede-result` concedes via the header Menu and shows the result with Rematch and Leave room reachable.
@@ -13,7 +13,7 @@ On a 390×844 touch viewport a player can open the online hub, create a room, se
 
 ## How to get to it (user POV)
 
-- Open `/online` on a phone (or a 390×844 browser viewport), create a room with a name and optional seed, join from a second phone/browser with the link, press Ready, finish setup, play a card from the hand, then open the Menu → Concede → Concede game.
+- Open `/online` on a phone (or a 390×844 browser viewport), create a room, join from a second phone/browser with the link, press Ready, finish setup, play a card from the hand, then open the Menu → Concede → Concede game.
 
 ## Driving it with verify-online
 

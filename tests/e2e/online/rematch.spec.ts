@@ -8,12 +8,7 @@
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -189,14 +184,12 @@ test("two votes start a rematch with a fresh seed while one vote only waits", as
 
   // A creates a room with a fixed seed; B joins by room code.
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+  await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
 
   const sessionOf = async (page: Page) => {
     const stored = await page.evaluate(
@@ -338,14 +331,12 @@ test("a rematch voter sees the opponent leave, the vote is cancelled and can lea
 
   // A creates a room with a fixed seed; B joins by room code.
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+  await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
 
   await pageA.getByTestId("online-ready").click();
   await pageB.getByTestId("online-ready").click();
@@ -406,14 +397,12 @@ test("Rematch stays unavailable after the opponent leaves a finished result", as
 
   // A creates a room with a fixed seed; B joins by room code.
   await pageA.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(pageA);
-  await pageA.getByTestId("online-create-name").fill("Ana");
-  await pageA.getByTestId("online-create").click();
+  await createRoom(pageA, { name: "Ana" });
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
   await pageB.goto(`/online/room/${code}`);
   await expect(pageB.getByTestId("online-lobby")).toBeVisible();
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
+  await expect(pageA.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
 
   await pageA.getByTestId("online-ready").click();
   await pageB.getByTestId("online-ready").click();

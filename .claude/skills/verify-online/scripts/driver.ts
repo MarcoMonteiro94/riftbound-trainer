@@ -316,39 +316,79 @@ async function openContext(
   return { context, page, track, close };
 }
 
-/** O hub de sala com amigo (#1303); `/online` puro é a mesa do Play. */
-async function openPrivate(page: Page): Promise<void> {
-  await page.goto("/online?view=room");
-  await page.getByTestId("open-private").click();
+/** A mesa do Play no modo Friend (#1303); `/online` puro é a busca. */
+async function openFriendTable(page: Page): Promise<void> {
+  if (!/\/online\?(seed=|view=room)/.test(page.url())) await page.goto("/online?view=room");
+  // Um clique antes da hidratação se perde.
+  await page.waitForFunction(() => {
+    const table = document.querySelector('[data-testid="prematch"]');
+    return table !== null && Object.keys(table).some((key) => key.startsWith("__reactFiber"));
+  });
+}
+
+async function setSeatName(page: Page, name: string): Promise<void> {
+  await page.evaluate((value) => {
+    (window as unknown as { __RIFTBOUND_ONLINE_NAME__?: string }).__RIFTBOUND_ONLINE_NAME__ = value;
+  }, name);
+}
+
+/** No celular o campo do código mora numa janela. */
+async function openCodeWindow(page: Page): Promise<boolean> {
+  if ((await page.getByTestId("room-join-sheet").count()) > 0) return true;
+  const entry = page.getByRole("button", { name: "I have a code" });
+  if (!(await entry.isVisible())) return false;
+  await entry.click();
+  return true;
 }
 
 async function createRoom(
   page: Page,
-  options: { readonly name?: string; readonly seed?: number } = {},
+  options: { readonly name?: string; readonly seed?: number; readonly undo?: boolean } = {},
 ): Promise<string> {
-  await openPrivate(page);
-  await expect(page.getByTestId("online-lobby")).toHaveCount(0);
-  if (options.name !== undefined) await page.getByTestId("online-create-name").fill(options.name);
-  if (options.seed !== undefined) {
-    await page.getByText("Room options", { exact: true }).click();
-    await page.getByTestId("online-seed").fill(String(options.seed));
+  await page.goto(
+    options.seed === undefined ? "/online?view=room" : `/online?seed=${options.seed}`,
+  );
+  await openFriendTable(page);
+  if (options.name !== undefined) await setSeatName(page, options.name);
+  const undo = options.undo === true;
+  const box = page.getByTestId("online-practice");
+  if (await box.isVisible()) await box.setChecked(undo);
+  else {
+    const toggle = page.getByTestId("online-practice-toggle");
+    if ((await toggle.getAttribute("aria-pressed")) !== String(undo)) await toggle.click();
   }
-  await page.getByTestId("online-create").click();
+  await page.getByTestId("play-go").click();
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
   await expect(page.getByTestId("online-lobby")).toBeVisible(EXPECT);
   return ((await page.getByTestId("online-room-code").textContent()) ?? "").trim();
 }
 
+/** Quem entra joga Garen: a mesa leva o deck equipado (Annie por padrão). */
+async function equipGuestDeck(page: Page): Promise<void> {
+  await page.evaluate(() => window.localStorage.setItem("riftbound.play.equippedDeck", "garen"));
+}
+
 async function joinRoomByCode(page: Page, code: string, name?: string): Promise<void> {
-  await openPrivate(page);
-  if (name !== undefined) await page.getByTestId("online-join-name").fill(name);
-  await page.getByTestId("online-join-code").fill(code);
-  await page.getByTestId("online-join").click();
+  await openFriendTable(page);
+  if (name !== undefined) await setSeatName(page, name);
+  await equipGuestDeck(page);
+  const onPhone = await openCodeWindow(page);
+  await page.getByTestId("room-code-input").filter({ visible: true }).fill(code);
+  await page.getByTestId(onPhone ? "room-join-sheet" : "room-join").click();
   await expect(page).toHaveURL(new RegExp(`/online/room/${code}$`), EXPECT);
   await expect(page.getByTestId("online-lobby")).toBeVisible(EXPECT);
 }
 
+/** Troca de deck na sala, pela janela de deck do Play. */
+async function selectRoomDeck(page: Page, id: "annie" | "garen"): Promise<void> {
+  await page.getByTestId("deck-change").click();
+  await page.getByTestId(`deck-tile-${id}`).click();
+  await expect(page.getByTestId("deck-window")).toHaveCount(0);
+}
+
 async function joinRoomByLink(page: Page, code: string): Promise<void> {
+  await page.goto("/online?view=room");
+  await equipGuestDeck(page);
   await page.goto(`/online/room/${code}`);
   await expect(page.getByTestId("online-lobby")).toBeVisible(EXPECT);
 }
@@ -371,8 +411,8 @@ async function startRoom(
 }
 
 async function selectDecks(pageA: Page, pageB: Page): Promise<void> {
-  await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-  await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
+  await selectRoomDeck(pageA, "annie");
+  await selectRoomDeck(pageB, "garen");
 }
 
 async function readyBoth(pageA: Page, pageB: Page): Promise<void> {
@@ -486,104 +526,65 @@ async function hubEntry(scenario: ScenarioInput): Promise<void> {
   const { ev } = scenario;
   const a = await scenario.openContext("a", DESKTOP);
 
-  await a.page.goto("/online?seed=abc");
-  await a.page.getByTestId("open-private").click();
-  await expect(a.page.getByTestId("online-seed-error")).toContainText(
-    "Seed must be a whole number between 0 and 4294967295.",
-  );
-  await expect(a.page.getByTestId("online-create")).toBeDisabled();
-  await shot(ev, a.page, "01-hub-seed-error");
-  record(ev, "seed validation", {
-    error: await a.page.getByTestId("online-seed-error").textContent(),
-    createDisabled: await a.page.getByTestId("online-create").isDisabled(),
-  });
-
   await a.page.goto("/online?view=room");
-  await expect(a.page.getByRole("heading", { name: "Play online" })).toBeVisible();
-  await measureTargets(ev, a.page, "hub-desktop", ["open-private", "watch-room"]);
-  await shot(ev, a.page, "02-hub");
+  await openFriendTable(a.page);
+  await expect(a.page.getByTestId("room-join")).toBeDisabled();
+  await expect(a.page.getByTestId("room-watch")).toBeDisabled();
+  await measureTargets(ev, a.page, "hub-desktop", ["play-go", "room-code-input"]);
+  await shot(ev, a.page, "01-friend-table");
 
-  await a.page.getByTestId("watch-room-code-input").fill("ab");
-  await a.page.getByTestId("watch-room").click();
-  await expect(a.page.getByTestId("watch-entry-error")).toContainText(
-    "Enter a room code (4–16 uppercase letters and digits).",
-  );
-  record(ev, "invalid watch code", {
-    error: await a.page.getByTestId("watch-entry-error").textContent(),
-  });
-
-  await a.page.getByTestId("open-private").click();
-  await measureTargets(ev, a.page, "hub-private", ["online-create", "online-join"]);
-  await a.page.getByTestId("online-join-code").fill("ab");
-  await a.page.getByTestId("online-join").click();
-  await expect(a.page.locator("#join-error")).toContainText(
-    "Enter a room code (4–16 uppercase letters and digits).",
-  );
-  await expect(a.page).toHaveURL(/\/online\?view=room$/);
-  record(ev, "invalid join code", {
-    error: await a.page.locator("#join-error").textContent(),
-  });
-
-  await a.page.getByTestId("online-create-name").fill("Ana");
-  await a.page.getByText("Room options", { exact: true }).click();
-  await a.page.getByTestId("online-seed").fill(String(SEED));
-  await a.page.getByTestId("online-create").click();
-  await expect(a.page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
-  await expect(a.page.getByTestId("online-lobby")).toBeVisible();
-  const code = ((await a.page.getByTestId("online-room-code").textContent()) ?? "").trim();
-  await expect(a.page.getByTestId("online-lobby-source")).toContainText(`Room ${code}`);
-  await expect(a.page.getByTestId("online-lobby-source")).toContainText(`Seed ${SEED}`);
+  const code = await createRoom(a.page, { name: "Ana", seed: SEED });
+  await expect(a.page.getByTestId("online-lobby")).toHaveAttribute("data-seed", String(SEED));
   await expect(a.page.getByTestId("online-seat-p1")).toContainText("Ana");
-  await expect(a.page.getByTestId("online-lobby-status")).toContainText(
-    "Waiting for an opponent to join",
-  );
+  await expect(a.page.getByTestId("online-lobby-status")).toContainText("Waiting for a friend");
   const token = await sessionToken(a.page, code);
   expect(token).toBeTruthy();
   expect(a.page.url()).not.toContain(token!);
   record(ev, "create room", { code, tokenStored: token !== null, url: a.page.url() });
 
   await a.page.getByTestId("online-copy-invite").click();
-  await expect(a.page.getByTestId("online-copy-invite")).toHaveText("Link copied");
+  await expect(a.page.getByTestId("online-copy-invite")).toHaveText("Copied");
   const clipboard = await a.page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
   if (clipboard !== "") expect(clipboard).toContain(`/online/room/${code}`);
   record(ev, "copy invite link", {
     clipboard,
     button: await a.page.getByTestId("online-copy-invite").textContent(),
   });
-  await shot(ev, a.page, "03-lobby-created");
+  await shot(ev, a.page, "02-room-created");
 
   const b = await scenario.openContext("b", DESKTOP);
+  await b.page.goto("/online?view=room");
+  await openFriendTable(b.page);
+  await b.page.getByTestId("room-code-input").fill("ABCD2345");
+  await b.page.getByTestId("room-join").click();
+  await expect(b.page.getByTestId("join-error").filter({ visible: true })).toHaveText(
+    "No room with this code. Check it with your friend.",
+  );
+  record(ev, "unknown code", { url: b.page.url() });
+  await shot(ev, b.page, "03-no-room");
+
   await joinRoomByCode(b.page, code, "Bia");
-  await expect(b.page.getByTestId("online-seat-p2")).toContainText("Bia");
   await expect(a.page.getByTestId("online-seat-p2")).toContainText("Bia");
-  await expect(a.page.getByTestId("online-lobby-status")).toContainText("Your opponent is here");
+  await expect(a.page.getByTestId("online-lobby-status")).toContainText("Bia is here");
   await expect(b.page.getByTestId("online-seat-p1")).toContainText("Ana");
-  await shot(ev, a.page, "04-both-in-lobby");
+  await shot(ev, a.page, "04-both-in-room");
 
   const c = await scenario.openContext("c", DESKTOP);
   await c.page.goto(`/online/room/${code}`);
-  await expect(c.page.getByTestId("online-room-error")).toContainText("Room is full");
-  await shot(ev, c.page, "05-room-full");
-  record(ev, "third seat rejected", {
-    error: await c.page.getByTestId("online-room-error").textContent(),
-  });
-
-  const d = await scenario.openContext("d", DESKTOP);
-  await d.page.goto("/online/room/ZZZZZZZZ");
-  await expect(d.page.getByTestId("online-room-error")).toContainText(
-    "Room ZZZZZZZZ was not found",
+  await expect(c.page.getByTestId("join-error").filter({ visible: true })).toHaveText(
+    "This room is full. You can watch instead.",
   );
-  record(ev, "unknown room", {
-    error: await d.page.getByTestId("online-room-error").textContent(),
-  });
+  await shot(ev, c.page, "05-room-full");
+  await c.page.getByTestId("room-watch").click();
+  await expect(c.page).toHaveURL(new RegExp(`/online/watch/${code}$`), EXPECT);
+  record(ev, "third seat can only watch", { url: c.page.url() });
 
   const e = await scenario.openContext("e", DESKTOP);
   await e.page.goto("/online/room/AB");
-  await expect(e.page.getByRole("heading", { name: "Room not found" })).toBeVisible();
-  await expect(e.page.getByText("That room code is not valid.")).toBeVisible();
-  record(ev, "invalid room route", {
-    alert: await e.page.getByText("That room code is not valid.").textContent(),
-  });
+  await expect(e.page.getByTestId("join-error").filter({ visible: true })).toHaveText(
+    "No room with this code. Check it with your friend.",
+  );
+  record(ev, "invalid room route", { url: e.page.url() });
 }
 
 async function roomLobby(scenario: ScenarioInput): Promise<void> {
@@ -591,55 +592,31 @@ async function roomLobby(scenario: ScenarioInput): Promise<void> {
   const started = await startRoom(scenario);
   const { pageA, pageB, code } = started;
 
-  await expect(pageA.getByTestId("online-lobby-source")).toContainText(
-    `Room ${code} · Seed ${SEED}`,
-  );
-  await expect(pageA.getByTestId("watch-link-lobby")).toHaveAttribute(
-    "href",
-    `/online/watch/${code}`,
-  );
-  await expect(pageA.getByTestId("online-lobby-deck-label")).toContainText("Annie – Dark Child");
-  await expect(pageB.getByTestId("online-lobby-deck-label")).toContainText(
-    "Garen – Might of Demacia",
-  );
+  await expect(pageA.getByTestId("online-lobby")).toHaveAttribute("data-seed", String(SEED));
+  await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Annie, Dark Child");
+  await expect(pageB.getByTestId("selected-deck-name")).toHaveText("Garen, Might of Demacia");
   await expect(pageA.getByTestId("online-seat-p1")).toContainText("Ana");
   await expect(pageA.getByTestId("online-seat-p2")).toContainText("Bia");
   await expect(pageB.getByTestId("online-seat-p1")).toContainText("Ana");
-  const deckOptions = await pageA
-    .getByTestId("online-deck-select")
-    .locator("option")
-    .evaluateAll((options) => options.map((option) => option.getAttribute("value")));
-  record(ev, "lobby defaults", {
-    code,
-    source: await pageA.getByTestId("online-lobby-source").textContent(),
-    deckOptions,
-    copyInviteVisible: await visible(pageA.getByTestId("online-copy-invite")),
-    watchHref: await pageA.getByTestId("watch-link-lobby").getAttribute("href"),
-  });
+  record(ev, "lobby defaults", { code, seed: SEED });
   await shot(ev, pageA, "01-lobby");
 
-  await pageA.getByTestId("online-deck-select").selectOption("starter:garen");
-  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Garen – Might of Demacia");
+  await selectRoomDeck(pageA, "garen");
+  await expect(pageA.getByTestId("selected-deck-name")).toHaveText("Garen, Might of Demacia");
   await expect(pageB.getByTestId("online-seat-p1")).toContainText("Garen");
-  await pageA.getByTestId("online-deck-select").selectOption("starter:annie");
-  await expect(pageA.getByTestId("online-seat-p1")).toContainText("Annie – Dark Child");
-  await pageB.getByTestId("online-deck-select").selectOption("starter:garen");
-  await expect(pageB.getByTestId("online-seat-p2")).toContainText("Garen – Might of Demacia");
-  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Garen");
+  await selectRoomDeck(pageA, "annie");
   await expect(pageB.getByTestId("online-seat-p1")).toContainText("Annie");
+  await expect(pageA.getByTestId("online-seat-p2")).toContainText("Garen");
   record(ev, "deck selection", {
     p1Seat: await pageA.getByTestId("online-seat-p1").textContent(),
     p2Seat: await pageA.getByTestId("online-seat-p2").textContent(),
   });
 
   await pageA.getByTestId("online-ready").click();
-  await expect(pageA.getByTestId("online-ready")).toBeDisabled();
   await expect(pageA.getByTestId("online-unready")).toBeVisible();
-  await expect(pageA.getByTestId("online-lobby-status")).toContainText(
-    "Waiting for Bia to get ready",
-  );
+  await expect(pageA.getByTestId("online-lobby-status")).toContainText("Starts when Bia is ready");
   await expect(pageB.getByTestId("online-lobby-status")).toContainText(
-    "Ana is ready. Press Ready to start.",
+    "Ana is ready. The match starts",
   );
   await shot(ev, pageA, "02-awaiting-opponent");
   record(ev, "ready waiting", {
@@ -648,13 +625,9 @@ async function roomLobby(scenario: ScenarioInput): Promise<void> {
   });
 
   await pageA.getByTestId("online-unready").click();
-  await expect(pageA.getByTestId("online-ready")).toBeEnabled();
-  await expect(pageA.getByTestId("online-lobby-status")).toContainText(
-    "Your opponent is here. Press Ready to start.",
-  );
-  await expect(pageB.getByTestId("online-lobby-status")).toContainText(
-    "Your opponent is here. Press Ready to start.",
-  );
+  await expect(pageA.getByTestId("online-ready")).toBeVisible();
+  await expect(pageA.getByTestId("online-lobby-status")).toContainText("is here. The match starts");
+  await expect(pageB.getByTestId("online-lobby-status")).toContainText("is here. The match starts");
   await shot(ev, pageA, "03-unready");
 
   await pageA.getByTestId("online-ready").click();
@@ -1191,13 +1164,9 @@ async function spectatorWatch(scenario: ScenarioInput): Promise<void> {
   const { pageA, pageB, code } = started;
   const c = await scenario.openContext("c", DESKTOP);
 
-  await expect(pageA.getByTestId("watch-link-lobby")).toHaveAttribute(
-    "href",
-    `/online/watch/${code}`,
-  );
   await c.page.goto("/online?view=room");
-  await c.page.getByTestId("watch-room-code-input").fill(code);
-  await c.page.getByTestId("watch-room").click();
+  await c.page.getByTestId("room-code-input").fill(code);
+  await c.page.getByTestId("room-watch").click();
   await expect(c.page).toHaveURL(new RegExp(`/online/watch/${code}$`), EXPECT);
   await expect(c.page.getByTestId("online-watch-lobby")).toBeVisible(EXPECT);
   await expect(c.page.getByTestId("watch-lobby-status")).toHaveText("Match not started yet");
@@ -1219,8 +1188,8 @@ async function spectatorWatch(scenario: ScenarioInput): Promise<void> {
 
   const watch = c.page.getByTestId("online-watch");
   const watchText = (await watch.textContent()) ?? "";
-  expect(watchText).toContain("Player 1");
-  expect(watchText).toContain("Player 2");
+  expect(watchText).toContain("Ana");
+  expect(watchText).toContain("Bia");
   expect(watchText).not.toMatch(/\bYou\b/);
   expect(watchText).not.toMatch(/\bYour\b/);
   for (const testId of [
@@ -1292,23 +1261,21 @@ async function mobileFlow(scenario: ScenarioInput): Promise<void> {
   const b = await scenario.openContext("b", MOBILE, { mobile: true });
 
   await a.page.goto("/online?view=room");
-  await expect(a.page.getByRole("heading", { name: "Play online" })).toBeVisible();
+  await openFriendTable(a.page);
   await assertNoHorizontalOverflow(ev, a.page, "hub");
-  await measureTargets(ev, a.page, "hub", ["open-private", "watch-room"]);
+  await measureTargets(ev, a.page, "hub", ["play-go"]);
   await shot(ev, a.page, "01-hub-mobile");
 
   const code = await createRoom(a.page, { name: "Ana", seed: SEED });
   await assertNoHorizontalOverflow(ev, a.page, "lobby");
-  await measureTargets(ev, a.page, "lobby", ["online-ready", "online-deck-select", "online-leave"]);
+  await measureTargets(ev, a.page, "lobby", ["room-waiting", "deck-change", "online-leave"]);
   await shot(ev, a.page, "02-lobby-mobile");
 
   await joinRoomByLink(b.page, code);
   await assertNoHorizontalOverflow(ev, b.page, "lobby-joined");
-  await expect(a.page.getByTestId("online-seat-p2")).toContainText("Player 2");
+  await expect(a.page.getByTestId("online-seat-p2")).toHaveAttribute("data-connected", "true");
   await expect(a.page.getByTestId("online-lobby")).toBeVisible();
-  // Set decks through the real selects (mobile layout keeps the native select).
-  await a.page.getByTestId("online-deck-select").selectOption("starter:annie");
-  await b.page.getByTestId("online-deck-select").selectOption("starter:garen");
+  await selectDecks(a.page, b.page);
   await a.page.getByTestId("online-ready").click();
   await b.page.getByTestId("online-ready").click();
   await expect(a.page.getByTestId("match-table")).toBeVisible(EXPECT);

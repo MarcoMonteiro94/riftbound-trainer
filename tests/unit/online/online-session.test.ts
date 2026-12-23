@@ -6,12 +6,10 @@ import {
   matchFoundSeenKey,
   matchOriginKey,
   markMatchFoundSeen,
-  onlineNameKey,
   onlineSessionKey,
-  readOnlineName,
+  onlineSeatName,
   readOnlineSession,
   writeMatchOrigin,
-  writeOnlineName,
   writeOnlineSession,
   writeRequeueRequest,
 } from "@/app/online/online-session";
@@ -54,30 +52,21 @@ describe("online session helper (#950)", () => {
     expect(readOnlineSession("ROOM6789")).toEqual({ token: "token-p2", seat: "p2" });
   });
 
-  it("scopes the chosen online name per account and ignores another account's name (#1243)", () => {
-    expect(onlineNameKey("account-a")).toBe("riftbound.online.name.account-a");
-    expect(onlineNameKey()).toBe("riftbound.online.name");
-    writeOnlineName("Player One", "account-a");
-
-    expect(window.sessionStorage.getItem("riftbound.online.name.account-a")).toBe("Player One");
-    expect(readOnlineName("account-a")).toBe("Player One");
-    expect(readOnlineName("account-b")).toBeUndefined();
-    expect(window.sessionStorage.getItem("riftbound.online.name")).toBeNull();
-
-    // Legacy unscoped names from older builds never win over the signed-in account.
+  it("seats the player under the account name, unless a harness overrides it", () => {
+    expect(onlineSeatName("  Player One  ")).toBe("Player One");
+    expect(onlineSeatName("")).toBeUndefined();
+    // Names saved by older builds never win over the signed-in account.
     window.sessionStorage.setItem("riftbound.online.name", "Stale Player");
-    expect(readOnlineName("account-b")).toBeUndefined();
-    expect(readOnlineName()).toBe("Stale Player");
-
-    writeOnlineName("E2E Player 1", "account-b");
-    expect(readOnlineName("account-a")).toBe("Player One");
-    expect(readOnlineName("account-b")).toBe("E2E Player 1");
+    expect(onlineSeatName("Player One")).toBe("Player One");
+    (window as { __RIFTBOUND_ONLINE_NAME__?: unknown }).__RIFTBOUND_ONLINE_NAME__ = "Ana";
+    expect(onlineSeatName("Player One")).toBe("Ana");
+    delete (window as { __RIFTBOUND_ONLINE_NAME__?: unknown }).__RIFTBOUND_ONLINE_NAME__;
   });
 
   it("clears the online name and all stored session residues on account sign out", () => {
     writeOnlineSession("ROOM2345", "token-p1", "p1");
-    writeOnlineName("Account A");
-    writeOnlineName("Account A scoped", "account-a");
+    window.sessionStorage.setItem("riftbound.online.name", "Account A");
+    window.sessionStorage.setItem("riftbound.online.name.account-a", "Account A scoped");
     window.localStorage.setItem(onlineSessionKey("ROOM2345"), "legacy");
     window.sessionStorage.setItem(onlineSessionKey("ROOM2345"), "legacy");
     writeMatchOrigin("ROOM2345", { kind: "queue", mode: "casual" });
@@ -87,7 +76,6 @@ describe("online session helper (#950)", () => {
 
     clearOnlineAccountData();
 
-    expect(readOnlineName()).toBeUndefined();
     expect(window.sessionStorage.getItem("riftbound.online.name")).toBeNull();
     expect(window.sessionStorage.getItem("riftbound.online.name.account-a")).toBeNull();
     expect(readOnlineSession("ROOM2345")).toBeNull();
