@@ -151,10 +151,7 @@ test.afterAll(async () => {
 
 test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
-async function context(
-  browser: Browser,
-  storageState: string,
-): Promise<BrowserContext> {
+async function context(browser: Browser, storageState: string): Promise<BrowserContext> {
   const created = await newAuthedContext(browser, { storageState });
   await created.addInitScript(
     ({ wsUrl }) => {
@@ -166,13 +163,14 @@ async function context(
   return created;
 }
 
-const visible = (locator: ReturnType<Page["locator"]>) =>
-  locator.isVisible().catch(() => false);
+const visible = (locator: ReturnType<Page["locator"]>) => locator.isVisible().catch(() => false);
 
 const handCard = (page: Page, name: string) =>
   page
     .getByRole("list", { name: "Cards in your hand" })
-    .getByRole("button", { name: new RegExp(`^Select ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},`) })
+    .getByRole("button", {
+      name: new RegExp(`^Select ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},`),
+    })
     .first();
 
 async function playCardFromHand(page: Page, name: string, location?: string): Promise<void> {
@@ -204,13 +202,14 @@ async function playCardFromHand(page: Page, name: string, location?: string): Pr
   if (await visible(autoPay)) await autoPay.click();
 }
 
-
-
 async function chooseTargetOnline(page: Page, name: string): Promise<void> {
   const decision = page.getByTestId("decision");
   await expect(decision).toBeVisible({ timeout: 10_000 });
   const label = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await decision.getByRole("button", { name: new RegExp(`^${label}$`) }).first().click();
+  await decision
+    .getByRole("button", { name: new RegExp(`^${label}$`) })
+    .first()
+    .click();
   const confirm = decision.getByRole("button", { name: "Confirm", exact: true });
   if ((await visible(confirm)) && (await confirm.isEnabled().catch(() => false))) {
     await confirm.click();
@@ -236,7 +235,8 @@ async function passFocusBoth(p1: Page, p2: Page): Promise<void> {
       const done = await page.evaluate(() => {
         const prompt = document.querySelector('[data-testid="battlefield-prompt"]');
         if (prompt === null) return false;
-        const focus = document.querySelector('[data-testid="battlefield-prompt-focus"]')?.textContent ?? "";
+        const focus =
+          document.querySelector('[data-testid="battlefield-prompt-focus"]')?.textContent ?? "";
         if (!focus.includes("Focus: You")) return false;
         const button = document.querySelector<HTMLButtonElement>('[data-testid="chain-action"]');
         if (button === null || button.disabled || button.dataset.locked === "true") return false;
@@ -270,11 +270,7 @@ async function passFocusBoth(p1: Page, p2: Page): Promise<void> {
 }
 
 /** Clica no Pass/Resolve de quem tem Priority até o alvo aparecer (ou a vez voltar). */
-async function passPriorityUntil(
-  p1: Page,
-  p2: Page,
-  done: () => Promise<boolean>,
-): Promise<void> {
+async function passPriorityUntil(p1: Page, p2: Page, done: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 40; i += 1) {
     if (await done()) return;
     let clicked = false;
@@ -381,14 +377,20 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
 
     // Turno 2 de p2: move o Daring Poro para o battlefield 1 (Forbidding Waste) e passa.
     await yourTurn(p2);
-    await p2.getByRole("button", { name: /^Move Daring Poro/ }).first().click();
+    await p2
+      .getByRole("button", { name: /^Move Daring Poro/ })
+      .first()
+      .click();
     await p2.getByRole("button", { name: "Move here: Forbidding Waste", exact: true }).click();
     await passFocusBoth(p1, p2);
     await endTurn(p2);
 
     // Turno 3 de p1: move Vex para o battlefield 0 (Aspirant's Climb).
     await yourTurn(p1);
-    await p1.getByRole("button", { name: /^Move Vex - Apathetic/ }).first().click();
+    await p1
+      .getByRole("button", { name: /^Move Vex - Apathetic/ })
+      .first()
+      .click();
     await p1.getByRole("button", { name: "Move here: Aspirant's Climb", exact: true }).click();
     await passFocusBoth(p1, p2);
 
@@ -419,7 +421,9 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
       battlefield: await regionCardLabels(p1, "Battlefield Forbidding Waste"),
       p2Base: await regionCardLabels(p1, "Bia's Base"),
     };
-    expect(before.battlefield.some((label) => label.startsWith("Inferna") && label.includes("stunned"))).toBe(true);
+    expect(
+      before.battlefield.some((label) => label.startsWith("Inferna") && label.includes("stunned")),
+    ).toBe(true);
     expect(before.p2Base.some((label) => label.startsWith("Inferna"))).toBe(false);
 
     // p1 joga Charm e escolhe a Inferna; quando Charm resolve, escolhe Base.
@@ -427,7 +431,13 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
     await chooseTargetOnline(p1, "Inferna");
     await passPriorityUntil(p1, p2, async () => {
       const decision = p1.getByTestId("decision");
-      return (await visible(decision)) && (await decision.getByRole("button", { name: "Base", exact: true }).isVisible().catch(() => false));
+      return (
+        (await visible(decision)) &&
+        (await decision
+          .getByRole("button", { name: "Base", exact: true })
+          .isVisible()
+          .catch(() => false))
+      );
     });
     await p1.getByTestId("decision").getByRole("button", { name: "Base", exact: true }).click();
     await passPriorityUntil(p1, p2, async () => {

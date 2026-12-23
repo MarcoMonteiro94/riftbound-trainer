@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
-import { def, defsOf, free, makeGame, namedIn, rejectionOf, resolveAll, type Game } from "./helpers";
+import {
+  def,
+  defsOf,
+  free,
+  makeGame,
+  namedIn,
+  rejectionOf,
+  resolveAll,
+  type Game,
+} from "./helpers";
 
 const card = def("Eye of the Herald");
 const unit = free("Vanguard Sergeant");
@@ -38,10 +47,7 @@ describe("Eye of the Herald: [Equip] [order].", () => {
   });
 
   it("plays a Recruit when the equipped unit moves to a battlefield and again on returning to Base", () => {
-    const game = makeGame(
-      { p1: { base: [card.id, unit.id], hand: [card.id] } },
-      defs,
-    );
+    const game = makeGame({ p1: { base: [card.id, unit.id], hand: [card.id] } }, defs);
     const [gear] = namedIn(game, "p1", "base", card.id);
     const [target] = namedIn(game, "p1", "base", unit.id);
     game.edit((draft) => {
@@ -52,7 +58,9 @@ describe("Eye of the Herald: [Equip] [order].", () => {
     resolveAll(game);
     expect(game.state.cards[gear!]!.attachedTo).toBe(target);
 
-    const moveTo = (destination: { kind: "battlefield"; id: string } | { kind: "base"; seat: "p1" }) => {
+    const moveTo = (
+      destination: { kind: "battlefield"; id: string } | { kind: "base"; seat: "p1" },
+    ) => {
       game.edit((draft) => {
         draft.cards[target!]!.exhausted = false;
       });
@@ -71,10 +79,10 @@ describe("Eye of the Herald: [Equip] [order].", () => {
       if (game.state.showdown !== null) game.apply({ type: "passFocus", seat });
     }
     resolveAll(game);
-    const recruits = (game: Game) => [
-      ...game.state.players.p1.base,
-      ...game.state.battlefields.flatMap((bf) => bf.units),
-    ].filter((id) => game.state.cards[id]?.defId === "token:Recruit");
+    const recruits = (game: Game) =>
+      [...game.state.players.p1.base, ...game.state.battlefields.flatMap((bf) => bf.units)].filter(
+        (id) => game.state.cards[id]?.defId === "token:Recruit",
+      );
     expect(recruits(game)).toHaveLength(1);
     expect(
       game.state.battlefields[0]!.units.filter(
