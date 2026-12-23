@@ -83,6 +83,7 @@ export const SERVER_CODE_PREFIXES = [
   "src/lib/sim/scripts/",
   "src/lib/sim/cards/",
   "src/lib/sim/ai/",
+  "src/lib/sim/replay/",
 ] as const;
 
 export const SERVER_CODE_FILES = [
@@ -92,6 +93,7 @@ export const SERVER_CODE_FILES = [
   "src/lib/db/connection.ts",
   "src/lib/db/decks.ts",
   "src/lib/db/history.ts",
+  "src/lib/db/match-replays.ts",
   "src/lib/db/online.ts",
   "src/lib/db/persona-versions.ts",
   "src/lib/db/pool.ts",
