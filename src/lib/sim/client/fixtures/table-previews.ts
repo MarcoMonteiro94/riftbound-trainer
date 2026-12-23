@@ -45,6 +45,7 @@ export const TABLE_PREVIEW_IDS = [
   "unit-solo-you-10",
   "unit-solo-opp-9",
   "unit-solo-opp-10",
+  "unit-solo-opp-9-open",
   "unit-gear-1",
   "unit-gear-2",
   "unit-gear-4",
@@ -541,6 +542,7 @@ export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "unit-solo-you-10") return unitFanSoloPreview("p1", 10, true);
   if (id === "unit-solo-opp-9") return unitFanSoloPreview("p2", 9, true);
   if (id === "unit-solo-opp-10") return unitFanSoloPreview("p2", 10, true);
+  if (id === "unit-solo-opp-9-open") return unitFanSoloPreview("p2", 9, false);
   if (id === "unit-gear-1") return unitGearPreview(1);
   if (id === "unit-gear-2") return unitGearPreview(2);
   if (id === "unit-gear-4") return unitGearPreview(4);

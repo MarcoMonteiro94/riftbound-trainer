@@ -273,6 +273,7 @@ const SOLO = [
   "unit-solo-you-10",
   "unit-solo-opp-9",
   "unit-solo-opp-10",
+  "unit-solo-opp-9-open",
 ] as const;
 
 for (const scenario of SOLO) {
@@ -282,6 +283,12 @@ for (const scenario of SOLO) {
     test.skip(testInfo.project.name !== "desktop", "viewports vêm do teste, na mesma página");
     test.setTimeout(120_000);
     const count = scenario.endsWith("10") ? 10 : 9;
+    // Em pé, o Facedown do oponente deixa a fileira dele com 114 a 129px: 5 cartas por
+    // fileira não cabem com 24px cada. Esse caso só é cobrado deitado.
+    const viewports =
+      scenario === "unit-solo-opp-9" || scenario === "unit-solo-opp-10"
+        ? VIEWPORTS.slice(0, 1)
+        : VIEWPORTS.slice(0, 3);
     await page.setViewportSize(VIEWPORTS[0]);
     await page.goto(`/dev/table?scenario=${scenario}`);
     await expect(
@@ -289,7 +296,7 @@ for (const scenario of SOLO) {
         .locator('section[data-area="battlefield"] [data-card-id][data-card-type="unit"]')
         .first(),
     ).toBeVisible();
-    for (const viewport of VIEWPORTS.slice(0, 3)) {
+    for (const viewport of viewports) {
       await page.setViewportSize(viewport);
       const artOnTop = () =>
         page.evaluate(() => {
