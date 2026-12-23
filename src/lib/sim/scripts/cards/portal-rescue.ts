@@ -1,6 +1,6 @@
 import type { CardScript } from "../schema";
 
-/** "[Action]. Banish a friendly unit, then play it to base, ignoring its cost." */
+/** "[Action]. Banish a friendly unit, then its owner plays it to their base, ignoring its cost." */
 export const PORTAL_RESCUE: CardScript = {
   name: "Portal Rescue",
   abilities: [],
@@ -17,6 +17,8 @@ export const PORTAL_RESCUE: CardScript = {
       {
         kind: "playCardFrom",
         from: "banishment",
+        who: { ownerOf: { bound: "banished" } },
+        actor: { ownerOf: { bound: "banished" } },
         filter: { type: "unit", in: { bound: "banished" } },
         cost: { ignore: { all: true } },
         location: "base",
