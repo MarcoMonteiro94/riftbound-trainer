@@ -127,7 +127,7 @@ describe("DecisionHost", () => {
       )!;
     controller.dispatch(play);
     render(controller);
-    expect(container.textContent).toContain("Apply a-unit-2 to a-unit-2?");
+    expect(container.textContent).toContain("Have a-unit-2 enter ready?");
     const source = container.querySelector('[data-testid="decision-source"]');
     expect(source?.textContent).toContain("a-unit-2");
     expect(container.querySelector("[data-highlighted]")).toBeNull();

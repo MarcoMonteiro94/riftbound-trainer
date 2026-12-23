@@ -214,15 +214,21 @@ function plainYesNoQuestion(decision: PendingDecision): string {
     const sourceName = typeof source === "string" ? source : null;
     const target = replacementTargetOf(decision);
     const saves = decision.params.replacementSave === true;
+    const self = decision.params.replacementSelf === true;
+    const enterReady = decision.params.replacementEnterReady === true;
     let action: string;
     if (target === null) {
       action =
         sourceName === null
           ? "apply the replacement effect"
           : `apply the replacement effect from ${sourceName}`;
+    } else if (enterReady) {
+      action = `have ${target.name} enter ready`;
     } else if (saves) {
       action =
-        sourceName === null ? `save ${target.name}` : `save ${target.name} with ${sourceName}`;
+        self || sourceName === null
+          ? `save ${target.name}`
+          : `save ${target.name} with ${sourceName}`;
     } else {
       action =
         sourceName === null

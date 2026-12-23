@@ -129,9 +129,7 @@ describe("optional replacement questions (#1414)", () => {
       if (decision.kind === "yesNo") return false;
       return first(decision);
     });
-    expect(asked.map((entry) => entry.question)).toEqual([
-      "Save Mordekaiser - Twice Slain with Mordekaiser - Twice Slain?",
-    ]);
+    expect(asked.map((entry) => entry.question)).toEqual(["Save Mordekaiser - Twice Slain?"]);
   });
 
   it("Entrenched Boar names the unit entering ready", () => {
@@ -139,9 +137,7 @@ describe("optional replacement questions (#1414)", () => {
     g.ready_for("p1", "Entrenched Boar", 4);
     g.play("p1", "Entrenched Boar");
     const asked = questions(g, (decision) => (decision.kind === "yesNo" ? false : first(decision)));
-    expect(asked.map((entry) => entry.question)).toEqual([
-      "Apply Entrenched Boar to Entrenched Boar?",
-    ]);
+    expect(asked.map((entry) => entry.question)).toEqual(["Have Entrenched Boar enter ready?"]);
   });
 
   it("Zilean - Time Mage keeps the sentence without a unit (the event is a token)", () => {
@@ -197,6 +193,24 @@ describe("optional replacement questions (#1414)", () => {
     expect(mine.map((entry) => entry.decision.params.replacementTarget.id)).toEqual([
       firstUnit,
       secondUnit,
+    ]);
+  });
+
+  it("numbers same-name dying units only within the same controller", () => {
+    const g = game({ fields: "Altar of Blood", runes: R.body }, { runes: R.order }).start();
+    g.ready_for("p1", undefined, 8);
+    const mine = g.put("p1", VS);
+    g.to("p1", mine, 0);
+    g.ready_for("p2", VS, 8);
+    const theirs = [g.put("p2", VS), g.put("p2", VS)];
+    g.turns(2);
+    g.move("p2", theirs, 0);
+    const asked = questions(g, (decision) => (decision.kind === "yesNo" ? false : first(decision)));
+    expect(asked.filter((entry) => entry.seat === "p1").map((entry) => entry.question)).toEqual([
+      "Pay 3 Power of any domain to save Vanguard Sergeant with Altar of Blood?",
+    ]);
+    expect(asked.filter((entry) => entry.seat === "p2").map((entry) => entry.question)).toEqual([
+      "Pay 3 Power of any domain to save Vanguard Sergeant with Altar of Blood?",
     ]);
   });
 });

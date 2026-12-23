@@ -784,6 +784,10 @@ export type DecisionRequest =
         readonly target?: { readonly id: CardInstanceId; readonly name: string };
         /** #1414: the replacement avoids the target's death ("save"). */
         readonly save?: true;
+        /** #1414: the replacement's source is the affected card itself (compare ids, not names). */
+        readonly self?: true;
+        /** #1414: the self replacement makes the card enter ready. */
+        readonly enterReady?: true;
       };
       /**
        * One way to pay `pays` computed where the replacement applies, which
@@ -893,6 +897,8 @@ function optionsAndParams(request: DecisionRequest): {
               replacementTarget: { ...request.replacement.target },
             }),
             ...(request.replacement.save === true && { replacementSave: true }),
+            ...(request.replacement.self === true && { replacementSelf: true }),
+            ...(request.replacement.enterReady === true && { replacementEnterReady: true }),
           }),
           ...(request.pays && {
             cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },

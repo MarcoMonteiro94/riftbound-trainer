@@ -33,7 +33,7 @@ for (const answer of ["Yes", "No"] as const) {
       .getByRole("region", { name: "Your Base" })
       .getByRole("img", { name: /^a-unit-2/ });
     await expect(unit).toHaveCount(0);
-    await expect(decision(page)).toContainText("Apply a-unit-2 to a-unit-2?");
+    await expect(decision(page)).toContainText("Have a-unit-2 enter ready?");
     await decision(page).getByRole("button", { name: answer }).click();
     await expect(decision(page)).toContainText("No decision pending.");
     await expect(unit).toHaveCount(1);

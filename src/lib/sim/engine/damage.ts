@@ -452,7 +452,9 @@ export function killUnits(
     ids.flatMap((id) => {
       const card = draft.cards[id];
       const name = card === undefined ? undefined : options.defs?.[card.defId]?.name;
-      return name === undefined ? [] : [{ id, name }];
+      return card === undefined || name === undefined
+        ? []
+        : [{ id, name, controller: card.controller }];
     });
   const ctx: PerformContext = {
     rules: options.rules,

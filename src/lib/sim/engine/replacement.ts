@@ -437,10 +437,11 @@ export interface PerformContext {
   readonly group?: readonly EventGroupEntry[];
 }
 
-/** #1414: a card of a together-group with the name read when the group started. */
+/** #1414: a card of a together-group, named and controlled when the group started. */
 export interface EventGroupEntry {
   readonly id: CardInstanceId;
   readonly name: string;
+  readonly controller: Seat;
 }
 
 /** Whether any active or printed script replacement handles `event` now. */
@@ -469,9 +470,10 @@ export interface ReplacementRuntime {
     /** The effect's optional cost, and the state it would be paid in. */
     cost?: CostExpr,
     state?: GameState,
-    /** #1414: the event being replaced and the cards dying together. */
+    /** #1414: the event being replaced, the cards dying together and a ready entry. */
     event?: ReplaceableEvent,
     group?: readonly EventGroupEntry[],
+    selfEntryReady?: boolean,
   ) => boolean;
   /**
    * 372: `seat` picks which of the effects applying to one event applies
@@ -739,7 +741,15 @@ function chooseReplacement(
           continue;
         }
       }
-      if (!choose(payer, effect.sourceId, optional.cost, state, event, ctx.group)) {
+      // #1414: the entering card's own optional replacement can say its result.
+      const selfEntryReady =
+        event.kind === "enterBoard" &&
+        event.card === effect.sourceId &&
+        Array.isArray(optional.replaceWith) &&
+        optional.replaceWith.some(
+          (step) => step.kind === "modifyEntry" && step.exhausted === false,
+        );
+      if (!choose(payer, effect.sourceId, optional.cost, state, event, ctx.group, selfEntryReady)) {
         declined.add(effect.id);
         continue;
       }

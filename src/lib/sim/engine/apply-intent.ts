@@ -259,6 +259,8 @@ class AwaitReplacementChoice {
     readonly saves?: boolean,
     /** #1414: the source card's name where it happens (a card entering the board is new there). */
     readonly sourceName?: string | null,
+    /** #1414: the self replacement makes the card enter ready. */
+    readonly enterReady?: boolean,
   ) {}
 }
 
@@ -274,12 +276,18 @@ function replacementTarget(
   if (id === undefined) return undefined;
   if (!visibleCards(state, seat).has(id)) return undefined;
   const card = state.cards[id];
-  const name = card === undefined ? undefined : defs[card.defId]?.name;
+  if (card === undefined) return undefined;
+  const name = defs[card.defId]?.name;
   if (name === undefined) return undefined;
   if (group === undefined) return { id, name };
-  const index = group.findIndex((entry) => entry.id === id);
+  // #1414: number repeated names only among the units of the same controller.
+  const sameController = group.filter((entry) => entry.controller === card.controller);
+  const index = sameController.findIndex((entry) => entry.id === id);
   if (index < 0) return { id, name };
-  return { id, name: numberedNames(group.map((entry) => entry.name))[index] ?? name };
+  return {
+    id,
+    name: numberedNames(sameController.map((entry) => entry.name))[index] ?? name,
+  };
 }
 
 /** The answer of a pending replacement decision, read by the kind it asked. */
@@ -408,7 +416,7 @@ function performIntent(
     ...(dry ? { dryCheck: true } : {}),
     replacementRuntime: {
       defs,
-      choose(seat, sourceId, cost, at, event, group) {
+      choose(seat, sourceId, cost, at, event, group, selfEntryReady) {
         const answer = answers[index];
         if (answer === undefined) {
           if (previewing) return false;
@@ -433,6 +441,7 @@ function performIntent(
               : replacementTarget(at, seat, event, group, defs),
             event?.kind === "kill" ? true : undefined,
             sourceName,
+            selfEntryReady === true ? true : undefined,
           );
         }
         const paid = typeof answer === "object" && answer !== null && "payWith" in answer;
@@ -558,6 +567,12 @@ function performIntent(
                     error.sourceName === undefined ? nameOf(error.sourceId) : error.sourceName,
                   ...(error.target === undefined ? {} : { target: error.target }),
                   ...(error.saves === true ? { save: true as const } : {}),
+                  ...(error.target !== undefined &&
+                  error.sourceId !== null &&
+                  error.target.id === error.sourceId
+                    ? { self: true as const }
+                    : {}),
+                  ...(error.enterReady === true ? { enterReady: true as const } : {}),
                 },
                 ...(error.payment?.pays && {
                   pays: error.payment.pays,

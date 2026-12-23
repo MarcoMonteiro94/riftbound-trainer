@@ -289,10 +289,11 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
   const { defs, events, rules } = ctx;
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, ctx, id));
-  // #1414: named before the first kill, so repeated names stay "#1", "#2".
+  // #1414: named and controlled before the first kill, so repeated names stay "#1", "#2".
   const group = lethal.flatMap((id) => {
-    const name = defs[state.cards[id]!.defId]?.name;
-    return name === undefined ? [] : [{ id, name }];
+    const card = state.cards[id]!;
+    const name = defs[card.defId]?.name;
+    return name === undefined ? [] : [{ id, name, controller: card.controller }];
   });
   let changed = false;
   for (const unit of lethal) {
