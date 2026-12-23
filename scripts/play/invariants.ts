@@ -91,6 +91,23 @@ export function collectViolations(arg: { rawText: string }): Found[] {
   };
   const shown = (el: Element): boolean =>
     (el as HTMLElement).checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  /** #1460: o painel Decision só conta como cobertura da prévia se o Minimize receber o clique. */
+  const decisionCanMinimize = (decision: Element): boolean => {
+    const minimize =
+      decision.querySelector<HTMLElement>('[data-testid="decision-minimize"]') ??
+      [...decision.querySelectorAll<HTMLElement>("button")].find((b) =>
+        /^Minimize(?:\s|$)/.test((b.getAttribute("aria-label") ?? b.textContent ?? "").trim()),
+      ) ??
+      null;
+    if (minimize === null || !shown(minimize)) return false;
+    if (minimize.matches(":disabled, [aria-disabled='true']") || minimize.closest("[inert]")) {
+      return false;
+    }
+    const r = minimize.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit !== null && (hit === minimize || minimize.contains(hit));
+  };
 
   /** O retângulo do elemento recortado pelos ancestrais que cortam (overflow) e pela janela. */
   const clipped = (el: Element) => {
@@ -270,17 +287,30 @@ export function collectViolations(arg: { rawText: string }): Found[] {
     // #541: a prévia da battlefield fica atrás das unidades (dos dois lados) e do Facedown,
     // que são clicáveis; o botão de prévia continua válido na faixa que sobra.
     // #1444: com a barra de Play aberta (some ao cancelar), ela também pode ficar por cima.
-    if (
-      /^Preview /.test(label) &&
-      !missingHit &&
-      outsideHits.every(
-        (hit) =>
-          hit.closest("ul[aria-label*='units' i]") !== null ||
-          hit.closest('[aria-label^="Facedown Zone"]') !== null ||
-          hit.closest('[data-testid="play-action"]') !== null,
+    // #1460: com o Decision cobrindo o resto, aceita se o Minimize dele receber o clique.
+    if (/^Preview /.test(label) && !missingHit) {
+      const decisionCache = new Map<Element, boolean>();
+      const coveredByDecision = (hit: Element): boolean => {
+        const decision = hit.closest('[data-testid="decision"]');
+        if (decision === null) return false;
+        let ok = decisionCache.get(decision);
+        if (ok === undefined) {
+          ok = decisionCanMinimize(decision);
+          decisionCache.set(decision, ok);
+        }
+        return ok;
+      };
+      if (
+        outsideHits.every(
+          (hit) =>
+            hit.closest("ul[aria-label*='units' i]") !== null ||
+            hit.closest('[aria-label^="Facedown Zone"]') !== null ||
+            hit.closest('[data-testid="play-action"]') !== null ||
+            coveredByDecision(hit),
+        )
       )
-    )
-      continue;
+        continue;
+    }
     // #893: board cards without an own action are "View <carta>" buttons; como os
     // "Select/Preview", ficam cobertos de propósito pelo overlay modal de destino.
     // Para o Decision mantém-se só essa lista de rótulos de carta (+ as pilhas passivas, que
