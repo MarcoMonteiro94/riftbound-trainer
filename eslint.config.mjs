@@ -72,6 +72,23 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // The replay timeline (#1364) is pure too; it only reads the client's log formatter.
+  {
+    files: ["src/lib/sim/replay/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              ...PURE_IMPORTS,
+              group: PURE_IMPORTS.group.filter((path) => path !== "@/lib/sim/client/*"),
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Dependencies only go down: scripts import the engine, never the other way round.
   {
     files: ["src/lib/sim/engine/**"],

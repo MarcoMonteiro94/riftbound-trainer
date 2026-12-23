@@ -10,6 +10,7 @@ import { DOMAINS } from "@/lib/sim/engine";
 import { catalogSchema, type CatalogCard } from "@/lib/sim/cards/catalog-schema";
 import type { PlayDeckView } from "@/app/play/play-decks";
 import { defaultOfflineBackend, type OfflineBackend } from "./idb";
+import { clearTrainingReplays } from "./replays";
 
 export const DECK_SNAPSHOT_KEY = "savedDecks.v1";
 export const CATALOG_SNAPSHOT_KEY = "catalog.v1";
@@ -294,6 +295,7 @@ export async function clearAccountSnapshots(
   await Promise.all([
     backend.delete("decks", DECK_SNAPSHOT_KEY).catch(() => {}),
     backend.delete("history", HISTORY_SNAPSHOT_KEY).catch(() => {}),
+    clearTrainingReplays(backend),
   ]);
 }
 
