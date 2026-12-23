@@ -129,22 +129,6 @@ function prefix(seat: Seat, config: GameConfigInput): IntentInput[] {
   throw new Error(`never reached ${seat} main`);
 }
 
-class FakeConnection implements OnlineConnection {
-  status: ConnectionStatus = "connected";
-  readonly sent: ClientMessage[] = [];
-  send(message: ClientMessage): boolean {
-    if (this.status !== "connected") return false;
-    this.sent.push(message);
-    return true;
-  }
-  close(): void {
-    this.status = "closed";
-  }
-  dispose(): void {
-    this.status = "closed";
-  }
-}
-
 function stateMessage(snapshot: MatchSnapshot): ServerMessage {
   return {
     type: "state",
