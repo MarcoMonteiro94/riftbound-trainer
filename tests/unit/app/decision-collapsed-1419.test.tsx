@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { PickProvider } from "@/components/table/pick-interaction";
 import { PracticeDecisionSection } from "@/app/practice/practice-decision";
-import { createScenarioController } from "@/lib/sim/client";
+import { createMatchController, createScenarioController } from "@/lib/sim/client";
 import { TOKEN_DEFINITIONS } from "@/lib/sim/cards";
 import type { CardDefinitionMap, GameState, PendingDecision } from "@/lib/sim/engine";
 import {
@@ -184,6 +184,45 @@ describe("collapsed decision copy (#1419)", () => {
     expect(show).not.toBeNull();
     expect(show!.getAttribute("aria-label")).toContain("Annie - Dark Child, Ready up to 2 runes");
     expect(show!.getAttribute("aria-label")).not.toContain("Dark Child: ready");
+  });
+
+  it("titles a replacement with its own source card, not the event's Chain card", () => {
+    const base = createScenarioController("replacement-enter-ready");
+    const play = base
+      .legalIntents("p1")
+      .find((intent) => intent.type === "playCard" && intent.location !== undefined)!;
+    expect(base.dispatch(play).ok).toBe(true);
+    const state = base.getState();
+    const controller = createMatchController({
+      config: base.config!,
+      defs: base.defs,
+      viewer: "p1",
+      baselineState: {
+        ...state,
+        pendingDecision: {
+          ...state.pendingDecision!,
+          params: { ...state.pendingDecision!.params, replacementSource: "Sett - The Boss" },
+        },
+      },
+    });
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller}>
+          <PickProvider seat="p1">
+            <PracticeDecisionSection seat="p1" setupOpen={false} />
+          </PickProvider>
+        </MatchProvider>,
+      ),
+    );
+    const minimize = document.querySelector<HTMLButtonElement>(
+      '[data-testid="decision"] button[aria-label="Minimize"]',
+    );
+    expect(minimize).not.toBeNull();
+    act(() => minimize!.click());
+    const bar = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    expect(bar.dataset.collapsed).toBe("true");
+    expect(bar.textContent).toContain("Sett - The Boss");
+    expect(bar.textContent).toContain("Apply the replacement effect from Sett - The Boss?");
   });
 
   it("falls back to the Decision title when a replacement has no source", () => {
