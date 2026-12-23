@@ -16,7 +16,12 @@ import { assertConservation } from "./conservation";
 import { syncPrintedReplacements } from "./dsl/replacements";
 import { visibleCards } from "./projection";
 import { markReadOnly } from "./readable";
-import { askDecision, soleDecisionAnswer, type DecisionRequest } from "./decision-kinds";
+import {
+  askDecision,
+  paidCostOf,
+  soleDecisionAnswer,
+  type DecisionRequest,
+} from "./decision-kinds";
 import {
   InternalEngineError,
   isIllegalIntentError,
@@ -24,10 +29,20 @@ import {
   type IllegalIntentError,
   type Reject,
 } from "./errors";
-import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
+import {
+  intentSchema,
+  type Intent,
+  type IntentInput,
+  type IntentType,
+  type PayWithEntry,
+} from "./intents";
 import { decide, REDUCERS, type Reducer } from "./reducers";
 import { DEFAULT_RULES } from "./rules";
 import { canPayAppliedCost, payAppliedCost } from "./costs";
+import type { CostExpr } from "./dsl/cost";
+import { poolPayment, withoutPoolParts, type ResolutionPayment } from "./dsl/steps/resources";
+import { playTiming } from "./play";
+import { activatePayWith } from "./rune-abilities";
 import {
   decisionId,
   type CardDefinitionMap,
@@ -234,6 +249,8 @@ class AwaitReplacementChoice {
     readonly order?: readonly (string | null)[],
     /** A decision a replacement's instructions asked, to be answered and replayed. */
     readonly request?: DecisionRequest,
+    /** What a "yes" pays (430.3), computed where the replacement applies. */
+    readonly payment?: ResolutionPayment,
   ) {}
 }
 
@@ -318,11 +335,21 @@ function performIntent(
       );
     }
     // Validate with the normal decision reducer. The continuation itself is replayed below.
+    // The Add abilities of a paid "yes" are activated there, where the cost is paid.
+    const payWith = intent.payWith ?? [];
+    if (payWith.length > 0 && (answer !== true || paidCostOf(pending) === null)) {
+      reject(
+        "invalid_intent",
+        "Add abilities are activated here only to pay the cost of a yes (430.3)",
+      );
+    }
+    const { payWith: _payWith, ...unpaid } = intent;
+    void _payWith;
     produce(state, (draft) => {
-      decided = decide(draft, intent, { defs, rules: replacementDecisionRules(rules), reject });
+      decided = decide(draft, unpaid, { defs, rules: replacementDecisionRules(rules), reject });
     });
     original = saved.intent;
-    answers = [...saved.answers, answer];
+    answers = [...saved.answers, payWith.length > 0 ? { payWith } : answer];
     initial = {
       ...state,
       pendingDecision: saved.decision,
@@ -330,25 +357,52 @@ function performIntent(
       nextInstance: saved.nextInstance,
     };
   }
+  /** How `seat` can pay a replacement's optional cost in `at`, runes included; null: it can't. */
+  const appliedPayment = (
+    at: GameState,
+    seat: Seat,
+    cost: CostExpr,
+    source: CardInstanceId | null,
+  ): ResolutionPayment | null => {
+    const context = { defs, rules, events: [], source };
+    if (!canPayAppliedCost(at, seat, withoutPoolParts(cost), context)) return null;
+    const defId = source === null ? undefined : at.cards[source]?.defId;
+    const domains = (defId === undefined ? undefined : defs[defId]?.domains) ?? [];
+    return poolPayment(at, cost, seat, domains, defs, rules);
+  };
   let index = 0;
   let previewing = false;
+  // The Add abilities of the "yes" just read, for the `pay` that follows it.
+  let payingWith: readonly PayWithEntry[] = [];
   let events: GameEvent[] = [];
   const runtimeRules: EngineRules = {
     ...rules,
     ...(dry ? { dryCheck: true } : {}),
     replacementRuntime: {
       defs,
-      choose(seat, sourceId) {
+      choose(seat, sourceId, cost, at) {
         const answer = answers[index];
         if (answer === undefined) {
           if (previewing) return false;
-          throw new AwaitReplacementChoice(seat, sourceId);
+          const payment =
+            cost === undefined || at === undefined
+              ? null
+              : appliedPayment(at, seat, cost, sourceId);
+          throw new AwaitReplacementChoice(
+            seat,
+            sourceId,
+            undefined,
+            undefined,
+            payment ?? undefined,
+          );
         }
-        if (typeof answer !== "boolean") {
+        const paid = typeof answer === "object" && answer !== null && "payWith" in answer;
+        if (typeof answer !== "boolean" && !paid) {
           throw new InternalEngineError("A replacement choice was replayed with the wrong answer");
         }
         index += 1;
-        return answer;
+        payingWith = paid ? (answer as unknown as { payWith: PayWithEntry[] }).payWith : [];
+        return answer !== false;
       },
       chooseOrder(seat, sources, at) {
         const answer = answers[index];
@@ -369,10 +423,27 @@ function performIntent(
         return answer;
       },
       canPay(seat, cost, sourceId, at) {
-        return canPayAppliedCost(at, seat, cost, { defs, rules, events, source: sourceId });
+        return appliedPayment(at, seat, cost, sourceId) !== null;
       },
-      pay(draft, seat, cost, sourceId) {
-        return payAppliedCost(draft, seat, cost, { defs, rules, events, source: sourceId });
+      pay(draft, seat, cost, sourceId, produced) {
+        // 430.3: the runes and other Adds first, then the cost from the Rune Pool.
+        const payWith = payingWith;
+        payingWith = [];
+        if (payWith.length > 0) {
+          const timing = playTiming(draft as GameState, seat);
+          const added = activatePayWith(draft, seat, payWith, timing, {
+            defs,
+            rules: runtimeRules,
+            reject: rejecter(original),
+          });
+          produced?.push(...added);
+        }
+        const context = { defs, rules, events, source: sourceId };
+        if (payAppliedCost(draft, seat, cost, context)) return true;
+        return rejecter(original)(
+          "cannot_pay_cost",
+          "Not enough Energy or Power in the Rune Pool for this cost",
+        );
       },
       stepDecision(seat, request, draft) {
         const answer = answers[index];
@@ -440,7 +511,15 @@ function performIntent(
                 pick: 1,
                 replacementOrder: { sources: error.order },
               }
-            : { kind: "yesNo", yesViable: true, replacement: { source: nameOf(error.sourceId) } }),
+            : {
+                kind: "yesNo",
+                yesViable: true,
+                replacement: { source: nameOf(error.sourceId) },
+                ...(error.payment?.pays && {
+                  pays: error.payment.pays,
+                  payWith: error.payment.payWith,
+                }),
+              }),
         REPLACEMENT_CHOICE,
         saved as unknown as DecisionValue,
         { defs, rules: replacementDecisionRules(rules), events },

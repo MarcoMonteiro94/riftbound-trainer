@@ -25,7 +25,6 @@ export const STRIKE_DOWN: CardScript = {
       { kind: "deal", target: { bound: "enemy" }, amount: { mightOf: { bound: "unit" } } },
       {
         kind: "choose",
-        when: "resolution",
         filter: { type: "gear", tags: ["Equipment"], attachedTo: { bound: "unit" } },
         count: { exact: 1 },
         bind: "equipment",

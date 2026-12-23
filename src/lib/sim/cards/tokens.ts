@@ -84,7 +84,6 @@ const characteristics = {
             steps: [
               {
                 kind: "choose",
-                when: "resolution",
                 filter: { type: "unit", controller: "enemy", location: "hereBattlefield" },
                 count: { upTo: 1 },
                 bind: "enemy",

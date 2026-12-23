@@ -30,7 +30,6 @@ export const CORRUPTED_DRAGON: CardScript = {
         steps: [
           {
             kind: "choose",
-            when: "resolution",
             filter: {
               type: "unit",
               controller: "enemy",

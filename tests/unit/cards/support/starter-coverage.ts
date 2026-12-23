@@ -20,6 +20,7 @@ export const RANDOM_GAPS: Readonly<Record<string, string>> = {
   "Dune Drake": "The random bot did not save enough resources for this 5-Energy unit.",
   "Petty Officer": "The random bot did not save enough resources for this 5-Energy unit.",
   "Vanguard Attendant": "The random bot did not save enough resources for this 6-Energy unit.",
+  Disintegrate: "The random bot never drew it with a legal target and payment available.",
   "Back to Back":
     "The random bot never chose this spell with two legal friendly targets and payment available.",
   "Decisive Strike": "The random bot did not save enough resources for this 5-Energy spell.",

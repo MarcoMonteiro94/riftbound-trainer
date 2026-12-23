@@ -167,7 +167,7 @@ describe("811.1.d.3: a play effect chooses only there", () => {
     expect(new Set(options)).toEqual(new Set([s.allyAway, s.allyBase]));
   });
 
-  it("Bedeviling Stranger chooses only that battlefield, at resolution", () => {
+  it("Bedeviling Stranger chooses only that battlefield", () => {
     const s = stage("Bedeviling Stranger", { allies: 2, enemies: 2 });
     play(s);
     const seen = drain(s.game);
@@ -177,9 +177,18 @@ describe("811.1.d.3: a play effect chooses only there", () => {
     expect(s.enemyHere.filter((id) => whereOf(s.game, id) !== 0)).toHaveLength(1);
   });
 
-  it("a play effect whose unit left the board cannot choose there (811.1.d.3.a)", () => {
+  it("a play effect whose unit left the board before it resolves mistargets (811.1.d.3.a)", () => {
     const s = stage("Bedeviling Stranger", { allies: 2, enemies: 2 });
     play(s);
+    // #1388: o alvo é escolhido quando o gatilho entra na Chain, com a unidade no board.
+    const decision = s.game.state.pendingDecision!;
+    expect(decision.options).toEqual(s.enemyHere);
+    s.game.apply({
+      type: "decide",
+      seat: "p1",
+      decisionId: decision.id,
+      answer: [s.enemyHere[0]!],
+    });
     const stranger = s.game.state.battlefields[0]!.units.find(
       (id) => s.game.state.cards[id]!.defId === free("Bedeviling Stranger").id,
     )!;
@@ -188,7 +197,9 @@ describe("811.1.d.3: a play effect chooses only there", () => {
       bf.units = bf.units.filter((id) => id !== stranger);
       draft.players.p1.trash.push(stranger);
     });
+    // Ainda há 4 unidades ali: só a regra impede o retorno à mão.
     expect(drain(s.game)).toEqual([]);
+    expect(s.enemyHere.map((id) => whereOf(s.game, id))).toEqual([0, 0]);
   });
 });
 

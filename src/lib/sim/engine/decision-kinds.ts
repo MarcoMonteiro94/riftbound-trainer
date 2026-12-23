@@ -55,6 +55,7 @@ import {
 } from "./decisions";
 import type { KeywordId } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
+import type { PayWithEntry } from "./intents";
 import { locateCard, markSeen } from "./zones";
 import {
   DOMAINS,
@@ -266,6 +267,31 @@ function totalMightLimit(
   return { max, mights: mights as number[] };
 }
 
+/** The Power each option's [Deflect] adds, and the most the chooser can pay (809.1.d). */
+function deflectLimit(
+  decision: PendingDecision,
+): { readonly max: number; readonly values: readonly number[] } | undefined {
+  const raw = decision.params.deflect;
+  if (raw === undefined) return undefined;
+  const { max, values } = raw as { max?: unknown; values?: unknown };
+  if (
+    typeof max !== "number" ||
+    !Array.isArray(values) ||
+    values.length !== decision.options.length
+  ) {
+    throw new InternalEngineError("chooseObjects deflect must hold max and one value per option");
+  }
+  return { max, values: values as number[] };
+}
+
+/** Whether the Deflect of the objects `answer` names can be paid. */
+function withinDeflect(decision: PendingDecision, answer: readonly string[]): boolean {
+  const limit = deflectLimit(decision);
+  if (limit === undefined) return true;
+  const options = stringOptions(decision);
+  return answer.reduce((sum, id) => sum + (limit.values[options.indexOf(id)] ?? 0), 0) <= limit.max;
+}
+
 /** Whether the objects `answer` names add up to at most the Might cap. */
 function withinTotalMight(decision: PendingDecision, answer: readonly string[]): boolean {
   const limit = totalMightLimit(decision);
@@ -296,6 +322,7 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
       );
     }
     totalMightLimit(decision);
+    deflectLimit(decision);
   },
   isLegal: (_state, decision, answer) => {
     const { min, max } = objectBounds(decision);
@@ -303,14 +330,17 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
       answer.length >= min &&
       answer.length <= max &&
       distinctOptions(decision, answer) &&
-      withinTotalMight(decision, answer)
+      withinTotalMight(decision, answer) &&
+      withinDeflect(decision, answer)
     );
   },
   soleAnswer: (_state, options, decision) => {
     const { min, max } = objectBounds(decision);
     if (max === 0) return [];
     const all = stringOptions(decision);
-    return min === options.length && withinTotalMight(decision, all) ? all : undefined;
+    return min === options.length && withinTotalMight(decision, all) && withinDeflect(decision, all)
+      ? all
+      : undefined;
   },
   candidates: (state, decision, defs) => {
     const { min, max } = objectBounds(decision);
@@ -318,9 +348,11 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
     const distinct = decision.params.distinctNames === true && defs !== undefined;
     const limit = totalMightLimit(decision);
     const accept =
-      distinct || limit !== undefined
+      distinct || limit !== undefined || decision.params.deflect !== undefined
         ? (pick: readonly string[]) =>
-            (!distinct || haveDistinctNames(state, defs!, pick)) && withinTotalMight(decision, pick)
+            (!distinct || haveDistinctNames(state, defs!, pick)) &&
+            withinTotalMight(decision, pick) &&
+            withinDeflect(decision, pick)
         : undefined;
     const out: string[][] = [];
     for (let size = min; size <= max && out.length < MAX_DECISION_CANDIDATES; size += 1) {
@@ -694,12 +726,26 @@ const paidCostSchema = z.object({
 
 /**
  * The cost a "yes" to `decision` pays (public: it is printed on the card), or
- * null when answering pays nothing.
+ * null when answering pays nothing. For a "pay any amount" (`chooseNumber`
+ * with `payAny`), the cost of answering `answer`.
  */
-export function paidCostOf(decision: PendingDecision): PaidCost | null {
-  if (decision.kind !== "yesNo") return null;
+export function paidCostOf(decision: PendingDecision, answer?: unknown): PaidCost | null {
+  if (decision.kind !== "yesNo" && decision.kind !== "chooseNumber") return null;
   const parsed = paidCostSchema.safeParse(decision.params);
-  return parsed.success ? (parsed.data as PaidCost) : null;
+  if (!parsed.success) return null;
+  const paid = parsed.data as PaidCost;
+  if (decision.kind === "yesNo") return paid;
+  const of = decision.params.payAny;
+  if (of !== "energy" && of !== "power") return null;
+  const amount = typeof answer === "number" ? answer : 0;
+  const { energy, power } = paid.cost;
+  return {
+    ...paid,
+    cost:
+      of === "energy"
+        ? { energy: energy + amount, power }
+        : { energy, power: [...power, ...Array<"A">(amount).fill("A")] },
+  };
 }
 
 /* ---------------------------------------------------------------- */
@@ -733,6 +779,11 @@ export type DecisionRequest =
        */
       readonly pays?: PaidCost;
       readonly replacement?: { readonly source: string | null };
+      /**
+       * One way to pay `pays` computed where the replacement applies, which
+       * the state seen by the deciding player may not show yet.
+       */
+      readonly payWith?: readonly PayWithEntry[];
       /** The keyword whose optional choice this is ([Accelerate], [Repeat], [Show Off]). */
       readonly keyword?: KeywordId;
       /**
@@ -750,6 +801,8 @@ export type DecisionRequest =
       readonly distinctNames?: true;
       /** The chosen objects' Might must add up to at most `max` ("total Might 4 or less"). */
       readonly totalMight?: { readonly max: number; readonly mights: readonly number[] };
+      /** The [Deflect] Power of each option and the most that can be paid (809.1.d). */
+      readonly deflect?: { readonly max: number; readonly values: readonly number[] };
       /**
        * #639: what is done to the chosen objects, for the prompt to name the
        * verb: the kind of the step that acts on them ("discard", "ready",
@@ -782,7 +835,13 @@ export type DecisionRequest =
       readonly replacementOrder?: { readonly sources: readonly (string | null)[] };
     }
   | { readonly kind: "orderItems"; readonly items: readonly string[] }
-  | { readonly kind: "chooseNumber"; readonly min: number; readonly max: number }
+  | {
+      readonly kind: "chooseNumber";
+      readonly min: number;
+      readonly max: number;
+      /** The number chosen is paid: `pays` plus that much of `of` (204.3.a). */
+      readonly payAny?: { readonly of: "energy" | "power"; readonly pays: PaidCost };
+    }
   | {
       readonly kind: "distribute";
       readonly total: number;
@@ -811,6 +870,9 @@ function optionsAndParams(request: DecisionRequest): {
       return {
         options: request.yesViable ? [true, false] : [false],
         params: {
+          ...(request.payWith && {
+            payWith: request.payWith.map((entry) => ({ ...entry })),
+          }),
           ...(request.replacement && {
             replacement: true,
             replacementSource: request.replacement.source,
@@ -842,6 +904,9 @@ function optionsAndParams(request: DecisionRequest): {
                 },
               }
             : {}),
+          ...(request.deflect
+            ? { deflect: { max: request.deflect.max, values: [...request.deflect.values] } }
+            : {}),
         },
       };
     case "chooseMode":
@@ -864,7 +929,19 @@ function optionsAndParams(request: DecisionRequest): {
       const length = Math.max(0, request.max - request.min + 1);
       return {
         options: Array.from({ length }, (_, i) => request.min + i),
-        params: { min: request.min, max: request.max },
+        params: {
+          min: request.min,
+          max: request.max,
+          ...(request.payAny && {
+            payAny: request.payAny.of,
+            cost: {
+              energy: request.payAny.pays.cost.energy,
+              power: [...request.payAny.pays.cost.power],
+            },
+            domains: [...request.payAny.pays.domains],
+            ...(request.payAny.pays.use === undefined ? {} : { use: request.payAny.pays.use }),
+          }),
+        },
       };
     }
     case "distribute":

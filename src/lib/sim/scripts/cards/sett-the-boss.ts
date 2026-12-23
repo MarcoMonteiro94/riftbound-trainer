@@ -1,9 +1,9 @@
 import type { CardScript } from "../schema";
 
 /**
- * "When a buffed unit you control would die, you may pay [rainbow] and exhaust
- * me to spend its buff and recall it exhausted instead. When you conquer,
- * ready me."
+ * "If a buffed unit you control would die, you may pay [C], exhaust me, and
+ * spend its buff to heal it, exhaust it, and recall it instead. When you
+ * conquer, ready me." (errata oficial; o catálogo ainda traz o texto antigo)
  */
 export const SETT_THE_BOSS: CardScript = {
   name: "Sett - The Boss",
@@ -15,7 +15,7 @@ export const SETT_THE_BOSS: CardScript = {
       filter: { type: "unit", controller: "friendly", buffed: true },
       mode: "instead",
       may: true,
-      cost: { power: ["A"], exhaustSelf: true },
+      cost: { power: ["C"], exhaustSelf: true },
       replaceWith: [
         {
           kind: "spendCounter",
@@ -23,8 +23,9 @@ export const SETT_THE_BOSS: CardScript = {
           counter: "buff",
           amount: 1,
         },
-        { kind: "recall", target: { bound: "event" } },
+        { kind: "heal", target: { bound: "event" } },
         { kind: "exhaust", target: { bound: "event" } },
+        { kind: "recall", target: { bound: "event" } },
       ],
     },
     {
