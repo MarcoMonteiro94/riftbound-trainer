@@ -91,11 +91,7 @@ function allowed(printed: Printed, type: "unit" | "gear", location: unknown): bo
     case "there":
       return bound || location === "here" || location === "eventBattlefield";
     case "battlefield":
-      // The two Bomb scripts ask among the controlled battlefields and the Base (unchanged by
-      // #1389: the card prints a Location).
-      return (
-        location === "chosenBattlefield" || bound || (type === "gear" && location === "chosen")
-      );
+      return location === "chosenBattlefield" || bound;
     case "none":
       // 148.1.a.1: gear only goes to the Base unless an effect says otherwise.
       return location === (type === "gear" ? "base" : "chosen");

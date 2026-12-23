@@ -1,5 +1,5 @@
 Altar to Unity | Recruit (unit) | printed: base | script: base
-Amateur Demolitionist | Bomb (gear) | printed: battlefield | script: chosen
+Amateur Demolitionist | Bomb (gear) | printed: battlefield | script: chosenBattlefield
 An Offer You Can't Refuse | Gold (gear) | printed: none | script: base
 Antagonistic Apparatus | Mech (unit) | printed: here | script: here
 Arise! | Sand Soldier (unit) | printed: none | script: chosen
@@ -95,4 +95,4 @@ Zed - From the Shadows | Shadow Clone (unit) | printed: none | script: chosen
 Zed - Without a Sound | Shadow Clone (unit) | printed: base | script: base
 Ziggs - Explosive | Bomb (gear) | printed: battlefield | script: {"bound":"field"}
 Ziggs - Hexplosives Expert | Bomb (gear) | printed: battlefield | script: chosenBattlefield
-Ziggs - Short-Fused | Bomb (gear) | printed: battlefield | script: chosen
+Ziggs - Short-Fused | Bomb (gear) | printed: battlefield | script: chosenBattlefield

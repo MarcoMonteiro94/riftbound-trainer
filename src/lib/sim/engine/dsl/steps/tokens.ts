@@ -21,8 +21,7 @@ interface TokenInstruction {
   /**
    * `"chosen"`: the card prints no Location ("play N unit tokens"): whoever plays them picks the
    * Location of each in turn (420.2), among those a unit they play could go to (355.2,
-   * 185.2.a). The two Bomb scripts that use it for a gear ("to a battlefield") keep the Base
-   * and the controlled battlefields.
+   * 185.2.a).
    */
   readonly location:
     | Location
@@ -271,23 +270,13 @@ function chooseNext(
 ): StepOutcome {
   const created = progress.created as CardInstanceId[];
   if (progress.left <= 0) return done(step, progress.total, created);
-  // A token gear asked about ("play a Bomb gear token to a battlefield") keeps offering the
-  // controlled battlefields besides the Base, which is all a gear gets by default (148.1.a.1).
-  const options: readonly Location[] =
-    p.type === "gear"
-      ? [
-          { kind: "base", seat: controller },
-          ...draft.battlefields
-            .filter((bf) => bf.controller === controller)
-            .map((bf): Location => ({ kind: "battlefield", id: bf.card })),
-        ]
-      : tokenPlayLocations(
-          draft as GameState,
-          controller,
-          p.defId,
-          env.ctx.defs,
-          env.ctx.rules.effectProviders,
-        );
+  const options = tokenPlayLocations(
+    draft as GameState,
+    controller,
+    p.defId,
+    env.ctx.defs,
+    env.ctx.rules.effectProviders,
+  );
   const [only] = options;
   if (only === undefined) return { did: created.length > 0, value: [...created] };
   if (options.length === 1) {
