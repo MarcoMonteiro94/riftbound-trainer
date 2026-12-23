@@ -73,6 +73,17 @@
   }
 }
 
+.seg button:active:not(:disabled) {
+  background: var(--color-tint-pressed);
+  color: var(--color-text);
+}
+
+.tabs button:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+  opacity: 0.55;
+}
+
 .tabs {
   width: min(520px, 100%);
 }
@@ -137,6 +148,21 @@
   color: var(--color-warn-text);
 }
 
+.info {
+  border-color: var(--color-border);
+}
+
+.info > svg {
+  color: var(--color-text-muted);
+}
+
+.notice > :global(.btn-icon) {
+  flex: none;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
 /* ---------- a mesa ---------- */
 .table {
   position: relative;
@@ -153,6 +179,10 @@
     var(--color-surface) 42% 58%,
     color-mix(in srgb, var(--o) 13%, var(--color-surface))
   );
+}
+
+.table[data-hit] {
+  border-color: var(--color-primary);
 }
 
 .side {
@@ -245,6 +275,10 @@
 }
 
 /* O alvo de 44px cresce para cima, sobre texto: para baixo vem o "Change deck". */
+.lnk:active {
+  color: var(--color-primary-pressed);
+}
+
 .lnk::after {
   position: absolute;
   inset: -22px -7px -6px;
@@ -295,6 +329,10 @@
   }
 }
 
+.artButton:active {
+  background: var(--color-tint-pressed);
+}
+
 /* ---------- o meio ---------- */
 .mid {
   display: grid;
@@ -317,6 +355,96 @@
   width: 100%;
   min-height: 56px;
   font-size: 16px;
+}
+
+/* "Connecting" é progresso, não bloqueio: o texto continua legível (AA). */
+.mid .go[aria-disabled="true"] {
+  color: var(--color-text-muted);
+  cursor: progress;
+}
+
+/* Alturas fixas acima e abaixo do botão: ele não anda entre pronto, buscando e encontrada. */
+.above {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 100px;
+}
+
+.below {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-height: 72px;
+}
+
+.midTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.big {
+  margin: 0;
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 60px;
+}
+
+.dim {
+  color: var(--color-text-muted);
+}
+
+.hot {
+  margin: 0;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.count {
+  margin-left: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 1px solid currentColor;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ---------- busca no lugar do oponente ---------- */
+.seek {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+.flip {
+  animation: flip 0.5s ease-out;
+}
+
+.gone {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes flip {
+  from {
+    transform: rotateY(90deg);
+  }
 }
 
 .why {
@@ -393,6 +521,10 @@
 .type[aria-pressed="true"] {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
+}
+
+.type:active:not(:disabled) {
+  background: var(--color-tint-pressed);
 }
 
 .type:disabled,
@@ -480,6 +612,10 @@
   .lnk2:hover {
     color: var(--color-text);
   }
+}
+
+.lnk2:active {
+  color: var(--color-primary);
 }
 
 /* ---------- janelas pequenas ---------- */
@@ -582,6 +718,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .seek,
+  .spin,
+  .flip,
   .bar,
   .blank {
     animation: none;
@@ -615,7 +754,7 @@
   }
 
   .mid {
-    padding-top: 56px;
+    padding-top: var(--space-1);
   }
 
   .side {
@@ -784,6 +923,16 @@
     display: none;
   }
 
+  .above,
+  .below {
+    min-height: 0;
+  }
+
+  .big {
+    font-size: 34px;
+    line-height: 40px;
+  }
+
   .mid .go {
     position: absolute;
     top: 0;
@@ -869,7 +1018,7 @@
     line-clamp: 2;
     font-size: 18px;
     line-height: 22px;
-    text-wrap: wrap;
+    text-wrap: balance;
   }
 
   .text .note {
@@ -1126,6 +1275,11 @@
 
   .who {
     display: none;
+  }
+
+  .big {
+    font-size: 28px;
+    line-height: 32px;
   }
 
   .joinSheet {

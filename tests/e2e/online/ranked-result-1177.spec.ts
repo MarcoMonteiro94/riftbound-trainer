@@ -83,9 +83,9 @@ async function playerContext(
 
 async function pairRanked(pageA: Page, pageB: Page): Promise<void> {
   await Promise.all([pageA.goto("/online?mode=ranked"), pageB.goto("/online?mode=ranked")]);
-  await pageA.getByTestId("quick-match").click();
+  await pageA.getByTestId("play-go").click();
   await expect(pageA.getByTestId("queue-status")).toBeVisible();
-  await pageB.getByTestId("quick-match").click();
+  await pageB.getByTestId("play-go").click();
   await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   await expect(pageA.getByTestId("match-table")).toBeVisible();
@@ -362,9 +362,9 @@ test("casual result shows no ranked rating panel", async ({ browser }) => {
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     await Promise.all([pageA.goto("/online"), pageB.goto("/online")]);
-    await pageA.getByTestId("quick-match").click();
+    await pageA.getByTestId("play-go").click();
     await expect(pageA.getByTestId("queue-status")).toBeVisible();
-    await pageB.getByTestId("quick-match").click();
+    await pageB.getByTestId("play-go").click();
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(pageB).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await passSetup(

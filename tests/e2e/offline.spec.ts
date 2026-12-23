@@ -206,8 +206,8 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
   // Offline /online: the honest offline state, nothing to start.
   await page.goto("/online");
   await settlePage(page);
-  await expect(page.getByTestId("online-offline-banner")).toBeVisible();
-  await expect(page.getByTestId("quick-match")).toBeDisabled();
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  await expect(page.getByTestId("play-go")).toBeDisabled();
   await page.goto("/play", { waitUntil: "domcontentloaded" });
   await waitVisibleSingle(page, "play-hub");
   await chooseMode(page, "Bot");
@@ -314,18 +314,19 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
     contentType: "image/png",
   });
 
-  // Offline online hub: clear status, actions blocked, no connection error or reconnect loop.
+  // Offline /online: the table says so once, actions blocked, no error or reconnect loop.
   await page.goto("/online");
   await settlePage(page);
-  const offlineHub = page.getByTestId("online-offline-banner");
-  await expect(offlineHub).toBeVisible();
-  await expect(offlineHub).toHaveAttribute("role", "status");
-  await expect(offlineHub).toContainText("Online play needs a connection");
-  for (const testId of ["quick-match", "watch-room", "join-room-inline", "open-private"]) {
-    await expect(page.getByTestId(testId)).toBeDisabled();
+  const offlineTable = page.getByTestId("offline-banner");
+  await expect(offlineTable).toHaveCount(1);
+  await expect(offlineTable).toHaveAttribute("role", "status");
+  await expect(offlineTable).toContainText("Bot and Same device still work.");
+  await expect(page.getByTestId("play-go")).toBeDisabled();
+  await chooseMode(page, "Friend");
+  for (const name of ["Join", "Watch"]) {
+    await expect(page.getByTestId("play-opponent").getByRole("button", { name })).toBeDisabled();
   }
-  await expect(page.getByTestId("online-hub-error")).toHaveCount(0);
-  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  await expect(page.getByTestId("play-notice")).toHaveCount(0);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 
   // Direct online room navigation offline shows the honest offline state, never a stuck join.

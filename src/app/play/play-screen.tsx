@@ -10,10 +10,12 @@ import { useRouter } from "next/navigation";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import {
@@ -24,6 +26,7 @@ import {
   Globe,
   History,
   KeyRound,
+  LoaderCircle,
   Monitor,
   Play,
   Plus,
@@ -43,16 +46,22 @@ import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { RankEmblem } from "@/components/ranks/RankEmblem";
 import { DomainGlyphs } from "@/app/decks/deck-art";
 import { useLocalDecks, type LocalDeckRecord } from "@/app/decks/local-deck";
-import { writeRequeueRequest, writeRoomRequest } from "@/app/online/online-session";
+import { onlineDeckOptions } from "@/app/online/online-decks";
+import {
+  takePendingMatch,
+  takeRequeueRequest,
+  writeRoomRequest,
+} from "@/app/online/online-session";
 import {
   BOT_LEVEL_LABELS,
   DEFAULT_BOT_LEVEL,
   storeBotLevel,
   storedBotLevel,
 } from "@/app/practice/practice-params";
-import { cardbackAssetUrl, DEFAULT_SEAT_COSMETICS } from "@/lib/cosmetics";
+import { cardbackAssetUrl, DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { rememberPreference } from "@/lib/offline/store";
 import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
+import type { LegendLook } from "@/lib/sim/cards/legend-art";
 import {
   readActiveMatch,
   readMatchResults,
@@ -91,8 +100,10 @@ import {
   type PlayTab,
   type RankLines,
 } from "./play-model";
+import { SearchNoticeBar, searchView } from "./play-search";
 import { PlaySkeleton } from "./play-skeleton";
 import { PlayWindow } from "./play-window";
+import { useMatchSearch } from "./use-match-search";
 import { useOwnRank } from "./use-own-rank";
 import { FIRST_MATCH_DONE_EVENT, hasCompletedFirstMatch } from "./tutorial";
 import styles from "./play-screen.module.css";
@@ -102,6 +113,19 @@ export interface PlayScreenProps {
   readonly savedDecksUnavailable?: boolean;
   /** Conta beta (#1209): só ela vê Ranked e Leaderboard. */
   readonly betaAccess?: boolean;
+  /** O que a fila online precisa da conta (#1302). */
+  readonly account?: {
+    readonly name: string;
+    readonly authToken?: string;
+    readonly seatCosmetics?: SeatCosmetics;
+  };
+  /** Nome da Legend → arte e Domain, para o oponente encontrado. */
+  readonly legends?: Readonly<Record<string, LegendLook>>;
+  /** `/online` abre no modo Online, sem trocar o modo lembrado do `/play`. */
+  readonly initialMode?: "casual" | "ranked";
+  /** `?notice=` do `/online`. */
+  readonly notice?: string;
+  readonly route?: "play" | "online";
 }
 
 const TABS = [
@@ -223,6 +247,11 @@ function PlayBoard({
   savedDecksUnavailable = false,
   betaAccess = true,
   localRecords,
+  account,
+  legends = {},
+  initialMode,
+  notice,
+  route = "play",
 }: PlayScreenProps & { readonly localRecords: readonly LocalDeckRecord[] }) {
   const router = useRouter();
   const online = useIsOnline();
@@ -246,13 +275,35 @@ function PlayBoard({
   );
   const you = decks.find((deck) => deck.id === equippedId) ?? decks[0]!;
 
+  const options = useMemo(() => onlineDeckOptions(decks), [decks]);
+  const { name: accountName = "Player", authToken, seatCosmetics } = account ?? {};
+  const setup = useMemo(
+    () => ({
+      decks: options,
+      accountName,
+      seatCosmetics: seatCosmetics ?? DEFAULT_SEAT_COSMETICS,
+      ...(authToken === undefined ? {} : { authToken }),
+    }),
+    [options, accountName, seatCosmetics, authToken],
+  );
+  const { search, now, start, cancel, enter, dismiss, announce } = useMatchSearch(setup, online);
+  const view = searchView(search, now);
+  const busy = view !== null;
+  const found = search.phase === "found";
+  const notified = search.phase === "found" ? null : search.notice;
+  const goRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (found) goRef.current?.focus({ preventScroll: true });
+  }, [found]);
+
   const [mode, setMode] = useState<PlayMode>(() =>
-    parsePlayMode(readStored(PLAY_MODE_STORAGE_KEY), betaAccess),
+    parsePlayMode(initialMode ?? readStored(PLAY_MODE_STORAGE_KEY), betaAccess),
   );
   const [matchType, setMatchType] = useState<"casual" | "ranked">(
     mode === "ranked" ? "ranked" : "casual",
   );
   const chooseMode = (next: PlayMode) => {
+    dismiss();
     setMode(next);
     if (next === "casual" || next === "ranked") setMatchType(next);
     store(PLAY_MODE_STORAGE_KEY, next);
@@ -297,6 +348,44 @@ function PlayBoard({
     }
   };
 
+  // Chegadas pelo `/online`: partida ainda não aberta, volta à fila e sala fechada.
+  const arrived = useRef(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (arrived.current) return;
+      arrived.current = true;
+      const pending = takePendingMatch();
+      if (pending !== null) {
+        router.replace(`/online/room/${pending}`);
+        return;
+      }
+      if (notice === "room-closed") {
+        setMode("friend");
+        announce({ kind: "room-closed" });
+        window.history.replaceState(null, "", window.location.pathname);
+        return;
+      }
+      if ((notice !== "opponent-left" && notice !== "find-match") || !navigator.onLine) return;
+      const request = takeRequeueRequest();
+      if (request === null) {
+        if (notice === "opponent-left") announce({ kind: "opponent-left" });
+        return;
+      }
+      const wanted = decks.find((deck) => onlineDeckKey(deck) === request.deckKey) ?? you;
+      const key = onlineDeckKey(wanted);
+      if (key === null || !wanted.isLegal) return;
+      const next = request.mode === "ranked" && betaAccess ? "ranked" : "casual";
+      writeEquippedDeck(wanted.id);
+      setMode(next);
+      setMatchType(next);
+      start(next, key, notice === "opponent-left" ? (request.opponentName ?? null) : undefined);
+      if (notice === "find-match") {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [announce, betaAccess, decks, notice, router, start, you]);
+
   const problem = deckProblem(you);
   const editHref = you.editHref ?? "/decks";
   const onlineMode = !local;
@@ -308,15 +397,100 @@ function PlayBoard({
   const findOnline = () => {
     if (deckKey === null) return;
     if (mode === "casual" || mode === "ranked") {
-      writeRequeueRequest({ mode, deckKey });
-      router.push("/online?notice=find-match");
+      start(mode, deckKey);
     } else {
       writeRoomRequest({ deckKey, undo });
       router.push("/online?notice=create-room");
     }
   };
 
+  // Um só botão no meio da mesa, do "Find match" ao "Enter now".
   const goClass = cx("btn", newbie ? "btn-secondary" : "btn-primary", styles.go);
+  const retry = notified?.kind === "noserver" || notified?.kind === "rate";
+  const action = ((): {
+    readonly label: ReactNode;
+    readonly testId: string;
+    readonly className: string;
+    readonly disabled?: boolean;
+    readonly busy?: boolean;
+    readonly onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  } => {
+    if (search.phase === "found") {
+      return search.connected
+        ? {
+            label: (
+              <>
+                Enter now
+                <span className={cx("num", styles.count, styles.phoneOnly)} aria-hidden="true">
+                  {view?.clock}
+                </span>
+              </>
+            ),
+            testId: "match-found-enter",
+            className: cx("btn", "btn-primary", styles.go),
+            onClick: enter,
+          }
+        : {
+            label: "Waiting for them",
+            testId: "match-found-enter",
+            className: cx("btn", "btn-primary", styles.go),
+            disabled: true,
+          };
+    }
+    if (search.phase === "searching") {
+      return search.joined
+        ? {
+            label: search.cancelling ? "Cancelling…" : "Cancel search",
+            testId: "queue-cancel",
+            className: cx("btn", "btn-secondary", styles.go),
+            disabled: search.cancelling,
+            // O segundo clique de um duplo clique em "Find match" cai aqui.
+            onClick: (event) => {
+              if (event.detail <= 1) cancel();
+            },
+          }
+        : {
+            label: (
+              <>
+                <LoaderCircle className={styles.spin} aria-hidden="true" size={18} />
+                Connecting
+              </>
+            ),
+            testId: "queue-connecting",
+            className: cx("btn", "btn-primary", styles.go),
+            // `aria-disabled` para o foco não se perder no botão.
+            busy: true,
+          };
+    }
+    if (notified?.kind === "newver") {
+      return {
+        label: (
+          <>
+            <RefreshCw aria-hidden="true" size={18} />
+            Reload
+          </>
+        ),
+        testId: "play-reload",
+        className: cx("btn", "btn-primary", styles.go),
+        onClick: () => window.location.reload(),
+      };
+    }
+    const { label, Icon } = ACTIONS[mode];
+    return {
+      label: retry ? (
+        "Try again"
+      ) : (
+        <>
+          <Icon aria-hidden="true" size={18} />
+          {label}
+        </>
+      ),
+      testId: retry ? "retry-match" : "play-go",
+      className: goClass,
+      disabled: blocked,
+      onClick: findOnline,
+    };
+  })();
   const { label: goLabel, Icon: GoIcon } = ACTIONS[mode];
   const go =
     local && !blocked ? (
@@ -330,14 +504,16 @@ function PlayBoard({
       </Link>
     ) : (
       <button
+        ref={goRef}
         type="button"
-        className={goClass}
-        disabled={blocked}
-        onClick={findOnline}
-        data-testid="play-go"
+        className={action.className}
+        disabled={action.disabled}
+        aria-disabled={action.busy || undefined}
+        aria-busy={action.busy || undefined}
+        onClick={action.onClick}
+        data-testid={action.testId}
       >
-        <GoIcon aria-hidden="true" size={18} />
-        {goLabel}
+        {action.label}
       </button>
     );
 
@@ -412,11 +588,13 @@ function PlayBoard({
     );
 
   const otherName = surprise ? "a surprise deck" : other ? shortLegend(other.legendName) : "";
-  const opponentName = {
+  // "with Garen" quebra junto: nunca o nome sozinho na segunda linha.
+  const withDeck = <span className={styles.nowrap}>with {otherName}</span>;
+  const opponentName: ReactNode = {
     online: "Another player",
     friend: "A friend",
-    bot: `Bot with ${otherName}`,
-    seat: `Player 2 with ${otherName}`,
+    bot: <>Bot {withDeck}</>,
+    seat: <>Player 2 {withDeck}</>,
   }[tab];
 
   const rankEmblem = (size: number, lines: RankLines) => (
@@ -658,15 +836,56 @@ function PlayBoard({
   const domainColor = (deck: PlayDeckView | undefined) =>
     deck?.domains[0] ? `var(--color-domain-${deck.domains[0]})` : "var(--color-border-hover)";
 
+  const foundLegend = search.phase === "found" ? search.opponent.legend : undefined;
+  const foundLook = foundLegend === undefined ? undefined : legends[foundLegend];
+  const opponentColor = found
+    ? foundLook?.domain
+      ? `var(--color-domain-${foundLook.domain})`
+      : "var(--color-border-hover)"
+    : domainColor(busy || surprise ? undefined : other);
+  const botInstead = view?.quiet ? (
+    <button
+      type="button"
+      className="btn btn-secondary"
+      data-testid="play-bot-instead"
+      onClick={() => {
+        cancel();
+        chooseMode("bot");
+      }}
+    >
+      <Bot aria-hidden="true" size={16} />
+      Play vs Bot instead
+    </button>
+  ) : null;
+  const cancelConnecting =
+    search.phase === "searching" && !search.joined ? (
+      <button type="button" className="btn btn-ghost" data-testid="queue-cancel" onClick={cancel}>
+        Cancel
+      </button>
+    ) : null;
+
   return (
     <main
       className={styles.page}
-      data-testid="play-hub"
+      data-testid={route === "online" ? "online-hub" : "play-hub"}
       data-mode={mode}
       data-offline={online ? undefined : "true"}
     >
       <DeckSnapshotSync decks={serverDecks} />
-      <div className={styles.screen} data-notice={newbie || !online ? "true" : undefined}>
+      <p
+        className={styles.sr}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid={search.phase === "searching" ? "queue-status" : "play-announcement"}
+      >
+        {view?.announcement ??
+          (search.phase === "idle" && search.cancelled ? "Search cancelled." : "")}
+      </p>
+      <div
+        className={styles.screen}
+        data-notice={notified !== null || newbie || !online ? "true" : undefined}
+      >
         <header className={styles.head}>
           <h1>Play</h1>
           <div className={cx(styles.seg, styles.tabs)} role="group" aria-label="Play against">
@@ -675,6 +894,7 @@ function PlayBoard({
                 key={id}
                 type="button"
                 aria-pressed={tab === id}
+                disabled={busy}
                 onClick={() => chooseTab(id)}
               >
                 <Icon aria-hidden="true" size={16} />
@@ -684,7 +904,9 @@ function PlayBoard({
           </div>
         </header>
 
-        {newbie ? (
+        {notified !== null ? (
+          <SearchNoticeBar notice={notified} onDismiss={dismiss} />
+        ) : newbie ? (
           <div className={styles.notice} data-testid="guided-tutorial">
             <BookOpen aria-hidden="true" size={20} />
             <b>
@@ -726,11 +948,13 @@ function PlayBoard({
           style={
             {
               "--y": domainColor(you),
-              "--o": domainColor(surprise ? undefined : other),
+              "--o": opponentColor,
             } as CSSProperties
           }
           aria-label="Match setup"
           data-testid="prematch"
+          data-phase={search.phase === "idle" ? undefined : search.phase}
+          data-hit={search.phase === "found" && search.connected ? "true" : undefined}
         >
           <div className={cx(styles.side, styles.me)} data-testid="play-you">
             <div className={styles.text}>
@@ -742,9 +966,11 @@ function PlayBoard({
                   <span className={styles.wn}>Not available online.</span>
                 </p>
               ) : null}
+              {/* Travado durante a busca: some sem mudar o tamanho da coluna. */}
               <button
                 type="button"
-                className="btn btn-secondary"
+                className={cx("btn", "btn-secondary", busy && styles.ghost)}
+                disabled={busy}
                 onClick={(event) => show("you", event.currentTarget)}
               >
                 <RefreshCw aria-hidden="true" size={16} />
@@ -758,25 +984,51 @@ function PlayBoard({
                 priority
                 frameClassName={styles.frame}
               />
-              <button
-                type="button"
-                className={styles.artButton}
-                aria-label={`Change your deck: ${you.name}`}
-                onClick={(event) => show("you", event.currentTarget)}
-              />
+              {busy ? null : (
+                <button
+                  type="button"
+                  className={styles.artButton}
+                  aria-label={`Change your deck: ${you.name}`}
+                  onClick={(event) => show("you", event.currentTarget)}
+                />
+              )}
             </div>
           </div>
 
           <div className={styles.mid}>
-            <span className={styles.vs} aria-hidden="true">
-              VS
-            </span>
+            {/* Acima e abaixo do botão, alturas fixas: ele não muda de lugar. */}
+            <div className={styles.above}>
+              {view === null || view.clock === null ? (
+                <span className={styles.vs} aria-hidden="true">
+                  VS
+                </span>
+              ) : (
+                <>
+                  <p className={cx(styles.midTitle, styles.deskOnly)}>{view.title}</p>
+                  <p
+                    className={cx("num", styles.big, styles.deskOnly, view.stopped && styles.dim)}
+                    role="timer"
+                    aria-label={view.clockLabel}
+                    data-testid={found ? "match-found-countdown" : "queue-timer"}
+                  >
+                    {view.clock}
+                  </p>
+                </>
+              )}
+            </div>
             {go}
-            {why}
+            <div className={styles.below}>{busy ? null : why}</div>
           </div>
 
           <div className={cx(styles.side, styles.op)} data-testid="play-opponent">
-            {other && !surprise ? (
+            {found && foundLook?.art !== undefined ? (
+              <div
+                className={cx(styles.art, search.connected ? styles.flip : styles.gone)}
+                data-testid="match-found-legend-art"
+              >
+                <CardImage src={foundLook.art} sizes="220px" frameClassName={styles.frame} />
+              </div>
+            ) : !busy && other && !surprise ? (
               <div className={styles.art}>
                 <CardImage src={other.artUrls[0]} sizes="220px" frameClassName={styles.frame} />
                 <button
@@ -787,13 +1039,19 @@ function PlayBoard({
                 />
               </div>
             ) : (
-              <div className={cx(styles.art, styles.cardBack)}>
+              <div
+                className={cx(
+                  styles.art,
+                  styles.cardBack,
+                  search.phase === "searching" && !search.paused && styles.seek,
+                )}
+              >
                 <span
                   style={{
                     backgroundImage: `url(${cardbackAssetUrl(DEFAULT_SEAT_COSMETICS.cardback)})`,
                   }}
                 />
-                {surprise ? (
+                {!busy && surprise ? (
                   <button
                     type="button"
                     className={styles.artButton}
@@ -804,18 +1062,52 @@ function PlayBoard({
               </div>
             )}
             <div className={styles.text}>
-              <h2>{opponentName}</h2>
-              <p className={cx(styles.note, styles.phoneOnly)}>{opponentLine}</p>
-              {other && !surprise && other.unscriptedCount > 0 ? (
-                <p className={styles.note}>
-                  <span className={styles.wn}>
-                    <TriangleAlert aria-hidden="true" size={15} />
-                    {noEffect(other.unscriptedCount)}
-                  </span>
-                </p>
-              ) : null}
-              <div className={cx(styles.controls, styles.deskOnly)}>{desktopControls}</div>
-              <div className={cx(styles.controls, styles.phoneOnly)}>{phoneControls}</div>
+              {view !== null ? (
+                <>
+                  {found ? (
+                    <p className={cx(styles.hot, styles.phoneOnly)}>Match found</p>
+                  ) : view.clock !== null ? (
+                    <p
+                      className={cx(
+                        "num",
+                        styles.big,
+                        styles.phoneOnly,
+                        view.stopped && styles.dim,
+                      )}
+                      role="timer"
+                      aria-label={view.clockLabel}
+                      data-testid="queue-timer-phone"
+                    >
+                      {view.clock}
+                    </p>
+                  ) : null}
+                  <p className={cx(styles.who, styles.deskOnly)}>{view.kicker}</p>
+                  <h2 data-testid="search-name">{view.name}</h2>
+                  <p
+                    className={styles.note}
+                    data-testid={found ? "match-found-legend-opponent" : "search-note"}
+                  >
+                    {view.note}
+                  </p>
+                  {botInstead}
+                  {cancelConnecting}
+                </>
+              ) : (
+                <>
+                  <h2>{opponentName}</h2>
+                  <p className={cx(styles.note, styles.phoneOnly)}>{opponentLine}</p>
+                  {other && !surprise && other.unscriptedCount > 0 ? (
+                    <p className={styles.note}>
+                      <span className={styles.wn}>
+                        <TriangleAlert aria-hidden="true" size={15} />
+                        {noEffect(other.unscriptedCount)}
+                      </span>
+                    </p>
+                  ) : null}
+                  <div className={cx(styles.controls, styles.deskOnly)}>{desktopControls}</div>
+                  <div className={cx(styles.controls, styles.phoneOnly)}>{phoneControls}</div>
+                </>
+              )}
             </div>
           </div>
         </section>

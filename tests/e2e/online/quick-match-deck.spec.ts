@@ -1,6 +1,6 @@
 /**
- * E2E #976/#977: Quick match no hub permite escolher o deck antes de entrar na
- * fila (1440x900 e 390x844). Cada assento entra com o deck escolhido no
+ * E2E #976/#977/#1302: a mesa do Play (`/online`) permite escolher o deck antes
+ * de entrar na fila (1440x900 e 390x844). Cada assento entra com o deck escolhido no
  * próprio ticket; sem escolha cai no Annie. Os frames WS de cada assento são
  * varridos para garantir que mãos ocultas só trafegam como placeholders.
  */
@@ -130,18 +130,21 @@ function hiddenNames(deck: ReturnType<typeof starter>): Set<string> {
   return names;
 }
 
+const DECK_TITLES = {
+  annie: "Annie, Dark Child",
+  garen: "Garen, Might of Demacia",
+} as const;
+
+const changeDeck = (page: Page) =>
+  page.getByTestId("play-you").getByRole("button", { name: "Change deck", exact: true });
+
 async function expectDeckSelector(page: Page, label: string): Promise<void> {
-  const summary = page.getByTestId("deck-summary");
-  await expect(summary, `${label}: deck summary`).toBeVisible();
-  await expect(page.getByTestId("selected-deck-name"), `${label}: default deck`).toHaveText(
-    "Annie – Dark Child",
-  );
-  const change = page.getByTestId("deck-change");
+  await expect(
+    page.getByTestId("play-you").getByRole("heading"),
+    `${label}: default deck`,
+  ).toHaveText(DECK_TITLES.annie);
+  const change = changeDeck(page);
   await expect(change, `${label}: change deck`).toBeVisible();
-  await expect(change, `${label}: change deck accessible name`).toHaveAttribute(
-    "aria-label",
-    "Change deck",
-  );
   const box = await change.boundingBox();
   expect(box, `${label}: change deck box`).not.toBeNull();
   expect(box!.height, `${label}: change deck touch height`).toBeGreaterThanOrEqual(44);
@@ -151,60 +154,39 @@ async function expectDeckSelector(page: Page, label: string): Promise<void> {
     page.viewportSize()!.width,
   );
   await change.click();
-  const picker = page.getByTestId("deck-picker");
+  const picker = page.getByRole("dialog", { name: "Choose your deck" });
   await expect(picker, `${label}: deck picker`).toBeVisible();
-  const options = picker.getByRole("radio");
-  const values = await options.evaluateAll((nodes) =>
-    nodes.map((node) => ({
-      testId: node.getAttribute("data-testid") ?? "",
-      text: node.textContent ?? "",
-      checked: node.getAttribute("aria-checked"),
-    })),
-  );
-  expect(
-    values.map((option) => option.testId),
-    `${label}: starters listed`,
-  ).toEqual(expect.arrayContaining(["deck-option-starter-annie", "deck-option-starter-garen"]));
-  for (const option of values) {
-    expect(option.testId, `${label}: option testid`).toMatch(/^deck-option-(starter|saved)-/);
-    expect(option.text, `${label}: option legality`).toMatch(/Legal|Not legal/);
+  for (const id of ["annie", "garen"] as const) {
+    await expect(picker.getByTestId(`deck-tile-${id}`), `${label}: starter ${id}`).toBeVisible();
   }
-  const firstBox = await options.first().boundingBox();
-  expect(firstBox, `${label}: option box`).not.toBeNull();
+  await expect(picker.getByTestId("deck-tile-annie")).toHaveAttribute("aria-pressed", "true");
+  const firstBox = await picker.getByTestId("deck-tile-annie").boundingBox();
   expect(firstBox!.height, `${label}: option touch height`).toBeGreaterThanOrEqual(44);
   expect(firstBox!.width, `${label}: option width`).toBeGreaterThanOrEqual(44);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow, `${label}: horizontal overflow`).toBeLessThanOrEqual(0);
-  await page.getByTestId("deck-cancel").click();
+  await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
 }
 
-async function chooseDeck(page: Page, value: string, mobile = false): Promise<void> {
-  const slug = value.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-  const change = page.getByTestId("deck-change");
-  if (mobile) await change.scrollIntoViewIfNeeded();
+async function chooseDeck(page: Page, id: "annie" | "garen", mobile = false): Promise<void> {
+  const change = changeDeck(page);
   if (mobile) await change.tap();
   else await change.click();
-  const option = page.getByTestId(`deck-option-${slug}`);
-  await expect(option).toBeVisible();
+  const option = page.getByTestId(`deck-tile-${id}`);
   if (mobile) await option.tap();
   else await option.click();
-  const use = page.getByTestId("deck-use");
-  if (mobile) await use.tap();
-  else await use.click();
-  await expect(page.getByTestId("selected-deck-name")).toHaveText(
-    value === "starter:garen" ? "Garen – Might of Demacia" : "Annie – Dark Child",
-  );
+  await expect(page.getByTestId("play-you").getByRole("heading")).toHaveText(DECK_TITLES[id]);
 }
 
 async function startQuickMatch(page: Page, mobile: boolean): Promise<void> {
-  const button = page.getByTestId("quick-match");
+  const button = page.getByTestId("play-go");
   await button.scrollIntoViewIfNeeded();
   if (mobile) await button.tap();
   else await button.click();
-  await expect(page.getByTestId("queue-status")).toBeVisible();
+  await expect(page.getByTestId("search-name")).toBeVisible();
 }
 
 async function handCardNames(page: Page): Promise<string[]> {
@@ -264,8 +246,8 @@ test("both players choose Garen at 1440x900 and 390x844 and start with that deck
     await Promise.all([pageA.goto("/online"), pageB.goto("/online")]);
     await expectDeckSelector(pageA, "desktop");
     await expectDeckSelector(pageB, "mobile");
-    await chooseDeck(pageA, "starter:garen");
-    await chooseDeck(pageB, "starter:garen", true);
+    await chooseDeck(pageA, "garen");
+    await chooseDeck(pageB, "garen", true);
     await testInfo.attach("hub-deck-desktop", {
       body: await pageA.screenshot(),
       contentType: "image/png",
@@ -346,7 +328,7 @@ test("without a choice Annie is the fallback while the other seat keeps its chos
     await Promise.all([pageA.goto("/online"), pageB.goto("/online")]);
     await expectDeckSelector(pageA, "desktop-default");
     await expectDeckSelector(pageB, "mobile-choice");
-    await chooseDeck(pageB, "starter:garen", true);
+    await chooseDeck(pageB, "garen", true);
 
     await startQuickMatch(pageA, false);
     await startQuickMatch(pageB, true);

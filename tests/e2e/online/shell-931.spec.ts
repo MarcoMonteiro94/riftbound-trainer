@@ -59,7 +59,7 @@ for (const viewport of VIEWPORTS) {
 
       // Hub: keeps the workspace shell and labels the breadcrumb "Online".
       await pageA.goto("/online?seed=7");
-      await expect(pageA.getByTestId("quick-match")).toBeVisible();
+      await expect(pageA.getByTestId("play-go")).toBeVisible();
       const header = pageA.getByTestId("site-header");
       await expect(header).toBeVisible();
       await expect(pageA.getByTestId("site-footer")).toBeVisible();

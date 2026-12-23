@@ -1,66 +1,42 @@
 "use client";
 
 /**
- * Hub online (craft #996, Opção A — Match Finder): escolher deck → Casual ou
- * Ranked → fila, com sala privada, entrar por código e assistir como caminhos
- * secundários. Toda a área exige sessão logada (#1042); o token da sessão vai
- * no handshake WS. O cliente de fila é o `connectQuickMatch` existente.
+ * Sala com amigo do `/online` (craft #996): criar, entrar por código e assistir.
+ * A busca de partida vive na mesa do Play (#1302); esta tela fica até a #1303.
+ * Toda a área exige sessão logada (#1042); o token vai no handshake WS.
  */
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Lock,
-  LogIn,
-  Plus,
-  RefreshCw,
-  Search,
-  Trophy,
-  User,
-  Users,
-} from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft, ChevronRight, Eye, LogIn, Plus, User, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  connectQuickMatch,
-  queueJoinMessage,
-  type QuickMatchClient,
-} from "@/lib/sim/client/online/extensions/queue";
 import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connection";
 import { PROTOCOL_VERSION, type DeckChoice } from "@/lib/sim/online";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { useIsOnline } from "@/components/offline/OfflineProvider";
-import { MatchModeChoice, type MatchMode, type OnlineAccount } from "./match-mode-choice";
-import {
-  deckChoiceOf,
-  deckMeta,
-  deckOptionKey,
-  defaultHubDeckKey,
-  type OnlineDeckOption,
-} from "./online-decks";
-import { DeckArt, DeckBadge, OnlineDeckPicker } from "./online-deck-picker";
-import { QueueBar, QueuePanel, type QueueViewState } from "./queue-panel";
+import { deckChoiceOf, deckOptionKey, type OnlineDeckOption } from "./online-decks";
 import {
   ONLINE_ROOM_CODE,
   normalizeOnlineName,
   onlineWsUrl,
   readOnlineAuthToken,
-  takeRequeueRequest,
   takeRoomRequest,
-  writeMatchOrigin,
   writeOnlineName,
   writeOnlineSession,
 } from "./online-session";
 import styles from "./online.module.css";
 
+/** Conta logada exibida na tela (o nome vem do servidor). */
+export interface OnlineAccount {
+  readonly kind: "signed-in";
+  readonly name: string;
+}
+
 export interface OnlineHubProps {
   /** `?seed=<n>` is only for tests/replay; absent means a random seed on the server. */
   readonly seedParam?: string;
-  /** `?notice=room-closed` shows why the hub brought the player back. */
+  /** `?notice=create-room` creates the room asked for at `/play`. */
   readonly noticeParam?: string;
-  /** Starters and saved decks offered in the hub (invalid saved decks included). */
+  /** Starters and saved decks (the room asked for at `/play` carries one). */
   readonly decks?: readonly OnlineDeckOption[];
   /** Conta logada exibida no hub (nome vem do servidor). */
   readonly account: OnlineAccount;
@@ -68,22 +44,11 @@ export interface OnlineHubProps {
   readonly accountId?: string;
   /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
   readonly authToken?: string;
-  /** `?mode=ranked` selects the ranked queue without changing the hub layout. */
-  readonly modeParam?: string;
   /** Cosméticos do assento (perfil premium); default Archive Gold. */
   readonly seatCosmetics?: SeatCosmetics;
-  /** Contas beta (#1209): usuários novos não veem Ranked nem o leaderboard. */
-  readonly betaAccess?: boolean;
 }
 
 type View = "home" | "private";
-
-type QueueFailure =
-  { readonly kind: "network" } | { readonly kind: "server"; readonly message: string };
-
-interface QueueState extends QueueViewState {
-  readonly deckKey: string;
-}
 
 function parseSeed(raw: string | undefined): { readonly seed?: number; readonly error?: string } {
   const text = raw?.trim() ?? "";
@@ -98,25 +63,8 @@ function parseSeed(raw: string | undefined): { readonly seed?: number; readonly 
   return { seed: value };
 }
 
-const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
-const CANCEL_NOTICE = "Search cancelled.";
-const OPPONENT_LEFT_NOTICE = "Your opponent left before the match started.";
-const OPPONENT_LEFT_REQUEUE_NOTICE =
-  "Your opponent left before the match started. Searching again…";
 const ROOM_CODE_ERROR = "Enter a room code (4–16 uppercase letters and digits).";
-const RANKED_AVAILABLE = true;
 const subscribeAuthToken = () => () => {};
-
-/** The queue failure copy per failure kind; server rejections keep the engine/server message. */
-export function queueErrorCopy(failure: QueueFailure): { title: string; text: string } {
-  if (failure.kind === "network") {
-    return {
-      title: "Could not reach the game server",
-      text: "Check your connection and try again.",
-    };
-  }
-  return { title: "Could not start the search", text: failure.message };
-}
 
 export function OnlineHub({
   seedParam,
@@ -125,41 +73,20 @@ export function OnlineHub({
   account,
   accountId,
   authToken: serverAuthToken,
-  modeParam,
   seatCosmetics = DEFAULT_SEAT_COSMETICS,
-  betaAccess = true,
 }: OnlineHubProps) {
   const router = useRouter();
   const online = useIsOnline();
   const mainRef = useRef<HTMLElement | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
-  const clientRef = useRef<QuickMatchClient | null>(null);
-  const startedAtRef = useRef<number | null>(null);
 
   const [view, setView] = useState<View>("home");
-  const [mode, setMode] = useState<MatchMode>(
-    betaAccess && modeParam === "ranked" ? "ranked" : "casual",
-  );
   const authTokenSnapshot = useCallback(
     () => readOnlineAuthToken(serverAuthToken),
     [serverAuthToken],
   );
   const authToken = useSyncExternalStore(subscribeAuthToken, authTokenSnapshot, authTokenSnapshot);
-  const [deckKey, setDeckKey] = useState<string>(() => defaultHubDeckKey(decks) ?? "");
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerDraft, setPickerDraft] = useState<string | undefined>(undefined);
-  const [queue, setQueue] = useState<QueueState | null>(null);
-  const [queueError, setQueueError] = useState<QueueFailure | null>(null);
-  const [notice, setNotice] = useState<string | null>(
-    noticeParam === "room-closed"
-      ? ROOM_CLOSED_NOTICE
-      : noticeParam === "opponent-left"
-        ? OPPONENT_LEFT_NOTICE
-        : null,
-  );
-  const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
-  const requeuedRef = useRef(false);
 
   const defaultSeatName = normalizeOnlineName(account.name) ?? "Player";
   const [name, setName] = useState(() => defaultSeatName);
@@ -177,16 +104,6 @@ export function OnlineHub({
 
   const parsedSeed = parseSeed(seedText);
   const seedError = parsedSeed.error ?? null;
-  const selectedDeck = decks.find((option) => deckOptionKey(option) === deckKey);
-  const effectiveAccount = account;
-  const rankedLocked = false;
-  const rankedUnavailable = mode === "ranked" && !RANKED_AVAILABLE;
-
-  useEffect(() => {
-    if (noticeParam === "room-closed")
-      window.history.replaceState(null, "", window.location.pathname);
-  }, [noticeParam]);
-
   useEffect(() => {
     const root = mainRef.current;
     if (pendingFocus === null || root === null) return;
@@ -195,246 +112,13 @@ export function OnlineHub({
     setPendingFocus(null);
   }, [pendingFocus]);
 
-  const timerActive = queue !== null && !queue.paused && !queue.hidden;
-
-  useEffect(() => {
-    if (!timerActive) return;
-    const startedAt = startedAtRef.current;
-    if (startedAt === null) return;
-    const tick = () => {
-      const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-      setQueue((current) =>
-        current === null || current.paused ? current : { ...current, elapsedSeconds: elapsed },
-      );
-    };
-    const interval = window.setInterval(tick, 1000);
-    return () => window.clearInterval(interval);
-  }, [timerActive]);
-
-  const disposeClient = useCallback(() => {
-    clientRef.current?.dispose();
-    clientRef.current = null;
-    startedAtRef.current = null;
-  }, []);
-
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       connectionRef.current?.dispose();
       connectionRef.current = null;
-      disposeClient();
-    };
-  }, [disposeClient]);
-
-  const clearFeedback = () => {
-    setQueueError(null);
-    setNotice(null);
-    setQueueNotice(null);
-  };
-
-  const startSearch = useCallback(
-    (kind: MatchMode, key: string, keepQueueNotice = false) => {
-      if (!online) {
-        setQueueError({
-          kind: "server",
-          message: "You're offline. Quick match needs a connection.",
-        });
-        setPendingFocus("retry-match");
-        return;
-      }
-      const option = decks.find((candidate) => deckOptionKey(candidate) === key);
-      if (option?.isLegal === false) return;
-      if (kind === "ranked" && (!RANKED_AVAILABLE || !betaAccess)) return;
-      disposeClient();
-      setQueueError(null);
-      setNotice(null);
-      if (!keepQueueNotice) setQueueNotice(null);
-      const startedAt = Date.now();
-      startedAtRef.current = startedAt;
-      setQueue({
-        kind,
-        deckKey: key,
-        deck: option,
-        elapsedSeconds: 0,
-        hidden: false,
-        paused: false,
-        cancelling: false,
-      });
-      setPendingFocus("queue-cancel");
-
-      const deck = option === undefined ? undefined : deckChoiceOf(option, seatCosmetics);
-      const joinMessage = queueJoinMessage({
-        mode: kind,
-        name: defaultSeatName,
-        ...(deck === undefined ? {} : { deck }),
-        ...(authToken === undefined ? {} : { authToken }),
-      });
-      let opened = false;
-      const fail = (failure: QueueFailure) => {
-        disposeClient();
-        setQueue(null);
-        setQueueNotice(null);
-        setQueueError(failure);
-        setPendingFocus("retry-match");
-      };
-      try {
-        const client = connectQuickMatch({
-          url: onlineWsUrl(),
-          onStatus(status) {
-            if (clientRef.current !== client) return;
-            if (status === "connected") {
-              opened = true;
-              if (!client.send(joinMessage)) fail({ kind: "network" });
-            } else if (status === "closed") {
-              if (!opened) {
-                fail({ kind: "network" });
-                return;
-              }
-              disposeClient();
-              setQueue((current) =>
-                current === null ? current : { ...current, paused: true, cancelling: false },
-              );
-              setPendingFocus("queue-retry");
-            }
-          },
-          onQueue(message) {
-            if (clientRef.current !== client) return;
-            if (
-              message.state === "matched" &&
-              message.roomCode !== undefined &&
-              message.seat !== undefined &&
-              message.token !== undefined
-            ) {
-              const { roomCode, seat, token } = message;
-              disposeClient();
-              writeOnlineSession(roomCode, token, seat);
-              writeMatchOrigin(roomCode, {
-                kind: "queue",
-                mode: kind,
-                ...(key === "" ? {} : { deckKey: key }),
-                ...(message.ratings === undefined ? {} : { ratings: message.ratings }),
-              });
-              setQueue(null);
-              router.push(`/online/room/${roomCode}`);
-            } else if (message.state === "cancelled") {
-              disposeClient();
-              setQueue(null);
-              setQueueNotice(null);
-              setNotice(CANCEL_NOTICE);
-              setPendingFocus("quick-match");
-            } else if (message.state === "waiting") {
-              setQueue((current) =>
-                current === null || current.cancelling
-                  ? current
-                  : {
-                      ...current,
-                      cancelling: false,
-                      ...(message.rating === undefined ? {} : { rating: message.rating.rating }),
-                      ...(message.position === undefined ? {} : { position: message.position }),
-                    },
-              );
-            }
-          },
-          onError(message) {
-            if (clientRef.current !== client) return;
-            fail({ kind: "server", message: message.message });
-          },
-        });
-        clientRef.current = client;
-      } catch {
-        startedAtRef.current = null;
-        setQueueError({ kind: "network" });
-        setPendingFocus("retry-match");
-      }
     },
-    [betaAccess, decks, defaultSeatName, disposeClient, online, router, seatCosmetics, authToken],
+    [],
   );
-
-  // A saída da partida encontrada e o "Find match" do /play voltam para a fila sozinhos.
-  useEffect(() => {
-    if ((noticeParam !== "opponent-left" && noticeParam !== "find-match") || !online) return;
-    const timer = window.setTimeout(() => {
-      if (requeuedRef.current) return;
-      requeuedRef.current = true;
-      const request = takeRequeueRequest();
-      if (request === null) return;
-      const hasDeck =
-        request.deckKey !== undefined &&
-        decks.some((option) => deckOptionKey(option) === request.deckKey);
-      const nextDeck = hasDeck ? request.deckKey : defaultHubDeckKey(decks);
-      const nextMode: MatchMode =
-        request.mode === "ranked" && !betaAccess ? "casual" : request.mode;
-      setMode(nextMode);
-      if (nextDeck !== undefined) setDeckKey(nextDeck);
-      startSearch(nextMode, nextDeck ?? "", true);
-      if (noticeParam === "opponent-left") setQueueNotice(OPPONENT_LEFT_REQUEUE_NOTICE);
-      else window.history.replaceState(null, "", window.location.pathname);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [betaAccess, decks, noticeParam, online, startSearch]);
-
-  const cancelSearch = () => {
-    const client = clientRef.current;
-    setQueueNotice(null);
-    if (client === null) {
-      setQueue(null);
-      return;
-    }
-    if (!client.cancel()) {
-      disposeClient();
-      setQueue(null);
-      setNotice(CANCEL_NOTICE);
-      setPendingFocus("quick-match");
-      return;
-    }
-    setQueue((current) => (current === null ? current : { ...current, cancelling: true }));
-  };
-
-  const hideQueue = () => {
-    setQueue((current) => (current === null ? current : { ...current, hidden: true }));
-    setPendingFocus("queue-show");
-  };
-
-  const showQueue = () => {
-    setQueue((current) => (current === null ? current : { ...current, hidden: false }));
-    setPendingFocus("queue-hide");
-  };
-
-  const retryQueue = () => {
-    if (queue !== null) {
-      startSearch(queue.kind, queue.deckKey);
-      return;
-    }
-    startSearch(mode, deckKey);
-  };
-
-  const chooseMode = (next: MatchMode) => {
-    setMode(next === "ranked" && !betaAccess ? "casual" : next);
-    setQueueError(null);
-    setNotice(null);
-    setQueueNotice(null);
-  };
-
-  const openPicker = () => {
-    setPickerDraft(deckKey);
-    setPickerOpen(true);
-    clearFeedback();
-  };
-
-  const closePicker = (focusKey = "deck-change") => {
-    setPickerOpen(false);
-    setPickerDraft(undefined);
-    setPendingFocus(focusKey);
-  };
-
-  const applyDeck = (option: OnlineDeckOption) => {
-    setDeckKey(deckOptionKey(option));
-    setPickerOpen(false);
-    setPickerDraft(undefined);
-    clearFeedback();
-    setPendingFocus(
-      betaAccess && (rankedLocked || rankedUnavailable) ? "mode-ranked" : "quick-match",
-    );
-  };
 
   const goHome = () => {
     setView("home");
@@ -442,7 +126,6 @@ export function OnlineHub({
     setInlineJoinError(null);
     setWatchError(null);
     setCreateError(null);
-    setNotice(null);
   };
 
   const openPrivate = () => {
@@ -450,7 +133,6 @@ export function OnlineHub({
     setJoinError(null);
     setInlineJoinError(null);
     setWatchError(null);
-    setNotice(null);
     setPendingFocus("online-create-name");
   };
 
@@ -538,7 +220,6 @@ export function OnlineHub({
       if (request === null) return;
       window.history.replaceState(null, "", window.location.pathname);
       const option = decks.find((candidate) => deckOptionKey(candidate) === request.deckKey);
-      if (option !== undefined) setDeckKey(request.deckKey);
       setPractice(request.undo);
       setView("private");
       startCreate({
@@ -621,194 +302,12 @@ export function OnlineHub({
       </span>
       <span className={styles.accountText}>
         <span className={styles.accountName} data-testid="account-name">
-          {effectiveAccount.name}
+          {account.name}
         </span>
-        <span className={styles.accountSub}>
-          {effectiveAccount.rating === undefined
-            ? "Signed in"
-            : `Ranked ${effectiveAccount.rating}`}
-        </span>
+        <span className={styles.accountSub}>Signed in</span>
       </span>
     </div>
   );
-
-  const deckSummary =
-    selectedDeck === undefined ? null : (
-      <div className={`${styles.deckRow} ${styles.findDeckRow}`} data-testid="deck-summary">
-        <DeckArt option={selectedDeck} size="feature" />
-        <span className={styles.deckInfo}>
-          <span className={styles.eyebrow}>Your deck</span>
-          <span className={styles.deckName} data-testid="selected-deck-name">
-            {selectedDeck.name}
-          </span>
-          <span className={styles.deckMeta}>{deckMeta(selectedDeck)}</span>
-          <DeckBadge legal={selectedDeck.isLegal} />
-        </span>
-        <button
-          type="button"
-          className={`${styles.secondary} ${styles.deckChange}`}
-          data-testid="deck-change"
-          aria-label="Change deck"
-          disabled={queue !== null}
-          onClick={openPicker}
-        >
-          <RefreshCw aria-hidden="true" size={15} />
-          Change
-        </button>
-      </div>
-    );
-
-  const unavailableNotice = rankedUnavailable ? (
-    <div
-      className={`${styles.notice} ${styles.noticeGold}`}
-      id="ranked-note"
-      data-testid="ranked-unavailable"
-    >
-      <span className={styles.noticeIcon} aria-hidden="true">
-        <Lock size={16} strokeWidth={1.8} />
-      </span>
-      <div className={styles.noticeBody}>
-        <p className={styles.noticeTitle}>Ranked isn&apos;t available yet</p>
-        <p className={styles.noticeText}>
-          Ranked play needs the rating service. Play Casual while Ranked is on the way.
-        </p>
-        <div className={styles.noticeActions}>
-          <button
-            type="button"
-            className={styles.primary}
-            data-testid="play-casual"
-            onClick={() => {
-              chooseMode("casual");
-              setPendingFocus("mode-casual");
-            }}
-          >
-            Play Casual instead
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : null;
-
-  const errorBody =
-    queueError === null ? null : (
-      <div className={styles.alert} role="alert" data-testid="queue-error">
-        <p className={styles.alertTitle}>{queueErrorCopy(queueError).title}</p>
-        <p className={styles.alertText}>{queueErrorCopy(queueError).text}</p>
-      </div>
-    );
-
-  const leaderboardLink =
-    betaAccess && mode === "ranked" ? (
-      <p className={styles.leaderboardRow}>
-        <Link href="/leaderboard" className={styles.leaderboardLink} data-testid="leaderboard-link">
-          <Trophy aria-hidden="true" size={14} strokeWidth={1.8} />
-          View leaderboard
-        </Link>
-      </p>
-    ) : null;
-
-  const findBody = (() => {
-    if (pickerOpen) {
-      return (
-        <OnlineDeckPicker
-          decks={decks}
-          selectedKey={pickerDraft ?? deckKey}
-          onSelect={setPickerDraft}
-          onUse={applyDeck}
-          onCancel={() => closePicker()}
-        />
-      );
-    }
-    if (queue !== null && !queue.hidden) {
-      return (
-        <QueuePanel
-          view={queue}
-          cancelRef={undefined}
-          onHide={hideQueue}
-          onCancel={cancelSearch}
-          onRetry={retryQueue}
-        />
-      );
-    }
-    if (queueError !== null) {
-      return (
-        <div className={styles.findGrid}>
-          {selectedDeck === undefined ? null : (
-            <div className={styles.findDeckCol}>{deckSummary}</div>
-          )}
-          <div className={styles.findControls}>
-            <MatchModeChoice
-              mode={mode}
-              account={effectiveAccount}
-              showRanked={betaAccess}
-              onChange={chooseMode}
-            />
-            {leaderboardLink}
-            {errorBody}
-            <div className={styles.ctaRow}>
-              <button
-                type="button"
-                className={styles.primary}
-                data-testid="retry-match"
-                onClick={retryQueue}
-              >
-                <RefreshCw aria-hidden="true" size={15} />
-                Try again
-              </button>
-              <p className={styles.hint}>Your deck and mode are kept.</p>
-            </div>
-          </div>
-        </div>
-      );
-    }
-    const ctaLabel = mode === "ranked" ? "Find Ranked match" : "Find Casual match";
-    return (
-      <div className={styles.findGrid}>
-        {selectedDeck === undefined ? null : (
-          <div className={styles.findDeckCol}>{deckSummary}</div>
-        )}
-        <div className={styles.findControls}>
-          <MatchModeChoice
-            mode={mode}
-            account={effectiveAccount}
-            rankedLocked={rankedLocked}
-            showRanked={betaAccess}
-            onChange={chooseMode}
-          />
-          {leaderboardLink}
-          {unavailableNotice}
-          {rankedLocked || rankedUnavailable ? null : (
-            <div className={styles.ctaRow}>
-              <button
-                type="button"
-                className={styles.primary}
-                data-testid="quick-match"
-                disabled={selectedDeck?.isLegal === false || !online}
-                aria-disabled={!online || undefined}
-                onClick={() => startSearch(mode, deckKey)}
-              >
-                <Search aria-hidden="true" size={16} strokeWidth={1.8} />
-                {ctaLabel}
-              </button>
-              <p className={styles.hint}>You can cancel any time.</p>
-              {notice !== null &&
-              notice !== ROOM_CLOSED_NOTICE &&
-              notice !== OPPONENT_LEFT_NOTICE ? (
-                <p className={styles.hint} role="status" data-testid="online-hub-notice">
-                  {notice}
-                </p>
-              ) : null}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  })();
-
-  const queueBar =
-    queue !== null && queue.hidden ? (
-      <QueueBar view={queue} onShow={showQueue} onCancel={cancelSearch} onRetry={retryQueue} />
-    ) : null;
 
   const friendCards = (
     <div className={styles.friendGrid}>
@@ -1121,39 +620,11 @@ export function OnlineHub({
           <div className={styles.pageHeadCopy}>
             <p className={styles.kicker}>Online</p>
             <h1 className={styles.pageTitle}>Play online</h1>
-            <p className={styles.lede}>
-              {betaAccess
-                ? "Pick a deck, then play a stranger in Casual or Ranked, or invite a friend."
-                : "Pick a deck, then play a stranger in Casual, or invite a friend."}
-            </p>
+            <p className={styles.lede}>Create a room, join a friend or watch a match.</p>
           </div>
           {accountChip}
         </header>
         {offlineBanner}
-        {notice === ROOM_CLOSED_NOTICE || notice === OPPONENT_LEFT_NOTICE ? (
-          <p className={styles.banner} role="status" data-testid="online-hub-notice">
-            {notice}
-          </p>
-        ) : null}
-        {queueNotice !== null && queue !== null ? (
-          <p className={styles.banner} role="status" data-testid="online-hub-notice">
-            {queueNotice}
-          </p>
-        ) : null}
-        {queueBar}
-        {queue !== null && queue.hidden ? null : (
-          <section className={styles.card} aria-labelledby="find-title" data-testid="find-panel">
-            <div className={styles.panelHead}>
-              <h2 id="find-title" className={styles.cardTitle}>
-                Find a match
-              </h2>
-              <span className={styles.hint}>
-                {pickerOpen ? "Choose a deck." : "Choose a deck, then a mode."}
-              </span>
-            </div>
-            {findBody}
-          </section>
-        )}
         {friendCards}
       </div>
     </main>
