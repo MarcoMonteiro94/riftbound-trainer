@@ -232,7 +232,7 @@ describe("#1365 personas:measure", () => {
       "--pairs=2",
     ]);
 
-  it("controle: a persona enfraquecida fica abaixo da original", async () => {
+  it("controle: a persona enfraquecida não aparece melhor que a original", async () => {
     const report = await runPersonaMeasure(control(), {
       cache: fileRulerCache(undefined, 0),
       versionOf,
@@ -240,10 +240,11 @@ describe("#1365 personas:measure", () => {
     });
     expect(report.errors).toEqual([]);
     expect(report.control!.difference.games).toBe(32);
-    expect(report.control!.difference.difference).toBeLessThan(0);
+    // 32 partidas reais não provam nem o sinal: ele muda a cada PR de motor (#1406, #1413).
+    // Aqui basta que a enfraquecida não seja melhor fora do IC95%; a direção é do teste abaixo.
+    expect(report.control!.difference.interval.low).toBeLessThanOrEqual(0);
   }, 900_000);
 
-  // Com 32 partidas reais o IC95% passa ou não por sorte: o intervalo é cobrado com motor falso.
   it("controle: diferença clara não empata no IC95%", async () => {
     const report = await runPersonaMeasure(control(), {
       cache: fileRulerCache(undefined, 0),
