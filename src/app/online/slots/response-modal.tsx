@@ -395,6 +395,11 @@ function ResponseDialog({
             <h2 id={titleId} className={styles.headTitle}>
               {response.top.name}
             </h2>
+            {response.top.moves === null ? null : (
+              <p className={styles.headSub} data-testid="response-moves">
+                {response.top.moves}
+              </p>
+            )}
             <p className={styles.headSub}>{headSub}</p>
           </div>
           <div className={styles.headTools}>

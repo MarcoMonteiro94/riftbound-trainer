@@ -13,20 +13,21 @@ const setup = () =>
     defsOf(pursuit, poro, sword),
   );
 
-/** Answers the choices made as the spell is played: unit and Equipment. */
+/** Answers the choices made as the spell is played: unit, Equipment and destination (355.4). */
 function choose(game: ReturnType<typeof setup>, gear: string, attach: boolean) {
   while (game.state.pendingDecision !== null) {
+    if (game.state.pendingDecision.kind === "chooseLocation") {
+      game.decide(game.state.battlefields[0]!.card);
+      continue;
+    }
     const options = optionsOf(game);
     if (options.includes(gear as never)) game.decide(attach ? [gear] : []);
     else game.decide([options[0]!]);
   }
 }
 
-/** Resolves; only the Move's destination is still to be chosen. */
+/** Resolves: nothing is left to choose. */
 function resolve(game: ReturnType<typeof setup>) {
-  settle(game);
-  expect(game.state.pendingDecision).toMatchObject({ kind: "chooseLocation" });
-  game.decide(game.state.battlefields[0]!.card);
   settle(game);
   expect(game.state.pendingDecision).toBeNull();
 }

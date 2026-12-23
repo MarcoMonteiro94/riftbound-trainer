@@ -28,6 +28,7 @@ import {
   describeAnswer,
   askingChainItem,
   describeItems,
+  destinationPrompt,
   pendingTriggerOf,
   triggerEffect,
   distributeBounds,
@@ -774,7 +775,9 @@ export function ChooseLocationPanel({ seat, decision, defs }: DecisionPanelProps
   const options = decision.options.filter((option): option is string => typeof option === "string");
   return (
     <div className={styles.panel} role="group" aria-label="Choose a location">
-      <p className={styles.lead}>Choose a location.</p>
+      <p className={styles.lead}>
+        {destinationPrompt(view, defs, decision) ?? "Choose a location"}.
+      </p>
       <ul className={styles.options}>
         {options.map((option, index) => {
           const label = locationLabel(option, battlefields);

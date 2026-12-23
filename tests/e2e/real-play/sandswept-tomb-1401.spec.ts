@@ -78,11 +78,11 @@ test("Sandswept Tomb discounts Ride The Wind without recycling a Rune", async ({
   await proof.shot("1-before-ride-the-wind");
 
   await playFromHand(page, "Ride The Wind");
-  // The spell resolves and asks where to move the unit; answering closes the Decision
+  // #1418: the destination is asked while the spell is played; answering closes the Decision
   // sheet, which hides the board from the accessibility tree while it is open.
   const decision = page.getByTestId("decision");
   await expect(decision).toBeVisible();
-  await expect(decision).toContainText("Choose a location");
+  await expect(decision).toContainText("choose where Ravenbloom Student moves");
   await decision.getByRole("button", { name: "Base", exact: true }).click();
   await expect.poll(async () => (await runesText(page).catch(() => "")) !== beforeText).toBe(true);
 

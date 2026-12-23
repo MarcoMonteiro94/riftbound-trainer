@@ -7,8 +7,8 @@
  * Linha (motor): p2 joga Daring Poro; p1 joga Vex - Apathetic e a move para o
  * battlefield 0; p2 move o Poro para o battlefield 1; no turno 3 p1 move a Vex
  * para o battlefield 0, joga Discipline nela, p2 responde com Inferna (Ambush)
- * no battlefield 1 (Vex stuna a Inferna); depois p1 joga Charm e move a Inferna
- * para a base do p2. Antes: Inferna fica em Forbidding Waste. Depois: vai para
+ * no battlefield 1 (Vex stuna a Inferna); depois p1 joga Charm na Inferna, escolhendo
+ * já ao jogar a base do p2 como destino (#1418). Antes: Inferna fica em Forbidding Waste. Depois: vai para
  * a Base do p2.
  *
  * A seed 55 foi encontrada no motor (createGame + setup online): mãos iniciais
@@ -414,20 +414,21 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
     ).toBe(true);
     expect(before.p2Base.some((label) => label.startsWith("Inferna"))).toBe(false);
 
-    // p1 joga Charm e escolhe a Inferna; quando Charm resolve, escolhe Base.
+    // p1 joga Charm, escolhe a Inferna e já o destino (355.4), antes de a Chain resolver.
     await playCardFromHand(p1, "Charm");
-    await chooseTargetOnline(p1, "Inferna");
-    await passPriorityUntil(p1, p2, async () => {
-      const decision = p1.getByTestId("decision");
-      return (
-        (await visible(decision)) &&
-        (await decision
-          .getByRole("button", { name: "Base", exact: true })
-          .isVisible()
-          .catch(() => false))
-      );
-    });
-    await p1.getByTestId("decision").getByRole("button", { name: "Base", exact: true }).click();
+    const decision = p1.getByTestId("decision");
+    await decision
+      .getByRole("button", { name: /^Inferna$/ })
+      .first()
+      .click();
+    const confirmTarget = decision.getByRole("button", { name: "Confirm", exact: true });
+    if (await visible(confirmTarget)) await confirmTarget.click();
+    await decision.getByRole("button", { name: "Base", exact: true }).click();
+    await expect(decision).toHaveCount(0);
+    // O oponente vê o destino na Chain antes de responder.
+    await expect(p2.getByRole("list", { name: "Chain items", includeHidden: true })).toContainText(
+      "Inferna to Base",
+    );
     await passPriorityUntil(p1, p2, async () => {
       const notice = p1.getByTestId("online-priority-notice");
       return (

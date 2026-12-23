@@ -383,11 +383,14 @@ function projectFor(state: GameState, viewer: Seat | null, openSpectator = false
                   ("totalMight" in state.pendingDecision.params ||
                     "deflect" in state.pendingDecision.params ||
                     "source" in state.pendingDecision.params ||
+                    "units" in state.pendingDecision.params ||
                     "earlier" in state.pendingDecision.params)
                 ? Object.fromEntries(
                     Object.entries(state.pendingDecision.params).filter(
                       // #639: `source` may be a card still in its player's hand.
-                      ([key]) => !["totalMight", "deflect", "source", "earlier"].includes(key),
+                      // #1418: `units` says what that card chose to move.
+                      ([key]) =>
+                        !["totalMight", "deflect", "source", "earlier", "units"].includes(key),
                     ),
                   )
                 : state.pendingDecision.params,

@@ -46,7 +46,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "Chronobreak:unit": "order among the units it just banished",
   "Arise!:chosen": "tokens created by this resolution (#1390)",
   // Desvios conhecidos, fora desta issue.
-  "Dragon's Rage:other": "needs the move destination at play time (355.4)",
   "Battle Preparations:runes": "friendly runes, chosen after the cost exhausts them",
   "Azir - Ascendant:equipment": "friendly Equipment, no Deflect",
 };

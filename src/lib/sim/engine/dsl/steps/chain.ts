@@ -52,6 +52,7 @@ import {
   executionsOf,
   executionView,
   recordNewTargets,
+  frameOfItem,
   remadeSpecs,
   revalidateTargets,
   splitBonusOf,
@@ -59,6 +60,7 @@ import {
   targetRequest,
   type TargetSpec,
 } from "../targets";
+import { NO_DESTINATION, pendingDestinations } from "../destinations";
 
 /** 426.1.a.1: where a countered card goes instead of its owner's Trash. */
 export type CounterDestination = "hand" | "trash" | "banish";
@@ -353,6 +355,9 @@ interface NewChoicesMemo {
   readonly index: number;
   /** Keyed by `executionBind`. */
   readonly chosen: Readonly<Record<string, CardInstanceId[]>>;
+  /** Once the targets are remade: the destinations so far, and the one asked. */
+  readonly destinations?: Readonly<Record<string, string>>;
+  readonly destination?: string;
 }
 
 function itemById(draft: Draft<GameState>, id: ChainItemId): Draft<ChainItem> | undefined {
@@ -361,8 +366,11 @@ function itemById(draft: Draft<GameState>, id: ChainItemId): Draft<ChainItem> | 
 
 /** 753: every choice of `item`, of each execution of its [Repeat] (820.2). */
 function hasRemadeSpecs(state: GameState, item: ChainItem, defs: CardDefinitionMap): boolean {
-  return executionsOf(item).some(
-    (execution) => remadeSpecs(state, executionView(item, execution), defs).length > 0,
+  return (
+    Object.keys(item.frame?.destinations ?? {}).length > 0 ||
+    executionsOf(item).some(
+      (execution) => remadeSpecs(state, executionView(item, execution), defs).length > 0,
+    )
   );
 }
 
@@ -412,9 +420,55 @@ function remakeFrom(
       chosen[bind] = [];
     }
   }
+  return remakeDestinations(draft, item, all, chosen, {}, env);
+}
+
+/**
+ * 752.1: after the targets, the destinations the item chose are chosen again,
+ * then everything is recorded. A Move with nowhere to go now, that had
+ * somewhere to go before, negates the instruction (753.2).
+ */
+function remakeDestinations(
+  draft: Draft<GameState>,
+  item: ChainItem,
+  all: readonly { readonly bind: string; readonly spec: TargetSpec }[],
+  chosen: Record<string, CardInstanceId[]>,
+  destinations: Record<string, string>,
+  env: StepEnv,
+): StepOutcome {
+  const state = draft as GameState;
+  const before = item.frame?.destinations ?? {};
+  const frame = { ...frameOfItem(item), targets: chosen };
+  delete (frame as { destinations?: unknown }).destinations;
+  const remade: ChainItem = { ...item, frame };
+  for (const run of executionsOf(item)) {
+    for (const move of pendingDestinations(state, remade, env.ctx.defs, env.ctx.rules, run)) {
+      // Never chosen (asked as it resolves), or already remade.
+      if (!Object.hasOwn(before, move.key) || Object.hasOwn(destinations, move.key)) continue;
+      if (move.options.length === 0 && before[move.key] !== NO_DESTINATION) {
+        return { did: false, value: [] };
+      }
+      if (move.options.length > 1) {
+        const memo: NewChoicesMemo = {
+          item: item.id,
+          execution: run,
+          index: 0,
+          chosen,
+          destinations,
+          destination: move.key,
+        };
+        return {
+          ask: move.request,
+          seat: item.controller,
+          memo: memo as unknown as DecisionValue,
+        };
+      }
+      destinations[move.key] = move.options[0] ?? NO_DESTINATION;
+    }
+  }
   const target = itemById(draft, item.id);
   if (!target) throw new InternalEngineError(`newChoices: item ${item.id} left the chain`);
-  recordNewTargets(target, all, chosen, env.ctx.events, draft as GameState);
+  recordNewTargets(target, all, chosen, env.ctx.events, draft as GameState, destinations);
   return { did: true, value: [objectIdOf(item)] };
 }
 
@@ -433,6 +487,22 @@ const newChoicesHandler: StepHandler<NewChoicesStep> = {
     const item = itemById(draft, saved.item);
     if (!item) throw new InternalEngineError(`newChoices: item ${saved.item} left the chain`);
     const { execution, index } = saved;
+    if (saved.destination !== undefined) {
+      // The targets are all remade: only the destinations are left.
+      const all = executionsOf(item as ChainItem).flatMap((run) =>
+        remadeSpecs(draft as GameState, executionView(item as ChainItem, run), env.ctx.defs).map(
+          (spec) => ({ bind: executionBind(spec.bind, run), spec }),
+        ),
+      );
+      return remakeDestinations(
+        draft,
+        item as ChainItem,
+        all,
+        { ...saved.chosen },
+        { ...saved.destinations, [saved.destination]: String(answer) },
+        env,
+      );
+    }
     const view = executionView(item as ChainItem, execution);
     const spec = remadeSpecs(draft as GameState, view, env.ctx.defs)[index]!;
     const chosen = {
@@ -471,6 +541,9 @@ const repeatExecutionHandler: StepHandler<RepeatExecutionStep> = {
       did: false,
       value: [],
       retarget: next.targets,
+      ...(view.frame!.destinations === undefined
+        ? {}
+        : { redestinations: view.frame!.destinations }),
       remodes: next.modes,
       invalid: next.invalid ?? [],
       rebind: step.bindings,

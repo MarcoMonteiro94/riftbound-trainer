@@ -236,6 +236,12 @@ describe("Sandswept Tomb: Each spell that chooses one or more units here that ar
         intent.type === "playCard" && intent.cardId === cardId,
     );
 
+  /** 355.4: Ride The Wind asks its destination before it is paid. */
+  const chooseDestination = (game: Game) => {
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseLocation" });
+    game.decide(game.state.pendingDecision!.options[0]);
+  };
+
   const runesLeft = (game: Game) =>
     game.state.players.p1.base.filter((id) => game.state.cards[id]?.defId === chaosRune.id).length;
   const recycles = (payWith: Extract<IntentInput, { type: "playCard" }>["payWith"]) =>
@@ -258,6 +264,7 @@ describe("Sandswept Tomb: Each spell that chooses one or more units here that ar
     expect(cost).toEqual({ energy: 2, power: [] });
     expect(picks!.some((pick) => pick.ability === "recycle")).toBe(false);
     game.apply(intent!);
+    chooseDestination(game);
     expect(runesLeft(game)).toBe(2);
     expect(game.state.runePools.p1.power.chaos ?? 0).toBe(0);
   });
@@ -268,6 +275,7 @@ describe("Sandswept Tomb: Each spell that chooses one or more units here that ar
     const intent = offer(game, cardId!)!;
     expect(intent).toBeDefined();
     game.apply(intent);
+    chooseDestination(game);
     expect(runesLeft(game)).toBe(3);
     const ready = game.state.players.p1.base.filter(
       (id) => game.state.cards[id]?.defId === chaosRune.id && !game.state.cards[id]!.exhausted,
@@ -292,6 +300,7 @@ describe("Sandswept Tomb: Each spell that chooses one or more units here that ar
     expect(intent).toBeDefined();
     expect(recycles(intent.payWith)).toBe(true);
     game.apply(intent);
+    chooseDestination(game);
     expect(runesLeft(game)).toBe(1);
     expect(game.state.runePools.p1.power.chaos ?? 0).toBe(0);
   });
@@ -303,6 +312,7 @@ describe("Sandswept Tomb: Each spell that chooses one or more units here that ar
     expect(recycles(insideIntent.payWith)).toBe(false);
     inside.game.apply(insideIntent);
     inside.game.decide([inside.tombUnit!]);
+    chooseDestination(inside.game);
     expect(inside.game.state.chain.items.length).toBeGreaterThan(0);
     expect(runesLeft(inside.game)).toBe(2);
     expect(inside.game.state.runePools.p1.power.chaos ?? 0).toBe(0);
@@ -313,6 +323,7 @@ describe("Sandswept Tomb: Each spell that chooses one or more units here that ar
     expect(recycles(outsideIntent.payWith)).toBe(false);
     outside.game.apply(outsideIntent);
     outside.game.decide([outside.outside]);
+    chooseDestination(outside.game);
     expect(outside.game.state.chain.items.length).toBeGreaterThan(0);
     expect(runesLeft(outside.game)).toBe(1);
     expect(outside.game.state.runePools.p1.power.chaos ?? 0).toBe(0);

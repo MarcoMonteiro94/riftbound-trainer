@@ -54,6 +54,12 @@ import {
 } from "../types";
 import { canonicalPayment } from "../payment";
 import { locationOf } from "../query";
+import {
+  destinationChoiceKey,
+  NO_DESTINATION,
+  pendingDestinations,
+  recordDestination,
+} from "./destinations";
 import { withinHiddenBattlefield } from "./hidden-restriction";
 import { locateCard } from "../zones";
 import { payCost, spendContext } from "../runes";
@@ -187,7 +193,7 @@ export function targetChoiceKey(bind: string): string {
  * resolution step creates (a discard, a sacrifice), so neither branch is a
  * target chosen now (#1176: the branch's choices happen while resolving).
  */
-function ifAtPlay(state: GameState, step: IfStep, ctx: EvalContext): boolean | undefined {
+export function ifAtPlay(state: GameState, step: IfStep, ctx: EvalContext): boolean | undefined {
   if (![...boundNames(step.condition)].every((name) => Object.hasOwn(ctx.bindings, name))) {
     return undefined;
   }
@@ -214,16 +220,29 @@ export function targetSpecsOf(
   ifBranch?: (step: IfStep) => boolean | undefined,
 ): TargetSpec[] {
   const out: TargetSpec[] = [];
+  walkPlayed(program, modes, ifBranch, (step) => {
+    if (step.kind === "choose" && step.when === "resolution") return;
+    if (step.kind === "choose" || step.kind === "split" || step.kind === "chooseEachLocation") {
+      if (accept === undefined || accept(step)) out.push(step);
+    }
+  });
+  return out;
+}
+
+/**
+ * The steps of `program` whose choices are made as it is played (or finalized),
+ * in order: not those of a Reflexive or Delayed Trigger it creates (355.5.b),
+ * only the chosen `modes` of a `chooseMode` and only the branch of an `if`
+ * `ifBranch` can decide (both branches without it).
+ */
+export function walkPlayed(
+  program: Step | undefined,
+  modes: readonly number[],
+  ifBranch: ((step: IfStep) => boolean | undefined) | undefined,
+  visit: (step: Step) => void,
+): void {
   const walk = (step: Step): void => {
     switch (step.kind) {
-      case "choose":
-        if (step.when === "resolution") return;
-        if (accept === undefined || accept(step)) out.push(step);
-        return;
-      case "split":
-      case "chooseEachLocation":
-        if (accept === undefined || accept(step)) out.push(step);
-        return;
       case "sequence":
         step.steps.forEach(walk);
         return;
@@ -256,12 +275,11 @@ export function targetSpecsOf(
           });
         return;
       default:
-        // `doThis`, `doModes`, `createDelayed` and the other actions choose nothing now.
-        return;
+        // `doThis`, `doModes`, `createDelayed` choose nothing now; actions are only visited.
+        visit(step);
     }
   };
   if (program) walk(program);
-  return out;
 }
 
 /** The `payload.type` of a Reflexive Trigger's item (389.1, `reflexive.ts`). */
@@ -358,23 +376,39 @@ export function executionsOf(item: ChainItem): number[] {
   return [...found].sort((a, b) => a - b);
 }
 
-/** `item` as one execution sees it: its own targets (by plain `bind`) and modes. */
+/** The entries of `record` chosen for `execution`, by their plain name. */
+function ofExecution<T>(record: Readonly<Record<string, T>>, execution: number): Record<string, T> {
+  const own: Record<string, T> = {};
+  for (const [key, value] of Object.entries(record)) {
+    const [bind, suffix] = key.split("#");
+    if (Number(suffix ?? 1) === execution) own[bind!] = value;
+  }
+  return own;
+}
+
+/** `item` as one execution sees it: its own targets and destinations (by plain name) and modes. */
 export function executionView(item: ChainItem, execution: number): ChainItem {
   const frame = frameOfItem(item);
-  const targets: Record<string, readonly CardInstanceId[]> = {};
-  for (const [key, ids] of Object.entries(frame.targets)) {
-    const [bind, suffix] = key.split("#");
-    if (Number(suffix ?? 1) === execution) targets[bind!] = ids;
-  }
+  const targets = ofExecution(frame.targets, execution);
   const modes = execution === 1 ? frame.modes : (frame.repeatModes?.[execution - 2] ?? []);
-  return { ...item, frame: { ...frame, targets, modes } };
+  return {
+    ...item,
+    frame: {
+      ...frame,
+      targets,
+      modes,
+      ...(frame.destinations === undefined
+        ? {}
+        : { destinations: ofExecution(frame.destinations, execution) }),
+    },
+  };
 }
 
 /* ---------------------------------------------------------------- */
 /*  Legality (355.9, 359.3.e.2)                                     */
 /* ---------------------------------------------------------------- */
 
-function evalCtxOf(
+export function evalCtxOf(
   frame: ExecutorFrame,
   defs: CardDefinitionMap,
   rules: EvalContext["rules"],
@@ -721,12 +755,14 @@ export function chooseExecutionTargets(
     undefined,
     conditionCtx === undefined ? undefined : (step) => ifAtPlay(state, step, conditionCtx),
   );
-  if (rawSpecs.length === 0) return;
+  if (rawSpecs.length === 0) {
+    chooseDestinations(state, item, env, execution);
+    return;
+  }
   if (!env.rules || !env.choose) {
     throw new InternalEngineError("chooseTargets needs the rules and a chooser");
   }
   const specs = rawSpecs.filter((spec) => specApplies(state, spec, conditionCtx!));
-  if (specs.length === 0) return;
   const self = item.kind === "card" ? item.sourceId : undefined;
   const optionsOf = (spec: TargetSpec, known: Readonly<Record<string, CardInstanceId[]>>) =>
     legalTargets(state, spec, evalCtxOf(frame, env.defs, env.rules!, known), self);
@@ -805,6 +841,33 @@ export function chooseExecutionTargets(
     if (targets.length > 0) {
       env.events?.push(targetedEvent(item as ChainItem, targets, state));
     }
+  }
+  // 355.4: the Move Destinations come after the units that Move are known.
+  if (!awaiting) chooseDestinations(state, item, env, execution);
+}
+
+/** 355.4: the destination of each Move of one execution of `item`, before it is paid. */
+function chooseDestinations(
+  state: GameState,
+  item: Draft<ChainItem>,
+  env: FinalizationEnv,
+  execution: number,
+): void {
+  if (env.rules === undefined) return;
+  for (const move of pendingDestinations(
+    state,
+    item as ChainItem,
+    env.defs,
+    env.rules,
+    execution,
+  )) {
+    const answer =
+      move.options.length === 0
+        ? NO_DESTINATION
+        : env.choose!(destinationChoiceKey(move.key), move.seat, move.request);
+    // Awaited: the play is redone with the answer.
+    if (answer === undefined) return;
+    recordDestination(item, move.key, answer as string);
   }
 }
 
@@ -1011,6 +1074,22 @@ export function finalizeTriggerTargets(
     if (asked !== null) return "waiting";
     // Answered at once (one legal answer): the continuation recorded it.
   }
+  // 355.4, 355.5.b: a trigger chooses its Move Destinations as it is finalized, too.
+  for (const move of pendingDestinations(state, item as ChainItem, ctx.defs, ctx.rules, 1)) {
+    if (move.options.length <= 1) {
+      recordDestination(item, move.key, move.options[0] ?? NO_DESTINATION);
+      continue;
+    }
+    const asked = askDecision(
+      draft,
+      move.seat,
+      move.request,
+      TRIGGER_DESTINATION_CONTINUATION,
+      { item: item.id, key: move.key } as unknown as DecisionValue,
+      ctx,
+    );
+    if (asked !== null) return "waiting";
+  }
   // 404.2, 405: the Deflect of everything chosen is paid before it is finalized.
   const owed = deflectOf(state, item as ChainItem, ctx);
   if (owed > 0 && item.payload.deflectPaid !== true) {
@@ -1162,6 +1241,19 @@ export const resumeTriggerTargets: DecisionContinuation = (draft, answer, saved)
   appendTargets(item, bind, answer as CardInstanceId[]);
 };
 
+/** The continuation of a triggered ability's Move Destination decision (355.4). */
+export const TRIGGER_DESTINATION_CONTINUATION = "triggerDestination";
+
+/** Records the answer to a triggered ability's Move Destination decision. */
+export const resumeTriggerDestination: DecisionContinuation = (draft, answer, saved) => {
+  const { item: id, key } = saved as unknown as { item: ChainItemId; key: string };
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (!item || item.status !== "pending") {
+    throw new InternalEngineError(`No Pending item ${String(id)} to choose a destination for`);
+  }
+  recordDestination(item, key, String(answer));
+};
+
 /** 403.4: a Pending item leaves the chain without being Finalized (not a counter, 403.4.a). */
 function removePending(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
   const item = draft.chain.items.find((candidate) => candidate.id === id);
@@ -1248,10 +1340,14 @@ export function recordNewTargets(
   chosen: Readonly<Record<string, readonly CardInstanceId[]>>,
   events: GameEvent[],
   state?: GameState,
+  destinations: Readonly<Record<string, string>> = {},
 ): void {
   item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
   item.frame.targets = {};
   delete item.frame.invalid;
+  for (const [key, destination] of Object.entries(destinations)) {
+    recordDestination(item, key, destination);
+  }
   for (const { bind } of choices) {
     const targets = chosen[bind] ?? [];
     recordTargets(item, bind, targets);

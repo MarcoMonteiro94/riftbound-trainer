@@ -44,6 +44,7 @@ import { InternalEngineError } from "../../errors";
 import { addEffect, sourceOnBoard, turnWindowEnd, thisTurnEnded } from "../../layers";
 import { changeController, moveGears, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
+import { moveKey } from "../destinations";
 import { queueConquerEffects } from "../triggers";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
@@ -568,7 +569,7 @@ function sameLocation(a: Location, b: Location): boolean {
  * The locations `chosen` offers the controller: their Base and every
  * battlefield, or with `step.filter` only the battlefields matching it.
  */
-function chosenLocations(state: GameState, step: MoveStep, env: StepEnv, actor: Seat) {
+export function chosenLocations(state: GameState, step: MoveStep, env: StepEnv, actor: Seat) {
   const units = boardMovables(state, step.units, env);
   if (units.length === 0) return null;
   const baseSeat = state.cards[units[0]!]!.controller ?? actor;
@@ -668,10 +669,56 @@ function moveUnitsTo(
 }
 
 /** The seat making the Move: the step's actor, or the effect's acting seat. */
-function moveActor(state: GameState, step: MoveStep, env: StepEnv): Seat {
+export function moveActor(state: GameState, step: MoveStep, env: StepEnv): Seat {
   return step.actor === undefined
     ? env.frame.controller
     : seatOfPlayer(state, env.evalCtx, step.actor, env.ctx.events);
+}
+
+/** The Location a `chosen` token names: `"base"` is that of the moving unit's controller. */
+function tokenLocation(
+  state: GameState,
+  step: MoveStep,
+  env: StepEnv,
+  actor: Seat,
+  token: string,
+): Location | null {
+  if (token === "base") {
+    const first = boardMovables(state, step.units, env)[0];
+    return { kind: "base", seat: first ? state.cards[first]!.controller : actor };
+  }
+  const battlefield = state.battlefields.find((bf) => bf.card === token);
+  return battlefield ? { kind: "battlefield", id: battlefield.card } : null;
+}
+
+/**
+ * The destination chosen as the effect was played, or null when the Move can no
+ * longer go there: a battlefield that stopped matching the card's own
+ * description is no longer a valid destination (355.4.a), so the instruction is
+ * not followed and the rest of the effect goes on (359.3.e.6). A unit that is
+ * already there, or left the board, is skipped by `moveUnitsTo`.
+ */
+function playedDestination(
+  state: GameState,
+  step: MoveStep,
+  env: StepEnv,
+  actor: Seat,
+  token: string,
+): Location | null {
+  if (token === "") return null;
+  if (
+    token !== "base" &&
+    step.filter !== undefined &&
+    !matchesFilter(
+      state,
+      token as CardInstanceId,
+      { ...step.filter, type: "battlefield" },
+      env.evalCtx,
+    )
+  ) {
+    return null;
+  }
+  return tokenLocation(state, step, env, actor, token);
 }
 
 const move: StepHandler<MoveStep> = {
@@ -679,10 +726,16 @@ const move: StepHandler<MoveStep> = {
     const state = draft as GameState;
     const actor = moveActor(state, step, env);
     if (step.to === "chosen") {
+      // 355.4: chosen as it was played; asked here only when nobody could choose then.
+      const played = env.frame.destinations?.[moveKey(step)];
+      if (played !== undefined) {
+        const destination = playedDestination(state, step, env, actor, played);
+        return moveUnitsTo(draft, step, destination, env, actor);
+      }
       const chosen = chosenLocations(state, step, env, actor);
       if (chosen === null || chosen.options.length === 0) return { did: false, value: [] };
       return {
-        ask: { kind: "chooseLocation", options: chosen.options },
+        ask: { kind: "chooseLocation", options: chosen.options, move: true, units: chosen.units },
         seat: actor,
         memo: { stage: "destination" },
       };
@@ -695,17 +748,7 @@ const move: StepHandler<MoveStep> = {
     }
     const state = draft as GameState;
     const actor = moveActor(state, step, env);
-    let destination: Location | null;
-    if (answer === "base") {
-      const first = boardMovables(state, step.units, env)[0];
-      destination = {
-        kind: "base",
-        seat: first ? state.cards[first]!.controller : actor,
-      };
-    } else {
-      const battlefield = state.battlefields.find((bf) => bf.card === answer);
-      destination = battlefield ? { kind: "battlefield", id: battlefield.card } : null;
-    }
+    const destination = tokenLocation(state, step, env, actor, answer);
     return moveUnitsTo(draft, step, destination, env, actor);
   },
 };

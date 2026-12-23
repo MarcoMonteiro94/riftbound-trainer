@@ -8,6 +8,7 @@
  */
 
 import { cardInstanceId } from "@/lib/sim/engine";
+import { moveSummary } from "../decision";
 import type {
   CardDefinition,
   CardDefinitionMap,
@@ -41,6 +42,8 @@ export interface ResponseTop {
   readonly cost: string | null;
   /** Ability origin ("triggered" / "add"), when the top item is an ability. */
   readonly abilityOrigin: ChainItem["origin"] | null;
+  /** Targets with the destination each Move chose (355.4): "Poro to Base"; null without one. */
+  readonly moves: string | null;
 }
 
 export interface ResponseOption {
@@ -215,6 +218,7 @@ function topOf(item: ChainItem, view: GameState, defs: CardDefinitionMap | undef
     timing: responseTimingOf(def),
     cost: def === undefined ? null : responseCostLabel(def),
     abilityOrigin: item.kind === "ability" ? (item.origin ?? null) : null,
+    moves: moveSummary(view, defs ?? {}, item),
   };
 }
 

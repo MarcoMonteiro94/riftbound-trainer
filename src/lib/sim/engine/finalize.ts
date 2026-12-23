@@ -332,7 +332,7 @@ export function runFinalization(
       (awaiting.key.startsWith("optional:") &&
         awaiting.request.kind === "yesNo" &&
         awaiting.request.pays !== undefined) ||
-      (awaiting.key.startsWith("target:") &&
+      ((awaiting.key.startsWith("target:") || awaiting.key.startsWith("destination:")) &&
         costModifierDependsOnTargets(
           draft as GameState,
           itemOn(draft, itemId) as ChainItem,
@@ -379,6 +379,10 @@ function soleChoice(request: DecisionRequest): DecisionValue | undefined {
     const options = request.options ?? [];
     return options.length === 1 ? options[0] : undefined;
   }
+  // 355.4: the only destination is still a choice, made without a question.
+  if (request.kind === "chooseLocation" && request.move === true) {
+    return request.options.length === 1 ? request.options[0] : undefined;
+  }
   if (request.kind !== "chooseObjects") return undefined;
   if (request.max === 0) return [];
   return request.min === request.options.length ? [...request.options] : undefined;
@@ -396,6 +400,9 @@ function answers(
 ): boolean {
   if (request.kind === "yesNo") return value === false || (value === true && request.yesViable);
   if (request.kind === "chooseCostComponent") return value === "Energy" || value === "Power";
+  if (request.kind === "chooseLocation") {
+    return typeof value === "string" && request.options.includes(value);
+  }
   if (request.kind === "chooseNumber") {
     return (
       typeof value === "number" &&
@@ -727,6 +734,19 @@ function structuredItem(item: Draft<ChainItem>): ChainItem {
   return JSON.parse(JSON.stringify(item)) as ChainItem;
 }
 
+/**
+ * A choice of objects or of a Move destination names the card being played by
+ * its id before the play: the card is not on the chain yet (the play was asked
+ * on a copy that is dropped).
+ */
+function namingSource(request: DecisionRequest, source: CardInstanceId | undefined) {
+  if (source === undefined) return request;
+  const named =
+    request.kind === "chooseObjects" ||
+    (request.kind === "chooseLocation" && request.move === true);
+  return named ? { ...request, source } : request;
+}
+
 /** What `finalizeOrAsk` came to: the play done, or a choice asked and nothing else changed. */
 export type FinalizeOrAsk = { readonly done: FinalizationResult } | { readonly asked: GameEvent[] };
 
@@ -780,9 +800,7 @@ export function finalizeOrAsk(
         askDecision(
           copy,
           awaiting.seat,
-          awaiting.request.kind === "chooseObjects" && source !== undefined
-            ? { ...awaiting.request, source }
-            : awaiting.request,
+          namingSource(awaiting.request, source),
           ask.continuation,
           ask.saved(awaiting.key, {}),
           { defs: env.defs, rules: env.rules, events: asked },
@@ -840,14 +858,11 @@ export function finalizeOrAsk(
           continue;
         }
         const asked: GameEvent[] = [];
-        // #639: an object choice names the card being played, which is not on the Chain yet.
-        const source = request.item.sourceId;
+        // #639: the choice names the card being played, which is not on the Chain yet.
         askDecision(
           draft,
           awaiting.seat,
-          offered.kind === "chooseObjects" && source !== undefined
-            ? { ...offered, source }
-            : offered,
+          namingSource(offered, request.item.sourceId),
           ask.continuation,
           ask.saved(awaiting.key, given),
           { defs: env.defs, rules: env.rules, events: asked },

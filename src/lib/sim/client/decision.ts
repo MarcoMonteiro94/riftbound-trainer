@@ -12,6 +12,7 @@ import {
   type PaidCost,
   type CardDefinitionMap,
   type CardInstanceId,
+  type ChainItem,
   type DecisionId,
   type DecisionValue,
   type Domain,
@@ -21,6 +22,8 @@ import {
   type PowerSymbol,
   type Seat,
 } from "@/lib/sim/engine";
+
+const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
 type DecideIntent = Extract<IntentInput, { type: "decide" }>;
 
@@ -437,6 +440,71 @@ export function locationLabel(
 ): string {
   if (option === "base") return "Base";
   return battlefields.find((bf) => bf.id === option)?.name ?? "Battlefield";
+}
+
+/**
+ * 355.4: "Ride The Wind: choose where Daring Poro moves" for a Move destination
+ * chosen as a card is played. The card is named while it is not on the Chain yet.
+ * Null when the decision does not say what moves.
+ */
+export function destinationPrompt(
+  view: GameState,
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+): string | null {
+  const { move, units, source } = decision.params;
+  if (decision.kind !== "chooseLocation" || move !== true) return null;
+  if (!Array.isArray(units) || units.length === 0) return null;
+  const nameOf = (id: unknown) => {
+    const card = view.cards[id as keyof typeof view.cards];
+    return (card === undefined ? undefined : defs[card.defId]?.name) ?? "the unit";
+  };
+  const execution = executionLabel(decision);
+  const lead = [
+    typeof source === "string" ? nameOf(source) : null,
+    execution === null ? null : `(${execution})`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const ask = `choose where ${units.map(nameOf).join(", ")} ${units.length > 1 ? "move" : "moves"}`;
+  return lead === "" ? `C${ask.slice(1)}` : `${lead}: ${ask}`;
+}
+
+/**
+ * The targets of a Chain item with the destination each Move chose (355.4):
+ * "Daring Poro to Base". With a paid [Repeat] (820.2), one group per execution.
+ * A Move of the source itself has no target and reads "to <location>".
+ */
+export function chainChoices(
+  item: ChainItem,
+  nameOf: (id: CardInstanceId) => string,
+  locationName: (token: string) => string,
+): string {
+  const targets = Object.entries(item.frame?.targets ?? {});
+  const destinations = Object.entries(item.frame?.destinations ?? {}).filter(
+    ([, token]) => token !== "",
+  );
+  const executionOf = (key: string) => Number(key.split("#")[1] ?? 1);
+  const executions = [
+    ...new Set([...targets, ...destinations].map(([key]) => executionOf(key))),
+  ].sort((a, b) => a - b);
+  const groups = executions.map((execution) => {
+    const own = targets.filter(([key]) => executionOf(key) === execution);
+    const to = new Map(destinations.filter(([key]) => executionOf(key) === execution));
+    const parts = own.flatMap(([key, ids]) => {
+      if (ids.length === 0) return [];
+      const names = ids.map(nameOf).join(", ");
+      const token = to.get(key);
+      to.delete(key);
+      return [token === undefined ? names : `${names} to ${locationName(token)}`];
+    });
+    parts.push(...[...to.values()].map((token) => `to ${locationName(token)}`));
+    return { execution, text: parts.join(", ") };
+  });
+  if (groups.length < 2) return groups[0]?.text ?? "";
+  return groups
+    .map(({ execution, text }) => `${ordinal(execution)}: ${text === "" ? "None" : text}`)
+    .join(" · ");
 }
 
 export interface ObjectBounds {
@@ -969,4 +1037,22 @@ export function describeItems(
       return [id, `${name} #${names.slice(0, index + 1).filter((other) => other === name).length}`];
     }),
   );
+}
+
+/**
+ * `chainChoices` of an item that chose a Move destination (355.4), with the
+ * names of the seat's view; null when it chose none.
+ */
+export function moveSummary(
+  view: GameState,
+  defs: CardDefinitionMap,
+  item: ChainItem,
+): string | null {
+  if (!Object.values(item.frame?.destinations ?? {}).some((token) => token !== "")) return null;
+  const nameOf = (id: CardInstanceId) => {
+    const card = view.cards[id];
+    return (card === undefined ? undefined : defs[card.defId]?.name) ?? "Unknown card";
+  };
+  const battlefields = view.battlefields.map((bf) => ({ id: bf.card, name: nameOf(bf.card) }));
+  return chainChoices(item, nameOf, (token) => locationLabel(token, battlefields));
 }

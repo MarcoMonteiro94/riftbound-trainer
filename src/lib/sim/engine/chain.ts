@@ -84,6 +84,12 @@ export interface EngineRules {
    * 402) and total cost (356, 403). None by default.
    */
   readonly finalization: FinalizationHooks;
+  /**
+   * Ask Move Destinations as the effect resolves instead of as it is played
+   * (355.4): only to rebuild a stored match recorded that way
+   * (`MatchSession.fromPersisted`).
+   */
+  readonly destinationsAtResolution?: true;
   /** The Chain Item types, by `payload.type`. */
   readonly itemTypes: Readonly<Record<string, ChainItemHandler>>;
   /**

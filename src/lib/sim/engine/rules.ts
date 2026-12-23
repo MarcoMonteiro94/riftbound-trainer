@@ -28,6 +28,8 @@ import {
   resumeTriggerTargets,
   TRIGGER_DEFLECT_CONTINUATION,
   TRIGGER_TARGETS_CONTINUATION,
+  TRIGGER_DESTINATION_CONTINUATION,
+  resumeTriggerDestination,
 } from "./dsl/targets";
 import { weaponmasterEquipPayable } from "./dsl/steps/attachments";
 import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
@@ -99,6 +101,7 @@ export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuatio
     ...REFLEXIVE_CONTINUATIONS,
     [PLAY_CHOICES_CONTINUATION]: resumePlayCard,
     [TRIGGER_TARGETS_CONTINUATION]: resumeTriggerTargets,
+    [TRIGGER_DESTINATION_CONTINUATION]: resumeTriggerDestination,
     [TRIGGER_DEFLECT_CONTINUATION]: resumeTriggerDeflect,
     [TRIGGER_MODES_CONTINUATION]: resumeTriggerModes,
     [ACTIVATE_CHOICES_CONTINUATION]: resumeActivateAbility,

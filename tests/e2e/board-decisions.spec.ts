@@ -35,7 +35,6 @@ const PROMPT_SCENARIOS = [
   "decision-choose-name",
   "decision-order-items",
   "decision-distribute",
-  "decision-choose-location",
   "decision-top-or-bottom",
   "decision-choose-option",
   "decision-choose-player",
@@ -124,6 +123,19 @@ test.describe("board decisions and setup overlays (#474)", () => {
         await expectDecisionCentred(page, label);
         await expect(sheet.getByRole("button").first(), `${label}: action`).toBeVisible();
       }
+    }
+  });
+
+  test("a Move destination keeps the table open, with Move here on it", async ({ page }) => {
+    for (const viewport of VIEWPORTS) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?scenario=decision-choose-location");
+      const sheet = page.getByTestId("decision");
+      await expect(sheet).toHaveAttribute("data-layout", "objects");
+      await expectNoPageScroll(page, label);
+      await expectInViewport(page, sheet, label);
+      await expect(page.getByRole("button", { name: /^Move here: / }).first()).toBeVisible();
     }
   });
 

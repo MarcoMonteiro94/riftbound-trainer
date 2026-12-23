@@ -56,7 +56,7 @@ import { unplayableNextStep } from "./help/unplayable-help";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { TargetProvider } from "./targeting";
 import { useMarkTargeting, usePick } from "./pick-interaction";
-import { playLocationChoice } from "./decision-layout";
+import { moveDestinationChoice, playLocationChoice } from "./decision-layout";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import { useOpponentName } from "./opponent-name";
@@ -494,14 +494,24 @@ export function PlayTable({
     setError(null);
   }
   const hiding = activeSelection?.hiding === true;
-  // #1389: a token's Location is asked for on the table, with the same "Play here" as a unit.
+  // #1389: a token's Location is asked for on the table, with the same "Play here" as a unit;
+  // #1418: and a Move destination, with "Move here".
+  const moveChoice = moveDestinationChoice(pendingDecision);
   const tokenPlay =
-    pendingDecision !== null && pendingDecision.seat === me && playLocationChoice(pendingDecision)
+    pendingDecision !== null &&
+    pendingDecision.seat === me &&
+    (moveChoice || playLocationChoice(pendingDecision))
       ? pendingDecision
       : null;
   const tokenAnswer = (location: PlayLocation): string | undefined => {
+    // "base" is the Base of who plays the token, or of the unit that moves.
+    const moving = tokenPlay?.params.units;
+    const baseSeat =
+      moveChoice && Array.isArray(moving)
+        ? view.cards[cardInstanceId(String(moving[0]))]?.controller
+        : me;
     const answer =
-      location.kind === "base" ? (location.seat === me ? "base" : undefined) : location.id;
+      location.kind === "base" ? (location.seat === baseSeat ? "base" : undefined) : location.id;
     return tokenPlay?.options.includes(answer ?? null) ? answer : undefined;
   };
   const canPlayAt = (location: PlayLocation) =>
@@ -1001,6 +1011,7 @@ export function PlayTable({
         },
         cancel,
         canPlayAt,
+        ...(tokenPlay !== null && moveChoice ? { playLabel: "Move here" as const } : {}),
         play,
         autoPay: autoPayCard,
         hideOnly: (id) => hideable.has(id) && !playable.has(id),

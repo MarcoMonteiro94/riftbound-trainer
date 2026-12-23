@@ -58,13 +58,18 @@ export function playLocationChoice(decision: PendingDecision | null): boolean {
   return decision?.kind === "chooseLocation" && decision.params.play === true;
 }
 
+/** #1418: a Move destination is picked on the table too ("Move here"), with the panel open. */
+export function moveDestinationChoice(decision: PendingDecision | null): boolean {
+  return decision?.kind === "chooseLocation" && decision.params.move === true;
+}
+
 export function decisionLayout(
   view: GameState,
   decision: PendingDecision | null,
 ): DecisionLayout | null {
   if (decision === null) return null;
   if (decision.kind === "chooseObjects") return offBoardOptions(view, decision) ? "top" : "objects";
-  return playLocationChoice(decision) ? "objects" : "prompt";
+  return playLocationChoice(decision) || moveDestinationChoice(decision) ? "objects" : "prompt";
 }
 
 /**
