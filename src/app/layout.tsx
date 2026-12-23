@@ -6,6 +6,7 @@ import { MusicProvider } from "@/components/audio/MusicProvider";
 import { OfflineProvider } from "@/components/offline/OfflineProvider";
 import { SiteShell } from "@/components/shell/SiteShell";
 import { THEME_INIT_SCRIPT } from "@/components/shell/theme";
+import { adminLinksFor } from "@/lib/admin-links";
 import { canUseBetaFeatures } from "@/lib/auth/beta";
 import { getViewer } from "@/lib/auth/profile";
 import { PWA_THEME_COLORS, resolveSiteOrigin } from "./site-metadata";
@@ -82,6 +83,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           null,
         premium: viewer.premium,
         beta: canUseBetaFeatures(viewer.user),
+        adminLinks: adminLinksFor(viewer.user.email),
       }
     : null;
   return (

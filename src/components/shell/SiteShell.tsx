@@ -5,6 +5,7 @@ import {
   ChartColumn,
   ChevronRight,
   Crown,
+  Eye,
   House,
   Layers,
   LibraryBig,
@@ -44,6 +45,8 @@ export interface ShellViewer {
   readonly premium: boolean;
   /** Acesso às features beta (#1209); ausente mantém a navegação completa. */
   readonly beta?: boolean;
+  /** Entradas só do admin (#1362), montadas no servidor. */
+  readonly adminLinks?: readonly { readonly href: string; readonly label: string }[];
 }
 
 /** Links de área logada no shell público apontam para login com `next` (#1042). */
@@ -165,6 +168,21 @@ function Sidebar({
             </Link>
           );
         })}
+        {viewer?.adminLinks?.map((link) => {
+          const active = isActivePath(pathname, link.href);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={active ? "page" : undefined}
+              className={active ? `${styles.sideLink} ${styles.sideLinkActive}` : styles.sideLink}
+              data-testid="shell-admin-link"
+            >
+              <Eye aria-hidden="true" size={17} strokeWidth={1.8} />
+              <span>{link.label}</span>
+            </Link>
+          );
+        })}
       </nav>
       <div className={styles.sideFoot}>
         {COSMETICS_ENABLED ? (
@@ -252,7 +270,9 @@ function TopBar({
   readonly viewer: ShellViewer | null;
 }) {
   const signedIn = viewer !== null;
-  const section = sectionLabel(pathname);
+  const section =
+    viewer?.adminLinks?.find((link) => isActivePath(pathname, link.href))?.label ??
+    sectionLabel(pathname);
   return (
     <header className={styles.topbar} data-testid="site-header">
       <div className={styles.topBrand}>
@@ -269,6 +289,18 @@ function TopBar({
         )}
       </div>
       <div className={styles.topActions}>
+        {viewer?.adminLinks?.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className={styles.topAccount}
+            aria-label={link.label}
+            aria-current={isActivePath(pathname, link.href) ? "page" : undefined}
+            data-testid="shell-admin-link-mobile"
+          >
+            <Eye aria-hidden="true" size={17} strokeWidth={1.8} />
+          </Link>
+        ))}
         {signedIn ? (
           <Link
             href="/account"
