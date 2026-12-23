@@ -213,12 +213,7 @@ const unitHandler: ChainItemHandler = {
         kind: "enterBoard",
         card: item.sourceId!,
         location: payload.location,
-        // A played token is still on the Chain while the effect that plays it
-        // resolves: a step of that effect (ready it, 1390) edits its card.
-        exhausted:
-          draft.cards[item.sourceId!]?.token === true
-            ? draft.cards[item.sourceId!]!.exhausted
-            : (payload.exhausted ?? true),
+        exhausted: payload.exhausted ?? true,
         controller: item.controller,
       },
       ctx,
@@ -253,10 +248,7 @@ const gearHandler: ChainItemHandler = {
         kind: "enterBoard",
         card: item.sourceId!,
         location: location ?? { kind: "base", seat: item.controller },
-        exhausted:
-          draft.cards[item.sourceId!]?.token === true
-            ? draft.cards[item.sourceId!]!.exhausted
-            : (payload.exhausted ?? false),
+        exhausted: payload.exhausted ?? false,
         controller: item.controller,
         permanent: "gear",
       },
