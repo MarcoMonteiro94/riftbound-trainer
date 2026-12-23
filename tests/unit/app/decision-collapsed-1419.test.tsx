@@ -201,7 +201,12 @@ describe("collapsed decision copy (#1419)", () => {
         ...state,
         pendingDecision: {
           ...state.pendingDecision!,
-          params: { ...state.pendingDecision!.params, replacementSource: "Sett - The Boss" },
+          params: {
+            replacement: true,
+            replacementSource: "Sett - The Boss",
+            replacementTarget: { id: "c81", name: "Vanguard Sergeant" },
+            replacementSave: true,
+          },
         },
       },
     });
@@ -222,16 +227,27 @@ describe("collapsed decision copy (#1419)", () => {
     const bar = document.querySelector<HTMLElement>('[data-testid="decision"]')!;
     expect(bar.dataset.collapsed).toBe("true");
     expect(bar.textContent).toContain("Sett - The Boss");
-    expect(bar.textContent).toContain("Apply the replacement effect from Sett - The Boss?");
+    expect(bar.textContent).toContain("Save Vanguard Sergeant with Sett - The Boss?");
   });
 
   it("falls back to the Decision title when a replacement has no source", () => {
-    const controller = createScenarioController("replacement-enter-ready");
-    const play = controller
+    const base = createScenarioController("replacement-enter-ready");
+    const play = base
       .legalIntents("p1")
       .find((intent) => intent.type === "playCard" && intent.location !== undefined)!;
-    act(() => {
-      expect(controller.dispatch(play).ok).toBe(true);
+    expect(base.dispatch(play).ok).toBe(true);
+    const state = base.getState();
+    const controller = createMatchController({
+      config: base.config!,
+      defs: base.defs,
+      viewer: "p1",
+      baselineState: {
+        ...state,
+        pendingDecision: {
+          ...state.pendingDecision!,
+          params: { replacement: true },
+        },
+      },
     });
     expect(controller.getState().pendingDecision?.kind).toBe("yesNo");
     act(() =>
