@@ -32,8 +32,9 @@ test("a saved deck shows up in /decks and in the /play deck window, with the sta
 
   await openPlay(page);
   const deckWindow = await openDeckWindow(page);
-  for (const starter of [annie, garen]) {
-    await expect(deckWindow.getByText(starter.name, { exact: true })).toBeVisible();
+  // No /play os decks do catálogo se leem "nome, epíteto" (#1301).
+  for (const shown of ["Annie, Dark Child", "Garen, Might of Demacia"]) {
+    await expect(deckWindow.getByText(shown, { exact: true })).toBeVisible();
   }
   await deckWindow.getByRole("button", { name: "Yours", exact: true }).click();
   await expect(deckWindow.getByText(name, { exact: true })).toBeVisible();
