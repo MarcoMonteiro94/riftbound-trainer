@@ -100,24 +100,9 @@ export function randomDeckList(
     counts.set(card.name, already + copies);
     size += copies;
   };
-  if (mix === "crowded") {
-    // Units first: the point is a crowded board (#599).
-    const ordered = [
-      ...pool.filter((card) => card.type === "unit"),
-      ...pool.filter((card) => card.type !== "unit"),
-    ];
-    for (const card of ordered) {
-      if (size >= 40) break;
-      addCopies(card, 40 - size);
-    }
-  } else {
-    // "balanced": a realistic mix of units, spells and gear (#602).
-    const byType = (type: string) => pool.filter((card) => card.type === type);
-    for (const [type, target] of [
-      ["unit", 22],
-      ["spell", 8],
-      ["gear", 9],
-    ] as const) {
+  const byType = (type: string) => pool.filter((card) => card.type === type);
+  const addTargets = (targets: readonly (readonly [string, number])[]) => {
+    for (const [type, target] of targets) {
       let remaining = target;
       for (const card of byType(type)) {
         if (remaining <= 0 || size >= 40) break;
@@ -130,6 +115,22 @@ export function randomDeckList(
       if (size >= 40) break;
       addCopies(card, 40 - size);
     }
+  };
+  if (mix === "crowded") {
+    // Mostly units (the point is a crowded board, #599), but always some
+    // spells (#1372: property tests never exercised spells otherwise).
+    addTargets([
+      ["unit", 30],
+      ["spell", 6],
+      ["gear", 3],
+    ]);
+  } else {
+    // "balanced": a realistic mix of units, spells and gear (#602).
+    addTargets([
+      ["unit", 22],
+      ["spell", 8],
+      ["gear", 9],
+    ]);
   }
   const runes = catalog.filter((card) => card.type === "rune" && fits(card));
   const runeDomains = legend.domains.length;

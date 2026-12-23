@@ -53,4 +53,18 @@ describe("catalog decks (#602)", () => {
     expect(match.config.players.p1.mainDeck).toHaveLength(39);
     expect(match.config.players.p2.mainDeck).toHaveLength(39);
   });
+
+  it("the default match mix includes spells in all 400 seeds (#1372)", () => {
+    const legends = deckableLegendNames();
+    const withoutSpells: number[] = [];
+    for (let seed = 1; seed <= 400; seed++) {
+      const first = legends[(seed - 1) % legends.length]!;
+      let secondIndex = (seed * 7 + 3) % legends.length;
+      if (secondIndex === (seed - 1) % legends.length)
+        secondIndex = (secondIndex + 1) % legends.length;
+      const { defs } = randomMatch([first, legends[secondIndex]!], seed);
+      if (!Object.values(defs).some((def) => def.type === "spell")) withoutSpells.push(seed);
+    }
+    expect(withoutSpells).toEqual([]);
+  });
 });
