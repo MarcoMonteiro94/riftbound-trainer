@@ -76,6 +76,12 @@ function makeClock(start = NOON): Clock {
   };
 }
 
+/** Persona sem nick no store não joga (#1467). */
+function storeOptions(clock: Clock) {
+  const personaNicks = Object.fromEntries(PERSONAS.map((p, index) => [p.id, `Tester${index + 1}`]));
+  return { now: clock.now, personaNicks };
+}
+
 interface HarnessOptions {
   readonly clock: Clock;
   readonly store: RestoreStore;
@@ -189,7 +195,7 @@ describe("#1468 persona table restore failures", () => {
 
   it("discards a table whose match cannot be rebuilt and opens a new one in its slot", async () => {
     const clock = makeClock();
-    const store = new RestoreStore({ now: clock.now });
+    const store = new RestoreStore(storeOptions(clock));
     const first = makeHarness({ clock, store, catalog, tables: 1 });
     await advance(first, 0);
     const original = tableRooms(first)[0]!;
@@ -226,7 +232,7 @@ describe("#1468 persona table restore failures", () => {
 
   it("discards a table whose stored match is missing", async () => {
     const clock = makeClock();
-    const store = new RestoreStore({ now: clock.now });
+    const store = new RestoreStore(storeOptions(clock));
     const first = makeHarness({ clock, store, catalog, tables: 1 });
     await advance(first, 0);
     const original = tableRooms(first)[0]!;
@@ -250,7 +256,7 @@ describe("#1468 persona table restore failures", () => {
 
   it("keeps the table when the store fails and retries the restore later", async () => {
     const clock = makeClock();
-    const store = new RestoreStore({ now: clock.now });
+    const store = new RestoreStore(storeOptions(clock));
     const first = makeHarness({ clock, store, catalog, tables: 1 });
     await advance(first, 0);
     const original = tableRooms(first)[0]!;
@@ -282,12 +288,12 @@ describe("#1468 persona table restore failures", () => {
 
   it("leaves a room with only one persona untouched", async () => {
     const clock = makeClock();
-    const store = new RestoreStore({ now: clock.now });
+    const store = new RestoreStore(storeOptions(clock));
     const room = await store.createRoom({
       code: "ONEHUMAN1",
       hostSeat: "p1",
       seats: {
-        p1: { name: PERSONAS[2]!.nick, tokenHash: "h1", personaId: PERSONAS[2]!.id },
+        p1: { name: "Tester3", tokenHash: "h1", personaId: PERSONAS[2]!.id },
         p2: { name: "Alice", tokenHash: "h2", accountId: "account-alice" },
       },
       mode: "casual",
