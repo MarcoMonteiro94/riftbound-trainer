@@ -148,6 +148,7 @@ export function TurnLog({
   })();
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const observedHeight = useRef<number | null>(null);
   const previousActions = useRef<number | null>(null);
   const [behind, setBehind] = useState(false);
   const [hover, setHover] = useState<LogCardRef | null>(null);
@@ -179,6 +180,7 @@ export function TurnLog({
     const el = scroller.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
+      observedHeight.current = el.clientHeight;
       if (stick.current) el.scrollTop = el.scrollHeight;
     });
     observer.observe(el);
@@ -189,6 +191,9 @@ export function TurnLog({
     const el = scroller.current;
     if (!el) return;
     const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_SLACK;
+    // #1445: a box resized since the observer last saw it is not the player scrolling up.
+    const seen = observedHeight.current;
+    if (!atEnd && seen !== null && el.clientHeight !== seen) return;
     stick.current = atEnd;
     if (atEnd) setBehind(false);
   };

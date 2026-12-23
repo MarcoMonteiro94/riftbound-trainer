@@ -2414,6 +2414,15 @@
   .table[data-decision="pending"] .panel > .logDrawer {
     flex: 1 1000 0;
   }
+  /* #1445: the large Chain card gives way first; the log keeps a few lines. */
+  .panel:has(> section[aria-label="Chain"][data-large="true"]) > .logDrawer {
+    min-height: 168px;
+  }
+  /* The idle "No decision pending." gives its room to the card. */
+  .panel:has(> section[aria-label="Chain"][data-large="true"])
+    > [data-testid="decision"]:not([data-preview-avoid]) {
+    display: none;
+  }
 
   .modalSetup {
     top: var(--space-2);
@@ -2650,6 +2659,30 @@
   .logDrawer [data-testid="turn-log"] li > span:first-child {
     font-size: var(--text-small);
     line-height: var(--leading-small);
+  }
+}
+/* #1445: the log toolbar fits one row while the large Chain card shows, so
+   both the card and the log keep a readable height. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .panel:has(> section[aria-label="Chain"][data-large="true"]) .logDrawer [role="toolbar"] {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .panel:has(> section[aria-label="Chain"][data-large="true"])
+    .logDrawer
+    [role="toolbar"]
+    > button {
+    min-height: 32px;
+    padding: 0 3px;
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  .panel:has(> section[aria-label="Chain"][data-large="true"]) > .logDrawer {
+    min-height: 112px;
+    padding-block: var(--space-1);
   }
 }
 /* The top toast (#536) sits over the phone header's middle: the chips it would
