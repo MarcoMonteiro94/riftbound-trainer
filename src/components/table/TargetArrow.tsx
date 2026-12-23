@@ -93,9 +93,7 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
   });
   const itemId = item?.id ?? null;
   const targetIds = item
-    ? Object.values(item.frame?.targets ?? {})
-        .flat()
-        .join(",")
+    ? [...new Set(Object.values(item.frame?.targets ?? {}).flat())].join(",")
     : "";
 
   useLayoutEffect(() => {

@@ -66,6 +66,60 @@ export const BEWITCHING_SPIRIT_DECK: DeckFile = {
   battlefields: ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"],
 };
 
+// #1407: Annie starter com três Gust trocadas por Piercing Light e só runas Fury (o [Repeat]
+// pede 2 Fury). Seed 0 traz a magia e unidades baratas; o bot joga o mesmo deck.
+export const PIERCING_LIGHT_DECK: DeckFile = {
+  legend: "Annie - Dark Child",
+  champion: "Annie - Fiery",
+  mainDeck: [
+    { name: "Annie - Fiery", count: 1 },
+    { name: "Annie - Stubborn", count: 2 },
+    { name: "Pouty Poro", count: 3 },
+    { name: "Mystic Poro", count: 3 },
+    { name: "Traveling Merchant", count: 3 },
+    { name: "Sneaky Deckhand", count: 3 },
+    { name: "Maddened Marauder", count: 3 },
+    { name: "Sai Scout", count: 3 },
+    { name: "Tibbers", count: 2 },
+    { name: "Piercing Light", count: 3 },
+    { name: "Incinerate", count: 3 },
+    { name: "Flash", count: 2 },
+    { name: "Morbid Return", count: 3 },
+    { name: "Disintegrate", count: 3 },
+    { name: "Firestorm", count: 3 },
+  ],
+  runes: [{ name: "Fury Rune", count: 12 }],
+  battlefields: ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"],
+};
+
+// #1407: bot Garen sem magias de dano: as unidades dos dois lados chegam vivas ao turno 3.
+export const PIERCING_BOT_DECK: DeckFile = {
+  legend: "Garen - Might of Demacia",
+  champion: "Garen - Commander",
+  mainDeck: [
+    { name: "Garen - Rugged", count: 2 },
+    { name: "Garen - Commander", count: 1 },
+    { name: "Daring Poro", count: 3 },
+    { name: "Crackshot Corsair", count: 3 },
+    { name: "First Mate", count: 3 },
+    { name: "Faithful Manufactor", count: 3 },
+    { name: "Noxian Drummer", count: 3 },
+    { name: "Vanguard Sergeant", count: 3 },
+    { name: "Dune Drake", count: 2 },
+    { name: "Petty Officer", count: 3 },
+    { name: "Vanguard Attendant", count: 3 },
+    { name: "Confront", count: 3 },
+    { name: "Back to Back", count: 3 },
+    { name: "Decisive Strike", count: 2 },
+    { name: "Recruit the Vanguard", count: 3 },
+  ],
+  runes: [
+    { name: "Body Rune", count: 6 },
+    { name: "Order Rune", count: 6 },
+  ],
+  battlefields: ["Trifarian War Camp", "Altar to Unity", "Navori Fighting Pit"],
+};
+
 // #826: bot Fury/Chaos com Gust (3) e 12 cartas de custo 7+ (nunca pagáveis no 2º turno com 5 runas).
 export const GUST_BOT_DECK: DeckFile = {
   legend: "Draven - Glorious Executioner",
