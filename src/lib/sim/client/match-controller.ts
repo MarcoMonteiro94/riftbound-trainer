@@ -269,6 +269,11 @@ export interface MatchController {
   /** Para a contagem (modal, aba escondida); `false` recomeça do zero a que estava esperando. */
   setAutoResolvePaused(paused: boolean): void;
   /**
+   * A barra de jogada aberta (o jogador está respondendo): para só a contagem do
+   * Hold, que recomeça do zero quando ela fecha. O On segue no ritmo normal.
+   */
+  setAutoResolveResponding(responding: boolean): void;
+  /**
    * Instala o ritmo dos passes automáticos (#1285): o pacer agenda cada passe e devolve
    * o cancelamento; `null` aplica na hora (padrão dos testes e do motor puro).
    */
@@ -356,6 +361,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let autoPass: AutoPass | null = null;
   let autoCycle = 0;
   let autoPaused = false;
+  let autoResponding = false;
   /** Há um passe que só espera o fim da pausa. */
   let autoParked = false;
   /** Itens do viewer segurados com Hold: só eles esperam o clique em Resolve. */
@@ -591,14 +597,15 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     const top = state.chain.items.at(-1)!;
     const hold = autoMode === "hold" && top.controller === viewer;
     autoCycle += 1;
+    const paused = autoPaused || (hold && autoResponding);
     autoPass = {
       itemId: top.id,
       kind: hold ? "hold" : "resolving",
       delayMs: hold ? AUTO_RESOLVE_HOLD_MS : AUTO_RESOLVE_DELAY_MS,
       cycle: autoCycle,
-      paused: autoPaused,
+      paused,
     };
-    if (autoPaused) {
+    if (paused) {
       autoParked = true;
       notify();
       return;
@@ -618,6 +625,25 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     if (ran) return;
     cancelAutoPass = cancel;
     notify();
+  }
+
+  /** Para ou recomeça a contagem depois de uma mudança de modal, aba ou barra de jogada. */
+  function refreshAutoPause() {
+    const paused = autoPaused || (autoResponding && autoPass?.kind === "hold");
+    if (paused) {
+      if (cancelAutoPass === null) return;
+      cancelAutoPass();
+      cancelAutoPass = null;
+      autoParked = true;
+      if (autoPass !== null) autoPass = { ...autoPass, paused: true };
+      notify();
+      return;
+    }
+    if (!autoParked) return;
+    autoParked = false;
+    autoPass = null;
+    notify();
+    scheduleAutoPass();
   }
 
   function dispatchIntent(intent: IntentInput, auto: boolean): DispatchResult {
@@ -692,20 +718,12 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     setAutoResolvePaused(paused) {
       if (paused === autoPaused) return;
       autoPaused = paused;
-      if (paused) {
-        if (cancelAutoPass === null) return;
-        cancelAutoPass();
-        cancelAutoPass = null;
-        autoParked = true;
-        if (autoPass !== null) autoPass = { ...autoPass, paused: true };
-        notify();
-        return;
-      }
-      if (!autoParked) return;
-      autoParked = false;
-      autoPass = null;
-      notify();
-      scheduleAutoPass();
+      refreshAutoPause();
+    },
+    setAutoResolveResponding(responding) {
+      if (responding === autoResponding) return;
+      autoResponding = responding;
+      refreshAutoPause();
     },
     setAutoResolvePacer(next) {
       clearAutoPass();

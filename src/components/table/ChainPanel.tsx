@@ -597,10 +597,12 @@ export function ChainAction({
     setError(result.ok ? null : result.error.message);
   };
 
+  // #1296: waiting is the normal path during Hold and Resolving, so no "press here" glow.
   const cuedActive =
     variant !== null &&
     variant !== "table-dock" &&
     !over &&
+    autoPass === null &&
     action.intent !== undefined &&
     spotlight !== null &&
     spotlight.yours &&
@@ -608,6 +610,7 @@ export function ChainAction({
   const classicBeaconActive =
     variant === "classic" &&
     !over &&
+    autoPass === null &&
     action.intent !== undefined &&
     spotlight !== null &&
     spotlight.yours;

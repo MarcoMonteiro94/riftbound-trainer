@@ -755,6 +755,35 @@ describe("Auto resolve Hold (#1296)", () => {
     expect(c.getAutoPass()).toMatchObject({ kind: "resolving" });
   });
 
+  it("an open play bar stops the Hold timer, which starts over when it closes", () => {
+    const { c, manual } = twoOwnItems();
+    const before = c.getAutoPass()!;
+    c.setAutoResolveResponding(true);
+    expect(manual.pending()).toBe(0);
+    expect(c.getAutoPass()).toMatchObject({ itemId: before.itemId, paused: true });
+    c.setAutoResolveResponding(false);
+    expect(manual.holds()).toEqual([AUTO_RESOLVE_HOLD_MS]);
+    expect(c.getAutoPass()!.cycle).toBeGreaterThan(before.cycle);
+    expect(passes(c)).toBe(0);
+  });
+
+  it("On does not pause for an open play bar", () => {
+    const { c, manual } = twoOwnItems("on");
+    c.setAutoResolveResponding(true);
+    expect(manual.pending()).toBe(1);
+    expect(c.getAutoPass()).toMatchObject({ kind: "resolving", paused: false });
+  });
+
+  it("a modal closing over an open play bar keeps the Hold timer stopped", () => {
+    const { c, manual } = twoOwnItems();
+    c.setAutoResolveResponding(true);
+    c.setAutoResolvePaused(true);
+    c.setAutoResolvePaused(false);
+    expect(manual.pending()).toBe(0);
+    c.setAutoResolveResponding(false);
+    expect(manual.pending()).toBe(1);
+  });
+
   it("Off cancels the timer; disposing the pacer leaves none behind", () => {
     const { c, manual } = twoOwnItems();
     c.setAutoResolveMode("off");

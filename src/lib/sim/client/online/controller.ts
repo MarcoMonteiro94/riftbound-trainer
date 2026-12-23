@@ -434,6 +434,7 @@ export function createRemoteMatchController(
     getAutoPass: () => null,
     holdAutoResolve: () => false,
     setAutoResolvePaused: () => undefined,
+    setAutoResolveResponding: () => undefined,
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);

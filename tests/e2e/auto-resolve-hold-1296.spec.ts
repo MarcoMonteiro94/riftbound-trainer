@@ -11,6 +11,10 @@ const POSITION_KEY = "riftbound.mainButtonPosition";
 const POSITIONS = ["center", "side", "hand", "table", "classic"] as const;
 type Position = (typeof POSITIONS)[number];
 
+/** --color-surface-3 and --color-surface in the dark theme, the default. */
+const HOLD_BACKGROUND = "rgb(36, 54, 63)";
+const RESOLVING_BACKGROUND = "rgb(24, 37, 45)";
+
 const action = (page: Page) => page.getByTestId("chain-action");
 const chainCount = (page: Page) =>
   page.locator('section[aria-label="Chain"] h2').first().textContent();
@@ -71,6 +75,9 @@ async function choose(page: Page, mode: "on" | "hold" | "off"): Promise<void> {
   );
 }
 
+const background = (page: Page) =>
+  action(page).evaluate((element) => getComputedStyle(element).backgroundColor);
+
 async function box(page: Page) {
   const found = await action(page).boundingBox();
   expect(found, "the main button is on screen").not.toBeNull();
@@ -92,6 +99,8 @@ for (const position of POSITIONS) {
   }, testInfo) => {
     test.setTimeout(120_000);
     await store(page, "hold", position);
+    // #1296: the approved colors, the same in every position that draws a button.
+    const painted = position !== "table";
     for (const viewport of VIEWPORTS[testInfo.project.name as keyof typeof VIEWPORTS]) {
       await page.setViewportSize(viewport);
       await open(page);
@@ -110,6 +119,19 @@ for (const position of POSITIONS) {
         await expect(page.getByText(/Resolving a-spell · (click|tap) to hold/)).toBeVisible();
       }
       const hold = await box(page);
+      // The time bar stays inside whatever draws it: the button, or the table pill.
+      const contained = await page
+        .getByTestId("auto-pass-timer")
+        .first()
+        .evaluate((timer) => {
+          const inner = timer.getBoundingClientRect();
+          const outer = timer.parentElement!.getBoundingClientRect();
+          return inner.left >= outer.left && inner.right <= outer.right + 0.5;
+        });
+      expect(contained, `${viewport.width}: time bar inside its owner`).toBe(true);
+      const barWidth = (await page.getByTestId("auto-pass-timer").first().boundingBox())!.width;
+      if (painted) expect(barWidth).toBeLessThanOrEqual(hold[2]!);
+      if (painted) await expect.poll(() => background(page)).toBe(HOLD_BACKGROUND);
 
       // With a modal open the table hotspot ignores the tap, so it is closed first.
       if (position === "table") await freeze(page, false);
@@ -117,6 +139,8 @@ for (const position of POSITIONS) {
       await expectName("Resolve");
       await expect(page.getByTestId("auto-pass-timer")).toHaveCount(0);
       expect(await box(page), `${viewport.width}: Resolve where Hold was`).toEqual(hold);
+      if (painted) await expect.poll(() => background(page)).not.toBe(HOLD_BACKGROUND);
+      const resolveBackground = await background(page);
 
       // On: "Resolving" takes no click and sits in the same place.
       await open(page);
@@ -126,6 +150,10 @@ for (const position of POSITIONS) {
       await expectName("Resolving");
       await expect(action(page)).toHaveAttribute("aria-disabled", "true");
       expect(await box(page), `${viewport.width}: Resolving where Hold was`).toEqual(hold);
+      if (painted) {
+        await expect.poll(() => background(page)).toBe(RESOLVING_BACKGROUND);
+        expect(RESOLVING_BACKGROUND).not.toBe(resolveBackground);
+      }
       const size = await page.evaluate(() => ({
         x: document.documentElement.scrollWidth - window.innerWidth,
         y: document.documentElement.scrollHeight - window.innerHeight,
@@ -170,6 +198,60 @@ test("the Chain resolves after 2 seconds, and Hold leaves no animation frame pen
   await page.waitForTimeout(1_200);
   expect(await frames()).toBe(before);
   expect(await chainCount(page)).toContain("1");
+});
+
+test("choosing a Reaction stops the Hold countdown until Cancel or Confirm play", async ({
+  page,
+}) => {
+  await store(page, "hold", "center");
+  await page.goto("/practice?scenario=spell-on-chain&vs=bot&level=facil");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await waitForBoard(page);
+  await expect(action(page)).toHaveText("Hold");
+  const reaction = page
+    .getByRole("list", { name: "Cards in your hand" })
+    .getByRole("button", { name: /^Select a-reaction,/ })
+    .first();
+  const confirm = page.getByRole("button", { name: "Confirm play" });
+
+  await reaction.click();
+  await expect(confirm).toBeVisible();
+  await page.waitForTimeout(2_600);
+  expect(await chainCount(page)).toContain("1");
+  await expect(confirm).toBeVisible();
+
+  await page.getByTestId("play-action").getByRole("button", { name: "Cancel" }).click();
+  const resumed = Date.now();
+  await expect(action(page)).not.toHaveText("Hold", { timeout: 6_000 });
+  expect(Date.now() - resumed).toBeGreaterThanOrEqual(1_500);
+
+  await page.goto("/practice?scenario=spell-on-chain&vs=bot&level=facil");
+  await waitForBoard(page);
+  await expect(action(page)).toHaveText("Hold");
+  await reaction.click();
+  await confirm.click();
+  await expect.poll(() => chainCount(page)).toContain("2");
+});
+
+test("dragging a card from the hand stops the Hold countdown", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "drag and drop is a pointer gesture");
+  await store(page, "hold", "center");
+  await page.goto("/practice?scenario=spell-on-chain&vs=bot&level=facil");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await waitForBoard(page);
+  await expect(action(page)).toHaveText("Hold");
+  await page
+    .getByRole("list", { name: "Cards in your hand" })
+    .getByRole("button", { name: /^Select a-reaction,/ })
+    .first()
+    .evaluate((element) => {
+      element.dispatchEvent(
+        new DragEvent("dragstart", { bubbles: true, dataTransfer: new DataTransfer() }),
+      );
+    });
+  await page.waitForTimeout(2_600);
+  expect(await chainCount(page)).toContain("1");
+  await expect(page.getByTestId("auto-pass-timer").first()).toHaveAttribute("data-paused", "true");
 });
 
 test("Setup and a hidden tab stop the countdown, which then starts over", async ({ page }) => {

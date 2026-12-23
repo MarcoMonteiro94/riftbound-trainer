@@ -295,4 +295,25 @@ describe("The countdown stops behind a modal or a hidden tab (#1296)", () => {
     await Promise.resolve();
     expect(changes).toEqual([false, true, false, true, false]);
   });
+
+  it("reports an open play bar apart from the modals, and ignores the error toast", async () => {
+    const changes: [boolean, boolean][] = [];
+    const stop = watchInterruptions((modal, responding) => changes.push([modal, responding]));
+    const bar = document.createElement("div");
+    bar.setAttribute("data-testid", "play-action");
+    document.body.append(bar);
+    await Promise.resolve();
+    bar.remove();
+    await Promise.resolve();
+    bar.setAttribute("data-top-toast", "");
+    document.body.append(bar);
+    await Promise.resolve();
+    bar.remove();
+    stop();
+    expect(changes).toEqual([
+      [false, false],
+      [false, true],
+      [false, false],
+    ]);
+  });
 });

@@ -212,12 +212,16 @@ function AutoResolver({ controller, skip }: { controller: MatchController; skip:
     const pacer = createAutoResolvePacer({ skip: () => skipRef.current });
     pacerRef.current = pacer;
     // #1296: the countdown stops behind a modal or a hidden tab and starts over after.
-    const unwatch = watchInterruptions((paused) => controller.setAutoResolvePaused(paused));
+    const unwatch = watchInterruptions((paused, responding) => {
+      controller.setAutoResolveResponding(responding);
+      controller.setAutoResolvePaused(paused);
+    });
     controller.setAutoResolvePacer(pacer);
     return () => {
       unwatch();
       controller.setAutoResolvePacer(null);
       controller.setAutoResolvePaused(false);
+      controller.setAutoResolveResponding(false);
       pacer.dispose();
       pacerRef.current = null;
     };
