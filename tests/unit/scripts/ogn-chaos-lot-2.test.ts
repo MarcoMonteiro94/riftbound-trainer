@@ -510,8 +510,34 @@ describe("Noxian Guillotine", () => {
   });
 });
 
-describe("Icathian Rain", () => {
+describe("Icathian Rain: Do this 6 times: Deal 2 to a unit. (388.1.a)", () => {
   const rain = cardId("Icathian Rain");
+
+  it("has no target on the spell: it can be played with no unit on the board", () => {
+    const game = makeGame({ p1: { hand: [rain] } });
+    game.play(rain);
+    expect(game.state.pendingDecision).toBeNull();
+    finish(game);
+    expect(game.state.chain.items).toHaveLength(0);
+    expect(named(game, "p1", "trash", rain)).toHaveLength(1);
+  });
+
+  it("creates six Reflexive Triggers on the Chain, each choosing its own target", () => {
+    const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id, tank.id] } });
+    const [a, b] = zoneIds(game, "p2", "base");
+    game.play(rain);
+    expect(game.state.pendingDecision).toBeNull();
+    game.passBoth();
+    for (let i = 0; i < 6; i++) {
+      expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+      game.decide(i % 2 === 0 ? [a!] : [b!]);
+    }
+    expect(game.state.chain.items).toHaveLength(6);
+    expect(game.state.chain.items.every((item) => item.kind === "ability")).toBe(true);
+    while (game.state.chain.items.length > 0) game.passBoth();
+    expect(game.state.cards[a!]!.damage).toBe(6);
+    expect(game.state.cards[b!]!.damage).toBe(6);
+  });
 
   it("deals 2 six times to independently chosen units", () => {
     const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id, tank.id] } });
@@ -526,11 +552,6 @@ describe("Icathian Rain", () => {
     const target = zoneIds(game, "p2", "base")[0]!;
     cast(game, rain);
     expect(game.state.cards[target]!.damage).toBe(12);
-  });
-
-  it("rejects the play with no unit on the board", () => {
-    const game = makeGame({ p1: { hand: [rain] } });
-    expect(rejectionOf(() => game.play(rain)).code).toBe("no_legal_targets");
   });
 });
 
@@ -1062,37 +1083,36 @@ describe("Zaunite Bouncer", () => {
 
 describe("determinism", () => {
   it("replays the same intents to the same state", () => {
+    const rain = cardId("Icathian Rain");
     const run = () => {
       const game = makeGame({
-        p1: { hand: [cardId("Icathian Rain")] },
+        p1: { hand: [rain] },
         p2: { base: [tank.id, tank.id] },
       });
       const start = game.state;
       const [a, b] = zoneIds(game, "p2", "base");
       const intents: IntentInput[] = [];
-      intents.push(game.play(cardId("Icathian Rain")).intent);
-      const playDecision = game.state.pendingDecision!;
-      intents.push(
-        game.apply({
-          type: "decide",
-          seat: playDecision.seat,
-          decisionId: playDecision.id,
-          answer: [a],
-        }).intent,
-      );
-      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
-      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
-      for (const target of [a, a, b, b, b]) {
+      const apply = (intent: IntentInput) => {
+        const result = game.apply(intent);
+        intents.push(result.intent);
+        return result;
+      };
+      const passBoth = () => {
+        apply({ type: "passPriority", seat: game.state.chain.priority! });
+        apply({ type: "passPriority", seat: game.state.chain.priority! });
+      };
+      intents.push(game.play(rain).intent);
+      passBoth();
+      for (const target of [a, a, a, b, b, b]) {
         const decision = game.state.pendingDecision!;
-        intents.push(
-          game.apply({
-            type: "decide",
-            seat: decision.seat,
-            decisionId: decision.id,
-            answer: [target],
-          }).intent,
-        );
+        apply({
+          type: "decide",
+          seat: decision.seat,
+          decisionId: decision.id,
+          answer: [target],
+        });
       }
+      while (game.state.chain.items.length > 0) passBoth();
       let replayed = start;
       for (const intent of intents) replayed = applyIntent(replayed, intent, game.defs).state;
       return {
