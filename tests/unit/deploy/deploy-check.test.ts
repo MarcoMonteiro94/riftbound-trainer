@@ -63,6 +63,7 @@ describe("deploy:check comparison (#1229)", () => {
       "0019_persona_measurements_1365",
       "0020_persona_measurements_1393",
       "0021_match_replay_steps_1440",
+      "0022_drop_guest_decks_1463",
     ]);
   });
 
@@ -128,9 +129,10 @@ describe("deploy:check comparison (#1229)", () => {
       "0019_persona_measurements_1365",
       "0020_persona_measurements_1393",
       "0021_match_replay_steps_1440",
+      "0022_drop_guest_decks_1463",
     ])
       expect(text).toContain(tag);
-    expect(text).toContain("missing migrations (12 of 22)");
+    expect(text).toContain("missing migrations (13 of 23)");
     expect(out.join("\n")).not.toContain("deploy:check: OK");
   });
 

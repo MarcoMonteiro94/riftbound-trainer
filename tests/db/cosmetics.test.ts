@@ -166,7 +166,7 @@ describe("deck_card_arts (#1019)", () => {
     expect(leftover[0]!.n).toBe(0);
   });
 
-  it("enforces owner RLS on deck_card_arts and allows guest reads only", async () => {
+  it("enforces owner RLS on deck_card_arts and denies anon reads (#1463)", async () => {
     const ownerA = (await createAuthUser()).id;
     const ownerB = (await createAuthUser()).id;
     const owned = await createDeck(
@@ -193,12 +193,13 @@ describe("deck_card_arts (#1019)", () => {
       (tx) => tx`select print_id from deck_card_arts where deck_id = ${owned.id}`,
     );
     expect(foreignRows).toHaveLength(0);
-    const guestRows = await asRole(
-      "anon",
-      null,
-      (tx) => tx`select print_id from deck_card_arts where deck_id = ${guest.id}`,
-    );
-    expect(guestRows).toHaveLength(1);
+    await expect(
+      asRole(
+        "anon",
+        null,
+        (tx) => tx`select print_id from deck_card_arts where deck_id = ${guest.id}`,
+      ),
+    ).rejects.toThrow(/permission denied/);
     await expect(
       asRole(
         "anon",
