@@ -40,6 +40,7 @@ import { canonicalPayment, decisionPayment } from "./payment";
 import { activatePayWith } from "./rune-abilities";
 import type {
   CardDefinitionMap,
+  CardInstanceId,
   ChainItem,
   ChainItemId,
   Cost,
@@ -86,6 +87,8 @@ export interface FinalizationEnv {
   readonly events?: GameEvent[];
   /** Pricing before targets are chosen (`legalIntents`): read "choose me" discounts as possible. */
   readonly assumeChoosesSource?: true;
+  /** Objects the play could choose as targets now (pricing before the choice, 356.4). */
+  readonly possibleTargets?: readonly CardInstanceId[];
 }
 
 /**

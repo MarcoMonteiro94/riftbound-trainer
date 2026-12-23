@@ -28,7 +28,69 @@ const revealScript = {
   abilities: [],
   effect: { kind: "reveal", amount: 1 },
 };
-const defs = defsOf(titan, sergeant, poro, gust, reveal);
+const lookReveal = {
+  id: "lookReveal",
+  name: "Look Reveal",
+  type: "spell",
+  domains: [],
+  energyCost: 0,
+  powerCost: [],
+  tags: [],
+  effect: {
+    kind: "sequence",
+    steps: [
+      { kind: "look", amount: 1, bind: "looked" },
+      { kind: "moveLooked", target: { bound: "looked" }, to: "hand", reveal: true },
+    ],
+  },
+} satisfies CardDefinition;
+const untilReveal = {
+  id: "untilReveal",
+  name: "Until Reveal",
+  type: "spell",
+  domains: [],
+  energyCost: 0,
+  powerCost: [],
+  tags: [],
+  effect: { kind: "revealUntil", filter: { type: "unit" }, rest: "leave" },
+} satisfies CardDefinition;
+const targetReveal = {
+  id: "targetReveal",
+  name: "Target Reveal",
+  type: "spell",
+  domains: [],
+  energyCost: 0,
+  powerCost: [],
+  tags: [],
+  effect: {
+    kind: "sequence",
+    steps: [
+      { kind: "look", amount: 1, bind: "looked" },
+      { kind: "reveal", target: { bound: "looked" } },
+    ],
+  },
+} satisfies CardDefinition;
+const handReveal = {
+  id: "handReveal",
+  name: "Hand Reveal",
+  type: "spell",
+  domains: [],
+  energyCost: 0,
+  powerCost: [],
+  tags: [],
+  effect: { kind: "revealHand", who: "you" },
+} satisfies CardDefinition;
+const defs = defsOf(
+  titan,
+  sergeant,
+  poro,
+  gust,
+  reveal,
+  lookReveal,
+  untilReveal,
+  targetReveal,
+  handReveal,
+);
 const providers = DEFAULT_RULES.effectProviders;
 const mightOf = (game: Game, id: CardInstanceId) => getMight(game.state, game.defs, id, providers);
 
@@ -109,5 +171,36 @@ describe("Undertitan: When you play me, give your other units +2 Might this turn
     miss.play(reveal.id);
     resolveAll(miss);
     expect(miss.state.runePools.p1.energy).toBe(0);
+  });
+
+  it("adds [2] when moveLooked reveals Undertitan from the deck, exactly once", () => {
+    const game = makeGame({ p1: { hand: [lookReveal.id], mainDeck: [titan.id, gust.id] } }, defs);
+    game.play(lookReveal.id);
+    resolveAll(game);
+    expect(game.state.runePools.p1.energy).toBe(2);
+    expect(game.state.players.p1.hand.some((id) => game.state.cards[id]?.defId === titan.id)).toBe(
+      true,
+    );
+  });
+
+  it("adds [2] when revealUntil reveals Undertitan from the deck, exactly once", () => {
+    const game = makeGame({ p1: { hand: [untilReveal.id], mainDeck: [titan.id, gust.id] } }, defs);
+    game.play(untilReveal.id);
+    resolveAll(game);
+    expect(game.state.runePools.p1.energy).toBe(2);
+  });
+
+  it("adds [2] for a reveal step with a target in the deck", () => {
+    const game = makeGame({ p1: { hand: [targetReveal.id], mainDeck: [titan.id, gust.id] } }, defs);
+    game.play(targetReveal.id);
+    resolveAll(game);
+    expect(game.state.runePools.p1.energy).toBe(2);
+  });
+
+  it("does not add Energy when Undertitan is revealed from the hand", () => {
+    const game = makeGame({ p1: { hand: [handReveal.id, titan.id], mainDeck: [gust.id] } }, defs);
+    game.play(handReveal.id);
+    resolveAll(game);
+    expect(game.state.runePools.p1.energy).toBe(0);
   });
 });
