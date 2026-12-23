@@ -12,9 +12,10 @@ import {
   starterCoverage,
 } from "./support/starter-coverage";
 
-// Recorded with match seeds 1–3 and the separate bot seed 0xb07.
+// Recorded with match seeds 1–3 and the separate bot seed 0xb07. #1388: a trigger that
+// chooses Pouty Poro now pays its Deflect (seed 1).
 const PINNED: Readonly<Record<number, string>> = {
-  1: "cb39ad7b5023ab67",
+  1: "0ee798cb2202ed73",
   2: "e96c561320aa3159",
   3: "540363e04b02035f",
 };

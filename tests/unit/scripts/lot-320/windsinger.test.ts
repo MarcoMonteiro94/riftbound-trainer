@@ -14,7 +14,7 @@ import {
 } from "../lot-317/helpers";
 
 const card = free("Windsinger");
-const tiny = free("Pouty Poro"); // Might 1
+const tiny = free("Daring Poro"); // Might 2, without [Deflect] (#1388)
 const big = free("Beast Below"); // Might 8
 const defs = defsOf(card, tiny, big);
 const providers = DEFAULT_RULES.effectProviders;

@@ -165,6 +165,12 @@ export function printedAbilityText(
  * the printed text it names the cost a "yes" pays when there is one.
  */
 export function yesNoQuestion(decision: PendingDecision, source?: QuestionSource): string {
+  // The Deflect of a trigger's targets is not the card's own "you may".
+  const deflect = decision.params.keyword === "deflect";
+  const deflectCost = deflect ? paidCostOf(decision) : null;
+  if (deflectCost !== null) {
+    return `Pay ${deflectCost.cost.power.length} Power for Deflect? If you don't, the ability is removed.`;
+  }
   if (source !== undefined && decision.params.replacement !== true) {
     const clause = KEYWORD_NAMES[String(decision.params.keyword)]
       ? null

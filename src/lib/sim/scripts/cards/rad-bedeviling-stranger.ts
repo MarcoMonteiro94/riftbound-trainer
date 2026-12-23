@@ -16,10 +16,16 @@ export const BEDEVILING_STRANGER: CardScript = {
         steps: [
           {
             kind: "choose",
-            when: "resolution",
             filter: { type: "battlefield" },
             count: { exact: 1 },
             bind: "field",
+          },
+          {
+            // Chosen with the battlefield, whether or not the condition will hold (355.12).
+            kind: "choose",
+            filter: { type: "unit", controller: "enemy", at: { bound: "field" } },
+            count: { upTo: 1 },
+            bind: "enemy",
           },
           {
             kind: "if",
@@ -29,19 +35,11 @@ export const BEDEVILING_STRANGER: CardScript = {
               compare: { op: "gte", value: 4 },
             },
             then: {
-              kind: "may",
-              step: {
-                kind: "sequence",
-                steps: [
-                  {
-                    kind: "choose",
-                    when: "resolution",
-                    filter: { type: "unit", controller: "enemy", at: { bound: "field" } },
-                    count: { exact: 1 },
-                    bind: "enemy",
-                  },
-                  { kind: "returnToHand", target: { bound: "enemy" } },
-                ],
+              kind: "if",
+              condition: { kind: "bound", bound: "enemy" },
+              then: {
+                kind: "may",
+                step: { kind: "returnToHand", target: { bound: "enemy" } },
               },
             },
           },

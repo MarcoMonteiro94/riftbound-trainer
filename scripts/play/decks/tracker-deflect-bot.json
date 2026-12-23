@@ -1,0 +1,73 @@
+{
+  "legend": "Annie - Dark Child",
+  "champion": "Annie - Fiery",
+  "mainDeck": [
+    {
+      "name": "Annie - Fiery",
+      "count": 1
+    },
+    {
+      "name": "Pouty Poro",
+      "count": 3
+    },
+    {
+      "name": "Tibbers",
+      "count": 3
+    },
+    {
+      "name": "Firestorm",
+      "count": 3
+    },
+    {
+      "name": "Annie - Stubborn",
+      "count": 3
+    },
+    {
+      "name": "Maddened Marauder",
+      "count": 3
+    },
+    {
+      "name": "Morbid Return",
+      "count": 3
+    },
+    {
+      "name": "Flash",
+      "count": 3
+    },
+    {
+      "name": "Gust",
+      "count": 3
+    },
+    {
+      "name": "Disintegrate",
+      "count": 3
+    },
+    {
+      "name": "Incinerate",
+      "count": 3
+    },
+    {
+      "name": "Sai Scout",
+      "count": 3
+    },
+    {
+      "name": "Sneaky Deckhand",
+      "count": 3
+    },
+    {
+      "name": "Traveling Merchant",
+      "count": 3
+    }
+  ],
+  "runes": [
+    {
+      "name": "Fury Rune",
+      "count": 6
+    },
+    {
+      "name": "Chaos Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"]
+}
