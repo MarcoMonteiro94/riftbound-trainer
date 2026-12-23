@@ -428,4 +428,106 @@ test.describe("property invariants classification (#1292)", () => {
     expect(found[0]!.kind).toBe("covered");
     expect(found[0]!.detail).toContain("button[Confirm]");
   });
+
+  test("an N Equipment button covered by an open Move here destination is accepted (#1444)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:100px;top:100px;width:120px;height:40px" aria-label="5 Equipment">5 Equipment</button>
+          <button style="left:100px;top:100px;width:120px;height:40px;z-index:2"
+            aria-label="Move here: Abandoned Hall">Move here</button>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("an N Equipment button covered by another control is still a violation (#1444)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <button style="left:100px;top:100px;width:120px;height:40px" aria-label="5 Equipment">5 Equipment</button>
+          <button style="left:100px;top:100px;width:120px;height:40px;z-index:2"
+            aria-label="Other action">Other</button>
+          <button style="left:600px;top:100px;width:120px;height:40px"
+            aria-label="Move here: Abandoned Hall">Move here</button>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[5 Equipment] is covered by button[Other action]");
+  });
+
+  test("a battlefield Preview covered by units and the open Play bar is accepted (#1444)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <section aria-label="Battlefield Trifarian War Camp" data-area="battlefield">
+            <button style="left:100px;top:100px;width:83px;height:60px"
+              aria-label="Preview Trifarian War Camp">
+              <img style="display:block;width:83px;height:60px" alt=""
+                src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+            </button>
+            <ul style="position:absolute;left:100px;top:100px;width:83px;height:60px;margin:0;padding:0;list-style:none;z-index:2"
+              aria-label="Bot's units at Trifarian War Camp">
+              <li>
+                <button style="left:0;top:0;width:83px;height:60px;padding:0;border:0"
+                  aria-label="View Petty Officer, unit, cost 5, 7 Might, ready">
+                  <span data-card-id="unit-1" data-card-type="unit"
+                    style="display:block;width:83px;height:60px"></span>
+                </button>
+              </li>
+            </ul>
+            <div data-testid="play-action" role="region" aria-label="Play action" data-card-action
+              style="position:absolute;left:100px;top:130px;width:83px;height:30px;z-index:3">
+              <button style="left:0;top:0;width:40px;height:30px" aria-label="Cancel">Cancel</button>
+            </div>
+          </section>
+        </div>
+      `),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a battlefield Preview covered without the Play bar is still a violation (#1444)", async ({
+    page,
+  }) => {
+    await page.setContent(
+      html(`
+        <div data-testid="match-table" data-seat="p1">
+          <section aria-label="Battlefield Trifarian War Camp" data-area="battlefield">
+            <button style="left:100px;top:100px;width:83px;height:60px"
+              aria-label="Preview Trifarian War Camp">
+              <img style="display:block;width:83px;height:60px" alt=""
+                src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+            </button>
+            <ul style="position:absolute;left:100px;top:100px;width:83px;height:60px;margin:0;padding:0;list-style:none;z-index:2"
+              aria-label="Bot's units at Trifarian War Camp">
+              <li>
+                <button style="left:0;top:0;width:83px;height:60px;padding:0;border:0"
+                  aria-label="View Petty Officer, unit, cost 5, 7 Might, ready">
+                  <span data-card-id="unit-1" data-card-type="unit"
+                    style="display:block;width:83px;height:60px"></span>
+                </button>
+              </li>
+            </ul>
+            <button style="left:100px;top:130px;width:83px;height:30px;z-index:3"
+              aria-label="Other action">Other</button>
+          </section>
+        </div>
+      `),
+    );
+    const found = await violations(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Preview Trifarian War Camp]");
+  });
 });

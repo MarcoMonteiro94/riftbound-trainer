@@ -3,6 +3,7 @@
 Uma partida gravada sem `frozen_steps` só pode ser refeita na versão em que foi jogada
 (`match_replays.engine_version`; se for `unknown`, o commit que o servidor rodava na data).
 Precisa da migration `0021` no banco. Produção é do operador, com o OK do Marco.
+Partidas persona × persona não gravam os passos prontos no servidor desde a #1448: rode este backfill nelas antes de publicar uma versão com regra nova.
 
 ```sh
 OLD=<sha em que as partidas foram jogadas>

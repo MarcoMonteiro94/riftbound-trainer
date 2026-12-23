@@ -312,16 +312,6 @@ describe("RemoteMatchController", () => {
     detach();
     expect(controller.isBotThinking()).toBe(false);
     controller.retryBot();
-    controller.setAutoResolveTriggers(true);
-    expect(controller.getAutoResolveTriggers()).toBe(false);
-    let scheduled = 0;
-    controller.setAutoResolvePacer({
-      schedule: () => {
-        scheduled += 1;
-        return () => undefined;
-      },
-    });
-    expect(scheduled).toBe(0);
   });
 
   it("keeps clocks, presence and rematch from the server and sends rematch votes", () => {

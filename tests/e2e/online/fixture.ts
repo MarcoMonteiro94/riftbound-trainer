@@ -85,7 +85,19 @@ async function installAutoEnterMatch(context: BrowserContext): Promise<void> {
   });
 }
 
+/**
+ * Auto resolve vem ligado (#1439) e a maioria dos specs passa cada Priority na mão:
+ * eles começam em Off. Uma escolha já feita no aparelho não é sobrescrita.
+ */
+async function installAutoResolveOff(context: BrowserContext): Promise<void> {
+  await context.addInitScript((key) => {
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, "off");
+  }, "riftbound.autoResolveTriggers");
+}
+
 export interface NewAuthedContextOptions extends BrowserContextOptions {
+  /** `true` mantém o padrão do app (On) em vez de Off (#1439). */
+  readonly appAutoResolve?: boolean;
   /** `false` keeps the Match found modal on screen for specs that test it (#1164). */
   readonly autoEnterMatch?: boolean;
 }
@@ -95,11 +107,12 @@ export async function newAuthedContext(
   browser: Browser,
   options: NewAuthedContextOptions = {},
 ): Promise<BrowserContext> {
-  const { autoEnterMatch = true, ...contextOptions } = options;
+  const { autoEnterMatch = true, appAutoResolve = false, ...contextOptions } = options;
   const storageState = contextOptions.storageState ?? nextTestAuthState();
   const context = await browser.newContext({ ...contextOptions, storageState });
   await pointContextToFixture(context);
   await installGuestDeck(context);
+  if (!appAutoResolve) await installAutoResolveOff(context);
   if (autoEnterMatch) await installAutoEnterMatch(context);
   return context;
 }

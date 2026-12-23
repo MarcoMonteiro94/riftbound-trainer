@@ -6,7 +6,7 @@
  * estava esperando.
  */
 
-import type { AutoResolvePacer } from "./match-controller";
+import type { AutoResolvePacer } from "./auto-resolve";
 
 /** Pausa entre passes automáticos, em ms: a mesma leitura do ritmo do bot. */
 export const AUTO_RESOLVE_DELAY_MS = 350;

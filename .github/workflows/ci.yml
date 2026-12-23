@@ -176,11 +176,11 @@ jobs:
           - name: "1/2"
             slug: "1"
             args: --shard=1/2 --grep-invert=spectator.joins.a.long.match
-            weights: "43:57"
+            weights: "47:53"
           - name: "2/2"
             slug: "2"
             args: --shard=2/2 --grep-invert=spectator.joins.a.long.match
-            weights: "43:57"
+            weights: "47:53"
           - name: slow
             slug: slow
             args: --grep=spectator.joins.a.long.match

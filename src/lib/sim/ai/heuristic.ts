@@ -20,6 +20,7 @@ import { MIGHT_EFFECTS } from "@/lib/sim/engine/effect-filters";
 import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
 import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
 import { canonicalPayment, runesOf } from "@/lib/sim/engine/payment";
+import { hasRestriction } from "@/lib/sim/engine/restrictions";
 import type { Bot, BotInput } from "./bot";
 
 export interface HeuristicWeights {
@@ -711,7 +712,87 @@ function tokenLocationScore(input: BotInput, answer: unknown): number {
   return held >= threat ? 1 : -1;
 }
 
-function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeights): number {
+/**
+ * #1437: o que um campo vale para o bot com estas unidades nele, pelo Might dos dois lados e
+ * por quem o controla. Perder o campo que controla pesa mais do que tomar outro (o `hold` a
+ * mais), e uma luta vale a troca de unidades mais quem fica com o campo.
+ */
+function fieldWorth(
+  input: BotInput,
+  field: BattlefieldState,
+  units: readonly Unit[],
+  weights: HeuristicWeights,
+): number {
+  const friends = units.filter((unit) => unit.friendly);
+  const enemies = units.filter((unit) => !unit.friendly);
+  const held = field.controller === input.seat;
+  const mine = (holding: readonly Unit[]) =>
+    (held ? weights.hold + weights.conquer + weights.point : captureValue(input, field, weights)) +
+    Math.min(sumMight(holding), 10) * 0.2;
+  const theirs = (holding: readonly Unit[]) =>
+    -(weights.hold + weights.conquer + Math.min(sumMight(holding), 10) * 0.2);
+  if (enemies.length === 0) return friends.length === 0 ? 0 : mine(friends);
+  if (friends.length === 0) return theirs(enemies);
+
+  const losses = casualties(friends, sumMight(enemies));
+  const kills = casualties(enemies, sumMight(friends));
+  const trade =
+    (sumMight(kills) + kills.length - sumMight(losses) - losses.length) * weights.damageTrade;
+  const survivors = friends.filter((unit) => !losses.includes(unit));
+  const defenders = enemies.filter((unit) => !kills.includes(unit));
+  if (survivors.length === 0) return trade + (defenders.length === 0 ? 0 : theirs(defenders));
+  if (defenders.length === 0) return trade + mine(survivors);
+  // Ninguém é eliminado: quem controla continua com o campo.
+  if (held) return trade + mine(survivors);
+  return trade + (field.controller === null ? 0 : theirs(defenders));
+}
+
+/**
+ * #1437: o destino de um movimento, comparado a não mover (0). Uma unidade que não pode ir
+ * (Vilemaw's Lair e a Base) fica onde está. A pergunta não diz os destinos que a mesma jogada
+ * já escolheu (outro movimento ou outra execução do [Repeat]): a nota lê o tabuleiro atual.
+ */
+function moveLocationScore(
+  input: BotInput,
+  answer: unknown,
+  board: ReadonlyMap<CardInstanceId, readonly Unit[]>,
+  unitAt: (id: string) => Unit,
+  weights: HeuristicWeights,
+): number {
+  const { view, defs, rules } = input;
+  const decision = view.pendingDecision!;
+  const moving = decision.params.units;
+  if (!Array.isArray(moving) || typeof answer !== "string") return 0;
+  const context = { sourceType: "spell" as const, sourceSeat: decision.seat };
+  const restricted = (id: CardInstanceId, action: "move" | "moveToBase") =>
+    hasRestriction(view, defs, id, action, rules.effectProviders, context);
+  const arriving = moving
+    .map((id) => String(id))
+    .filter((id) => definition(input, id)?.type === "unit")
+    .map(unitAt)
+    .filter(
+      (unit) =>
+        !restricted(unit.id, "move") && !(answer === "base" && restricted(unit.id, "moveToBase")),
+    );
+  const moved = new Set(arriving.map((unit) => unit.id));
+  return view.battlefields.reduce((total, field) => {
+    const before = board.get(field.card)!;
+    const after = before.filter((unit) => !moved.has(unit.id));
+    if (field.card === answer) after.push(...arriving);
+    else if (after.length === before.length) return total;
+    return (
+      total + fieldWorth(input, field, after, weights) - fieldWorth(input, field, before, weights)
+    );
+  }, 0);
+}
+
+function decisionScore(
+  input: BotInput,
+  answer: unknown,
+  weights: HeuristicWeights,
+  board: ReadonlyMap<CardInstanceId, readonly Unit[]>,
+  unitAt: (id: string) => Unit,
+): number {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
     case "yesNo": {
@@ -791,7 +872,10 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
     case "chooseNumber":
       return typeof answer === "number" ? -answer : 0;
     case "chooseLocation":
-      return decision.params.play === true ? tokenLocationScore(input, answer) : 0;
+      if (decision.params.play === true) return tokenLocationScore(input, answer);
+      return decision.params.move === true
+        ? moveLocationScore(input, answer, board, unitAt, weights)
+        : 0;
     default:
       return 0;
   }
@@ -989,7 +1073,7 @@ export function createHeuristicBot(
             return 0.5 + (defended ? 0.25 : 0);
           }
           case "decide":
-            return decisionScore(input, intent.answer, scoring);
+            return decisionScore(input, intent.answer, scoring, board, unitAt);
           default:
             return 0;
         }

@@ -17,6 +17,7 @@ import type {
 } from "@/lib/sim/online";
 import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
 import type { MatchController } from "../match-controller";
+import type { AutoResolveMemory } from "./auto-resolve-memory";
 
 export interface RemoteMatchControllerOptions {
   readonly connection: OnlineConnection;
@@ -24,12 +25,16 @@ export interface RemoteMatchControllerOptions {
   readonly seat: Seat;
   readonly initial: MatchSnapshot;
   readonly onSnapshot?: (snapshot: MatchSnapshot) => void;
+  /** #1439: o que o Auto resolve lembra quando o controller é recriado na reconexão. */
+  readonly autoResolveMemory?: AutoResolveMemory;
 }
 
 export interface RemoteMatchController extends MatchController {
   readonly online: true;
   /** Advances with a server message (state/welcome/matchStart/presence/rematch/rejected). */
   applyServerMessage(message: ServerMessage): void;
+  /** O socket caiu: o Auto resolve só volta a contar depois de um estado do servidor. */
+  connectionLost(): void;
   getConnection(): { readonly status: ConnectionStatus; readonly pendingIntentId: string | null };
   getLastRejection(): {
     readonly nonce: number;

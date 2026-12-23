@@ -11,7 +11,11 @@ import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { readEquippedDeck, writeEquippedDeck } from "@/app/play/equipped-deck";
 import { playDeckName, onlineDeckKey } from "@/app/play/play-model";
 import type { PlayDeckView } from "@/app/play/play-decks";
-import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
+import {
+  createAutoResolveMemory,
+  createRemoteMatchController,
+  type RemoteMatchController,
+} from "@/lib/sim/client";
 import {
   PROTOCOL_VERSION,
   type MatchSnapshot,
@@ -129,6 +133,8 @@ export function OnlineRoom({
   const seatRef = useRef<Seat | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
   const controllerRef = useRef<RemoteMatchController | null>(null);
+  // #1439: sobrevive ao controller, que é recriado a cada `welcome`.
+  const autoResolveMemoryRef = useRef(createAutoResolveMemory());
   const disposedRef = useRef(false);
   const abortedRef = useRef(false);
   const validCode = ONLINE_ROOM_CODE.test(code);
@@ -189,6 +195,7 @@ export function OnlineRoom({
         roomCode: code,
         seat: activeSeat,
         initial: snapshot,
+        autoResolveMemory: autoResolveMemoryRef.current,
       });
       controllerRef.current = next;
       setController(next);
@@ -356,6 +363,7 @@ export function OnlineRoom({
         onMessage,
         onStatus(next, info) {
           setStatus(next);
+          if (next !== "connected") controllerRef.current?.connectionLost();
           if (next === "closed" && !disposedRef.current) {
             if (info?.code === 4001 || info?.reason === "replaced") {
               replacedRef.current = true;

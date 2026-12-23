@@ -11,7 +11,7 @@ const FOCUSABLE =
 
 export interface ShortcutsDialogProps {
   readonly onClose: () => void;
-  /** Hold exists only where Auto resolve does (#1296): not online or on the same device. */
+  /** Hold exists only where Auto resolve does (#1296, #1439): not on the same device. */
   readonly hold?: boolean;
 }
 

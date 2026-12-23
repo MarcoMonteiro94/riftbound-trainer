@@ -10,7 +10,6 @@ import { useEffect, useRef, useState } from "react";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
 import {
-  createAutoResolvePacer,
   createBotRunner,
   createPacedRunner,
   DEFAULT_PRACTICE_DECKS,
@@ -23,8 +22,8 @@ import type { BotLevel } from "@/lib/sim/ai";
 import { trainingReplayPath } from "@/app/you/you-data";
 import { DEFAULT_SEAT_COSMETICS, type SeatCosmetics } from "@/lib/cosmetics";
 import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
+import { AutoResolver } from "./auto-resolver";
 import { MatchTable } from "./match-table";
-import { watchInterruptions } from "./watch-interruptions";
 import type { HotSeatPrefs } from "./practice-controls";
 import { createPersistedController, persistMatch } from "./practice-persistence";
 import {
@@ -231,38 +230,5 @@ function BotPlayer({
       runner.dispose();
     };
   }, [controller, seed, level]);
-  return null;
-}
-
-/**
- * Dá ritmo aos passes automáticos do Auto resolve (#1285) com o mesmo "Skip
- * animation" do bot: um passe por vez, para o destaque da carta e o log
- * aparecerem na ordem; com o skip ligado, os passes saem sem pausa.
- */
-function AutoResolver({ controller, skip }: { controller: MatchController; skip: boolean }) {
-  const skipRef = useRef(skip);
-  const pacerRef = useRef<ReturnType<typeof createAutoResolvePacer> | null>(null);
-  useEffect(() => {
-    skipRef.current = skip;
-    if (skip) pacerRef.current?.flush();
-  }, [skip]);
-  useEffect(() => {
-    const pacer = createAutoResolvePacer({ skip: () => skipRef.current });
-    pacerRef.current = pacer;
-    // #1296: the countdown stops behind a modal or a hidden tab and starts over after.
-    const unwatch = watchInterruptions((paused, responding) => {
-      controller.setAutoResolveResponding(responding);
-      controller.setAutoResolvePaused(paused);
-    });
-    controller.setAutoResolvePacer(pacer);
-    return () => {
-      unwatch();
-      controller.setAutoResolvePacer(null);
-      controller.setAutoResolvePaused(false);
-      controller.setAutoResolveResponding(false);
-      pacer.dispose();
-      pacerRef.current = null;
-    };
-  }, [controller]);
   return null;
 }

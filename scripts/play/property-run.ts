@@ -137,14 +137,57 @@ async function candidates(page: Page): Promise<Candidate[]> {
   return out;
 }
 
-const seqOf = (page: Page) =>
-  page.getByTestId("match-table").getAttribute("data-seq", { timeout: DEFAULT_TIMEOUT_MS });
+const tableMissing = (page: Page): Promise<boolean> =>
+  page
+    .getByTestId("match-table")
+    .count()
+    .then((count) => count === 0)
+    .catch(() => false);
+
+/** Texto visível da tela de erro que substituiu a mesa (ErrorScreen/GlobalError). */
+async function errorScreenText(page: Page): Promise<string> {
+  return page
+    .evaluate(() => {
+      const root = document.querySelector<HTMLElement>(
+        '[data-testid="error-boundary"], [data-testid="global-error"]',
+      );
+      return (root?.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    })
+    .catch(() => "");
+}
+
+/**
+ * #1444: quando `match-table` some (render quebrou e caiu na tela de erro), a execução vira a
+ * violação própria `crash`, com o texto da tela e o primeiro erro de console capturado.
+ */
+async function crashViolation(
+  page: Page,
+  watch: { readonly errors: readonly string[] },
+): Promise<Violation | null> {
+  if (!(await tableMissing(page))) return null;
+  const screen = await errorScreenText(page);
+  const firstError = watch.errors[0];
+  return {
+    kind: "crash",
+    detail: `${screen === "" ? "match-table is not on the page" : `error screen: ${screen}`}; ${firstError ?? "no console error"}`,
+  };
+}
+
+const seqOf = async (page: Page): Promise<string | null> => {
+  if (await tableMissing(page)) return null;
+  return page
+    .getByTestId("match-table")
+    .getAttribute("data-seq", { timeout: DEFAULT_TIMEOUT_MS })
+    .catch(() => null);
+};
 
 async function isFinished(page: Page): Promise<boolean> {
+  if (await tableMissing(page)) return false;
   return (
     (await page
       .getByTestId("match-table")
-      .getAttribute("data-status", { timeout: DEFAULT_TIMEOUT_MS })) === "finished"
+      .getAttribute("data-status", { timeout: DEFAULT_TIMEOUT_MS })
+      .catch(() => null)) === "finished"
   );
 }
 
@@ -157,6 +200,7 @@ async function waitForActions(
   const until =
     deadline === undefined ? Date.now() + timeoutMs : Math.min(Date.now() + timeoutMs, deadline);
   for (;;) {
+    if (await tableMissing(page)) return [];
     if (await isFinished(page)) return null;
     const found = await candidates(page);
     if (found.length > 0) return found;
@@ -292,6 +336,8 @@ export async function playRun(
     };
   };
   const check = async (): Promise<Violation | null> => {
+    const crash = await crashViolation(page, watch);
+    if (crash !== null) return crash;
     const found = await checkInvariants(page);
     if (watch.errors.length > 0) found.push({ kind: "console-error", detail: watch.errors[0]! });
     return found[0] ?? null;
@@ -306,7 +352,11 @@ export async function playRun(
     if (expired()) return finish(null, false, step - 1, true);
     if (found === null) return finish(null, true, step);
     if (found.length === 0) {
-      if (script) continue;
+      if (script) {
+        const crash = await crashViolation(page, watch);
+        if (crash !== null) return finish(crash, false, step);
+        continue;
+      }
       const stuck = await check();
       return finish(
         stuck ?? {
