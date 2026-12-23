@@ -216,6 +216,52 @@ describe("Detonation Amplifier: [Deploy], may kill another friendly unit or gear
     expect(game.state.players.p1.hand).toHaveLength(1);
   });
 
+  it("draws 1 only when the kill happens: Guardian Angel replacing it draws nothing", () => {
+    const amplifier = free("Detonation Amplifier");
+    const angel = free("Guardian Angel");
+    const fodder = dummy("amp-angel-fodder", 2);
+    const drawn = dummy("amp-angel-drawn", 1);
+    const defs = defsOf(amplifier, angel, fodder, drawn);
+
+    const saved = makeGame553(
+      {
+        p1: { hand: [amplifier.id], base: [fodder.id, angel.id], mainDeck: [drawn.id] },
+      },
+      defs,
+    );
+    const [gear] = namedIn(saved, "p1", "base", angel.id);
+    const [equipped] = namedIn(saved, "p1", "base", fodder.id);
+    saved.edit((draft) => {
+      draft.runePools.p1.power.calm = 1;
+    });
+    saved.apply({
+      type: "activateAbility",
+      seat: "p1",
+      sourceId: gear!,
+      abilityId: "kw:equip:0",
+    });
+    if (saved.state.pendingDecision !== null) saved.decide([equipped!]);
+    resolveAll(saved);
+    expect(saved.state.cards[gear!]!.attachedTo).toBe(equipped);
+    const bf = saved.state.battlefields[0]!.card;
+    saved.play(amplifier.id, { location: { kind: "battlefield", id: bf } });
+    settlePlay(saved, { yes: true, objects: () => [equipped!] });
+    expect(namedIn(saved, "p1", "base", fodder.id)).toHaveLength(1);
+    expect(namedIn(saved, "p1", "trash", angel.id)).toHaveLength(1);
+    expect(namedIn(saved, "p1", "hand", drawn.id)).toHaveLength(0);
+
+    const killed = makeGame553(
+      { p1: { hand: [amplifier.id], base: [fodder.id], mainDeck: [drawn.id] } },
+      defsOf(amplifier, fodder, drawn),
+    );
+    const [only] = namedIn(killed, "p1", "base", fodder.id);
+    const field = killed.state.battlefields[0]!.card;
+    killed.play(amplifier.id, { location: { kind: "battlefield", id: field } });
+    settlePlay(killed, { yes: true, objects: () => [only!] });
+    expect(namedIn(killed, "p1", "trash", fodder.id)).toHaveLength(1);
+    expect(namedIn(killed, "p1", "hand", drawn.id)).toHaveLength(1);
+  });
+
   it("makes a friendly Deathknell at its battlefield trigger twice", () => {
     const amplifier = free("Detonation Amplifier");
     const spell = free("Lost to the Sands");

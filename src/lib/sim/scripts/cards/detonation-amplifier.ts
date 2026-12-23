@@ -3,6 +3,8 @@ import type { CardScript } from "../schema";
 /**
  * "[Deploy]. When you play this, you may kill another friendly unit or gear to
  * draw 1. Friendly [Deathknell] effects here trigger an additional time."
+ * 359.3.e.14.b: the draw is linked to the kill ("to draw 1"), so a death
+ * replaced by another one (Guardian Angel) draws nothing.
  */
 export const DETONATION_AMPLIFIER: CardScript = {
   name: "Detonation Amplifier",
@@ -41,7 +43,7 @@ export const DETONATION_AMPLIFIER: CardScript = {
             bind: "sacrificed",
           },
           { kind: "kill", target: { bound: "sacrificed" } },
-          { kind: "draw", amount: 1 },
+          { kind: "ifYouDid", then: { kind: "draw", amount: 1 } },
         ],
       },
     },
