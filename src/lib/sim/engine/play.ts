@@ -550,12 +550,27 @@ function playCardPayload(
   origin: PlayOrigin,
   facedown: boolean,
   source: PlaySource | null,
+  hiddenAt?: CardInstanceId,
 ): ChainItemPayload {
   const unitLike = def.type === "unit" || isPrintedUnitGear(def);
   const type = unitLike ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
-  if (facedown) return { type, ignoreBase: true, playedFrom: origin };
+  // 811.1.d: what is played from face down remembers its battlefield.
+  if (facedown) {
+    return {
+      type,
+      ignoreBase: true,
+      playedFrom: origin,
+      ...(hiddenAt === undefined ? {} : { hiddenAt }),
+    };
+  }
   if (source !== null) return { type, from: source.zone, playedFrom: origin };
   return { type, playedFrom: origin };
+}
+
+/** The battlefield whose Facedown Zone holds `cardId`, if it is face down. */
+function hiddenBattlefieldOf(state: GameState, cardId: CardInstanceId): CardInstanceId | undefined {
+  const where = locateCard(state, cardId);
+  return where?.zone === "facedown" ? state.battlefields[where.battlefield]?.card : undefined;
 }
 
 /** Whether a "can't play spells with that name" restriction blocks `name` (Fallen Feline). */
@@ -670,8 +685,14 @@ function chooseLocation(
       }
       return;
     }
+    // 811.1.d.1: from face down there is one Location, so none given means it.
+    const { hiddenAt } = item.payload;
     const chosen: Location =
-      location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
+      location === undefined && typeof hiddenAt === "string"
+        ? { kind: "battlefield", id: hiddenAt as CardInstanceId }
+        : location?.kind === "battlefield"
+          ? location
+          : { kind: "base", seat: location?.seat ?? seat };
     if (!force) {
       assertPlayLocation(
         draft as GameState,
@@ -815,7 +836,7 @@ export function prospectiveCost(
         ? "championZone"
         : "hand";
   const payload = {
-    ...playCardPayload(def, origin, facedown, source),
+    ...playCardPayload(def, origin, facedown, source, hiddenBattlefieldOf(state, cardId)),
     ...((def.type === "unit" || def.type === "gear") && options.location !== undefined
       ? { location: options.location }
       : {}),
@@ -1135,7 +1156,13 @@ function hasOptionalChoicesForPlay(
     if (hasOptionalChoices(draft as GameState, defs, cardId, providers)) return true;
     if (!chainMayChangeOptionalChoices(draft as GameState, defs, providers)) return false;
   }
-  const payload = playCardPayload(def, origin, facedown, source);
+  const payload = playCardPayload(
+    def,
+    origin,
+    facedown,
+    source,
+    hiddenBattlefieldOf(draft as GameState, cardId),
+  );
   let found = false;
   produce(readable(draft) as GameState, (copy) => {
     const moved = moveCard(copy, cardId, { zone: "chain", payload }, { controller: seat });
@@ -1160,6 +1187,7 @@ function playWithAnswers(
   const timing = playTiming(draft as GameState, seat);
 
   const baseCost = source?.baseCost ?? printedCost(def);
+  const hiddenAt = hiddenBattlefieldOf(draft as GameState, intent.cardId);
   const request: FinalizationRequest = {
     item: {
       kind: "card",
@@ -1167,7 +1195,7 @@ function playWithAnswers(
       sourceId: intent.cardId,
       // 811.1.b: from the Facedown Zone the base cost is ignored (356.1.b).
       // 420.1.a: from the Trash or Banishment, the zone the passives of the card read (366.1).
-      payload: playCardPayload(def, origin, facedown, source),
+      payload: playCardPayload(def, origin, facedown, source, hiddenAt),
       ...(source === null ? {} : { playedVia: source.via }),
     },
     // 829.1.b: the Flow cost replaces the printed one (356.1.a).

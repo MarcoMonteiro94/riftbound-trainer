@@ -290,7 +290,7 @@ describe("RAD lot 3 — Chaos", () => {
     });
     game.apply({ type: "playCard", seat: "p1", cardId: cardId! });
     resolveAll(game);
-    const played = namedIn(game, "p1", "base", companion.id)[0]!;
+    const played = game.state.battlefields[0]!.units[0]!;
     expect(hasKeyword(game.state, game.defs, played, "temporary", providers)).toBe(true);
   });
 

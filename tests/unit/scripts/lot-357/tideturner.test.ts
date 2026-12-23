@@ -41,7 +41,8 @@ describe("Tideturner: [Hidden]. When you play me, you may choose a friendly unit
       seat: "p1",
       params: { min: 0, max: 1 },
     });
-    expect([...optionsOf(game)].sort()).toEqual([tideturnerId, poroId].sort());
+    // Só quem está em outro local: nem ele mesmo.
+    expect(optionsOf(game)).toEqual([poroId]);
     game.decide([poroId]);
     resolveAll(game);
     expect(game.state.battlefields[0]!.units).toEqual([tideturnerId]);
@@ -57,12 +58,9 @@ describe("Tideturner: [Hidden]. When you play me, you may choose a friendly unit
     expect(game.state.battlefields[0]!.units).toEqual([poroId]);
   });
 
-  it("does nothing when Tideturner chooses itself (same location)", () => {
-    const { game, tideturnerId, poroId } = staged();
-    game.decide([tideturnerId]);
-    resolveAll(game);
-    expect(game.state.players.p1.base).toContain(tideturnerId);
-    expect(game.state.battlefields[0]!.units).toEqual([poroId]);
+  it("does not offer a unit at its own location (811.1.d.3 example)", () => {
+    const { game, tideturnerId } = staged();
+    expect(optionsOf(game)).not.toContain(tideturnerId);
   });
 
   it("replays deterministically", () => {

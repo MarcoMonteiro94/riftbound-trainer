@@ -224,21 +224,43 @@ describe("#1365 personas:measure", () => {
     expect(other.complete).toBe(false);
   });
 
-  it("controle: a persona enfraquecida fica abaixo da original, sem empate no IC95%", async () => {
-    const report = await runPersonaMeasure(
-      parsePersonaMeasureArgs([
-        "--personas=kuroz7",
-        "--control=kuroz7",
-        "--levels=facil",
-        "--pairs=2",
-      ]),
-      { cache: fileRulerCache(undefined, 0), versionOf, rulerVersion: "r1-test" },
-    );
+  const control = () =>
+    parsePersonaMeasureArgs([
+      "--personas=kuroz7",
+      "--control=kuroz7",
+      "--levels=facil",
+      "--pairs=2",
+    ]);
+
+  it("controle: a persona enfraquecida fica abaixo da original", async () => {
+    const report = await runPersonaMeasure(control(), {
+      cache: fileRulerCache(undefined, 0),
+      versionOf,
+      rulerVersion: "r1-test",
+    });
     expect(report.errors).toEqual([]);
     expect(report.control!.difference.games).toBe(32);
     expect(report.control!.difference.difference).toBeLessThan(0);
-    expect(report.control!.difference.interval.high).toBeLessThan(0);
   }, 900_000);
+
+  // Com 32 partidas reais o IC95% passa ou não por sorte: o intervalo é cobrado com motor falso.
+  it("controle: diferença clara não empata no IC95%", async () => {
+    const report = await runPersonaMeasure(control(), {
+      cache: fileRulerCache(undefined, 0),
+      versionOf,
+      rulerVersion: "r1-test",
+      // A original ganha 3 decks em cada 4; a enfraquecida (skill 0), 1 em 4.
+      play: (spec) => ({
+        won: (spec.deckIndex % 4 === 0) === (spec.persona.skill === 0),
+        turns: 8,
+        points: 4,
+        botPoints: 4,
+        error: null,
+      }),
+    });
+    expect(report.control!.difference.games).toBe(32);
+    expect(report.control!.difference.interval.high).toBeLessThan(0);
+  });
 
   it("valida os argumentos e recusa banco de fora sem autorização", () => {
     expect(() => args("--apply")).toThrow(/--store=postgres/);

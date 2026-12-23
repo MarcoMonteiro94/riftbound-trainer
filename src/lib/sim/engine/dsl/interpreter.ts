@@ -134,6 +134,8 @@ export interface ExecutorFrame {
   readonly eventOrigin?: PlayOrigin;
   /** The game object whose Linked Abilities set (394–398) this effect reads. */
   readonly linkSource?: CardInstanceId;
+  /** 811.1.d: played from face down, choices stay at this battlefield. */
+  readonly hiddenAt?: CardInstanceId;
   /** 359.3: dynamic values fixed when this effect began resolving, by `snapshotKey`. */
   readonly snapshots?: Readonly<Record<string, number>>;
 }
@@ -342,6 +344,7 @@ export interface ExecutorRun {
     eventPlayer?: Seat;
     eventBattlefield?: CardInstanceId;
     linkSource?: CardInstanceId;
+    hiddenAt?: CardInstanceId;
     snapshots?: Record<string, number>;
   };
   /** The effect's steps, as one `sequence`. */
@@ -381,6 +384,7 @@ const runSchema = z.object({
       .enum(["hand", "championZone", "facedown", "trash", "banishment", "mainDeck"])
       .optional(),
     linkSource: z.string().optional(),
+    hiddenAt: z.string().optional(),
     snapshots: z.record(z.string(), z.number()).optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
@@ -458,6 +462,7 @@ function envForFrame(snapshot: ExecutorFrame, ctx: ExecutorContext): StepEnv {
       ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
       ...(frame.eventOrigin === undefined ? {} : { eventOrigin: frame.eventOrigin }),
       ...(frame.snapshots === undefined ? {} : { snapshots: frame.snapshots }),
+      ...(frame.hiddenAt === undefined ? {} : { hiddenAt: frame.hiddenAt }),
     },
     ctx,
   };
