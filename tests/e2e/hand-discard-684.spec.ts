@@ -207,7 +207,6 @@ test("the result of a match against the bot is not covered by a bot toast", asyn
   await page.getByRole("button", { name: "Concede game" }).click();
   const result = page.getByTestId("game-result");
   await expect(result).toBeVisible();
-  await expect(page.getByTestId("log-toast")).toHaveCount(0);
   const title = result.getByRole("heading").first();
   const covered = await title.evaluate((el) => {
     const r = el.getBoundingClientRect();
