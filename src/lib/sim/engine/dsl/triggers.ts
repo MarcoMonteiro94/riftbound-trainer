@@ -424,9 +424,9 @@ function worksAt(where: CardLocation | null, ability: TriggeredAbility): boolean
   return where?.zone === zone;
 }
 
-/** Whether a card in the Main Deck is one of the cards the `looked` event saw. */
+/** Whether a card in the Main Deck is one a `looked` or `revealed` event saw (Nocturne). */
 function lookedInDeck(event: GameEvent, id: CardInstanceId): boolean {
-  return event.kind === "looked" && event.cards.includes(id);
+  return (event.kind === "looked" || event.kind === "revealed") && event.cards.includes(id);
 }
 
 function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[] {
