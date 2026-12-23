@@ -6,6 +6,9 @@ export const DECISION_VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 360, height: 740 },
   { width: 844, height: 390 },
+  // #1432: celulares largos deitados continuam no layout de celular.
+  { width: 915, height: 412 },
+  { width: 932, height: 430 },
   // iPhone Safari with its chrome/safe areas: the shorter usable height that
   // exposed the leaked Auto-assign / Confirm damage footer on the report.
   { width: 390, height: 640 },

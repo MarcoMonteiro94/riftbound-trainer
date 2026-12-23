@@ -38,6 +38,8 @@ import {
   objectNoun,
   objectsCounter,
   objectsProblem,
+  earlierChoices,
+  executionLabel,
   objectsPrompt,
   isWeaponmasterChoice,
   describeEquipmentOptions,
@@ -200,27 +202,33 @@ export function DecisionSource({
   decision?: PendingDecision;
 }) {
   const view = useView(seat);
-  const item = askingChainItem(view, decision ?? null);
+  // #1414: a replacement question shows the card that replaces the event.
+  const replacement =
+    decision?.params.replacement === true && typeof decision.params.replacementSource === "string"
+      ? decision.params.replacementSource
+      : null;
+  const item = replacement === null ? askingChainItem(view, decision ?? null) : undefined;
   const sourceId = item?.sourceId ?? null;
   const card = sourceId !== null ? view.cards[sourceId] : undefined;
   const def = card === undefined ? undefined : defs[card.defId];
-  if (def === undefined) return null;
-  const printed = findCatalogCard(def.name);
+  const name = replacement ?? def?.name;
+  if (name === undefined) return null;
+  const printed = findCatalogCard(name);
   const rulesText = printed?.rulesText ?? [];
   return (
     <div className={styles.source} data-testid="decision-source">
       {/* #725: the art of the card asking is its View action. */}
-      <ViewCardButton card={catalogPreview(def.name)}>
+      <ViewCardButton card={catalogPreview(name)}>
         <span className={styles.sourceArt}>
           <CardImage
             src={printed?.imageUrl ?? null}
             sizes="48px"
-            fallback={<span className={styles.sourceFallback}>{def.name.slice(0, 1)}</span>}
+            fallback={<span className={styles.sourceFallback}>{name.slice(0, 1)}</span>}
           />
         </span>
       </ViewCardButton>
       <div className={styles.sourceText}>
-        <p className={styles.sourceName}>{def.name}</p>
+        <p className={styles.sourceName}>{name}</p>
         {item?.kind === "ability" ? (
           <p className={styles.sourceMeta}>
             {item.origin === "triggered" ? "Triggered ability" : "Ability"}
@@ -255,8 +263,8 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
         };
   return (
     <div className={styles.panel} role="group" aria-label="Yes or no">
-      {/* #578: the card of the resolving chain item that asks. */}
-      {decisionFromChain(view, decision) ? (
+      {/* #578: the card of the resolving chain item that asks; #1414: the replacement card. */}
+      {decisionFromChain(view, decision) || decision.params.replacement === true ? (
         <DecisionSource seat={seat} defs={defs} decision={decision} />
       ) : null}
       <p className={styles.lead}>{yesNoQuestion(decision, questionSource)}</p>
@@ -357,7 +365,7 @@ function ModesPanel({ seat, decision }: DecisionPanelProps) {
         if (ready) send(answer);
       }}
     >
-      <p className={styles.lead}>{modeInstruction(bounds)}</p>
+      <p className={styles.lead}>{modeInstruction(bounds, executionLabel(decision))}</p>
       <ul className={styles.options}>
         {modes.map((mode, index) =>
           bounds.repeat ? (
@@ -531,6 +539,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // behind a toggle so the sheet stays a bar under the table.
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
+  const earlier = earlierChoices(decision, (id) => peekName(id, "Unknown card"));
   return (
     <form
       className={styles.panel}
@@ -563,6 +572,11 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
             </>
           ) : null}
         </p>
+        {earlier === null ? null : (
+          <p className={styles.muted} data-testid="objects-earlier">
+            {earlier}
+          </p>
+        )}
         {offBoard ? null : (
           <p className={`${styles.muted} ${styles.tableHint}`} data-objects-hint="">
             Tap them on the table or in the list.

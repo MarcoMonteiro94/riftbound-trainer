@@ -10,6 +10,15 @@ const DECISION = '[data-testid="decision"]';
 const VIEWPORTS = [
   { name: "844x390", width: 844, height: 390 },
   { name: "740x360", width: 740, height: 360 },
+  { name: "915x412", width: 915, height: 412 },
+  { name: "932x430", width: 932, height: 430 },
+] as const;
+
+// #1432: wide landscape phones keep the phone layout and every legal target tappable.
+const WIDE_LANDSCAPE = [
+  { name: "915x412", width: 915, height: 412 },
+  { name: "932x430", width: 932, height: 430 },
+  { name: "956x440", width: 956, height: 440 },
 ] as const;
 
 const PIXEL = Buffer.from(
@@ -239,5 +248,22 @@ test("the decision phrase stays whole with the list open or closed, for the shor
     await page.setViewportSize(viewport);
     await page.waitForTimeout(120);
     await checkPhraseClosedAndOpen(page, `${viewport.name} longest`);
+  }
+});
+
+test("#1432: decision-choose-objects targets receive the touch at their centre on wide landscape phones", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewports are set by hand");
+  test.setTimeout(120_000);
+  for (const viewport of WIDE_LANDSCAPE) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/practice?scenario=decision-choose-objects");
+    const decision = page.locator(DECISION);
+    await expect(decision, viewport.name).toBeVisible();
+    await expect(decision, viewport.name).toHaveAttribute("role", "dialog");
+    await expect(decision, viewport.name).toHaveAttribute("data-layout", "objects");
+    await expect(page.locator("[data-pick-id]"), viewport.name).toHaveCount(4);
+    await expectTargetsTouchable(page, viewport.name);
   }
 });

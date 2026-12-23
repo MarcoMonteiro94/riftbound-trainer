@@ -23,6 +23,7 @@ export const RIFT_HERALD: CardScript = {
             filter: { type: "unit" },
             count: { upTo: 1 },
             bind: "chosen",
+            action: "draw",
           },
           { kind: "moveLooked", target: { bound: "chosen" }, to: "hand", reveal: true },
           { kind: "recycle", target: { bound: "looked" } },

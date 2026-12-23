@@ -14,10 +14,17 @@ import { objectBounds, targetSides } from "@/lib/sim/client";
 import { useMatchController, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import {
+  decisionCollapsedQuestion,
+  decisionQuestion,
+  decisionSourceName,
+  decisionTokenStep,
+} from "@/components/table/MainActionBand";
+import { useOpponentName } from "@/components/table/opponent-name";
+import {
   isolateDecisionBackground,
   restoreDecisionBackground,
 } from "@/components/table/decision-background";
-import { useDesktopPanel } from "@/components/table/use-desktop-panel";
+import { useDesktopPanel, useMobileSheet } from "@/components/table/use-desktop-panel";
 import {
   decisionBarForTargets,
   decisionLayout,
@@ -53,6 +60,7 @@ export function PracticeDecisionSection({
   const decision = usePendingDecision(seat);
   const view = useView(seat);
   const pick = usePick();
+  const opponentName = useOpponentName();
   const mine = decision !== null && decision.seat === seat ? decision : null;
   const pending = decision !== null;
   const layout = mine === null ? null : decisionLayout(view, mine);
@@ -68,8 +76,8 @@ export function PracticeDecisionSection({
       : "open";
   const visibleSheet = mine !== null && targetSheet !== "hidden";
   const [toggledId, setToggledId] = useState<string | null>(null);
-  const [mobile, setMobile] = useState(false);
   const desktop = useDesktopPanel();
+  const mobile = useMobileSheet();
   const decisionId = decision?.id;
   const toggled = decisionId !== undefined && toggledId === decisionId;
   // #1389: a Location to play to is picked on the table, as for a unit: the dialog starts folded.
@@ -99,19 +107,6 @@ export function PracticeDecisionSection({
   useEffect(() => {
     setupOpenRef.current = setupOpen;
   }, [setupOpen]);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(max-width: 899.98px)");
-    const update = () => setMobile(query.matches);
-    update();
-    if (typeof query.addEventListener === "function") {
-      query.addEventListener("change", update);
-      return () => query.removeEventListener("change", update);
-    }
-    query.addListener(update);
-    return () => query.removeListener(update);
-  }, []);
-
   // #1284: while the decision is open the side panel (desktop) or board rail
   // (phones) stays live, only the board field is inert unless the choice is
   // made on it, and Tab reaches both the dialog and the panel (no aria-modal
@@ -192,6 +187,15 @@ export function PracticeDecisionSection({
   if (!mounted || !visibleSheet) return placeholder;
 
   if (collapsed) {
+    const title = decisionSourceName(view, defs, mine) ?? "Decision";
+    const tokenStep = decisionTokenStep(defs, mine);
+    const question = decisionCollapsedQuestion(
+      title,
+      decisionQuestion(view, defs, mine, seat, opponentName),
+    );
+    const summary = [title, tokenStep, question]
+      .filter((part): part is string => part !== null && part !== "")
+      .join(", ");
     return (
       <section
         className={styles.sheetCollapsed}
@@ -206,7 +210,17 @@ export function PracticeDecisionSection({
         data-table-prompt={tablePrompt ? "true" : undefined}
       >
         <div className={styles.collapsedHead}>
-          <span className={styles.collapsedTitle}>Decision</span>
+          <div className={styles.collapsedCopy}>
+            <span className={styles.collapsedTitle} data-testid="decision-collapsed-title">
+              {title}
+            </span>
+            <span className={styles.collapsedQuestion} data-testid="decision-collapsed-question">
+              {tokenStep === null ? null : (
+                <span className={styles.collapsedStep}>{tokenStep} </span>
+              )}
+              {question}
+            </span>
+          </div>
           <div className={styles.sheetControls}>
             {setupButton}
             <button
@@ -214,7 +228,7 @@ export function PracticeDecisionSection({
               type="button"
               className={styles.sheetToggle}
               data-shortcut-control="reopen"
-              aria-label="Show decision"
+              aria-label={`Show decision: ${summary}`}
               aria-expanded="false"
               aria-controls={dialogId}
               onClick={() => setToggledId(toggled ? null : (decisionId ?? null))}

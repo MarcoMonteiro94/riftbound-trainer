@@ -48,7 +48,7 @@ import { usePhoneLayout } from "@/components/focus/use-phone-layout";
 import { CueProvider, useFocusCueEngine } from "@/components/audio/CueProvider";
 import { CueSettingsButton } from "@/components/audio/CueSettings";
 import { PickProvider } from "@/components/table/pick-interaction";
-import { practiceDeck, seatToAct, type PracticeDecks } from "@/lib/sim/client";
+import { practiceDeck, replacementTargetOf, seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import type { BugReportContext, FeedbackDeckSummary } from "@/lib/feedback";
 import { buildBugReportContext } from "@/lib/sim/client/bug-report";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
@@ -63,6 +63,7 @@ import { useResponseWindow } from "@/components/table/response-window-context";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import { PracticeDecisionSection } from "./practice-decision";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
+import { useMobileSheet } from "@/components/table/use-desktop-panel";
 import { UndoRedoControls } from "./undo-redo";
 import { ShortcutKey } from "@/components/table/ShortcutKey";
 import { shortcutAriaKeys } from "@/components/table/shortcuts";
@@ -395,10 +396,18 @@ export function MatchTable({
   const modalDecision = mobileSheet && pendingDecision !== null && pendingDecision.seat === seat;
   const finished = view.status.kind === "finished";
   const [pointed, setPointed] = useState<LogCardRef | null>(null);
-  const highlighted = useMemo(
-    () => new Set(pointed && visibleCards(view, seat).has(pointed.ref) ? [pointed.ref] : []),
-    [pointed, view, seat],
-  );
+  // #1414: the unit a replacement question is about gets the same highlight.
+  const replacementTarget =
+    pendingDecision !== null && pendingDecision.seat === seat
+      ? (replacementTargetOf(pendingDecision)?.id ?? null)
+      : null;
+  const highlighted = useMemo(() => {
+    const visible = visibleCards(view, seat);
+    const ids: string[] = [];
+    if (pointed && visible.has(pointed.ref)) ids.push(pointed.ref);
+    if (replacementTarget !== null && visible.has(replacementTarget)) ids.push(replacementTarget);
+    return new Set(ids);
+  }, [pointed, replacementTarget, view, seat]);
   // Phone: the log is a sheet opened from the header.
   const [logOpen, setLogOpen] = useState(false);
   // Phone: the practice controls (opponent, decks, seed, restart) live behind
@@ -1648,22 +1657,4 @@ function useDesktopSetup(): boolean {
     return () => query.removeListener(update);
   }, []);
   return desktop;
-}
-
-/** Below 900px a pending decision is a modal bottom sheet over the board. */
-function useMobileSheet(): boolean {
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(max-width: 899.98px)");
-    const update = () => setMobile(query.matches);
-    update();
-    if (typeof query.addEventListener === "function") {
-      query.addEventListener("change", update);
-      return () => query.removeEventListener("change", update);
-    }
-    query.addListener(update);
-    return () => query.removeListener(update);
-  }, []);
-  return mobile;
 }

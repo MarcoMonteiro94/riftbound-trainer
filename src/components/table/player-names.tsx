@@ -28,3 +28,8 @@ export function PlayerNamesProvider({
 export function useSeatPlate(seat: Seat): SeatPlate | undefined {
   return useContext(PlayerNamesContext)[seat];
 }
+
+/** "Ana's", e "Your" quando o nome do assento é "You" (replay de treino, #1424). */
+export function seatPossessive(name: string): string {
+  return name === "You" ? "Your" : `${name}'s`;
+}

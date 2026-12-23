@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import styles from "./score-track.module.css";
 import { spectatorSeatName } from "@/lib/sim/client";
+import type { Seat } from "@/lib/sim/engine";
 import { useOpponentName } from "./opponent-name";
 import { useSeatPlate } from "./player-names";
 
@@ -77,15 +78,18 @@ export function ScoreTrack({
   max,
   className,
   spectator = false,
+  seat,
 }: {
   readonly side: "you" | "opponent";
   readonly points: number;
   readonly max: number;
   readonly className?: string;
   readonly spectator?: boolean;
+  /** O assento desta trilha; sem ele, o de baixo é p1 (replay de quem jogou de p2, #1424). */
+  readonly seat?: Seat;
 }) {
   const opponentName = useOpponentName();
-  const spectatorSeat = side === "you" ? "p1" : "p2";
+  const spectatorSeat = seat ?? (side === "you" ? "p1" : "p2");
   const spectatorName = useSeatPlate(spectatorSeat)?.name ?? spectatorSeatName(spectatorSeat);
   const score = Math.max(0, Math.min(points, max));
   // The ring marks a change of score, not the first paint of the board.

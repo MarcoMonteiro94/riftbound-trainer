@@ -3,7 +3,7 @@
 /**
  * Lista ao vivo do admin (#1362): busca a API a cada poucos segundos, para as
  * mesas entrarem e saírem sem recarregar. Este arquivo vai no JavaScript
- * público, então não nomeia o que lista: título e rota chegam como props.
+ * público, então não nomeia o que lista: a rota chega como prop.
  */
 import { Eye, User } from "lucide-react";
 import Image from "next/image";
@@ -31,12 +31,11 @@ interface Loaded {
 }
 
 export interface LiveMatchesScreenProps {
-  readonly title: string;
   readonly endpoint: string;
   readonly art: LegendArt;
 }
 
-export function LiveMatchesScreen({ title, endpoint, art }: LiveMatchesScreenProps) {
+export function LiveMatchesScreen({ endpoint, art }: LiveMatchesScreenProps) {
   const online = useIsOnline();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -84,10 +83,6 @@ export function LiveMatchesScreen({ title, endpoint, art }: LiveMatchesScreenPro
 
   return (
     <div data-testid="live-matches" data-state={state}>
-      <header className={styles.head}>
-        <h1>{title}</h1>
-        <p>Tables being played now and the last matches that finished.</p>
-      </header>
       {loaded && (!online || failed) ? (
         <p className={styles.banner} role="status" data-testid="live-stale">
           {online ? "Couldn’t refresh." : "You’re offline."} This list is from{" "}

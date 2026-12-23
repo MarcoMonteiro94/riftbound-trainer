@@ -1,9 +1,9 @@
 import type { CardScript } from "../schema";
 
 /**
- * "Choose a unit. Play a ready Reflection unit token to your base. It becomes
- * a copy of that unit. Give it [Temporary]." The copy and the ready entrance
- * ride on the `playToken` step (`copyFrom`, `exhausted: false`).
+ * "Choose a unit. Play a ready Reflection unit token to your base. Then do
+ * this: It becomes a copy of that unit. Give it [Temporary]." (errata, #1405).
+ * The copy is a Reflexive Trigger (388), once the token is on the board.
  */
 export const MIRROR_IMAGE: CardScript = {
   name: "Mirror Image",
@@ -18,8 +18,12 @@ export const MIRROR_IMAGE: CardScript = {
         count: 1,
         location: "base",
         exhausted: false,
-        copyFrom: { bound: "unit" },
         keywords: [{ id: "temporary" }],
+        bind: "token",
+      },
+      {
+        kind: "doThis",
+        step: { kind: "copyTraits", target: { bound: "token" }, from: { bound: "unit" } },
       },
     ],
   },

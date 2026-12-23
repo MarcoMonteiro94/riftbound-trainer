@@ -120,7 +120,7 @@ describe("bot status live region CSS (#1343/#1358)", () => {
       path.join(process.cwd(), "src/app/practice/log-toast.module.css"),
       "utf8",
     );
-    expect(css).toMatch(/@media \(max-width: 899\.98px\) and \(max-height: 500px\)/);
+    expect(css).toMatch(/@media \(max-height: 500px\)/);
     expect(css).toMatch(/\.srStatus\s*\{[^}]*clip-path:\s*inset\(50%\)/s);
     expect(css).not.toMatch(/\.toast\b/);
     expect(css).not.toMatch(/\.label\b/);

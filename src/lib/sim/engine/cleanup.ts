@@ -25,6 +25,7 @@ import type { EngineRules } from "./chain";
 import { combatDesignations, recallAttackers, stageCombats, startCombat } from "./combat";
 import { runCombatTask } from "./combat-resolution";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
+import { orderSimultaneousDeaths } from "./replacement";
 import { expireDelayed } from "./dsl/delayed";
 import { InternalEngineError } from "./errors";
 import {
@@ -289,8 +290,14 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
   const { defs, events, rules } = ctx;
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, ctx, id));
+  // #1414: named and controlled before the first kill, so repeated names stay "#1", "#2".
+  const group = lethal.flatMap((id) => {
+    const card = state.cards[id]!;
+    const name = defs[card.defId]?.name;
+    return name === undefined ? [] : [{ id, name, controller: card.controller }];
+  });
   let changed = false;
-  for (const unit of lethal) {
+  for (const unit of orderSimultaneousDeaths(draft, lethal, { rules, defs, events }, "lethal")) {
     // An earlier kill (a replacement, a death hook) may have moved it already.
     if (!isOnBoard(draft, unit)) continue;
     const last = draft.cards[unit]!.lastDamage;
@@ -308,6 +315,7 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
         attributedTo,
         rules,
         defs,
+        group,
         ...(last?.responsible === undefined ? {} : { attributedBy: last.responsible }),
         ...(last?.sourceType === undefined ? {} : { attributedSourceType: last.sourceType }),
         ...(plural ? { attributedToAll: [...last.sources!] } : {}),

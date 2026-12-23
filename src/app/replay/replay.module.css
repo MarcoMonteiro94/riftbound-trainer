@@ -1,0 +1,903 @@
+/* Tela do replay (#1424). A mesa é a da partida (`field` + `Table`); aqui só a
+   moldura: barra, controles e registro. Três composições: desktop, celular em pé
+   e celular deitado. A página nunca rola. */
+
+.screen.screen {
+  --bar-h: 56px;
+  --controls-h: 68px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 304px;
+  grid-template-rows: minmax(0, 1fr) var(--bar-h) var(--controls-h);
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.screen [data-seat] {
+  --seat: var(--color-border-hover);
+}
+.screen [data-seat="me"] {
+  --seat: var(--color-playable);
+}
+.screen [data-seat="them"] {
+  --seat: var(--color-primary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.screen .field.field {
+  position: relative;
+  grid-column: 1 / 4;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.barGround {
+  grid-column: 1 / 4;
+  grid-row: 2 / 4;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* ---------- controles ---------- */
+.back {
+  display: none;
+}
+
+.icon,
+.speedButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.icon:active:not(:disabled) {
+  background: var(--color-tint-pressed);
+}
+.icon:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.caption {
+  position: relative;
+  grid-column: 1;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-3) var(--space-1);
+}
+.caption > div {
+  min-width: 0;
+}
+.caption p {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.caption p:first-child {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.caption p:last-child {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.captionScore {
+  display: none;
+}
+.thumb {
+  flex: none;
+  min-width: var(--touch-min);
+}
+.thumb button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  min-height: var(--touch-min);
+}
+.thumb button > span {
+  width: 31px;
+  border-radius: var(--radius-sm);
+}
+.thumb[data-landscape] button > span {
+  width: 43px;
+  aspect-ratio: 7 / 5;
+}
+
+.timelineArea {
+  position: relative;
+  grid-column: 1 / 4;
+  grid-row: 2;
+  padding: 6px var(--space-6) 0;
+}
+
+.transport {
+  position: relative;
+  grid-column: 2;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+.playButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  cursor: pointer;
+}
+.playButton:active {
+  background: var(--color-primary-pressed);
+}
+.playButton[data-quiet] {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.speeds {
+  position: relative;
+  grid-column: 3;
+  grid-row: 3;
+  align-self: center;
+  justify-self: end;
+  display: flex;
+  margin-right: var(--space-6);
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-deep);
+}
+.speeds button {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.speeds button[aria-pressed="true"] {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+.speedButton {
+  display: none;
+  border: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.logButton {
+  display: none;
+}
+
+/* ---------- barra ---------- */
+.timeline {
+  position: relative;
+  height: var(--touch-min);
+  cursor: pointer;
+  touch-action: none;
+}
+.track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 16px;
+  margin-top: -8px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-3);
+}
+.segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--color-bg);
+  background: color-mix(in srgb, var(--seat) 30%, var(--color-surface));
+  container-type: inline-size;
+}
+.segment b {
+  display: block;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+@container (max-width: 13px) {
+  .segment b {
+    display: none;
+  }
+}
+.lost {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px dashed var(--color-warn);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-bg);
+  color: var(--color-warn-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.lost span:last-child {
+  display: none;
+}
+.mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  color: var(--seat);
+  font-style: normal;
+  pointer-events: none;
+}
+.mark[data-seat="me"] {
+  bottom: -2px;
+}
+.mark[data-seat="them"],
+.mark[data-seat="none"] {
+  top: -2px;
+}
+.mark[data-kind="combat"],
+.mark[data-kind="end"] {
+  top: -2px;
+  bottom: auto;
+  color: var(--color-text-muted);
+}
+.handle {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 30px;
+  margin: -15px 0 0 -3px;
+  border-radius: 3px;
+  background: var(--color-text);
+  box-shadow: 0 0 0 2px var(--color-bg);
+  pointer-events: none;
+}
+.tip {
+  position: absolute;
+  bottom: 100%;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  padding: var(--space-2) var(--space-3);
+  transform: translateX(-50%);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  font-size: var(--text-small);
+  pointer-events: none;
+}
+.tip b {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+/* ---------- registro ---------- */
+.panel {
+  grid-column: 4;
+  grid-row: 1 / 4;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.versus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--color-divider);
+}
+.versus p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+.versus b {
+  color: color-mix(in srgb, var(--seat) 75%, var(--color-text));
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+}
+.logHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+.logHead h2 {
+  margin: 0 auto 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+}
+.logClose {
+  display: none;
+}
+.log {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.log h3 {
+  margin: 0;
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  color: color-mix(in srgb, var(--seat) 75%, var(--color-text));
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.row {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 6px var(--space-2) 6px var(--space-3);
+  border: 0;
+  border-left: 3px solid color-mix(in srgb, var(--seat) 60%, transparent);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-align: left;
+  cursor: pointer;
+}
+.row small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.row em {
+  display: block;
+  color: color-mix(in srgb, var(--seat) 75%, var(--color-text));
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 700;
+}
+.row[aria-current="step"] {
+  background: var(--color-surface-3);
+}
+.row[data-future] {
+  color: var(--color-text-muted);
+}
+.stop {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-md);
+  color: var(--color-warn-text);
+  font-size: var(--text-small);
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+.keys kbd {
+  margin-right: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+}
+
+@media (hover: hover) {
+  .icon:hover:not(:disabled),
+  .row:hover,
+  .speeds button:hover {
+    background-color: var(--color-tint-hover);
+  }
+  .playButton:hover {
+    background: var(--color-primary-hover);
+  }
+  .playButton[data-quiet]:hover {
+    background: var(--color-surface-2);
+  }
+  .speedButton:hover,
+  .button:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.screen :focus-visible,
+.message :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- sobre a mesa ---------- */
+.screen .field .chain {
+  position: absolute;
+  margin: 0;
+  top: 50%;
+  left: 50%;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+}
+.chain button {
+  display: block;
+  width: clamp(64px, 10vh, 112px);
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+.chain button > span {
+  width: 100%;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-strong);
+}
+/* Um Battlefield é impresso deitado: a moldura acompanha, para a arte não cortar. */
+.chain[data-landscape] button {
+  width: clamp(90px, 14vh, 156px);
+}
+.chain[data-landscape] button > span {
+  aspect-ratio: 7 / 5;
+}
+
+.result {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 24px));
+  padding: var(--space-4) var(--space-6);
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+}
+.result h2 {
+  margin: 0;
+  padding-right: var(--touch-min);
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+.result > p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+.resultClose {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+.result > .finalScore {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  color: var(--color-text);
+}
+.finalScore span {
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--seat) 75%, var(--color-text));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finalScore b {
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+}
+.finalScore i {
+  color: var(--color-text-muted);
+  font-style: normal;
+}
+.resultActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* ---------- sem replay, falha e carregando ---------- */
+.message {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--space-6);
+  color: var(--color-text-muted);
+}
+.message h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+.message p {
+  margin: 0;
+}
+.message .resultActions {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+.skeleton {
+  display: grid;
+}
+.skeletonBoard {
+  display: grid;
+  grid-template-rows: 1fr 1.4fr 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+.skeletonBoard i {
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+.preparing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.preparing i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-border-hover);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-full);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preparing i {
+    animation: none;
+  }
+}
+
+/* ---------- celular (em pé e deitado): o registro é um painel ---------- */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .speeds,
+  .versus,
+  .keys,
+  .mark svg {
+    display: none;
+  }
+  .speedButton,
+  .logButton,
+  .logClose {
+    display: inline-flex;
+  }
+  .mark {
+    width: 7px;
+    height: 7px;
+    margin-left: -3px;
+    border-radius: var(--radius-full);
+    background: var(--seat);
+  }
+  .mark[data-kind="combat"] {
+    border-radius: 1px;
+    background: var(--color-text-muted);
+    transform: rotate(45deg);
+  }
+  .mark[data-kind="end"] {
+    display: none;
+  }
+  .lost span:first-child {
+    display: none;
+  }
+  .lost span:last-child {
+    display: inline;
+  }
+  .panel {
+    position: fixed;
+    z-index: 80;
+    display: none;
+    border: 1px solid var(--color-border-hover);
+    box-shadow: var(--shadow-strong);
+  }
+  .panel[data-open] {
+    display: flex;
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .screen.screen {
+    --bar-h: 54px;
+    --controls-h: 60px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: 52px minmax(0, 1fr) var(--bar-h) var(--controls-h);
+  }
+  .screen .field.field {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 2px 3px;
+  }
+  .back {
+    grid-column: 1;
+    grid-row: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    align-self: center;
+    color: var(--color-text);
+  }
+  .caption {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    padding: 0 var(--space-2) 0 0;
+  }
+  .barGround {
+    grid-column: 1 / -1;
+    grid-row: 3 / 5;
+  }
+  .timelineArea {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding: 5px 14px 0;
+  }
+  /* A barra e o topo levam mais altura que a mesa da partida: a unidade das cartas
+     encolhe junto, como o tabuleiro faz nos celulares baixos (#455). */
+  .screen .field.field [data-testid="table"] {
+    --u: max(28px, min(43px, calc((100dvh - 280px) / 13.8)));
+    --card-width: var(--u);
+    --card-height: calc(var(--u) * 1.393);
+    --placed-card-width: calc(var(--u) * 1.155);
+    --placed-card-height: calc(var(--u) * 1.155 * 1.393);
+    --hand-card-width: calc(var(--u) * 1.35);
+    --hand-card-height: calc(var(--u) * 1.35 * 1.393);
+    --bf-h: calc(var(--u) * 3.605);
+  }
+  .speedButton {
+    grid-column: 1;
+    grid-row: 4;
+    align-self: center;
+    margin-left: var(--space-2);
+  }
+  .transport {
+    grid-column: 2;
+    grid-row: 4;
+    gap: 0;
+  }
+  .logButton {
+    grid-column: 3;
+    grid-row: 4;
+    align-self: center;
+    margin-right: var(--space-2);
+  }
+  .panel {
+    right: 0;
+    bottom: 114px;
+    left: 0;
+    height: min(330px, 52dvh);
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .screen.screen {
+    --bar-h: 26px;
+    --controls-h: 52px;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-rows: minmax(0, 1fr) var(--bar-h) var(--controls-h);
+  }
+  .screen .field.field {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 0;
+  }
+  .barGround {
+    grid-column: 1 / -1;
+    grid-row: 2 / 4;
+  }
+  .timelineArea {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 0 14px;
+  }
+  /* Trilho fino, alvo de 44 px. */
+  .timeline {
+    height: var(--touch-min);
+    margin: -9px 0;
+    z-index: 5;
+  }
+  .mark[data-seat="me"] {
+    bottom: 9px;
+  }
+  .mark[data-seat="them"],
+  .mark[data-seat="none"],
+  .mark[data-kind="combat"] {
+    top: 9px;
+  }
+  /* Deitado, a mesma unidade da partida deixa o battlefield com 44 px: ela encolhe
+     com a altura, e um celular mais alto aproveita a sobra. */
+  .screen .field.field [data-testid="table"] {
+    --u: max(28px, calc(34px + (100dvh - 390px) * 0.1));
+    --card-width: var(--u);
+    --card-height: calc(var(--u) * 1.393);
+    --placed-card-width: calc(var(--u) * 1.02);
+    --placed-card-height: calc(var(--u) * 1.02 * 1.393);
+    --hand-card-width: calc(var(--u) * 1.15);
+    --hand-card-height: calc(var(--u) * 1.15 * 1.393);
+    --bf-h: max(70px, calc(82px + (100dvh - 390px) * 0.6));
+  }
+  /* A partir de 900 px de largura a mesa encolhe a unidade sozinha num
+     battlefield para 26 px: aqui ela fica do tamanho da carta. */
+  .screen .field.field [data-bf-side]:is([data-sides="opponent"], [data-sides="you"]) {
+    --bf-unit-h: min(var(--placed-card-height), calc(var(--bf-h) - 36px));
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+  }
+  .back {
+    position: relative;
+    z-index: 1;
+    grid-column: 1;
+    grid-row: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    align-self: center;
+    margin-left: var(--space-2);
+    color: var(--color-text);
+  }
+  .caption {
+    grid-column: 2;
+    grid-row: 3;
+    padding: 0 var(--space-2);
+  }
+  .thumb,
+  .captionDetail {
+    display: none;
+  }
+  .captionScore {
+    display: inline;
+  }
+  .transport {
+    grid-column: 3;
+    grid-row: 3;
+    gap: 0;
+  }
+  .playButton {
+    width: 46px;
+    height: 46px;
+  }
+  .speedButton {
+    grid-column: 4;
+    grid-row: 3;
+    align-self: center;
+  }
+  .logButton {
+    grid-column: 5;
+    grid-row: 3;
+    align-self: center;
+    margin-right: var(--space-2);
+  }
+  .panel {
+    top: 0;
+    right: 0;
+    bottom: 78px;
+    width: 320px;
+    border-width: 0 0 1px 1px;
+  }
+  .versus,
+  .keys {
+    display: none;
+  }
+  .result {
+    padding: var(--space-3) var(--space-4);
+  }
+  .result > .finalScore {
+    margin: var(--space-1) 0;
+  }
+  .message svg {
+    display: none;
+  }
+}

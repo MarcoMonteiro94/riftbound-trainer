@@ -7,6 +7,7 @@
 
 import {
   locateCard,
+  numberedNames,
   paidCostOf,
   type PaidCost,
   type CardDefinitionMap,
@@ -193,16 +194,50 @@ function costWords({ cost, domains }: PaidCost): string | null {
   return parts.length === 0 ? null : joinAnd(parts);
 }
 
+/** #1414: the card the replaced event hits (id and numbered name), when visible to the decider. */
+export function replacementTargetOf(
+  decision: PendingDecision,
+): { readonly id: CardInstanceId; readonly name: string } | null {
+  if (decision.params.replacement !== true) return null;
+  const value = decision.params.replacementTarget;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== "string" || typeof record.name !== "string") return null;
+  return { id: record.id as CardInstanceId, name: record.name };
+}
+
 function plainYesNoQuestion(decision: PendingDecision): string {
   const paid = paidCostOf(decision);
   const words = paid === null ? null : costWords(paid);
   if (decision.params.replacement === true) {
     const source = decision.params.replacementSource;
-    const effect =
-      typeof source === "string"
-        ? `the replacement effect from ${source}`
-        : "the replacement effect";
-    return words === null ? `Apply ${effect}?` : `Pay ${words} to apply ${effect}?`;
+    const sourceName = typeof source === "string" ? source : null;
+    const target = replacementTargetOf(decision);
+    const saves = decision.params.replacementSave === true;
+    const self = decision.params.replacementSelf === true;
+    const enterReady = decision.params.replacementEnterReady === true;
+    let action: string;
+    if (target === null) {
+      action =
+        sourceName === null
+          ? "apply the replacement effect"
+          : `apply the replacement effect from ${sourceName}`;
+    } else if (enterReady) {
+      action = `have ${target.name} enter ready`;
+    } else if (saves) {
+      action =
+        self || sourceName === null
+          ? `save ${target.name}`
+          : `save ${target.name} with ${sourceName}`;
+    } else {
+      action =
+        sourceName === null
+          ? `apply the replacement effect to ${target.name}`
+          : `apply ${sourceName} to ${target.name}`;
+    }
+    return words === null
+      ? `${action[0]!.toUpperCase()}${action.slice(1)}?`
+      : `Pay ${words} to ${action}?`;
   }
   const keyword = KEYWORD_NAMES[String(decision.params.keyword)];
   if (words === null) {
@@ -245,15 +280,10 @@ export function replacementOrderOptions(
     const source = sources[index];
     return typeof source === "string" ? source : "Replacement effect";
   });
-  const seen = new Map<string, number>();
-  const total = new Map<string, number>();
-  for (const name of names) total.set(name, (total.get(name) ?? 0) + 1);
+  const labels = numberedNames(names);
   return decision.options.flatMap((option, index) => {
     if (typeof option !== "string") return [];
-    const name = names[index]!;
-    const nth = (seen.get(name) ?? 0) + 1;
-    seen.set(name, nth);
-    return [{ answer: [option], label: (total.get(name) ?? 0) > 1 ? `${name} #${nth}` : name }];
+    return [{ answer: [option], label: labels[index]! }];
   });
 }
 
@@ -274,7 +304,12 @@ export function modeBounds(decision: PendingDecision): ModeBounds {
 const modes = (n: number) => `${n} ${n === 1 ? "mode" : "modes"}`;
 
 /** How many modes to choose, in player words: "Choose 1 mode.", "Choose up to 2 modes."… */
-export function modeInstruction({ min, max }: ModeBounds): string {
+export function modeInstruction(bounds: ModeBounds, execution: string | null = null): string {
+  const phrase = modePhrase(bounds);
+  return execution === null ? phrase : `${capitalize(execution)}: ${phrase}`;
+}
+
+function modePhrase({ min, max }: ModeBounds): string {
   if (min === max) return `Choose ${modes(max)}.`;
   if (min === 0) return `Choose up to ${modes(max)}.`;
   return `Choose ${min} to ${modes(max)}.`;
@@ -473,6 +508,9 @@ export function objectsProblem(count: number, bounds: ObjectBounds): string | nu
  */
 const OBJECT_VERBS: Readonly<Record<string, (count: string) => string>> = {
   discard: (count) => `discard ${count}`,
+  play: (count) => `play ${count}`,
+  draw: (count) => `draw ${count}`,
+  save: (count) => `save ${count}`,
   recycle: (count) => `recycle ${count}`,
   ready: (count) => `ready ${count}`,
   exhaust: (count) => `exhaust ${count}`,
@@ -528,6 +566,24 @@ function targetPhrase({ min, max }: ObjectBounds): string {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** 820.2: "2nd execution" on a choice made for an additional execution of a [Repeat]. */
+export function executionLabel(decision: PendingDecision): string | null {
+  const execution = decision.params.execution;
+  if (typeof execution !== "number") return null;
+  const suffix = execution === 2 ? "nd" : execution === 3 ? "rd" : "th";
+  return `${execution}${suffix} execution`;
+}
+
+/** What the earlier executions chose, by name: "Already chosen: Annie, Poro." */
+export function earlierChoices(
+  decision: PendingDecision,
+  nameOf: (id: string) => string,
+): string | null {
+  const earlier = decision.params.earlier;
+  if (!Array.isArray(earlier) || earlier.length === 0) return null;
+  return `Already chosen: ${earlier.map((id) => nameOf(String(id))).join(", ")}.`;
+}
+
 /** "Source: phrase", or "Phrase." without a known source. */
 const withSource = (phrase: string, source: string | null) =>
   source === null ? `${capitalize(phrase)}.` : `${source}: ${phrase}`;
@@ -552,9 +608,16 @@ export function objectsPrompt(
   }
   const action = typeof decision.params.action === "string" ? decision.params.action : undefined;
   const verb = action === undefined ? undefined : OBJECT_VERBS[action];
-  if (verb !== undefined) return withSource(verb(countPhrase(bounds, noun)), source);
-  if (decision.params.target === true) return withSource(`choose ${targetPhrase(bounds)}`, source);
-  return withSource(`choose ${countPhrase(bounds, noun)}`, source);
+  const execution = executionLabel(decision);
+  const named =
+    execution === null
+      ? source
+      : source === null
+        ? capitalize(execution)
+        : `${source} (${execution})`;
+  if (verb !== undefined) return withSource(verb(countPhrase(bounds, noun)), named);
+  if (decision.params.target === true) return withSource(`choose ${targetPhrase(bounds)}`, named);
+  return withSource(`choose ${countPhrase(bounds, noun)}`, named);
 }
 
 /**

@@ -57,6 +57,50 @@ test("Up from the Deep asks where each Tentacle goes", async ({ page, proof }) =
     .toBe(true);
   await expect(there).toBeVisible();
   await expect(home).toBeVisible();
+  // #1419: the minimized strip asks the Location in the same words as the centre band.
+  const bar = page.getByTestId("decision");
+  await expect(bar).toHaveAttribute("data-collapsed", "true");
+  await expect(bar).toContainText("Up from the Deep");
+  await expect(bar).toContainText("Tentacle 1 of 2");
+  await expect(bar).toContainText("Choose Base or Void Gate.");
+  const show = bar.getByRole("button", { name: /Show decision/ });
+  await expect(show).toHaveAttribute("aria-label", /Up from the Deep/);
+  await expect(show).toHaveAttribute("aria-label", /Choose Base or Void Gate\./);
+  const first = await bar.boundingBox();
+  const firstText = await bar.evaluate((element) => {
+    const question = element.querySelector<HTMLElement>(
+      '[data-testid="decision-collapsed-question"]',
+    )!;
+    const style = getComputedStyle(question);
+    const buttons = [...element.querySelectorAll<HTMLElement>("button")].map((button) => {
+      const box = button.getBoundingClientRect();
+      return {
+        name: button.getAttribute("aria-label") ?? button.textContent ?? "",
+        ...box.toJSON(),
+      };
+    });
+    return {
+      question: question.textContent ?? "",
+      ellipsis:
+        style.textOverflow === "ellipsis" ||
+        (style.getPropertyValue("-webkit-line-clamp") !== "" &&
+          style.getPropertyValue("-webkit-line-clamp") !== "none"),
+      lines: question.getBoundingClientRect().height / parseFloat(style.lineHeight),
+      clipped:
+        question.scrollWidth > question.clientWidth + 1 ||
+        question.scrollHeight > question.clientHeight + 1,
+      buttons,
+    };
+  });
+  expect(firstText.question).toContain("Tentacle 1 of 2");
+  expect(firstText.question).toContain("Choose Base or Void Gate.");
+  expect(firstText.ellipsis, "no ellipsis").toBe(false);
+  expect(firstText.lines, "at most two lines").toBeLessThanOrEqual(2.05);
+  expect(firstText.clipped, "question not clipped").toBe(false);
+  for (const button of firstText.buttons) {
+    expect(button.width, `${button.name} width`).toBeGreaterThanOrEqual(43.5);
+    expect(button.height, `${button.name} height`).toBeGreaterThanOrEqual(43.5);
+  }
   await shot(page, "1-first-tentacle");
   await proof.check("Where the first Tentacle goes", battlefield, {
     expected: `${name} and Base offered`,
@@ -64,6 +108,11 @@ test("Up from the Deep asks where each Tentacle goes", async ({ page, proof }) =
   });
   await there.click();
 
+  await expect(bar).toContainText("Tentacle 2 of 2");
+  await expect(bar).toContainText("Choose Base or Void Gate.");
+  const second = await bar.boundingBox();
+  expect(second!.width, "same bar width between the two Tentacles").toBeCloseTo(first!.width, 1);
+  expect(second!.height, "same bar height between the two Tentacles").toBeCloseTo(first!.height, 1);
   await expect(home).toBeVisible();
   await expect(there).toBeVisible();
   await shot(page, "2-second-tentacle");

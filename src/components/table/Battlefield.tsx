@@ -13,7 +13,7 @@ import { useLogHighlight } from "./highlight";
 import { useBattlefieldFeedback } from "./feedback";
 import styles from "./table.module.css";
 import { useOpponentName } from "./opponent-name";
-import { useSeatPlate } from "./player-names";
+import { seatPossessive, useSeatPlate } from "./player-names";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
 export function Battlefield({
@@ -146,10 +146,13 @@ export function Battlefield({
                     cards={opponentUnits}
                     fan
                     stack
-                    label={`${opponentLabel}'s units at ${name}`}
+                    label={`${seatPossessive(opponentLabel)} units at ${name}`}
                   />
                 ) : null}
-                <LooseGear cards={opponentGear} label={`${opponentLabel}'s gear at ${name}`} />
+                <LooseGear
+                  cards={opponentGear}
+                  label={`${seatPossessive(opponentLabel)} gear at ${name}`}
+                />
               </div>
             </div>
           ) : null}
@@ -181,11 +184,14 @@ export function Battlefield({
                     cards={yourUnits}
                     fan
                     stack
-                    label={`${yourLabel}'s units at ${name}`}
+                    label={`${seatPossessive(yourLabel)} units at ${name}`}
                     onFanLaidChange={setYouLaid}
                   />
                 ) : null}
-                <LooseGear cards={yourGear} label={`${yourLabel}'s gear at ${name}`} />
+                <LooseGear
+                  cards={yourGear}
+                  label={`${seatPossessive(yourLabel)} gear at ${name}`}
+                />
               </div>
             </div>
           ) : null}
@@ -261,7 +267,11 @@ function MightBadge({
   const seat = side === "you" ? viewer : viewer === "p1" ? "p2" : "p1";
   const seatName = useSeatPlate(seat)?.name ?? spectatorSeatName(seat);
   if (might === null) return null;
-  const whose = spectator ? `${seatName}'s` : side === "you" ? "Your" : `${opponentName}'s`;
+  const whose = spectator
+    ? seatPossessive(seatName)
+    : side === "you"
+      ? "Your"
+      : `${opponentName}'s`;
   return (
     <span
       className={styles.bfMight}

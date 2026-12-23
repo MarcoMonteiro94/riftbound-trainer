@@ -82,6 +82,7 @@ export function Table({
           />
           <ScoreTrack
             side="opponent"
+            seat={table.opponent.seat}
             points={table.opponent.points}
             max={table.victoryScore}
             className={`${styles.scoreTrack} ${styles.scoreTrackOpponent}`}
@@ -118,6 +119,7 @@ export function Table({
           )}
           <ScoreTrack
             side="you"
+            seat={table.you.seat}
             points={table.you.points}
             max={table.victoryScore}
             className={`${styles.scoreTrack} ${styles.scoreTrackYou}`}

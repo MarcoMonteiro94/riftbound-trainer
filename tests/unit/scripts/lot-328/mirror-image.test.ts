@@ -22,9 +22,10 @@ describe("Mirror Image: Choose a unit. Play a ready Reflection token to your bas
           count: 1,
           location: "base",
           exhausted: false,
-          copyFrom: { bound: "unit" },
           keywords: [{ id: "temporary" }],
+          bind: "token",
         },
+        { kind: "doThis", step: { kind: "copyTraits", from: { bound: "unit" } } },
       ],
     });
   });

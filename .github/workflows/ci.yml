@@ -432,16 +432,21 @@ jobs:
           cache: pnpm
       - id: specs
         run: |
-          # HEAD^1 é a main que o CI juntou: src, tools e scripts ficam sempre da mesma versão.
+          # HEAD^1 é a main que o CI juntou; a seleção usa o script do próprio PR.
           SPECS=$(git diff --name-only --diff-filter=AM HEAD^1 HEAD | node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/red-first-specs.ts)
           echo "list=$SPECS" >> "$GITHUB_OUTPUT"
           echo "specs: ${SPECS:-none}"
       - if: steps.specs.outputs.list != ''
         run: |
-          # main's app code, this PR's tests and driver. Clear those trees first so the
-          # checkout is exactly main's (including files main deleted), never the PR's.
-          rm -rf src supabase tests/unit
-          git checkout HEAD^1 -- src supabase tests/unit
+          # main's app code, tools, scripts, deps and build config; this PR's real-play specs
+          # and driver (tests/e2e, scripts/play, playwright.config.ts). Clear the app trees
+          # first so the checkout is exactly main's (including files main deleted), never the PR's.
+          rm -rf src supabase tests/unit tools
+          git checkout HEAD^1 -- src supabase tests/unit tools
+          find scripts -mindepth 1 -maxdepth 1 ! -name play -exec rm -rf {} +
+          git ls-tree --name-only HEAD^1 -- scripts/ | grep -v '^scripts/play$' | xargs -r git checkout HEAD^1 --
+          git checkout HEAD^1 -- package.json pnpm-lock.yaml tsconfig.json next.config.ts \
+            drizzle.config.ts vitest.config.ts vitest.db.config.ts vitest.sequencer.ts
           # Os testes unitários da main podem importar scripts que o PR ainda não tem; as
           # fixtures ficam, porque src/lib/sim/ai/levels-tactics.test.ts usa.
           find tests/unit \( -name '*.test.ts' -o -name '*.test.tsx' \) -delete

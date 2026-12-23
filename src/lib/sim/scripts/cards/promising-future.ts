@@ -1,11 +1,11 @@
 import type { CardScript } from "../schema";
 
 /**
- * "Each player looks at the top 5 cards of their Main Deck, chooses one, then
- * recycles the rest. Starting with the next player, each player plays those
- * cards, ignoring Energy costs. (They must still pay Power costs.)" The chosen
- * card is put back on top of its owner's deck (a new object) and the rest of
- * the looked cards are recycled, so each player then plays the top card.
+ * "Each player looks at the top 5 cards of their Main Deck, banishes one of
+ * them, then recycles the rest. Starting with the next player, each player
+ * plays those cards, ignoring Energy costs. (They must still pay Power costs.)"
+ * (errata, #1405). The picks are linked to this spell, so the second pass finds
+ * both players' cards among their Banishments.
  */
 export const PROMISING_FUTURE: CardScript = {
   name: "Promising Future",
@@ -25,18 +25,22 @@ export const PROMISING_FUTURE: CardScript = {
               from: { bound: "looked" },
               count: { exact: 1 },
               bind: "chosen",
+              action: "play",
             },
-            { kind: "moveLooked", target: { bound: "chosen" }, to: "top" },
+            { kind: "banish", target: { bound: "chosen" }, bind: "banished" },
+            { kind: "linkObjects", linkId: "promisingFuture", target: { bound: "banished" } },
             { kind: "recycle", target: { bound: "looked" } },
           ],
         },
       },
+      { kind: "readLinked", linkId: "promisingFuture", bind: "picks" },
       {
         kind: "eachPlayer",
         order: "opponent",
         step: {
           kind: "playCardFrom",
-          from: "mainDeck",
+          from: "banishment",
+          filter: { in: { bound: "picks" } },
           cost: { ignore: { energy: true } },
         },
       },

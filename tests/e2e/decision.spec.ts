@@ -33,7 +33,7 @@ for (const answer of ["Yes", "No"] as const) {
       .getByRole("region", { name: "Your Base" })
       .getByRole("img", { name: /^a-unit-2/ });
     await expect(unit).toHaveCount(0);
-    await expect(decision(page)).toContainText("Apply the replacement effect?");
+    await expect(decision(page)).toContainText("Have a-unit-2 enter ready?");
     await decision(page).getByRole("button", { name: answer }).click();
     await expect(decision(page)).toContainText("No decision pending.");
     await expect(unit).toHaveCount(1);
@@ -218,12 +218,13 @@ test("Repeat asks for a new mode after its optional cost is paid", async ({ page
   await confirm.click();
   await expect(decision(page)).toContainText("Pay 1 Energy in total to use Repeat?");
   await decision(page).getByRole("button", { name: "Yes", exact: true }).click();
-  await page.getByTestId("chain-action").click();
-  await page.getByTestId("chain-action").click();
-  await expect(decision(page)).toContainText("Choose 1 mode.");
+  // #1407: the repeat's mode is chosen as the spell is played (820.2).
+  await expect(decision(page)).toContainText("2nd execution");
   await decision(page).getByRole("button", { name: "Mode 2" }).click();
   await decision(page).getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(decision(page)).toContainText("No decision pending.");
+  await page.getByTestId("chain-action").click();
+  await page.getByTestId("chain-action").click();
   await expectChainEmpty(page);
 });
 

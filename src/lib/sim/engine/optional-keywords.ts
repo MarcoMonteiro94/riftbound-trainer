@@ -34,6 +34,8 @@
  * is not used any more (`paidWithKeywords`).
  */
 
+import { chooseExecutionModes } from "./dsl/modes";
+import { chooseExecutionTargets } from "./dsl/targets";
 import type { Draft } from "immer";
 import type { ChainContext, EngineRules } from "./chain";
 import { DELAYED_STEP_HANDLERS } from "./dsl/delayed";
@@ -806,5 +808,14 @@ export function repeatsPaid(item: Pick<ChainItem, "payload">): number {
   return optionalCostsOf(item).filter((id) => id.startsWith("kw:repeat:")).length;
 }
 
-/** The step between two executions: the choices are made again (820.2). */
-export const REMAKE_CHOICES = "remakeChoices";
+/**
+ * 820.2: the modes and targets of each additional execution are chosen as the
+ * spell is played, in the same step and the same way as the first one's, so
+ * they are on the Chain item and in its cost (809.1.c) before it is paid.
+ */
+export const chooseRepeatChoices: ChooseHook = (draft, item, env) => {
+  for (let execution = 2; execution <= repeatsPaid(item) + 1; execution += 1) {
+    if (!chooseExecutionModes(draft, item, env, execution)) return;
+    chooseExecutionTargets(draft, item, env, execution);
+  }
+};

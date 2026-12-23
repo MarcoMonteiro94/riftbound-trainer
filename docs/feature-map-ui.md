@@ -65,20 +65,21 @@ O projeto `mobile` usa Pixel 7 (ponteiro coarse) para 390/360/paisagem; o `deskt
 
 ## Rotas e estados do site
 
-| Rota            | Estados cobertos pela matriz                                             | Estados manuais / existentes                                                         |
-| --------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `/`             | guest dark/light, 4 viewports, sem overflow, heading/controles nomeados  | contraste, CLS (#1035), alturas de linha do grid mobile (#1039 P2-05)                |
-| `/play`         | guest, heading, sem overflow                                             | cartões de modo detalhados, CLS (#1035)                                              |
-| `/cards`        | catálogo, busca, preview dialog, `/cards/<slug>`/404 via `cards.spec.ts` | filtros abertos/fechados, skeletons, CLS                                             |
-| `/decks`        | guest, sem overflow, heading                                             | estado vazio/lista salva com Postgres, menu de deck salvo (#1038 resolvido no #1057) |
-| `/decks/new`    | editor presente, heading, sem overflow                                   | catálogo filtrado, Art panel, disabled Save/Play, draft local                        |
-| `/decks/import` | preview vazia/presente, heading, sem overflow                            | lista colada longa, erros por linha                                                  |
-| `/cosmetics`    | guest, heading, sem overflow; tema                                       | Free/Premium logado (`cosmetics-1019.spec.ts`), compra local                         |
-| `/online`       | hub guest, heading, sem overflow                                         | lobby efêmero + Leave, partida/watch ao vivo (`verify-online`), #1035/#1062          |
-| `/login`        | tabs, heading, sem overflow                                              | validação, Google mock, sessão httpOnly (`login.spec.ts`)                            |
-| `/practice`     | mulligan/pre-match, heading desktop, sem overflow                        | overlays (tabela acima)                                                              |
-| `/tutorial`     | mulligan/pre-match, heading, sem overflow                                | 18 passos + coach, `tutorial.spec.ts`; H1 "Practice" (#1039 P2-04)                   |
-| `/offline`      | página offline, heading, sem overflow                                    | fluxo offline real (`offline.spec.ts`)                                               |
+| Rota                                            | Estados cobertos pela matriz                                                                                      | Estados manuais / existentes                                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/`                                             | guest dark/light, 4 viewports, sem overflow, heading/controles nomeados                                           | contraste, CLS (#1035), alturas de linha do grid mobile (#1039 P2-05)                                            |
+| `/play`                                         | guest, heading, sem overflow                                                                                      | cartões de modo detalhados, CLS (#1035)                                                                          |
+| `/cards`                                        | catálogo, busca, preview dialog, `/cards/<slug>`/404 via `cards.spec.ts`                                          | filtros abertos/fechados, skeletons, CLS                                                                         |
+| `/decks`                                        | guest, sem overflow, heading                                                                                      | estado vazio/lista salva com Postgres, menu de deck salvo (#1038 resolvido no #1057)                             |
+| `/decks/new`                                    | editor presente, heading, sem overflow                                                                            | catálogo filtrado, Art panel, disabled Save/Play, draft local                                                    |
+| `/decks/import`                                 | preview vazia/presente, heading, sem overflow                                                                     | lista colada longa, erros por linha                                                                              |
+| `/cosmetics`                                    | guest, heading, sem overflow; tema                                                                                | Free/Premium logado (`cosmetics-1019.spec.ts`), compra local                                                     |
+| `/online`                                       | hub guest, heading, sem overflow                                                                                  | lobby efêmero + Leave, partida/watch ao vivo (`verify-online`), #1035/#1062                                      |
+| `/login`                                        | tabs, heading, sem overflow                                                                                       | validação, Google mock, sessão httpOnly (`login.spec.ts`)                                                        |
+| `/practice`                                     | mulligan/pre-match, heading desktop, sem overflow                                                                 | overlays (tabela acima)                                                                                          |
+| `/tutorial`                                     | mulligan/pre-match, heading, sem overflow                                                                         | 18 passos + coach, `tutorial.spec.ts`; H1 "Practice" (#1039 P2-04)                                               |
+| `/offline`                                      | página offline, heading, sem overflow                                                                             | fluxo offline real (`offline.spec.ts`)                                                                           |
+| `/play/replay/<id>`, `/you/matches/<id>/replay` | fora da matriz: `replay-screen-1424.spec.ts` (partida real, sem scroll e alvos 44px, "not here", falha e offline) | normal, log no celular, carta grande, fim, versão antiga, carregando em 4 viewports × dark/light (manual, #1424) |
 
 ## Lacunas do relatório #1039 e drift de skill
 

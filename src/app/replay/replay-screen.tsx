@@ -1,0 +1,201 @@
+"use client";
+
+/**
+ * Carrega um replay e mostra o estado certo (#1424): carregando (em partes, e
+ * sair cancela), sem replay, falha de rede, ou o player. A partida online vem
+ * da API; a de treino, do IndexedDB deste navegador.
+ */
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ArrowLeft, EyeOff, WifiOff } from "lucide-react";
+import { readTrainingReplay } from "@/lib/offline/replays";
+import { resolveSeatNames, type SeatNames } from "@/lib/sim/client/seat-names";
+import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
+import { replayDefinitions } from "@/lib/sim/replay/definitions";
+import { matchReplaySchema, type MatchReplay } from "@/lib/sim/replay/format";
+import { buildReplayModel, type ReplayModel } from "@/lib/sim/replay/player-model";
+import { loadReplayTimelineInParts, type ReplayTimeline } from "@/lib/sim/replay/timeline";
+import matchStyles from "@/app/practice/match-table.module.css";
+import { ReplayPlayer } from "./replay-player";
+import styles from "./replay.module.css";
+
+export type ReplaySource =
+  | { readonly kind: "online"; readonly matchId: string }
+  | { readonly kind: "training"; readonly id: string };
+
+interface Ready {
+  readonly replay: MatchReplay;
+  readonly timeline: ReplayTimeline;
+  readonly model: ReplayModel;
+  readonly defs: CardDefinitionMap;
+  readonly names: SeatNames;
+  readonly viewer: Seat;
+  readonly spectator: boolean;
+}
+
+type Load =
+  | { readonly status: "loading" }
+  | { readonly status: "gone" | "failed" }
+  | ({ readonly status: "ready" } & Ready);
+
+interface Fetched {
+  readonly replay: MatchReplay;
+  readonly viewer: Seat;
+  readonly spectator: boolean;
+}
+
+/** `null` quando não há replay; lança quando a rede ou o servidor falham. */
+async function fetchReplay(source: ReplaySource, signal: AbortSignal): Promise<Fetched | null> {
+  if (source.kind === "training") {
+    const replay = await readTrainingReplay(source.id);
+    return replay === null ? null : { replay, viewer: "p1", spectator: false };
+  }
+  const response = await fetch(`/api/me/matches/${encodeURIComponent(source.matchId)}/replay`, {
+    cache: "no-store",
+    signal,
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Replay request failed: ${response.status}`);
+  const body = (await response.json()) as {
+    viewerSeat?: Seat | null;
+    spectator?: boolean;
+    replay?: unknown;
+  };
+  // Um formato que este código não lê é o mesmo que não ter replay.
+  const parsed = matchReplaySchema.safeParse(body.replay);
+  if (!parsed.success) return null;
+  return {
+    replay: parsed.data,
+    viewer: body.viewerSeat ?? "p1",
+    spectator: body.spectator === true,
+  };
+}
+
+async function loadReplay(source: ReplaySource, signal: AbortSignal): Promise<Load> {
+  const fetched = await fetchReplay(source, signal);
+  signal.throwIfAborted();
+  if (fetched === null) return { status: "gone" };
+  const { replay, viewer, spectator } = fetched;
+  const defs = replayDefinitions(replay.config);
+  const timeline = await loadReplayTimelineInParts(replay, { viewer, spectator, defs, signal });
+  if (timeline.lastReliableStep === null) return { status: "gone" };
+  return {
+    status: "ready",
+    replay,
+    timeline,
+    model: buildReplayModel(timeline, replay.intents.length + 1),
+    defs,
+    names: resolveSeatNames(replay.players),
+    viewer,
+    spectator,
+  };
+}
+
+function Unavailable({
+  kind,
+  backHref,
+  onRetry,
+}: {
+  readonly kind: "gone" | "failed";
+  readonly backHref: string;
+  readonly onRetry: () => void;
+}) {
+  const gone = kind === "gone";
+  return (
+    <main className={styles.message} data-testid={`replay-${kind}`}>
+      {gone ? <EyeOff size={36} aria-hidden="true" /> : <WifiOff size={36} aria-hidden="true" />}
+      <h1>{gone ? "No replay for this match" : "Couldn't load the replay"}</h1>
+      <p>
+        {gone
+          ? "It may have been played before replays were saved, or a rule changed since. The result is still in your matches."
+          : "Check your connection and try again. The match itself is safe."}
+      </p>
+      <div className={styles.resultActions}>
+        {gone ? null : (
+          <button type="button" className={`${styles.button} ${styles.primary}`} onClick={onRetry}>
+            Try again
+          </button>
+        )}
+        <Link href={backHref} className={`${styles.button} ${gone ? styles.primary : ""}`}>
+          Back to matches
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+/** A mesa já no tamanho certo enquanto a linha do tempo é montada. */
+function Loading({ backHref }: { readonly backHref: string }) {
+  return (
+    <main className={`${matchStyles.table} ${styles.screen}`} data-testid="replay-loading">
+      <Link href={backHref} className={styles.back} aria-label="Back to matches">
+        <ArrowLeft size={20} aria-hidden="true" />
+      </Link>
+      <div className={`${styles.field} ${styles.skeleton}`}>
+        <div className={styles.skeletonBoard} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+        <p className={styles.preparing} role="status">
+          <i aria-hidden="true" />
+          Preparing the replay…
+        </p>
+      </div>
+      <div className={styles.barGround} aria-hidden="true" />
+      <div className={styles.timelineArea}>
+        <div className={styles.timeline} aria-hidden="true">
+          <div className={styles.track} />
+        </div>
+      </div>
+      <aside className={styles.panel} aria-label="Match log">
+        <header className={styles.versus}>
+          <Link href={backHref} className={styles.icon} aria-label="Back to matches">
+            <ArrowLeft size={20} aria-hidden="true" />
+          </Link>
+          <p>Match replay</p>
+        </header>
+      </aside>
+    </main>
+  );
+}
+
+export function ReplayScreen({
+  source,
+  backHref,
+}: {
+  readonly source: ReplaySource;
+  readonly backHref: string;
+}) {
+  const id = source.kind === "online" ? source.matchId : source.id;
+  const [attempt, setAttempt] = useState(0);
+  const key = `${source.kind}:${id}:${attempt}`;
+  const [result, setResult] = useState<{ key: string; load: Load } | null>(null);
+  const load: Load = result?.key === key ? result.load : { status: "loading" };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const wanted: ReplaySource =
+      source.kind === "online" ? { kind: "online", matchId: id } : { kind: "training", id };
+    loadReplay(wanted, controller.signal)
+      .then((next) => setResult({ key, load: next }))
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ key, load: { status: "failed" } });
+      });
+    return () => controller.abort();
+  }, [key, id, source.kind]);
+
+  if (load.status === "loading") return <Loading backHref={backHref} />;
+  if (load.status !== "ready") {
+    return (
+      <Unavailable
+        kind={load.status}
+        backHref={backHref}
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+    );
+  }
+  return <ReplayPlayer key={key} {...load} backHref={backHref} />;
+}

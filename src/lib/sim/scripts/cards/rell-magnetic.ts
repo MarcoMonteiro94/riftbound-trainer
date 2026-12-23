@@ -2,7 +2,7 @@ import type { CardScript } from "../schema";
 
 /**
  * "[Tank]. When I attack, you may play an Equipment with Energy cost no more
- * than [2], ignoring its cost, and attach it to me."
+ * than [2], ignoring its cost. If you do, then do this: Attach it to me."
  */
 export const RELL_MAGNETIC: CardScript = {
   name: "Rell - Magnetic",
@@ -23,9 +23,18 @@ export const RELL_MAGNETIC: CardScript = {
             location: "base",
             bind: "equipment",
           },
+          // "If you do, then do this": sem Equipment jogado não há Reflexive Trigger.
           {
-            kind: "doThis",
-            step: { kind: "attach", card: { bound: "equipment" }, to: "self" },
+            kind: "if",
+            condition: {
+              kind: "count",
+              filter: { zone: "chain", in: { bound: "equipment" } },
+              compare: { op: "gte", value: 1 },
+            },
+            then: {
+              kind: "doThis",
+              step: { kind: "attach", card: { bound: "equipment" }, to: "self" },
+            },
           },
         ],
       },

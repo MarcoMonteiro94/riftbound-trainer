@@ -27,7 +27,8 @@ import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { runSteps } from "./interpreter";
 import { abilityUses, isInactive, worksInZone } from "./passives";
 
-function subject(event: ReplaceableEvent): CardInstanceId | undefined {
+/** The card an event acts on (the affected object), when it has one. */
+export function eventSubject(event: ReplaceableEvent): CardInstanceId | undefined {
   switch (event.kind) {
     case "enterBoard":
     case "recall":
@@ -74,7 +75,7 @@ export function eventPlayerOf(state: GameState, event: ReplaceableEvent): Seat |
     case "recall":
     case "reveal":
     case "move":
-      return state.cards[subject(event)!]?.controller;
+      return state.cards[eventSubject(event)!]?.controller;
     case "wouldStun":
     case "wouldGiveMight":
       return state.cards[event.unit]?.controller;
@@ -235,7 +236,7 @@ export function syncPrintedReplacements(
 }
 
 function bindingsOf(event: ReplaceableEvent, effect: ReplacementEffect) {
-  const id = subject(event);
+  const id = eventSubject(event);
   const link = effect.script?.ability.linkSource;
   return {
     ...effect.script?.bindings,
@@ -352,7 +353,7 @@ export const scriptReplacementKind: ReplacementKind = {
     )
       return false;
     let filterState = state;
-    let id = subject(event);
+    let id = eventSubject(event);
     if (event.kind === "playToken") {
       const synthetic = tokenFilterState(event, state, ctx.defs);
       filterState = synthetic.state;
