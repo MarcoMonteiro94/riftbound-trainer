@@ -1,7 +1,8 @@
 /**
- * Aprendizado das personas (#1318), só no modo rápido: cada persona testa
- * pequenas variações do próprio peso contra a versão atual nas mesmas seeds e
- * só a aceita se vencer com folga nas seeds de ajuste e de novo em seeds de
+ * Aprendizado das personas (#1318, #1354), só no modo rápido: cada persona
+ * testa variações de 1 ou 2 pesos contra a versão atual, descarta sem jogar as
+ * que quase não mudam escolhas e só aceita as que vencem com folga os pares em
+ * que o resultado difere, nas seeds de ajuste e de novo em seeds de
  * confirmação (`src/server/online/personas/learning.ts`). O servidor online
  * nunca roda isto.
  *
@@ -12,6 +13,7 @@
  *   pnpm personas:learn -- --store=postgres --apply --database-url=postgresql://...
  *   pnpm personas:learn -- --store=postgres --history=kuroz7
  *   pnpm personas:learn -- --store=postgres --rollback=kuroz7
+ *   pnpm personas:learn -- --style-check=200
  *
  * `--state=<dir>` guarda cada partida jogada (JSONL), então um lote
  * interrompido (ou fatiado em vários processos) é retomado sem repetir nada;
@@ -19,7 +21,9 @@
  * `--apply` nada é gravado, e com ele a amostra não pode ser menor que 200 + 200. `--store=postgres` usa `DATABASE_URL` (ou
  * `--database-url`); fora de loopback exige `--allow-production` (produção só
  * com o OK do Marco). Trabalho pesado: `nice -n 10` e no máximo 3 processos no
- * PC compartilhado.
+ * PC compartilhado. `--style-check=N` compara o turno do primeiro ataque de
+ * rusher e saver no mesmo deck em N seeds. Nunca com `NODE_ENV=production` (o
+ * build de produção do Immer muda o jogo no tsx, #1359).
  */
 
 import {
@@ -36,12 +40,17 @@ import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 import { assertDatabaseTarget } from "@/lib/db/target-guard";
 import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
-import { findPersona, PERSONAS, type Persona } from "@/server/online/personas";
+import { baselineWeights, findPersona, PERSONAS, type Persona } from "@/server/online/personas";
 import {
+  compareAttackTurns,
+  describeChanges,
+  firstAttackTurn,
   learnPersona,
   type LearningCache,
   type LearningGameResult,
   type LearningGameSpec,
+  type ScreenFunction,
+  type ScreenResult,
   type VariationResult,
 } from "@/server/online/personas/learning";
 import { PERSONA_PLANNER_BUDGET } from "@/server/online/personas/planner-player";
@@ -53,8 +62,10 @@ import {
 } from "@/server/online/personas/versions";
 import { createPostgresOnlineStore } from "@/server/online/postgres-store";
 
-export const DEFAULT_TUNE_GAMES = 200;
-export const DEFAULT_CONFIRM_GAMES = 200;
+/** 200 pares: com 15% de pares diferentes chega ao mínimo de 30. */
+export const DEFAULT_TUNE_GAMES = 400;
+export const DEFAULT_CONFIRM_GAMES = 400;
+export const APPLY_MIN_GAMES = 200;
 
 export interface PersonaLearnOptions {
   readonly personas: readonly Persona[];
@@ -75,6 +86,7 @@ export interface PersonaLearnOptions {
   readonly out: string | undefined;
   readonly history: Persona | undefined;
   readonly rollback: Persona | undefined;
+  readonly styleCheck: number | undefined;
 }
 
 function wholeNumber(raw: string, name: string, min: number): number {
@@ -113,6 +125,7 @@ export function parsePersonaLearnArgs(argv: readonly string[]): PersonaLearnOpti
       out: { type: "string" },
       history: { type: "string" },
       rollback: { type: "string" },
+      "style-check": { type: "string" },
     },
   });
   if (values.store !== "memory" && values.store !== "postgres") {
@@ -136,13 +149,10 @@ export function parsePersonaLearnArgs(argv: readonly string[]): PersonaLearnOpti
   }
   const tuneGames = wholeNumber(values["tune-games"], "--tune-games", 2);
   const confirmGames = wholeNumber(values["confirm-games"], "--confirm-games", 2);
-  // Amostra pequena passa no IC95% por sorte (4 vitórias em 4): não vira versão.
-  if (
-    values.apply === true &&
-    (tuneGames < DEFAULT_TUNE_GAMES || confirmGames < DEFAULT_CONFIRM_GAMES)
-  ) {
+  // Amostra pequena não vira versão.
+  if (values.apply === true && (tuneGames < APPLY_MIN_GAMES || confirmGames < APPLY_MIN_GAMES)) {
     throw new Error(
-      `--apply needs at least ${DEFAULT_TUNE_GAMES} --tune-games and ${DEFAULT_CONFIRM_GAMES} --confirm-games`,
+      `--apply needs at least ${APPLY_MIN_GAMES} --tune-games and ${APPLY_MIN_GAMES} --confirm-games`,
     );
   }
   const seed = Number(values.seed);
@@ -170,6 +180,10 @@ export function parsePersonaLearnArgs(argv: readonly string[]): PersonaLearnOpti
     out: values.out,
     history: values.history === undefined ? undefined : personaById(values.history),
     rollback: values.rollback === undefined ? undefined : personaById(values.rollback),
+    styleCheck:
+      values["style-check"] === undefined
+        ? undefined
+        : wholeNumber(values["style-check"], "--style-check", 1),
   };
 }
 
@@ -190,17 +204,24 @@ export function resolvePersonaLearnDatabaseUrl(
  */
 export function fileLearningCache(dir: string | undefined, shardIndex: number): LearningCache {
   const results = new Map<string, LearningGameResult>();
-  if (dir === undefined) {
-    return { get: (key) => results.get(key), put: (key, value) => void results.set(key, value) };
-  }
+  const screens = new Map<string, ScreenResult>();
+  const memory: LearningCache = {
+    get: (key) => results.get(key),
+    put: (key, value) => void results.set(key, value),
+    getScreen: (key) => screens.get(key),
+    putScreen: (key, value) => void screens.set(key, value),
+  };
+  if (dir === undefined) return memory;
   mkdirSync(dir, { recursive: true });
   for (const file of readdirSync(dir)) {
     if (!file.endsWith(".jsonl")) continue;
     for (const line of readFileSync(path.join(dir, file), "utf8").split("\n")) {
       if (line === "") continue;
       try {
-        const row = JSON.parse(line) as { key: string; result: LearningGameResult };
-        results.set(row.key, row.result);
+        const row = JSON.parse(line) as
+          { key: string; result: LearningGameResult } | { key: string; screen: ScreenResult };
+        if ("screen" in row) screens.set(row.key, row.screen);
+        else results.set(row.key, row.result);
       } catch {
         // Linha cortada por uma interrupção: a partida é jogada de novo.
       }
@@ -212,10 +233,14 @@ export function fileLearningCache(dir: string | undefined, shardIndex: number): 
     appendFileSync(target, "\n");
   }
   return {
-    get: (key) => results.get(key),
+    ...memory,
     put: (key, result) => {
-      results.set(key, result);
+      memory.put(key, result);
       appendFileSync(target, `${JSON.stringify({ key, result })}\n`);
+    },
+    putScreen: (key, screen) => {
+      memory.putScreen(key, screen);
+      appendFileSync(target, `${JSON.stringify({ key, screen })}\n`);
     },
   };
 }
@@ -233,7 +258,7 @@ export interface PersonaLearnReportEntry {
 }
 
 export interface PersonaLearnReport {
-  readonly issue: 1318;
+  readonly issue: 1354;
   readonly rule: string;
   readonly seed: number;
   readonly budget: number;
@@ -245,9 +270,13 @@ export interface PersonaLearnReport {
     readonly rejectedTune: number;
     readonly rejectedConfirm: number;
     readonly clearlyWorse: number;
-    readonly noDifference: number;
+    readonly tooFewDifferences: number;
+    /** Descartadas sem jogar. */
+    readonly discarded: number;
     readonly stopped: number;
     readonly gamesUsed: number;
+    /** A variação mais perto de passar; `null` se nada é estimável. */
+    readonly gamesMissing: number | null;
   };
   readonly personas: readonly PersonaLearnReportEntry[];
 }
@@ -259,6 +288,8 @@ export interface PersonaLearnDeps {
   readonly shouldStop?: () => boolean;
   /** Troca o motor de partida (testes). */
   readonly play?: (spec: LearningGameSpec) => LearningGameResult;
+  /** Troca o descarte barato (testes). */
+  readonly screen?: ScreenFunction;
   readonly log?: (line: string) => void;
 }
 
@@ -269,8 +300,8 @@ function percent(value: number): string {
 function learningReason(result: VariationResult): string {
   const confirm = result.confirm!;
   return (
-    `learning: ${result.key} ${result.from} -> ${result.to}; confirmed ${confirm.wins} of ` +
-    `${confirm.games} new-seed games (95% CI low ${percent(confirm.interval.low)})`
+    `learning: ${describeChanges(result.changes)}; won ${confirm.pairsWon} of ` +
+    `${confirm.differingPairs} decisive new-seed pairs (95% CI low ${percent(confirm.interval.low)})`
   );
 }
 
@@ -310,14 +341,16 @@ export async function runPersonaLearning(
         cache: deps.cache,
         ...(deps.shouldStop === undefined ? {} : { shouldStop: deps.shouldStop }),
         ...(deps.play === undefined ? {} : { play: deps.play }),
+        ...(deps.screen === undefined ? {} : { screen: deps.screen }),
       },
       (result) =>
         deps.log?.(
-          `${persona.id} round ${result.round}: ${result.key} ${result.from} -> ${result.to}: ` +
-            `${result.outcome} (tune ${result.tune.wins}/${result.tune.games}` +
+          `${persona.id} round ${result.round}: ${describeChanges(result.changes)}: ` +
+            `${result.outcome} (screen ${result.screen?.changed ?? "-"}/${result.screen?.positions ?? "-"}, ` +
+            `tune ${result.tune.pairsWon}/${result.tune.differingPairs} of ${result.tune.pairs} pairs` +
             (result.confirm === null
               ? ")"
-              : `, confirm ${result.confirm.wins}/${result.confirm.games})`),
+              : `, confirm ${result.confirm.pairsWon}/${result.confirm.differingPairs} of ${result.confirm.pairs})`),
         ),
     );
     const applied: number[] = [];
@@ -327,7 +360,10 @@ export async function runPersonaLearning(
         // Relê a cada gravação: o servidor pode ter trocado o deck enquanto o
         // aprendizado rodava, e essa troca não se perde.
         const latest = await loadVersion(deps.store, persona);
-        const weights = { ...latest.weights, [result.key]: result.to };
+        const weights = {
+          ...latest.weights,
+          ...Object.fromEntries(result.changes.map((change) => [change.key, change.to])),
+        };
         const record = nextVersion(
           persona,
           latest,
@@ -355,8 +391,8 @@ export async function runPersonaLearning(
   const count = (outcome: VariationResult["outcome"]): number =>
     variations.filter((result) => result.outcome === outcome).length;
   return {
-    issue: 1318,
-    rule: "accepted only when the 95% Wilson lower bound is above 50% on tuning seeds and again on separate confirmation seeds",
+    issue: 1354,
+    rule: "accepted only with 30+ decisive pairs and a 95% Wilson lower bound above 50% among them, on tuning seeds and again on separate confirmation seeds",
     seed: options.seed,
     budget: options.budget,
     tuneGames: options.tuneGames,
@@ -367,19 +403,54 @@ export async function runPersonaLearning(
       rejectedTune: count("rejected-tune"),
       rejectedConfirm: count("rejected-confirm"),
       clearlyWorse: count("clearly-worse"),
-      noDifference: count("no-difference"),
+      tooFewDifferences: count("too-few-differences"),
+      discarded: count("discarded"),
       stopped: count("stopped"),
       gamesUsed: variations.reduce(
         (sum, result) => sum + result.tune.games + (result.confirm?.games ?? 0),
         0,
+      ),
+      gamesMissing: variations.reduce<number | null>(
+        (best, { gamesMissing: missing }) =>
+          missing === null ? best : best === null ? missing : Math.min(best, missing),
+        null,
       ),
     },
     personas: entries,
   };
 }
 
+/** Rusher × saver no deck de kuroz7, nas seeds 1..n: turno do primeiro ataque. */
+export function runStyleCheck(seeds: number, log?: (line: string) => void) {
+  const persona = personaById("kuroz7");
+  return ["BrassBrawler", "SandCastle"].map((opponentId) => {
+    const opponent = personaById(opponentId);
+    const turns = Array.from({ length: seeds }, (_, index): [number, number] => {
+      const pair: [number, number] = [
+        firstAttackTurn(persona, baselineWeights("rusher"), opponent, index + 1),
+        firstAttackTurn(persona, baselineWeights("saver"), opponent, index + 1),
+      ];
+      log?.(`${opponentId} seed ${index + 1}: rusher turn ${pair[0]}, saver turn ${pair[1]}`);
+      return pair;
+    });
+    return { opponent: opponentId, ...compareAttackTurns(turns), turns };
+  });
+}
+
 async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Run persona learning without NODE_ENV=production (see #1359)");
+  }
   const options = parsePersonaLearnArgs(argv);
+  if (options.styleCheck !== undefined) {
+    const result = runStyleCheck(options.styleCheck, (line) =>
+      process.stderr.write(`persona-learn: ${line}\n`),
+    );
+    const serialized = `${JSON.stringify(result)}\n`;
+    if (options.out === undefined) process.stdout.write(serialized);
+    else writeFileSync(options.out, serialized);
+    return;
+  }
   const databaseUrl = resolvePersonaLearnDatabaseUrl(options);
   const store: OnlineStore =
     databaseUrl === undefined ? new MemoryOnlineStore() : createPostgresOnlineStore(databaseUrl);
