@@ -55,7 +55,7 @@ export function deckableLegendNames(catalog: readonly CatalogCard[] = getCardCat
   });
 }
 
-export type DeckMix = "crowded" | "balanced";
+export type DeckMix = "crowded" | "balanced" | "crowded-spells";
 
 /** A legal deck of `legendName` with scripted cards only. */
 export function randomDeckList(
@@ -117,19 +117,29 @@ export function randomDeckList(
     }
   };
   if (mix === "crowded") {
-    // Mostly units (the point is a crowded board, #599), but always some
-    // spells (#1372: property tests never exercised spells otherwise).
-    addTargets([
-      ["unit", 30],
-      ["spell", 6],
-      ["gear", 3],
-    ]);
-  } else {
+    // Units first: the point is a crowded board (#599).
+    const ordered = [
+      ...pool.filter((card) => card.type === "unit"),
+      ...pool.filter((card) => card.type !== "unit"),
+    ];
+    for (const card of ordered) {
+      if (size >= 40) break;
+      addCopies(card, 40 - size);
+    }
+  } else if (mix === "balanced") {
     // "balanced": a realistic mix of units, spells and gear (#602).
     addTargets([
       ["unit", 22],
       ["spell", 8],
       ["gear", 9],
+    ]);
+  } else {
+    // "crowded-spells" (#1372): mostly units (a crowded board) plus spells,
+    // so property and match tests exercise spells.
+    addTargets([
+      ["unit", 30],
+      ["spell", 6],
+      ["gear", 3],
     ]);
   }
   const runes = catalog.filter((card) => card.type === "rune" && fits(card));
@@ -203,10 +213,11 @@ export function randomMatch(
   legends: readonly [string, string],
   seed: number,
   catalog: readonly CatalogCard[] = getCardCatalog(),
+  mix: DeckMix = "crowded-spells",
 ): RandomMatch {
   const random = mulberry32(seed);
-  const first = deckListToConfig(randomDeckList(legends[0], random, catalog), catalog);
-  const second = deckListToConfig(randomDeckList(legends[1], random, catalog), catalog);
+  const first = deckListToConfig(randomDeckList(legends[0], random, catalog, mix), catalog);
+  const second = deckListToConfig(randomDeckList(legends[1], random, catalog, mix), catalog);
   return {
     config: { seed, mode: "duel", players: { p1: first.config, p2: second.config } },
     defs: { ...first.defs, ...second.defs },

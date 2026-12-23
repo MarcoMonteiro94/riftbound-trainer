@@ -1,9 +1,10 @@
 /**
  * #1372: uma partida gerada do catálogo com `randomBot` nunca fica sem jogada
  * legal além de Concede (decisão `chooseName` sem opções: Fallen Feline, The
- * List). As cinco seeds da issue travavam no passo indicado; a propriedade
- * da #1373 roda 300 partidas em processos filhos paralelos (sequencial passa
- * de 30 s).
+ * List). As cinco seeds da issue usam a mistura "crowded" (sem feitiçaria) e
+ * travavam nos passos 22, 9, 56, 97 e 64; a propriedade da #1373 roda 300
+ * partidas na mistura padrão "crowded-spells" em processos filhos paralelos
+ * (sequencial passa de 30 s).
  */
 import { spawn } from "node:child_process";
 import os from "node:os";
@@ -64,7 +65,11 @@ describe("a generated match always keeps a legal move besides concede (#1372)", 
   it.each(DEAD_SEEDS)(
     "seed %i (%s x %s) finishes with randomBot on both seats",
     (seed, first, second) => {
-      const { config, defs } = randomMatch([first, second], seed);
+      const { config, defs } = randomMatch([first, second], seed, undefined, "crowded");
+      expect(
+        Object.values(defs).some((def) => def.type === "spell"),
+        `seed ${seed} definitions have no spell`,
+      ).toBe(false);
       const result = playMatch(
         config,
         defs,

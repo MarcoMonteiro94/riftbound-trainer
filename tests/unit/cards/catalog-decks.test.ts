@@ -54,7 +54,7 @@ describe("catalog decks (#602)", () => {
     expect(match.config.players.p2.mainDeck).toHaveLength(39);
   });
 
-  it("the default match mix includes spells in all 400 seeds (#1372)", () => {
+  it("the default randomMatch mix (crowded-spells) includes spells in all 400 seeds (#1372)", () => {
     const legends = deckableLegendNames();
     const withoutSpells: number[] = [];
     for (let seed = 1; seed <= 400; seed++) {
