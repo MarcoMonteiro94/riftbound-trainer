@@ -198,6 +198,8 @@ export interface ChooseFromLookedStep {
   readonly chooser?: PlayerExpr;
   readonly filter?: ObjectFilter;
   readonly count?: TargetCount;
+  /** What happens to the picked cards next; the question carries it to the player and the bot. */
+  readonly action?: "play" | "draw";
   readonly bind: string;
 }
 
@@ -912,7 +914,11 @@ const chooseFromLooked: StepHandler<ChooseFromLookedStep> = {
     });
     const { min, max } = choiceRange(step.count ?? { exact: 1 }, options.length);
     if (options.length === 0 || max === 0) return { did: false, value: [] };
-    return { ask: { kind: "chooseObjects", options, min, max }, seat: chooser };
+    const { action } = step;
+    return {
+      ask: { kind: "chooseObjects", options, min, max, ...(action && { action }) },
+      seat: chooser,
+    };
   },
   resume: (_draft, _step, answer) => {
     const chosen = ids(answer);

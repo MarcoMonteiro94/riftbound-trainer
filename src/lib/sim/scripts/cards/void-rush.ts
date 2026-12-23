@@ -16,6 +16,7 @@ export const VOID_RUSH: CardScript = {
         from: { bound: "revealed" },
         count: { upTo: 1 },
         bind: "chosen",
+        action: "play",
       },
       { kind: "banish", target: { bound: "chosen" }, bind: "banished" },
       {

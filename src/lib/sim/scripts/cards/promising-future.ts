@@ -25,6 +25,7 @@ export const PROMISING_FUTURE: CardScript = {
               from: { bound: "looked" },
               count: { exact: 1 },
               bind: "chosen",
+              action: "play",
             },
             { kind: "banish", target: { bound: "chosen" }, bind: "banished" },
             { kind: "linkObjects", linkId: "promisingFuture", target: { bound: "banished" } },
