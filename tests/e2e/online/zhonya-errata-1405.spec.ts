@@ -22,6 +22,9 @@ import {
   E2E_PLAYER_ID,
 } from "../support/auth-state";
 
+// Both viewports share the fixed saved decks: one worker, one after the other.
+test.describe.configure({ mode: "serial" });
+
 let fixture: OnlineFixture;
 
 const P1_DECK_ID = "f1405000-0000-4000-8000-000000000001";
