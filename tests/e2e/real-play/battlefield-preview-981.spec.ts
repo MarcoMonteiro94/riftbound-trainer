@@ -204,7 +204,7 @@ test("battlefield click/tap opens the large text dialog, and an inert card opens
     : { width: 1440, height: 900, name: "desktop-1440x900" };
   const { box, art } = await expectLargeDialog(page, "Clockwork Keeper", shape);
   const cardText = page.getByTestId("card-preview").getByTestId("card-text");
-  await expect(cardText).toContainText("As you play me");
+  await expect(cardText).toContainText("as an additional cost to play me");
   await expect(page.getByTestId("card-preview").locator("h3 + p")).toContainText("Unit");
   if (mobile) {
     expect(art.width, "mobile card art wider than the old dialog").toBeGreaterThan(286);
