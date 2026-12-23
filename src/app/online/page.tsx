@@ -5,16 +5,27 @@ import { loadDeckCatalog } from "@/app/play/deck-catalog";
 import { getOwnerId } from "@/lib/auth/server";
 import { loadTableAccount } from "@/app/play/play-page-data";
 import { PlayScreen } from "@/app/play/play-screen";
-import { OnlineHub } from "./online-hub";
-import { onlineDeckOptions } from "./online-decks";
 
 export const metadata: Metadata = { title: "Online · Riftbound Trainer" };
 export const dynamic = "force-dynamic";
 
+const FRIEND_NOTICES: ReadonlySet<string> = new Set([
+  "create-room",
+  "room-closed",
+  "no-room",
+  "room-full",
+]);
+
+/** `?seed=<n>` é só para testes e replay; sem ele o servidor sorteia. */
+function parseSeed(raw: string | string[] | undefined): number | undefined {
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return undefined;
+  const value = Number(raw);
+  return value <= 0xffffffff ? value : undefined;
+}
+
 /**
- * `/online`: a mesa do Play no modo Online (#1302). A sala com amigo continua na
- * tela própria até a #1303: `?notice=create-room`, `?view=room` e `?seed=`
- * (só testes).
+ * `/online`: a mesa do Play no modo Online (#1302). Os links da sala com amigo
+ * (`?view=room`, `?notice=`, `?seed=` dos testes) abrem o modo Friend (#1303).
  */
 export default async function OnlinePage({
   searchParams,
@@ -24,37 +35,30 @@ export default async function OnlinePage({
     notice?: string | string[];
     mode?: string | string[];
     view?: string | string[];
+    code?: string | string[];
   }>;
 }) {
   const user = await requirePageUser("/online");
-  const betaAccess = canUseBetaFeatures(user);
   const params = await searchParams;
-  const seed = typeof params.seed === "string" ? params.seed : undefined;
+  const seed = parseSeed(params.seed);
   const notice = typeof params.notice === "string" ? params.notice : undefined;
   const { decks, unavailable } = await loadDeckCatalog(await getOwnerId());
   const table = await loadTableAccount();
-  if (seed !== undefined || notice === "create-room" || params.view === "room") {
-    return (
-      <OnlineHub
-        seedParam={seed}
-        noticeParam={notice}
-        decks={onlineDeckOptions(decks)}
-        seatCosmetics={table.account.seatCosmetics}
-        account={{ kind: "signed-in", name: table.account.name }}
-        accountId={user.id}
-        authToken={table.account.authToken}
-      />
-    );
-  }
+  const friend =
+    params.seed !== undefined ||
+    params.view === "room" ||
+    (notice !== undefined && FRIEND_NOTICES.has(notice));
   return (
     <PlayScreen
       {...table}
       route="online"
-      initialMode={params.mode === "ranked" ? "ranked" : "casual"}
+      initialMode={friend ? "friend" : params.mode === "ranked" ? "ranked" : "casual"}
       notice={notice}
+      {...(seed === undefined ? {} : { seed })}
+      {...(typeof params.code === "string" ? { roomCode: params.code } : {})}
       decks={decks}
       savedDecksUnavailable={unavailable}
-      betaAccess={betaAccess}
+      betaAccess={canUseBetaFeatures(user)}
     />
   );
 }

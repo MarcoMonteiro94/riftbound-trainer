@@ -12,12 +12,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
-import {
-  newAuthedContext,
-  startOnlineFixture,
-  type OnlineFixture,
-  openPrivateRoom,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -54,15 +49,13 @@ async function openContext(
   return { context, page };
 }
 
-async function createRoom(
+async function openRoom(
   browser: Browser,
   options: BrowserContextOptions,
 ): Promise<{ readonly context: BrowserContext; readonly page: Page; readonly code: string }> {
   const { context, page } = await openContext(browser, options);
   await page.goto(`/online?seed=${SEED}`);
-  await openPrivateRoom(page);
-  await page.getByTestId("online-create-name").fill("Ana");
-  await page.getByTestId("online-create").click();
+  await createRoom(page, { name: "Ana" });
   await expect(page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await page.getByTestId("online-room-code").textContent())!.trim();
   await expect(page.getByTestId("online-lobby")).toBeVisible();
@@ -84,26 +77,31 @@ for (const { name, options } of VIEWPORTS) {
   test(`lobby leave: host leaves before Ready and the remaining guest leaves the waiting state (${name})`, async ({
     browser,
   }, testInfo) => {
-    const host = await createRoom(browser, options);
+    const host = await openRoom(browser, options);
     const guest = await joinByLink(browser, options, host.code);
     let extra: BrowserContext | null = null;
     try {
       const sessionKey = `riftbound.online.session.${host.code}`;
-      await expect(host.page.getByTestId("online-seat-p2")).toContainText("Player 2");
+      await expect(host.page.getByTestId("online-seat-p2")).toHaveAttribute(
+        "data-connected",
+        "true",
+      );
       await expect(guest.page.getByTestId("online-lobby-status")).toContainText(
-        "Your opponent is here",
+        "is here. The match starts",
       );
 
       // Host leaves the lobby before pressing Ready.
       await host.page.getByTestId("online-leave").click();
-      await expect(host.page).toHaveURL(/\/online$/);
+      await expect(host.page).toHaveURL(/\/online\?view=room$/);
       expect(
         await host.page.evaluate((key) => window.localStorage.getItem(key), sessionKey),
       ).toBeNull();
 
       // The guest does not stay waiting for an absent host: it returns to the hub with a notice.
       await expect(guest.page).toHaveURL(/\/online$/);
-      await expect(guest.page.getByTestId("play-notice")).toContainText(/room was closed/i);
+      await expect(guest.page.getByTestId("play-notice")).toContainText(
+        "The host closed the room.",
+      );
       await expect(guest.page.getByTestId("online-lobby")).toHaveCount(0);
       expect(
         await guest.page.evaluate((key) => window.localStorage.getItem(key), sessionKey),
@@ -117,9 +115,9 @@ for (const { name, options } of VIEWPORTS) {
       extra = await newAuthedContext(browser, options);
       const late = await extra.newPage();
       await late.goto(`/online/room/${host.code}`);
-      await expect(late.getByTestId("online-room-error")).toBeVisible();
-      await expect(late.getByTestId("online-room-error")).toContainText(/not found/i);
-      await expect(late.getByTestId("online-room-error")).not.toContainText(/Room is full/i);
+      await expect(late.getByTestId("join-error").filter({ visible: true })).toHaveText(
+        "No room with this code. Check it with your friend.",
+      );
     } finally {
       await extra?.close().catch(() => undefined);
       await guest.context.close().catch(() => undefined);
@@ -130,29 +128,34 @@ for (const { name, options } of VIEWPORTS) {
   test(`lobby leave: guest leaves before start and the host receives a new guest (${name})`, async ({
     browser,
   }, testInfo) => {
-    const host = await createRoom(browser, options);
+    const host = await openRoom(browser, options);
     const guest = await joinByLink(browser, options, host.code);
     let replacement: OnlineContext | null = null;
     try {
       const sessionKey = `riftbound.online.session.${host.code}`;
-      await expect(host.page.getByTestId("online-seat-p2")).toContainText("Player 2");
+      await expect(host.page.getByTestId("online-seat-p2")).toHaveAttribute(
+        "data-connected",
+        "true",
+      );
 
       // The host is ready when the guest leaves: the host must not stay waiting for that guest.
       await host.page.getByTestId("online-ready").click();
       await expect(host.page.getByTestId("online-lobby-status")).toContainText(
-        /Waiting for .+ to get ready/,
+        /Starts when .+ is ready/,
       );
       await guest.page.getByTestId("online-leave").click();
-      await expect(guest.page).toHaveURL(/\/online$/);
+      await expect(guest.page).toHaveURL(/\/online\?view=room$/);
       expect(
         await guest.page.evaluate((key) => window.localStorage.getItem(key), sessionKey),
       ).toBeNull();
 
       await expect(host.page.getByTestId("presence-notice")).toHaveCount(0);
       await expect(host.page.getByTestId("online-lobby-status")).toContainText(
-        "Waiting for an opponent to join",
+        "Waiting for a friend",
       );
-      await expect(host.page.getByTestId("online-seat-p2")).toContainText("No one here yet");
+      await expect(host.page.getByTestId("online-seat-p2")).toContainText(
+        /Empty seat|Send this code/,
+      );
       await expect(host.page.getByTestId("online-seat-p1")).toHaveAttribute("data-ready", "true");
 
       // A new guest joins into the freed p2 seat instead of receiving "Room is full".
@@ -163,7 +166,7 @@ for (const { name, options } of VIEWPORTS) {
         "true",
       );
       await expect(replacement.page.getByTestId("online-lobby-status")).toContainText(
-        "Ana is ready. Press Ready to start.",
+        "Ana is ready. The match starts",
       );
       await replacement.page.getByTestId("online-ready").click();
       await expect(host.page.getByTestId("match-table")).toBeVisible();
@@ -183,7 +186,7 @@ for (const { name, options } of VIEWPORTS) {
   test(`lobby leave: closing the host tab in the lobby and reopening the link resumes p1 (${name})`, async ({
     browser,
   }, testInfo) => {
-    const host = await createRoom(browser, options);
+    const host = await openRoom(browser, options);
     let reopened: Page | null = null;
     try {
       const sessionKey = `riftbound.online.session.${host.code}`;
@@ -206,9 +209,11 @@ for (const { name, options } of VIEWPORTS) {
         "true",
       );
       await expect(reopened.getByTestId("online-seat-p2")).not.toHaveAttribute("data-you", "true");
-      await expect(reopened.getByTestId("online-seat-p2")).toContainText("No one here yet");
+      await expect(reopened.getByTestId("online-seat-p2")).toContainText(
+        /Empty seat|Send this code/,
+      );
       await expect(reopened.getByTestId("online-lobby-status")).toContainText(
-        "Waiting for an opponent to join",
+        "Waiting for a friend",
       );
       expect(reopened.url()).not.toContain(storedBefore!);
       expect(await reopened.evaluate((key) => window.localStorage.getItem(key), sessionKey)).toBe(

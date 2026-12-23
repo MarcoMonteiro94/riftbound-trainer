@@ -7,7 +7,6 @@ import { PlayScreen } from "@/app/play/play-screen";
 import { PlaySkeleton } from "@/app/play/play-skeleton";
 import { playStarterDecks, playTournamentDecks, savedPlayDeck } from "@/app/play/play-decks";
 import { FIRST_MATCH_DONE_KEY } from "@/app/play/tutorial";
-import { takeRoomRequest } from "@/app/online/online-session";
 import { STARTER_DECKS } from "@/lib/sim/cards";
 
 const push = vi.fn();
@@ -463,39 +462,6 @@ describe("history", () => {
 });
 
 describe("going online", () => {
-  it("creates a room with the deck and the undo choice", () => {
-    render();
-    tab("Friend");
-    const undo = byTestId("play-opponent")!.querySelector<HTMLInputElement>('[type="checkbox"]')!;
-    expect(undo.checked).toBe(true);
-    click(undo);
-    expect(byTestId("play-go")!.textContent).toBe("Create a room");
-    click(byTestId("play-go")!);
-    expect(takeRoomRequest()).toEqual({ deckKey: "starter:annie", undo: false });
-    expect(push).toHaveBeenCalledWith("/online?notice=create-room");
-  });
-
-  it("joins or watches a room once the code has 8 characters", () => {
-    render();
-    tab("Friend");
-    const opponent = byTestId("play-opponent")!;
-    const input = opponent.querySelector<HTMLInputElement>('input[placeholder="ABCD2345"]')!;
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-    const type = (value: string) =>
-      act(() => {
-        setValue.call(input, value);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    type("k7qx-2m");
-    expect(input.value).toBe("K7QX2M");
-    expect(button("Join", opponent).hasAttribute("disabled")).toBe(true);
-    type("k7qx2m9r");
-    click(button("Join", opponent));
-    expect(push).toHaveBeenLastCalledWith("/online/room/K7QX2M9R");
-    click(button("Watch", opponent));
-    expect(push).toHaveBeenLastCalledWith("/online/watch/K7QX2M9R");
-  });
-
   it("takes the room code in its own window on the phone", () => {
     render();
     tab("Friend");

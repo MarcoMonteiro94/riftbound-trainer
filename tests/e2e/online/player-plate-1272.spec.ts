@@ -11,8 +11,9 @@ import {
   newAuthedContext,
   startOnlineFixture,
   type OnlineFixture,
-  openPrivateRoom,
   selectLobbyDeck,
+  createRoom,
+  joinRoomByCode,
 } from "./fixture";
 import { passSetup } from "./setup";
 
@@ -236,18 +237,13 @@ test("name, task and clock are readable without overlap in the online player pla
     const pageC = await contextC.newPage();
 
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill(LONG_NAME_A);
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: LONG_NAME_A });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     await expect(pageA.getByTestId("online-lobby")).toBeVisible();
     const code = ((await pageA.getByTestId("online-room-code").textContent()) ?? "").trim();
 
     await pageB.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageB);
-    await pageB.getByTestId("online-join-name").fill(LONG_NAME_B);
-    await pageB.getByTestId("online-join-code").fill(code);
-    await pageB.getByTestId("online-join").click();
+    await joinRoomByCode(pageB, code, { name: LONG_NAME_B });
     await expect(pageB).toHaveURL(new RegExp(`/online/room/${code}$`));
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 

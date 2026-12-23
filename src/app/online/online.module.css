@@ -1,7 +1,5 @@
-/* Online hub, lobby, room panel and connection banners: tokens only, phone first. */
+/* Room panel, watch page and connection banners: tokens only, phone first. */
 
-.hub,
-.lobby,
 .message {
   min-height: 100dvh;
   box-sizing: border-box;
@@ -14,45 +12,6 @@
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
-}
-
-.hub {
-  position: relative;
-  isolation: isolate;
-  width: 100%;
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-8) var(--space-8);
-  overflow-x: clip;
-}
-
-.hub::before,
-.hub::after {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  pointer-events: none;
-  content: "";
-}
-
-.hub::before {
-  height: 230px;
-  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, black, transparent);
-}
-
-.hub::after {
-  height: 320px;
-  background: radial-gradient(70% 100% at 88% 0%, var(--color-primary-soft), transparent 72%);
-}
-
-.hubInner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
 }
 
 .srOnly {
@@ -82,80 +41,6 @@
   line-height: var(--leading-heading);
 }
 
-.pageHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-.pageHeadCopy {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-.pageTitle {
-  margin: 2px 0 4px;
-  font-family: var(--font-display);
-  font-size: clamp(32px, 2.8vw, 38px);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  color: var(--color-text);
-}
-
-.account {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.accountAvatar {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-full);
-  background-color: var(--color-surface);
-  color: var(--color-text-muted);
-}
-
-.accountText {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  line-height: 1.25;
-  min-width: 0;
-}
-
-.accountName {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.accountSub {
-  overflow: hidden;
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  color: var(--color-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lede,
 .cardText,
 .status,
 .seatMeta {
@@ -189,9 +74,6 @@
   }
 }
 
-.card,
-.lobbyBody,
-.lobbyReady,
 .panel {
   display: flex;
   flex-direction: column;
@@ -203,7 +85,6 @@
   background: var(--color-surface);
 }
 
-.cardTitle,
 .panelTitle {
   margin: 0;
   font-family: var(--font-mono);
@@ -215,126 +96,17 @@
   color: var(--color-text-muted);
 }
 
-.hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.form .field {
-  flex: 0 0 auto;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  flex: 1 1 150px;
-}
-
 .label {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
 }
 
-.input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--touch-min);
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-deep);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.2;
-}
-
-.input::placeholder {
-  color: var(--color-text-placeholder);
-  opacity: 1;
-}
-
-.input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.input:focus-visible,
-.primary:focus-visible,
-.secondary:focus-visible,
-.deckOption:focus-visible,
-.linkBtn:focus-visible,
-.details summary:focus-visible {
+.secondary:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.codeInput {
-  font-family: var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.inlineForm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.details {
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-fill-1);
-}
-
-.details summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--touch-min);
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.details summary::-webkit-details-marker {
-  display: none;
-}
-
-.details summary svg {
-  transition: transform var(--dur-quick) var(--ease);
-}
-
-.details[open] summary svg {
-  transform: rotate(90deg);
-}
-
-.detailsBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 4px 0 12px;
-}
-
-.primary,
 .secondary {
   display: inline-flex;
   align-items: center;
@@ -355,28 +127,14 @@
     border-color var(--dur-quick) var(--ease);
 }
 
-.primary svg,
 .secondary svg {
   flex: none;
 }
 
-.primary {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
 @media (hover: hover) {
-  .primary:hover:not(:disabled) {
-    background: var(--color-primary-hover);
-  }
-
   .secondary:hover:not(:disabled) {
     border-color: var(--color-border-hover);
   }
-}
-
-.primary:active:not(:disabled) {
-  background: var(--color-primary-pressed);
 }
 
 .secondary {
@@ -389,33 +147,9 @@
   background: var(--color-tint-pressed);
 }
 
-.primary:disabled,
 .secondary:disabled {
   color: var(--color-text-disabled);
   cursor: default;
-}
-
-.primary:disabled {
-  border-color: var(--color-border);
-  background: var(--color-fill-2);
-}
-
-.linkBtn {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  min-height: var(--touch-min);
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-small);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 .error {
@@ -426,32 +160,6 @@
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
   font-size: var(--text-small);
-}
-
-.alert {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  min-width: 0;
-}
-
-.deckErrorText {
-  margin: 0;
-}
-
-.deckIssues {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-4);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
 }
 
 .banner {
@@ -474,449 +182,9 @@
   margin-top: 1px;
 }
 
-/* badges, chips and notices */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  min-height: 22px;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-fill-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.badgeOk {
-  border-color: var(--color-success);
-  background: var(--color-success-bg);
-  color: var(--color-success-text);
-}
-
-.badgeBad {
-  border-color: var(--color-danger);
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-/* deck row and art */
-.deckRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  min-width: 0;
-}
-
-.deckArtFrame {
-  width: 46px;
-  flex: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-deep);
-}
-
-.deckArtSmallFrame {
-  width: 32px;
-  flex: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-deep);
-}
-
-.deckArtFeatureFrame {
-  width: 68px;
-  flex: none;
-  border: 1px solid var(--color-primary-line);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-deep);
-}
-
-.deckInfo .badge {
-  align-self: flex-start;
-  margin-top: 2px;
-}
-
-.deckArtFallback {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--color-fill-2);
-}
-
-.deckInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  flex: 1 1 100px;
-  min-width: 0;
-}
-
-.eyebrow {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.deckName {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 22px;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  overflow-wrap: anywhere;
-}
-
-.deckMeta {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  overflow-wrap: anywhere;
-}
-
 /* discreet Ranked leaderboard link */
 
 /* match mode tiles */
-
-@media (hover: hover) {
-  .deckOption:hover:not(:disabled) {
-    border-color: var(--color-border-hover);
-  }
-}
-
-/* queue panel and hidden bar */
-
-/* inline deck picker */
-.picker {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.pickerHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.pickerTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 22px;
-}
-
-.pickerList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  min-width: 0;
-}
-
-.deckOption {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 54px;
-  padding: 5px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-fill-1);
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--dur-quick) var(--ease);
-}
-
-.deckOption[aria-checked="true"] {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-  background: var(--color-primary-soft);
-}
-
-.radioDot {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-}
-
-.deckOption[aria-checked="true"] .radioDot {
-  border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 5px var(--color-primary);
-}
-
-.deckOptInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  flex: 1;
-  min-width: 0;
-}
-
-.deckOptName {
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 18px;
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.deckOptMeta {
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-.pickerIssues {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.pickerIssuesTitle {
-  margin: 0;
-  font-size: var(--text-small);
-  font-weight: 700;
-  line-height: var(--leading-small);
-}
-
-.pickerIssues ul {
-  margin: 0;
-  padding-left: 16px;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.pickerActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* friend cards and private subgrid */
-.friendGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: stretch;
-}
-
-.friendHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-
-.friendIcon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-fill-1);
-  color: var(--color-primary);
-}
-
-.friendCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.friendTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 22px;
-  color: var(--color-text);
-}
-
-.friendText {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.friendHint {
-  margin: auto 0 0;
-  padding-top: 2px;
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-.friendAction {
-  width: 100%;
-}
-
-.createCard {
-  border-color: var(--color-primary-line);
-  background: linear-gradient(180deg, var(--color-surface), var(--color-bg-2));
-}
-
-.createCard .form {
-  flex: 1 1 auto;
-}
-
-.createCard .form .primary {
-  margin-top: auto;
-}
-
-.form .primary,
-.form .secondary {
-  width: 100%;
-  min-height: 48px;
-}
-
-.subgrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: stretch;
-}
-
-.lobby {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-8) var(--space-8);
-}
-
-.lobbyHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-6);
-}
-
-.lobbyIntro {
-  display: flex;
-  flex: 1 1 280px;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.lobbyHead .heading {
-  margin: 2px 0 4px;
-  font-size: clamp(32px, 2.8vw, 38px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-}
-
-.lobbyMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.metaChip {
-  margin: 0;
-  padding: 5px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: var(--leading-caption);
-}
-
-.metaChipGold {
-  border-color: var(--color-primary-line);
-  background: var(--color-primary-soft);
-  color: var(--color-text);
-}
-
-.inviteCard {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--color-primary-line);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--color-surface), var(--color-bg-2));
-}
-
-.inviteCopy {
-  display: flex;
-  flex: 1 1 220px;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.inviteCard .roomCode {
-  font-size: clamp(22px, 6vw, 34px);
-  letter-spacing: 0.14em;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-
-.inviteHint {
-  margin: 4px 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.inviteCard .copyBlock {
-  flex: 1 1 280px;
-  min-width: 0;
-  max-width: 360px;
-}
-
-.lobbyGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-  gap: var(--space-4);
-  align-items: start;
-  min-width: 0;
-}
 
 .roomCodeRow {
   display: flex;
@@ -1018,30 +286,10 @@
   overflow-wrap: anywhere;
 }
 
-.readyActions,
-.panelActions,
-.lobbyFooter {
+.panelActions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.readyActions {
-  padding-top: 2px;
-}
-
-.readyStatus {
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-fill-1);
-  color: var(--color-text);
-}
-
-.lobbyFooter {
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 2px;
 }
 
 .panel {
@@ -1051,137 +299,8 @@
   background: none;
 }
 
-/* Practice room option (#980). */
-.checkField {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-height: var(--touch-min);
-  padding: 2px 0;
-  cursor: pointer;
-}
-
-.checkbox {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
-  accent-color: var(--color-primary);
-}
-
-.checkLabel {
-  display: block;
-  color: var(--color-text);
-  font-size: var(--text-small);
-  font-weight: 600;
-  line-height: var(--leading-small);
-}
-
-.checkHint {
-  display: block;
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-@media (max-width: 979.98px) {
-  .hub {
-    padding: var(--space-4);
-  }
-}
-
 @media (max-width: 720px) {
-  .friendGrid,
-  .subgrid,
-  .lobbyGrid,
-  .pickerList {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .seats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 480px) {
-  .hub {
-    padding: 12px;
-  }
-
-  .lobby {
-    padding: var(--space-4) 12px var(--space-6);
-  }
-
-  .account {
-    width: 100%;
-  }
-
-  .friendGrid .secondary,
-  .friendGrid .primary,
-  .friendGrid .input {
-    width: 100%;
-  }
-
-  .friendGrid .field {
-    flex-basis: 100%;
-  }
-
-  .pageTitle {
-    font-size: 28px;
-    line-height: 34px;
-  }
-
-  .pageHead {
-    align-items: flex-start;
-  }
-
-  .card {
-    padding: 12px;
-  }
-
-  .deckRow {
-    gap: 8px;
-  }
-
-  .deckArtFrame {
-    width: 40px;
-  }
-
-  .deckArtFeatureFrame {
-    width: 56px;
-  }
-
-  .deckRow .deckName {
-    font-size: 15px;
-    line-height: 19px;
-  }
-
-  .deckRow .secondary {
-    padding: 0 10px;
-  }
-
-  .lobbyHead .heading {
-    font-size: 28px;
-    line-height: 34px;
-  }
-
-  .inviteCard {
-    padding: 12px;
-    gap: var(--space-3);
-  }
-
-  .inviteCard .copyBlock {
-    flex-basis: 100%;
-    max-width: none;
-  }
-
-  .inviteCard .copyButton {
-    width: 100%;
-  }
-}
-
-@media (max-width: 360px) {
-  .friendGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1190,240 +309,9 @@
    invite card puts the code and link side by side, cards/gaps tighten, and on
    short landscape screens a two-column grid keeps header/invite beside the
    seats and ready card. Duplicate summary labels stay available to readers. */
-@media (max-width: 720px) {
-  .lobby {
-    gap: var(--space-2);
-    padding: 8px var(--space-3) calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .lobbyHead {
-    gap: var(--space-1);
-  }
-
-  .lobbyGrid {
-    gap: var(--space-2);
-  }
-
-  .lobbyBody,
-  .lobbyReady {
-    gap: 6px;
-    padding: 8px 12px;
-  }
-
-  .lobby .seats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lobby .seat {
-    gap: 1px;
-    padding: 6px 10px;
-  }
-
-  .lobby .inviteCard {
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 10px 12px;
-  }
-
-  .lobby .inviteCopy {
-    flex: 1 1 130px;
-  }
-
-  .lobby .inviteCard .copyBlock {
-    flex: 1 1 160px;
-    max-width: none;
-    min-width: 0;
-  }
-
-  .lobby .inviteCard .copyButton {
-    min-width: 0;
-  }
-
-  .lobby .inviteCard .inviteLink {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .lobby [data-testid="online-lobby-deck-label"],
-  .lobby [data-testid="online-lobby-seats-summary"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-}
-
-@media (max-width: 380px) {
-  .lobby {
-    gap: 6px;
-    padding-top: 6px;
-    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .lobbyGrid {
-    gap: 6px;
-  }
-
-  .lobbyBody,
-  .lobbyReady {
-    padding: 6px 10px;
-  }
-}
-
-@media (max-width: 979.98px) and (max-height: 500px) {
-  .lobby {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
-    align-items: start;
-    column-gap: var(--space-3);
-    row-gap: var(--space-2);
-    max-width: 100%;
-    padding: 8px var(--space-4);
-  }
-
-  .lobbyHead {
-    grid-column: 1;
-    grid-row: 1;
-    gap: 2px;
-  }
-
-  .lobby .inviteCard {
-    grid-column: 1;
-    grid-row: 2;
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 8px 10px;
-  }
-
-  .lobbyGrid {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    gap: 8px;
-  }
-
-  .lobbyFooter {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    padding-top: 0;
-  }
-
-  .lobbyBody {
-    gap: 6px;
-    padding: 8px 10px;
-  }
-
-  .lobbyReady {
-    gap: 4px;
-    padding: 6px 10px;
-  }
-
-  .lobby .seats {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-
-  .lobby .seat {
-    gap: 1px;
-    padding: 5px 8px;
-  }
-
-  .lobby .inviteCopy {
-    flex: 1 1 110px;
-  }
-
-  .lobby .inviteCard .roomCode {
-    align-self: flex-start;
-    font-size: 20px;
-    letter-spacing: 0.08em;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .lobby .inviteCard .copyBlock {
-    flex: 1 1 140px;
-    max-width: none;
-    min-width: 0;
-  }
-
-  .lobby .inviteCard .copyButton {
-    min-width: 0;
-  }
-
-  .lobby .inviteCard .inviteLink {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .lobby [data-testid="online-lobby-deck-label"],
-  .lobby [data-testid="online-lobby-seats-summary"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  /* #1173: no lobby em paisagem o picker vira uma folha de largura total
-     (2 colunas de ~400px em 844x390) em vez de 2 colunas de ~112px dentro da
-     coluna direita; o resto do lobby fica oculto enquanto a escolha está
-     aberta, e a lista rola por dentro se houver muitos decks. */
-  .lobby[data-picker-open="true"] {
-    display: block;
-    max-width: 100%;
-    padding: 8px var(--space-4);
-  }
-
-  .lobby[data-picker-open="true"] > :not(.lobbyGrid) {
-    display: none;
-  }
-
-  .lobby[data-picker-open="true"] .lobbyGrid {
-    display: block;
-  }
-
-  .lobby[data-picker-open="true"] .lobbyBody {
-    display: none;
-  }
-
-  .lobby[data-picker-open="true"] .lobbyReady {
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .lobby[data-picker-open="true"] .lobbyReady > :not([data-testid="deck-picker"]) {
-    display: none;
-  }
-
-  .lobby[data-picker-open="true"] .picker {
-    max-height: calc(100dvh - 16px);
-  }
-
-  .lobby[data-picker-open="true"] .pickerList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 0;
-    overflow-y: auto;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .primary,
-  .secondary,
-  .deckOption,
-  .details summary svg {
+  .secondary {
     transition: none;
   }
 }

@@ -7,7 +7,7 @@ import OnlineLoading from "@/app/online/loading";
 import OnlineRoomLoading from "@/app/online/room/[code]/loading";
 import OnlineWatchLoading from "@/app/online/watch/[code]/loading";
 import PlayLoading from "@/app/play/loading";
-import { OnlineRoomSkeleton, OnlineWatchSkeleton } from "@/components/states/Skeletons";
+import { OnlineWatchSkeleton } from "@/components/states/Skeletons";
 import { PlaySkeleton } from "@/app/play/play-skeleton";
 
 const root = process.cwd();
@@ -30,7 +30,6 @@ describe("loading stability (#1035)", () => {
 
   it.each([
     ["play", <PlaySkeleton key="play" />, "play-loading", "Loading your decks"],
-    ["online room", <OnlineRoomSkeleton key="room" />, "online-room-loading", "Loading room…"],
     [
       "online watch",
       <OnlineWatchSkeleton key="watch" />,
@@ -48,11 +47,7 @@ describe("loading stability (#1035)", () => {
     },
   );
 
-  it("the room and watch connection skeletons announce the room code and connection state", () => {
-    const room = renderToStaticMarkup(
-      <OnlineRoomSkeleton code="ABCD2345" connectionLabel="Connecting…" />,
-    );
-    expect(room).toContain("Joining room ABCD2345… Connecting…");
+  it("the watch connection skeleton announces the room code and connection state", () => {
     const watch = renderToStaticMarkup(
       <OnlineWatchSkeleton code="ABCD2345" connectionLabel="Reconnecting…" />,
     );
@@ -62,9 +57,8 @@ describe("loading stability (#1035)", () => {
   it("the play, online hub, room and watch routes wire their own loading skeletons", () => {
     expect(renderToStaticMarkup(<PlayLoading />)).toContain('data-testid="play-loading"');
     expect(renderToStaticMarkup(<OnlineLoading />)).toContain('data-testid="play-loading"');
-    expect(renderToStaticMarkup(<OnlineRoomLoading />)).toContain(
-      'data-testid="online-room-loading"',
-    );
+    // A sala é a mesa do Play (#1303): o mesmo esqueleto.
+    expect(renderToStaticMarkup(<OnlineRoomLoading />)).toContain('data-testid="play-loading"');
     expect(renderToStaticMarkup(<OnlineWatchLoading />)).toContain(
       'data-testid="online-watch-loading"',
     );

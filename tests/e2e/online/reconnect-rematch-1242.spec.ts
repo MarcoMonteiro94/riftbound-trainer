@@ -15,12 +15,7 @@ import {
 } from "@playwright/test";
 import { AUTH_STATE_PATHS } from "../support/auth-state";
 import { clickHeaderButton } from "../helpers";
-import {
-  newAuthedContext,
-  openPrivateRoom,
-  startOnlineFixture,
-  type OnlineFixture,
-} from "./fixture";
+import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
 
 let fixture: OnlineFixture;
 
@@ -48,9 +43,7 @@ async function playerContext(browser: Browser, storageState: string): Promise<Br
 
 async function createAndJoin(p1: Page, p2: Page): Promise<string> {
   await p1.goto("/online?seed=7");
-  await openPrivateRoom(p1);
-  await p1.getByTestId("online-create-name").fill("Ana");
-  await p1.getByTestId("online-create").click();
+  await createRoom(p1, { name: "Ana" });
   await expect(p1).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
   const code = (await p1.getByTestId("online-room-code").textContent())!.trim();
   await p2.goto(`/online/room/${code}`);

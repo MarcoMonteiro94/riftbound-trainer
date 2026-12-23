@@ -13,7 +13,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { AUTH_STATE_PATH, E2E_PLAYER_ID } from "../support/auth-state";
 import { cardArtChoices, getCardCatalog, validateDeck, type DeckList } from "@/lib/sim/cards";
-import { newAuthedContext, startOnlineFixture, openPrivateRoom, selectLobbyDeck } from "./fixture";
+import { newAuthedContext, startOnlineFixture, selectLobbyDeck, createRoom } from "./fixture";
 import { passSetup } from "./setup";
 
 const E2E_AUTH_SECRET = "e2e-cosmetics-local-secret";
@@ -230,9 +230,7 @@ test("online board and spectator show seat playmats/card backs and only visible 
     await expect(pageA).not.toHaveURL(/\/login$/);
 
     await pageA.goto(`/online?seed=${SEED}`);
-    await openPrivateRoom(pageA);
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
     await selectLobbyDeck(pageA, `saved:${PREMIUM_DECK_ID}`);

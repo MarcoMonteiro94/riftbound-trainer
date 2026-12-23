@@ -7,7 +7,13 @@
 
 import { createHmac, randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+  createRoom,
+  joinRoomByCode,
+} from "./fixture";
 
 const E2E_AUTH_SECRET = "e2e-match-found-secret";
 let fixture: OnlineFixture;
@@ -181,17 +187,12 @@ test("private room by code shows Match found with both names/legends before setu
   const pageB = await contextB.newPage();
   try {
     await pageA.goto("/online?view=room");
-    await pageA.getByTestId("open-private").click();
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 
     await pageB.goto("/online?view=room");
-    await pageB.getByTestId("open-private").click();
-    await pageB.getByTestId("online-join-name").fill("Bia");
-    await pageB.getByTestId("online-join-code").fill(code);
-    await pageB.getByTestId("online-join").click();
+    await joinRoomByCode(pageB, code, { name: "Bia" });
     await expect(pageB).toHaveURL(new RegExp(`/online/room/${code}$`));
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
 
@@ -265,17 +266,12 @@ test("Match found fits 1440x900, 390x844, 360x740 and 844x390 in dark and light"
   const pageB = await contextB.newPage();
   try {
     await pageA.goto("/online?view=room");
-    await pageA.getByTestId("open-private").click();
-    await pageA.getByTestId("online-create-name").fill("Ana");
-    await pageA.getByTestId("online-create").click();
+    await createRoom(pageA, { name: "Ana" });
     await expect(pageA).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await pageA.getByTestId("online-room-code").textContent())!.trim();
 
     await pageB.goto("/online?view=room");
-    await pageB.getByTestId("open-private").click();
-    await pageB.getByTestId("online-join-name").fill("Bia");
-    await pageB.getByTestId("online-join-code").fill(code);
-    await pageB.getByTestId("online-join").click();
+    await joinRoomByCode(pageB, code, { name: "Bia" });
     await expect(pageB).toHaveURL(new RegExp(`/online/room/${code}$`));
     await expect(pageB.getByTestId("online-lobby")).toBeVisible();
     await pageA.getByTestId("online-ready").click();

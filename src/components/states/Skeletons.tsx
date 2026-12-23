@@ -188,50 +188,6 @@ function connectionStatusText(
   return connectionLabel === undefined ? label : `${label} ${connectionLabel}`;
 }
 
-/** Online room loading state: same centered column as the lobby, so joining does not shift. */
-export function OnlineRoomSkeleton({ code, connectionLabel }: OnlineConnectionSkeletonProps) {
-  return (
-    <main aria-busy="true" data-testid="online-room-loading" className={styles.onlineRoom}>
-      <p role="status" className={styles.srOnly}>
-        {connectionStatusText("Loading room…", code, connectionLabel)}
-      </p>
-      <div aria-hidden="true" className={styles.onlineRoomInner}>
-        <div className={styles.onlineRoomHead}>
-          <Line className={styles.playKicker} />
-          <Line className={styles.playTitle} />
-          <Line className={styles.playLabel} />
-          <Line className={styles.playLabel} />
-          <span className={`${styles.bone} ${styles.playModeCta}`} />
-        </div>
-        <div className={styles.onlineRoomCard}>
-          <Line className={styles.playLabel} />
-          {range(2).map((index) => (
-            <div key={index} className={styles.onlineRoomSeat}>
-              <Line className={styles.playKicker} />
-              <Line className={styles.playDeckName} />
-              <Line className={styles.playLabel} />
-            </div>
-          ))}
-        </div>
-        <div className={styles.onlineRoomCard}>
-          <Line className={styles.playLabel} />
-          <div className={styles.onlineRoomDeck}>
-            <span className={`${styles.bone} ${styles.onlineRoomDeckArt}`} />
-            <div className={styles.playEquippedCopy}>
-              <Line className={styles.playLabel} />
-              <Line className={styles.playDeckName} />
-              <Line className={styles.playLabel} />
-            </div>
-          </div>
-          <span className={`${styles.bone} ${styles.playModeCta}`} />
-          <Line className={styles.playLabel} />
-        </div>
-      </div>
-    </main>
-  );
-}
-
-/** Spectator watch loading state: same centered watch column as the watch lobby. */
 export function OnlineWatchSkeleton({ code, connectionLabel }: OnlineConnectionSkeletonProps) {
   return (
     <main aria-busy="true" data-testid="online-watch-loading" className={styles.onlineWatch}>
