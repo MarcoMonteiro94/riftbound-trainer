@@ -238,6 +238,7 @@ export interface RulerSampleSize {
   readonly winRate: number;
   /** Partidas por versão para separar 5 pontos (95% de confiança, 80% de poder). */
   readonly gamesNeeded: number;
+  /** Média do que já foi jogado por versão de persona. */
   readonly gamesPerVersion: number;
   readonly gamesMissing: number;
 }
@@ -277,7 +278,7 @@ export interface PersonaMeasureDeps {
   readonly log?: (line: string) => void;
 }
 
-function sampleSizes(rows: readonly RulerRow[], gamesPerRow: number): RulerSampleSize[] {
+function sampleSizes(rows: readonly RulerRow[]): RulerSampleSize[] {
   const levels = [...new Set(rows.map((row) => row.level))];
   return [...levels, "all" as const].flatMap((level) => {
     const mine = level === "all" ? rows : rows.filter((row) => row.level === level);
@@ -285,7 +286,9 @@ function sampleSizes(rows: readonly RulerRow[], gamesPerRow: number): RulerSampl
     if (games === 0) return [];
     const winRate = mine.reduce((sum, row) => sum + row.wins, 0) / games;
     const gamesNeeded = gamesToSeparate(winRate);
-    const gamesPerVersion = gamesPerRow * (level === "all" ? levels.length : 1);
+    // O que já foi jogado de fato, em média, por versão de persona.
+    const versions = new Set(mine.map((row) => `${row.personaId}|${row.personaVersion}`));
+    const gamesPerVersion = Math.floor(games / versions.size);
     return [
       {
         level,
@@ -377,7 +380,7 @@ export async function runPersonaMeasure(
     errors: [...new Set([...results.values()].flatMap((r) => (r.error === null ? [] : [r.error])))],
     rows,
     group: summarizeGroup(rows),
-    sampleSize: sampleSizes(rows, gamesPerRow),
+    sampleSize: sampleSizes(rows),
     control,
   };
 }

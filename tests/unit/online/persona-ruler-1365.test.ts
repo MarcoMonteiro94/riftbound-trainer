@@ -133,6 +133,7 @@ describe("#1365 personas:measure", () => {
     const whole = await run(args(), undefined);
     expect(whole.complete).toBe(true);
     expect(whole.rows).toHaveLength(8);
+    expect(whole.sampleSize.at(-1)).toMatchObject({ level: "all", gamesPerVersion: 64 });
 
     const state = path.join(dir, "shards");
     let budget = 30;

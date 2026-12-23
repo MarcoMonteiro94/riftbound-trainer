@@ -82,10 +82,10 @@ VoidMuncher contra a cópia enfraquecida de propósito (habilidade 0 e pesos do 
 
 ## Quantas partidas faltam para separar 5 pontos
 
-Duas amostras independentes, 95% de confiança e 80% de poder: cerca de **1.545 partidas por versão** (heurística, taxa perto de 44%; o relatório JSON traz o número por bot, de 1.490 a 1.570). Hoje há de 9 a 64 por persona, então faltam perto de 1.480 por persona.
+Duas amostras independentes, 95% de confiança e 80% de poder: cerca de **1.545 partidas por versão** (heurística, taxa perto de 44%; o relatório JSON traz o número por bot, de 1.490 a 1.570). Hoje há de 9 a 64 por persona (12,5 em média), então faltam perto de 1.500 por persona.
 
 - Uma persona, antes e depois: umas 3.100 partidas, cerca de 4 h em 2 processos no ritmo desta rodada.
-- As 24 personas numa versão: umas 37.000 partidas, cerca de 46 h em 2 processos.
+- As 24 personas numa versão: umas 37.000 partidas, cerca de 44 h em 2 processos.
 
 Na prática, com o PC dividido, a régua completa pede uma máquina ociosa. A comparação pareada (mesmas seeds, como no controle) pode precisar de menos, mas isso não foi estimado aqui.
 
