@@ -44,7 +44,13 @@ import { addEffect, sourceOnBoard, turnWindowEnd, thisTurnEnded } from "../../la
 import { changeController, moveGears, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
 import { queueConquerEffects } from "../triggers";
-import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
+import {
+  killWouldBeReplaced,
+  perform,
+  PREVENT_KIND,
+  type ReplaceableEvent,
+  type ReplacementEffect,
+} from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import {
   isUnitLike,
@@ -337,9 +343,27 @@ function dealHits(
   if (bindLethal === undefined) return done(hit);
   // The result is read now, with the damage marked and before the Cleanup kills (323.4): the
   // unit has lethal damage (142.4.b) that this Deal brought it to, not one it already had.
-  const lethal = hit.filter(
-    (unit) => !already.has(unit) && hasLethalDamage(draft as GameState, env.ctx, unit),
-  );
+  const lethal = hit.filter((unit) => {
+    if (already.has(unit) || !hasLethalDamage(draft as GameState, env.ctx, unit)) return false;
+    // 370.1.a.1, 429.5.c: a death that a replacement would prevent (Guardian
+    // Angel) is not killed by this Deal, so "If this kills it" is false.
+    const last = draft.cards[unit]!.lastDamage;
+    const kill: Extract<ReplaceableEvent, { kind: "kill" }> = {
+      kind: "kill",
+      unit,
+      cause: "lethal",
+      attributedTo: last?.source ?? null,
+      ...(last?.responsible === undefined ? {} : { attributedBy: last.responsible }),
+      ...(last?.sourceType === undefined ? {} : { attributedSourceType: last.sourceType }),
+      ...(last?.sources !== undefined && last.sources.length > 1
+        ? { attributedToAll: [...last.sources] }
+        : {}),
+    };
+    return !killWouldBeReplaced(draft as GameState, kill, {
+      rules: env.ctx.rules,
+      defs: env.ctx.defs,
+    });
+  });
   return { ...done(hit), binds: { [bindLethal]: lethal } };
 }
 

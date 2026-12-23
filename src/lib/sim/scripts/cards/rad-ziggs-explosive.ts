@@ -46,7 +46,10 @@ export const ZIGGS_EXPLOSIVE: CardScript = {
               kind: "sequence",
               steps: [
                 { kind: "kill", target: { bound: "gear" } },
-                { kind: "giveMight", target: "self", amount: 2, duration: "thisTurn" },
+                {
+                  kind: "ifYouDid",
+                  then: { kind: "giveMight", target: "self", amount: 2, duration: "thisTurn" },
+                },
               ],
             },
           },

@@ -1,8 +1,10 @@
 import type { CardScript } from "../schema";
 
 /**
- * "Play a 2 Might Sand Soldier unit token for each Equipment you control.
- * Then ready two of them."
+ * "Play a 2 [M] Sand Soldier unit token for each Equipment you control. Then
+ * do this: Ready up to two of them." (errata oficial) The ready is a Reflexive
+ * Trigger (388.1) in its own chain item after the tokens; "up to two" lets
+ * the controller choose zero, one or two of them while it resolves.
  */
 export const ARISE: CardScript = {
   name: "Arise!",
@@ -26,7 +28,7 @@ export const ARISE: CardScript = {
               kind: "choose",
               when: "resolution",
               filter: { type: "unit", in: { bound: "tokens" } },
-              count: { exact: 2 },
+              count: { upTo: 2 },
               bind: "chosen",
             },
             { kind: "ready", target: { bound: "chosen" } },

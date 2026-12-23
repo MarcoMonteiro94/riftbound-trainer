@@ -90,10 +90,12 @@ export function hasRestriction(
       (effect.op.at !== "here" ||
         (context.battlefield !== undefined &&
           isAtBattlefield(state, effect.sourceId, context.battlefield))) &&
-      (effect.op.by !== "enemy" ||
+      (effect.op.by === undefined ||
         (context.sourceSeat !== undefined &&
           restrictionController(state, subject) !== null &&
-          restrictionController(state, subject) !== context.sourceSeat)) &&
+          (effect.op.by === "enemy"
+            ? restrictionController(state, subject) !== context.sourceSeat
+            : restrictionController(state, subject) === context.sourceSeat))) &&
       (effect.op.namedCard !== true ||
         (context.cardName !== undefined &&
           state.cards[effect.sourceId]?.namedCard === context.cardName)) &&

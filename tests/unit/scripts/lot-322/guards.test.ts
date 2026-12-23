@@ -25,7 +25,7 @@ function drive(game: Game, pay: boolean) {
   throw new Error("The chain did not settle");
 }
 
-describe("Guards!: [Hidden]. Play a 2 Might Sand Soldier token. You may pay [order] to ready it.", () => {
+describe("Guards!: [Hidden]. Play a 2 Might Sand Soldier token. Then do this: You may pay [C] to ready it. (errata oficial)", () => {
   it("is registered with Hidden and the token play followed by the optional pay-to-ready", () => {
     expect(Object.hasOwn(CARD_SCRIPTS, "Guards!")).toBe(true);
     expect(CARD_SCRIPTS["Guards!"]!.keywords).toEqual([{ id: "hidden" }]);
@@ -39,6 +39,31 @@ describe("Guards!: [Hidden]. Play a 2 Might Sand Soldier token. You may pay [ord
         },
       ],
     });
+  });
+
+  it("puts the optional payment on its own Reflexive Trigger: a response window after the token (388.1)", () => {
+    const game = makeGame({ p1: { hand: [guards.id] } }, defs);
+    game.edit((draft) => {
+      draft.runePools.p1.power.order = 1;
+    });
+    game.play(guards.id);
+    expect(game.state.pendingDecision).toBeNull();
+    expect(game.state.chain.items).toHaveLength(1);
+    game.passBoth();
+    // The spell resolved and played the token exhausted; the Reflexive Trigger waits on the Chain.
+    expect(game.state.pendingDecision).toBeNull();
+    const [token] = namedIn(game, "p1", "base", "token:Sand Soldier");
+    expect(token).toBeDefined();
+    expect(game.state.cards[token!]).toMatchObject({ token: true, exhausted: true });
+    expect(game.state.chain.items).toHaveLength(1);
+    expect(game.state.chain.items[0]!.kind).toBe("ability");
+    // Resolving the Reflexive Trigger asks whether to pay Order to ready it.
+    game.passBoth();
+    expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
+    game.decide(true);
+    expect(game.state.cards[token!]).toMatchObject({ token: true, exhausted: false });
+    expect(game.state.runePools.p1.power.order ?? 0).toBe(0);
+    expect(game.state.chain.items).toHaveLength(0);
   });
 
   it("with Order power, plays the Sand Soldier and readies it", () => {
