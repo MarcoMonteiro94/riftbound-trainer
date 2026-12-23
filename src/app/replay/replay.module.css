@@ -827,6 +827,13 @@
     --hand-card-height: calc(var(--u) * 1.15 * 1.393);
     --bf-h: max(70px, calc(82px + (100dvh - 390px) * 0.6));
   }
+  /* A partir de 900 px de largura a mesa encolhe a unidade sozinha num
+     battlefield para 26 px: aqui ela fica do tamanho da carta. */
+  .screen .field.field [data-bf-side]:is([data-sides="opponent"], [data-sides="you"]) {
+    --bf-unit-h: min(var(--placed-card-height), calc(var(--bf-h) - 36px));
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+  }
   .back {
     position: relative;
     z-index: 1;
