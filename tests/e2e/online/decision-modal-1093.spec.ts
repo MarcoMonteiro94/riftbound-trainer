@@ -269,7 +269,9 @@ async function settle(
             break;
           }
         }
-        for (const name of ["Yes", "No"] as const) {
+        // #1400: pergunta de pagamento responde "No"; pagar gastaria a runa da próxima carta.
+        const names = /\bpay\b/i.test(text) ? (["No"] as const) : (["Yes", "No"] as const);
+        for (const name of names) {
           const answer = decision.getByRole("button", { name, exact: true });
           if (await enabled(answer)) {
             await clickAndWaitState(page, answer);

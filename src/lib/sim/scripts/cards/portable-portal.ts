@@ -19,22 +19,20 @@ export const PORTABLE_PORTAL: CardScript = {
           compare: { op: "gte", value: 1 },
         },
         then: {
-          kind: "may",
+          // "you may pay": the payment question is the "may".
+          kind: "payToDo",
+          cost: { power: ["body"] },
           step: {
-            kind: "payToDo",
-            cost: { power: ["body"] },
-            step: {
-              kind: "sequence",
-              steps: [
-                {
-                  kind: "choose",
-                  filter: { type: "unit", controller: "friendly", location: "here" },
-                  count: { exact: 1 },
-                  bind: "unit",
-                },
-                { kind: "ready", target: { bound: "unit" } },
-              ],
-            },
+            kind: "sequence",
+            steps: [
+              {
+                kind: "choose",
+                filter: { type: "unit", controller: "friendly", location: "here" },
+                count: { exact: 1 },
+                bind: "unit",
+              },
+              { kind: "ready", target: { bound: "unit" } },
+            ],
           },
         },
       },
