@@ -102,8 +102,9 @@ function offered(game: Game): string[] {
 /** Plays `name`, answers each decision in order and lets it resolve. */
 function cast(game: Game, name: string, answers: unknown[] = []) {
   game.play(id(name));
-  for (const answer of answers) game.decide(answer);
-  game.passBoth();
+  for (const answer of answers) if (game.state.pendingDecision) game.decide(answer);
+  // A spell can put further items on the Chain (Disintegrate's draw Reflexive Trigger, #1390).
+  for (let guard = 0; guard < 10 && game.state.chain.items.length > 0; guard++) game.passBoth();
 }
 
 function rejectionOf(run: () => unknown): IllegalIntentError {

@@ -7,7 +7,30 @@ const angel = free("Guardian Angel");
 const filler = free("Demacian Diplomat");
 const defs = defsOf(disintegrate, poro, angel, filler);
 
-describe("Disintegrate: Deal 3 to a unit at a battlefield. If this kills it, draw 1.", () => {
+describe("Disintegrate: Deal 3 to a unit at a battlefield. If this kills it, do this: draw 1. (errata oficial)", () => {
+  it("a lethal kill draws 1 in a separate Reflexive Trigger item on the Chain (388.2)", () => {
+    const game = makeGame(
+      {
+        p1: { hand: [disintegrate.id], mainDeck: [filler.id] },
+        p2: { base: [poro.id] },
+      },
+      defs,
+    );
+    const [unit] = namedIn(game, "p2", "base", poro.id);
+    placeAt(game, 0, "p2", [unit!]);
+    game.play(disintegrate.id);
+    expect(game.state.pendingDecision).toBeNull();
+    expect(game.state.chain.items).toHaveLength(1);
+    game.passBoth();
+    // The spell resolved and killed it; the draw waits in its own ability item.
+    expect(game.state.chain.items).toHaveLength(1);
+    expect(game.state.chain.items[0]).toMatchObject({ kind: "ability", origin: "triggered" });
+    expect(namedIn(game, "p1", "hand", filler.id)).toHaveLength(0);
+    game.passBoth();
+    expect(namedIn(game, "p1", "hand", filler.id)).toHaveLength(1);
+    expect(game.state.chain.items).toHaveLength(0);
+  });
+
   it("does not draw when Guardian Angel replaces the lethal death (370.1.a.1, 429.5.c)", () => {
     const game = makeGame(
       {
