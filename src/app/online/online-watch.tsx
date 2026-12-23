@@ -25,7 +25,7 @@ import {
 } from "@/lib/sim/client/online/spectator-controller";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { ONLINE_ROOM_CODE, onlineWsUrl, readOnlineAuthToken } from "./online-session";
-import { ConnectionBanner, SpectatorMatch } from "./spectator-table";
+import { ConnectionBanner, SpectatorMatch, type WatchBackLink } from "./spectator-table";
 import styles from "./online.module.css";
 import watchStyles from "./online-watch.module.css";
 
@@ -39,6 +39,7 @@ export interface OnlineWatchViewProps {
   readonly controller: SpectatorMatchController | null;
   readonly connection: ConnectionStatus;
   readonly error?: string | null;
+  readonly backLink?: WatchBackLink;
 }
 
 /** Apresentação da página de espectador (separada da conexão para testes). */
@@ -48,6 +49,7 @@ export function OnlineWatchView({
   controller,
   connection,
   error = null,
+  backLink,
 }: OnlineWatchViewProps) {
   const failure =
     error ?? (room !== null && room.status === "closed" ? closedRoomMessage(room.code) : null);
@@ -58,8 +60,8 @@ export function OnlineWatchView({
         <p className={styles.error} role="alert">
           {failure}
         </p>
-        <Link href="/online" className={styles.backLink}>
-          Back to online
+        <Link href={backLink?.href ?? "/online"} className={styles.backLink}>
+          {backLink?.label ?? "Back to online"}
         </Link>
       </main>
     );
@@ -75,7 +77,7 @@ export function OnlineWatchView({
   if (controller !== null) {
     return (
       <MatchProvider controller={controller}>
-        <SpectatorMatch room={room} connection={connection} />
+        <SpectatorMatch room={room} connection={connection} backLink={backLink} />
       </MatchProvider>
     );
   }
@@ -115,10 +117,12 @@ export interface OnlineWatchProps {
   readonly code: string;
   /** Access token da sessão Supabase (lido no servidor) para o handshake WS. */
   readonly authToken?: string;
+  /** Só o admin (#1362): volta para a lista ao vivo. */
+  readonly backLink?: WatchBackLink;
 }
 
 /** Rota de espectador: abre `hello action:"spectate"` e acompanha a sala. */
-export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchProps) {
+export function OnlineWatch({ code, authToken: serverAuthToken, backLink }: OnlineWatchProps) {
   const validCode = ONLINE_ROOM_CODE.test(code);
   const online = useIsOnline();
   const [room, setRoom] = useState<RoomView | null>(null);
@@ -264,6 +268,7 @@ export function OnlineWatch({ code, authToken: serverAuthToken }: OnlineWatchPro
       controller={controller}
       connection={online ? connection : "closed"}
       error={error}
+      backLink={backLink}
     />
   );
 }

@@ -113,11 +113,18 @@ function PresenceNotices({ disconnected }: { readonly disconnected: readonly Sea
   );
 }
 
+export interface WatchBackLink {
+  readonly href: string;
+  readonly label: string;
+}
+
 function WatchResult({
   view,
   log,
   victoryScore,
+  backLink,
 }: {
+  readonly backLink?: WatchBackLink;
   readonly view: GameState;
   readonly log: readonly LogEntry[];
   readonly victoryScore: number;
@@ -144,6 +151,11 @@ function WatchResult({
           Final score: {seatLabel("p1")} {view.players.p1.points} – {view.players.p2.points}{" "}
           {seatLabel("p2")} · First to {victoryScore}
         </p>
+        {backLink ? (
+          <Link href={backLink.href} className="btn btn-primary" data-testid="watch-result-back">
+            {backLink.label}
+          </Link>
+        ) : null}
       </section>
     </div>
   );
@@ -270,10 +282,12 @@ function SpectatorBoard({
   room,
   connection,
   snapshot,
+  backLink,
 }: {
   readonly room: RoomView;
   readonly connection: ConnectionStatus;
   readonly snapshot: SpectatorSnapshot;
+  readonly backLink?: WatchBackLink;
 }) {
   const { view, defs, log, clocks, presence, cosmetics, altArt } = snapshot;
   const plates = useSpectatorSeatPlates(clocks);
@@ -334,7 +348,12 @@ function SpectatorBoard({
               />
             </PlayerNamesProvider>
           </div>
-          <WatchResult view={view} log={log} victoryScore={table.victoryScore} />
+          <WatchResult
+            view={view}
+            log={log}
+            victoryScore={table.victoryScore}
+            backLink={backLink}
+          />
         </div>
         <aside className={matchStyles.panel} aria-label="Match panel" data-area="panel">
           {spotlight !== null ? (
@@ -373,10 +392,14 @@ function SpectatorBoard({
 export function SpectatorMatch({
   room,
   connection,
+  backLink,
 }: {
   readonly room: RoomView;
   readonly connection: ConnectionStatus;
+  readonly backLink?: WatchBackLink;
 }) {
   const snapshot = useSpectatorSnapshot();
-  return <SpectatorBoard room={room} connection={connection} snapshot={snapshot} />;
+  return (
+    <SpectatorBoard room={room} connection={connection} snapshot={snapshot} backLink={backLink} />
+  );
 }

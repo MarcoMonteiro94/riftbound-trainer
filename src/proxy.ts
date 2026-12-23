@@ -11,11 +11,13 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBetaAccount, BETA_REQUIRED_ERROR, BETA_REQUIRED_MESSAGE } from "@/lib/beta-access";
 import { COSMETICS_ENABLED } from "@/lib/cosmetics";
+import { isAdminEmail } from "@/lib/admin";
 import { readSupabasePublicConfig } from "@/lib/auth/config";
 import { applyCookiePersistence, isSessionOnlyHint, SESSION_ONLY_COOKIE } from "@/lib/auth/cookies";
 import { fetchWithTimeout } from "@/lib/auth/fetch";
 import { inviteTokenFromPath, isInvitePath } from "@/lib/auth/invites";
 import {
+  isAdminOnlyPath,
   isApiPathname,
   isBetaGatedApiPath,
   isFileLikePath,
@@ -164,6 +166,13 @@ export async function proxy(request: NextRequest) {
     if (isApiPathname(pathname) || isFileLikePath(pathname)) return unauthorized();
     const nextPath = requestPathWithQuery(pathname, search);
     return redirectTo(new URL(loginRedirectPath(nextPath), request.url));
+  }
+
+  // #1362: rewrite para um caminho sem rota, para sair o mesmo 404 (status e
+  // corpo) de uma página inexistente. Um `notFound()` sairia com 200 no stream.
+  if (isAdminOnlyPath(pathname) && !isAdminEmail(user.email)) {
+    const missing = new URL(isApiPathname(pathname) ? "/api/admin/_" : "/admin/_", request.url);
+    return withCookies(NextResponse.rewrite(missing, { request }));
   }
 
   if (isApiPathname(pathname) && isBetaGatedApiPath(pathname)) {
