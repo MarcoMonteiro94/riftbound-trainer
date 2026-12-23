@@ -108,6 +108,7 @@ const mobileSmokeDuplicates = new RegExp(
 );
 const mobileSkip = [
   ...skip,
+  /real-play[\\/]hidden-battlefield-1387/,
   mobileRealPlayDuplicates,
   /real-play[\\/]auto-resolve-hold-1296/,
   mobileSmokeDuplicates,

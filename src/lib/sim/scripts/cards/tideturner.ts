@@ -1,8 +1,10 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Hidden]. When you play me, you may choose a friendly unit. Move me to its
- * location and it to my original location." `bindFrom` keeps this unit's
+ * "[Hidden]. When you play me, you may choose a unit you control at another
+ * location. Move me to its location and it to my original location."
+ * The wording with "at another location" is the Core Rules' own (811.1.d.3,
+ * example), which makes the choice free when played from face down. `bindFrom` keeps this unit's
  * original Location for the second Move; choosing none (up to 1) declines the
  * swap, including when there is no friendly unit.
  */
@@ -19,7 +21,7 @@ export const TIDETURNER: CardScript = {
         steps: [
           {
             kind: "choose",
-            filter: { type: "unit", controller: "friendly" },
+            filter: { type: "unit", controller: "friendly", not: { location: "here" } },
             count: { upTo: 1 },
             bind: "other",
           },

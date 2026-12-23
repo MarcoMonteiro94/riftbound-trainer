@@ -49,6 +49,7 @@ import {
   type Seat,
 } from "../types";
 import { locationOf } from "../query";
+import { withinHiddenBattlefield } from "./hidden-restriction";
 import { locateCard } from "../zones";
 import type { Amount, FixedAmount } from "./amount";
 import type { Ability } from "./ability";
@@ -294,18 +295,27 @@ export function effectOfItem(
     : undefined;
 }
 
+/** 811.1.d: the battlefield a spell played from face down was hidden at. */
+function hiddenAtOf(item: ChainItem): { readonly hiddenAt?: CardInstanceId } {
+  const { hiddenAt } = item.payload;
+  return item.kind === "card" && typeof hiddenAt === "string"
+    ? { hiddenAt: hiddenAt as CardInstanceId }
+    : {};
+}
+
 /** The frame an item's effect runs with: its own, or the controller with nothing chosen. */
 export function frameOfItem(item: ChainItem): ExecutorFrame {
-  return (
-    item.frame ?? {
-      source: item.sourceId ?? null,
-      sourceType: item.kind === "card" ? "spell" : "ability",
-      controller: item.controller,
-      bindings: {},
-      targets: {},
-      modes: [],
-    }
-  );
+  const frame = item.frame ?? {
+    source: item.sourceId ?? null,
+    sourceType: item.kind === "card" ? "spell" : "ability",
+    controller: item.controller,
+    bindings: {},
+    targets: {},
+    modes: [],
+  };
+  const hidden = hiddenAtOf(item);
+  // Sem restrição, o próprio frame do item (quem o lê pode mutá-lo).
+  return hidden.hiddenAt === undefined ? frame : { ...frame, ...hidden };
 }
 
 /* ---------------------------------------------------------------- */
@@ -334,6 +344,7 @@ function evalCtxOf(
     ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
     ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
     ...(frame.snapshots === undefined ? {} : { snapshots: frame.snapshots }),
+    ...(frame.hiddenAt === undefined ? {} : { hiddenAt: frame.hiddenAt }),
   } satisfies EvalContext;
 }
 
@@ -352,7 +363,8 @@ export function legalTargets(
   ctx: EvalContext,
   self?: CardInstanceId,
 ): CardInstanceId[] {
-  return objectsMatching(state, spec.filter, ctx, { targeting: true }).filter((id) => id !== self);
+  const found = objectsMatching(state, spec.filter, ctx, { targeting: true });
+  return withinHiddenBattlefield(state, found, spec.filter, ctx).filter((id) => id !== self);
 }
 
 /**
@@ -365,7 +377,11 @@ export function isLegalTarget(
   id: CardInstanceId,
   ctx: EvalContext,
 ): boolean {
-  return matchesFilter(state, id, spec.filter, ctx) && !isUntargetable(state, id, ctx);
+  return (
+    matchesFilter(state, id, spec.filter, ctx) &&
+    !isUntargetable(state, id, ctx) &&
+    withinHiddenBattlefield(state, [id], spec.filter, ctx).length === 1
+  );
 }
 
 /**
@@ -1011,7 +1027,8 @@ function resolutionChoice(
   for (let i = at; i < seats.length; i += 1) {
     const seat = seats[i]!;
     const evalCtx: EvalContext = { ...env.evalCtx, controller: seat };
-    const options = objectsMatching(state, step.filter, evalCtx, { targeting: true });
+    const found = objectsMatching(state, step.filter, evalCtx, { targeting: true });
+    const options = withinHiddenBattlefield(state, found, step.filter, evalCtx);
     if (options.length === 0) continue;
     const { min, max } = resolutionBounds(step.count, options.length);
     if (max === 0) continue;
@@ -1101,7 +1118,12 @@ function eachLocationChoice(
 ): StepOutcome {
   const state = draft as GameState;
   const evalCtx: EvalContext = { ...env.evalCtx, controller: seat };
-  const matching = objectsMatching(state, step.filter, evalCtx, { targeting: true });
+  const matching = withinHiddenBattlefield(
+    state,
+    objectsMatching(state, step.filter, evalCtx, { targeting: true }),
+    step.filter,
+    evalCtx,
+  );
   for (let i = at; i < locations.length; i += 1) {
     const location = locations[i]!;
     const options = matching.filter((id) => {

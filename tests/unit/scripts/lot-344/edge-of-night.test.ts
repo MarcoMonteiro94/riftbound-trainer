@@ -6,6 +6,7 @@ import {
   hideCard,
   makeGame,
   namedIn,
+  placeAt,
   playOut,
   rejectionOf,
   resolveAll,
@@ -24,19 +25,20 @@ describe("Edge of Night: [Hidden]. When played from face down, attach it to a un
     ]);
   });
 
-  it("attaches itself to a friendly unit here (the Base) when played from face down", () => {
+  it("attaches itself to a friendly unit here (the battlefield) when played from face down", () => {
     const game = makeGame({ p1: { base: [sergeant.id], hand: [edge.id] } }, defs);
     const [guard] = namedIn(game, "p1", "base", sergeant.id);
+    placeAt(game, 0, "p1", [guard!]);
     const handCard = game.state.players.p1.hand[0]!;
     const facedown = hideCard(game, "p1", handCard);
     game.apply({ type: "playCard", seat: "p1", cardId: facedown });
     playOut(game);
-    const gear = namedIn(game, "p1", "base", edge.id)[0]!;
+    const gear = game.state.battlefields[0]!.gear[0]!;
     expect(game.state.cards[gear]!.attachedTo).toBe(guard);
     expect(game.state.cards[guard!]!.attachments).toContain(gear);
   });
 
-  it("does not attach when there is no friendly unit in the Base", () => {
+  it("with no friendly unit there, it is recalled to the Base unattached", () => {
     const game = makeGame({ p1: { hand: [edge.id] }, p2: { base: [sergeant.id] } }, defs);
     const handCard = game.state.players.p1.hand[0]!;
     const facedown = hideCard(game, "p1", handCard);
