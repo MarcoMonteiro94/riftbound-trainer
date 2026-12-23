@@ -260,6 +260,8 @@ function inheritVersionRows(
   previousVersion: number,
   currentDeck: string | undefined,
   previousDeck: string | undefined,
+  versionCreatedAt: number | null,
+  virtualInherited: Map<PersonaMeasurementRound, number>,
 ): void {
   if (previous === undefined || previousVersion < 0 || previousVersion >= version) return;
   if (currentDeck === undefined || previousDeck === undefined || currentDeck !== previousDeck) {
@@ -279,8 +281,7 @@ function inheritVersionRows(
       noEffectOnPlay: true,
     } as const;
     const existing = current.get(key);
-    current.set(
-      key,
+    const row =
       existing === undefined
         ? { ...prevRow, ...inherited }
         : {
@@ -302,8 +303,11 @@ function inheritVersionRows(
             rulerBots: prevRow.rulerBots,
             rulerDecks: prevRow.rulerDecks,
             rulerSeeds: prevRow.rulerSeeds,
-          },
-    );
+          };
+    current.set(key, row);
+    // A linha herdada na leitura não é uma rodada: entra na foto só a partir
+    // da criação da versão (ou da medição herdada, o que for mais novo).
+    virtualInherited.set(row, Math.max(versionCreatedAt ?? prevRow.measuredAt, prevRow.measuredAt));
   }
 }
 
@@ -372,10 +376,15 @@ function buildRulers(rows: readonly PersonaMeasurementRound[]): PersonaRulerVers
   });
 }
 
-function buildGroupRounds(rows: readonly PersonaMeasurementRound[]): {
-  botRounds: PersonaEvolutionBotRound[];
-  groupRounds: PersonaEvolutionGroupRound[];
-} {
+interface VirtualInheritedRow {
+  readonly row: PersonaMeasurementRound;
+  readonly availableFrom: number;
+}
+
+function buildGroupRounds(
+  rows: readonly PersonaMeasurementRound[],
+  virtualRows: readonly VirtualInheritedRow[] = [],
+): { botRounds: PersonaEvolutionBotRound[]; groupRounds: PersonaEvolutionGroupRound[] } {
   if (rows.length === 0) return { botRounds: [], groupRounds: [] };
   const byRound = new Map<string, PersonaMeasurementRound[]>();
   for (const row of rows) {
@@ -397,23 +406,42 @@ function buildGroupRounds(rows: readonly PersonaMeasurementRound[]): {
         a.maxVersion - b.maxVersion ||
         (a.roundId ?? "").localeCompare(b.roundId ?? ""),
     );
+  const virtual = [...virtualRows].sort(
+    (a, b) =>
+      a.availableFrom - b.availableFrom ||
+      a.row.personaId.localeCompare(b.row.personaId) ||
+      a.row.botLevel.localeCompare(b.row.botLevel),
+  );
+  let virtualIndex = 0;
   const snapshot = new Map<string, PersonaMeasurementRound>();
+  const snapshotAt = new Map<string, number>();
+  const consider = (row: PersonaMeasurementRound, at: number): void => {
+    const slot = `${row.personaId}|${row.botLevel}`;
+    const kept = snapshot.get(slot);
+    const keptAt = snapshotAt.get(slot) ?? Number.NEGATIVE_INFINITY;
+    if (
+      kept === undefined ||
+      row.personaVersion > kept.personaVersion ||
+      (row.personaVersion === kept.personaVersion && at >= keptAt)
+    ) {
+      snapshot.set(slot, row);
+      snapshotAt.set(slot, at);
+    }
+  };
   const botRounds: PersonaEvolutionBotRound[] = [];
   const groupRounds: PersonaEvolutionGroupRound[] = [];
   const player = rows[0]!.player;
   const rulerVersion = rows[0]!.rulerVersion;
   for (const round of rounds) {
-    for (const row of round.rows) {
-      const slot = `${row.personaId}|${row.botLevel}`;
-      const kept = snapshot.get(slot);
-      if (
-        kept === undefined ||
-        row.personaVersion > kept.personaVersion ||
-        (row.personaVersion === kept.personaVersion && row.measuredAt >= kept.measuredAt)
-      ) {
-        snapshot.set(slot, row);
-      }
+    while (
+      virtualIndex < virtual.length &&
+      virtual[virtualIndex]!.availableFrom <= round.measuredAt
+    ) {
+      const entry = virtual[virtualIndex]!;
+      consider(entry.row, entry.availableFrom);
+      virtualIndex += 1;
     }
+    for (const row of round.rows) consider(row, row.measuredAt);
     const selected = [...snapshot.values()];
     const summaries = summarizeGroup(selected.map(toRulerRow));
     const measuredByBot = new Map<string, Set<string>>();
@@ -526,6 +554,7 @@ export async function readPersonaEvolution(
 
   const personas: PersonaEvolutionPersona[] = [];
   const allEffectiveRows: PersonaMeasurementRound[] = [];
+  const virtualInherited = new Map<PersonaMeasurementRound, number>();
   for (const personaId of personaIds) {
     const catalog = findPersona(personaId);
     const catalogDeckId = catalog === undefined ? undefined : catalogVersion(catalog).deckId;
@@ -560,7 +589,16 @@ export async function readPersonaEvolution(
           [...(previous?.values() ?? [])],
           catalogDeckId,
         );
-        inheritVersionRows(version, current, previous, previousVersion, currentDeck, previousDeck);
+        inheritVersionRows(
+          version,
+          current,
+          previous,
+          previousVersion,
+          currentDeck,
+          previousDeck,
+          record?.createdAt ?? null,
+          virtualInherited,
+        );
       }
       effectiveByVersion.set(version, current);
       for (const row of current.values()) allEffectiveRows.push(row);
@@ -602,17 +640,25 @@ export async function readPersonaEvolution(
     });
   }
 
-  const playerRulerGroups = new Map<string, PersonaMeasurementRound[]>();
+  const playerRulerGroups = new Map<
+    string,
+    { rows: PersonaMeasurementRound[]; virtual: VirtualInheritedRow[] }
+  >();
   for (const row of allEffectiveRows) {
     const key = `${row.player}|${row.rulerVersion}`;
-    const list = playerRulerGroups.get(key);
-    if (list === undefined) playerRulerGroups.set(key, [row]);
-    else list.push(row);
+    let entry = playerRulerGroups.get(key);
+    if (entry === undefined) {
+      entry = { rows: [], virtual: [] };
+      playerRulerGroups.set(key, entry);
+    }
+    const availableFrom = virtualInherited.get(row);
+    if (availableFrom === undefined) entry.rows.push(row);
+    else entry.virtual.push({ row, availableFrom });
   }
   const bots: PersonaEvolutionBotRound[] = [];
   const group: PersonaEvolutionGroupRound[] = [];
-  for (const list of playerRulerGroups.values()) {
-    const built = buildGroupRounds(list);
+  for (const entry of playerRulerGroups.values()) {
+    const built = buildGroupRounds(entry.rows, entry.virtual);
     bots.push(...built.botRounds);
     group.push(...built.groupRounds);
   }

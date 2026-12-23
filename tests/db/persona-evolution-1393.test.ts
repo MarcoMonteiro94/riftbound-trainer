@@ -17,7 +17,13 @@ import {
   type PersonaMeasurementInput,
 } from "@/lib/db/persona-measurements";
 import { appendPersonaVersion } from "@/lib/db/persona-versions";
-import { catalogVersion, findPersona, nextVersion, usableVersion } from "@/server/online/personas";
+import {
+  catalogVersion,
+  findPersona,
+  nextVersion,
+  rollbackVersion,
+  usableVersion,
+} from "@/server/online/personas";
 import { readPersonaEvolution } from "@/server/online/personas/evolution";
 import { RULER_DECKS } from "@/server/online/personas/ruler";
 import {
@@ -470,6 +476,215 @@ describe("#1393 leitura da evolução", () => {
     );
     expect(points).toHaveLength(2);
     expect(points[1]).toMatchObject({ personas: 2, measuredPersonas: 1, winRate: 0.5 });
+  });
+
+  it("volta para a versão anterior não muda o ponto antigo da curva do grupo", async () => {
+    const a = findPersona("BladeCadence")!;
+    const b = findPersona("MoonlitTilt")!;
+    const rulerVersion = "r1-rollback";
+    const originalDeck = new Map<string, string>([
+      [a.id, catalogVersion(a).deckId],
+      [b.id, catalogVersion(b).deckId],
+    ]);
+    const fakePlay = (spec: {
+      readonly persona: { readonly id: string };
+      readonly version: { readonly deckId: string };
+    }) => ({
+      won: spec.version.deckId !== originalDeck.get(spec.persona.id),
+      turns: 10,
+      points: spec.version.deckId !== originalDeck.get(spec.persona.id) ? 8 : 4,
+      botPoints: spec.version.deckId !== originalDeck.get(spec.persona.id) ? 4 : 8,
+      error: null,
+    });
+    const saveAt = async (report: Awaited<ReturnType<typeof runPersonaMeasure>>, iso: string) => {
+      const rows = measurementsOf(report).map((row) => ({
+        ...row,
+        measuredAt: Date.parse(iso),
+      }));
+      expect(await savePersonaMeasurements(testDb.db, rows)).toBe(true);
+    };
+    const round1 = await runPersonaMeasure(
+      parsePersonaMeasureArgs([
+        "--",
+        "--personas=BladeCadence,MoonlitTilt",
+        "--levels=facil",
+        "--pairs=1",
+      ]),
+      {
+        cache: fileRulerCache(undefined, 0),
+        versionOf: async (p) => catalogVersion(p),
+        rulerVersion,
+        shouldStop: () => false,
+        play: fakePlay,
+      },
+    );
+    await saveAt(round1, "2032-12-01T12:00:00.000Z");
+
+    const record1 = nextVersion(
+      a,
+      catalogVersion(a),
+      { deckId: "reksai-void-burrower", reason: "deck change" },
+      Date.parse("2032-12-09T12:00:00.000Z"),
+    );
+    expect(await appendPersonaVersion(testDb.db, record1)).toBe(true);
+    const version1 = usableVersion(a, record1);
+    const round2 = await runPersonaMeasure(
+      parsePersonaMeasureArgs(["--", "--personas=BladeCadence", "--levels=facil", "--pairs=1"]),
+      {
+        cache: fileRulerCache(undefined, 0),
+        versionOf: async (p) => (p.id === a.id ? version1 : catalogVersion(p)),
+        previousVersionOf: async (p, current) =>
+          p.id === a.id && current.version === 1 ? catalogVersion(p) : null,
+        rulerVersion,
+        shouldStop: () => false,
+        play: fakePlay,
+      },
+    );
+    await saveAt(round2, "2032-12-10T12:00:00.000Z");
+
+    const record2 = rollbackVersion(a, [record1], Date.parse("2032-12-15T12:00:00.000Z"));
+    expect(record2).not.toBeNull();
+    expect(await appendPersonaVersion(testDb.db, record2!)).toBe(true);
+
+    const evolution = await readPersonaEvolution(testDb.db, { rulerVersion });
+    const points = evolution.group.filter((entry) => entry.rulerVersion === rulerVersion);
+    expect(points).toHaveLength(2);
+    expect(points[0]).toMatchObject({ personas: 2, measuredPersonas: 2, winRate: 0 });
+    expect(points[1]).toMatchObject({ personas: 2, measuredPersonas: 1, winRate: 0.5 });
+  });
+
+  it("depois da volta, a próxima rodada aparece com a foto nova (três pontos)", async () => {
+    const a = findPersona("dancinblades")!;
+    const b = findPersona("Sunspire")!;
+    const rulerVersion = "r1-rollback-next";
+    const originalDeck = new Map<string, string>([
+      [a.id, catalogVersion(a).deckId],
+      [b.id, catalogVersion(b).deckId],
+    ]);
+    const fakePlay = (spec: {
+      readonly persona: { readonly id: string };
+      readonly version: { readonly deckId: string };
+    }) => ({
+      won: spec.version.deckId !== originalDeck.get(spec.persona.id),
+      turns: 10,
+      points: spec.version.deckId !== originalDeck.get(spec.persona.id) ? 8 : 4,
+      botPoints: spec.version.deckId !== originalDeck.get(spec.persona.id) ? 4 : 8,
+      error: null,
+    });
+    const saveAt = async (report: Awaited<ReturnType<typeof runPersonaMeasure>>, iso: string) => {
+      const rows = measurementsOf(report).map((row) => ({
+        ...row,
+        measuredAt: Date.parse(iso),
+      }));
+      expect(await savePersonaMeasurements(testDb.db, rows)).toBe(true);
+    };
+    const round1 = await runPersonaMeasure(
+      parsePersonaMeasureArgs([
+        "--",
+        "--personas=dancinblades,Sunspire",
+        "--levels=facil",
+        "--pairs=1",
+      ]),
+      {
+        cache: fileRulerCache(undefined, 0),
+        versionOf: async (p) => catalogVersion(p),
+        rulerVersion,
+        shouldStop: () => false,
+        play: fakePlay,
+      },
+    );
+    await saveAt(round1, "2032-12-01T12:00:00.000Z");
+
+    const record1 = nextVersion(
+      a,
+      catalogVersion(a),
+      { deckId: "reksai-void-burrower", reason: "deck change" },
+      Date.parse("2032-12-09T12:00:00.000Z"),
+    );
+    expect(await appendPersonaVersion(testDb.db, record1)).toBe(true);
+    const version1 = usableVersion(a, record1);
+    const round2 = await runPersonaMeasure(
+      parsePersonaMeasureArgs(["--", "--personas=dancinblades", "--levels=facil", "--pairs=1"]),
+      {
+        cache: fileRulerCache(undefined, 0),
+        versionOf: async (p) => (p.id === a.id ? version1 : catalogVersion(p)),
+        previousVersionOf: async (p, current) =>
+          p.id === a.id && current.version === 1 ? catalogVersion(p) : null,
+        rulerVersion,
+        shouldStop: () => false,
+        play: fakePlay,
+      },
+    );
+    await saveAt(round2, "2032-12-10T12:00:00.000Z");
+
+    const record2 = rollbackVersion(a, [record1], Date.parse("2032-12-15T12:00:00.000Z"));
+    expect(record2).not.toBeNull();
+    expect(await appendPersonaVersion(testDb.db, record2!)).toBe(true);
+
+    const bRecord = nextVersion(
+      b,
+      catalogVersion(b),
+      { deckId: "nasus-curator-of-the-sands", reason: "deck change" },
+      Date.parse("2032-12-19T12:00:00.000Z"),
+    );
+    expect(await appendPersonaVersion(testDb.db, bRecord)).toBe(true);
+    const bVersion = usableVersion(b, bRecord);
+    const round3 = await runPersonaMeasure(
+      parsePersonaMeasureArgs(["--", "--personas=Sunspire", "--levels=facil", "--pairs=1"]),
+      {
+        cache: fileRulerCache(undefined, 0),
+        versionOf: async (p) => (p.id === b.id ? bVersion : catalogVersion(p)),
+        previousVersionOf: async (p, current) =>
+          p.id === b.id && current.version === 1 ? catalogVersion(p) : null,
+        rulerVersion,
+        shouldStop: () => false,
+        play: fakePlay,
+      },
+    );
+    await saveAt(round3, "2032-12-20T12:00:00.000Z");
+
+    const evolution = await readPersonaEvolution(testDb.db, { rulerVersion });
+    const points = evolution.group.filter((entry) => entry.rulerVersion === rulerVersion);
+    expect(points).toHaveLength(3);
+    expect(points.map((point) => point.winRate)).toEqual([0, 0.5, 0.5]);
+    expect(points[2]).toMatchObject({ personas: 2, measuredPersonas: 1 });
+  });
+
+  it("v1 só de pesos gravada sem a linha da v0 continua criando ponto", async () => {
+    const a = findPersona("GloomKnight")!;
+    const b = findPersona("Zapz1n")!;
+    const rulerVersion = "r1-first-v1";
+    const record = nextVersion(
+      a,
+      catalogVersion(a),
+      {
+        weights: { ...catalogVersion(a).weights, point: catalogVersion(a).weights.point + 0.5 },
+        reason: "learning",
+      },
+      Date.parse("2032-12-01T09:00:00.000Z"),
+    );
+    expect(await appendPersonaVersion(testDb.db, record)).toBe(true);
+    expect(
+      await savePersonaMeasurements(testDb.db, [
+        baseRow(a.id, 1, {
+          rulerVersion,
+          roundId: "m-first-v1",
+          deckId: record.deckId,
+          inheritedFromVersion: 0,
+          noEffectOnPlay: true,
+          measuredAt: Date.parse("2032-12-01T12:00:00.000Z"),
+        }),
+        baseRow(b.id, 0, {
+          rulerVersion,
+          roundId: "m-first-v1",
+          measuredAt: Date.parse("2032-12-01T12:00:00.000Z"),
+        }),
+      ]),
+    ).toBe(true);
+    const evolution = await readPersonaEvolution(testDb.db, { rulerVersion });
+    const points = evolution.group.filter((entry) => entry.rulerVersion === rulerVersion);
+    expect(points).toHaveLength(1);
+    expect(points[0]).toMatchObject({ personas: 2, measuredPersonas: 2 });
   });
 
   it("a foto do grupo devolve pairs null quando mistura pares", async () => {
