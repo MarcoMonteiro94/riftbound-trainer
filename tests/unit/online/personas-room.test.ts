@@ -501,9 +501,11 @@ describe("#1315 persona room behavior", () => {
     ).toBe(true);
     expect(JSON.stringify(spectator.messages)).not.toContain("personaId");
 
+    // Como entre pessoas (#1360): a sala fica e a carência corre para quem saiu.
     await harness.manager.handleMessage(connection, { type: "leave", v: V });
-    expect(harness.manager.runtime.roomsByCode.has(code)).toBe(false);
+    expect(harness.manager.runtime.roomsByCode.get(code)).toBe(room);
     expect(harness.manager.runtime.roomView(room)).toMatchObject({ status: "playing" });
+    expect(harness.manager.runtime.clocks(room).disconnectDeadlineAt.p1).toBeDefined();
   });
 
   it("recognizes a lost projected match and concedes through the normal intent path", async () => {

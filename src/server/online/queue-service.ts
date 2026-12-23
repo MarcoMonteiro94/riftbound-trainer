@@ -165,6 +165,7 @@ export class QueueService {
       restoreTables: () => this.restorePersonaTables(rt),
       createTable: (p1, p2, mode) => this.createPersonaTableRoom(rt, p1, p2, mode),
       isTableRoom: (room) => this.isPersonaTableRoom(room),
+      currentRoom: (code) => rt.roomsByCode.get(code),
     });
     this.unsubscribeFinished = rt.addMatchFinishedListener((room) => {
       if (this.isPersonaTableRoom(room)) this.personaTables.refresh();

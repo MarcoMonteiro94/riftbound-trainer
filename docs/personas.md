@@ -178,18 +178,21 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   `online_rooms.seats` (jsonb, como as salas pessoa × persona). O store expõe
   `listPlayingRooms()` (Postgres: `online_rooms ⋈ online_matches` em
   `playing`; memória: mesmo contrato); no boot o agendador reidrata essas salas
-  com `findRoom`/`onRoomLoaded` e as personas continuam de onde pararam. Hoje o
-  servidor da Fly para quando não há conexões (`auto_stop_machines = "stop"`,
-  `min_machines_running = 0`): uma mesa persona × persona não abre conexão, então
-  a máquina pode parar com ela em andamento — a sala fica no Postgres e retoma
-  no próximo wake/restart. Para as mesas rodarem sem interrupção é preciso
-  `auto_stop_machines = "off"` (ou `min_machines_running = 1`), o que custa uma
-  máquina `shared-cpu-1x` 512 MB sempre ligada (ver `docs/DEPLOY.md`).
+  com `findRoom`/`onRoomLoaded` e as personas continuam de onde pararam. O
+  servidor da Fly fica sempre ligado (`auto_stop_machines = "off"`,
+  `min_machines_running = 1`, #1356), porque uma mesa persona × persona não abre
+  conexão (ver `docs/DEPLOY.md`).
+- **Ocupação (#1360)**: persona não tem socket, mas ocupa o assento enquanto a
+  partida está `playing`. Espectador que sai, pessoa que cai ou `leave` não
+  descartam a sala; contra persona vale a mesma carência de desconexão de 90 s
+  entre pessoas, também numa sala reidratada. O agendador só conta mesas que
+  estão no runtime e confere de novo a cada 30 s.
 - **Jogador plugável**: a jogada sai de um `PersonaPlayer`
-  (`planner-player.ts`; default `plannerPersonaPlayer`, desde a #1318;
-  desistência de partida perdida fica fora dele). O `heuristicPersonaPlayer`
-  continua disponível para testes e para quando uma busca falha. O player pode
-  ser injetado em `RoomManagerOptions.personaPlayer` e em
+  (`planner-player.ts`). O servidor usa o `heuristicPersonaPlayer`, ou o
+  `plannerPersonaPlayer` (#1318) com `ONLINE_PERSONA_PLANNER=1` (#1356); o modo
+  rápido e o `personas:learn` continuam com o planejador. A heurística também
+  joga quando uma busca falha, e a desistência de partida perdida fica fora do
+  player. O player pode ser injetado em `RoomManagerOptions.personaPlayer` e em
   `runPersonaFastBatch({ player })`.
 
 ## Modo rápido e calibração (#1317)
@@ -309,6 +312,7 @@ servidor novo em produção aguardam o OK do Marco.
 | Variável                                 |           Default | Efeito                                                                                                       |
 | ---------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------ |
 | `ONLINE_PERSONAS`                        |               `0` | Ligar a simulação de personas (produção fica igual sem ela)                                                  |
+| `ONLINE_PERSONA_PLANNER`                 |               `0` | `1`: personas do servidor jogam com o planejador de turno; `0`: heurística                                   |
 | `ONLINE_PERSONA_MAX_MATCHES`             |               `3` | Cota de partidas simultâneas pessoa × persona (mesas persona × persona não contam)                           |
 | `ONLINE_PERSONA_TABLES`                  |               `2` | Mesas simultâneas persona × persona (0 desliga; alternam Casual/Ranked; exige migration 0016 para a Ranked)  |
 | `ONLINE_PERSONA_RANKED`                  |               `0` | Permitir Ranked entre pessoa e persona (default desligado até os pontos estabilizarem; exige migration 0016) |

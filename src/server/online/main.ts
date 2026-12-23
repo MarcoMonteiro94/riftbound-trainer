@@ -7,7 +7,7 @@
  * SIGINT/SIGTERM: fecha sockets, drena as salas e persiste antes de sair.
  */
 
-import { loadOnlineConfig } from "./config";
+import { loadOnlineConfig, serverPersonaPlayer } from "./config";
 import { createOnlineAccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary } from "./log";
 import { startOnlineServer } from "./server";
@@ -65,6 +65,7 @@ async function main(): Promise<void> {
       turnTimeScale: config.personaTurnTimeScale,
       rematchRefuseRate: config.personaRematchRefuseRate,
     },
+    personaPlayer: serverPersonaPlayer(config),
   });
 
   logger.info("online_server_started", {
