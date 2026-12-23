@@ -126,4 +126,19 @@ describe("banish, then play", () => {
     drain(game);
     expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
   });
+
+  it("Dazzling Aurora banishes the unit before playing it", () => {
+    const aurora = free("Dazzling Aurora");
+    const game = makeGame(
+      { p1: { base: [aurora.id], mainDeck: [poro.id, gust.id] }, p2: { mainDeck: [gust.id] } },
+      defsOf(aurora, poro, gust),
+    );
+    const events = [...game.apply({ type: "endTurn", seat: "p1" }).events];
+    for (let guard = 0; guard < 20 && game.state.chain.items.length > 0; guard += 1) {
+      const seat = game.state.chain.priority!;
+      events.push(...game.apply({ type: "passPriority", seat }).events);
+    }
+    expect(events.map((event) => event.kind)).toContain("banished");
+    expect(namedIn(game, "p1", "base", poro.id)).toHaveLength(1);
+  });
 });
