@@ -67,3 +67,15 @@ describe("#1356 planner switch", () => {
     expect(serverPersonaPlayer(on)).toBe(plannerPersonaPlayer);
   });
 });
+
+describe("#1356 pausa das mesas", () => {
+  it("is on unless ONLINE_PERSONA_PAUSE_TABLES=0", () => {
+    expect(loadOnlineConfig({}).personaPauseTables).toBe(true);
+    for (const value of ["", "1"]) {
+      expect(loadOnlineConfig({ ONLINE_PERSONA_PAUSE_TABLES: value }).personaPauseTables).toBe(
+        true,
+      );
+    }
+    expect(loadOnlineConfig({ ONLINE_PERSONA_PAUSE_TABLES: "0" }).personaPauseTables).toBe(false);
+  });
+});
