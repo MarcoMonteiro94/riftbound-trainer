@@ -249,7 +249,7 @@ for (const viewport of [
 
       // Sergeant (4 Might) contra o Pit Rookie com buff (3 Might): o dano de combate o mataria.
       const question = p1.getByRole("group", { name: "Yes or no" });
-      const lead = p1.getByText(QUESTION).first();
+      const lead = question.getByText(QUESTION);
       await expect(lead).toBeVisible();
       // #1400/#1414: o painel mostra o texto da carta que substitui, com a errata do catálogo.
       const source = p1.getByTestId("decision-source");
@@ -257,13 +257,18 @@ for (const viewport of [
       await expect(source).toContainText(/buffed unit/);
       await expect(question.getByRole("button", { name: "Yes" })).toBeEnabled();
       // #1414: a frase cabe sem corte e os dois botões ficam na tela.
-      expect(
-        await lead.evaluate(
-          (element) =>
-            element.scrollWidth <= element.clientWidth + 1 &&
-            element.scrollHeight <= element.clientHeight + 1,
-        ),
-      ).toBe(true);
+      const overflow = await lead.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+      }));
+      expect(overflow).toEqual({
+        scrollWidth: overflow.clientWidth,
+        clientWidth: overflow.clientWidth,
+        scrollHeight: overflow.clientHeight,
+        clientHeight: overflow.clientHeight,
+      });
       for (const name of ["Yes", "No"] as const) {
         const box = await question.getByRole("button", { name, exact: true }).boundingBox();
         expect(box).not.toBeNull();
