@@ -13,14 +13,13 @@ const noGenericRetry = async (page: Page) => {
   await expect(page.getByText("Couldn't load all saved decks.")).toHaveCount(0);
 };
 
-test("/decks and /decks/[id] show the unavailable state with Retry and README link", async ({
+test("/decks and /decks/[id] show the unavailable state with Retry and no repo links", async ({
   page,
 }) => {
   await page.goto("/decks");
   await expect(page.getByTestId("decks-unavailable")).toContainText(unavailableCopy);
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "README" })).toBeVisible();
-  await expect(page.getByRole("link", { name: ".env.example" })).toBeVisible();
+  await expect(page.getByTestId("decks-unavailable").getByRole("link")).toHaveCount(0);
   // A warning, not an error: the built-in starters are still listed and playable.
   await expect(page.getByTestId("starter-row")).toHaveCount(STARTER_DECKS.length);
   await expect(page.getByTestId("tournament-row")).toHaveCount(TOURNAMENT_DECKS.length);
