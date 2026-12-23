@@ -111,34 +111,18 @@ describe("issue #412: DSL gaps", () => {
       });
       game.play(death.id);
       if (game.state.pendingDecision !== null) game.decide([victim]);
-      resolveAll(game);
+      game.passBoth();
       return { game, victim, extra };
     }
 
-    it("kills a unit with 3 Might or less and keeps the permission on the new Trash object", () => {
-      const { game, victim, extra } = castOne(threeMight);
+    it("kills a unit with 3 Might or less and offers the replay at once", () => {
+      const { game, victim } = castOne(threeMight);
       expect(namedIn(game, "p2", "trash", threeMight.id)).toHaveLength(1);
       expect(game.state.cards[victim]).toBeUndefined();
-      const card = deathInTrash(game);
-      expect(game.state.cards[card]!.grantedPlayFrom).toEqual({
-        zone: "trash",
-        baseCost: { energy: 0, power: ["A"] },
-      });
-
-      // Put another legal target at a battlefield so the spell can be played again.
-      placeAt(game, 0, "p2", [extra]);
-      expect(
-        legalIntents(game.state, "p1", game.defs)
-          .filter((intent) => intent.type === "playCard")
-          .map((intent) => intent.cardId),
-      ).toContain(card);
-      const played = game.apply({ type: "playCard", seat: "p1", cardId: card });
-      expect(played.events).toContainEqual(
-        expect.objectContaining({ kind: "cardPlayed", defId: death.id, playedVia: "permission" }),
-      );
-      expect(game.state.runePools.p1.power.fury ?? 0).toBe(0);
-      expect(game.state.chain.items[0]!.playedVia).toBe("permission");
+      expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
+      game.decide(false);
       resolveAll(game);
+      expect(game.state.cards[deathInTrash(game)]!.grantedPlayFrom).toBeUndefined();
       assertConservation(game.state);
     });
 
@@ -157,35 +141,6 @@ describe("issue #412: DSL gaps", () => {
       expect(namedIn(game, "p2", "trash", poro.id)).toHaveLength(1);
     });
 
-    it("does not keep the permission after a replay that kills a unit with more than 3 Might", () => {
-      const game = makeGame(
-        { p1: { hand: [death.id] }, p2: { base: [poro.id, sergeant.id] } },
-        defs,
-      );
-      const [first] = namedIn(game, "p2", "base", poro.id);
-      const [big] = namedIn(game, "p2", "base", sergeant.id);
-      placeAt(game, 0, "p2", [first!, big!]);
-      game.edit((draft) => {
-        draft.runePools.p1.power.chaos = 1;
-      });
-      game.play(death.id);
-      expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
-      game.decide([first!]);
-      resolveAll(game);
-      const card = deathInTrash(game);
-      expect(game.state.cards[card]!.grantedPlayFrom).toBeDefined();
-
-      game.apply({ type: "playCard", seat: "p1", cardId: card });
-      // `big` is the only legal target left: chosen without a decision.
-      resolveAll(game);
-      const again = deathInTrash(game);
-      expect(again).not.toBe(card);
-      expect(game.state.cards[again]!.grantedPlayFrom).toBeUndefined();
-      expect(
-        rejectionOf(() => game.apply({ type: "playCard", seat: "p1", cardId: again })).code,
-      ).toBe("invalid_target");
-    });
-
     it("rejects the play when no unit is at a battlefield", () => {
       const game = makeGame({ p1: { hand: [death.id], base: [poro.id] } }, defs);
       expect(rejectionOf(() => game.play(death.id)).code).toBe("no_legal_targets");
@@ -197,6 +152,8 @@ describe("issue #412: DSL gaps", () => {
         const [victim] = namedIn(game, "p2", "base", poro.id);
         placeAt(game, 0, "p2", [victim!]);
         game.play(death.id);
+        game.passBoth();
+        game.decide(false);
         resolveAll(game);
         return hashState(game.state);
       };
