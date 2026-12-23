@@ -100,3 +100,5 @@ A heurística usa os pesos fixos do catálogo e a habilidade da persona. Os peso
 ## Banco
 
 `persona_measurements` (migration `0019`) guarda as linhas com `--apply`, só das baterias completas. Nada foi gravado nesta rodada. Migration e gravação em produção só com o OK do Marco.
+
+- Na mesma régua, use sempre o mesmo `--pairs`; um valor maior regrava a linha das versões que não mudaram e as tira do ponto antigo.

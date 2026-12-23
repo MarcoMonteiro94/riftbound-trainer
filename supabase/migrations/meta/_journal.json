@@ -141,6 +141,13 @@
       "when": 1799300000000,
       "tag": "0019_persona_measurements_1365",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1799400000000,
+      "tag": "0020_persona_measurements_1393",
+      "breakpoints": true
     }
   ]
 }
