@@ -182,6 +182,14 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
   servidor da Fly fica sempre ligado (`auto_stop_machines = "off"`,
   `min_machines_running = 1`, #1356), porque uma mesa persona × persona não abre
   conexão (ver `docs/DEPLOY.md`).
+- **Reidratação que falha (#1468)**: se a partida não puder ser refeita (regra
+  ou carta nova), `findRoom` lança `ReplayDriftError`/`RoomRestoreError` e a mesa
+  persona × persona expira na hora no store (`expiresAt` = agora), com o log
+  `persona_table_discarded` (`roomCode`, `matchId`), sem resultado, pontos
+  Ranked nem histórico; as duas personas ficam livres para a próxima mesa. Erro
+  de banco não descarta a mesa: o boot tenta de novo depois. A lista "Live now"
+  do admin só mostra mesa com jogada ou criação nos últimos 10 min
+  (`LIVE_TABLE_STALE_MS`).
 - **Ocupação (#1360)**: persona não tem socket, mas ocupa o assento enquanto a
   partida está `playing`. Espectador que sai, pessoa que cai ou `leave` não
   descartam a sala; contra persona vale a mesma carência de desconexão de 90 s

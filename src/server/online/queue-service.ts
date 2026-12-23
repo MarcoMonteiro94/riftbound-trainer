@@ -19,6 +19,7 @@ import {
   BASE_RATING,
   DeckChoiceError,
   PROTOCOL_VERSION,
+  ReplayDriftError,
   freshRankedProfile,
   idleRematch,
   rankedProfileView,
@@ -52,7 +53,7 @@ import { startMatch } from "./room-match";
 import { hashToken, messageOf, resolveSeatName } from "./room-support";
 import { SlidingWindowLimiter } from "./security";
 import type { ActiveRoom, RoomConnection, RoomScheduleHandle } from "./room-types";
-import type { RoomRuntime } from "./room-runtime";
+import { RoomRestoreError, type RoomRuntime } from "./room-runtime";
 
 type QueueMessage = Extract<ClientMessage, { type: "queue" }>;
 
@@ -551,10 +552,32 @@ export class QueueService {
         if (!this.isPersonaTableRoom(room)) continue;
         restored.set(room.record.code, room);
       } catch (error) {
+        if (!(error instanceof ReplayDriftError) && !(error instanceof RoomRestoreError)) {
+          throw error;
+        }
         rt.onError(error);
+        await this.discardPersonaTable(rt, record);
       }
     }
     return [...restored.values()];
+  }
+
+  /**
+   * A persona table whose match cannot be rebuilt expires at once (#1468): no
+   * result, no Ranked rating and no history, and both personas are free for
+   * the next table. Database errors never reach here; they retry later.
+   */
+  private async discardPersonaTable(rt: RoomRuntime, record: RoomRecord): Promise<void> {
+    const now = rt.now();
+    try {
+      await rt.store.updateRoom({ ...record, updatedAt: now, expiresAt: now });
+      rt.logger.info("persona_table_discarded", {
+        roomCode: record.code,
+        matchId: record.currentMatchId,
+      });
+    } catch (error) {
+      rt.onError(error);
+    }
   }
 
   private async createPersonaTableRoom(

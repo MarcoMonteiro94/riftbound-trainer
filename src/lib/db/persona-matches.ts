@@ -14,6 +14,8 @@ type Db = NodePgDatabase<Record<string, unknown>>;
 
 export const LIVE_TABLES_LIMIT = 10;
 export const RECENT_MATCHES_LIMIT = 20;
+/** Mesa sem jogada nem criação recente sai de "Live now" (#1468). */
+export const LIVE_TABLE_STALE_MS = 10 * 60 * 1000;
 
 /** Mesas com pelo menos um assento de persona e partida `playing`, da mais antiga à mais nova. */
 export async function listLiveTableRows(db: Db, now = Date.now()) {
@@ -36,6 +38,7 @@ export async function listLiveTableRows(db: Db, now = Date.now()) {
         eq(onlineMatches.status, "playing"),
         eq(onlineRooms.practice, false),
         gt(onlineRooms.expiresAt, new Date(now)),
+        gt(onlineMatches.updatedAt, new Date(now - LIVE_TABLE_STALE_MS)),
         sql`(${onlineRooms.seats} -> 'p1' ->> 'personaId' is not null or ${onlineRooms.seats} -> 'p2' ->> 'personaId' is not null)`,
       ),
     )
