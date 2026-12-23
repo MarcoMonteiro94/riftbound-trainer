@@ -19,11 +19,4 @@ export const KNOWN: readonly KnownViolation[] = [
       /^button\[View [^\]]* with (?:[^,\]]+, ){2,}[^,\]]+ attached\] is covered by (?:span|button)\[[^\]]*\] \(0\/49 points reach it, at \d+,\d+\)/,
     issue: 1342,
   },
-  // #1343: no celular deitado o aviso transitório da jogada do bot (log-toast) cobre o
-  // View/Choose de uma unidade.
-  {
-    kind: "covered",
-    detail: /^button\[(?:View|Choose) [^\]]*, unit, [^\]]*\] is covered by button\[Bot [^\]]+\]/,
-    issue: 1343,
-  },
 ];
