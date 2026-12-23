@@ -14,7 +14,9 @@ const pricey: CardDefinition = {
   name: "Pricey",
   energyCost: 9,
 };
+const poro = free("Daring Poro");
 const gust = free("Gust");
+const sergeant = free("Vanguard Sergeant");
 
 function drain(game: ReturnType<typeof makeGame>) {
   for (let guard = 0; guard < 120; guard += 1) {
@@ -48,5 +50,36 @@ describe("banish, then play", () => {
     expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
     expect(namedIn(game, "p1", "hand", pricey.id)).toHaveLength(0);
     expect(namedIn(game, "p1", "hand", gust.id)).toHaveLength(1);
+  });
+
+  it("Promising Future leaves an unpayable card banished, not on top of the deck", () => {
+    const future = free("Promising Future");
+    const powered: CardDefinition = { ...pricey, energyCost: 0, powerCost: ["fury"] };
+    const game = makeGame(
+      {
+        p1: { hand: [future.id], mainDeck: [powered.id, gust.id, gust.id] },
+        p2: { mainDeck: [gust.id, gust.id] },
+      },
+      defsOf(future, powered, gust),
+    );
+    game.play(future.id);
+    drain(game);
+    expect(namedIn(game, "p1", "banishment", pricey.id)).toHaveLength(1);
+    expect(namedIn(game, "p1", "mainDeck", pricey.id)).toHaveLength(0);
+  });
+
+  it("Promising Future: each player plays their own banished card", () => {
+    const future = free("Promising Future");
+    const game = makeGame(
+      {
+        p1: { hand: [future.id], mainDeck: [poro.id] },
+        p2: { mainDeck: [sergeant.id] },
+      },
+      defsOf(future, poro, sergeant),
+    );
+    game.play(future.id);
+    drain(game);
+    expect(namedIn(game, "p1", "base", poro.id)).toHaveLength(1);
+    expect(namedIn(game, "p2", "base", sergeant.id)).toHaveLength(1);
   });
 });
