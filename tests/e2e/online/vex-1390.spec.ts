@@ -19,6 +19,8 @@ import postgres from "postgres";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { validateDeck, type DeckList } from "@/lib/sim/cards";
 import {
+  createRoom,
+  joinRoomByCode,
   newAuthedContext,
   selectLobbyDeck,
   startOnlineFixture,
@@ -152,15 +154,7 @@ test.afterAll(async () => {
 test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 async function context(browser: Browser, storageState: string): Promise<BrowserContext> {
-  const created = await newAuthedContext(browser, { storageState });
-  await created.addInitScript(
-    ({ wsUrl }) => {
-      (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
-        wsUrl;
-    },
-    { wsUrl: fixture.wsUrl },
-  );
-  return created;
+  return newAuthedContext(browser, { storageState });
 }
 
 const visible = (locator: ReturnType<Page["locator"]>) => locator.isVisible().catch(() => false);
@@ -330,18 +324,12 @@ test("Vex - Apathetic: Charm still moves the stunned Inferna to its controller's
   const p2 = await b.newPage();
   try {
     await p1.goto(`/online?seed=${SEED}`);
-    await p1.getByTestId("open-private").click();
-    await p1.getByTestId("online-create-name").fill("Ana");
-    await p1.getByTestId("online-create").click();
+    await createRoom(p1, { name: "Ana" });
     await expect(p1).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/);
     const code = (await p1.getByTestId("online-room-code").textContent())!.trim();
     await expect(p1.getByTestId("online-lobby")).toBeVisible();
 
-    await p2.goto("/online?view=room");
-    await p2.getByTestId("open-private").click();
-    await p2.getByTestId("online-join-name").fill("Bia");
-    await p2.getByTestId("online-join-code").fill(code);
-    await p2.getByTestId("online-join").click();
+    await joinRoomByCode(p2, code, { name: "Bia" });
     await expect(p2).toHaveURL(new RegExp(`/online/room/${code}$`));
     await expect(p2.getByTestId("online-lobby")).toBeVisible();
 
