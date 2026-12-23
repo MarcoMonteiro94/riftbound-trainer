@@ -5,7 +5,6 @@ import {
   assertConservation,
   getMight,
   hashState,
-  legalIntents,
   moveCard,
   type CardDefinition,
   type CardInstanceId,
