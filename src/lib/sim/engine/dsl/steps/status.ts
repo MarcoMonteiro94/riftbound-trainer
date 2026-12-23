@@ -1142,22 +1142,28 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
       const targets = boardObjects(draft as GameState, step.target, env).filter((id) =>
         onBoard(draft as GameState, id),
       );
+      const executed = killUnits(
+        draft,
+        targets,
+        {
+          ...env.ctx,
+          cause: "instruction",
+          attributedTo: env.frame.source,
+          attributedBy: env.frame.controller,
+          ...(env.frame.sourceType === undefined
+            ? {}
+            : { attributedSourceType: env.frame.sourceType }),
+        },
+        env.ctx.events,
+      );
+      // 359.3.e.14.b, 370.1.a.1: a kill replaced by another one (Guardian Angel
+      // kills itself instead) did not kill the target, so the instruction is not did.
       return done(
-        killUnits(
-          draft,
-          targets,
-          {
-            ...env.ctx,
-            cause: "instruction",
-            attributedTo: env.frame.source,
-            attributedBy: env.frame.controller,
-            ...(env.frame.sourceType === undefined
-              ? {}
-              : { attributedSourceType: env.frame.sourceType }),
-          },
-          env.ctx.events,
-        )
-          .filter(({ event }) => event.kind === "kill")
+        executed
+          .filter(
+            ({ event, cards }) =>
+              event.kind === "kill" && targets.includes(event.unit) && cards.length > 0,
+          )
           .flatMap(({ cards }) => cards),
       );
     },

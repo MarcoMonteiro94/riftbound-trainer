@@ -165,7 +165,7 @@ async function context(
   return created;
 }
 
-const QUESTION = "Pay 1 Body or Order Power to apply the replacement effect from Sett - The Boss?";
+const QUESTION = "Pay 1 Body or Order Power to save Pit Rookie with Sett - The Boss?";
 const LEGEND_EXHAUSTED = "View Sett - The Boss, legend, cost 0, exhausted";
 const SAVED = "View Pit Rookie, unit, cost 2, 2 Might, exhausted";
 
@@ -249,9 +249,42 @@ for (const viewport of [
 
       // Sergeant (4 Might) contra o Pit Rookie com buff (3 Might): o dano de combate o mataria.
       const question = p1.getByRole("group", { name: "Yes or no" });
-      await expect(p1.getByText(QUESTION).first()).toBeVisible();
+      const lead = question.getByText(QUESTION);
+      await expect(lead).toBeVisible();
+      // #1400/#1414: o painel mostra o texto da carta que substitui, com a errata do catálogo.
+      const source = p1.getByTestId("decision-source");
+      await expect(source).toContainText("Sett - The Boss");
+      await expect(source).toContainText(/buffed unit/);
       await expect(question.getByRole("button", { name: "Yes" })).toBeEnabled();
+      // #1414: a frase cabe sem corte e os dois botões ficam na tela.
+      const overflow = await lead.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+      }));
+      expect(overflow).toEqual({
+        scrollWidth: overflow.clientWidth,
+        clientWidth: overflow.clientWidth,
+        scrollHeight: overflow.clientHeight,
+        clientHeight: overflow.clientHeight,
+      });
+      for (const name of ["Yes", "No"] as const) {
+        const box = await question.getByRole("button", { name, exact: true }).boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 0.5);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 0.5);
+      }
+      // #1414: a unidade da pergunta fica destacada na mesa.
+      const marked = p1.locator("[data-highlighted][data-card-id]");
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAttribute("aria-label", /Pit Rookie/);
+      // O oponente não recebe a pergunta, o nome nem o pagamento.
       await expect(p2.getByText(QUESTION)).toHaveCount(0);
+      await expect(p2.getByTestId("decision-source")).toHaveCount(0);
+      await expect(p2.getByTestId("decision")).toHaveCount(0);
       // A área do próprio jogador é a de baixo, a última.
       const runes = p1.getByRole("heading", { name: /^Runes ·/, includeHidden: true }).last();
       const before = await runeCount(runes);

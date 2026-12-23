@@ -7,6 +7,7 @@
 
 import {
   locateCard,
+  numberedNames,
   paidCostOf,
   type PaidCost,
   type CardDefinitionMap,
@@ -193,16 +194,50 @@ function costWords({ cost, domains }: PaidCost): string | null {
   return parts.length === 0 ? null : joinAnd(parts);
 }
 
+/** #1414: the card the replaced event hits (id and numbered name), when visible to the decider. */
+export function replacementTargetOf(
+  decision: PendingDecision,
+): { readonly id: CardInstanceId; readonly name: string } | null {
+  if (decision.params.replacement !== true) return null;
+  const value = decision.params.replacementTarget;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== "string" || typeof record.name !== "string") return null;
+  return { id: record.id as CardInstanceId, name: record.name };
+}
+
 function plainYesNoQuestion(decision: PendingDecision): string {
   const paid = paidCostOf(decision);
   const words = paid === null ? null : costWords(paid);
   if (decision.params.replacement === true) {
     const source = decision.params.replacementSource;
-    const effect =
-      typeof source === "string"
-        ? `the replacement effect from ${source}`
-        : "the replacement effect";
-    return words === null ? `Apply ${effect}?` : `Pay ${words} to apply ${effect}?`;
+    const sourceName = typeof source === "string" ? source : null;
+    const target = replacementTargetOf(decision);
+    const saves = decision.params.replacementSave === true;
+    const self = decision.params.replacementSelf === true;
+    const enterReady = decision.params.replacementEnterReady === true;
+    let action: string;
+    if (target === null) {
+      action =
+        sourceName === null
+          ? "apply the replacement effect"
+          : `apply the replacement effect from ${sourceName}`;
+    } else if (enterReady) {
+      action = `have ${target.name} enter ready`;
+    } else if (saves) {
+      action =
+        self || sourceName === null
+          ? `save ${target.name}`
+          : `save ${target.name} with ${sourceName}`;
+    } else {
+      action =
+        sourceName === null
+          ? `apply the replacement effect to ${target.name}`
+          : `apply ${sourceName} to ${target.name}`;
+    }
+    return words === null
+      ? `${action[0]!.toUpperCase()}${action.slice(1)}?`
+      : `Pay ${words} to ${action}?`;
   }
   const keyword = KEYWORD_NAMES[String(decision.params.keyword)];
   if (words === null) {
@@ -245,15 +280,10 @@ export function replacementOrderOptions(
     const source = sources[index];
     return typeof source === "string" ? source : "Replacement effect";
   });
-  const seen = new Map<string, number>();
-  const total = new Map<string, number>();
-  for (const name of names) total.set(name, (total.get(name) ?? 0) + 1);
+  const labels = numberedNames(names);
   return decision.options.flatMap((option, index) => {
     if (typeof option !== "string") return [];
-    const name = names[index]!;
-    const nth = (seen.get(name) ?? 0) + 1;
-    seen.set(name, nth);
-    return [{ answer: [option], label: (total.get(name) ?? 0) > 1 ? `${name} #${nth}` : name }];
+    return [{ answer: [option], label: labels[index]! }];
   });
 }
 

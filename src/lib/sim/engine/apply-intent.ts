@@ -13,9 +13,11 @@
 import { Immer, produce, type Draft } from "immer";
 import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
-import { syncPrintedReplacements } from "./dsl/replacements";
+import { eventSubject, syncPrintedReplacements } from "./dsl/replacements";
 import { visibleCards } from "./projection";
 import { markReadOnly } from "./readable";
+import { numberedNames } from "./labels";
+import type { EventGroupEntry, ReplaceableEvent } from "./replacement";
 import {
   askDecision,
   paidCostOf,
@@ -251,7 +253,41 @@ class AwaitReplacementChoice {
     readonly request?: DecisionRequest,
     /** What a "yes" pays (430.3), computed where the replacement applies. */
     readonly payment?: ResolutionPayment,
+    /** #1414: the card the event hits, visible to the deciding seat, named/numbered. */
+    readonly target?: { readonly id: CardInstanceId; readonly name: string },
+    /** #1414: the replacement avoids the target's death ("save"). */
+    readonly saves?: boolean,
+    /** #1414: the source card's name where it happens (a card entering the board is new there). */
+    readonly sourceName?: string | null,
+    /** #1414: the self replacement makes the card enter ready. */
+    readonly enterReady?: boolean,
   ) {}
+}
+
+/** #1414: the card a replaced event hits, when `seat` sees it, named in its together-group. */
+function replacementTarget(
+  state: GameState,
+  seat: Seat,
+  event: ReplaceableEvent,
+  group: readonly EventGroupEntry[] | undefined,
+  defs: CardDefinitionMap,
+): { readonly id: CardInstanceId; readonly name: string } | undefined {
+  const id = eventSubject(event);
+  if (id === undefined) return undefined;
+  if (!visibleCards(state, seat).has(id)) return undefined;
+  const card = state.cards[id];
+  if (card === undefined) return undefined;
+  const name = defs[card.defId]?.name;
+  if (name === undefined) return undefined;
+  if (group === undefined) return { id, name };
+  // #1414: number repeated names only among the units of the same controller.
+  const sameController = group.filter((entry) => entry.controller === card.controller);
+  const index = sameController.findIndex((entry) => entry.id === id);
+  if (index < 0) return { id, name };
+  return {
+    id,
+    name: numberedNames(sameController.map((entry) => entry.name))[index] ?? name,
+  };
 }
 
 /** The answer of a pending replacement decision, read by the kind it asked. */
@@ -380,7 +416,7 @@ function performIntent(
     ...(dry ? { dryCheck: true } : {}),
     replacementRuntime: {
       defs,
-      choose(seat, sourceId, cost, at) {
+      choose(seat, sourceId, cost, at, event, group, selfEntryReady) {
         const answer = answers[index];
         if (answer === undefined) {
           if (previewing) return false;
@@ -388,12 +424,24 @@ function performIntent(
             cost === undefined || at === undefined
               ? null
               : appliedPayment(at, seat, cost, sourceId);
+          const sourceName =
+            sourceId === null || at === undefined
+              ? null
+              : visibleCards(at, seat).has(sourceId)
+                ? (defs[at.cards[sourceId]?.defId ?? ""]?.name ?? null)
+                : null;
           throw new AwaitReplacementChoice(
             seat,
             sourceId,
             undefined,
             undefined,
             payment ?? undefined,
+            event === undefined || at === undefined
+              ? undefined
+              : replacementTarget(at, seat, event, group, defs),
+            event?.kind === "kill" ? true : undefined,
+            sourceName,
+            selfEntryReady === true ? true : undefined,
           );
         }
         const paid = typeof answer === "object" && answer !== null && "payWith" in answer;
@@ -514,7 +562,18 @@ function performIntent(
             : {
                 kind: "yesNo",
                 yesViable: true,
-                replacement: { source: nameOf(error.sourceId) },
+                replacement: {
+                  source:
+                    error.sourceName === undefined ? nameOf(error.sourceId) : error.sourceName,
+                  ...(error.target === undefined ? {} : { target: error.target }),
+                  ...(error.saves === true ? { save: true as const } : {}),
+                  ...(error.target !== undefined &&
+                  error.sourceId !== null &&
+                  error.target.id === error.sourceId
+                    ? { self: true as const }
+                    : {}),
+                  ...(error.enterReady === true ? { enterReady: true as const } : {}),
+                },
                 ...(error.payment?.pays && {
                   pays: error.payment.pays,
                   payWith: error.payment.payWith,

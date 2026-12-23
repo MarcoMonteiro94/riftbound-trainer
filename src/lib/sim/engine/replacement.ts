@@ -433,6 +433,47 @@ export interface PerformContext {
   readonly onDeath?: readonly DeathHook[];
   /** The definitions the death hooks read (`KillOptions.defs`). */
   readonly defs?: CardDefinitionMap;
+  /** #1414: the cards dying together, for numbering repeated names in the question. */
+  readonly group?: readonly EventGroupEntry[];
+}
+
+/** #1414: a card of a together-group, named and controlled when the group started. */
+export interface EventGroupEntry {
+  readonly id: CardInstanceId;
+  readonly name: string;
+  readonly controller: Seat;
+}
+
+/**
+ * Whether a `kill` event would be replaced by a mandatory replacement effect
+ * now, without applying it or asking optional choices (370.1.a.1). A unit
+ * whose kill would be replaced is not killed by the event ("If this kills it").
+ */
+export function killWouldBeReplaced(
+  state: GameState,
+  event: Extract<ReplaceableEvent, { kind: "kill" }>,
+  ctx: PerformContext,
+): boolean {
+  const stored =
+    ctx.defs === undefined
+      ? state.replacements
+      : state.replacements.filter((effect) => !effect.script?.printed);
+  const effects = [
+    ...stored,
+    ...printedReplacements(state, ctx.defs, event, ctx.rules.effectProviders),
+  ].sort((a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const effect of effects) {
+    const ability = effect.script?.ability;
+    if (ability?.may === true || ability?.cost !== undefined) continue;
+    const limit = ability?.limit;
+    if (limit?.per === "yourTurn" && effect.controller !== state.turn.turnPlayer) continue;
+    if (effect.uses && effect.uses.usedThisTurn >= effect.uses.perTurn) continue;
+    const kind = kindOf(effect, ctx.rules);
+    if (!kind.applies(event, state, effect, ctx)) continue;
+    const instead = kind.replace(event, state, effect, ctx);
+    if (!instead.some((next) => next.kind === "kill" && next.unit === event.unit)) return true;
+  }
+  return false;
 }
 
 /** Whether any active or printed script replacement handles `event` now. */
@@ -461,6 +502,10 @@ export interface ReplacementRuntime {
     /** The effect's optional cost, and the state it would be paid in. */
     cost?: CostExpr,
     state?: GameState,
+    /** #1414: the event being replaced, the cards dying together and a ready entry. */
+    event?: ReplaceableEvent,
+    group?: readonly EventGroupEntry[],
+    selfEntryReady?: boolean,
   ) => boolean;
   /**
    * 372: `seat` picks which of the effects applying to one event applies
@@ -728,7 +773,15 @@ function chooseReplacement(
           continue;
         }
       }
-      if (!choose(payer, effect.sourceId, optional.cost, state)) {
+      // #1414: the entering card's own optional replacement can say its result.
+      const selfEntryReady =
+        event.kind === "enterBoard" &&
+        event.card === effect.sourceId &&
+        Array.isArray(optional.replaceWith) &&
+        optional.replaceWith.some(
+          (step) => step.kind === "modifyEntry" && step.exhausted === false,
+        );
+      if (!choose(payer, effect.sourceId, optional.cost, state, event, ctx.group, selfEntryReady)) {
         declined.add(effect.id);
         continue;
       }

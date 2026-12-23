@@ -2,7 +2,8 @@ import type { CardScript } from "../schema";
 
 /**
  * "[Reaction]. Kill a friendly unit to give +:rb_might: equal to its Might to
- * another friendly unit this turn. Draw 1."
+ * another friendly unit this turn. Draw 1." 359.3.e.14.b: the "to give" is
+ * linked to the kill, so a death that was replaced gives no Might.
  */
 export const DEATHGRIP: CardScript = {
   name: "Deathgrip",
@@ -28,10 +29,13 @@ export const DEATHGRIP: CardScript = {
       },
       { kind: "kill", target: { bound: "killed" } },
       {
-        kind: "giveMight",
-        target: { bound: "other" },
-        amount: { mightOf: { bound: "killed" } },
-        duration: "thisTurn",
+        kind: "ifYouDid",
+        then: {
+          kind: "giveMight",
+          target: { bound: "other" },
+          amount: { mightOf: { bound: "killed" } },
+          duration: "thisTurn",
+        },
       },
       { kind: "draw", amount: 1 },
     ],

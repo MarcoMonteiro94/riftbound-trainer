@@ -510,27 +510,53 @@ describe("Noxian Guillotine", () => {
   });
 });
 
-describe("Icathian Rain", () => {
+describe("Icathian Rain: Deal 2 to a unit. six times (errata oficial)", () => {
   const rain = cardId("Icathian Rain");
-
-  it("deals 2 six times to independently chosen units", () => {
-    const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id, tank.id] } });
-    const [a, b] = zoneIds(game, "p2", "base");
-    cast(game, rain, [[a], [a], [a], [b], [b], [b]]);
-    expect(game.state.cards[a!]!.damage).toBe(6);
-    expect(game.state.cards[b!]!.damage).toBe(6);
-  });
-
-  it("allows every instruction to target the same unit", () => {
-    const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id] } });
-    const target = zoneIds(game, "p2", "base")[0]!;
-    cast(game, rain);
-    expect(game.state.cards[target]!.damage).toBe(12);
-  });
 
   it("rejects the play with no unit on the board", () => {
     const game = makeGame({ p1: { hand: [rain] } });
     expect(rejectionOf(() => game.play(rain)).code).toBe("no_legal_targets");
+  });
+
+  it("chooses six targets while playing and deals 2 to each chosen unit", () => {
+    const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id, tank.id] } });
+    const [a, b] = zoneIds(game, "p2", "base");
+    game.play(rain);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    for (const target of [a, a, a, b, b, b]) {
+      expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+      game.decide([target]);
+    }
+    expect(game.state.pendingDecision).toBeNull();
+    expect(game.state.chain.items).toHaveLength(1);
+    expect(game.state.chain.items[0]!.kind).toBe("card");
+    finish(game);
+    expect(game.state.cards[a!]!.damage).toBe(6);
+    expect(game.state.cards[b!]!.damage).toBe(6);
+  });
+
+  it("allows six distinct targets, one per line", () => {
+    const game = makeGame({
+      p1: { hand: [rain] },
+      p2: { base: Array<string>(6).fill(tank.id) },
+    });
+    const targets = zoneIds(game, "p2", "base");
+    expect(targets).toHaveLength(6);
+    game.play(rain);
+    for (const target of targets) {
+      expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+      game.decide([target]);
+    }
+    expect(game.state.chain.items).toHaveLength(1);
+    finish(game);
+    for (const target of targets) expect(game.state.cards[target]!.damage).toBe(2);
+  });
+
+  it("allows every instruction to target the same unit: 12 damage", () => {
+    const game = makeGame({ p1: { hand: [rain] }, p2: { base: [tank.id] } });
+    const target = zoneIds(game, "p2", "base")[0]!;
+    cast(game, rain);
+    expect(game.state.cards[target]!.damage).toBe(12);
   });
 });
 
@@ -1062,37 +1088,35 @@ describe("Zaunite Bouncer", () => {
 
 describe("determinism", () => {
   it("replays the same intents to the same state", () => {
+    const rain = cardId("Icathian Rain");
     const run = () => {
       const game = makeGame({
-        p1: { hand: [cardId("Icathian Rain")] },
+        p1: { hand: [rain] },
         p2: { base: [tank.id, tank.id] },
       });
       const start = game.state;
       const [a, b] = zoneIds(game, "p2", "base");
       const intents: IntentInput[] = [];
-      intents.push(game.play(cardId("Icathian Rain")).intent);
-      const playDecision = game.state.pendingDecision!;
-      intents.push(
-        game.apply({
-          type: "decide",
-          seat: playDecision.seat,
-          decisionId: playDecision.id,
-          answer: [a],
-        }).intent,
-      );
-      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
-      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
-      for (const target of [a, a, b, b, b]) {
+      const apply = (intent: IntentInput) => {
+        const result = game.apply(intent);
+        intents.push(result.intent);
+        return result;
+      };
+      const passBoth = () => {
+        apply({ type: "passPriority", seat: game.state.chain.priority! });
+        apply({ type: "passPriority", seat: game.state.chain.priority! });
+      };
+      intents.push(game.play(rain).intent);
+      for (const target of [a, a, a, b, b, b]) {
         const decision = game.state.pendingDecision!;
-        intents.push(
-          game.apply({
-            type: "decide",
-            seat: decision.seat,
-            decisionId: decision.id,
-            answer: [target],
-          }).intent,
-        );
+        apply({
+          type: "decide",
+          seat: decision.seat,
+          decisionId: decision.id,
+          answer: [target],
+        });
       }
+      while (game.state.chain.items.length > 0) passBoth();
       let replayed = start;
       for (const intent of intents) replayed = applyIntent(replayed, intent, game.defs).state;
       return {

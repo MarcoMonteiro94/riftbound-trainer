@@ -4,7 +4,7 @@
  * - `doThis`, `doThisWhen` and `doModes` (Reflexive Triggers, 388) only appear inside an effect;
  * - `chooseMode` and `doModes` choose no more modes than they have (unless
  *   `doModes` may repeat one);
- * - `ifYouDid` follows a `may` or `payToDo` in the same sequence;
+ * - `ifYouDid` follows an instruction in the same sequence (`may`, `payToDo` or an action);
  * - ability ids are unique on the card (linked abilities refer to them, 395);
  * - an effect that affects a player (`{ player }`) has an op outside the
  *   layers (`modifyCost`, `permission`, `untargetable`, `bonusDamage`): a player has no
@@ -303,22 +303,44 @@ class Checker {
   ): Scope {
     let current = scope;
     let option: Scope | undefined;
+    let previous: Step | undefined;
     steps.forEach((step, i) => {
       const at = `${path}.${indices?.[i] ?? i}`;
       if (step.kind === "ifYouDid" && step.additional === undefined) {
-        if (option === undefined) {
-          this.report(at, "ifYouDid must follow a may or payToDo in a sequence");
+        if (option === undefined && !isActionStep(previous)) {
+          this.report(at, "ifYouDid must follow an instruction in a sequence");
         }
         this.ifYouDid(current, option ?? current, step, at, ctx);
         option = undefined;
+        previous = step;
         return;
       }
       const visit = this.visit(current, step, at, ctx);
       current = visit.next;
       option = visit.option;
+      previous = step;
     });
     return current;
   }
+}
+
+const CONTROL_STEP_KINDS = new Set<string>([
+  "sequence",
+  "if",
+  "may",
+  "payToDo",
+  "chooseMode",
+  "eachPlayer",
+  "repeat",
+  "ifYouDid",
+  "doThis",
+  "doThisWhen",
+  "doModes",
+  "createDelayed",
+]);
+
+function isActionStep(step: Step | undefined): boolean {
+  return step !== undefined && !CONTROL_STEP_KINDS.has(step.kind);
 }
 
 /** The names an action defines: `bind`, and the `bindLethal` of a `deal` (#148). */

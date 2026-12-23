@@ -202,8 +202,9 @@ const FLOW_FROM_TRASH: GameConfigInput = {
 
 /**
  * Falling Star (#619): the real card name/art, with the script's effect and a
- * free cost so the board test can play it on turn 5. The second target is
- * chosen while resolving, after the first deal.
+ * free cost so the board test can play it on turn 5. "Deal 3 to a unit. Deal 3
+ * to a unit." (errata oficial) chooses both targets while playing the spell
+ * (355.6) and resolves both Deals in one chain item.
  */
 const FALLING_STAR_DEF: CardDefinition = {
   ...toCardDefinition(findCatalogCard("Falling Star")!),
@@ -1445,7 +1446,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   "falling-star": {
     description:
-      "Turn 5: p1 holds Falling Star and p2 has two units at a battlefield; the first target is chosen when played and the second after the first deal.",
+      "Turn 5: p1 holds Falling Star and p2 has two units at a battlefield; both targets are chosen while playing the spell and the two Deals resolve in one chain item (355.6).",
     config: spellsConfig("p1", FALLING_STAR_DEF.id),
     defs: FALLING_STAR_DEFS,
     viewer: "p1",

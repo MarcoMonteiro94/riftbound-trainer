@@ -116,6 +116,23 @@ describe("DecisionHost", () => {
     expect(c.getState().cards[entered]!.exhausted).toBe(true);
   });
 
+  it("replacement: the question names the unit and the panel shows the source card", () => {
+    const controller = createScenarioController("replacement-enter-ready");
+    const play = controller
+      .legalIntents("p1")
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          controller.getState().cards[cardInstanceId(intent.cardId)]?.defId === "a-unit-2",
+      )!;
+    controller.dispatch(play);
+    render(controller);
+    expect(container.textContent).toContain("Have a-unit-2 enter ready?");
+    const source = container.querySelector('[data-testid="decision-source"]');
+    expect(source?.textContent).toContain("a-unit-2");
+    expect(container.querySelector("[data-highlighted]")).toBeNull();
+  });
+
   it("chooseName asks for a free name and sends the trimmed answer", () => {
     const c = render(createScenarioController("decision-choose-name"));
     expect(container.textContent).toContain("Name a tag.");

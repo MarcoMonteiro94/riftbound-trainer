@@ -1,9 +1,11 @@
 import type { CardScript } from "../schema";
 
 /**
- * "[Hidden]. Play a 2 Might Sand Soldier unit token. You may pay [order] to
- * ready it." The ready follows the token play as a Reflexive Trigger so the
- * token is on the board when the optional payment readies it.
+ * "[Hidden]. Play a 2 Might Sand Soldier unit token. Then do this: You may pay
+ * [C] to ready it." (errata oficial) The ready is a Reflexive Trigger (388.1)
+ * in its own chain item after the token play; the optional Order payment is
+ * part of that item's resolution, so the token is on the board and there is a
+ * response window before it.
  */
 export const GUARDS: CardScript = {
   name: "Guards!",

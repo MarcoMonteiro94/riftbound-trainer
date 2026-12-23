@@ -24,6 +24,7 @@ import {
   autoPlayPreview,
   autoPlaySummary,
   executionLabel,
+  objectBounds,
   targetSides,
   targetSidesLabel,
   type CardView,
@@ -275,20 +276,25 @@ export function PlayTable({
       });
     }
   }
-  // #1407: each execution of a [Repeat] starts its choices on the table, like the first one.
-  const nextExecution = view.pendingDecision?.params.execution;
-  if (
-    targetSource !== null &&
-    view.pendingDecision?.seat === me &&
-    view.pendingDecision.kind === "chooseObjects" &&
-    typeof nextExecution === "number" &&
-    nextExecution > (targetSource.execution ?? 1)
-  ) {
-    setTargetSourceState({
-      ...targetSource,
-      decisionId: view.pendingDecision.id,
-      execution: nextExecution,
-    });
+  // #1390: "Deal 3 to a unit. Deal 3 to a unit." asks one target per line while the spell is
+  // played; #1407: each [Repeat] execution starts on the table too. Keep the table target mode
+  // for those choices of the same play; the others ("up to 1 other") open the decision sheet.
+  if (targetSource !== null) {
+    const pending = view.pendingDecision;
+    if (pending === null) {
+      setTargetSourceState(null);
+    } else if (
+      pending.seat === me &&
+      pending.kind === "chooseObjects" &&
+      pending.params.source === targetSource.cardId &&
+      pending.id !== targetSource.decisionId
+    ) {
+      const { min, max } = objectBounds(pending);
+      const execution = Number(pending.params.execution ?? 1);
+      if ((min === 1 && max === 1) || execution > (targetSource.execution ?? 1)) {
+        setTargetSourceState({ ...targetSource, decisionId: pending.id, execution });
+      }
+    }
   }
   if (rejection !== null && rejection.nonce !== rejectionNonce.current) {
     rejectionNonce.current = rejection.nonce;

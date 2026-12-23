@@ -48,7 +48,7 @@ import { usePhoneLayout } from "@/components/focus/use-phone-layout";
 import { CueProvider, useFocusCueEngine } from "@/components/audio/CueProvider";
 import { CueSettingsButton } from "@/components/audio/CueSettings";
 import { PickProvider } from "@/components/table/pick-interaction";
-import { practiceDeck, seatToAct, type PracticeDecks } from "@/lib/sim/client";
+import { practiceDeck, replacementTargetOf, seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import type { BugReportContext, FeedbackDeckSummary } from "@/lib/feedback";
 import { buildBugReportContext } from "@/lib/sim/client/bug-report";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
@@ -385,10 +385,18 @@ export function MatchTable({
   const modalDecision = mobileSheet && pendingDecision !== null && pendingDecision.seat === seat;
   const finished = view.status.kind === "finished";
   const [pointed, setPointed] = useState<LogCardRef | null>(null);
-  const highlighted = useMemo(
-    () => new Set(pointed && visibleCards(view, seat).has(pointed.ref) ? [pointed.ref] : []),
-    [pointed, view, seat],
-  );
+  // #1414: the unit a replacement question is about gets the same highlight.
+  const replacementTarget =
+    pendingDecision !== null && pendingDecision.seat === seat
+      ? (replacementTargetOf(pendingDecision)?.id ?? null)
+      : null;
+  const highlighted = useMemo(() => {
+    const visible = visibleCards(view, seat);
+    const ids: string[] = [];
+    if (pointed && visible.has(pointed.ref)) ids.push(pointed.ref);
+    if (replacementTarget !== null && visible.has(replacementTarget)) ids.push(replacementTarget);
+    return new Set(ids);
+  }, [pointed, replacementTarget, view, seat]);
   // Phone: the log is a sheet opened from the header.
   const [logOpen, setLogOpen] = useState(false);
   // Phone: the practice controls (opponent, decks, seed, restart) live behind

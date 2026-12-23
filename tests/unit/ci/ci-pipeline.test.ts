@@ -153,7 +153,9 @@ describe("CI pipeline (#882/#1074)", () => {
       expect(real).toContain(`slug: combo-${shard}`);
       expect(real).toContain(`args: --project=desktop --project=mobile --shard=${shard}/2`);
     }
-    expect(real.match(/weights: "33:67"/g)).toHaveLength(2);
+    // Pesos da mediana de 6 runs: ~1.392 s × ~1.379 s; com os specs novos, ~1,40k s × ~1,42k s (#1409).
+    expect(real.match(/weights: "89:106"/g)).toHaveLength(2);
+    expect(real).not.toContain("33:67");
     expect(real).not.toContain("project: mobile");
     expect(real).not.toContain("--project=${{ matrix.project }}");
     expect(real).toContain(
