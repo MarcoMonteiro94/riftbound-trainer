@@ -52,6 +52,7 @@
  */
 
 import { castDraft, produce, type Draft } from "immer";
+import { canonicalJson } from "../hash";
 import { pushPending, removeFromChain, type ChainContext, type EngineRules } from "../chain";
 import { askDecision } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
@@ -1746,6 +1747,20 @@ function putTriggerOnChain(
   }
 }
 
+/** Identical Reflexive Triggers created together go on the Chain in order (389.2). */
+function sameReflexive(triggers: readonly PendingTrigger[]): boolean {
+  const first = triggers[0];
+  if (first?.reflexive === undefined) return false;
+  const key = canonicalJson(first.reflexive);
+  return triggers.every(
+    (trigger) =>
+      trigger.sourceId === first.sourceId &&
+      trigger.abilityId === "reflexive" &&
+      trigger.reflexive !== undefined &&
+      canonicalJson(trigger.reflexive) === key,
+  );
+}
+
 /**
  * 383.3.d–383.3.d.1: put the pending triggers on the chain, the Turn
  * Player's first. A player with one puts it on at once; one with two or more
@@ -1759,7 +1774,7 @@ export function flushTriggers(draft: Draft<GameState>, ctx: ChainContext): boole
   for (const seat of [turnPlayer, opponentOf(turnPlayer)]) {
     const mine = ready.filter((trigger) => trigger.controller === seat) as PendingTrigger[];
     if (mine.length === 0) continue;
-    if (mine.length === 1) {
+    if (mine.length === 1 || sameReflexive(mine)) {
       putTriggerOnChain(draft, mine[0]!, ctx);
       return true;
     }

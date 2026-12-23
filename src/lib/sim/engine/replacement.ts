@@ -445,38 +445,6 @@ export interface EventGroupEntry {
   readonly controller: Seat;
 }
 
-/**
- * Whether a `kill` event would be replaced by a mandatory replacement effect
- * now, without applying it or asking optional choices (370.1.a.1). A unit
- * whose kill would be replaced is not killed by the event ("If this kills it").
- */
-export function killWouldBeReplaced(
-  state: GameState,
-  event: Extract<ReplaceableEvent, { kind: "kill" }>,
-  ctx: PerformContext,
-): boolean {
-  const stored =
-    ctx.defs === undefined
-      ? state.replacements
-      : state.replacements.filter((effect) => !effect.script?.printed);
-  const effects = [
-    ...stored,
-    ...printedReplacements(state, ctx.defs, event, ctx.rules.effectProviders),
-  ].sort((a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const effect of effects) {
-    const ability = effect.script?.ability;
-    if (ability?.may === true || ability?.cost !== undefined) continue;
-    const limit = ability?.limit;
-    if (limit?.per === "yourTurn" && effect.controller !== state.turn.turnPlayer) continue;
-    if (effect.uses && effect.uses.usedThisTurn >= effect.uses.perTurn) continue;
-    const kind = kindOf(effect, ctx.rules);
-    if (!kind.applies(event, state, effect, ctx)) continue;
-    const instead = kind.replace(event, state, effect, ctx);
-    if (!instead.some((next) => next.kind === "kill" && next.unit === event.unit)) return true;
-  }
-  return false;
-}
-
 /** Whether any active or printed script replacement handles `event` now. */
 export function hasScriptReplacement(
   state: GameState,

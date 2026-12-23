@@ -21,7 +21,11 @@ describe("Alpha Strike: [Action]. A friendly unit deals its Might split among en
           bind: "targets",
         },
         { kind: "deal", split: { bound: "targets" }, bindLethal: "killed" },
-        { kind: "repeat", step: { kind: "gainXp", amount: 1 } },
+        {
+          kind: "if",
+          condition: { kind: "dealtLethal", bound: "killed" },
+          then: { kind: "doThis", step: { kind: "gainXp", amount: 1 } },
+        },
       ],
     });
   });

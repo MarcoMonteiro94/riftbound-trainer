@@ -40,6 +40,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/replay/marks-1384.test.ts": 31.6,
   "tests/unit/engine/rumble-lux-match.test.ts": 24.7,
   "tests/unit/ai/mcts.test.ts": 22,
+  "tests/unit/scripts/kill-trigger-fuzz-1422.test.ts": 20.5,
   "tests/unit/engine/issue-1374-readable.test.ts": 20.4,
   "tests/unit/online/personas-tables.test.ts": 20.2,
   "tests/unit/scripts/lot-670/activated-cost-parts.test.ts": 18,

@@ -499,6 +499,10 @@ export function moveCard(
       remapBoundCard(trigger.delayed?.bindings, id, movedId);
       if (trigger.reflexive !== undefined) remapBoundCard(trigger.reflexive.bindings, id, movedId);
     }
+    for (const watch of draft.pendingKillTriggers ?? []) {
+      if (watch.sourceId === id) watch.sourceId = movedId;
+      remapBoundCard(watch.reflexive.bindings, id, movedId);
+    }
     if (playedAs !== undefined && (to.zone === "base" || to.zone === "battlefield")) {
       // A Reflexive Trigger or other item already on the Chain that bound the
       // card as it was on the Chain (e.g. "when they do, stun it") follows it
