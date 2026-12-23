@@ -596,3 +596,91 @@ test("board: distribute segue limitado ao cenário de layout (2 alvos, total 3)"
   await expectDecisionChromeLive(page, "Distribute layout");
   expect(audit.box).not.toBeNull();
 });
+
+/** #1432: a seta de alvo (fora da mesa) não pode passar por cima de painéis nem do menu. */
+async function expectArrowUnderPanel(
+  page: Page,
+  panelSelector: string,
+  label: string,
+): Promise<void> {
+  const report = await page.evaluate((selector) => {
+    const arrow = document.querySelector<SVGSVGElement>('[data-testid="target-arrow"]');
+    const panel = document.querySelector<HTMLElement>(selector);
+    if (arrow === null || panel === null) return { points: 0, misses: ["missing arrow or panel"] };
+    const paths = [...arrow.querySelectorAll<SVGPathElement>("path[marker-end]")];
+    for (const path of paths) path.style.pointerEvents = "auto";
+    const rect = panel.getBoundingClientRect();
+    const hits: { x: number; y: number; tag: string }[] = [];
+    let points = 0;
+    for (const path of paths) {
+      const length = path.getTotalLength();
+      for (let i = 1; i < 200; i += 1) {
+        const point = path.getPointAtLength((length * i) / 200);
+        if (
+          point.x < rect.left ||
+          point.x > rect.right ||
+          point.y < rect.top ||
+          point.y > rect.bottom
+        ) {
+          continue;
+        }
+        points += 1;
+        const hit = document.elementFromPoint(point.x, point.y);
+        if (hit === null || !(hit === panel || panel.contains(hit))) {
+          hits.push({
+            x: Math.round(point.x),
+            y: Math.round(point.y),
+            tag: hit === null ? "null" : `${hit.tagName}:${hit.getAttribute("class") ?? ""}`,
+          });
+        }
+      }
+    }
+    return { points, misses: hits };
+  }, panelSelector);
+  expect(report.points, `${label}: the arrow crosses the panel`).toBeGreaterThan(0);
+  expect(report.misses, `${label}: topmost over the arrow inside the panel`).toEqual([]);
+}
+
+test("#1432: target arrow stays behind the decision panel in every layout", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one pass sets each viewport itself");
+  test.setTimeout(120_000);
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 932, height: 430 },
+    { width: 1440, height: 900 },
+  ] as const) {
+    const label = `${viewport.width}x${viewport.height}`;
+    await page.setViewportSize(viewport);
+    await page.goto("/practice?scenario=decision-distribute");
+    await expect(decision(page), label).toBeVisible();
+    await expect(page.getByTestId("target-arrow"), label).toBeVisible();
+    await expectArrowUnderPanel(page, '[data-testid="decision"]', `${label} Decision`);
+  }
+});
+
+test("#1432: target arrow stays behind the phone menu in landscape", async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const viewport of [{ width: 932, height: 430 }] as const) {
+    const label = `${viewport.width}x${viewport.height}`;
+    await page.setViewportSize(viewport);
+    await page.goto("/practice?scenario=disintegrate-friendlies");
+    await expect(page.getByTestId("match-table"), label).toBeVisible();
+    await page
+      .getByRole("button", { name: /^Select Disintegrate/ })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Confirm play" }).click();
+    const toast = page.getByTestId("target-toast");
+    await expect(toast, label).toBeVisible();
+    await page.locator('[data-pick="eligible"]').first().click();
+    await clickCentre(toast.getByRole("button", { name: "Confirm target" }));
+    await expect(toast, label).toHaveCount(0);
+    await expect(page.getByTestId("target-arrow"), label).toBeVisible();
+    await page.getByTestId("match-menu-toggle").click();
+    const menu = page.locator('#match-menu[data-open="true"]');
+    await expect(menu, label).toBeVisible();
+    await expectArrowUnderPanel(page, '#match-menu[data-open="true"]', `${label} Menu`);
+  }
+});

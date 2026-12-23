@@ -329,7 +329,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
   test("#1432: wide landscape phones keep every decision panel inside the viewport, dark and light", async ({
     page,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     const entries = [
       { scenario: "decision-choose-option", action: "Cards" },
       { scenario: "decision-look-top", action: "Confirm" },
@@ -338,8 +338,12 @@ test.describe("board decisions and setup overlays (#474)", () => {
       { scenario: "decision-distribute", action: "Confirm" },
       { scenario: "decision-order-items", action: "Confirm order" },
       { scenario: "decision-choose-mode", action: "Confirm" },
+      { scenario: "decision-choose-objects", action: "Confirm" },
+      { scenario: "assign-damage", action: "Confirm damage" },
     ] as const;
-    for (const viewport of WIDE_LANDSCAPE) {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    for (const viewport of [...WIDE_LANDSCAPE, { width: 390, height: 844 }]) {
       const label = `${viewport.width}x${viewport.height}`;
       await page.setViewportSize(viewport);
       for (const scenario of entries) {
@@ -366,8 +370,10 @@ test.describe("board decisions and setup overlays (#474)", () => {
             `${at}: action hit`,
           ).toBe(true);
         }
+        expect(errors, `${label} ${scenario.scenario}: no page errors`).toEqual([]);
       }
     }
+    expect(errors, "no page errors across the decision scenes").toEqual([]);
   });
 
   test("#1432: wide landscape phones keep Setup and the turn log inside the viewport, dark and light", async ({

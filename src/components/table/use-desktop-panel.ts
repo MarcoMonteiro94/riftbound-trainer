@@ -37,11 +37,9 @@ export function useDesktopPanel(): boolean {
  * usada pelo painel de decisão. jsdom sem matchMedia continua no desktop.
  */
 export function useMobileSheet(): boolean {
-  const [mobile, setMobile] = useState(() => {
-    if (typeof window === "undefined") return false;
-    if (typeof window.matchMedia !== "function") return false;
-    return window.matchMedia(MOBILE_SHEET_QUERY).matches;
-  });
+  // #1432: começa em false (como antes) para o primeiro render do cliente bater
+  // com o do servidor; o efeito lê a condição depois da hidratação.
+  const [mobile, setMobile] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const query = window.matchMedia(MOBILE_SHEET_QUERY);
