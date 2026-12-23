@@ -797,9 +797,15 @@ export type DecisionRequest =
        * (`projectState`): a card played from hand is still hidden there.
        */
       readonly source?: CardInstanceId;
+      /** 820.2: the additional execution of a [Repeat] this choice is for (2, 3…). */
+      readonly execution?: number;
+      /** What the earlier executions chose, for the deciding seat to read. */
+      readonly earlier?: readonly CardInstanceId[];
     }
   | {
       readonly kind: "chooseMode";
+      /** 820.2.a: as `chooseObjects`' `execution`. */
+      readonly execution?: number;
       readonly modes: readonly string[];
       /** How many modes, or the most when `min` is set. */
       readonly pick: number;
@@ -866,6 +872,8 @@ function optionsAndParams(request: DecisionRequest): {
           ...(request.action === undefined ? {} : { action: request.action }),
           ...(request.target ? { target: true } : {}),
           ...(request.source === undefined ? {} : { source: request.source }),
+          ...(request.execution === undefined ? {} : { execution: request.execution }),
+          ...(request.earlier === undefined ? {} : { earlier: [...request.earlier] }),
           ...(request.distinctNames ? { distinctNames: true } : {}),
           ...(request.totalMight
             ? {
@@ -885,6 +893,7 @@ function optionsAndParams(request: DecisionRequest): {
         options: [...request.modes],
         params: {
           pick: request.pick,
+          ...(request.execution === undefined ? {} : { execution: request.execution }),
           ...(request.min === undefined ? {} : { min: request.min }),
           ...(request.repeat ? { repeat: true } : {}),
           ...(request.replacementOrder && {

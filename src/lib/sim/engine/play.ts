@@ -50,6 +50,7 @@ import { finalizeModes, modeStepOf } from "./dsl/modes";
 import { chooseAsPlayed } from "./dsl/names";
 import { finalizeReflexive, prepareReflexive } from "./dsl/reflexive";
 import {
+  executionView,
   finalizeTriggerTargets,
   frameOfItem,
   possibleTargetsOf,
@@ -116,7 +117,7 @@ import {
   hasOptionalChoices,
   paidWithKeywords,
   payOptionalKeywordCosts,
-  REMAKE_CHOICES,
+  chooseRepeatChoices,
   repeatsPaid,
 } from "./optional-keywords";
 import {
@@ -348,10 +349,12 @@ export const runSpellScript: SpellResolver = (draft, item, ctx) => {
   if (!card) throw new InternalEngineError(`runSpellScript: no card ${String(item.sourceId)}`);
   const def = definitionOf(ctx, card.defId);
   if (def.effect === undefined) return;
-  const frame = revalidateTargets(draft as GameState, frameOfItem(item), def.effect, ctx);
-  // 820.1.d: each [Repeat] paid executes the instructions again, its choices made again (820.2).
-  const again: Step[] = Array.from({ length: repeatsPaid(item) }, () => [
-    { kind: REMAKE_CHOICES } as Step,
+  const first = executionView(item as ChainItem, 1).frame!;
+  const frame = revalidateTargets(draft as GameState, first, def.effect, ctx);
+  // 820.1.d: each [Repeat] paid executes the instructions again, with the
+  // targets and modes chosen for that execution as the spell was played (820.2).
+  const again: Step[] = Array.from({ length: repeatsPaid(item) }, (_, index) => [
+    { kind: "repeatExecution" as const, execution: index + 2, bindings: frame.bindings },
     def.effect!,
   ]).flat();
   runSteps(draft, frame, [def.effect, ...again], ctx);
@@ -1031,6 +1034,7 @@ export function playCardFromEffect(
     },
     confirmCosts: (d, item, env) => {
       chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
+      chooseRepeatChoices(d, item, env);
       if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
       chooseOptionalAdditionalComponents(d, item, env);
       applyForcedDestination(d, item, def, env, options.forceLocation === true);
@@ -1280,6 +1284,7 @@ function playWithAnswers(
     },
     confirmCosts: (d, item, env) => {
       chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
+      chooseRepeatChoices(d, item, env);
       if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
       chooseOptionalAdditionalComponents(d, item, env);
       applyForcedDestination(d, item, def, env, false);
@@ -1338,7 +1343,8 @@ function playWithAnswers(
       costChoice,
     {
       continuation: PLAY_CHOICES_CONTINUATION,
-      saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,
+      saved: (key, given) =>
+        ({ intent, answers: { ...answers, ...given }, key }) as unknown as DecisionValue,
     },
   );
   if ("asked" in outcome) return outcome.asked;

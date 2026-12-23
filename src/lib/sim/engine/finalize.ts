@@ -25,7 +25,8 @@ import { readable } from "./readable";
 
 const produceDry = new Immer({ autoFreeze: false }).produce;
 import { pushPending, turnState, type EngineRules, type NewChainItem } from "./chain";
-import { costMayDependOnTargets, costModifierDependsOnTargets } from "./costs";
+import { costMayDependOnTargets, costModifierDependsOnTargets, deflectCosts } from "./costs";
+import { frameOfItem } from "./dsl/targets";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
 import {
   IllegalIntentError,
@@ -38,8 +39,9 @@ import { payCost, spendContext } from "./runes";
 import { recordSpent } from "./turn-counters";
 import { canonicalPayment, decisionPayment } from "./payment";
 import { activatePayWith } from "./rune-abilities";
-import type {
-  CardDefinitionMap,
+import {
+  cardInstanceId,
+  type CardDefinitionMap,
   CardInstanceId,
   ChainItem,
   ChainItemId,
@@ -611,58 +613,105 @@ function findCompletion(
   if (awaiting === undefined) return { ok: true };
   let branchFailure: CompletionFailure | undefined;
   for (const answer of answerValues(awaiting.request, state, env.defs)) {
-    let branchState = state;
-    if (
-      answer === true &&
-      awaiting.request.kind === "yesNo" &&
-      awaiting.request.pays !== undefined
-    ) {
-      // A "yes" that pays activates its Add abilities before resuming
-      // (`decide`, 430.3): the trial must start with those resources in the
-      // pool, as the real answer does.
-      const pays = awaiting.request.pays;
-      const payWith = decisionPayment(
-        state,
-        awaiting.seat,
-        pays.cost,
-        env.defs,
-        pays.domains,
-        env.rules,
-        spendContext(state, pays.use ?? { kind: "other" }),
-      );
-      if (payWith === null) continue;
-      try {
-        branchState = produce(state, (copy) => {
-          const { showdown, open } = turnState(copy as GameState);
-          activatePayWith(
-            copy,
-            awaiting.seat,
-            payWith,
-            {
-              showdown,
-              open,
-              ownTurn: copy.turn.turnPlayer === awaiting.seat,
-              main: copy.turn.phase === "main",
-            },
-            { defs: env.defs, rules: env.rules, reject },
-          );
-        });
-      } catch (error) {
-        if (!isIllegalIntentError(error)) throw error;
-        branchFailure ??= failure.current;
-        continue;
-      }
-    }
-    const outcome = findCompletion(
-      branchState,
-      { ...request, answers: { ...request.answers, [awaiting.key]: answer } },
-      hooks,
-      env,
-    );
+    const outcome = completeWith(state, request, hooks, env, awaiting, answer);
     if (outcome.ok) return outcome;
     branchFailure ??= outcome.failure;
   }
   return { ok: false, ...(branchFailure === undefined ? {} : { failure: branchFailure }) };
+}
+
+/** `findCompletion` with `answer` given to the awaited choice. */
+function completeWith(
+  state: GameState,
+  request: FinalizationRequest,
+  hooks: FinalizationHooks,
+  env: FinalizationEnv & { readonly rules: EngineRules },
+  awaiting: AwaitedChoice,
+  answer: DecisionValue,
+): CompletionOutcome {
+  let branchState = state;
+  if (answer === true && awaiting.request.kind === "yesNo" && awaiting.request.pays !== undefined) {
+    // A "yes" that pays activates its Add abilities before resuming
+    // (`decide`, 430.3): the trial must start with those resources in the
+    // pool, as the real answer does.
+    const pays = awaiting.request.pays;
+    const payWith = decisionPayment(
+      state,
+      awaiting.seat,
+      pays.cost,
+      env.defs,
+      pays.domains,
+      env.rules,
+      spendContext(state, pays.use ?? { kind: "other" }),
+    );
+    if (payWith === null) return { ok: false };
+    const failure: { current?: CompletionFailure } = {};
+    const reject: Reject = (code, message) => {
+      failure.current = { code, message };
+      throw new IllegalIntentError(code, message, null);
+    };
+    try {
+      branchState = produce(state, (copy) => {
+        const { showdown, open } = turnState(copy as GameState);
+        activatePayWith(
+          copy,
+          awaiting.seat,
+          payWith,
+          {
+            showdown,
+            open,
+            ownTurn: copy.turn.turnPlayer === awaiting.seat,
+            main: copy.turn.phase === "main",
+          },
+          { defs: env.defs, rules: env.rules, reject },
+        );
+      });
+    } catch (error) {
+      if (!isIllegalIntentError(error)) throw error;
+      return { ok: false, ...(failure.current === undefined ? {} : { failure: failure.current }) };
+    }
+  }
+  return findCompletion(
+    branchState,
+    { ...request, answers: { ...request.answers, [awaiting.key]: answer } },
+    hooks,
+    env,
+  );
+}
+
+/**
+ * 809.1.d: what is asked only offers what the play can be finished with: a
+ * target whose [Deflect] cannot be paid on top of the other choices is not an
+ * option, and a [Repeat] none of whose choices can be paid is a "no".
+ */
+function offerable(
+  state: GameState,
+  request: FinalizationRequest,
+  hooks: FinalizationHooks,
+  env: FinalizationEnv & { readonly rules: EngineRules },
+  awaiting: AwaitedChoice,
+  trial: { readonly state: GameState; readonly item: ChainItem },
+): DecisionRequest {
+  const asked = awaiting.request;
+  const warded = (id: string) =>
+    deflectCosts(
+      trial.state,
+      {
+        ...trial.item,
+        frame: { ...frameOfItem(trial.item), targets: { probe: [cardInstanceId(id)] } },
+      },
+      { defs: env.defs, providers: env.rules.effectProviders },
+    ).length > 0;
+  const completes = (answer: DecisionValue) =>
+    completeWith(state, request, hooks, env, awaiting, answer).ok;
+  if (asked.kind === "chooseObjects" && asked.target === true && asked.min <= 1) {
+    const options = asked.options.filter((id) => !warded(id) || completes([id]));
+    return { ...asked, options, max: Math.min(asked.max, options.length) };
+  }
+  if (asked.kind === "yesNo" && asked.keyword === "repeat" && !completes(true)) {
+    return { ...asked, yesViable: false };
+  }
+  return asked;
 }
 
 /** A plain copy of the item, safe to keep after the draft changes. */
@@ -687,7 +736,11 @@ export function finalizeOrAsk(
   hooks: FinalizationHooks,
   env: FinalizationEnv & { readonly rules: EngineRules },
   mayAsk: boolean,
-  ask: { readonly continuation: string; readonly saved: (key: string) => DecisionValue },
+  ask: {
+    readonly continuation: string;
+    /** `given`: answers the engine added on its own (nothing left to offer). */
+    readonly saved: (key: string, given: Readonly<Record<string, DecisionValue>>) => DecisionValue;
+  },
 ): FinalizeOrAsk {
   if (mayAsk && env.rules.dryCheck === true) {
     // #1313: no caminho `dry` o estado é descartado depois do veredito. Roda a
@@ -723,7 +776,7 @@ export function finalizeOrAsk(
             ? { ...awaiting.request, source }
             : awaiting.request,
           ask.continuation,
-          ask.saved(awaiting.key),
+          ask.saved(awaiting.key, {}),
           { defs: env.defs, rules: env.rules, events: asked },
         );
       });
@@ -733,51 +786,67 @@ export function finalizeOrAsk(
   }
   if (mayAsk) {
     const baseState = current(draft) as GameState;
-    let trial: FinalizationResult | undefined;
-    let trialState: GameState | undefined;
-    const preview = () =>
-      produce(baseState, (copy) => {
-        trial = runFinalization(copy, request, hooks, env);
-        trialState = current(copy) as GameState;
-      });
-    const previewReplacements = env.rules.replacementRuntime?.preview;
-    if (previewReplacements) previewReplacements(preview);
-    else preview();
-    const awaiting = trial!.awaiting;
-    if (awaiting !== undefined) {
-      // #650: an awaited choice whose answers can change the cost (Deflect,
-      // "choose me" modifiers) is only asked when at least one full sequence
-      // of answers is legal and payable; otherwise the play is rejected now.
-      if (
-        costMayDependOnTargets(
-          trialState ?? baseState,
-          trial!.item,
-          env.defs,
-          env.rules.effectProviders,
-        )
-      ) {
-        const completion = findCompletion(baseState, request, hooks, env);
-        if (!completion.ok) {
-          env.reject(
-            completion.failure?.code ?? "cannot_pay_cost",
-            completion.failure?.message ?? "No legal way to pay for this play",
-          );
+    // 809.1.d: a choice with nothing payable left to offer is answered empty.
+    const given: Record<string, DecisionValue> = {};
+    let asking = request;
+    for (;;) {
+      let trial: FinalizationResult | undefined;
+      let trialState: GameState | undefined;
+      const preview = () =>
+        produce(baseState, (copy) => {
+          trial = runFinalization(copy, asking, hooks, env);
+          trialState = current(copy) as GameState;
+        });
+      const previewReplacements = env.rules.replacementRuntime?.preview;
+      if (previewReplacements) previewReplacements(preview);
+      else preview();
+      const awaiting = trial!.awaiting;
+      if (awaiting !== undefined) {
+        // #650: an awaited choice whose answers can change the cost (Deflect,
+        // "choose me" modifiers) is only asked when at least one full sequence
+        // of answers is legal and payable; otherwise the play is rejected now.
+        let offered = awaiting.request;
+        if (
+          costMayDependOnTargets(
+            trialState ?? baseState,
+            trial!.item,
+            env.defs,
+            env.rules.effectProviders,
+          )
+        ) {
+          const completion = findCompletion(baseState, asking, hooks, env);
+          if (!completion.ok) {
+            env.reject(
+              completion.failure?.code ?? "cannot_pay_cost",
+              completion.failure?.message ?? "No legal way to pay for this play",
+            );
+          }
+          offered = offerable(baseState, asking, hooks, env, awaiting, {
+            state: trialState ?? baseState,
+            item: trial!.item,
+          });
         }
+        if (offered.kind === "chooseObjects" && offered.options.length === 0) {
+          given[awaiting.key] = [];
+          asking = { ...asking, answers: { ...asking.answers, [awaiting.key]: [] } };
+          continue;
+        }
+        const asked: GameEvent[] = [];
+        // #639: an object choice names the card being played, which is not on the Chain yet.
+        const source = request.item.sourceId;
+        askDecision(
+          draft,
+          awaiting.seat,
+          offered.kind === "chooseObjects" && source !== undefined
+            ? { ...offered, source }
+            : offered,
+          ask.continuation,
+          ask.saved(awaiting.key, given),
+          { defs: env.defs, rules: env.rules, events: asked },
+        );
+        return { asked };
       }
-      const asked: GameEvent[] = [];
-      // #639: an object choice names the card being played, which is not on the Chain yet.
-      const source = request.item.sourceId;
-      askDecision(
-        draft,
-        awaiting.seat,
-        awaiting.request.kind === "chooseObjects" && source !== undefined
-          ? { ...awaiting.request, source }
-          : awaiting.request,
-        ask.continuation,
-        ask.saved(awaiting.key),
-        { defs: env.defs, rules: env.rules, events: asked },
-      );
-      return { asked };
+      return { done: runFinalization(draft, asking, hooks, env) };
     }
   }
   const done = runFinalization(draft, request, hooks, env);

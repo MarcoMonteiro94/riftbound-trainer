@@ -994,6 +994,8 @@ function ItemArt({
   );
 }
 
+const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+
 export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const position = useMainButtonPosition();
   const desktop = useMainButtonDesktop();
@@ -1023,6 +1025,22 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
       ? `${sourceName(item)} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
       : name(item.sourceId);
   const targetsOf = (item: ChainItem) => Object.values(item.frame?.targets ?? {}).flat();
+  // 820.2: a paid [Repeat] shows what each execution chose, in order.
+  const targetsText = (item: ChainItem) => {
+    const groups = new Map<string, CardInstanceId[]>();
+    for (const [key, ids] of Object.entries(item.frame?.targets ?? {})) {
+      const execution = key.split("#")[1] ?? "1";
+      groups.set(execution, [...(groups.get(execution) ?? []), ...ids]);
+    }
+    if (groups.size < 2) return targetsOf(item).map(name).join(", ");
+    return [...groups]
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(
+        ([execution, ids]) =>
+          `${ordinal(Number(execution))}: ${ids.length ? ids.map(name).join(", ") : "None"}`,
+      )
+      .join(" · ");
+  };
   const newestFirst = [...items].reverse();
   const top = newestFirst[0];
   const under = newestFirst.slice(1, 3);
@@ -1164,11 +1182,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
             <strong>{topName}</strong>
             <span>
               {who(top.controller)}
-              {targetsOf(top).length > 0
-                ? ` → ${targetsOf(top)
-                    .map((id) => name(id))
-                    .join(", ")}`
-                : ""}
+              {targetsOf(top).length > 0 ? ` → ${targetsText(top)}` : ""}
             </span>
           </div>
         </div>
@@ -1193,9 +1207,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
                     {index === 0 && <span className={styles.top}>Top</span>}
                     <strong className={styles.source}>{itemLabel(item)}</strong>
                     <span>Controller: {who(item.controller)}</span>
-                    <span>
-                      Targets: {targets.length ? targets.map((id) => name(id)).join(", ") : "None"}
-                    </span>
+                    <span>Targets: {targets.length ? targetsText(item) : "None"}</span>
                   </span>
                   {index === 0 && targets.length > 0 ? (
                     <button

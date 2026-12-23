@@ -589,6 +589,51 @@ function gearValue(def: CardDefinition, scoring: HeuristicWeights): number {
   return 1 + equip + bonus + text + otherKeywords;
 }
 
+/** Below choosing nothing, above choosing a friendly unit to hurt. */
+const DOOMED_CHOICE = 0.5;
+
+/** The fixed amounts of the `deal` steps of `step`, by the name of what they are dealt to. */
+function dealtByBind(step: unknown, out: Map<string, number> = new Map()): Map<string, number> {
+  if (Array.isArray(step)) step.forEach((child) => dealtByBind(child, out));
+  else if (typeof step === "object" && step !== null) {
+    const record = step as Readonly<Record<string, unknown>>;
+    const target = record.target as { readonly bound?: unknown } | undefined;
+    if (record.kind === "deal" && typeof record.amount === "number" && target?.bound) {
+      out.set(String(target.bound), record.amount);
+    }
+    Object.values(record).forEach((child) => dealtByBind(child, out));
+  }
+  return out;
+}
+
+/**
+ * The units a choice for an additional execution of a [Repeat] would waste:
+ * those the executions before it already kill (a kill, or enough damage).
+ */
+function doomedByEarlier(input: BotInput): ReadonlySet<string> {
+  const decision = input.view.pendingDecision;
+  const earlier = decision?.params.earlier;
+  const source = decision?.params.source;
+  const doomed = new Set<string>();
+  if (!Array.isArray(earlier) || typeof source !== "string") return doomed;
+  const action = decision!.params.action;
+  if (action !== "deal" && action !== "kill") return doomed;
+  const amounts = [...dealtByBind(definition(input, source)?.effect).values()];
+  const amount = amounts.length === 0 ? 0 : Math.max(...amounts);
+  const times = new Map<string, number>();
+  for (const id of earlier) times.set(String(id), (times.get(String(id)) ?? 0) + 1);
+  for (const [id, chosen] of times) {
+    const card = input.view.cards[cardInstanceId(id)];
+    if (!card) continue;
+    if (action === "kill") doomed.add(id);
+    else if (definition(input, id)?.type === "unit") {
+      const might = readUnit(input, card.id).might;
+      if (card.damage + chosen * amount >= might) doomed.add(id);
+    }
+  }
+  return doomed;
+}
+
 function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeights): number {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
@@ -616,11 +661,14 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
               ? amountsNonNegative(effect, action)
               : true)
           : buffsTarget(effect);
+      const doomed = doomedByEarlier(input);
       return answer.reduce<number>((total, id) => {
         if (typeof id !== "string") return total;
         const card = input.view.cards[cardInstanceId(id)];
         const def = definition(input, id);
         if (!card || !def) return total;
+        // 820.2: what an earlier execution already kills is a wasted choice, below any other.
+        if (doomed.has(id)) return total - DOOMED_CHOICE;
         const strength = def.type === "unit" ? readUnit(input, card.id).might + 1 : 0.5;
         return total + ((card.controller === input.seat) === support ? strength : -strength);
       }, 0);

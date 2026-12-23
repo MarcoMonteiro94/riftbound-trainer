@@ -28,6 +28,7 @@ import { hasRestriction } from "../../restrictions";
 import { payCost, spendContext } from "../../runes";
 import type {
   CardDefinition,
+  CardDefinitionMap,
   CardInstanceId,
   ChainItem,
   ChainItemId,
@@ -38,20 +39,24 @@ import type {
 import { moveCard, type ZoneRef } from "../../zones";
 import type { BoundRef } from "../amount";
 import type { CostExpr } from "../cost";
+import type { BoundValue } from "../evaluate";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { isFreeCost } from "../interpreter";
-import { markModeChosen, modeRequest, modeStepOf } from "../modes";
 import { seatOfPlayer } from "../evaluate";
 import { pushCarriedTrigger } from "../reflexive";
 import type { PlayerExpr } from "../condition";
 import {
   effectOfItem,
+  executionBind,
+  executionsOf,
+  executionView,
   recordNewTargets,
   remadeSpecs,
+  revalidateTargets,
   splitBonusOf,
   remakeOptions,
-  targetedEvent,
   targetRequest,
+  type TargetSpec,
 } from "../targets";
 
 /** 426.1.a.1: where a countered card goes instead of its owner's Trash. */
@@ -90,12 +95,17 @@ export interface NewChoicesStep {
 }
 
 /**
- * 820.2: the additional execution of a [Repeat] starts by making the spell's
- * choices again. The engine puts it between two executions of the spell's
- * effect (`runSpellScript`); no script writes it.
+ * 820.1.d: starts an additional execution of a [Repeat]: the targets and modes
+ * chosen for it as the spell was played (820.2) replace the previous ones, and
+ * the bindings go back to what the spell began resolving with. The engine puts
+ * it between two executions of the spell's effect (`runSpellScript`); no script
+ * writes it.
  */
-export interface RemakeChoicesStep {
-  readonly kind: "remakeChoices";
+export interface RepeatExecutionStep {
+  readonly kind: "repeatExecution";
+  /** 2 for the second execution, and so on. */
+  readonly execution: number;
+  readonly bindings: Readonly<Record<string, BoundValue>>;
 }
 
 declare module "../step" {
@@ -103,7 +113,7 @@ declare module "../step" {
     counter: CounterStep;
     playAgain: PlayAgainStep;
     newChoices: NewChoicesStep;
-    remakeChoices: RemakeChoicesStep;
+    repeatExecution: RepeatExecutionStep;
   }
 }
 
@@ -338,7 +348,9 @@ function counterItem(
 /** What `newChoices` keeps between the questions it asks. */
 interface NewChoicesMemo {
   readonly item: ChainItemId;
+  readonly execution: number;
   readonly index: number;
+  /** Keyed by `executionBind`. */
   readonly chosen: Readonly<Record<string, CardInstanceId[]>>;
 }
 
@@ -346,45 +358,62 @@ function itemById(draft: Draft<GameState>, id: ChainItemId): Draft<ChainItem> | 
   return draft.chain.items.find((item) => item.id === id && item.status === "finalized");
 }
 
+/** 753: every choice of `item`, of each execution of its [Repeat] (820.2). */
+function hasRemadeSpecs(state: GameState, item: ChainItem, defs: CardDefinitionMap): boolean {
+  return executionsOf(item).some(
+    (execution) => remadeSpecs(state, executionView(item, execution), defs).length > 0,
+  );
+}
+
 /**
- * Ask the choice `index` of `item`'s targets, or record them all once every
- * one is remade. The first choice that cannot be made negates the
+ * Ask the choice `index` of `execution` of `item`'s targets, or record them all
+ * once every one is remade. The first choice that cannot be made negates the
  * instruction (753.2): nothing changes.
  */
 function remakeFrom(
   draft: Draft<GameState>,
   item: ChainItem,
+  execution: number,
   index: number,
   chosen: Record<string, CardInstanceId[]>,
   env: StepEnv,
 ): StepOutcome {
   const state = draft as GameState;
-  const specs = remadeSpecs(state, item, env.ctx.defs);
-  for (let at = index; at < specs.length; at += 1) {
-    const spec = specs[at]!;
-    const options = remakeOptions(state, item, specs, at, chosen, env.ctx);
-    if (options === null) return { did: false, value: [] };
-    const request = targetRequest(
-      spec,
-      options,
-      splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
-      state,
-      env.evalCtx,
-      effectOfItem(state, item, env.ctx.defs),
-    );
-    if (request.max > 0) {
-      const memo: NewChoicesMemo = { item: item.id, index: at, chosen };
-      return {
-        ask: request,
-        seat: item.controller,
-        memo: memo as unknown as DecisionValue,
-      };
+  const all: { bind: string; spec: TargetSpec }[] = [];
+  for (const run of executionsOf(item)) {
+    const view = executionView(item, run);
+    const specs = remadeSpecs(state, view, env.ctx.defs);
+    for (const [at, spec] of specs.entries()) {
+      const bind = executionBind(spec.bind, run);
+      all.push({ bind, spec });
+      if (run < execution || (run === execution && at < index)) continue;
+      const known = Object.fromEntries(
+        specs.slice(0, at).map((done) => [done.bind, chosen[executionBind(done.bind, run)] ?? []]),
+      );
+      const options = remakeOptions(state, view, specs, at, known, env.ctx);
+      if (options === null) return { did: false, value: [] };
+      const request = targetRequest(
+        spec,
+        options,
+        splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
+        state,
+        env.evalCtx,
+        effectOfItem(state, item, env.ctx.defs),
+      );
+      if (request.max > 0) {
+        const memo: NewChoicesMemo = { item: item.id, execution: run, index: at, chosen };
+        return {
+          ask: run === 1 ? request : { ...request, execution: run },
+          seat: item.controller,
+          memo: memo as unknown as DecisionValue,
+        };
+      }
+      chosen[bind] = [];
     }
-    chosen[spec.bind] = [];
   }
   const target = itemById(draft, item.id);
   if (!target) throw new InternalEngineError(`newChoices: item ${item.id} left the chain`);
-  recordNewTargets(target, specs, chosen, env.ctx.events, draft as GameState);
+  recordNewTargets(target, all, chosen, env.ctx.events, draft as GameState);
   return { did: true, value: [objectIdOf(item)] };
 }
 
@@ -393,109 +422,58 @@ const newChoicesHandler: StepHandler<NewChoicesStep> = {
     const [item] = itemsOf(draft as GameState, step.target, env);
     // 753.2: nothing to remake (no item, or one that chose nothing) is negated.
     if (item === undefined) return { did: false, value: [] };
-    if (remadeSpecs(draft as GameState, item, env.ctx.defs).length === 0) {
+    if (!hasRemadeSpecs(draft as GameState, item, env.ctx.defs)) {
       return { did: false, value: [] };
     }
-    return remakeFrom(draft, item, 0, {}, env);
+    return remakeFrom(draft, item, 1, 0, {}, env);
   },
   resume(draft, _step, answer, env, memo): StepOutcome {
     const saved = memo as unknown as NewChoicesMemo;
     const item = itemById(draft, saved.item);
     if (!item) throw new InternalEngineError(`newChoices: item ${saved.item} left the chain`);
-    const specs = remadeSpecs(draft as GameState, item as ChainItem, env.ctx.defs);
-    const chosen = { ...saved.chosen, [specs[saved.index]!.bind]: answer as CardInstanceId[] };
-    return remakeFrom(draft, item as ChainItem, saved.index + 1, chosen, env);
+    const { execution, index } = saved;
+    const view = executionView(item as ChainItem, execution);
+    const spec = remadeSpecs(draft as GameState, view, env.ctx.defs)[index]!;
+    const chosen = {
+      ...saved.chosen,
+      [executionBind(spec.bind, execution)]: answer as CardInstanceId[],
+    };
+    return remakeFrom(draft, item as ChainItem, execution, index + 1, chosen, env);
   },
 };
-
-/** What `remakeChoices` keeps between the questions it asks. */
-interface RemakeMemo {
-  readonly modes: readonly number[];
-  readonly index: number;
-  readonly chosen: Readonly<Record<string, CardInstanceId[]>>;
-}
 
 /** The item resolving now: the spell whose [Repeat] runs again. */
 function resolvingItem(state: GameState): ChainItem | undefined {
   return state.chain.items.find((candidate) => candidate.id === state.chain.resolvingItem);
 }
 
-/**
- * Ask the choice `index` of the resolving item's targets, or give them all
- * once every one is made again (820.2, 753.1). A choice that cannot be made
- * leaves the execution without targets: its instructions act on nothing
- * (359.3.e.6).
- */
-function remakeOwn(
-  state: GameState,
-  item: ChainItem,
-  index: number,
-  chosen: Record<string, CardInstanceId[]>,
-  env: StepEnv,
-): StepOutcome {
-  const specs = remadeSpecs(state, item, env.ctx.defs);
-  for (let at = index; at < specs.length; at += 1) {
-    const spec = specs[at]!;
-    const options = remakeOptions(state, item, specs, at, chosen, env.ctx);
-    if (options === null) {
-      chosen[spec.bind] = [];
-      continue;
-    }
-    const request = targetRequest(
-      spec,
-      options,
-      splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
+const repeatExecutionHandler: StepHandler<RepeatExecutionStep> = {
+  run(draft, step, env): StepOutcome {
+    const state = draft as GameState;
+    const item = resolvingItem(state);
+    if (item === undefined) throw new InternalEngineError("repeatExecution: nothing is resolving");
+    const view = executionView(item, step.execution);
+    // 359.3.e: its own targets, checked as this execution begins.
+    const next = revalidateTargets(
       state,
-      env.evalCtx,
+      {
+        ...env.frame,
+        targets: view.frame!.targets,
+        modes: view.frame!.modes,
+        bindings: step.bindings,
+        invalid: [],
+      },
       effectOfItem(state, item, env.ctx.defs),
+      env.ctx,
     );
-    if (request.max > 0) {
-      const memo: RemakeMemo = { index: at, chosen, modes: item.frame?.modes ?? [] };
-      return { ask: request, seat: item.controller, memo: memo as unknown as DecisionValue };
-    }
-    chosen[spec.bind] = [];
-  }
-  for (const spec of specs) {
-    const targets = chosen[spec.bind] ?? [];
-    chosen[spec.bind] = targets;
-    if (targets.length > 0) {
-      env.ctx.events.push(targetedEvent(item, targets, state));
-    }
-  }
-  return { did: false, value: [], retarget: chosen, remodes: item.frame?.modes ?? [] };
-}
-
-const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
-  run(draft, _step, env): StepOutcome {
-    const state = draft as GameState;
-    const item = resolvingItem(state);
-    if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
-    const mode = modeStepOf(effectOfItem(state, item, env.ctx.defs));
-    if (mode)
-      return {
-        ask: modeRequest(mode, item, state, { defs: env.ctx.defs, rules: env.ctx.rules }),
-        seat: item.controller,
-        memo: "modes",
-      };
-    return remakeOwn(state, { ...item, frame: env.frame }, 0, {}, env);
-  },
-  resume(draft, _step, answer, env, memo): StepOutcome {
-    const state = draft as GameState;
-    const item = resolvingItem(state);
-    if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
-    if (memo === "modes") {
-      const modes = (answer as string[]).map(Number).sort((a, b) => a - b);
-      const step = modeStepOf(effectOfItem(state, item, env.ctx.defs));
-      if (step?.excludeChosenThisTurn === true && item.sourceId !== undefined) {
-        for (const mode of modes) markModeChosen(draft, item.sourceId, item.abilityId, mode);
-      }
-      return remakeOwn(state, { ...item, frame: { ...env.frame, modes } }, 0, {}, env);
-    }
-    const saved = memo as unknown as RemakeMemo;
-    const remade = { ...item, frame: { ...env.frame, modes: saved.modes } };
-    const specs = remadeSpecs(state, remade, env.ctx.defs);
-    const chosen = { ...saved.chosen, [specs[saved.index]!.bind]: answer as CardInstanceId[] };
-    return remakeOwn(state, remade, saved.index + 1, chosen, env);
+    return {
+      did: false,
+      value: [],
+      retarget: next.targets,
+      remodes: next.modes,
+      invalid: next.invalid ?? [],
+      rebind: step.bindings,
+    };
   },
 };
 
@@ -565,5 +543,5 @@ export const CHAIN_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object
   counter: counterHandler as StepHandler,
   playAgain: playAgainHandler as StepHandler,
   newChoices: newChoicesHandler as StepHandler,
-  remakeChoices: remakeChoicesHandler as StepHandler,
+  repeatExecution: repeatExecutionHandler as StepHandler,
 });

@@ -254,7 +254,12 @@ export function modeBounds(decision: PendingDecision): ModeBounds {
 const modes = (n: number) => `${n} ${n === 1 ? "mode" : "modes"}`;
 
 /** How many modes to choose, in player words: "Choose 1 mode.", "Choose up to 2 modes."… */
-export function modeInstruction({ min, max }: ModeBounds): string {
+export function modeInstruction(bounds: ModeBounds, execution: string | null = null): string {
+  const phrase = modePhrase(bounds);
+  return execution === null ? phrase : `${capitalize(execution)}: ${phrase}`;
+}
+
+function modePhrase({ min, max }: ModeBounds): string {
   if (min === max) return `Choose ${modes(max)}.`;
   if (min === 0) return `Choose up to ${modes(max)}.`;
   return `Choose ${min} to ${modes(max)}.`;
@@ -508,6 +513,24 @@ function targetPhrase({ min, max }: ObjectBounds): string {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** 820.2: "2nd execution" on a choice made for an additional execution of a [Repeat]. */
+export function executionLabel(decision: PendingDecision): string | null {
+  const execution = decision.params.execution;
+  if (typeof execution !== "number") return null;
+  const suffix = execution === 2 ? "nd" : execution === 3 ? "rd" : "th";
+  return `${execution}${suffix} execution`;
+}
+
+/** What the earlier executions chose, by name: "Already chosen: Annie, Poro." */
+export function earlierChoices(
+  decision: PendingDecision,
+  nameOf: (id: string) => string,
+): string | null {
+  const earlier = decision.params.earlier;
+  if (!Array.isArray(earlier) || earlier.length === 0) return null;
+  return `Already chosen: ${earlier.map((id) => nameOf(String(id))).join(", ")}.`;
+}
+
 /** "Source: phrase", or "Phrase." without a known source. */
 const withSource = (phrase: string, source: string | null) =>
   source === null ? `${capitalize(phrase)}.` : `${source}: ${phrase}`;
@@ -532,9 +555,16 @@ export function objectsPrompt(
   }
   const action = typeof decision.params.action === "string" ? decision.params.action : undefined;
   const verb = action === undefined ? undefined : OBJECT_VERBS[action];
-  if (verb !== undefined) return withSource(verb(countPhrase(bounds, noun)), source);
-  if (decision.params.target === true) return withSource(`choose ${targetPhrase(bounds)}`, source);
-  return withSource(`choose ${countPhrase(bounds, noun)}`, source);
+  const execution = executionLabel(decision);
+  const named =
+    execution === null
+      ? source
+      : source === null
+        ? capitalize(execution)
+        : `${source} (${execution})`;
+  if (verb !== undefined) return withSource(verb(countPhrase(bounds, noun)), named);
+  if (decision.params.target === true) return withSource(`choose ${targetPhrase(bounds)}`, named);
+  return withSource(`choose ${countPhrase(bounds, noun)}`, named);
 }
 
 /**

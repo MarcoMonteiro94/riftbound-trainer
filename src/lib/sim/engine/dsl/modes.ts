@@ -33,7 +33,13 @@ import type {
 } from "../types";
 import type { ExecutorFrame } from "./interpreter";
 import type { ChooseModeStep, Step } from "./step";
-import { effectOfItem, frameOfItem, modeViable, type FinalizeOutcome } from "./targets";
+import {
+  effectOfItem,
+  executionView,
+  frameOfItem,
+  modeViable,
+  type FinalizeOutcome,
+} from "./targets";
 
 /** The key of the mode choice among a play's choices (`FinalizationRequest.answers`). */
 export const MODES_CHOICE_KEY = "modes";
@@ -163,9 +169,16 @@ function recordModes(
   item: Draft<ChainItem>,
   modes: readonly number[],
   step: ChooseModeStep | undefined,
+  execution = 1,
 ): void {
   item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
-  (item.frame as { modes: number[] }).modes = [...modes];
+  if (execution === 1) {
+    (item.frame as { modes: number[] }).modes = [...modes];
+  } else {
+    const repeated = (item.frame.repeatModes ?? []).map((chosen) => [...chosen]);
+    repeated[execution - 2] = [...modes];
+    (item.frame as { repeatModes?: number[][] }).repeatModes = repeated;
+  }
   if (step?.excludeChosenThisTurn === true && item.sourceId !== undefined) {
     for (const mode of modes) markModeChosen(draft, item.sourceId, item.abilityId, mode);
   }
@@ -182,20 +195,42 @@ function unchosen(item: ChainItem, step: ChooseModeStep | undefined): step is Ch
  */
 export const chooseModes: ChooseHook = (draft, item, env: FinalizationEnv) => {
   if (item.origin === "triggered") return;
+  chooseExecutionModes(draft, item, env, 1);
+};
+
+/**
+ * The modes of one execution of `item` (820.2.a: each may choose its own).
+ * False while the choice is awaited.
+ */
+export function chooseExecutionModes(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  env: FinalizationEnv,
+  execution: number,
+): boolean {
   const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, env.defs));
-  if (!unchosen(item as ChainItem, step)) return;
+  const view = executionView(item as ChainItem, execution);
+  if (!unchosen(view, step)) return true;
   if (!env.choose) throw new InternalEngineError("chooseModes needs a chooser");
-  const request = modeRequest(step, item as ChainItem, draft as GameState, {
+  // What the other executions chose does not limit this one's targets.
+  const own = { ...view, frame: { ...view.frame!, targets: {}, modes: [] } };
+  const request = modeRequest(step, own, draft as GameState, {
     defs: env.defs,
     rules: env.rules,
   });
   if (request.modes.length < step.count) {
     env.reject("no_legal_targets", "No legal mode to choose (355.3)");
   }
-  const answer = env.choose(MODES_CHOICE_KEY, item.frame?.actor ?? item.controller, request);
+  const answer = env.choose(
+    execution === 1 ? MODES_CHOICE_KEY : `${MODES_CHOICE_KEY}#${execution}`,
+    item.frame?.actor ?? item.controller,
+    execution === 1 ? request : { ...request, execution },
+  );
   // Awaited: the play is redone with the answer.
-  if (answer !== undefined) recordModes(draft, item, modeIndices(answer), step);
-};
+  if (answer === undefined) return false;
+  recordModes(draft, item, modeIndices(answer), step, execution);
+  return true;
+}
 
 /**
  * 355.3, 402: a triggered item chooses its modes as it is finalized. "waiting"

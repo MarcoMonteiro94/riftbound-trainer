@@ -330,6 +330,47 @@ export function frameOfItem(item: ChainItem): ExecutorFrame {
 }
 
 /* ---------------------------------------------------------------- */
+/*  [Repeat] (820.2)                                                */
+/* ---------------------------------------------------------------- */
+
+/*
+ * The choices of each additional execution are made as the spell is played and
+ * kept in the item's frame: targets under `bind#<execution>` in `targets` (so
+ * what counts an item's targets, Deflect and "chooses me" included, counts
+ * every choice), modes in `repeatModes`.
+ */
+
+/** The key in `frame.targets` of `bind` chosen for `execution` (1 is the first). */
+export function executionBind(bind: string, execution: number): string {
+  return execution === 1 ? bind : `${bind}#${execution}`;
+}
+
+/** The executions `item` chose for: 1, and one for each [Repeat] with choices. */
+export function executionsOf(item: ChainItem): number[] {
+  const found = new Set([1]);
+  for (const key of Object.keys(item.frame?.targets ?? {})) {
+    const [, execution] = key.split("#");
+    if (execution !== undefined) found.add(Number(execution));
+  }
+  (item.frame?.repeatModes ?? []).forEach((modes, index) => {
+    if (modes.length > 0) found.add(index + 2);
+  });
+  return [...found].sort((a, b) => a - b);
+}
+
+/** `item` as one execution sees it: its own targets (by plain `bind`) and modes. */
+export function executionView(item: ChainItem, execution: number): ChainItem {
+  const frame = frameOfItem(item);
+  const targets: Record<string, readonly CardInstanceId[]> = {};
+  for (const [key, ids] of Object.entries(frame.targets)) {
+    const [bind, suffix] = key.split("#");
+    if (Number(suffix ?? 1) === execution) targets[bind!] = ids;
+  }
+  const modes = execution === 1 ? frame.modes : (frame.repeatModes?.[execution - 2] ?? []);
+  return { ...item, frame: { ...frame, targets, modes } };
+}
+
+/* ---------------------------------------------------------------- */
 /*  Legality (355.9, 359.3.e.2)                                     */
 /* ---------------------------------------------------------------- */
 
@@ -659,13 +700,24 @@ function recordTargets(item: Draft<ChainItem>, bind: string, targets: readonly C
  */
 export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => {
   if (item.origin === "triggered") return;
+  chooseExecutionTargets(draft, item, env, 1);
+};
+
+/** The target choices of one execution of `item` (820.2: each makes its own). */
+export function chooseExecutionTargets(
+  draft: Parameters<ChooseHook>[0],
+  item: Draft<ChainItem>,
+  env: FinalizationEnv,
+  execution: number,
+): void {
   const state = draft as GameState;
   const program = effectOfItem(state, item as ChainItem, env.defs);
-  const frame = frameOfItem(item as ChainItem);
+  const view = executionView(item as ChainItem, execution);
+  const frame = view.frame!;
   const conditionCtx = env.rules ? evalCtxOf(frame, env.defs, env.rules) : undefined;
   const rawSpecs = targetSpecsOf(
     program,
-    item.frame?.modes ?? [],
+    frame.modes,
     undefined,
     conditionCtx === undefined ? undefined : (step) => ifAtPlay(state, step, conditionCtx),
   );
@@ -702,6 +754,14 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
           ),
       );
 
+  /** What the executions before this one chose, for the player to read. */
+  const earlier =
+    execution === 1
+      ? []
+      : Object.entries(frameOfItem(item as ChainItem).targets).flatMap(([key, ids]) =>
+          Number(key.split("#")[1] ?? 1) < execution ? [...ids] : [],
+        );
+
   // The targets chosen so far. Once a choice is awaited, the later ones are
   // only checked: each is made when the play is redone with the answers.
   const known: Record<string, CardInstanceId[]> = { ...frame.targets } as Record<
@@ -722,17 +782,18 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     if (options.length === 0 && !restPossible(index + 1, { ...known, [spec.bind]: [] })) {
       noTarget(spec, options);
     }
+    const request = targetRequest(
+      spec,
+      options,
+      splitBonusOf(state, spec, item.controller, env.defs, env.rules),
+      state,
+      evalCtxOf(frame, env.defs, env.rules, known),
+      program,
+    );
     const answer = env.choose(
-      targetChoiceKey(spec.bind),
+      targetChoiceKey(executionBind(spec.bind, execution)),
       frame.actor ?? item.controller,
-      targetRequest(
-        spec,
-        options,
-        splitBonusOf(state, spec, item.controller, env.defs, env.rules),
-        state,
-        evalCtxOf(frame, env.defs, env.rules, known),
-        program,
-      ),
+      execution === 1 ? request : { ...request, execution, earlier },
     );
     if (answer === undefined) {
       awaiting = true;
@@ -740,12 +801,12 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     }
     const targets = answer as CardInstanceId[];
     known[spec.bind] = targets;
-    recordTargets(item, spec.bind, targets);
+    recordTargets(item, executionBind(spec.bind, execution), targets);
     if (targets.length > 0) {
       env.events?.push(targetedEvent(item as ChainItem, targets, state));
     }
   }
-};
+}
 
 /**
  * 355.8, 355.3: whether mode `mode` of the effect can still be played, i.e.
@@ -1183,7 +1244,7 @@ export function remakeOptions(
  */
 export function recordNewTargets(
   item: Draft<ChainItem>,
-  specs: readonly TargetSpec[],
+  choices: readonly { readonly bind: string; readonly spec: TargetSpec }[],
   chosen: Readonly<Record<string, readonly CardInstanceId[]>>,
   events: GameEvent[],
   state?: GameState,
@@ -1191,9 +1252,9 @@ export function recordNewTargets(
   item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
   item.frame.targets = {};
   delete item.frame.invalid;
-  for (const spec of specs) {
-    const targets = chosen[spec.bind] ?? [];
-    recordTargets(item, spec.bind, targets);
+  for (const { bind } of choices) {
+    const targets = chosen[bind] ?? [];
+    recordTargets(item, bind, targets);
     if (targets.length > 0) events.push(targetedEvent(item as ChainItem, targets, state));
   }
 }

@@ -239,26 +239,32 @@ describe("Repeat (820)", () => {
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
     answer(game, [first!]);
     answer(game, true);
-    game.passBoth();
-    // The first execution exhausted its target; the second asks again.
-    expect(game.state.cards[first!]!.exhausted).toBe(true);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
+    // 820.2: the second execution's target is chosen as it is played too.
+    expect(game.state.pendingDecision).toMatchObject({
+      kind: "chooseObjects",
+      seat: "p1",
+      params: { execution: 2 },
+    });
     answer(game, [second!]);
     expect(game.state.pendingDecision).toBeNull();
+    game.passBoth();
+    expect(game.state.cards[first!]!.exhausted).toBe(true);
     expect(game.state.cards[second!]!.exhausted).toBe(true);
   });
 
-  it("chooses modes again before the repeated execution", () => {
+  it("chooses the repeated execution's mode as it is played (820.2.a)", () => {
     const game = setup(
       repeater({ kind: "chooseMode", count: 1, modes: [draw1, { kind: "draw", amount: 2 }] }),
     );
     game.play("repeater", { payWith: exhaust(game, 1) });
     answer(game, ["0"]);
     answer(game, true);
-    game.passBoth();
-    expect(handSize(game)).toBe(1);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode" });
+    expect(game.state.pendingDecision).toMatchObject({
+      kind: "chooseMode",
+      params: { execution: 2 },
+    });
     answer(game, ["1"]);
+    game.passBoth();
     expect(handSize(game)).toBe(3);
     expect(game.state.pendingDecision).toBeNull();
   });
@@ -268,7 +274,6 @@ describe("Repeat (820)", () => {
     game.play("repeater", { payWith: exhaust(game, 1) });
     answer(game, ["0"]);
     answer(game, true);
-    game.passBoth();
     answer(game, ["1"]);
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
     const [target] = game.state.players.p2.base;
@@ -277,6 +282,7 @@ describe("Repeat (820)", () => {
     expect(hashState(applyIntent(checkpoint, result.intent, game.defs).state)).toBe(
       hashState(game.state),
     );
+    game.passBoth();
     expect(game.state.cards[target!]!.exhausted).toBe(true);
     expect(handSize(game)).toBe(1);
   });
@@ -313,7 +319,8 @@ describe("Repeat (820)", () => {
       params: { cost: { energy: 3, power: ["A", "A"] } },
     });
     answer(game, true);
-    expect(readyRunes(game)).toBe(3);
+    // 809.1.c: the only unit is chosen again for the second execution: Deflect again.
+    expect(game.state.chain.items.at(-1)!.paidCost!.power).toHaveLength(4);
     game.passBoth();
     expect(game.state.pendingDecision).toBeNull();
   });

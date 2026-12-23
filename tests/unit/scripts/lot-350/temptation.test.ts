@@ -142,7 +142,9 @@ describe("Temptation: [Repeat] [2]. Move an enemy unit to a location where there
     // [Repeat] is asked after the target and before resolution.
     expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo" });
     game.decide(true);
-    driveDestinations(game, [[b!], [c!], [a!]]);
+    // 820.2: the second enemy unit is chosen as it is played; destinations, on resolution.
+    game.decide([c!]);
+    driveDestinations(game, [[b!], [a!]]);
     expect(game.state.runePools.p1.energy).toBe(0);
     expect(game.state.battlefields[0]!.units).toEqual([b!, a!, c!]);
     expect(game.state.battlefields[1]!.units).toEqual([]);

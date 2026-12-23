@@ -22,6 +22,7 @@ import {
   ONLY_FRIENDLY_TARGETS_WARNING,
   autoPlayPreview,
   autoPlaySummary,
+  executionLabel,
   targetSides,
   targetSidesLabel,
   type CardView,
@@ -228,6 +229,8 @@ export function PlayTable({
     decisionId: string;
     cardId: string;
     name: string;
+    /** 820.2: the latest [Repeat] execution whose choice opened on the table. */
+    execution?: number;
   } | null>(null);
   // #579: the pick learns, in the same update, that the choice is a play's
   // target, so one tap answers it and the phone opens no sheet over the hand.
@@ -269,6 +272,21 @@ export function PlayTable({
         name: pendingTarget.name,
       });
     }
+  }
+  // #1407: each execution of a [Repeat] starts its choices on the table, like the first one.
+  const nextExecution = view.pendingDecision?.params.execution;
+  if (
+    targetSource !== null &&
+    view.pendingDecision?.seat === me &&
+    view.pendingDecision.kind === "chooseObjects" &&
+    typeof nextExecution === "number" &&
+    nextExecution > (targetSource.execution ?? 1)
+  ) {
+    setTargetSourceState({
+      ...targetSource,
+      decisionId: view.pendingDecision.id,
+      execution: nextExecution,
+    });
   }
   if (rejection !== null && rejection.nonce !== rejectionNonce.current) {
     rejectionNonce.current = rejection.nonce;
@@ -1067,6 +1085,9 @@ export function PlayTable({
                   <ToastIcon kind="target" />
                   <p>
                     Choose target from {targetMode.sourceName}
+                    {pendingDecision !== null && executionLabel(pendingDecision) !== null
+                      ? ` (${executionLabel(pendingDecision)})`
+                      : null}
                     {targetTally !== null ? (
                       <>
                         {" · "}
