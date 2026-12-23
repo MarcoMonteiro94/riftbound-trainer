@@ -20,13 +20,13 @@ describe("uploadFeedbackScreenshot (#1232)", () => {
   it("posts the file to the server upload route and returns the URL", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       jsonResponse(200, {
-        url: "https://example.test/storage/v1/object/public/feedback-screenshots/u/shot.png",
+        path: "u/shot.png",
       }),
     );
     const result = await uploadFeedbackScreenshot(pngFile());
     expect(result).toEqual({
       ok: true,
-      url: "https://example.test/storage/v1/object/public/feedback-screenshots/u/shot.png",
+      path: "u/shot.png",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;

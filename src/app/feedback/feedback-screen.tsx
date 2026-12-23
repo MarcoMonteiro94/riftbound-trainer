@@ -526,6 +526,42 @@ export function FeedbackDetailScreen({ id }: FeedbackDetailScreenProps) {
   );
 }
 
+/** The private screenshot (#1465): a short text replaces it when it can't be loaded. */
+function ScreenshotCard({ url }: { readonly url: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <section className={styles.card} aria-labelledby="feedback-screenshot-title">
+      <div className={styles.cardHeadRow}>
+        <h2 id="feedback-screenshot-title" className={styles.cardTitle}>
+          Screenshot
+        </h2>
+        {failed ? null : (
+          <a href={url} target="_blank" rel="noopener noreferrer" className={styles.inlineLink}>
+            Open full size
+            <ExternalLink aria-hidden="true" size={13} strokeWidth={1.8} />
+          </a>
+        )}
+      </div>
+      {failed ? (
+        <p className={styles.muted} data-testid="feedback-screenshot-unavailable">
+          Screenshot unavailable right now.
+        </p>
+      ) : (
+        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.screenshotFrame}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={url}
+            alt="Feedback screenshot"
+            className={styles.screenshot}
+            data-testid="feedback-screenshot"
+            onError={() => setFailed(true)}
+          />
+        </a>
+      )}
+    </section>
+  );
+}
+
 function FeedbackDetailContent({
   item,
   onUpdated,
@@ -580,36 +616,7 @@ function FeedbackDetailContent({
           </section>
 
           {item.screenshotUrl !== null ? (
-            <section className={styles.card} aria-labelledby="feedback-screenshot-title">
-              <div className={styles.cardHeadRow}>
-                <h2 id="feedback-screenshot-title" className={styles.cardTitle}>
-                  Screenshot
-                </h2>
-                <a
-                  href={item.screenshotUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.inlineLink}
-                >
-                  Open full size
-                  <ExternalLink aria-hidden="true" size={13} strokeWidth={1.8} />
-                </a>
-              </div>
-              <a
-                href={item.screenshotUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.screenshotFrame}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.screenshotUrl}
-                  alt="Feedback screenshot"
-                  className={styles.screenshot}
-                  data-testid="feedback-screenshot"
-                />
-              </a>
-            </section>
+            <ScreenshotCard key={item.screenshotUrl} url={item.screenshotUrl} />
           ) : null}
 
           {context !== null ? (

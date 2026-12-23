@@ -134,6 +134,36 @@ export const bugReportContextSchema = z.strictObject({
   logTruncated: z.boolean().optional(),
 });
 
+export const SCREENSHOT_PATH_MESSAGE = "The screenshot is invalid. Attach it again.";
+
+const SCREENSHOT_PATH =
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/\d{1,16}\.(png|jpg|webp|gif)$/;
+
+/** `{userId}/{timestamp}.{ext}`, the only shape the upload route produces (#1465). */
+export function isScreenshotPath(value: string): boolean {
+  return SCREENSHOT_PATH.test(value);
+}
+
+/** A screenshot path inside that account's own folder. */
+export function isOwnScreenshotPath(value: string, userId: string): boolean {
+  return isScreenshotPath(value) && value.startsWith(`${userId}/`);
+}
+
+/** Content type of a stored screenshot, from its extension. */
+export function screenshotContentType(path: string): string {
+  const ext = path.slice(path.lastIndexOf(".") + 1);
+  return ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+}
+
+/** Access rule of a feedback and of its screenshot: its author or an admin. */
+export function canViewFeedback(
+  item: { readonly userId: string },
+  userId: string,
+  admin: boolean,
+): boolean {
+  return admin || item.userId === userId;
+}
+
 function trimmedString(max: number, required: string, tooLong: string) {
   return z
     .string()
@@ -153,12 +183,10 @@ export const submitFeedbackInputSchema = z.strictObject({
     "Describe what happened.",
     `Keep the description to ${FEEDBACK_DESCRIPTION_MAX.toLocaleString("en-US")} characters or fewer.`,
   ),
-  screenshotUrl: z
+  /** Path in the screenshot bucket, as returned by the upload route (#1465). */
+  screenshotPath: z
     .string()
-    .trim()
-    .max(2048, "Screenshot URL is too long.")
-    .url("Screenshot URL is invalid.")
-    .refine((value) => /^https?:\/\//i.test(value), "Screenshot URL must use http or https.")
+    .refine((value) => isScreenshotPath(value), SCREENSHOT_PATH_MESSAGE)
     .optional(),
   context: bugReportContextSchema.optional(),
 });
@@ -263,7 +291,7 @@ export function toFeedbackDetailPayload(
     type: item.type,
     title: item.title,
     description: item.description,
-    screenshotUrl: item.screenshotUrl,
+    screenshotUrl: item.screenshotUrl === null ? null : `/api/feedback/${item.id}/screenshot`,
     status: item.status,
     adminResponse: item.adminResponse,
     respondedAt: item.respondedAt === null ? null : item.respondedAt.toISOString(),

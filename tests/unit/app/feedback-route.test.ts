@@ -237,7 +237,7 @@ describe("GET/POST /api/feedback (#1210)", () => {
         type: "bug",
         title: "  Unit stuck  ",
         description: "  Steps…  ",
-        screenshotUrl: "https://example.test/s.png",
+        screenshotPath: `${USER_A.id}/1.png`,
         context: CONTEXT,
       }),
     );
@@ -248,9 +248,36 @@ describe("GET/POST /api/feedback (#1210)", () => {
       type: "bug",
       title: "Unit stuck",
       description: "Steps…",
-      screenshotUrl: "https://example.test/s.png",
+      screenshotUrl: `${USER_A.id}/1.png`,
       context: CONTEXT,
     });
+  });
+
+  it.each([
+    ["another account's path", `${USER_B.id}/1.png`],
+    ["an external URL", "https://example.test/s.png"],
+  ])("refuses %s as the screenshot (#1465)", async (_label, screenshotPath) => {
+    mocks.getSessionUser.mockResolvedValue(USER_A);
+    const response = await POST_FEEDBACK(
+      send("/api/feedback", "POST", {
+        type: "bug",
+        title: "T",
+        description: "D",
+        screenshotPath,
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).message).toBe("The screenshot is invalid. Attach it again.");
+    expect(mocks.createFeedback).not.toHaveBeenCalled();
+  });
+
+  it("points the detail at the site's own screenshot route (#1465)", async () => {
+    mocks.getSessionUser.mockResolvedValue(USER_A);
+    mocks.getFeedbackById.mockResolvedValue({ ...DETAIL, screenshotUrl: `${USER_A.id}/1.png` });
+    const response = await GET_DETAIL(get(`/api/feedback/${FEEDBACK_ID}`), {
+      params: Promise.resolve({ id: FEEDBACK_ID }),
+    });
+    expect((await response.json()).screenshotUrl).toBe(`/api/feedback/${FEEDBACK_ID}/screenshot`);
   });
 
   it("rejects invalid submissions with the first English validation message", async () => {

@@ -57,5 +57,5 @@ export async function POST(request: Request): Promise<Response> {
     }
     return json({ error: stored.code, message: stored.message }, 502);
   }
-  return json({ url: stored.url }, 200);
+  return json({ path: stored.path }, 200);
 }

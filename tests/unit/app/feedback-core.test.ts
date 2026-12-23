@@ -68,32 +68,26 @@ describe("feedback contracts (#1210)", () => {
     expect(ok.context?.turn).toBe(3);
   });
 
+  const BASE = { type: "bug", title: "Title", description: "text" };
+
   it.each([
     ["whitespace title", { type: "bug", title: "   ", description: "text" }],
     ["whitespace description", { type: "bug", title: "Title", description: "  " }],
     ["too long title", { type: "bug", title: "x".repeat(201), description: "text" }],
     ["bad type", { type: "other", title: "Title", description: "text" }],
-    [
-      "bad screenshot URL",
-      { type: "bug", title: "Title", description: "text", screenshotUrl: "nope" },
-    ],
-    [
-      "ftp screenshot URL",
-      { type: "bug", title: "Title", description: "text", screenshotUrl: "ftp://x/y.png" },
-    ],
+    ["external screenshot URL", { ...BASE, screenshotPath: "https://example.test/f.png" }],
+    ["traversal screenshot path", { ...BASE, screenshotPath: "a/../b/1.png" }],
+    ["the old screenshotUrl field", { ...BASE, screenshotUrl: "https://example.test/f.png" }],
     ["client userId", { type: "bug", title: "Title", description: "text", userId: "u" }],
   ])("rejects %s", (_label, input) => {
     expect(submitFeedbackInputSchema.safeParse(input).success).toBe(false);
   });
 
-  it("accepts only http(s) screenshot URLs", () => {
-    const parsed = submitFeedbackInputSchema.parse({
-      type: "feedback",
-      title: "Idea",
-      description: "Add a mode",
-      screenshotUrl: "https://example.test/f.png",
-    });
-    expect(parsed.screenshotUrl).toBe("https://example.test/f.png");
+  it("accepts a bucket path as the screenshot", () => {
+    const path = "11111111-1111-4111-8111-111111111111/1234.webp";
+    expect(submitFeedbackInputSchema.parse({ ...BASE, screenshotPath: path }).screenshotPath).toBe(
+      path,
+    );
   });
 
   it("validates the bug context shape", () => {
