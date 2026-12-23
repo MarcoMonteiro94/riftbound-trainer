@@ -439,11 +439,23 @@ function projectFor(state: GameState, viewer: Seat | null, openSpectator = false
     void _ability;
     return { ...rest, defId: HIDDEN_DEF_ID };
   });
+  const pendingKillTriggers =
+    state.pendingKillTriggers === undefined
+      ? undefined
+      : state.pendingKillTriggers.map((watch) =>
+          hiddenSource(watch.sourceId, watch.defId) ? { ...watch, defId: null } : watch,
+        );
 
   // Everything but `cards` goes through the generic walk, so a new field is
   // hidden by default. Handles are not ids of the match, so the projected
   // zones pass through unchanged.
-  const { hiddenFinalizedCards, hiddenMulligan, ...publicState } = state;
+  const {
+    hiddenFinalizedCards,
+    hiddenMulligan,
+    pendingKillTriggers: _pendingKillTriggers,
+    ...publicState
+  } = state;
+  void _pendingKillTriggers;
   void hiddenFinalizedCards;
   void hiddenMulligan;
   const swept = mapCardIds(
@@ -454,6 +466,7 @@ function projectFor(state: GameState, viewer: Seat | null, openSpectator = false
       battlefields,
       chain,
       pendingTriggers,
+      ...(pendingKillTriggers === undefined ? {} : { pendingKillTriggers }),
       pendingDecision,
       replacements: state.replacements.filter((effect) => effect.script === undefined),
       abilityUses:

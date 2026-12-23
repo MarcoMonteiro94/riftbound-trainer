@@ -24,6 +24,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/replay/table-1384.test.ts": 156.9,
   "tests/unit/ai/decision-invariant.test.ts": 149.3,
   "tests/unit/ai/mass-invariants.test.ts": 108.7,
+  "tests/unit/scripts/kill-trigger-fuzz-1422.test.ts": 101.3,
   "tests/unit/replay/replay.test.ts": 98.9,
   "tests/unit/ai/issue-1407-repeat-matches.test.ts": 90,
   "tests/unit/ai/resolution-costs-bots.test.ts": 90,

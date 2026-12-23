@@ -12,8 +12,9 @@
  *   plus the `bonusDamage` effects of the controller (summed once, 714).
  *   `bindLethal` is the result "If this kills it" reads (#148): a lethal Deal
  *   only kills in the next Cleanup (323.4), so the step records right after
- *   marking which units its damage made lethal, and the `dealtLethal` condition
- *   reads that.
+ *   marking which units its damage made lethal, with the damage that did it
+ *   (#1422); the `dealtLethal` condition is decided in the Cleanup after the
+ *   player's replacement choice.
  * - `prevent` (438): a Delayed Replacement of `dealDamage` on units
  *   (`PREVENT_KIND`, `replacement.ts`); it is not a card effect that stays: it
  *   ends when its Prevent Value is used up or its window closes.
@@ -44,17 +45,12 @@ import { addEffect, sourceOnBoard, turnWindowEnd, thisTurnEnded } from "../../la
 import { changeController, moveGears, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
 import { queueConquerEffects } from "../triggers";
-import {
-  killWouldBeReplaced,
-  perform,
-  PREVENT_KIND,
-  type ReplaceableEvent,
-  type ReplacementEffect,
-} from "../../replacement";
+import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import {
   isUnitLike,
   type CardInstanceId,
+  type DamageInfo,
   type GameState,
   type Location,
   type Seat,
@@ -264,8 +260,14 @@ function noDeal(bindLethal: string | undefined): StepOutcome {
   return {
     did: false,
     value: [],
-    ...(bindLethal === undefined ? {} : { binds: { [bindLethal]: [] } }),
+    ...(bindLethal === undefined
+      ? {}
+      : { binds: { [bindLethal]: [] }, lethal: { [bindLethal]: [] } }),
   };
+}
+
+function copyDamage(info: DamageInfo): DamageInfo {
+  return { ...info, ...(info.sources === undefined ? {} : { sources: [...info.sources] }) };
 }
 
 /**
@@ -341,30 +343,23 @@ function dealHits(
   markCleanup(draft, "effectsChanged");
   const hit = marked.map((m) => m.unit);
   if (bindLethal === undefined) return done(hit);
-  // The result is read now, with the damage marked and before the Cleanup kills (323.4): the
-  // unit has lethal damage (142.4.b) that this Deal brought it to, not one it already had.
-  const lethal = hit.filter((unit) => {
-    if (already.has(unit) || !hasLethalDamage(draft as GameState, env.ctx, unit)) return false;
-    // 370.1.a.1, 429.5.c: a death that a replacement would prevent (Guardian
-    // Angel) is not killed by this Deal, so "If this kills it" is false.
-    const last = draft.cards[unit]!.lastDamage;
-    const kill: Extract<ReplaceableEvent, { kind: "kill" }> = {
-      kind: "kill",
-      unit,
-      cause: "lethal",
-      attributedTo: last?.source ?? null,
-      ...(last?.responsible === undefined ? {} : { attributedBy: last.responsible }),
-      ...(last?.sourceType === undefined ? {} : { attributedSourceType: last.sourceType }),
-      ...(last?.sources !== undefined && last.sources.length > 1
-        ? { attributedToAll: [...last.sources] }
-        : {}),
-    };
-    return !killWouldBeReplaced(draft as GameState, kill, {
-      rules: env.ctx.rules,
-      defs: env.ctx.defs,
-    });
+  // 142.4.b: what was already lethal before this Deal did not die because of it.
+  // The hits keep the damage that made them lethal (#1422): "If this kills it"
+  // waits for the Cleanup to know whether that unit dies or a replacement saves
+  // it (388.2, 388.3, 370.1.a.1, 429.5.c).
+  const candidates = hit.filter(
+    (unit) => !already.has(unit) && hasLethalDamage(draft as GameState, env.ctx, unit),
+  );
+  const lethalHits = candidates.map((unit) => {
+    const info = draft.cards[unit]!.lastDamage;
+    if (info === null) throw new InternalEngineError(`A lethal Deal left no damage on ${unit}`);
+    return { unit, damage: copyDamage(info) };
   });
-  return { ...done(hit), binds: { [bindLethal]: lethal } };
+  return {
+    ...done(hit),
+    binds: { [bindLethal]: candidates },
+    lethal: { [bindLethal]: lethalHits },
+  };
 }
 
 const deal: StepHandler<DealStep> = {

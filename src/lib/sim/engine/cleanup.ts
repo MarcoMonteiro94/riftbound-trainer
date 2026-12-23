@@ -26,6 +26,7 @@ import { combatDesignations, recallAttackers, stageCombats, startCombat } from "
 import { runCombatTask } from "./combat-resolution";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { orderSimultaneousDeaths } from "./replacement";
+import { pushCarriedTrigger } from "./dsl/reflexive";
 import { expireDelayed } from "./dsl/delayed";
 import { InternalEngineError } from "./errors";
 import {
@@ -44,6 +45,7 @@ import type {
   CardDefinitionMap,
   CardInstanceId,
   CleanupReason,
+  DamageInfo,
   GameEvent,
   GameState,
   Seat,
@@ -276,6 +278,13 @@ function victory(draft: Draft<GameState>, { events, defs, rules }: CleanupContex
   return true;
 }
 
+interface LethalKill {
+  readonly unit: CardInstanceId;
+  readonly damage: DamageInfo | null;
+  /** The unit went to the Trash by this kill, not replaced (370.1.a.1). */
+  readonly died: boolean;
+}
+
 /**
  * 323.4, step 3a: every unit with lethal damage (142.4.b) is killed (429.2)
  * through `killUnits`, into its owner's Trash (124: a new object). All lethal
@@ -297,10 +306,15 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
     return name === undefined ? [] : [{ id, name, controller: card.controller }];
   });
   let changed = false;
+  const kills: LethalKill[] = [];
   for (const unit of orderSimultaneousDeaths(draft, lethal, { rules, defs, events }, "lethal")) {
     // An earlier kill (a replacement, a death hook) may have moved it already.
     if (!isOnBoard(draft, unit)) continue;
     const last = draft.cards[unit]!.lastDamage;
+    const damage =
+      last === null
+        ? null
+        : { ...last, ...(last.sources === undefined ? {} : { sources: [...last.sources] }) };
     const attributedTo = last?.source ?? null;
     const plural =
       ctx.special === "combat" &&
@@ -322,11 +336,64 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
       },
       events,
     );
+    const died = executed.some(
+      ({ event, cards }) => event.kind === "kill" && event.unit === unit && cards.length > 0,
+    );
+    kills.push({ unit, damage, died });
     // A kill replaced by something that changed nothing is no change (322):
     // otherwise a "recall instead" on a unit in its Base would loop.
     if (executed.some(({ cards }) => cards.length > 0)) changed = true;
   }
+  resolvePendingKillTriggers(draft, kills);
   return changed;
+}
+
+/** The damage attribution of a kill matches the Deal's (#1422, 429.5.c). */
+function sameDamage(a: DamageInfo, b: DamageInfo): boolean {
+  return (
+    a.source === b.source &&
+    a.responsible === b.responsible &&
+    (a.sourceType ?? null) === (b.sourceType ?? null) &&
+    a.combat === b.combat
+  );
+}
+
+/**
+ * #1422: decide the pending "If this kills it" Reflexive Triggers (388.2,
+ * 388.3) after the Cleanup killed the lethal units: the trigger enters the
+ * Chain only when its unit actually died by that damage. A death replaced
+ * (Sett - The Boss, Unlicensed Armory, Guardian Angel) or a unit that no
+ * longer has lethal damage drops the watch without creating anything.
+ */
+function resolvePendingKillTriggers(draft: Draft<GameState>, kills: readonly LethalKill[]): void {
+  const watches = draft.pendingKillTriggers;
+  if (watches === undefined || watches.length === 0) return;
+  for (const watch of watches) {
+    const kill = kills.find((candidate) => candidate.unit === watch.unit);
+    if (kill === undefined || !kill.died || kill.damage === null) continue;
+    if (!sameDamage(kill.damage, watch.damage)) continue;
+    const times = watch.times ?? 1;
+    for (let i = 0; i < times; i += 1) {
+      // 389.1–389.2: the Pending items are created on the Chain in order, as
+      // the Reflexive Trigger's condition is met (before other triggers of the
+      // same death, as when it was created during the resolution).
+      pushCarriedTrigger(draft, {
+        controller: watch.controller,
+        source: watch.sourceId,
+        defId: watch.defId,
+        step: watch.reflexive.step,
+        may: watch.reflexive.may === true,
+        bindings: watch.reflexive.bindings,
+        ...(watch.reflexive.sourceType === undefined
+          ? {}
+          : { sourceType: watch.reflexive.sourceType }),
+        ...(watch.reflexive.eventBattlefield === undefined
+          ? {}
+          : { eventBattlefield: watch.reflexive.eventBattlefield }),
+      });
+    }
+  }
+  delete draft.pendingKillTriggers;
 }
 
 /**

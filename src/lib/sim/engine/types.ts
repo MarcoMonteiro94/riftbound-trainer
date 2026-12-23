@@ -1193,6 +1193,13 @@ export interface GameState {
    * Player's first, each player ordering their own (383.3.d–383.3.d.1). Public.
    */
   readonly pendingTriggers: readonly PendingTrigger[];
+  /**
+   * #1422: Reflexive Triggers conditioned on a Deal's lethal damage ("If this
+   * kills it"), waiting for the Cleanup that decides whether the unit dies or
+   * a replacement saves it (388.2, 388.3). Each stores the damage and the unit;
+   * only a death attributed to that damage puts the trigger on `pendingTriggers`.
+   */
+  readonly pendingKillTriggers?: readonly PendingKillTrigger[];
   /** The Delayed Abilities whose window is open (390–393), oldest first. Public. */
   readonly delayed: readonly DelayedInstance[];
   /**
@@ -1206,6 +1213,23 @@ export interface GameState {
   readonly setup?: SetupState;
   /** The last Combat that ended, for triggers queued after its events. Public. */
   readonly lastCombat?: CombatSummary;
+}
+
+/**
+ * #1422: a Reflexive Trigger waiting for its "If this kills it" condition: the
+ * Cleanup must kill `unit` with the kill attributed to `damage` (388.2, 388.3,
+ * 429.5.c). A death replaced (Sett - The Boss, Unlicensed Armory, Guardian
+ * Angel) never meets the condition.
+ */
+export interface PendingKillTrigger {
+  readonly controller: Seat;
+  readonly sourceId: CardInstanceId;
+  readonly defId: string | null;
+  readonly unit: CardInstanceId;
+  readonly damage: DamageInfo;
+  readonly reflexive: ReflexiveTriggerData;
+  /** "Do this N times" (388.1.a): copies of the trigger created when the condition is met. */
+  readonly times?: number;
 }
 
 /**

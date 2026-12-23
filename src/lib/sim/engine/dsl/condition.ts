@@ -221,9 +221,10 @@ export type Condition =
       readonly right: AttributeOperand;
     }
   /**
-   * "If this kills it" (#148): the `deal` that wrote `bound` in its `bindLethal`
-   * dealt lethal damage (142.4.b) to some unit. Read at the moment of the
-   * Deal, not after the Cleanup that kills it (323.4).
+   * "If this kills it" (#148, #1422): the `deal` that wrote `bound` in its
+   * `bindLethal` dealt lethal damage (142.4.b) to some unit. As the condition
+   * of a Reflexive Trigger (388.2, 388.3), it is resolved in the Cleanup that
+   * kills the unit or replaced its death (370.1.a.1, 429.5.c).
    */
   | { readonly kind: "dealtLethal"; readonly bound: string }
   /**

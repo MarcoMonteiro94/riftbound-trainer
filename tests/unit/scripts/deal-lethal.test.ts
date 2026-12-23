@@ -187,8 +187,8 @@ const handOf = (game: Game, seat: Seat) =>
 /** Plays `defId`, answers each pending decision in order and lets it resolve. */
 function cast(game: Game, defId: string, answers: unknown[] = []) {
   game.play(defId);
-  for (const answer of answers) game.decide(answer);
-  game.passBoth();
+  for (const answer of answers) if (game.state.pendingDecision) game.decide(answer);
+  for (let guard = 0; guard < 20 && game.state.chain.items.length > 0; guard++) game.passBoth();
 }
 
 /** p1 plays Disintegrate on a unit of `might` at a battlefield; returns the game and the unit. */
@@ -331,6 +331,7 @@ describe("the result is per Deal and per unit", () => {
     game.play("volley");
     // Up to 2 units chosen, but one: the whole 3 goes to it, no division to ask.
     game.decide([a]);
+    game.passBoth();
     game.passBoth();
     expect(game.state.pendingDecision).toBeNull();
     expect(game.state.cards[b!]!.damage).toBe(0);

@@ -26,6 +26,7 @@ import type { DecisionContext, ResumeContext } from "../decisions";
 import { IllegalIntentError, InternalEngineError } from "../errors";
 import type {
   CardInstanceId,
+  DamageInfo,
   DecisionValue,
   GameEvent,
   GameState,
@@ -82,6 +83,12 @@ import { TARGET_STEP_HANDLERS } from "./targets";
 /* ---------------------------------------------------------------- */
 /*  Frame, handlers and context                                     */
 /* ---------------------------------------------------------------- */
+
+/** #1422: what a Deal made lethal, with the damage that did it (418.6). */
+export interface LethalHit {
+  readonly unit: CardInstanceId;
+  readonly damage: DamageInfo;
+}
 
 /** Who runs the effect and what it already knows. Plain JSON. */
 export interface ExecutorFrame {
@@ -150,6 +157,12 @@ export interface ExecutorFrame {
   readonly hiddenAt?: CardInstanceId;
   /** 359.3: dynamic values fixed when this effect began resolving, by `snapshotKey`. */
   readonly snapshots?: Readonly<Record<string, number>>;
+  /**
+   * #1422: for each `bindLethal` name, the units that Deal made lethal and the
+   * damage that did it. The "If this kills it" condition waits for the Cleanup
+   * to decide whether each one dies or a replacement saves it.
+   */
+  readonly lethal?: Readonly<Record<string, readonly LethalHit[]>>;
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -176,6 +189,8 @@ export type StepOutcome =
        * are written even when the step does less than it says (359.3.e.11).
        */
       readonly binds?: Readonly<Record<string, BoundValue>>;
+      /** #1422: the lethal hits a Deal bound in `bindLethal`. */
+      readonly lethal?: Readonly<Record<string, readonly LethalHit[]>>;
       /** A division of an amount among objects (355.14.e), kept in `frame.splits[bind]`. */
       readonly split?: Readonly<Record<string, number>>;
       /** Locations a step binds (`bindFrom` of a move). */
@@ -359,6 +374,7 @@ export interface ExecutorRun {
     linkSource?: CardInstanceId;
     hiddenAt?: CardInstanceId;
     snapshots?: Record<string, number>;
+    lethal?: Record<string, readonly LethalHit[]>;
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -399,6 +415,23 @@ const runSchema = z.object({
     linkSource: z.string().optional(),
     hiddenAt: z.string().optional(),
     snapshots: z.record(z.string(), z.number()).optional(),
+    lethal: z
+      .record(
+        z.string(),
+        z.array(
+          z.object({
+            unit: z.string(),
+            damage: z.object({
+              source: z.string().nullable(),
+              sources: z.array(z.string()).optional(),
+              responsible: z.enum(["p1", "p2"]),
+              combat: z.boolean(),
+              sourceType: z.enum(["spell", "ability"]).optional(),
+            }),
+          }),
+        ),
+      )
+      .optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(
@@ -592,6 +625,9 @@ function settle(
   for (const [name, value] of Object.entries(outcome.binds ?? {})) {
     run.frame.bindings[name] = copyValue(value);
   }
+  if (outcome.lethal !== undefined) {
+    run.frame.lethal = { ...run.frame.lethal, ...outcome.lethal };
+  }
   if (outcome.locations !== undefined) {
     run.frame.locations = { ...run.frame.locations, ...outcome.locations };
   }
@@ -633,7 +669,10 @@ function skipsInvalid(run: ExecutorRun, step: ActionStep): boolean {
   if (!readsAny(reads, new Set(invalid))) return false;
   run.did = false;
   if (step.bind !== undefined) run.frame.bindings[step.bind] = [];
-  if (step.bindLethal !== undefined) run.frame.bindings[step.bindLethal] = [];
+  if (step.bindLethal !== undefined) {
+    run.frame.bindings[step.bindLethal] = [];
+    run.frame.lethal = { ...run.frame.lethal, [step.bindLethal]: [] };
+  }
   return true;
 }
 
@@ -776,6 +815,54 @@ function chosenModes(run: ExecutorRun, step: ChooseModeStep): number[] {
 
 const YES_NO: DecisionRequest = { kind: "yesNo", yesViable: true };
 
+/** #1422: a deferred "If this kills it" Reflexive Trigger, one per lethal unit. */
+function deferLethalThen(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  step: IfStep,
+  hits: readonly LethalHit[],
+): void {
+  const then = step.then;
+  const inner = then.kind === "doThis" ? then.step : then;
+  const may = then.kind === "doThis" && then.may === true;
+  const times = then.kind === "doThis" ? (then.times ?? 1) : 1;
+  const source = run.frame.source;
+  if (source === null) {
+    throw new InternalEngineError("A lethal Reflexive Trigger needs a source");
+  }
+  const bindings: Record<string, BoundValue> = {};
+  for (const [name, value] of Object.entries({ ...run.frame.targets, ...run.frame.bindings })) {
+    bindings[name] = typeof value === "number" || typeof value === "string" ? value : [...value];
+  }
+  const reflexive = {
+    step: inner,
+    ...(may ? { may: true as const } : {}),
+    bindings,
+    ...(run.frame.sourceType === undefined ? {} : { sourceType: run.frame.sourceType }),
+    ...(run.frame.eventBattlefield === undefined
+      ? {}
+      : { eventBattlefield: run.frame.eventBattlefield }),
+  };
+  for (const hit of hits) {
+    const watch = {
+      controller: actingSeat(run.frame),
+      sourceId: source,
+      defId: draft.cards[source]?.defId ?? null,
+      unit: hit.unit,
+      damage: {
+        ...hit.damage,
+        ...(hit.damage.sources === undefined ? {} : { sources: [...hit.damage.sources] }),
+      },
+      reflexive,
+      ...(times === 1 ? {} : { times }),
+    };
+    draft.pendingKillTriggers = [
+      ...(draft.pendingKillTriggers ?? []),
+      JSON.parse(JSON.stringify(watch)),
+    ] as Draft<GameState>["pendingKillTriggers"];
+  }
+}
+
 /** Execute the node at `path`. False: the run stopped on a decision. */
 function execute(
   draft: Draft<GameState>,
@@ -790,6 +877,16 @@ function execute(
       return true;
     case "if": {
       const { condition, else: otherwise } = step as IfStep;
+      if (condition.kind === "dealtLethal" && run.frame.source !== null) {
+        const hits = run.frame.lethal?.[condition.bound];
+        if (hits !== undefined && hits.length > 0) {
+          // 388.2, 388.3: the condition is decided in the Cleanup, when the
+          // unit dies or a replacement saves it (370.1.a.1, 429.5.c).
+          deferLethalThen(draft, run, step as IfStep, hits);
+          run.did = true;
+          return true;
+        }
+      }
       if (evaluateCondition(draft as GameState, condition, envOf(run, ctx).evalCtx)) {
         run.stack.push({ at: "exec", path: [...path, "then"] });
       } else if (otherwise) {

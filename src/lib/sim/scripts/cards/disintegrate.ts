@@ -3,10 +3,13 @@ import type { CardScript } from "../schema";
 /**
  * "[Action]. Deal 3 to a unit at a battlefield. If this kills it, do this:
  * draw 1." (errata oficial)
- * Lethal damage only kills at the Cleanup (323.4), so the condition reads whether this Deal
- * left the unit with lethal damage (`bindLethal` + `dealtLethal`, #148) that would be killed:
- * a death replaced (Guardian Angel, 370.1.a.1) is not "killed" (429.5.c). The draw is a
- * Reflexive Trigger in its own Chain item (388.2).
+ *
+ * Lethal damage only kills at the Cleanup (323.4), so "If this kills it" is
+ * the condition of the Reflexive Trigger (388.2, 388.3): it is decided when
+ * the Cleanup kills the unit or a replacement saves it (#1422). A death
+ * replaced (Guardian Angel, Sett - The Boss, Unlicensed Armory; 370.1.a.1) is
+ * not "killed" (429.5.c), and the draw only enters the Chain when the kill
+ * happens.
  */
 export const DISINTEGRATE: CardScript = {
   name: "Disintegrate",
