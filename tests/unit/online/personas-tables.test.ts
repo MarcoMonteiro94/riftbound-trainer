@@ -76,6 +76,7 @@ interface HarnessOptions {
   readonly store?: TableStore;
   readonly tables?: number;
   readonly enabled?: boolean;
+  readonly pauseTables?: boolean;
   readonly rankedMatches?: boolean;
   readonly maxConcurrentMatches?: number;
   readonly waitMinMs?: number;
@@ -127,6 +128,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     enabled: options.enabled ?? true,
     maxConcurrentMatches: options.maxConcurrentMatches ?? 3,
     tables: options.tables ?? 2,
+    pauseTables: options.pauseTables ?? true,
     rankedMatches: options.rankedMatches ?? false,
     waitMinMs: options.waitMinMs ?? 0,
     waitMaxMs: options.waitMaxMs ?? 0,
@@ -267,6 +269,8 @@ describe("#1317 persona x persona tables scheduler", () => {
       waitMaxMs: 1_000_000,
       ticketTtlMs: 10_000_000,
       turnTimeScale: 0.001,
+      // Só a prioridade da fila; a pausa tem os testes dela (#1356).
+      pauseTables: false,
       ...FAST_PLAYER,
     });
     await advance(harness, 0);

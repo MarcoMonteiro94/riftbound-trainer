@@ -109,35 +109,24 @@ igual).
 ## Carga no servidor
 
 `scripts/bench/persona-tables-load.ts`: 2 mesas de personas + 1 partida entre
-pessoas no mesmo processo, ritmo real, sob
-`systemd-run --user --scope -p MemoryMax=512M -p CPUQuota=100%`, `taskset -c 0`,
-`NODE_ENV=production`. O atraso do event loop inclui os 5 ms de amostragem.
+pessoas no mesmo processo. Medido de novo na #1356 com o bench **empacotado**
+pelo esbuild e `NODE_ENV=production node`, num container com 1 CPU (90 s).
+Os números antigos (26,1% e 14,4%, via `tsx`) estavam errados: nesse modo o
+`tsx` carrega o build de produção do Immer e o motor roda errado (#1359).
 
-| Medida (90 s, mesmas condições)           |   Planejador 120 | Heurística (controle) |
-| ----------------------------------------- | ---------------: | --------------------: |
-| CPU (% de 1 CPU)                          |             26,1 |                  14,4 |
-| Pico de RSS (MiB)                         |            189,2 |                 174,1 |
-| Atraso do event loop p99 (ms)             |             33,4 |                  33,9 |
-| Maior atraso do event loop (ms)           |            242,7 |                 235,9 |
-| Jogadas das personas                      |               96 |                    68 |
-| Busca por jogada p50 / p95 / máx (ms)     | 2,2 / 852 / 1342 |                     — |
-| Fatia mais longa por busca p95 / máx (ms) |     51,4 / 108,7 |                     — |
+| Medida                                    |    Planejador 120 |    Heurística |
+| ----------------------------------------- | ----------------: | ------------: |
+| CPU (% de 1 CPU)                          |              27,4 |          10,1 |
+| Pico de RSS (MiB)                         |             115,5 |         109,6 |
+| Atraso do event loop p99 (ms)             |              34,2 |          16,1 |
+| Maior atraso do event loop (ms)           |               161 |           162 |
+| Jogadas das personas                      |                98 |           105 |
+| Busca por jogada p50 / p95 / máx (ms)     | 2,5 / 1244 / 2462 | 0 / 0,4 / 0,8 |
+| Fatia mais longa por busca p95 / máx (ms) |           55 / 86 |             — |
 
-Uma segunda execução de 120 s com o planejador, com a máquina mais carregada
-(load ~14), deu 18,5% de CPU, p99 de 27,1 ms, máximo de 411 ms e pico de
-184,2 MiB (sem controle nessa carga). Na #1317 o mesmo cenário usava 9,3% de CPU
-e 173 MiB.
-
-Meta de p99 < 50 ms: **atendida com o orçamento 120** neste bench. O maior atraso
-é parecido com e sem o planejador, então os picos vêm do resto do servidor ou da
-máquina.
-
-`CPUQuota=100%` é um núcleo inteiro deste PC, não o `shared-cpu-1x` da Fly: a
-cota garantida dele é 1/16 de CPU (6,25%), com rajada enquanto houver saldo
-([documentação](https://fly.io/docs/machines/cpu-performance/)). O bench mede o
-atraso do event loop, não se a máquina aguenta; o uso medido neste PC (26% com o
-planejador, 14% com a heurística)
-fica acima da cota garantida. Medir com a cota real fica para outra issue.
+Com 1 CPU inteira a meta de p99 < 50 ms é atendida. Com a cota real do
+`shared-cpu-1x` da Fly ela não é: ver
+[`personas-cpu-1356.md`](./personas-cpu-1356.md).
 
 ### Fatias
 
