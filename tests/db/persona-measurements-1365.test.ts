@@ -44,10 +44,14 @@ beforeAll(async () => {
   oldMigrations = mkdtempSync(path.join(tmpdir(), "rb-migrations-1365-"));
   cpSync(MIGRATIONS, oldMigrations, { recursive: true });
   const journalPath = path.join(oldMigrations, "meta", "_journal.json");
-  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { tag: string }[] };
-  journal.entries = journal.entries.filter((entry) => entry.tag !== TAG);
+  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
+    entries: { idx: number; tag: string }[];
+  };
+  const cut = journal.entries.find((entry) => entry.tag === TAG)?.idx ?? journal.entries.length;
+  const skipped = journal.entries.filter((entry) => entry.idx >= cut);
+  journal.entries = journal.entries.filter((entry) => entry.idx < cut);
   writeFileSync(journalPath, JSON.stringify(journal));
-  rmSync(path.join(oldMigrations, `${TAG}.sql`));
+  for (const entry of skipped) rmSync(path.join(oldMigrations, `${entry.tag}.sql`));
   oldDb = await createTestDatabase("rb_persona_measure_old", {
     url,
     migrationsFolder: oldMigrations,

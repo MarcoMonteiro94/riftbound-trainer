@@ -10,7 +10,9 @@ jogo real (`tests/e2e/real-play/`) que a cobre. Cada cenário joga a partir da m
 deck e seed fixos, sem `/dev/table` nem fixtures (`pnpm check:real-play`). Detalhes de como dirigir
 cada uma: `.claude/skills/verify-riftbound/features/`.
 
-Rodar um cenário: `pnpm build && pnpm test:e2e:real` (desktop 1440 e mobile 390). Passo a passo manual
+Rodar um cenário: `pnpm build && pnpm test:e2e:real` (desktop 1440 e mobile 390). Cenário que só
+faz sentido no desktop declara isso no nome (`tests/e2e/real-play/<nome>.desktop.spec.ts`, #1395):
+o projeto `mobile` ignora `*.desktop.spec.ts` e ele roda só no `desktop`. Passo a passo manual
 com a mesma base: `pnpm play --deck azir --seed 1 --steps "..."` (ver a skill `verify-riftbound`).
 
 | Feature                                                                | Rota / UI                                                                                 | Seletor que prova                                                                                   | Cenário                           | Estado                                                               |
