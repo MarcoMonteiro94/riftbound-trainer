@@ -22,7 +22,7 @@ export const FLURRY_OF_FEATHERS: CardScript = {
         kind: "playToken",
         token: "Bird",
         count: 4,
-        location: "base",
+        location: "chosen",
         keywords: [{ id: "deflect" }],
       },
     ],

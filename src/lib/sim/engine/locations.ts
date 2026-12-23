@@ -25,11 +25,13 @@ import { isOpen, locationOf } from "./query";
 import { locateCard } from "./zones";
 import { hasRestriction } from "./restrictions";
 import {
+  cardInstanceId,
   isPrintedUnitGear,
   isUnitLike,
   opponentOf,
   type CardDefinition,
   type CardDefinitionMap,
+  type CardInstance,
   type CardInstanceId,
   type ChainItem,
   type ContinuousEffect,
@@ -349,6 +351,55 @@ function locationsOfPermissions(
   return result;
 }
 
+/** 355.2: "Units can't be played here" (or "only to their base") keeps `seat`'s unit off `battlefield`. */
+export function playLocationBlocked(
+  state: GameState,
+  seat: Seat,
+  battlefield: CardInstanceId,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+  effects?: readonly ContinuousEffect[],
+): boolean {
+  return hasRestriction(
+    state,
+    defs,
+    seat,
+    "playUnitToBattlefield",
+    providers,
+    { battlefield },
+    effects,
+  );
+}
+
+/**
+ * 185.2.a: as Locations de um token que `seat` joga sem que o efeito diga onde: as de uma carta
+ * com a mesma definição que ele jogasse (355.2). O token ainda não existe: a consulta usa uma
+ * instância de sondagem, fora de qualquer zona, numa cópia rasa do estado.
+ */
+export function tokenPlayLocations(
+  state: GameState,
+  seat: Seat,
+  defId: string,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): Location[] {
+  const id = cardInstanceId("probe:token");
+  const probe: CardInstance = {
+    id,
+    defId,
+    owner: seat,
+    controller: seat,
+    token: true,
+    exhausted: true,
+    damage: 0,
+    damageBy: {},
+    lastDamage: null,
+    timestamp: state.nextTimestamp,
+  };
+  const probed = { ...state, cards: { ...state.cards, [id]: probe } };
+  return validPlayLocations(probed, seat, id, defs, providers);
+}
+
 /**
  * 355.2: as Locations para onde `seat` pode jogar `cardId` agora, sem
  * repetição: a Base primeiro, depois os battlefields na ordem do tabuleiro.
@@ -407,17 +458,7 @@ export function validPlayLocations(
     ? found.filter(
         (loc) =>
           loc.kind !== "battlefield" ||
-          !hasRestriction(
-            state,
-            defs,
-            seat,
-            "playUnitToBattlefield",
-            providers,
-            {
-              battlefield: loc.id,
-            },
-            effects,
-          ),
+          !playLocationBlocked(state, seat, loc.id, defs, providers, effects),
       )
     : found;
   // 811.1.d.1 (.a: gear too): from face down, only that battlefield.
@@ -429,16 +470,7 @@ export function validPlayLocations(
   if (hiddenAt !== undefined) {
     const there: Location = { kind: "battlefield", id: hiddenAt };
     const blocked =
-      unitLike &&
-      hasRestriction(
-        state,
-        defs,
-        seat,
-        "playUnitToBattlefield",
-        providers,
-        { battlefield: hiddenAt },
-        effects,
-      );
+      unitLike && playLocationBlocked(state, seat, hiddenAt, defs, providers, effects);
     return blocked ? [] : [there];
   }
   // Sem repetição (822.2), Base primeiro, battlefields na ordem do tabuleiro.

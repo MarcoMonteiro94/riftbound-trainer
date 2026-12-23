@@ -12,13 +12,13 @@ export const ILLAOI_PROPHET_OF_THE_GREAT_KRAKEN: CardScript = {
       id: "onPlayTentacle",
       kind: "triggered",
       trigger: { event: "cardPlayed", filter: { self: true } },
-      effect: { kind: "playToken", token: "Tentacle", count: 1, location: "base" },
+      effect: { kind: "playToken", token: "Tentacle", count: 1, location: "chosen" },
     },
     {
       id: "onScoreTentacle",
       kind: "triggered",
       trigger: { event: "scored", filter: { self: true } },
-      effect: { kind: "playToken", token: "Tentacle", count: 1, location: "base" },
+      effect: { kind: "playToken", token: "Tentacle", count: 1, location: "chosen" },
     },
     {
       id: "mightPerTokenUnit",

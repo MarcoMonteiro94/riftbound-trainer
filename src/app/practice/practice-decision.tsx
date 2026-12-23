@@ -22,6 +22,7 @@ import {
   decisionBarForTargets,
   decisionLayout,
   pickFromHand,
+  playLocationChoice,
   promptOnTable,
   targetPickSheet,
 } from "@/components/table/decision-layout";
@@ -71,7 +72,8 @@ export function PracticeDecisionSection({
   const desktop = useDesktopPanel();
   const decisionId = decision?.id;
   const toggled = decisionId !== undefined && toggledId === decisionId;
-  const defaultCollapsed = mobile && targetSheet === "collapsed";
+  // #1389: a Location to play to is picked on the table, as for a unit: the dialog starts folded.
+  const defaultCollapsed = playLocationChoice(mine) || (mobile && targetSheet === "collapsed");
   const collapsed = visibleSheet && defaultCollapsed !== toggled;
   const modal = visibleSheet && !collapsed;
   const passthrough = layout === "objects";

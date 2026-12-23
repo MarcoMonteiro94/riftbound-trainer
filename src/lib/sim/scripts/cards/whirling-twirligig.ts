@@ -21,7 +21,7 @@ export const WHIRLING_TWIRLIGIG: CardScript = {
         exhaustSelf: true,
         kill: { filter: { type: "gear", controller: "friendly" } },
       },
-      effect: { kind: "playToken", token: "Recruit", count: 1, location: "base" },
+      effect: { kind: "playToken", token: "Recruit", count: 1, location: "chosen" },
     },
     {
       id: "killUnitPlayMech",
@@ -30,7 +30,7 @@ export const WHIRLING_TWIRLIGIG: CardScript = {
         exhaustSelf: true,
         kill: { filter: { type: "unit", controller: "friendly" } },
       },
-      effect: { kind: "playToken", token: "Mech", count: 1, location: "base" },
+      effect: { kind: "playToken", token: "Mech", count: 1, location: "chosen" },
     },
   ],
 };

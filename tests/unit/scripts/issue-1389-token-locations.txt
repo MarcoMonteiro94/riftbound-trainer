@@ -1,0 +1,98 @@
+Altar to Unity | Recruit (unit) | printed: base | script: base
+Amateur Demolitionist | Bomb (gear) | printed: battlefield | script: chosenBattlefield
+An Offer You Can't Refuse | Gold (gear) | printed: none | script: base
+Antagonistic Apparatus | Mech (unit) | printed: here | script: here
+Arise! | Sand Soldier (unit) | printed: none | script: chosen
+Assembly Rig | Mech (unit) | printed: base | script: base
+Azir - Emperor of the Sands | Sand Soldier (unit) | printed: base | script: base
+Bandle Scouts' Academy | Gold (gear) | printed: none | script: base
+Black Market Broker | Gold (gear) | printed: none | script: base
+Black Rose Sanctum | Recruit (unit) | printed: base | script: base
+Blood Money | Gold (gear) | printed: none | script: base
+Bushwhack | Gold (gear) | printed: none | script: base
+Card Sharp | Gold (gear) | printed: none | script: base
+Carrion Dredger | Bird (unit) | printed: base | script: base
+Chemtech Cask | Gold (gear) | printed: none | script: base
+Concert Poster | Recruit (unit) | printed: base | script: base
+Conflicted Conscript | Ionian (unit) | printed: here | script: here
+Corina Veraza | Recruit (unit) | printed: here | script: here
+Cull | Gold (gear) | printed: none | script: base
+Deadly Flourish | Gold (gear) | printed: none | script: base
+Death Mark | Shadow Clone (unit) | printed: none | script: chosen
+Desert's Call | Sand Soldier (unit) | printed: none | script: chosen
+Draven - Vanquisher | Gold (gear) | printed: none | script: base
+Eminent Benefactor | Gold (gear) | printed: none | script: base
+Emperor's Dais | Sand Soldier (unit) | printed: here | script: here
+Encore | Recruit (unit) | printed: none | script: chosen
+Explosimian | Bomb (gear) | printed: battlefield | script: {"bound":"field"}
+Eye of the Herald | Recruit (unit) | printed: here | script: here
+Fae Dragon | Gold (gear) | printed: none | script: base
+Faithful Manufactor | Recruit (unit) | printed: here | script: here
+Ferrous Forerunner | Mech (unit) | printed: base | script: base
+Flurry of Feathers | Bird (unit) | printed: none | script: chosen
+Forge of the Future | Recruit (unit) | printed: base | script: base
+Frisky Hunter | Bird (unit) | printed: here | script: here
+Guards! | Sand Soldier (unit) | printed: none | script: chosen
+Gutter Palace | Bird (unit) | printed: none | script: chosen
+Hexplosive Minefield | Bomb (gear) | printed: battlefield | script: chosenBattlefield
+Hextech Disc | Mech (unit) | printed: base | script: base
+Honest Broker | Gold (gear) | printed: none | script: base
+Hunting Dog | Bird (unit) | printed: base | script: base
+Illaoi - Prophet of the Great Kraken | Tentacle (unit) | printed: none | script: chosen
+Industrious Mechsmith | Mech (unit) | printed: here | script: here
+Iterative Design | Mech (unit) | printed: none | script: chosen
+Keeper of Masks | Reflection (unit) | printed: here | script: here
+LeBlanc - Deceiver | Reflection (unit) | printed: there | script: eventBattlefield
+Lillia - Bashful Bloom | Sprite (unit) | printed: none | script: chosen
+Lillia - Fae Fawn | Sprite (unit) | printed: there | script: {"eventLocation":"from"}
+Machine Evangel | Recruit (unit) | printed: base | script: base
+Mirror Image | Reflection (unit) | printed: base | script: base
+Noxian Drummer | Recruit (unit) | printed: here | script: here
+Noxian Emissary | Recruit (unit) | printed: base | script: base
+Pickpocket | Gold (gear) | printed: none | script: base
+Plundering Poro | Gold (gear) | printed: none | script: base
+Production Surge | Mech (unit) | printed: base | script: base
+Pyke - Bloodharbor Ripper | Gold (gear) | printed: none | script: base
+Pyke - Returned | Gold (gear) | printed: none | script: base
+Rally for War | Recruit (unit) | printed: there | script: {"bound":"field"}
+Reckless Innovator | Gold (gear) | printed: none | script: base
+Recruit the Vanguard | Recruit (unit) | printed: none | script: chosen
+Renata Glasc - Chem-Baroness | Gold (gear) | printed: none | script: base
+Resource Extractor | Gold (gear) | printed: none | script: base
+Rousing Display | Recruit (unit) | printed: base | script: base
+Royal Guard | Sand Soldier (unit) | printed: here | script: here
+Rumble - Scrapper | Mech (unit) | printed: base | script: base
+Satchel Charge | Bomb (gear) | printed: battlefield | script: {"bound":"field"}
+Seraphine - Not Alone | Recruit (unit) | printed: base | script: base
+Sivir - Battle Mistress | Gold (gear) | printed: none | script: base
+Sprite Burst | Sprite (unit) | printed: none | script: chosen
+Sprite Call | Sprite (unit) | printed: none | script: chosen
+Sprite Fountain | Sprite (unit) | printed: base | script: base
+Sprite Mother | Sprite (unit) | printed: here | script: here
+Sprite Queen | Sprite (unit) | printed: base | script: base
+The Waters' Wage | Gold (gear) | printed: none | script: base
+Trapping Grounds | Bird (unit) | printed: none | script: chosen
+Treasure Hoard | Gold (gear) | printed: none | script: base
+Treasure Hunter | Gold (gear) | printed: none | script: base
+Trevor Snoozebottom | Sprite (unit) | printed: here | script: here
+Trove Golem | Gold (gear) | printed: none | script: base
+Ultrasoft Poro | Bird (unit) | printed: none | script: chosen
+Up from the Deep | Tentacle (unit) | printed: none | script: chosen
+Upgrade!!! | Scrap (gear) | printed: none | script: base
+Vanguard Armory | Recruit (unit) | printed: none | script: chosen
+Vanguard Captain | Recruit (unit) | printed: here | script: here
+Viktor - Herald of the Arcane | Recruit (unit) | printed: none | script: chosen
+Viktor - Innovator | Recruit (unit) | printed: base | script: base
+Viktor - Leader | Recruit (unit) | printed: base | script: base
+Wages of Pain | Gold (gear) | printed: none | script: base
+Walking Roost | Bird (unit) | printed: none | script: chosen
+Whirling Twirligig | Gold (gear) | printed: none | script: base
+Whirling Twirligig | Mech (unit) | printed: none | script: chosen
+Whirling Twirligig | Recruit (unit) | printed: none | script: chosen
+World Atlas | Gold (gear) | printed: none | script: base
+Yeti Brawler | Gold (gear) | printed: none | script: base
+Zed - From the Shadows | Shadow Clone (unit) | printed: none | script: chosen
+Zed - Without a Sound | Shadow Clone (unit) | printed: base | script: base
+Ziggs - Explosive | Bomb (gear) | printed: battlefield | script: {"bound":"field"}
+Ziggs - Hexplosives Expert | Bomb (gear) | printed: battlefield | script: chosenBattlefield
+Ziggs - Short-Fused | Bomb (gear) | printed: battlefield | script: chosenBattlefield
