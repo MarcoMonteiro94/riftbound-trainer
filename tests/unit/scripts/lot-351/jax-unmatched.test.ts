@@ -18,14 +18,18 @@ const altar = free("Altar of Memories");
 const sergeant = free("Vanguard Sergeant");
 const defs = defsOf(jax, bfSword, longSword, altar, sergeant);
 
-describe("Jax - Unmatched: [Deflect]. Each Equipment in your hand has [Quick-Draw].", () => {
-  it("is registered with Deflect and the Equipment-in-hand passives", () => {
+describe("Jax - Unmatched: [Deflect]. Your Equipment everywhere have [Quick-Draw].", () => {
+  it("is registered with Deflect and the Equipment passives", () => {
     expect(CARD_SCRIPTS["Jax - Unmatched"]!.keywords).toEqual([{ id: "deflect" }]);
     expect(CARD_SCRIPTS["Jax - Unmatched"]!.abilities[0]).toMatchObject({
       kind: "passive",
       effects: [
         {
           affects: { type: "gear", tags: ["Equipment"], controller: "friendly", zone: "hand" },
+          op: { kind: "grantKeyword", keyword: { id: "quickDraw" } },
+        },
+        {
+          affects: { type: "gear", tags: ["Equipment"], controller: "friendly" },
           op: { kind: "grantKeyword", keyword: { id: "quickDraw" } },
         },
       ],
