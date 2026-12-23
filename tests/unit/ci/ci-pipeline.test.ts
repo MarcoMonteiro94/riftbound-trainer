@@ -96,16 +96,22 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(property).toContain("name: property-failures");
   });
 
-  it("shards the serial online E2E in two balanced jobs (#1074/#1226)", () => {
+  it("shards the serial online E2E in three balanced jobs (#1074/#1226/#1456)", () => {
     const online = jobBlock(workflow, "online");
     expect(online).toContain("timeout-minutes: 12");
-    expect(online.match(/weights: "55:45"/g)).toHaveLength(2);
+    expect(online.match(/weights: "58:44:74"/g)).toHaveLength(3);
+    expect(online).not.toContain("55:45");
     expect(online).toContain(
       "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/online --project=online ${{ matrix.args }}",
     );
     expect(online).toContain("online (${{ matrix.name }})");
-    expect(online).toContain("args: --shard=1/2 --grep-invert=spectator.joins.a.long.match");
-    expect(online).toContain("args: --shard=2/2 --grep-invert=spectator.joins.a.long.match");
+    for (const shard of [1, 2, 3]) {
+      expect(online).toContain(`name: "${shard}/3"`);
+      expect(online).toContain(`slug: "${shard}"`);
+      expect(online).toContain(
+        `args: --shard=${shard}/3 --grep-invert=spectator.joins.a.long.match`,
+      );
+    }
     expect(online).toContain("args: --grep=spectator.joins.a.long.match");
     expect(online).toContain("pnpm db:migrate");
     expect(online).toContain("name: online-report-${{ matrix.slug }}");
