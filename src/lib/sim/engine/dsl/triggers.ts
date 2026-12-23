@@ -763,6 +763,8 @@ function triggersOn(
       return null;
     }
   }
+  // "When you recycle one or more cards to your Main Deck": Runes aren't cards.
+  if (event.kind === "recycled" && event.count === event.runes) return null;
   if (trigger.player !== undefined) {
     const player = playerOf(event, after, before);
     const wanted = trigger.player === "you" ? controller : opponentOf(controller);

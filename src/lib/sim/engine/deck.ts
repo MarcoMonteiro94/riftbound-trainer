@@ -105,3 +105,13 @@ export function recycleInOrder(
     return moveCard(draft, id, { zone, seat, position: "bottom" }, events ? { events } : {});
   });
 }
+
+/** The event of `recycleInOrder`: `moved` are the ids the cards got in the deck. */
+export function recycledEvent(
+  state: GameState,
+  seat: Seat,
+  moved: readonly CardInstanceId[],
+): Extract<GameEvent, { kind: "recycled" }> {
+  const runes = moved.filter((id) => state.players[seat].runeDeck.includes(id)).length;
+  return { kind: "recycled", seat, count: moved.length, ...(runes > 0 ? { runes } : {}) };
+}
