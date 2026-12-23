@@ -3,17 +3,13 @@
  * jogada legal além de Concede (decisão `chooseName` sem opções: Fallen
  * Feline, The List). As cinco seeds da issue usam a mistura "crowded" (sem
  * feitiçaria) e travavam nos passos 22, 9, 56, 97 e 64; a propriedade da #1373
- * roda em sequência, com 60 seeds curadas no CI e `PROGRESS_MATCHES=300` à mão.
+ * roda partidas inteiras em sequência, com 20 seeds curadas no CI e
+ * `PROGRESS_MATCHES=300` à mão.
  */
 import { describe, expect, it } from "vitest";
 import { playMatch, randomBot } from "@/lib/sim/ai";
 import { randomMatch } from "../engine/fixtures/random-match";
-import {
-  checkMatchProgress,
-  PROGRESS_STEPS,
-  progressMatchCount,
-  progressSeeds,
-} from "./support/match-progress";
+import { checkMatchProgress, progressMatchCount, progressSeeds } from "./support/match-progress";
 
 const DEAD_SEEDS: readonly [number, string, string][] = [
   [27, "Garen - Might of Demacia", "Ambessa - Matriarch of War"],
@@ -43,12 +39,16 @@ describe("a generated match always keeps a legal move besides concede (#1372)", 
     120_000,
   );
 
-  it("checks the property sequentially and covers chooseName", () => {
+  it("checks the property sequentially to the end and covers chooseName", () => {
     const seeds = progressSeeds(progressMatchCount());
-    const summary = checkMatchProgress(seeds, PROGRESS_STEPS);
+    const summary = checkMatchProgress(seeds);
     expect(summary.checked).toBe(seeds.length);
     expect(summary.failures, JSON.stringify(summary.failures.slice(0, 5), null, 2)).toEqual([]);
+    expect(summary.finished, "every match must run to the end").toBe(seeds.length);
     expect(summary.steps).toBeGreaterThan(0);
-    expect(summary.chooseNameMatches).toBeGreaterThan(0);
+    expect(
+      summary.chooseNameMatches,
+      `pick new seeds with PROGRESS_MATCHES=300 if the catalog changed (${summary.chooseNameMatches} chooseName matches)`,
+    ).toBeGreaterThanOrEqual(5);
   }, 300_000);
 });

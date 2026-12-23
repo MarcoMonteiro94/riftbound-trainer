@@ -2,12 +2,12 @@
  * #1372, propriedade da #1373: numa partida gerada do catálogo com o
  * `randomBot` (sorteio uniforme entre os intents legais, `botRng(botSeed = seed)`),
  * todo estado em andamento tem ao menos uma jogada legal para alguém além de
- * Concede. Roda em sequência (o total é `PROGRESS_MATCHES`, 60 no CI; 300 à
- * mão).
+ * Concede. Roda partidas inteiras em sequência (o total é `PROGRESS_MATCHES`,
+ * 20 no CI; 300 à mão).
  *
- * As 60 seeds do CI foram escolhidas entre as 300: todas as que passam por um
- * `chooseName` e as partidas mais curtas, para cobrir a decisão sem estourar
- * o tempo do shard.
+ * As 20 seeds do CI foram escolhidas entre as 300: todas as que passam por um
+ * `chooseName` e as partidas mais curtas; cada partida vai até o fim. Com
+ * `PROGRESS_MATCHES=300` à mão, completa com as seeds baixas.
  */
 
 import { botRng } from "@/lib/sim/ai";
@@ -24,21 +24,14 @@ import {
 
 const TRUSTED = { trusted: true } as const;
 
-/**
- * Steps checked per match in the property run. The five dead seeds below run
- * to the end; here 17 steps per match cover the opening and the early
- * chooseName decisions within the shard budget.
- */
-export const PROGRESS_STEPS = 17;
+export const PROGRESS_MAX_STEPS = 3_000;
 
-/** Default of the CI: 60 curated seeds; `PROGRESS_MATCHES=300` for the full run. */
-export const PROGRESS_MATCHES_DEFAULT = 60;
+/** Default of the CI: 20 curated seeds; `PROGRESS_MATCHES=300` for the full run. */
+export const PROGRESS_MATCHES_DEFAULT = 20;
 
-/** Among seeds 1..300: every seed with a chooseName (11) plus the shortest matches. */
+/** Among seeds 1..300: every seed with a chooseName (11) plus the 9 shortest matches. */
 export const CURATED_PROGRESS_SEEDS: readonly number[] = [
-  10, 15, 18, 19, 21, 22, 24, 44, 49, 53, 57, 60, 75, 82, 83, 89, 101, 102, 103, 107, 108, 113, 116,
-  117, 123, 124, 126, 131, 136, 137, 141, 156, 169, 185, 189, 190, 201, 207, 208, 210, 214, 216,
-  217, 224, 231, 239, 241, 248, 254, 255, 256, 261, 263, 271, 279, 280, 282, 286, 289, 298,
+  10, 15, 22, 57, 75, 83, 107, 108, 113, 137, 169, 190, 208, 214, 217, 241, 248, 255, 261, 298,
 ];
 
 export interface ProgressFailure {
@@ -63,7 +56,7 @@ export interface ProgressSummary {
   readonly failures: readonly ProgressFailure[];
 }
 
-/** Match count: `PROGRESS_MATCHES` env (e.g. 300) or 60 in CI. */
+/** Match count: `PROGRESS_MATCHES` env (e.g. 300) or 20 in CI. */
 export function progressMatchCount(raw: string | undefined = process.env.PROGRESS_MATCHES): number {
   if (raw === undefined || raw === "") return PROGRESS_MATCHES_DEFAULT;
   const parsed = Number(raw);
@@ -97,10 +90,10 @@ export function progressLegends(
   return [legends[first]!, legends[second]!];
 }
 
-/** Checks every seed in `seeds`; records every dead end with its decision. */
+/** Checks every seed in `seeds` to the end; records every dead end with its decision. */
 export function checkMatchProgress(
   seeds: readonly number[] = progressSeeds(PROGRESS_MATCHES_DEFAULT),
-  maxSteps: number = PROGRESS_STEPS,
+  maxSteps: number = PROGRESS_MAX_STEPS,
 ): ProgressSummary {
   const legends = deckableLegendNames();
   const failures: ProgressFailure[] = [];
