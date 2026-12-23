@@ -22,6 +22,7 @@ import {
   MatchSession,
   MemoryOnlineStore,
   PROTOCOL_VERSION,
+  ReplayDriftError,
   defaultClocks,
   idleRematch,
   rankedResultForSeat,
@@ -75,6 +76,20 @@ import type {
   RoomScheduleHandle,
   RoomScheduler,
 } from "./room-types";
+
+/**
+ * A stored match could not be rebuilt when its room is rehydrated (#1468):
+ * a missing row or rules/cards that no longer replay the saved log. Errors
+ * reading the store are left unwrapped, so a database outage never discards a
+ * table.
+ */
+export class RoomRestoreError extends ReplayDriftError {
+  constructor(message: string, cause?: unknown) {
+    super(message);
+    this.name = "RoomRestoreError";
+    if (cause !== undefined) this.cause = cause;
+  }
+}
 
 export class RoomRuntime {
   readonly store: OnlineStore;
@@ -819,10 +834,14 @@ export class RoomRuntime {
     if (record.currentMatchId !== null) {
       const match = await this.store.getMatch(record.currentMatchId);
       if (match === null) {
-        throw new Error(`Stored match ${record.currentMatchId} was not found`);
+        throw new RoomRestoreError(`Stored match ${record.currentMatchId} was not found`);
       }
-      const defs = reconstructDefs(match.deckLists);
-      session = MatchSession.fromPersisted(match, defs);
+      try {
+        const defs = reconstructDefs(match.deckLists);
+        session = MatchSession.fromPersisted(match, defs);
+      } catch (error) {
+        throw new RoomRestoreError(`Stored match ${match.id} could not be restored`, error);
+      }
       seed = match.config.seed;
       status = match.status === "finished" ? "finished" : "playing";
       if (status === "finished") {
@@ -838,11 +857,15 @@ export class RoomRuntime {
         const list = match.deckLists[seat];
         const config = match.config.players[seat];
         if (list === undefined || config === undefined) continue;
-        resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog, {
-          cosmetics: match.cosmetics?.[seat],
-          cardArts: match.cardArts?.[seat],
-          ...(match.deckMeta?.[seat] === undefined ? {} : { deckMeta: match.deckMeta[seat] }),
-        });
+        try {
+          resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog, {
+            cosmetics: match.cosmetics?.[seat],
+            cardArts: match.cardArts?.[seat],
+            ...(match.deckMeta?.[seat] === undefined ? {} : { deckMeta: match.deckMeta[seat] }),
+          });
+        } catch (error) {
+          throw new RoomRestoreError(`Stored match ${match.id} decks could not be restored`, error);
+        }
       }
     }
 
