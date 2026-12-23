@@ -39,7 +39,7 @@ import { DEFAULT_ONLINE_CONFIG, isOriginAllowed } from "./config";
 import type { AccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
 import { RoomManager, type RoomConnection } from "./rooms";
-import type { PersonaSettings } from "./personas";
+import type { PersonaPlayer, PersonaSettings } from "./personas";
 import { ensureQueueService, type QueueService } from "./queue-service";
 import { SlidingWindowLimiter, resolveClientIp, type ClientIpHeader } from "./security";
 import { onlineBuildVersion } from "./version";
@@ -111,6 +111,8 @@ export interface OnlineServerOptions {
   readonly sweepIntervalMs?: number;
   /** Persona simulation settings (#1315); disabled by default. */
   readonly persona?: Partial<PersonaSettings>;
+  /** Persona move chooser (`serverPersonaPlayer`, #1356). */
+  readonly personaPlayer?: PersonaPlayer;
 }
 
 export interface RunningOnlineServer {
@@ -303,6 +305,7 @@ export async function startOnlineServer(
         ? {}
         : { sweepIntervalMs: options.sweepIntervalMs }),
       ...(options.persona === undefined ? {} : { persona: options.persona }),
+      ...(options.personaPlayer === undefined ? {} : { personaPlayer: options.personaPlayer }),
       logger,
       onError: (error) => logger.error("room_error", { error: errorSummary(error) }),
     });

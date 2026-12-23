@@ -314,7 +314,7 @@ describe("#1318 deck e perfil no servidor", () => {
   it("não joga numa sala descartada enquanto o perfil era lido", async () => {
     const store = new SlowStore({ now: () => NOON });
     let moves = 0;
-    const { manager, connection, advance, join, fireDue } = harness(store, () => {
+    const { manager, advance, join, fireDue } = harness(store, () => {
       moves += 1;
     });
     let release = () => {};
@@ -341,12 +341,48 @@ describe("#1318 deck e perfil no servidor", () => {
     const session = [...rooms.values()][0]!.session!;
     // Pré-condição: a persona tem o que jogar, senão o teste passaria à toa.
     expect(session.legalFor("p2").some((intent) => intent.type !== "concede")).toBe(true);
-    await manager.handleMessage(connection, { type: "leave", v: V });
-    expect(manager.runtime.roomsByCode.size).toBe(0);
+    manager.runtime.roomsByCode.delete([...rooms.keys()][0]!);
     release();
     // Primeiro o começo da partida termina; só então os timers que ele criou vencem.
     await manager.drain();
     await advance(30_000);
     expect(moves).toBe(0);
+  });
+
+  it("mantém a carência de quem sai enquanto a partida começa (#1360)", async () => {
+    const store = new SlowStore({ now: () => NOON });
+    const { manager, connection, advance, join, fireDue } = harness(store, () => {});
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Seed fixa: sem ela, quem age primeiro muda de uma execução para outra.
+    const rooms = manager.runtime.roomsByCode;
+    const set = rooms.set.bind(rooms);
+    rooms.set = (code, room) => set(code, Object.assign(room, { seed: PERSONA_STARTS_SEED }));
+    let reading = false;
+    // Só a leitura do começo da partida (a sala já existe), não a escolha do deck.
+    store.hold = () => {
+      if (manager.runtime.roomsByCode.size === 0) return Promise.resolve();
+      reading = true;
+      return gate;
+    };
+    await join();
+    fireDue();
+    for (let i = 0; i < 100 && !reading; i += 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+    expect(reading).toBe(true);
+    const session = [...rooms.values()][0]!.session!;
+    // Pré-condição: a persona tem o que jogar, senão o teste passaria à toa.
+    expect(session.legalFor("p2").some((intent) => intent.type !== "concede")).toBe(true);
+    const room = [...rooms.values()][0]!;
+    await manager.handleMessage(connection, { type: "leave", v: V });
+    expect(rooms.size).toBe(1);
+    release();
+    // Primeiro o começo da partida termina; só então os timers que ele criou vencem.
+    await manager.drain();
+    await advance(91_000);
+    expect(room.status).toBe("finished");
   });
 });

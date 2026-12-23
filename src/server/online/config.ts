@@ -13,7 +13,12 @@ import {
   MAX_SERVER_MESSAGE_BYTES,
 } from "@/lib/sim/online";
 import type { ClientIpHeader } from "./security";
-import { DEFAULT_PERSONA_SETTINGS } from "./personas";
+import {
+  DEFAULT_PERSONA_SETTINGS,
+  heuristicPersonaPlayer,
+  plannerPersonaPlayer,
+  type PersonaPlayer,
+} from "./personas";
 
 export interface OnlineServerConfig {
   readonly port: number;
@@ -44,6 +49,8 @@ export interface OnlineServerConfig {
   /** Persona simulation (#1315): off by default; nothing changes in production until enabled. */
   readonly personasEnabled: boolean;
   readonly personaMaxMatches: number;
+  /** Turn planner for persona moves (#1356); off: the heuristic plays. */
+  readonly personaPlanner: boolean;
   /** Max simultaneous persona x persona tables (#1317); 0 disables them. */
   readonly personaTables: number;
   /** Ranked between a person and a persona (#1317); off until persona points stabilize. */
@@ -82,6 +89,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   shutdownTimeoutMs: 10_000,
   personasEnabled: DEFAULT_PERSONA_SETTINGS.enabled,
   personaMaxMatches: DEFAULT_PERSONA_SETTINGS.maxConcurrentMatches,
+  personaPlanner: false,
   personaTables: DEFAULT_PERSONA_SETTINGS.tables,
   personaRanked: DEFAULT_PERSONA_SETTINGS.rankedMatches,
   personaWaitMinMs: DEFAULT_PERSONA_SETTINGS.waitMinMs,
@@ -89,6 +97,11 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   personaTurnTimeScale: DEFAULT_PERSONA_SETTINGS.turnTimeScale,
   personaRematchRefuseRate: DEFAULT_PERSONA_SETTINGS.rematchRefuseRate,
 };
+
+/** Who chooses persona moves in the online server (#1356). */
+export function serverPersonaPlayer(config: OnlineServerConfig): PersonaPlayer {
+  return config.personaPlanner ? plannerPersonaPlayer : heuristicPersonaPlayer;
+}
 
 /** Returns `scheme://host[:port]` normalized, or null when the input is not a bare origin. */
 export function normalizeOrigin(raw: string): string | null {
@@ -306,6 +319,7 @@ export function loadOnlineConfig(
     }),
     personaTables: parseEnvInt(env, "ONLINE_PERSONA_TABLES", defaults.personaTables, { min: 0 }),
     personaRanked: parseEnvBool(env.ONLINE_PERSONA_RANKED),
+    personaPlanner: parseEnvBool(env.ONLINE_PERSONA_PLANNER),
     ...personaWaitRange(env, defaults),
     personaTurnTimeScale: parseEnvFloat(
       env,
