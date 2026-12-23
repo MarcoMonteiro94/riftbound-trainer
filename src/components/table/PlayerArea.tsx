@@ -11,6 +11,7 @@ import { Zone } from "./Zone";
 import { AbilityCard } from "./ability-interaction";
 import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
+import { useSeatPlate } from "./player-names";
 import { useOpponentName } from "./opponent-name";
 import { DEFAULT_SEAT_COSMETICS, cardbackAssetUrl, playmatAssetUrl } from "@/lib/cosmetics";
 
@@ -94,9 +95,10 @@ export function PlayerArea({
   readonly task?: string;
 }) {
   const opponentName = useOpponentName();
+  const spectatorName = useSeatPlate(player.seat)?.name ?? spectatorSeatName(player.seat);
   const cosmetics = player.cosmetics ?? DEFAULT_SEAT_COSMETICS;
   const playmatLabel = spectator
-    ? `${spectatorSeatName(player.seat)} playmat`
+    ? `${spectatorName} playmat`
     : player.isViewer
       ? "Your playmat"
       : `${opponentName} playmat`;
@@ -105,7 +107,7 @@ export function PlayerArea({
     "--playmat-light": `url(${playmatAssetUrl(cosmetics.playmat, "light")})`,
     "--cardback-tex": `url(${cardbackAssetUrl(cosmetics.cardback)})`,
   } as CSSProperties;
-  const name = spectator ? spectatorSeatName(player.seat) : player.isViewer ? "You" : opponentName;
+  const name = spectator ? spectatorName : player.isViewer ? "You" : opponentName;
   const whose = spectator ? `${name}'s` : player.isViewer ? "Your" : `${opponentName}'s`;
   const handLabel = spectator
     ? `${name}'s hand`

@@ -260,7 +260,7 @@ test("practice room enables Undo/Redo for both seats and the spectator, survives
     await expect(pageC.getByTestId("online-watch")).toHaveAttribute("data-seq", String(seqBefore));
     const baseA = pageA.getByRole("region", { name: "Your Base" });
     const baseB = pageB.getByRole("region", { name: "Ana's Base" });
-    const baseC = pageC.getByRole("region", { name: "Player 1's Base" });
+    const baseC = pageC.getByRole("region", { name: "Ana's Base" });
     const runesA = pageA.getByLabel("You: Runes");
     const logA = pageA.getByTestId("turn-log");
     await expect(baseA).not.toContainText(PLAYED);

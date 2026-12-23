@@ -3,8 +3,8 @@
 /**
  * Mesa do espectador `/online/watch/[code]` (F7 I9c, #929): a mesma mesa de
  * uma partida contra o bot (`Table` + `match-table` shell + `TurnLog`), em
- * modo somente-leitura. Sem mão própria, sem controles de ação, nomes neutros
- * "Player 1"/"Player 2" e o resultado final sobre o board congelado.
+ * modo somente-leitura. Sem mão própria, sem controles de ação, com o nome dos
+ * jogadores (#1366, "Player 1/2" só sem nome) e o resultado sobre o board.
  */
 
 import Link from "next/link";
@@ -12,7 +12,7 @@ import { useState } from "react";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import type { RoomView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
-import { buildTableView, spectatorSeatName, type LogEntry } from "@/lib/sim/client";
+import { buildTableView, type LogEntry, type SeatNames } from "@/lib/sim/client";
 import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import {
   useSpectatorSnapshot,
@@ -42,25 +42,27 @@ const PHASES: Readonly<Record<GamePhase, string>> = {
   ending: "Ending",
 };
 
-const seatLabel = (seat: Seat): string => spectatorSeatName(seat);
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
-function turnStatus(view: GameState): string {
+function turnStatus(view: GameState, names: SeatNames): string {
   if (view.status.kind === "finished") return "Game over";
   const phase = view.turn.phase;
   if (phase === "battlefield") return "Choose battlefield";
   if (phase === "turnOrder") return "Turn order";
   if (phase === "mulligan") {
     const pending = view.turn.mulliganPending;
-    return `Mulligan · Player 1 ${pending.p1 ? "choosing" : "locked in"} · Player 2 ${
+    return `Mulligan · ${names.p1} ${pending.p1 ? "choosing" : "locked in"} · ${names.p2} ${
       pending.p2 ? "choosing" : "locked in"
     }`;
   }
   if (phase === "ready") return "Ready to start";
-  return `Turn ${playerTurnNumber(view.turn)} · ${seatLabel(view.turn.turnPlayer)} · ${PHASES[phase]} phase`;
+  return `Turn ${playerTurnNumber(view.turn)} · ${names[view.turn.turnPlayer]} · ${PHASES[phase]} phase`;
 }
 
-function turnHeading(view: GameState): { readonly title: string; readonly detail: string } {
+function turnHeading(
+  view: GameState,
+  names: SeatNames,
+): { readonly title: string; readonly detail: string } {
   if (view.status.kind === "finished") return { title: "Game over", detail: "Match complete" };
   const phase = view.turn.phase;
   const number = playerTurnNumber(view.turn);
@@ -70,7 +72,7 @@ function turnHeading(view: GameState): { readonly title: string; readonly detail
   if (phase === "ready") return { title: "Ready to start", detail: "Setup" };
   return {
     title: `Turn ${number}`,
-    detail: `${seatLabel(view.turn.turnPlayer)} · ${PHASES[phase]} phase`,
+    detail: `${names[view.turn.turnPlayer]} · ${PHASES[phase]} phase`,
   };
 }
 
@@ -94,7 +96,13 @@ export function ConnectionBanner({ connection }: { readonly connection: Connecti
   );
 }
 
-function PresenceNotices({ disconnected }: { readonly disconnected: readonly Seat[] }) {
+function PresenceNotices({
+  disconnected,
+  names,
+}: {
+  readonly disconnected: readonly Seat[];
+  readonly names: SeatNames;
+}) {
   if (disconnected.length === 0) return null;
   return (
     <>
@@ -106,7 +114,7 @@ function PresenceNotices({ disconnected }: { readonly disconnected: readonly Sea
           data-testid={`watch-presence-${seat}`}
           data-state="disconnected"
         >
-          {seatLabel(seat)} disconnected. Waiting for them to reconnect…
+          {names[seat]} disconnected. Waiting for them to reconnect…
         </p>
       ))}
     </>
@@ -117,7 +125,9 @@ function WatchResult({
   view,
   log,
   victoryScore,
+  names,
 }: {
+  readonly names: SeatNames;
   readonly view: GameState;
   readonly log: readonly LogEntry[];
   readonly victoryScore: number;
@@ -126,7 +136,7 @@ function WatchResult({
   const winner = view.status.winner;
   const loser = otherSeat(winner);
   const reason =
-    view.status.reason === "concede" ? `${seatLabel(loser)} conceded.` : `${endReason(view, log)}.`;
+    view.status.reason === "concede" ? `${names[loser]} conceded.` : `${endReason(view, log)}.`;
   return (
     <div className={watchStyles.resultLayer}>
       <section
@@ -137,12 +147,12 @@ function WatchResult({
       >
         <p className={watchStyles.kicker}>Match complete</p>
         <h2 id="watch-result-title" className={watchStyles.resultTitle}>
-          {seatLabel(winner)} wins
+          {names[winner]} wins
         </h2>
         <p className={watchStyles.resultReason}>{reason}</p>
         <p className={watchStyles.resultScore}>
-          Final score: {seatLabel("p1")} {view.players.p1.points} – {view.players.p2.points}{" "}
-          {seatLabel("p2")} · First to {victoryScore}
+          Final score: {names.p1} {view.players.p1.points} – {view.players.p2.points} {names.p2} ·
+          First to {victoryScore}
         </p>
       </section>
     </div>
@@ -156,7 +166,9 @@ function SpectatorHeader({
   logOpen,
   onToggleLog,
   spotlight,
+  names,
 }: {
+  readonly names: SeatNames;
   readonly room: RoomView;
   readonly view: GameState;
   readonly victoryScore: number;
@@ -164,8 +176,8 @@ function SpectatorHeader({
   readonly onToggleLog: () => void;
   readonly spotlight: SpotlightState | null;
 }) {
-  const status = turnStatus(view);
-  const heading = turnHeading(view);
+  const status = turnStatus(view, names);
+  const heading = turnHeading(view, names);
   const side =
     view.status.kind === "finished"
       ? null
@@ -230,9 +242,11 @@ function SpectatorHeader({
         <span
           className={`${matchStyles.scoreSide} ${p1Points > p2Points ? matchStyles.scoreLeading : ""}`}
           role="group"
-          aria-label={`Player 1: ${p1Points} of ${victoryScore} points`}
+          aria-label={`${names.p1}: ${p1Points} of ${victoryScore} points`}
         >
-          <span className={matchStyles.scoreWho}>Player 1</span>
+          <span className={`${matchStyles.scoreWho} ${watchStyles.scoreName}`} title={names.p1}>
+            {names.p1}
+          </span>
           <b className={matchStyles.scoreValue}>{p1Points}</b>
         </span>
         <span className={matchStyles.scoreSep} aria-hidden="true">
@@ -241,10 +255,12 @@ function SpectatorHeader({
         <span
           className={`${matchStyles.scoreSide} ${p2Points > p1Points ? matchStyles.scoreLeading : ""}`}
           role="group"
-          aria-label={`Player 2: ${p2Points} of ${victoryScore} points`}
+          aria-label={`${names.p2}: ${p2Points} of ${victoryScore} points`}
         >
           <b className={matchStyles.scoreValue}>{p2Points}</b>
-          <span className={matchStyles.scoreWho}>Player 2</span>
+          <span className={`${matchStyles.scoreWho} ${watchStyles.scoreName}`} title={names.p2}>
+            {names.p2}
+          </span>
         </span>
         <span className={matchStyles.victory}>First to {victoryScore}</span>
       </div>
@@ -275,13 +291,14 @@ function SpectatorBoard({
   readonly connection: ConnectionStatus;
   readonly snapshot: SpectatorSnapshot;
 }) {
-  const { view, defs, log, clocks, presence, cosmetics, altArt } = snapshot;
-  const plates = useSpectatorSeatPlates(clocks);
+  const { view, defs, log, clocks, presence, seatNames, cosmetics, altArt } = snapshot;
+  const plates = useSpectatorSeatPlates(clocks, seatNames);
   const observeField = useBoardCanvas();
   const [logOpen, setLogOpen] = useState(false);
   const table = buildTableView(view, defs, "p1", undefined, {
-    opponentName: "Player 2",
+    opponentName: seatNames.p2,
     spectator: true,
+    seatNames,
     cosmetics,
     cardArts: altArt,
   });
@@ -291,6 +308,7 @@ function SpectatorBoard({
     legalIntents: [],
     battlefieldName: showdownBattlefieldName(view, defs),
     spectator: true,
+    seatNames,
   });
   const disconnected =
     view.status.kind === "playing"
@@ -311,10 +329,11 @@ function SpectatorBoard({
         logOpen={logOpen}
         onToggleLog={() => setLogOpen((open) => !open)}
         spotlight={spotlight}
+        names={seatNames}
       />
       <div className={matchStyles.noticeRail} data-testid="watch-notice-rail">
         <ConnectionBanner connection={connection} />
-        <PresenceNotices disconnected={disconnected} />
+        <PresenceNotices disconnected={disconnected} names={seatNames} />
       </div>
       <div className={`${matchStyles.body} ${watchStyles.body}`}>
         <div
@@ -334,7 +353,7 @@ function SpectatorBoard({
               />
             </PlayerNamesProvider>
           </div>
-          <WatchResult view={view} log={log} victoryScore={table.victoryScore} />
+          <WatchResult view={view} log={log} victoryScore={table.victoryScore} names={seatNames} />
         </div>
         <aside className={matchStyles.panel} aria-label="Match panel" data-area="panel">
           {spotlight !== null ? (
@@ -361,7 +380,7 @@ function SpectatorBoard({
                 Close log
               </button>
             </div>
-            <TurnLog viewer="p1" bot={null} spectator />
+            <TurnLog viewer="p1" bot={null} spectator seatNames={seatNames} />
           </section>
         </aside>
       </div>

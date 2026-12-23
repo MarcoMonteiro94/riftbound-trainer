@@ -344,3 +344,31 @@
     max-width: 100%;
   }
 }
+
+/* #1366: a long player name is cut with an ellipsis (whole in the title) and
+   never widens the score or pushes the header around. */
+.watchTable .watchHeader > [aria-label="Score"] > * {
+  flex: 0 1 auto;
+}
+
+/* The narrow desktop panel gives the whole score line to the two names. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .watchTable .watchHeader > [aria-label="Score"] {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .watchTable .watchHeader > [aria-label="Score"] > :last-child {
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    text-align: center;
+  }
+}
+
+.scoreName {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -12,11 +12,13 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CardInstanceId, Seat } from "@/lib/sim/engine";
+import type { SeatNames } from "@/lib/sim/client/seat-names";
 import { formatEvents, mergeSeen, type LogEntry, type LogKind } from "@/lib/sim/client/log";
 import { useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import {
   copyLogText,
   groupActionsByTurn,
+  logSeatLabel,
   splitLine,
   type LoggedAction,
   type TurnChunk,
@@ -32,6 +34,7 @@ export function useLoggedActions(
   viewer: Seat,
   bot: Seat | null = null,
   spectator = false,
+  seatNames?: SeatNames,
 ): readonly LoggedAction[] {
   const { defs } = useMatchController();
   const log = useLog();
@@ -46,6 +49,7 @@ export function useLoggedActions(
         seen: mergeSeen(log, viewer),
         opponentName: bot === null ? "Opponent" : "Bot",
         ...(spectator ? { spectator: true } : {}),
+        ...(seatNames === undefined ? {} : { playerNames: seatNames }),
       },
     );
     const actions: LoggedAction[] = [];
@@ -56,7 +60,7 @@ export function useLoggedActions(
       actions.push({ seat: entry.intent.seat, lines: slice, index });
     });
     return actions;
-  }, [bot, defs, log, spectator, view, viewer]);
+  }, [bot, defs, log, seatNames, spectator, view, viewer]);
 }
 
 /** The last action by `bot` that shows something of the bot's own, or null. */
@@ -105,17 +109,20 @@ export function TurnLog({
   viewer,
   bot,
   spectator = false,
+  seatNames,
   onHighlight,
 }: {
   readonly viewer: Seat;
   /** The seat the bot plays, or null in hot-seat. */
   readonly bot: Seat | null;
-  /** Neutral spectator log ("Player 1"/"Player 2", no "You"). */
+  /** Neutral spectator log (seat names, no "You"). */
   readonly spectator?: boolean;
+  /** The players' names, for the spectator (#1366). */
+  readonly seatNames?: SeatNames;
   /** The card to highlight on the table, or null. */
   readonly onHighlight?: (card: LogCardRef | null) => void;
 }) {
-  const actions = useLoggedActions(viewer, bot, spectator);
+  const actions = useLoggedActions(viewer, bot, spectator, seatNames);
   const lastBot = lastBotAction(actions, bot);
   const [keyEvents, setKeyEvents] = useState(true);
   const sections = useMemo(
@@ -149,19 +156,7 @@ export function TurnLog({
   const active = hover ?? pinned;
 
   const labelOf = (seat: Seat | null) =>
-    seat === null
-      ? "Game"
-      : bot !== null
-        ? seat === bot
-          ? "Bot"
-          : seat === viewer
-            ? "You"
-            : seat === "p1"
-              ? "Player 1"
-              : "Player 2"
-        : seat === "p1"
-          ? "Player 1"
-          : "Player 2";
+    seat === null ? "Game" : (seatNames?.[seat] ?? logSeatLabel(viewer, bot, seat));
 
   useEffect(() => {
     onHighlight?.(active);
@@ -264,6 +259,7 @@ export function TurnLog({
                   key={`${chunk.action.index}-${chunk.lines[0]?.turn}-${chunk.seat ?? "game"}-${section.chunks.indexOf(chunk)}`}
                   chunk={chunk}
                   labelOf={labelOf}
+                  named={seatNames !== undefined}
                   last={chunk.action === lastBot && isLastChunk(sections, chunk)}
                   current={chunk === lastChunk}
                   active={active}
@@ -297,6 +293,7 @@ function isLastChunk(sections: ReturnType<typeof groupActionsByTurn>, chunk: Tur
 function ActionItem({
   chunk,
   labelOf,
+  named,
   last,
   current,
   active,
@@ -306,6 +303,8 @@ function ActionItem({
 }: {
   chunk: TurnChunk;
   labelOf: (seat: Seat | null) => string;
+  /** The label is a player's name, on its own line (#1366). */
+  named: boolean;
   last: boolean;
   current: boolean;
   active: LogCardRef | null;
@@ -317,10 +316,13 @@ function ActionItem({
     <li
       className={styles.action}
       data-seat={chunk.seat ?? "game"}
+      data-named={named ? "true" : undefined}
       data-last-bot-action={last ? "true" : undefined}
       aria-current={current ? "step" : undefined}
     >
-      <span className={styles.who}>{labelOf(chunk.seat)}</span>
+      <span className={styles.who} title={labelOf(chunk.seat)}>
+        {labelOf(chunk.seat)}
+      </span>
       <span className={styles.lines}>
         {chunk.lines.map((line, i) => (
           <span key={i} className={styles.line} data-kind={line.kind}>
