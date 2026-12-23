@@ -135,10 +135,7 @@ const VIEWPORTS = [
 
 // #1309: the Annie rune decision also proves the 740x360 landscape phone; the
 // orderItems decision keeps the list above so its saved-deck run stays shorter.
-const RUNE_VIEWPORTS = [
-  ...VIEWPORTS,
-  { name: "740x360", width: 740, height: 360 },
-] as const;
+const RUNE_VIEWPORTS = [...VIEWPORTS, { name: "740x360", width: 740, height: 360 }] as const;
 
 const THEMES = ["dark", "light"] as const;
 
