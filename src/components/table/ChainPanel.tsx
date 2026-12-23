@@ -221,7 +221,7 @@ function TableActionPill({
     const wrap = wrapRef.current;
     const pill = pillRef.current;
     if (wrap === null || pill === null) return;
-    let frame = 0;
+    let frame: number | null = null;
     const measure = () => {
       const wrapRect = wrap.getBoundingClientRect();
       const unscaledWidth = wrap.clientWidth;
@@ -245,7 +245,7 @@ function TableActionPill({
       const blocked: { left: number; top: number; right: number; bottom: number }[] = [];
       if (host !== null) {
         const targets = host.querySelectorAll<HTMLElement>(
-          '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="battlefield"] header',
+          '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="battlefield"] header, [data-testid="battlefield-might"]',
         );
         for (const target of targets) {
           if (target.getClientRects().length === 0) continue;
@@ -306,18 +306,37 @@ function TableActionPill({
           : next,
       );
       publishTableNotice(controller, { text, fallback: next.fallback });
-      if (typeof requestAnimationFrame === "function") frame = requestAnimationFrame(measure);
     };
-    measure();
+    const schedule = () => {
+      if (typeof requestAnimationFrame !== "function") {
+        measure();
+        return;
+      }
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        measure();
+      });
+    };
     const host = wrap.parentElement;
     const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
-    if (host !== null) observer?.observe(host);
-    window.addEventListener("resize", measure);
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => schedule());
+    observer?.observe(pill);
+    if (host !== null) {
+      observer?.observe(host);
+      host.addEventListener("transitionend", schedule);
+      host.addEventListener("animationend", schedule);
+    }
+    window.addEventListener("resize", schedule);
+    schedule();
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame !== null) cancelAnimationFrame(frame);
       observer?.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", schedule);
+      if (host !== null) {
+        host.removeEventListener("transitionend", schedule);
+        host.removeEventListener("animationend", schedule);
+      }
       publishTableNotice(controller, EMPTY_TABLE_NOTICE);
     };
   }, [controller, text, shortcut, seq, desktop]);

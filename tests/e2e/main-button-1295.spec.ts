@@ -552,7 +552,7 @@ test("click the table warning never disappears and never covers cards, units or 
         const box = notice.getBoundingClientRect();
         const targets = [
           ...document.querySelectorAll<HTMLElement>(
-            '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="battlefield"] header, [data-area="you"] [data-card-id], [data-area="you"] [data-rune-card]',
+            '[data-area="battlefield"] [data-card-id], [data-area="battlefield"] [data-bf-art], [data-area="battlefield"] header, [data-testid="battlefield-might"], [data-area="you"] [data-card-id], [data-area="you"] [data-rune-card]',
           ),
         ].filter((element) => element.getClientRects().length > 0);
         const covered = targets.filter((element) => {
@@ -753,4 +753,83 @@ test("click the table: the Play bar stays where Classic puts it and Play receive
     .first()
     .click();
   await expect.poll(() => seq()).toBeGreaterThan(before);
+});
+
+test("click the table only measures when something changes: zero rAF while idle, before and after two plays", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const desktop = testInfo.project.name === "desktop";
+  await page.addInitScript(() => {
+    const original = window.requestAnimationFrame.bind(window);
+    let count = 0;
+    Object.defineProperty(window, "__rafCount", {
+      configurable: true,
+      get: () => count,
+    });
+    Object.defineProperty(window, "__resetRafCount", {
+      configurable: true,
+      value: () => {
+        count = 0;
+      },
+    });
+    window.requestAnimationFrame = ((callback: FrameRequestCallback) => {
+      count += 1;
+      return original(callback);
+    }) as typeof window.requestAnimationFrame;
+  });
+  await setStoredPosition(page, "table");
+  const viewport = desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 };
+  await page.setViewportSize(viewport);
+  const rafCount = () =>
+    page.evaluate(() => Number((window as unknown as { __rafCount: number }).__rafCount));
+  const resetRaf = () =>
+    page.evaluate(() => (window as unknown as { __resetRafCount: () => void }).__resetRafCount());
+  const seq = () =>
+    page.evaluate(() =>
+      Number(document.querySelector('[data-testid="match-table"]')?.getAttribute("data-seq")),
+    );
+  const idleIsQuiet = async (label: string) => {
+    await resetRaf();
+    await page.waitForTimeout(1000);
+    expect(await rafCount(), label).toBe(0);
+  };
+  for (const scenario of ["chain-stack", "main-button-full-1295"] as const) {
+    await page.goto(`/practice?scenario=${scenario}`);
+    await expect(page.getByTestId("match-table")).toBeVisible();
+    await waitForBoard(page);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-testid="table-action-pill"]')].some(
+            (element) => {
+              const rect = element.getBoundingClientRect();
+              return rect.width > 1 && rect.height > 1;
+            },
+          ),
+        ),
+      )
+      .toBe(true);
+    // The table and the first-match tip have settled: the board is idle.
+    await page.waitForTimeout(1200);
+    await idleIsQuiet(`${scenario}: idle before plays`);
+    for (let play = 0; play < 2; play += 1) {
+      await expect
+        .poll(async () => {
+          const info = await actionInfo(page).catch(() => null);
+          return info === null ? true : !info.locked;
+        })
+        .toBe(true);
+      const info = await actionInfo(page);
+      if (info.disabled) break;
+      const before = await seq();
+      await clickAction(page);
+      await expect
+        .poll(() => seq(), { message: `${scenario} play ${play + 1}` })
+        .toBeGreaterThan(before);
+      await page.waitForTimeout(650);
+    }
+    await page.waitForTimeout(1000);
+    await idleIsQuiet(`${scenario}: idle after two plays`);
+  }
 });
