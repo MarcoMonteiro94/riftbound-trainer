@@ -2,8 +2,9 @@
  * Catálogo versionado dos decks competitivos de torneio (#1231), separado de
  * `STARTER_DECKS` (os starters continuam sendo a porta de entrada, o login, o
  * online e o tutorial). Cada deck guarda evento, data, colocação, jogadores e
- * URL da fonte; o sideboard fica de fora (só o Main Deck de 40, 12 runas e 3
- * battlefields jogam no simulador).
+ * URL da fonte e o sideboard (até 10 cartas, #1486). O primeiro jogo de uma
+ * partida continua usando só o Main Deck de 40 (com o Chosen Champion), 12
+ * runas e 3 battlefields; o sideboard entra nas trocas entre jogos.
  *
  * Ordem da lista: Las Vegas Regional Championship 2026 (11–13/12/2026, 373
  * jogadores) por colocação e depois Qingdao Regional Open 2026 (5–6/12/2026,
@@ -81,6 +82,15 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
     ],
     runes: [{ name: "Chaos Rune", count: 12 }],
     battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
+    sideboard: [
+      { name: "Ezreal - Prodigy", count: 1 },
+      { name: "Kha'Zix - Mutating Horror", count: 1 },
+      { name: "Vex - Apathetic", count: 1 },
+      { name: "Soulgorger", count: 2 },
+      { name: "Gust", count: 1 },
+      { name: "Abandon", count: 1 },
+      { name: "An Offer You Can't Refuse", count: 3 },
+    ],
   },
   {
     id: "sett-the-boss",
@@ -113,6 +123,14 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Order Rune", count: 6 },
     ],
     battlefields: ["Monastery of Hirana", "Amateur Recital", "Valley of Idols"],
+    sideboard: [
+      { name: "Mordekaiser - Dominating", count: 1 },
+      { name: "Vi - Peacekeeper", count: 1 },
+      { name: "Stalwart Goatherd", count: 2 },
+      { name: "Decree of Strength", count: 3 },
+      { name: "Repulse", count: 2 },
+      { name: "Rampage", count: 1 },
+    ],
   },
   {
     id: "reksai-void-burrower",
@@ -147,6 +165,15 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Order Rune", count: 5 },
     ],
     battlefields: ["The Candlelit Sanctum", "Hunters' Circle", "Forbidding Waste"],
+    sideboard: [
+      { name: "Pyke - Dockside Butcher", count: 1 },
+      { name: "Ferrous Forerunner", count: 2 },
+      { name: "Salvage", count: 2 },
+      { name: "Against the Odds", count: 1 },
+      { name: "Smite", count: 2 },
+      { name: "Imperial Decree", count: 1 },
+      { name: "Long Sword", count: 1 },
+    ],
   },
   {
     id: "azir-emperor-of-the-sands",
@@ -178,6 +205,16 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Order Rune", count: 5 },
     ],
     battlefields: ["Trifarian War Camp", "Hall of Legends", "Seat of Power"],
+    sideboard: [
+      { name: "Ashe - Focused", count: 1 },
+      { name: "Vi - Peacekeeper", count: 1 },
+      { name: "Charm", count: 1 },
+      { name: "Hush", count: 1 },
+      { name: "Twilight Shroud", count: 1 },
+      { name: "Decree of Focus", count: 2 },
+      { name: "Salvage", count: 2 },
+      { name: "Decree of Unity", count: 1 },
+    ],
   },
   {
     id: "nasus-curator-of-the-sands",
@@ -209,6 +246,16 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Mind Rune", count: 7 },
     ],
     battlefields: ["Sigil of the Storm", "Rockfall Path", "Frozen Fortress"],
+    sideboard: [
+      { name: "Tomb-Raider Barbara", count: 2 },
+      { name: "Charm", count: 2 },
+      { name: "Hush", count: 1 },
+      { name: "Twilight Shroud", count: 1 },
+      { name: "Crumbling Sands", count: 1 },
+      { name: "Decree of Focus", count: 1 },
+      { name: "Decree of Insight", count: 1 },
+      { name: "Not So Fast", count: 1 },
+    ],
   },
   {
     id: "fiora-grand-duelist",
@@ -244,6 +291,15 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Order Rune", count: 4 },
     ],
     battlefields: ["Monastery of Hirana", "Sunken Temple", "Risen Altar"],
+    sideboard: [
+      { name: "Stalwart Goatherd", count: 2 },
+      { name: "Elder Dragon", count: 1 },
+      { name: "Decree of Strength", count: 2 },
+      { name: "Repulse", count: 1 },
+      { name: "Sabotage", count: 1 },
+      { name: "Salvage", count: 2 },
+      { name: "Rampage", count: 1 },
+    ],
   },
   {
     id: "irelia-blade-dancer",
@@ -283,6 +339,17 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Chaos Rune", count: 7 },
     ],
     battlefields: ["Targon's Peak", "Sunken Temple", "Abandoned Hall"],
+    sideboard: [
+      { name: "Pyke - Returned", count: 1 },
+      { name: "Adaptatron", count: 2 },
+      { name: "Vex - Apathetic", count: 1 },
+      { name: "Vex - Cheerless", count: 1 },
+      { name: "Crumbling Sands", count: 1 },
+      { name: "Abandon", count: 1 },
+      { name: "Star-Crossed", count: 1 },
+      { name: "An Offer You Can't Refuse", count: 1 },
+      { name: "Edge of Night", count: 1 },
+    ],
   },
   {
     id: "diana-scorn-of-the-moon",
@@ -316,6 +383,18 @@ export const TOURNAMENT_DECKS: readonly TournamentDeck[] = [
       { name: "Chaos Rune", count: 6 },
     ],
     battlefields: ["Sandswept Tomb", "Ripper's Bay", "Abandoned Hall"],
+    sideboard: [
+      { name: "Abandon", count: 1 },
+      { name: "Moonfall", count: 1 },
+      { name: "Star-Crossed", count: 1 },
+      { name: "Decree of Insight", count: 1 },
+      { name: "Acceptable Losses", count: 1 },
+      { name: "Vex - Apathetic", count: 1 },
+      { name: "Existential Dread", count: 1 },
+      { name: "Bellows Breath", count: 1 },
+      { name: "Gust", count: 1 },
+      { name: "Angler Beast", count: 1 },
+    ],
   },
 ];
 
@@ -394,6 +473,7 @@ export function tournamentDeckDefinitions(deck: TournamentDeck): CardDefinitionM
     deck.legend,
     deck.champion,
     ...deck.mainDeck.map((entry) => entry.name),
+    ...(deck.sideboard ?? []).map((entry) => entry.name),
     ...deck.runes.map((entry) => entry.name),
     ...deck.battlefields,
   ];

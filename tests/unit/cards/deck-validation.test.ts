@@ -225,7 +225,7 @@ describe("validateDeck: one issue per rule", () => {
   it("checks sideboard cards for existence, type and identity", () => {
     const list = annieWith({
       sideboard: [
-        { name: "Pouty Poro", count: 1 },
+        { name: "Abandon", count: 1 },
         { name: "Adaptatron", count: 1 },
         { name: "Nope", count: 1 },
       ],
@@ -243,14 +243,66 @@ describe("validateDeck: edge cases", () => {
     expect(codes(list)).toEqual(["unknown-card", "main-deck-type"]);
   });
 
-  it("does not count the sideboard toward the copy or signature limits", () => {
-    const list = annieWith({
-      sideboard: [
-        { name: "Pouty Poro", count: 2 },
-        { name: "Tibbers", count: 2 },
-      ],
+  it("counts sideboard copies toward the copy limit (Tournament Rules 403.4)", () => {
+    // Pouty Poro is already 3 in the Main Deck; a copy in the sideboard is a 4th.
+    const list = annieWith({ sideboard: [{ name: "Pouty Poro", count: 1 }] });
+    expect(codes(list)).toEqual(["copy-limit"]);
+    expect(validateDeck(list, catalog)[0]!.cards).toEqual(["Pouty Poro"]);
+  });
+
+  it("counts the Chosen Champion, Main Deck and sideboard together for 3 copies", () => {
+    // Annie - Fiery: 1 in the Main Deck + 1 Chosen Champion + 1 sideboard = 3 (legal).
+    const legal = annieWith({ sideboard: [{ name: "Annie - Fiery", count: 1 }] });
+    expect(validateDeck(legal, catalog)).toEqual([]);
+    const illegal = annieWith({ sideboard: [{ name: "Annie - Fiery", count: 2 }] });
+    expect(codes(illegal)).toEqual(["copy-limit"]);
+  });
+
+  it("keeps the signature limit on the Main Deck", () => {
+    const second: CatalogCard = {
+      ...catalog.find((card) => card.name === "Tibbers")!,
+      name: "Tibbers Again",
+    };
+    // 2 Tibbers + 1 Tibbers Again = 3 signatures in the Main Deck; one more in
+    // the sideboard still does not exceed the Main Deck signature limit.
+    const legal = annieWith({
+      mainDeck: swap("Gust", "Tibbers Again"),
+      sideboard: [{ name: "Tibbers", count: 1 }],
     });
-    expect(validateDeck(list, catalog)).toEqual([]);
+    expect(codes(legal, [...catalog, second])).toEqual([]);
+  });
+
+  it("allows an optional sideboard of up to 10 cards, and refuses 11 (403.3)", () => {
+    // 10 distinct legal sideboard names under Annie's Fury/Chaos identity.
+    const names = [
+      "Abandon",
+      "Acceptable Losses",
+      "Against the Odds",
+      "An Offer You Can't Refuse",
+      "Ancient Warmonger",
+      "Angle Shot",
+      "Angler Beast",
+      "Angler Wyrm",
+      "Antagonistic Apparatus",
+      "Arena Kingpin",
+      "Armed Assailant",
+    ];
+    const ten = annieWith({
+      sideboard: names.slice(0, 10).map((name) => ({ name, count: 1 })),
+    });
+    expect(validateDeck(ten, catalog)).toEqual([]);
+    const eleven = annieWith({
+      sideboard: names.map((name) => ({ name, count: 1 })),
+    });
+    expect(codes(eleven)).toEqual(["sideboard-size"]);
+    expect(validateDeck(eleven, catalog)[0]!.message).toBe(
+      "The Sideboard has 11 cards; the maximum is 10.",
+    );
+  });
+
+  it("checks sideboard cards for Main Deck type", () => {
+    const list = annieWith({ sideboard: [{ name: "Fury Rune", count: 1 }] });
+    expect(codes(list)).toEqual(["main-deck-type"]);
   });
 
   it("checks the signature tag of sideboard cards (103.3.d.2)", () => {

@@ -42,6 +42,7 @@ import {
   fromCatalogIndex,
   legendOptions,
   mainDeckCounterText,
+  MAX_SIDEBOARD_SIZE,
   MIN_MAIN_DECK_SIZE,
   parseDeckCatalogQuery,
   removeCard,
@@ -85,7 +86,10 @@ const SLOT_TABS: { slot: DeckSlotKind; label: string }[] = [
   { slot: "main", label: "Main Deck" },
   { slot: "rune", label: "Runes" },
   { slot: "battlefield", label: "Battlefields" },
+  { slot: "sideboard", label: "Sideboard" },
 ];
+
+const isMainLikeSlot = (slot: DeckSlotKind) => slot === "main" || slot === "sideboard";
 
 const TYPE_LABEL: Record<"unit" | "gear" | "spell", string> = {
   unit: "Units",
@@ -118,8 +122,8 @@ function deckCatalogParams(
     offset: String(offset),
     limit: String(PAGE_SIZE),
   });
-  if (slot === "main" && type !== null) params.set("type", type);
-  if (slot === "main" && cost !== null) params.set("cost", String(cost));
+  if (isMainLikeSlot(slot) && type !== null) params.set("type", type);
+  if (isMainLikeSlot(slot) && cost !== null) params.set("cost", String(cost));
   if (domain !== null) params.set("domain", domain);
   return params;
 }
@@ -438,8 +442,8 @@ export function DeckEditor({
         legendName,
         slot,
         q.trim(),
-        slot === "main" ? type : null,
-        slot === "main" ? cost : null,
+        isMainLikeSlot(slot) ? type : null,
+        isMainLikeSlot(slot) ? cost : null,
         domain,
       ])
     : "";
@@ -514,6 +518,7 @@ export function DeckEditor({
           ...(list.legend === "" ? [] : [list.legend]),
           ...(list.champion === "" ? [] : [list.champion]),
           ...list.mainDeck.map((entry) => entry.name),
+          ...(list.sideboard ?? []).map((entry) => entry.name),
           ...list.runes.map((entry) => entry.name),
           ...list.battlefields,
         ]),
@@ -885,6 +890,13 @@ export function DeckEditor({
               target={BATTLEFIELD_COUNT}
               met={counts.battlefields === BATTLEFIELD_COUNT}
             />
+            <Counter
+              id="sideboard"
+              label="Sideboard"
+              value={counts.sideboard}
+              target={MAX_SIDEBOARD_SIZE}
+              met={counts.sideboard <= MAX_SIDEBOARD_SIZE}
+            />
           </div>
 
           <div className={styles.actions}>
@@ -1251,7 +1263,7 @@ export function DeckEditor({
                       </button>
                     ))}
                   </div>
-                  {slot === "main" && (
+                  {isMainLikeSlot(slot) && (
                     <div className={styles.compactFilters}>
                       <label className={styles.field}>
                         <span className={styles.label}>Type</span>
@@ -1630,6 +1642,33 @@ export function DeckEditor({
                   </ul>
                 )}
               </div>
+              <div className={styles.group} data-testid="sideboard-group">
+                <h2 className={styles.groupHead}>
+                  <span>Sideboard</span>
+                  <span className={styles.groupCount} data-testid="sideboard-count">
+                    {counts.sideboard}/{MAX_SIDEBOARD_SIZE}
+                  </span>
+                </h2>
+                {(list.sideboard ?? []).length === 0 ? (
+                  <p className={styles.groupEmpty}>No sideboard cards yet.</p>
+                ) : (
+                  <ul className={styles.rows}>
+                    {(list.sideboard ?? []).map((e) => (
+                      <DeckRow
+                        key={e.name}
+                        testId="sideboard-entry"
+                        name={e.name}
+                        count={e.count}
+                        onAdd={() => addByName(e.name, "sideboard")}
+                        onRemove={() => edit(removeCard(list, e.name, "sideboard"))}
+                        art={artInfoFor(e.name)}
+                        artOpen={COSMETICS_ENABLED && artCardName === e.name}
+                        onArt={COSMETICS_ENABLED ? () => setArtCardName(e.name) : undefined}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
             </section>
           </div>
 
@@ -1644,6 +1683,7 @@ export function DeckEditor({
 
 function slotCount(list: DeckList, name: string, slot: DeckSlotKind): number {
   if (slot === "main") return list.mainDeck.find((e) => e.name === name)?.count ?? 0;
+  if (slot === "sideboard") return list.sideboard?.find((e) => e.name === name)?.count ?? 0;
   if (slot === "rune") return list.runes.find((e) => e.name === name)?.count ?? 0;
   return list.battlefields.includes(name) ? 1 : 0;
 }
@@ -1726,6 +1766,7 @@ function Stepper(props: {
 function DeckRow(props: {
   name: string;
   count: number;
+  testId?: string;
   chip?: string;
   entry?: boolean;
   onAdd?: () => void;
@@ -1737,7 +1778,7 @@ function DeckRow(props: {
   return (
     <li
       className={styles.row}
-      data-testid={props.entry === false ? undefined : "deck-entry"}
+      data-testid={props.entry === false ? undefined : (props.testId ?? "deck-entry")}
       data-card-name={props.entry === false ? undefined : props.name}
       data-selected={props.artOpen === true ? "true" : undefined}
     >

@@ -7,6 +7,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   BATTLEFIELD_COUNT,
   mainDeckCounterText,
+  MAX_SIDEBOARD_SIZE,
   MIN_MAIN_DECK_SIZE,
   previewDeckImport,
   RUNE_COUNT,
@@ -198,6 +199,13 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
                   value={counts.battlefields}
                   target={BATTLEFIELD_COUNT}
                   met={counts.battlefields === BATTLEFIELD_COUNT}
+                />
+                <Counter
+                  id="sideboard"
+                  label="Sideboard"
+                  value={counts.sideboard}
+                  target={MAX_SIDEBOARD_SIZE}
+                  met={counts.sideboard <= MAX_SIDEBOARD_SIZE}
                 />
               </div>
               <p

@@ -34,6 +34,7 @@ function distinctNames(deck: (typeof TOURNAMENT_DECKS)[number]): string[] {
     deck.legend,
     deck.champion,
     ...deck.mainDeck.map((entry) => entry.name),
+    ...(deck.sideboard ?? []).map((entry) => entry.name),
     ...deck.runes.map((entry) => entry.name),
     ...deck.battlefields,
   ];
@@ -108,9 +109,19 @@ describe("TOURNAMENT_DECKS (#1231)", () => {
     expect(tournamentDateLabel({ date: "2026-12-05" })).toBe("Dec 5, 2026");
   });
 
-  it("leaves the sideboard out of the catalog", () => {
+  it("brings the sideboard of all eight lists: 10 cards each (#1486)", () => {
     for (const deck of TOURNAMENT_DECKS) {
-      expect(deck.sideboard, deck.id).toBeUndefined();
+      expect(deck.sideboard, deck.id).toBeDefined();
+      expect(total(deck.sideboard ?? []), deck.id).toBe(10);
+      const copies = new Map<string, number>();
+      for (const entry of [
+        deck.champion ? [{ name: deck.champion, count: 1 }] : [],
+        deck.mainDeck,
+        deck.sideboard ?? [],
+      ].flat())
+        copies.set(entry.name, (copies.get(entry.name) ?? 0) + entry.count);
+      for (const [name, count] of copies)
+        expect(count, `${deck.id}: ${name}`).toBeLessThanOrEqual(3);
     }
   });
 
@@ -144,12 +155,15 @@ describe("TOURNAMENT_DECKS (#1231)", () => {
       expect(findCatalogCard(deck.champion)?.supertype).toBe("champion");
       for (const { name } of deck.mainDeck)
         expect(["unit", "gear", "spell"]).toContain(typeOf(name));
+      for (const { name } of deck.sideboard ?? [])
+        expect(["unit", "gear", "spell"]).toContain(typeOf(name));
       for (const { name } of deck.runes) expect(typeOf(name)).toBe("rune");
       for (const name of deck.battlefields) expect(typeOf(name)).toBe("battlefield");
     });
 
     it("keeps the Chosen Champion out of the 39 mainDeck entries", () => {
       const config = tournamentDeckConfig(deck);
+      expect(config).toEqual(tournamentDeckConfig({ ...deck, sideboard: undefined }));
       expect(config.champion).toBe(cardIdOf(deck.champion));
       expect(config.mainDeck).toHaveLength(MAIN_DECK_SIZE - 1);
       expect(config.runeDeck).toHaveLength(RUNE_DECK_SIZE);
