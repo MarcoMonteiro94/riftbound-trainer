@@ -356,6 +356,19 @@ Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior
   temporada (mínimo 20, sem espelhos). A vontade cresce com a sequência ruim e
   a diferença, e a fidelidade a reduz; o sorteio é determinístico por persona +
   última partida. Nick, lugar no catálogo, avatar e card back não mudam com ela.
+- **Data de corte** (#1479, `BOTS_IMPROVED_AT` em `deck-switch.ts`): a sequência,
+  os resultados próprios e as vitórias por Legend que decidem a troca só contam
+  partidas terminadas dali em diante; a prática continua contando tudo. Avançar
+  a data para o momento do deploy sempre que uma melhoria dos bots que muda o
+  desempenho dos decks chegar à produção (senão as derrotas antigas mantêm um
+  deck abandonado).
+- **Personas por deck** (#1479): de 2 a 5. Deck com 5 não recebe ninguém e
+  ninguém sai de um deck que ficaria com menos de 2. Quem está fora do deck do
+  catálogo volta a ele, sem esperar as 12 partidas, ao montar a próxima sala:
+  quando o de origem tem menos de 2 ou quando o atual passou de 5 e o de origem
+  tem vaga. A contagem é o deck atual das 24 (última versão; sem versão, o
+  catálogo), lida numa consulta. Contar, decidir e gravar passam por uma fila em
+  memória; sem a contagem em 1,5 s a persona joga com o deck que já tinha.
 
 **Migration ausente**: sem a 0017 (ou a 0016) o servidor joga com o catálogo,
 sem trocar de deck nem gravar; `personas:learn --apply` recusa. A 0017 e o

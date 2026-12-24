@@ -148,9 +148,18 @@ describe("#1318 persona_versions", () => {
     ]);
   });
 
+  it("lê o deck atual das personas de uma vez e corta as vitórias pela data (#1479)", async () => {
+    const store = new PostgresOnlineStore({ db: testDb.db });
+    // Depois das duas versões gravadas acima: vale a mais nova.
+    expect(await store.latestPersonaDecks()).toEqual({ [persona.id]: persona.tournamentDeckId });
+    const cut = Date.UTC(2032, 11, 10, 12, 2, 0);
+    expect((await store.legendResults(SEASON, cut)).map((row) => row.games)).toEqual([1, 1]);
+  });
+
   it("sem a migration 0017 não há versões nem gravação, e o resto segue", async () => {
     const store = new PostgresOnlineStore({ db: oldDb.db });
     expect(await store.listPersonaVersions(persona.id)).toBeNull();
+    expect(await store.latestPersonaDecks()).toBeNull();
     const one = nextVersion(persona, catalogVersion(persona), { reason: "learning: a" }, 0);
     expect(await store.appendPersonaVersion(one)).toBe(false);
     expect(await store.personaRecentMatches(persona.id, 10)).toEqual([]);

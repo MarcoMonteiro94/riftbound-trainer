@@ -32,6 +32,7 @@ import {
 import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
 import {
   appendPersonaVersion as appendPersonaVersionRow,
+  latestPersonaDecks as latestPersonaDeckRows,
   legendResults as legendResultRows,
   listPersonaVersions as listPersonaVersionRows,
   personaRecentMatches as personaRecentMatchRows,
@@ -285,8 +286,12 @@ export class PostgresOnlineStore implements OnlineStore {
     );
   }
 
-  legendResults(season: string): Promise<LegendResult[]> {
-    return this.run("legendResults", () => legendResultRows(this.db, season));
+  latestPersonaDecks(): Promise<Record<string, string> | null> {
+    return this.run("latestPersonaDecks", () => latestPersonaDeckRows(this.db));
+  }
+
+  legendResults(season: string, since?: number): Promise<LegendResult[]> {
+    return this.run("legendResults", () => legendResultRows(this.db, season, since));
   }
 
   sweep(now = this.now()): Promise<number> {

@@ -36,19 +36,25 @@ export function catalogVersion(persona: Persona): PersonaVersion {
   };
 }
 
+/** O deck gravado, se for de torneio e compatível; senão o do catálogo. */
+export function usableDeckId(persona: Persona, deckId: string | undefined): string {
+  return deckId !== undefined &&
+    findTournamentDeck(deckId) !== undefined &&
+    isCompatibleDeck(persona.styleId, deckId)
+    ? deckId
+    : persona.tournamentDeckId;
+}
+
 /**
  * Uma linha gravada como a persona pode usar: pesos sempre dentro da faixa do
  * estilo e deck só da lista de torneio compatível (senão o do catálogo).
  */
 export function usableVersion(persona: Persona, record: PersonaVersionRecord): PersonaVersion {
-  const deckOk =
-    findTournamentDeck(record.deckId) !== undefined &&
-    isCompatibleDeck(persona.styleId, record.deckId);
   return {
     personaId: persona.id,
     version: record.version,
     weights: clampWeights(persona.styleId, record.weights),
-    deckId: deckOk ? record.deckId : persona.tournamentDeckId,
+    deckId: usableDeckId(persona, record.deckId),
     reason: record.reason,
     previousVersion: record.previousVersion,
     createdAt: record.createdAt,

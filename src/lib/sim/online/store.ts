@@ -234,8 +234,13 @@ export interface OnlineStore {
   appendPersonaVersion?(record: PersonaVersionRecord): Promise<boolean>;
   /** Últimas partidas terminadas da persona, da mais nova à mais antiga (#1318). */
   personaRecentMatches?(personaId: string, limit: number): Promise<PersonaMatchSample[]>;
-  /** Vitórias por Legend na temporada, sem espelhos (#1318). */
-  legendResults?(season: string): Promise<LegendResult[]>;
+  /** Vitórias por Legend na temporada, sem espelhos (#1318), de `since` em diante. */
+  legendResults?(season: string, since?: number): Promise<LegendResult[]>;
+  /**
+   * Deck da última versão gravada de cada persona, por id, numa leitura só
+   * (#1479); quem não tem versão fica fora. `null` sem a migration 0017.
+   */
+  latestPersonaDecks?(): Promise<Readonly<Record<string, string>> | null>;
   /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
   sweep?(now: number): Promise<number>;
   /** Liveness probe for `/readyz` (Postgres runs `select 1`); absent means memory store. */
@@ -512,6 +517,12 @@ export class MemoryOnlineStore implements OnlineStore {
     return [...(this.personaVersions.get(personaId) ?? [])];
   }
 
+  async latestPersonaDecks(): Promise<Readonly<Record<string, string>> | null> {
+    return Object.fromEntries(
+      [...this.personaVersions].map(([id, versions]) => [id, versions.at(-1)!.deckId]),
+    );
+  }
+
   async appendPersonaVersion(record: PersonaVersionRecord): Promise<boolean> {
     const list = this.personaVersions.get(record.personaId) ?? [];
     if (list.some((entry) => entry.version === record.version)) return false;
@@ -547,10 +558,11 @@ export class MemoryOnlineStore implements OnlineStore {
       .map((entry) => entry.sample);
   }
 
-  async legendResults(season: string): Promise<LegendResult[]> {
+  async legendResults(season: string, since = 0): Promise<LegendResult[]> {
     const totals = new Map<string, { games: number; wins: number }>();
     for (const match of this.matchHistory.values()) {
       if (match.season !== season || match.p1Deck.legend === match.p2Deck.legend) continue;
+      if (match.finishedAt < since) continue;
       // Mesmo recorte das Estatísticas: os dois lados identificados e distintos.
       const p1 = match.p1AccountId ?? match.p1PersonaId;
       const p2 = match.p2AccountId ?? match.p2PersonaId;
