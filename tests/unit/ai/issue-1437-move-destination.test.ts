@@ -192,10 +192,24 @@ describe("#1437: several units in one Move", () => {
 });
 
 describe("#1437: Easy still errs", () => {
+  const noisy = createHeuristicBot(EASY_WEIGHTS, { noise: EASY_NOISE });
+  const picksOf = (game: Game) =>
+    new Set(Array.from({ length: 40 }, (_, seed) => choose(game, noisy, seed)));
+
   it("picks a worse destination for some seeds with the level's noise", () => {
-    const game = asked(charm, [["p2", 4, 0]], [0]);
-    const noisy = createHeuristicBot(EASY_WEIGHTS, { noise: EASY_NOISE });
-    const picks = new Set(Array.from({ length: 40 }, (_, seed) => choose(game, noisy, seed)));
-    expect(picks.size).toBeGreaterThan(1);
+    // Os dois campos rendem: o ocupado (que ganha) mais do que o livre.
+    const game = asked(
+      wind,
+      [
+        ["p1", 5, "base"],
+        ["p2", 2, 1],
+      ],
+      [0],
+    );
+    expect(picksOf(game).size).toBeGreaterThan(1);
+  });
+
+  it("never wastes the spell on a destination that gains nothing (#1489)", () => {
+    expect([...picksOf(asked(charm, [["p2", 4, 0]], [0]))]).toEqual(["base"]);
   });
 });

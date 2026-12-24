@@ -24,6 +24,8 @@ import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
 import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
 import { canonicalPayment, runesOf } from "@/lib/sim/engine/payment";
 import { hasRestriction } from "@/lib/sim/engine/restrictions";
+import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
+import { tokenDefinitionId } from "@/lib/sim/engine/dsl/token";
 import type { Bot, BotInput } from "./bot";
 import {
   bestCombatValue,
@@ -424,8 +426,18 @@ function effectValue(
     case "exhaust":
     case "stun":
       return 2;
-    case "counter":
-      return input.view.chain.items.at(-1)?.controller === opponentOf(input.seat) ? 4 : -1;
+    case "counter": {
+      // #1489: pelo que o filtro deixa anular, não pelo topo da Chain (que pode ser uma
+      // habilidade, com só a própria mágica por baixo).
+      // Filtro só de inimigo dispensa a leitura (habilidade não é carta na view). Sem alvo
+      // inimigo o desconto passa o que o resto da carta vale (o +Might do Riposte).
+      const filter = targetFilter(step.target, known);
+      const enemy =
+        filter?.controller === "enemy" ||
+        (targetPresence(filter, input)?.enemy ??
+          input.view.chain.items.at(-1)?.controller === opponentOf(input.seat));
+      return enemy ? 4 : OWN_COUNTER;
+    }
     case "may":
       return Math.max(0, effectValue(step.step, input, weights, known));
     case "sequence":
@@ -574,6 +586,63 @@ function effectValue(
     default:
       return 0;
   }
+}
+
+/** #1489: anular o que é próprio. */
+const OWN_COUNTER = -10;
+
+/**
+ * #1489: quantas unidades token o efeito cria, quando a conta sai do que há na mesa (Arise!:
+ * uma por Equipment); `undefined` para os outros efeitos.
+ */
+function countedTokens(input: BotInput, effect: Step | undefined) {
+  const step = findStep(effect, "playToken");
+  const count = step?.count;
+  if (typeof count !== "object" || !("countOf" in count)) return undefined;
+  const token = TOKEN_DEFINITIONS[tokenDefinitionId(step!.token)];
+  if (token?.type !== "unit") return undefined;
+  return {
+    count: objectsMatching(input.view, count.countOf, ownContext(input)).length,
+    might: token.might ?? 0,
+  };
+}
+
+type Activation = Extract<IntentInput, { type: "activateAbility" }>;
+
+/** Runas novas por turno (431): o que o próximo turno tem a mais que este. */
+const RUNES_PER_TURN = 2;
+
+/**
+ * #1489: a runa reciclada para pagar sai da mesa. `true` quando uma carta da mão que daria para
+ * jogar no próximo turno deixa de dar.
+ */
+function delaysHand(input: BotInput, payWith: Activation["payWith"]): boolean {
+  const { view, seat } = input;
+  const recycled = (payWith ?? []).filter(
+    (add) => "ability" in add && add.ability === "recycle",
+  ).length;
+  if (recycled === 0) return false;
+  const next = runesOf(view, seat, input.defs).length + RUNES_PER_TURN;
+  return view.players[seat].hand.some((id) => {
+    const cost = definition(input, id)?.energyCost ?? 0;
+    return cost <= next && cost > next - recycled;
+  });
+}
+
+/**
+ * Há unidade própria que ganha com mais um Equipment: num campo, pronta na Base, ou exausta na
+ * Base e ainda sem nenhum (empilhar numa parada não serve).
+ */
+function hasUsableWielder(input: BotInput): boolean {
+  const { view, seat } = input;
+  const mine = (id: CardInstanceId) =>
+    view.cards[id]!.controller === seat && definition(input, id)?.type === "unit";
+  const loaded = (id: CardInstanceId) =>
+    Object.values(view.cards).some((card) => card.attachedTo === id);
+  return (
+    view.battlefields.some((field) => field.units.some(mine)) ||
+    view.players[seat].base.some((id) => mine(id) && (!view.cards[id]!.exhausted || !loaded(id)))
+  );
 }
 
 /** O que custa descartar uma carta da mão para pagar uma habilidade (#710). */
@@ -816,6 +885,8 @@ const LEGEND_ABILITY_SCORE = 20;
 const UNIT_FIRST = 6;
 /** Qualquer unidade num campo recebe o Equipment antes das que estão na Base. */
 const FIELD_FIRST = 100;
+/** E entre as da Base, a que ainda está pronta. */
+const READY_FIRST = 50;
 /**
  * #1474: mágica segurada. Fica fora da escolha, mas gasta o sorteio do ruído como antes, para as
  * outras jogadas não mudarem de nota.
@@ -891,7 +962,9 @@ function attachChoiceScore(
     const unit = unitAt(card.id);
     if (!unit.friendly) return total - unit.might - 1;
     const fielded = view.battlefields.some((field) => field.units.includes(card.id));
-    return total + unit.might + 1 + (fielded ? FIELD_FIRST : 0) + (card.token ? 0 : 0.5);
+    // #1489: na Base, a unidade pronta vem antes da exausta.
+    const place = fielded ? FIELD_FIRST : card.exhausted ? 0 : READY_FIRST;
+    return total + unit.might + 1 + place + (card.token ? 0 : 0.5);
   }, 0);
 }
 
@@ -1147,6 +1220,21 @@ function decisionScore(
   }
 }
 
+/**
+ * #1489: a parte da nota da melhor jogada que uma outra precisa valer para o ruído escolhê-la.
+ */
+const PLAUSIBLE_SHARE = 0.4;
+
+/**
+ * #1489: o erro do ruído é humano, não absurdo. Havendo jogada que vale mais que não fazer
+ * nada (passar, recusar ou não escolher valem 0 ou menos), só erra entre as que também valem e
+ * chegam perto da melhor: nunca recusa um benefício de graça, mira a própria carta com um
+ * efeito ruim ou responde sem alvo que preste. Sem nenhuma, joga a melhor.
+ */
+function plausibleMistake(score: number, top: number): boolean {
+  return top > 0 ? score >= top * PLAUSIBLE_SHARE && score > 0 : score === top;
+}
+
 export interface HeuristicBotOptions {
   /**
    * Amplitude do ruído: cada nota ganha um sorteio uniforme em [0, noise)
@@ -1375,6 +1463,12 @@ export function createHeuristicBot(
               );
             }
             const cardId = cardInstanceId(intent.cardId);
+            const tokens = countedTokens(input, def.effect);
+            // #1489: criar unidades vale como baixar unidades; sem nada para contar, espera.
+            if (tokens) {
+              if (tokens.count === 0) return HELD;
+              return UNIT_FIRST + tokens.count * (1 + tokens.might) * scoring.unit + spent + value;
+            }
             const hideFirst = hideable.has(intent.cardId) && !facingOpponent;
             // #1473: não é candidata, para o ruído do nível não a sortear (como no #824).
             if (def.type === "spell" && !hideFirst && wrongSideOnly(def, cardId)) return null;
@@ -1405,6 +1499,9 @@ export function createHeuristicBot(
               const card = input.view.cards[cardInstanceId(intent.sourceId)];
               // Re-attaching an attached Equipment every turn just burns runes.
               if (!card || card.attachedTo !== undefined) return -1;
+              // #1489: nem carregar uma unidade parada na Base, nem gastar a runa que falta
+              // para uma carta da mão.
+              if (!hasUsableWielder(input) || delaysHand(input, intent.payWith)) return -1;
               const keyword = def.keywords?.find((keyword) => keyword.id === "equip");
               const value =
                 keyword !== undefined &&
@@ -1491,8 +1588,8 @@ export function createHeuristicBot(
             return 0;
         }
       }
-      let best = Number.NEGATIVE_INFINITY;
-      const tied: IntentInput[] = [];
+      const rated: { choice: IntentInput; base: number; jitter: number }[] = [];
+      let top = Number.NEGATIVE_INFINITY;
       let rng = input.rng;
       for (const choice of candidates) {
         const base = score(choice);
@@ -1504,6 +1601,13 @@ export function createHeuristicBot(
           jitter = (draw.value / 1_000_000) * noise;
         }
         if (base === HELD) continue;
+        rated.push({ choice, base, jitter });
+        top = Math.max(top, base);
+      }
+      let best = Number.NEGATIVE_INFINITY;
+      const tied: IntentInput[] = [];
+      for (const { choice, base, jitter } of rated) {
+        if (noise > 0 && !plausibleMistake(base, top)) continue;
         const rating = base + jitter;
         if (rating > best) {
           best = rating;

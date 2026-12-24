@@ -128,6 +128,14 @@ describe("#1473 C1: a Legend que pede um Equipment jogado no turno", () => {
   it("plays an Equipment that leaves energy for the ability and activates it first", () => {
     const pos = position("legend-gear");
     const legendId = pos.state.players[pos.seat].legendZone[0]!;
+    // #1489: com 2 Equipment na mesa o Arise! da mão vale mais que a habilidade; sem ele, a
+    // posição volta a perguntar só o que este teste mede.
+    const me = pos.state.players[pos.seat];
+    const hand = me.hand.filter((id) => defId(pos, id) !== "arise");
+    pos.state = {
+      ...pos.state,
+      players: { ...pos.state.players, [pos.seat]: { ...me, hand } },
+    };
     const played: string[] = [];
     let activated = false;
     for (let step = 0; step < 40 && !activated; step += 1) {

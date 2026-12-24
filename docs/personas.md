@@ -251,6 +251,17 @@ desempenho não mudou jogada nenhuma.
   memória do processo do servidor com 2 mesas de personas + 1 partida entre
   pessoas estão em [`docs/personas-calibration-1317.md`](./personas-calibration-1317.md).
 
+## Erro plausível (#1489)
+
+O ruído da heurística (personas, `facil` e `normal`) só erra entre jogadas
+plausíveis (`plausibleMistake` em `src/lib/sim/ai/heuristic.ts`): havendo jogada
+que vale mais que não fazer nada, o sorteio fica entre as de nota positiva que
+chegam a 40% da melhor (`PLAUSIBLE_SHARE`); sem nenhuma, joga a melhor. Assim o
+bot não recusa um benefício de graça, não mira a própria carta com um efeito
+ruim nem joga resposta sem alvo que preste. A escala do ruído
+(`MAX_PERSONA_NOISE`) não mudou. Números em
+[`docs/personas-mistakes-1489.md`](./personas-mistakes-1489.md).
+
 ## Planejador de turno no servidor (#1318)
 
 A persona joga com `createTurnPlanner` (#1329), orçamento 120

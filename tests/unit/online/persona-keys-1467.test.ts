@@ -2,6 +2,7 @@
  * #1467: mexer no catálogo não pode mudar chaves nem decisões de medição. Os
  * valores esperados foram gravados antes da mudança. #1476: as chaves levam os
  * pesos da versão, que ganharam termos de estilo; os resultados não mudaram.
+ * #1489: os resultados mudaram com a heurística (erro plausível, Equip, Arise!); as chaves não.
  */
 
 import { describe, expect, it } from "vitest";
@@ -38,20 +39,20 @@ describe("measurement keys and decisions (#1467)", () => {
           {
             "key": "r1-fixed|7|kuroz7|0|kennen-heart-of-the-tempest|heuristic|-|3cc2b79|facil|0|0|p1",
             "result": {
-              "botPoints": 5,
+              "botPoints": 3,
               "error": null,
               "points": 8,
-              "turns": 13,
+              "turns": 11,
               "won": true,
             },
           },
           {
             "key": "r1-fixed|7|SandCastle|0|reksai-void-burrower|heuristic|-|a029238c|facil|0|0|p1",
             "result": {
-              "botPoints": 5,
+              "botPoints": 4,
               "error": null,
               "points": 8,
-              "turns": 14,
+              "turns": 13,
               "won": true,
             },
           },
@@ -60,8 +61,8 @@ describe("measurement keys and decisions (#1467)", () => {
             "result": {
               "botPoints": 8,
               "error": null,
-              "points": 2,
-              "turns": 12,
+              "points": 7,
+              "turns": 18,
               "won": false,
             },
           },
