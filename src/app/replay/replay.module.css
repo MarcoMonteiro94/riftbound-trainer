@@ -205,6 +205,100 @@
   display: none;
 }
 
+/* ---------- Copy link (#1471) ---------- */
+.share {
+  position: relative;
+  grid-column: 3;
+  grid-row: 3;
+  align-self: center;
+  justify-self: start;
+  margin-left: var(--space-2);
+}
+.shareButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shareButton:active {
+  background: var(--color-tint-pressed);
+}
+.shareLabel {
+  display: grid;
+  justify-items: center;
+}
+.shareLabel > span {
+  grid-area: 1 / 1;
+}
+.shareLabel > [aria-hidden="true"] {
+  visibility: hidden;
+}
+.shareFallback {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  z-index: 90;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: min(380px, calc(100% - 16px));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  transform: translateX(-50%);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+}
+.shareFallback p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.shareFallback input {
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  /* 16px: o iOS não dá zoom ao focar. */
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+}
+
+/* Computador estreito: a velocidade vira um botão para o Copy link caber. */
+@media (min-width: 900px) and (max-width: 1199.98px) and (min-height: 501px) {
+  .screen[data-share] .speeds {
+    display: none;
+  }
+  .screen[data-share] .speedButton {
+    display: inline-flex;
+    grid-column: 3;
+    grid-row: 3;
+    align-self: center;
+    justify-self: end;
+    margin-right: var(--space-6);
+  }
+}
+
 /* ---------- barra ---------- */
 .timeline {
   position: relative;
@@ -455,6 +549,7 @@
     background: var(--color-surface-2);
   }
   .speedButton:hover,
+  .shareButton:hover,
   .button:hover {
     border-color: var(--color-border-hover);
   }
@@ -732,6 +827,15 @@
     grid-row: 1;
     padding: 0 var(--space-2) 0 0;
   }
+  .screen[data-share] .caption {
+    grid-column: 2;
+  }
+  .share {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    margin: 0 var(--space-2) 0 0;
+  }
   .barGround {
     grid-column: 1 / -1;
     grid-row: 3 / 5;
@@ -784,7 +888,7 @@
   .screen.screen {
     --bar-h: 26px;
     --controls-h: 52px;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
     grid-template-rows: minmax(0, 1fr) var(--bar-h) var(--controls-h);
   }
   .screen .field.field {
@@ -869,13 +973,18 @@
     width: 46px;
     height: 46px;
   }
-  .speedButton {
+  .share {
     grid-column: 4;
+    grid-row: 3;
+    margin: 0 var(--space-1);
+  }
+  .speedButton {
+    grid-column: 5;
     grid-row: 3;
     align-self: center;
   }
   .logButton {
-    grid-column: 5;
+    grid-column: 6;
     grid-row: 3;
     align-self: center;
     margin-right: var(--space-2);

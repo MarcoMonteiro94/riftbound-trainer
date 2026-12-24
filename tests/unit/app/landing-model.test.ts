@@ -54,6 +54,13 @@ describe("landing model", () => {
     }
   });
 
+  it("only rotates cards with rules text, so no day shows an empty box", () => {
+    for (let day = 0; day < SPOTLIGHT_ROTATION.length; day += 1) {
+      const card = spotlightCard(day);
+      expect(card.rulesText.length, card.name).toBeGreaterThan(0);
+    }
+  });
+
   it("rotates the spotlight deterministically by day", () => {
     const first = spotlightCard(0);
     expect(spotlightCard(0).name).toBe(first.name);

@@ -335,7 +335,10 @@ async function navigationStrategy(request, url) {
       if (!isRsc) return Response.redirect(response.url, 302);
       return response;
     }
-    if (response.ok && !authDependentPublic && (!protectedPage || (await readAuthMarker()))) {
+    // #1471: a shared replay page is never stored.
+    const sharedReplay = url.pathname.startsWith("/replay/");
+    const storable = response.ok && !authDependentPublic && !sharedReplay;
+    if (storable && (!protectedPage || (await readAuthMarker()))) {
       const shell = await caches.open(SHELL_CACHE);
       if (isRsc) {
         await cacheResponse(shell, request, response);

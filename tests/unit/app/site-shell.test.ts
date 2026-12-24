@@ -109,6 +109,7 @@ describe("shell navigation", () => {
 
   it("keeps the global shell off focus mode, login and dev previews", () => {
     expect(hidesSiteShell("/practice")).toBe(true);
+    expect(hidesSiteShell("/replay/abc")).toBe(true);
     expect(hidesSiteShell("/practice/anything")).toBe(true);
     expect(hidesSiteShell("/tutorial")).toBe(true);
     expect(hidesSiteShell("/login")).toBe(true);

@@ -19,11 +19,13 @@ import { buildReplayModel, type ReplayModel } from "@/lib/sim/replay/player-mode
 import { replayFrame } from "@/lib/sim/replay/table";
 import { loadReplayTimelineInParts } from "@/lib/sim/replay/timeline";
 import matchStyles from "@/app/practice/match-table.module.css";
+import { backLabel } from "./back-label";
 import { ReplayPlayer } from "./replay-player";
 import styles from "./replay.module.css";
 
 export type ReplaySource =
-  | { readonly kind: "online"; readonly matchId: string }
+  /** `from`: o assento de quem compartilhou o link (#1471). */
+  | { readonly kind: "online"; readonly matchId: string; readonly from?: Seat }
   | { readonly kind: "training"; readonly id: string };
 
 interface Ready {
@@ -81,8 +83,13 @@ async function fetchTrainingReplay(id: string): Promise<Fetched | null> {
 }
 
 /** `null` quando não há replay; lança quando a rede ou o servidor falham. */
-async function fetchOnlineReplay(matchId: string, signal: AbortSignal): Promise<Fetched | null> {
-  const response = await fetch(`/api/me/matches/${encodeURIComponent(matchId)}/replay`, {
+async function fetchOnlineReplay(
+  matchId: string,
+  from: Seat | undefined,
+  signal: AbortSignal,
+): Promise<Fetched | null> {
+  const query = from ? `?from=${from}` : "";
+  const response = await fetch(`/api/me/matches/${encodeURIComponent(matchId)}/replay${query}`, {
     cache: "no-store",
     signal,
   });
@@ -146,9 +153,10 @@ async function fetchOnlineMatchState(
 
 async function fetchOnlineReplayWithWait(
   matchId: string,
+  from: Seat | undefined,
   signal: AbortSignal,
 ): Promise<Fetched | null> {
-  const first = await fetchOnlineReplay(matchId, signal);
+  const first = await fetchOnlineReplay(matchId, from, signal);
   signal.throwIfAborted();
   if (first !== null) return first;
 
@@ -157,7 +165,7 @@ async function fetchOnlineReplayWithWait(
   if (state === null) return null;
   if (state.hasReplay) {
     // The row already exists (e.g. a read raced it): one immediate retry, no wait.
-    return fetchOnlineReplay(matchId, signal);
+    return fetchOnlineReplay(matchId, from, signal);
   }
   if (!state.fresh) return null;
 
@@ -168,7 +176,7 @@ async function fetchOnlineReplayWithWait(
     await wait(Math.min(PREPARING_POLL_MS, remaining), signal);
     signal.throwIfAborted();
     if (Date.now() - startedAt >= PREPARING_MAX_MS) return null;
-    const replay = await fetchOnlineReplay(matchId, signal);
+    const replay = await fetchOnlineReplay(matchId, from, signal);
     signal.throwIfAborted();
     if (replay !== null) return replay;
   }
@@ -178,7 +186,7 @@ async function loadReplay(source: ReplaySource, signal: AbortSignal): Promise<Lo
   const fetched =
     source.kind === "training"
       ? await fetchTrainingReplay(source.id)
-      : await fetchOnlineReplayWithWait(source.matchId, signal);
+      : await fetchOnlineReplayWithWait(source.matchId, source.from, signal);
   signal.throwIfAborted();
   if (fetched === null) return { status: "gone" };
   const { replay, viewer, spectator, frozen } = fetched;
@@ -218,14 +226,18 @@ function Unavailable({
   readonly onRetry: () => void;
 }) {
   const gone = kind === "gone";
+  // Pelo link (#1471) quem lê pode não ter a partida no perfil.
+  const shared = backHref === "/";
   return (
     <main className={styles.message} data-testid={`replay-${kind}`}>
       {gone ? <EyeOff size={36} aria-hidden="true" /> : <WifiOff size={36} aria-hidden="true" />}
       <h1>{gone ? "No replay for this match" : "Couldn't load the replay"}</h1>
       <p>
-        {gone
-          ? "It may have been played before replays were saved, or a rule changed since. The result is still in your matches."
-          : "Check your connection and try again. The match itself is safe."}
+        {!gone
+          ? "Check your connection and try again. The match itself is safe."
+          : shared
+            ? "The link may be wrong, or this match has no replay to watch."
+            : "It may have been played before replays were saved, or a rule changed since. The result is still in your matches."}
       </p>
       <div className={styles.resultActions}>
         {gone ? null : (
@@ -234,7 +246,7 @@ function Unavailable({
           </button>
         )}
         <Link href={backHref} className={`${styles.button} ${gone ? styles.primary : ""}`}>
-          Back to matches
+          {backLabel(backHref)}
         </Link>
       </div>
     </main>
@@ -245,7 +257,7 @@ function Unavailable({
 function Loading({ backHref }: { readonly backHref: string }) {
   return (
     <main className={`${matchStyles.table} ${styles.screen}`} data-testid="replay-loading">
-      <Link href={backHref} className={styles.back} aria-label="Back to matches">
+      <Link href={backHref} className={styles.back} aria-label={backLabel(backHref)}>
         <ArrowLeft size={20} aria-hidden="true" />
       </Link>
       <div className={`${styles.field} ${styles.skeleton}`}>
@@ -268,7 +280,7 @@ function Loading({ backHref }: { readonly backHref: string }) {
       </div>
       <aside className={styles.panel} aria-label="Match log">
         <header className={styles.versus}>
-          <Link href={backHref} className={styles.icon} aria-label="Back to matches">
+          <Link href={backHref} className={styles.icon} aria-label={backLabel(backHref)}>
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>
           <p>Match replay</p>
@@ -286,22 +298,23 @@ export function ReplayScreen({
   readonly backHref: string;
 }) {
   const id = source.kind === "online" ? source.matchId : source.id;
+  const from = source.kind === "online" ? source.from : undefined;
   const [attempt, setAttempt] = useState(0);
-  const key = `${source.kind}:${id}:${attempt}`;
+  const key = `${source.kind}:${id}:${from ?? ""}:${attempt}`;
   const [result, setResult] = useState<{ key: string; load: Load } | null>(null);
   const load: Load = result?.key === key ? result.load : { status: "loading" };
 
   useEffect(() => {
     const controller = new AbortController();
     const wanted: ReplaySource =
-      source.kind === "online" ? { kind: "online", matchId: id } : { kind: "training", id };
+      source.kind === "online" ? { kind: "online", matchId: id, from } : { kind: "training", id };
     loadReplay(wanted, controller.signal)
       .then((next) => setResult({ key, load: next }))
       .catch(() => {
         if (!controller.signal.aborted) setResult({ key, load: { status: "failed" } });
       });
     return () => controller.abort();
-  }, [key, id, source.kind]);
+  }, [key, id, from, source.kind]);
 
   if (load.status === "loading") return <Loading backHref={backHref} />;
   if (load.status !== "ready") {
@@ -313,5 +326,7 @@ export function ReplayScreen({
       />
     );
   }
-  return <ReplayPlayer key={key} {...load} backHref={backHref} />;
+  const sharePath =
+    source.kind === "online" ? `/replay/${encodeURIComponent(id)}?from=${load.viewer}` : undefined;
+  return <ReplayPlayer key={key} {...load} backHref={backHref} sharePath={sharePath} />;
 }

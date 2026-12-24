@@ -621,6 +621,21 @@ describe("service worker (#997)", () => {
     expect(ws.handled).toBe(false);
   });
 
+  it("never stores a shared replay page, signed in or not (#1471)", async () => {
+    const worker = await loadWorker(
+      appRoutes({ "/replay/abc?from=p2": () => new Response("<html>replay</html>") }),
+    );
+    await worker.message({ type: "AUTH_STATE", signedIn: true });
+    const online = await worker.fetchEvent({
+      url: `${ORIGIN}/replay/abc?from=p2`,
+      mode: "navigate",
+    });
+    expect(online.handled).toBe(true);
+    for (const cache of worker.caches.caches.values()) {
+      expect([...cache.entries.keys()].filter((key) => key.includes("/replay/"))).toEqual([]);
+    }
+  });
+
   it("caches card art and serves /_next/image from the cached art offline", async () => {
     const remote = "https://images.rifthunt.com/cards/large/front/x.webp";
     const routes = appRoutes({

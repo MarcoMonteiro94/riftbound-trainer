@@ -1,6 +1,8 @@
 /**
- * GET /api/me/matches/[id]/replay (#1364): só quem jogou a partida e o admin.
- * Inexistente, malformada, de outra conta ou sem replay devolvem o mesmo 404.
+ * GET /api/me/matches/[id]/replay (#1364): quem jogou a partida e, pelo link
+ * (#1471), qualquer conta logada com o id exato; `?from=p1|p2` é o assento de
+ * quem compartilhou. Partida só entre personas é só do admin. Inexistente,
+ * malformada, restrita ou sem replay devolvem o mesmo 404.
  * A resposta traz o replay (nomes, o de persona lido de `personas` na hora, listas e jogadas),
  * nunca conta, e-mail ou marca de persona.
  */
@@ -20,7 +22,7 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const auth = await requireApiBetaUser();
@@ -30,6 +32,8 @@ export async function GET(
   const { id } = await context.params;
   if (!isMatchId(id)) return json({ error: "not_found" }, 404);
 
+  const from = new URL(request.url).searchParams.get("from");
+
   try {
     const replay = await readWithDeadline(
       () =>
@@ -37,6 +41,7 @@ export async function GET(
           matchId: id,
           accountId: user.id,
           admin: isAdminEmail(user.email),
+          ...(from === "p1" || from === "p2" ? { from } : {}),
         }),
       { label: "Match replay" },
     );

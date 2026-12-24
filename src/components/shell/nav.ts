@@ -62,7 +62,9 @@ export function isNavActive(pathname: string, href: string): boolean {
 /** The replay screens (#1424) own the viewport like the match table. */
 function isReplayPath(pathname: string): boolean {
   return (
-    isActivePath(pathname, "/play/replay") || /^\/you\/matches\/[^/]+\/replay\/?$/.test(pathname)
+    isActivePath(pathname, "/play/replay") ||
+    isActivePath(pathname, "/replay") ||
+    /^\/you\/matches\/[^/]+\/replay\/?$/.test(pathname)
   );
 }
 

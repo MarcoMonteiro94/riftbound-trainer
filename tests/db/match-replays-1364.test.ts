@@ -148,8 +148,8 @@ describe("match replays (#1364)", () => {
     expect(timeline.status).toBe("ok");
     expect(timeline.steps.at(-1)!.player).toBe("Alice");
 
-    // Quem não jogou recebe o mesmo que para uma partida inexistente.
-    expect(await read(matchId, STRANGER)).toBeNull();
+    // Outra conta abre pelo id exato (#1471); id inexistente não abre.
+    expect(await read(matchId, STRANGER)).toMatchObject({ viewerSeat: "p1", spectator: true });
     expect(await read(randomUUID(), A)).toBeNull();
     expect(await read(matchId, STRANGER, true)).toMatchObject({
       viewerSeat: "p1",
@@ -235,6 +235,58 @@ describe("match replays (#1364)", () => {
     expect(table.you.seat).toBe("p2");
     expect(table.you.title).toBe("Bob");
     expect(table.opponent.seat).toBe("p1");
+  });
+
+  it("opens a match with a person to any signed-in account, seated at the shared seat (#1471)", async () => {
+    const { matchId } = await playAndSweep();
+    await vi.waitFor(async () => expect(await read(matchId, A)).not.toBeNull());
+    const shared = (from?: "p1" | "p2") =>
+      getMatchReplay(db, { matchId, accountId: STRANGER, admin: false, from });
+
+    expect(await shared()).toMatchObject({ viewerSeat: "p1", spectator: true });
+    expect(await shared("p2")).toMatchObject({ viewerSeat: "p2", spectator: true });
+    // Quem jogou continua no próprio assento, peça o que pedir o link.
+    expect(
+      await getMatchReplay(db, { matchId, accountId: A, admin: false, from: "p2" }),
+    ).toMatchObject({ viewerSeat: "p1", spectator: false });
+
+    const body = (await shared("p2"))!;
+    expect(
+      Object.keys(body)
+        .filter((key) => key !== "steps")
+        .sort(),
+    ).toEqual(["matchId", "replay", "spectator", "viewerSeat"]);
+    expect(Object.keys(body.replay).sort()).toEqual([
+      "cardArts",
+      "checkpoints",
+      "config",
+      "cosmetics",
+      "deckLists",
+      "defsHash",
+      "engineVersion",
+      "finalHash",
+      "intents",
+      "players",
+      "v",
+    ]);
+    const json = JSON.stringify(body);
+    expect(json).not.toContain(A);
+    expect(json).not.toContain(B);
+    expect(json).not.toMatch(/persona|@|account|email/i);
+
+    // Um lado só é pessoa: sem `from`, o assento dela; partida só de personas é só do admin.
+    const setSeats = (p1: string | null, p2: string | null) =>
+      sql`update match_history set p1_account_id = ${p1}, p2_account_id = ${p2},
+          winner_account_id = case winner_seat when 'p1' then ${p1}::uuid else ${p2}::uuid end
+          where match_id = ${matchId}`;
+    await setSeats(null, B);
+    expect(await shared()).toMatchObject({ viewerSeat: "p2", spectator: true });
+    expect(await shared("p1")).toMatchObject({ viewerSeat: "p1" });
+    await setSeats(A, null);
+    expect(await shared()).toMatchObject({ viewerSeat: "p1" });
+    await setSeats(null, null);
+    expect(await shared()).toBeNull();
+    expect(await read(matchId, STRANGER, true)).toMatchObject({ spectator: true });
   });
 
   it("changes nothing without the migration", async () => {
