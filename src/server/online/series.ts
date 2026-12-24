@@ -107,6 +107,10 @@ export async function recordSeriesGame(
       firstPlayer: session.state.turn.firstPlayer,
       reason: status.reason,
       used: usedBattlefields(session.config, session.reconstructIntents()),
+      points: {
+        p1: session.state.players.p1.points,
+        p2: session.state.players.p2.points,
+      },
     },
     rt.now(),
     { sideboardMs: rt.seriesSideboardMs, drawMs: SERIES_DRAW_MS },

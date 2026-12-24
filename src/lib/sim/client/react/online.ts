@@ -14,6 +14,7 @@ export { usePresence } from "./online-presence";
 export { useRematch } from "./online-rematch";
 export { useSeries, useSeriesSecondsLeft, useSideboardDraft } from "./online-series";
 export type { SeriesControls, SideboardDraftControls } from "./online-series";
+export { useLooseSideboard, type LooseSideboard } from "./sideboard";
 export { useRankedProfile } from "./online-ranked";
 export type { RankedProfileState, UseRankedProfileOptions } from "./online-ranked";
 export {

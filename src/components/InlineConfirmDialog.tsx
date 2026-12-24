@@ -25,6 +25,8 @@ export interface InlineConfirmDialogProps {
   readonly keepTestId?: string;
   readonly confirmTestId?: string;
   readonly confirmDisabled?: boolean;
+  /** A second destructive choice, before the main one ("Concede game"). */
+  readonly alternative?: { readonly label: string; readonly onSelect: () => void };
   readonly error?: string | null;
   readonly onKeep: () => void;
   readonly onConfirm: () => void;
@@ -47,6 +49,7 @@ export function InlineConfirmDialog({
   keepTestId,
   confirmTestId,
   confirmDisabled = false,
+  alternative,
   error = null,
   onKeep,
   onConfirm,
@@ -195,6 +198,16 @@ export function InlineConfirmDialog({
           >
             {keepLabel}
           </button>
+          {alternative === undefined ? null : (
+            <button
+              type="button"
+              className={styles.confirm}
+              disabled={confirmDisabled}
+              onClick={alternative.onSelect}
+            >
+              {alternative.label}
+            </button>
+          )}
           <button
             type="button"
             className={styles.confirm}

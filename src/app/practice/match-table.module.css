@@ -3524,3 +3524,66 @@ a.boardRailButton {
     margin: 0;
   }
 }
+
+/* ---------- best of 3 (#1488) ---------- */
+/* Desktop says the game in the side panel; the phone table stays as it was and
+   says it inside the Menu. */
+.seriesChip,
+.seriesMenu {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .seriesChip {
+    display: inline-block;
+    padding: 2px var(--space-2);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-fill-1);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .seriesMenu {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: var(--space-2);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+  }
+  .seriesMenu p {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-1) 0 0;
+    color: var(--color-text);
+  }
+  .seriesMenuScore {
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    white-space: nowrap;
+  }
+  .seriesMenuName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* A series has two concedes in the Menu: one per row. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .headerMenu .concedeArea:has(> button + button) {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+}

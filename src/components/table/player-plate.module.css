@@ -253,3 +253,15 @@
     transition: none;
   }
 }
+
+/* #1488: games won in the series. Desktop only: the phone table does not change. */
+.marks {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .marks {
+    display: inline-flex;
+    margin-top: var(--space-1);
+  }
+}

@@ -1,6 +1,6 @@
 # Melhor de 3 no servidor online e no motor (#1487)
 
-Sem tela. Uma sala é `bo1` (padrão, idêntica a hoje: mensagens, linhas no banco, hash) ou `bo3`.
+Uma sala é `bo1` (padrão, idêntica a hoje: mensagens, linhas no banco, hash) ou `bo3`.
 Regras: Core Rules 488 e Tournament Rules 403, 404, 407.4 e 410.
 
 ## Onde fica cada coisa
@@ -105,14 +105,14 @@ Cliente → servidor:
 Servidor → cliente, `series`, enviada depois de `welcome`, de cada `matchStart`, do fim de cada
 jogo e de cada mudança:
 
-| Campo                                                                                   | Assento       | Oponente vê o mesmo?                      |
-| --------------------------------------------------------------------------------------- | ------------- | ----------------------------------------- |
-| `id`, `bestOf`, `game`, `wins`, `games[{matchId,winner}]`, `phase`, `winner`, `endedBy` | todos         | sim                                       |
-| `usedBattlefields`                                                                      | todos         | sim (já foram revelados)                  |
-| `between { deadlineAt, remainingMs, sideboarding, chooser, ready{p1,p2}, canUnready }`  | todos         | sim                                       |
-| `sideboardCount {p1,p2}`                                                                | todos         | sim: é a única coisa pública do sideboard |
-| `deck` (lista do próximo jogo, com sideboard)                                           | **só o dono** | não; espectador não recebe                |
-| `previousDeck` (base das trocas, só depois de enviar uma lista diferente)               | **só o dono** | não; espectador não recebe                |
+| Campo                                                                                          | Assento       | Oponente vê o mesmo?                      |
+| ---------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------- |
+| `id`, `bestOf`, `game`, `wins`, `games[{matchId,winner,points}]`, `phase`, `winner`, `endedBy` | todos         | sim                                       |
+| `usedBattlefields`                                                                             | todos         | sim (já foram revelados)                  |
+| `between { deadlineAt, remainingMs, sideboarding, chooser, ready{p1,p2}, canUnready }`         | todos         | sim                                       |
+| `sideboardCount {p1,p2}`                                                                       | todos         | sim: é a única coisa pública do sideboard |
+| `deck` (lista do próximo jogo, com sideboard)                                                  | **só o dono** | não; espectador não recebe                |
+| `previousDeck` (base das trocas, só depois de enviar uma lista diferente)                      | **só o dono** | não; espectador não recebe                |
 
 ## Queda, prazo e reinício
 
@@ -138,21 +138,23 @@ de torneio (a quantidade é pública), mas não troca.
 
 ## Fora desta parte
 
-Telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
-2º jogo em diante, quem escolhe é o perdedor); persona trocar cartas; replay de jogo 2+ aberto num
+Persona trocar cartas; replay de jogo 2+ aberto num
 site publicado antes desta mudança (o motor antigo não conhece os dois campos).
 
 ## Cliente (#1488)
 
 A página só recebe a série se abrir o WebSocket com `?series=1`, o que fica desligado em
-`ONLINE_SERIES_ENABLED` até existirem as telas.
+`ONLINE_SERIES_ENABLED` até a tela Play e a sala oferecerem o formato.
 
 - O controller remoto guarda a última mensagem `series` (`getSeries()`); como o servidor a manda
   depois de cada `welcome` e `matchStart`, um controller recriado não herda nada. No lobby não há
   série.
 - O prazo entre jogos é contado no relógio do navegador a partir de `between.remainingMs`.
-- O rascunho das trocas parte de `previousDeck ?? deck`. Depois de reconectar já pronto,
-  `draftFrom(previousDeck, deck)` refaz os pares.
+- O rascunho das trocas parte de `previousDeck ?? deck` e anda uma cópia por vez
+  (`moveCard`); os pares 1:1 só são derivados no envio (`changesOf`). Depois de reconectar já
+  pronto, `draftOf(deck)` mostra o que foi enviado.
+- A 3 s do fim da janela, quem não apertou Ready tem o último deck completo (40 e 10) enviado.
+- `games[].points` é o placar de cada jogo, por assento; ausente em série gravada antes.
 
 ### Para quem abriu com `?series=1` (#1488)
 
@@ -179,4 +181,23 @@ prazo estourar, quem perdeu começa. Depois de empate não há escolha.
 ### Hooks
 
 `src/lib/sim/client/react/online-series.ts`: `useSeries`, `useSeriesSecondsLeft` e
-`useSideboardDraft`, sem nada de visual.
+`useSideboardDraft`, sem nada de visual. `react/sideboard.ts` (`useLooseSideboard`) é o rascunho
+sem a série, para uma tela que não tem WebSocket.
+
+### Telas
+
+Todas as de jogo recebem props e não sabem de onde a série vem (a série contra o bot, #1498, usa as
+mesmas):
+
+| Tela                                  | Arquivo                                                               |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| Sideboard em duas colunas             | `src/app/practice/series/sideboard-screen.tsx`                        |
+| Resultado do jogo e da série          | `src/app/practice/series/series-result-card.tsx`                      |
+| Losangos do placar (placas e Menu)    | `src/components/series/series-marks.tsx`                              |
+| Textos e ordem das linhas (puro)      | `src/app/practice/series/model.ts`                                    |
+| Ligação com a série online            | `src/app/online/series/use-online-series.tsx`                         |
+| "Game 2 of 3", desistir da série/jogo | `src/app/practice/match-table.tsx` e `match-lifecycle.tsx` (`series`) |
+
+- O resultado não pergunta quem começa: só avisa quem escolhe no próximo jogo.
+- No celular a mesa não muda: o placar fica no Menu, no resultado e no sideboard.
+- Não há "Watch replay" entre os jogos: o replay só é gravado quando a série acaba.

@@ -1,0 +1,673 @@
+/* #1488: the sideboard between games. Phone first: one scrolling column
+   (champion, sideboard, Main Deck). Wide or short landscape: two columns, each
+   list scrolling inside itself. Header and footer never move. */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.screen p,
+.screen h1,
+.screen h2,
+.screen ul,
+.dialog h2,
+.dialog p {
+  margin: 0;
+}
+
+/* ---------- header ---------- */
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name score time"
+    "game game opp";
+  align-items: center;
+  gap: 2px var(--space-2);
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-deep);
+}
+
+.title,
+.clock {
+  display: contents;
+}
+
+.title h1 {
+  grid-area: name;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+}
+
+.title p {
+  grid-area: game;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.score {
+  grid-area: score;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.score b {
+  font-family: var(--font-mono);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  white-space: nowrap;
+}
+
+/* The names are on the plates and in the footer: a phone keeps the diamonds. */
+.who {
+  display: none;
+}
+
+.time {
+  grid-area: time;
+  justify-self: end;
+  min-width: 4ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-heading);
+  text-align: right;
+}
+
+.time[data-low] {
+  color: var(--color-danger-text);
+}
+
+.opponent {
+  grid-area: opp;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.opponent[data-state="ready"] {
+  color: var(--color-success-text);
+}
+
+.opponent[data-state="offline"] {
+  color: var(--color-warn-text);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--radius-full);
+  background-color: var(--color-warn);
+  animation: pulse 1.6s var(--ease) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}
+
+/* Phones concede from the table's Menu and the result window. */
+.head > .concede {
+  display: none;
+}
+
+/* ---------- columns ---------- */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.side {
+  display: contents;
+}
+
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.board {
+  order: 1;
+}
+
+.mainDeck {
+  order: 2;
+}
+
+.column h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.count {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+.count[data-off] {
+  color: var(--color-danger-text);
+}
+
+.rows {
+  margin-top: var(--space-1) !important;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-divider);
+}
+
+.screen[data-ready] .rows {
+  opacity: 0.55;
+}
+
+.rows li[data-zero] {
+  opacity: 0.45;
+}
+
+/* The thumbnail is the View action: it opens the card large, and never moves it. */
+.zoom {
+  flex: none;
+  justify-content: center;
+}
+
+.art {
+  display: block;
+}
+
+.rowArt {
+  width: 44px;
+  aspect-ratio: auto;
+  height: 36px;
+}
+
+.rowArt img,
+.championArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+.row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:disabled {
+  cursor: default;
+}
+
+.row > b {
+  width: 2ch;
+  flex: none;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row > em {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-style: normal;
+}
+
+.row > svg {
+  flex: none;
+  color: var(--color-text-muted);
+  rotate: 90deg;
+}
+
+.delta {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-style: normal;
+  font-weight: 600;
+  line-height: var(--leading-caption);
+}
+
+.delta[data-sign="in"] {
+  background-color: var(--color-success);
+  color: var(--color-on-success);
+}
+
+.delta[data-sign="out"] {
+  background-color: var(--color-danger-solid);
+  color: var(--color-on-danger);
+}
+
+.row:focus-visible,
+.option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .row:not(:disabled):hover {
+    background-color: var(--color-tint-hover);
+  }
+}
+
+.row:not(:disabled):active {
+  background-color: var(--color-tint-pressed);
+}
+
+.empty {
+  padding: var(--space-3) 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+/* ---------- Chosen Champion ---------- */
+.champion {
+  display: flex;
+  flex: none;
+  order: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.championArt {
+  width: 36px;
+  aspect-ratio: auto;
+  height: 46px;
+}
+
+.champion p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.champion small {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.champion p b {
+  overflow: hidden;
+  font-size: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- footer ---------- */
+.foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-deep);
+}
+
+.verdict {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-align: center;
+}
+
+.verdict span {
+  color: var(--color-text-muted);
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
+.verdict .error {
+  display: block;
+  color: var(--color-danger-text);
+}
+
+.go {
+  min-width: 0;
+}
+
+/* ---------- champion dialog ---------- */
+.dialog {
+  width: min(440px, calc(100vw - 2 * var(--space-3)));
+  max-height: calc(100dvh - 2 * var(--space-3));
+  padding: 0;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background-color: var(--color-overlay);
+}
+
+.dialogCard {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.dialogCard header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dialogCard h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+
+.dialogCard > p {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.option {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-deep);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option > span {
+  width: 100%;
+  margin-bottom: var(--space-1);
+}
+
+.option[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-tint-selected);
+}
+
+.option small {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.options > div {
+  position: relative;
+  display: grid;
+}
+
+/* Over the card's corner, so enlarging costs no height. */
+.look {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  background-color: var(--color-surface);
+}
+
+.looking {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.looking > span {
+  justify-self: center;
+  width: 100%;
+  max-width: calc((100dvh - 9rem) * 5 / 7);
+}
+
+.optionFallback {
+  display: block;
+  aspect-ratio: 5 / 7;
+  background-color: var(--color-fill-1);
+}
+
+@media (hover: hover) {
+  .option:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+/* ---------- two columns: desktop and short landscape ---------- */
+@media (min-width: 980px), (max-height: 500px) and (min-width: 640px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    grid-template-areas: none;
+    gap: var(--space-4);
+    padding-inline: var(--space-6);
+  }
+  .title {
+    display: block;
+  }
+  .title h1 {
+    font-size: var(--text-heading);
+    line-height: var(--leading-heading);
+  }
+  .title h1,
+  .title p,
+  .score,
+  .time,
+  .opponent {
+    grid-area: auto;
+  }
+  .who {
+    display: block;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 16ch;
+  }
+  .clock {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4);
+  }
+  .head > .concede {
+    display: inline-grid;
+  }
+  .body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 520px));
+    grid-template-rows: minmax(0, 1fr);
+    justify-content: center;
+    gap: var(--space-6);
+    padding: var(--space-3) var(--space-6);
+    overflow: hidden;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: 0;
+  }
+  .column {
+    min-height: 0;
+  }
+  /* Both panels hug their cards, and scroll only when they do not fit. */
+  .mainDeck {
+    align-self: start;
+    order: 0;
+    max-height: 100%;
+  }
+  .board {
+    flex: 0 1 auto;
+    order: 0;
+  }
+  .champion {
+    order: 1;
+    padding: var(--space-3);
+  }
+  .championArt {
+    width: 56px;
+    height: 74px;
+  }
+  .rows {
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .row > svg {
+    rotate: none;
+  }
+  .foot {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    padding-inline: var(--space-6);
+  }
+  .verdict {
+    grid-column: auto;
+    grid-row: auto;
+    font-size: var(--text-body);
+  }
+  .go {
+    min-width: 220px;
+    min-height: 50px;
+  }
+}
+
+/* A mouse gets denser rows, so the whole Main Deck fits 1440x900. */
+@media (min-width: 980px) and (pointer: fine) {
+  .row {
+    min-height: 34px;
+  }
+  .zoom {
+    min-height: 34px;
+  }
+  .rowArt {
+    height: 31px;
+  }
+}
+
+/* Short landscape: every line counts. */
+@media (max-height: 500px) {
+  .head {
+    gap: var(--space-2);
+    padding-block: var(--space-1);
+  }
+  .body {
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+  }
+  .champion {
+    padding: var(--space-1) var(--space-2);
+  }
+  .championArt {
+    width: 36px;
+    height: 46px;
+  }
+  .foot {
+    padding-block: var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom));
+  }
+  .go {
+    min-height: var(--touch-min);
+  }
+  /* The champions fit whole, label and all: the card gives up width. */
+  .dialogCard {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .option > span,
+  .looking > span {
+    justify-self: center;
+    max-width: calc((100dvh - 13rem) * 5 / 7);
+  }
+}
+
+@media (max-width: 379.98px) {
+  .score {
+    gap: var(--space-1);
+  }
+}

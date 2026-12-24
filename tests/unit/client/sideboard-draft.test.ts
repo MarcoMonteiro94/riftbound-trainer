@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { STARTER_DECKS, applySideboard, type DeckList } from "@/lib/sim/cards";
 import {
-  EMPTY_SIDEBOARD_DRAFT,
-  addSwap,
-  cardsLeft,
-  championChoices,
   changesOf,
-  draftChampion,
-  draftFrom,
+  championChoices,
+  chooseChampion,
+  deckOf,
+  draftCounts,
+  draftDeltas,
+  draftOf,
+  draftProblem,
   draftResult,
-  setChampion,
-  undoSwap,
-  type DraftOutcome,
+  moveCard,
+  sameDraft,
+  swapCount,
   type SideboardDraft,
+  type Zone,
 } from "@/lib/sim/client/sideboard-draft";
 
 const annie = STARTER_DECKS[0]!;
@@ -26,7 +28,7 @@ const list: DeckList = {
   ],
 };
 
-/** Only the champion copy of "Annie - Fiery" and "Annie - Stubborn" waiting in the sideboard. */
+/** Only the champion copy of "Annie - Fiery", and "Annie - Stubborn" waiting in the sideboard. */
 const stubbornOutside: DeckList = {
   ...annie,
   mainDeck: annie.mainDeck
@@ -38,160 +40,137 @@ const stubbornOutside: DeckList = {
   ],
 };
 
-function expectDraft(outcome: DraftOutcome): SideboardDraft {
-  if (!outcome.ok) throw new Error(outcome.reason);
-  return outcome.draft;
-}
+const MAIN = annie.mainDeck.reduce((total, entry) => total + entry.count, 0) + 1;
 
-const swap = (draft: SideboardDraft, out: string, incoming: string, base = list) =>
-  expectDraft(addSwap(base, draft, out, incoming));
+const moves = (draft: SideboardDraft, ...all: readonly (readonly [string, Zone])[]) =>
+  all.reduce((current, [name, from]) => moveCard(current, name, from), draft);
 
-describe("sideboard draft: swaps", () => {
-  it("adds one card in for one card out and keeps the deck legal", () => {
-    const draft = swap(EMPTY_SIDEBOARD_DRAFT, "Pouty Poro", "Abandon");
-    expect(draft.swaps).toEqual([{ out: "Pouty Poro", in: "Abandon" }]);
-    expect(changesOf(list, draft)).toEqual({ swaps: [{ out: "Pouty Poro", in: "Abandon" }] });
-    expect(draftResult(list, draft).ok).toBe(true);
-    expect(EMPTY_SIDEBOARD_DRAFT.swaps).toEqual([]);
-  });
-
-  it("counts the copies left on both sides, without the Chosen Champion", () => {
-    expect(cardsLeft(list, EMPTY_SIDEBOARD_DRAFT).main["Annie - Fiery"]).toBe(1);
-    const draft = swap(swap(EMPTY_SIDEBOARD_DRAFT, "Pouty Poro", "Abandon"), "Gust", "Abandon");
-    const left = cardsLeft(list, draft);
-    expect(left.main["Pouty Poro"]).toBe(2);
-    expect(left.main["Gust"]).toBe(2);
-    expect(left.sideboard["Abandon"]).toBe(0);
-    expect(left.sideboard["Flash"]).toBe(1);
-  });
-
-  it("refuses more copies than there are, on either side", () => {
-    const draft = swap(EMPTY_SIDEBOARD_DRAFT, "Pouty Poro", "Flash");
-    expect(addSwap(list, draft, "Gust", "Flash")).toEqual({
-      ok: false,
-      reason: "Can't swap in Flash: it is not in the Sideboard.",
+describe("sideboard draft: loose moves", () => {
+  it("starts as the list: the champion has its own slot", () => {
+    const draft = draftOf(list);
+    expect(draft.champion).toBe("Annie - Fiery");
+    expect(draft.main["Annie - Fiery"]).toBe(1);
+    expect(draft.sideboard).toEqual({ Abandon: 2, Flash: 1 });
+    expect(draftCounts(list, draft)).toEqual({
+      main: MAIN,
+      mainTarget: MAIN,
+      sideboard: 3,
+      sideboardTarget: 3,
     });
-    expect(addSwap(list, draft, "Nope", "Abandon")).toEqual({
-      ok: false,
-      reason: "Can't swap out Nope: it is not in the Main Deck.",
+    expect(draftProblem(list, draft)).toBeNull();
+    expect(swapCount(list, draft)).toBe(0);
+  });
+
+  it("moves one copy at a time, leaving the count wrong until it is made up", () => {
+    const over = moveCard(draftOf(list), "Abandon", "sideboard");
+    expect(draftCounts(list, over)).toMatchObject({ main: MAIN + 1, sideboard: 2 });
+    expect(draftProblem(list, over)).toBe("Take 1 card out");
+    expect(draftResult(list, over)).toEqual({ ok: false, reason: "Take 1 card out" });
+    expect(draftProblem(list, moveCard(over, "Flash", "sideboard"))).toBe("Take 2 cards out");
+
+    const under = moveCard(draftOf(list), "Gust", "main");
+    expect(draftProblem(list, under)).toBe("Add 1 card");
+    expect(draftProblem(list, moveCard(under, "Gust", "main"))).toBe("Add 2 cards");
+  });
+
+  it("changes nothing when there is no copy to move", () => {
+    const draft = draftOf(list);
+    expect(moveCard(draft, "Nope", "sideboard")).toBe(draft);
+    expect(moveCard(draft, "Abandon", "main")).toBe(draft);
+    const gone = moveCard(draft, "Flash", "sideboard");
+    expect(moveCard(gone, "Flash", "sideboard")).toBe(gone);
+  });
+
+  it("derives the one-for-one swaps once the count is right", () => {
+    const draft = moves(
+      draftOf(list),
+      ["Abandon", "sideboard"],
+      ["Flash", "sideboard"],
+      ["Pouty Poro", "main"],
+      ["Gust", "main"],
+    );
+    expect(draftProblem(list, draft)).toBeNull();
+    expect(swapCount(list, draft)).toBe(2);
+    const changes = changesOf(list, draft);
+    expect(changes).toEqual({
+      swaps: [
+        { out: "Gust", in: "Abandon" },
+        { out: "Pouty Poro", in: "Flash" },
+      ],
     });
+    const applied = applySideboard(list, changes);
+    if (!applied.ok) throw new Error(applied.reason);
+    expect(draftResult(list, draft)).toEqual(applied);
+    expect(sameDraft(draftOf(applied.list), draft)).toBe(true);
   });
 
-  it("does not chain a swap on a card that only just came in", () => {
-    const draft = swap(EMPTY_SIDEBOARD_DRAFT, "Pouty Poro", "Abandon");
-    expect(addSwap(list, draft, "Abandon", "Flash").ok).toBe(false);
+  it("is back to no changes when every card goes back", () => {
+    const draft = moves(draftOf(list), ["Abandon", "sideboard"], ["Abandon", "main"]);
+    expect(sameDraft(draft, draftOf(list))).toBe(true);
+    expect(changesOf(list, draft)).toEqual({ swaps: [] });
   });
 
-  it("refuses taking out the Chosen Champion with a plain swap", () => {
-    expect(addSwap(stubbornOutside, EMPTY_SIDEBOARD_DRAFT, "Annie - Fiery", "Flash")).toEqual({
-      ok: false,
-      reason: "The Chosen Champion left the Main Deck: choose another Chosen Champion.",
+  it("reports the difference from the list on each side", () => {
+    const draft = moves(draftOf(list), ["Abandon", "sideboard"], ["Gust", "main"]);
+    expect(draftDeltas(list, draft)).toEqual({
+      main: { Abandon: 1, Gust: -1 },
+      sideboard: { Abandon: -1, Gust: 1 },
     });
-  });
-
-  it("undoes any swap and leaves the others", () => {
-    const draft = swap(swap(EMPTY_SIDEBOARD_DRAFT, "Pouty Poro", "Abandon"), "Gust", "Flash");
-    expect(undoSwap(list, draft, 0).swaps).toEqual([{ out: "Gust", in: "Flash" }]);
-    expect(undoSwap(list, draft, 5)).toBe(draft);
   });
 });
 
 describe("sideboard draft: Chosen Champion", () => {
-  it("names a champion already in the Main Deck, with no swap", () => {
-    const draft = expectDraft(setChampion(list, EMPTY_SIDEBOARD_DRAFT, "Annie - Stubborn"));
-    expect(draft.swaps).toEqual([]);
-    expect(draftChampion(list, draft)).toBe("Annie - Stubborn");
-    expect(changesOf(list, draft)).toEqual({ swaps: [], champion: "Annie - Stubborn" });
-    // The old champion copy is now a plain Main Deck card.
-    expect(cardsLeft(list, draft).main["Annie - Fiery"]).toBe(2);
+  it("lists the champions of the deck that fit the Legend", () => {
+    expect(championChoices(list)).toEqual(["Annie - Fiery", "Annie - Stubborn"]);
+    expect(championChoices(stubbornOutside)).toEqual(["Annie - Fiery", "Annie - Stubborn"]);
   });
 
-  it("goes back to the usual champion", () => {
-    const other = expectDraft(setChampion(list, EMPTY_SIDEBOARD_DRAFT, "Annie - Stubborn"));
-    const back = expectDraft(setChampion(list, other, "Annie - Fiery"));
-    expect(back).toEqual(EMPTY_SIDEBOARD_DRAFT);
+  it("names a champion from the Main Deck, with no swap", () => {
+    const draft = chooseChampion(draftOf(list), "Annie - Stubborn");
+    expect(draft.champion).toBe("Annie - Stubborn");
+    expect(draft.main).toMatchObject({ "Annie - Fiery": 2, "Annie - Stubborn": 1 });
+    expect(draftProblem(list, draft)).toBeNull();
+    expect(swapCount(list, draft)).toBe(1);
+    expect(changesOf(list, draft)).toEqual({ swaps: [], champion: "Annie - Stubborn" });
+    expect(sameDraft(chooseChampion(draft, "Annie - Fiery"), draftOf(list))).toBe(true);
   });
 
   it("brings a champion from the sideboard in place of the current one", () => {
-    const draft = expectDraft(
-      setChampion(stubbornOutside, EMPTY_SIDEBOARD_DRAFT, "Annie - Stubborn"),
-    );
-    expect(draft.swaps).toEqual([{ out: "Annie - Fiery", in: "Annie - Stubborn", champion: true }]);
-    expect(draftChampion(stubbornOutside, draft)).toBe("Annie - Stubborn");
+    const draft = chooseChampion(draftOf(stubbornOutside), "Annie - Stubborn");
+    expect(draft.champion).toBe("Annie - Stubborn");
+    expect(draft.sideboard).toMatchObject({ "Annie - Fiery": 1, "Annie - Stubborn": 0 });
+    expect(draftProblem(stubbornOutside, draft)).toBeNull();
+    expect(swapCount(stubbornOutside, draft)).toBe(1);
     expect(changesOf(stubbornOutside, draft)).toEqual({
       swaps: [{ out: "Annie - Fiery", in: "Annie - Stubborn" }],
       champion: "Annie - Stubborn",
     });
     expect(draftResult(stubbornOutside, draft).ok).toBe(true);
-    expect(undoSwap(stubbornOutside, draft, 0)).toEqual(EMPTY_SIDEBOARD_DRAFT);
   });
 
-  it("can name a champion that a plain swap brought in, and drops it with that swap", () => {
-    const brought = swap(EMPTY_SIDEBOARD_DRAFT, "Gust", "Annie - Stubborn", stubbornOutside);
-    const named = expectDraft(setChampion(stubbornOutside, brought, "Annie - Stubborn"));
-    expect(named.swaps).toEqual(brought.swaps);
-    expect(named.champion).toBe("Annie - Stubborn");
-    expect(undoSwap(stubbornOutside, named, 0)).toEqual(EMPTY_SIDEBOARD_DRAFT);
+  it("sends the champion and the other moves together", () => {
+    const draft = moves(
+      chooseChampion(draftOf(stubbornOutside), "Annie - Stubborn"),
+      ["Flash", "sideboard"],
+      ["Gust", "main"],
+    );
+    const result = draftResult(stubbornOutside, draft);
+    if (!result.ok) throw new Error(result.reason);
+    expect(sameDraft(draftOf(result.list), draft)).toBe(true);
   });
 
-  it("refuses a card that cannot be the Chosen Champion", () => {
-    expect(setChampion(list, EMPTY_SIDEBOARD_DRAFT, "Tibbers").ok).toBe(false);
-    expect(setChampion(list, EMPTY_SIDEBOARD_DRAFT, "Nope")).toEqual({
-      ok: false,
-      reason: "Nope is not in the Main Deck, so it cannot be the Chosen Champion.",
+  it("changes nothing for a name with no copy to take, or the current champion", () => {
+    const draft = draftOf(list);
+    expect(chooseChampion(draft, "Nope")).toBe(draft);
+    expect(chooseChampion(draft, "Annie - Fiery")).toBe(draft);
+  });
+
+  it("writes the deck with the chosen champion in its slot", () => {
+    const draft = chooseChampion(draftOf(list), "Annie - Stubborn");
+    expect(deckOf(list, draft)).toMatchObject({
+      champion: "Annie - Stubborn",
+      legend: list.legend,
+      battlefields: list.battlefields,
     });
-  });
-
-  it("lists the champions the player can choose", () => {
-    expect(championChoices(list, EMPTY_SIDEBOARD_DRAFT)).toEqual([
-      "Annie - Fiery",
-      "Annie - Stubborn",
-    ]);
-    expect(championChoices(stubbornOutside, EMPTY_SIDEBOARD_DRAFT)).toEqual([
-      "Annie - Fiery",
-      "Annie - Stubborn",
-    ]);
-  });
-
-  it("reports a draft left without a champion after an undo, instead of hiding it", () => {
-    // Stubborn comes in and becomes the champion, then the old one is swapped out.
-    let draft = swap(EMPTY_SIDEBOARD_DRAFT, "Gust", "Annie - Stubborn", stubbornOutside);
-    draft = expectDraft(setChampion(stubbornOutside, draft, "Annie - Stubborn"));
-    draft = swap(draft, "Annie - Fiery", "Flash", stubbornOutside);
-    const after = undoSwap(stubbornOutside, draft, 0);
-    expect(after.champion).toBeUndefined();
-    expect(draftResult(stubbornOutside, after)).toEqual({
-      ok: false,
-      reason: "The Chosen Champion left the Main Deck: choose another Chosen Champion.",
-    });
-  });
-});
-
-describe("sideboard draft: rebuilt from a list already sent", () => {
-  it.each([
-    [
-      "swaps",
-      list,
-      [
-        ["Pouty Poro", "Abandon"],
-        ["Gust", "Flash"],
-      ],
-      undefined,
-    ],
-    ["a new champion from the Main Deck", list, [], "Annie - Stubborn"],
-    ["a new champion from the sideboard", stubbornOutside, [["Gust", "Flash"]], "Annie - Stubborn"],
-  ] as const)("finds the changes: %s", (_, base, pairs, champion) => {
-    let draft: SideboardDraft = EMPTY_SIDEBOARD_DRAFT;
-    for (const [out, incoming] of pairs) draft = swap(draft, out, incoming, base);
-    if (champion) draft = expectDraft(setChampion(base, draft, champion));
-    const sent = draftResult(base, draft);
-    if (!sent.ok) throw new Error(sent.reason);
-
-    const rebuilt = draftFrom(base, sent.list);
-    expect(applySideboard(base, changesOf(base, rebuilt))).toEqual(sent);
-  });
-
-  it("is empty when nothing changed", () => {
-    expect(draftFrom(list, list)).toEqual(EMPTY_SIDEBOARD_DRAFT);
   });
 });

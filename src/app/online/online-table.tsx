@@ -28,6 +28,7 @@ import { useAutoResolve } from "@/app/practice/auto-resolve-control";
 import { AutoResolver } from "@/app/practice/auto-resolver";
 import { MatchTable } from "@/app/practice/match-table";
 import { OnlineRoomPanel } from "./online-room-panel";
+import { useOnlineSeries } from "./series/use-online-series";
 import { useOnlineSeatPlates } from "./slots/online-plates";
 import { OnlineResponseProvider } from "./slots/response-modal";
 import { onlineTableSlotsFor, roomPanelSlotsFor } from "./slots/online-room-slots";
@@ -97,7 +98,21 @@ function OnlineMatch({
   const opponentSeat = otherSeat(seat);
   const opponentName =
     presence.seats[opponentSeat].name || room.seats[opponentSeat]?.name || "Opponent";
-  const plates = useOnlineSeatPlates({ seat, opponentSeat, opponentName, clocks });
+  const series = useOnlineSeries({
+    seat,
+    room,
+    connection,
+    opponentName,
+    history: betaAccess && !room.practice && room.historyAvailable !== false,
+    roomError: error ?? null,
+  });
+  const plates = useOnlineSeatPlates({
+    seat,
+    opponentSeat,
+    opponentName,
+    clocks,
+    ...(series.chrome === undefined ? {} : { wins: series.chrome.score }),
+  });
   const inviteUrl =
     typeof window === "undefined"
       ? `/online/room/${room.code}`
@@ -122,6 +137,14 @@ function OnlineMatch({
   if (betaAccess && !room.practice && room.matchId !== null && room.historyAvailable !== false) {
     historyHref = matchDetailPath(room.matchId);
     replayHref = matchReplayPath(room.matchId);
+  }
+  if (series.sideboard !== null) {
+    return (
+      <>
+        {series.sideboard}
+        {series.confirm}
+      </>
+    );
   }
   return (
     <PlayerNamesProvider plates={plates}>
@@ -174,8 +197,10 @@ function OnlineMatch({
               />
             ),
             slots: onlineTableSlotsFor(slotContext),
+            ...(series.chrome === undefined ? {} : { series: series.chrome }),
           }}
         />
+        {series.confirm}
       </OnlineResponseProvider>
     </PlayerNamesProvider>
   );

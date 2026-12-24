@@ -10,7 +10,14 @@
 import { ResultUpdateNotice } from "@/components/offline/OfflineProvider";
 import Link from "next/link";
 import { Play } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import type { RematchView } from "@/lib/sim/online";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
@@ -40,7 +47,7 @@ import styles from "./match-lifecycle.module.css";
  * Leva o foco (e a rolagem, no telefone) para um painel que acabou de
  * aparecer, para teclado e leitor de tela não ficarem no `<body>`.
  */
-function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
+export function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
@@ -55,7 +62,7 @@ const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Result over the finished board is a modal dialog: focus stays inside and goes back on close. */
-function useResultDialog() {
+export function useResultDialog() {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const section = ref.current;
@@ -135,11 +142,28 @@ export interface OnlineLifecycle {
   readonly historyHref?: string;
   /** Link para o replay da partida online (/you/matches/[id]/replay, #1425). */
   readonly replayHref?: string;
+  /** Melhor de 3 (#1488): a janela entre jogos e o fim da série no lugar do resultado. */
+  readonly series?: SeriesLifecycle;
   readonly slots?: {
     readonly waiting?: ReactNode;
     readonly result?: ReactNode;
     readonly rankedResult?: ReactNode;
   };
+}
+
+/** What the result of a single game offers, for the series card to reuse. */
+export interface SeriesResultParts {
+  readonly onMinimize?: () => void;
+  readonly onLeaveRoom: () => void;
+  /** Rematch, View in history and Leave room. */
+  readonly actions: ReactNode;
+  readonly ranked?: ReactNode;
+}
+
+export interface SeriesLifecycle {
+  readonly render: (parts: SeriesResultParts) => ReactNode;
+  /** What the folded result shows once the series is over; before that, the game. */
+  readonly chip?: { readonly won: boolean; readonly you: number; readonly opponent: number };
 }
 
 export interface TrainingReplayLink {
@@ -808,9 +832,21 @@ function GameResult({
         won={won}
         you={you}
         opponent={them}
+        {...online?.series?.chip}
         onOpen={() => onResultMinimizedChange(false)}
       />
     );
+  }
+  const onMinimize = onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined;
+  if (online?.series) {
+    return online.series.render({
+      onMinimize,
+      onLeaveRoom: online.onLeaveRoom,
+      actions: (
+        <OnlineResultActions viewer={viewer} online={online} notice={online.slots?.result} />
+      ),
+      ranked: online.slots?.rankedResult,
+    });
   }
   const reason =
     view.status.reason === "concede"
@@ -820,21 +856,6 @@ function GameResult({
           : "Your opponent conceded."
         : "You conceded."
       : `${endReason(view, log)}.`;
-  const onlineResult = online
-    ? {
-        youVoted: online.rematch.votes.includes(viewer),
-        opponentVoted: online.rematch.votes.includes(opponent),
-        status: online.rematch.status,
-        onRematch: online.onRematch,
-        onLeaveRoom: online.onLeaveRoom,
-        ...(online.historyHref === undefined ? {} : { historyHref: online.historyHref }),
-        ...(online.replayHref === undefined ? {} : { replayHref: online.replayHref }),
-        resultNotice: online.slots?.result,
-        ...(online.slots?.rankedResult === undefined
-          ? {}
-          : { rankedResult: online.slots.rankedResult }),
-      }
-    : undefined;
   return (
     <ResultCard
       won={won}
@@ -849,8 +870,22 @@ function GameResult({
       trainingReplay={
         online === undefined && botSeat !== undefined ? (trainingReplay ?? null) : undefined
       }
-      online={onlineResult}
-      onMinimize={onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined}
+      online={
+        online === undefined
+          ? undefined
+          : {
+              actions: (
+                <OnlineResultActions
+                  viewer={viewer}
+                  online={online}
+                  notice={online.slots?.result}
+                  replayHref={online.replayHref}
+                />
+              ),
+              rankedResult: online.slots?.rankedResult,
+            }
+      }
+      onMinimize={onMinimize}
     />
   );
 }
@@ -867,14 +902,8 @@ interface ResultCardProps {
   readonly onNewGame?: () => void;
   readonly trainingReplay?: TrainingReplayLink | null;
   readonly online?: {
-    readonly youVoted: boolean;
-    readonly opponentVoted: boolean;
-    readonly status: RematchView["status"];
-    readonly onRematch: () => void;
-    readonly onLeaveRoom: () => void;
-    readonly historyHref?: string;
-    readonly replayHref?: string;
-    readonly resultNotice?: ReactNode;
+    /** Rematch, replay, history and leave. */
+    readonly actions: ReactNode;
     readonly rankedResult?: ReactNode;
   };
   readonly onMinimize?: () => void;
@@ -968,28 +997,7 @@ function ResultCard({
       {online?.rankedResult}
       <ResultUpdateNotice />
       {online ? (
-        <div className={styles.resultActions}>
-          {online.resultNotice}
-          <OnlineResultRematch
-            youVoted={online.youVoted}
-            opponentVoted={online.opponentVoted}
-            status={online.status}
-            onRematch={online.onRematch}
-          />
-          <div className={styles.resultSecondary} data-testid="result-secondary">
-            <OnlineResultReplay href={online.replayHref} />
-            {online.historyHref ? (
-              <Link
-                href={online.historyHref}
-                className={styles.secondary}
-                data-testid="online-view-history"
-              >
-                View in history
-              </Link>
-            ) : null}
-            <OnlineResultConcede onLeaveRoom={online.onLeaveRoom} />
-          </div>
-        </div>
+        <div className={styles.resultActions}>{online.actions}</div>
       ) : (
         <div className={styles.resultActions}>
           {onNewGame ? (
@@ -1057,6 +1065,45 @@ function ResultCard({
   );
 }
 
+/** The actions of an online result: Rematch, then replay, history and leave. */
+function OnlineResultActions({
+  viewer,
+  online,
+  notice,
+  replayHref,
+}: {
+  readonly viewer: Seat;
+  readonly online: OnlineLifecycle;
+  readonly notice?: ReactNode;
+  /** A series lists a replay per game instead. */
+  readonly replayHref?: string;
+}) {
+  return (
+    <>
+      {notice}
+      <OnlineResultRematch
+        youVoted={online.rematch.votes.includes(viewer)}
+        opponentVoted={online.rematch.votes.includes(opponentOf(viewer))}
+        status={online.rematch.status}
+        onRematch={online.onRematch}
+      />
+      <div className={styles.resultSecondary} data-testid="result-secondary">
+        <OnlineResultReplay href={replayHref} />
+        {online.historyHref ? (
+          <Link
+            href={online.historyHref}
+            className={styles.secondary}
+            data-testid="online-view-history"
+          >
+            View in history
+          </Link>
+        ) : null}
+        <OnlineResultConcede onLeaveRoom={online.onLeaveRoom} />
+      </div>
+    </>
+  );
+}
+
 /** The folded result: the board shows whole; one tap brings the result back. */
 function ResultChip({
   won,
@@ -1098,28 +1145,57 @@ function ResultChip({
   );
 }
 
+const PHONE_TABLE = "(max-width: 899.98px), (max-height: 500px)";
+
+/** The table's phone layout, where the header actions live in the Menu. */
+function usePhoneTable(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia?.(PHONE_TABLE);
+      query?.addEventListener?.("change", notify);
+      return () => query?.removeEventListener?.("change", notify);
+    },
+    () => window.matchMedia?.(PHONE_TABLE).matches === true,
+    () => false,
+  );
+}
+
 /**
  * Concede, com confirmação inline (DESIGN.md: nada de modais no caminho).
- * Some quando a partida acaba.
+ * Some quando a partida acaba. Numa melhor de 3 (#1488) dá para desistir do
+ * jogo ou da série: no computador a confirmação pergunta qual, no celular o
+ * Menu tem os dois.
  */
 export function ConcedeControl({
   seat,
   disabled = false,
-}: { readonly seat?: Seat; readonly disabled?: boolean } = {}) {
+  onConcedeSeries,
+  onSeriesConceded,
+}: {
+  readonly seat?: Seat;
+  readonly disabled?: boolean;
+  /** Opens "Concede the series?"; only in a best of 3. */
+  readonly onConcedeSeries?: () => void;
+  /** The series was conceded in the desktop dialog, which already asked. */
+  readonly onSeriesConceded?: () => void;
+} = {}) {
   const viewer = useActiveSeat(seat);
   const opponentName = useOpponentName();
   const view = useView(viewer);
   const dispatch = useDispatch();
+  const phone = usePhoneTable();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const concedeButton = useRef<HTMLButtonElement>(null);
   if (view.status.kind === "finished") return null;
+  const inSeries = onConcedeSeries !== undefined;
+  const label = inSeries && phone ? "Concede game" : "Concede";
   const trigger = (
     <button
       type="button"
       ref={concedeButton}
       className={styles.quiet}
-      aria-label="Concede"
+      aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={confirming}
       disabled={disabled}
@@ -1128,19 +1204,31 @@ export function ConcedeControl({
         setConfirming(true);
       }}
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
-        <path
-          d="M6 21V4m0 1h11l-2 4 2 4H6"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span data-label>Concede</span>
+      <FlagIcon />
+      <span data-label>{label}</span>
     </button>
   );
-  if (!confirming) return trigger;
+  const seriesTrigger =
+    inSeries && phone ? (
+      <button
+        type="button"
+        className={styles.quiet}
+        aria-label="Concede series"
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={onConcedeSeries}
+      >
+        <FlagIcon />
+        <span data-label>Concede series</span>
+      </button>
+    ) : null;
+  if (!confirming)
+    return (
+      <>
+        {trigger}
+        {seriesTrigger}
+      </>
+    );
   const concede = () => {
     const result = dispatch({ type: "concede", seat: viewer });
     if (result.ok) {
@@ -1148,24 +1236,52 @@ export function ConcedeControl({
       setConfirming(false);
     } else setError(`Couldn't concede: ${result.error.message}`);
   };
+  const both = inSeries && !phone;
   return (
     <>
       {trigger}
+      {seriesTrigger}
       <InlineConfirmDialog
         label="Confirm concede"
         testId="concede-confirm"
         message={
-          opponentName === "Bot"
-            ? "Concede this game? Bot wins."
-            : "Concede this game? Your opponent wins."
+          both
+            ? "Concede this game, or the whole series? This can’t be undone."
+            : inSeries
+              ? `Concede this game? ${opponentName} wins it and the series goes on.`
+              : opponentName === "Bot"
+                ? "Concede this game? Bot wins."
+                : "Concede this game? Your opponent wins."
         }
-        confirmLabel="Concede game"
+        confirmLabel={both ? "Concede series" : "Concede game"}
+        alternative={both ? { label: "Concede game", onSelect: concede } : undefined}
         confirmDisabled={disabled}
         error={error}
         onKeep={() => setConfirming(false)}
-        onConfirm={concede}
+        onConfirm={
+          both
+            ? () => {
+                setConfirming(false);
+                (onSeriesConceded ?? onConcedeSeries)();
+              }
+            : concede
+        }
         returnFocusRef={concedeButton}
       />
     </>
+  );
+}
+
+function FlagIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+      <path
+        d="M6 21V4m0 1h11l-2 4 2 4H6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
 import { seriesTimeLeft } from "@/lib/sim/client/online/series-state";
-import { changesOf, draftFrom } from "@/lib/sim/client/sideboard-draft";
+import { changesOf, draftOf } from "@/lib/sim/client/sideboard-draft";
 import { applySideboard, getCardCatalog, type DeckList } from "@/lib/sim/cards";
 import type { Seat } from "@/lib/sim/engine";
 import {
@@ -269,7 +269,7 @@ describe("the series on the client (#1488)", () => {
     await p2.resume();
     const { deck, previousDeck } = p2.series!.view;
     expect(previousDeck).toEqual(decks.p2);
-    expect(changesOf(previousDeck!, draftFrom(previousDeck!, deck!))).toEqual({ swaps });
+    expect(changesOf(previousDeck!, draftOf(deck!))).toEqual({ swaps });
 
     expect(p1.controller!.sendSeriesReady({})).toBe(true);
     await p1.settle();

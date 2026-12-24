@@ -222,6 +222,8 @@ export interface SeriesView {
     readonly done: boolean;
     /** Null while being played, or after a draw. */
     readonly winner: Seat | null;
+    /** Final points (#1488); absent while the game runs or in an older series. */
+    readonly points?: Readonly<Record<Seat, number>>;
   }[];
   /** Battlefield definition ids each seat can no longer bring (488.5). */
   readonly usedBattlefields: Readonly<Record<Seat, readonly string[]>>;
@@ -915,6 +917,7 @@ export const seriesMessageSchema = z.strictObject({
           matchId: matchIdSchema,
           done: z.boolean(),
           winner: seatSchema.nullable(),
+          points: seriesPair(seriesCountSchema).optional(),
         }),
       )
       .max(1000),

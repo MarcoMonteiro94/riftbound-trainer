@@ -43,6 +43,8 @@ export interface OnlineSeatPlatesInput {
   readonly opponentSeat: Seat;
   readonly opponentName: string;
   readonly clocks: MatchClocks;
+  /** Games won in a best of 3 (#1488). */
+  readonly wins?: { readonly you: number; readonly opponent: number };
 }
 
 export function useOnlineSeatPlates({
@@ -50,15 +52,21 @@ export function useOnlineSeatPlates({
   opponentSeat,
   opponentName,
   clocks,
+  wins,
 }: OnlineSeatPlatesInput): SeatPlates {
   const clocksBySeat = clockTexts(clocks, useClockNow());
   const youClock = clocksBySeat[seat];
   const opponentClock = clocksBySeat[opponentSeat];
   return {
-    [seat]: { name: "You", ...(youClock === undefined ? {} : { clock: youClock }) },
+    [seat]: {
+      name: "You",
+      ...(youClock === undefined ? {} : { clock: youClock }),
+      ...(wins === undefined ? {} : { wins: wins.you }),
+    },
     [opponentSeat]: {
       name: opponentName,
       ...(opponentClock === undefined ? {} : { clock: opponentClock }),
+      ...(wins === undefined ? {} : { wins: wins.opponent }),
     },
   };
 }

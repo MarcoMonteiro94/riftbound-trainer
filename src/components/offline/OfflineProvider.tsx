@@ -115,7 +115,7 @@ export function ResultUpdateNotice() {
 }
 
 const NO_INTERCEPT =
-  '[data-testid="match-table"], [data-testid="deck-editor"], [data-testid="online-lobby"], [data-testid="deck-import"], [data-no-offline-intercept]';
+  '[data-testid="match-table"], [data-testid="series-sideboard"], [data-testid="deck-editor"], [data-testid="online-lobby"], [data-testid="deck-import"], [data-no-offline-intercept]';
 
 /** Returns the internal URL to intercept for an offline click, or null when the click is left alone. */
 export function offlineInterceptTarget(event: MouseEvent, skip: string = NO_INTERCEPT): URL | null {

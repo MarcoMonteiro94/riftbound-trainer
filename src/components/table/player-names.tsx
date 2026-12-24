@@ -8,6 +8,8 @@ export interface SeatPlate {
   readonly name: string;
   /** Time left, already formatted ("6:20"); no clock without it. */
   readonly clock?: string;
+  /** Games won in a best of 3 (#1488); no marks without it. */
+  readonly wins?: number;
 }
 
 export type SeatPlates = Partial<Record<Seat, SeatPlate>>;
