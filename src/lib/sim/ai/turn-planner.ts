@@ -75,13 +75,20 @@ import {
 import { botInput, botRng, type Bot, type BotInput } from "./bot";
 import { determinize, DeterminizeError, type DeterminizePool } from "./determinize";
 import { heuristicBot } from "./heuristic";
+import {
+  guardMight,
+  NEUTRAL_STYLE_WEIGHTS,
+  riskMight,
+  styleValue,
+  type StyleWeights,
+} from "./turn-style";
 
 const TRUSTED = { trusted: true } as const;
 const MAX_AUTO_STEPS = 400;
 const MAX_RESPONSE_STEPS = 600;
 
 /** Pesos da nota do fim do turno; #1318 ajusta por persona. */
-export interface TurnPlannerWeights {
+export interface TurnPlannerWeights extends StyleWeights {
   /** Por ponto de diferença no placar. */
   readonly point: number;
   /** Por campo controlado (diferença nossa − do oponente: o que pontua no próximo Hold). */
@@ -112,6 +119,7 @@ export const DEFAULT_TURN_PLANNER_WEIGHTS: TurnPlannerWeights = Object.freeze({
   win: 1000,
   response: 1,
   pressure: 0,
+  ...NEUTRAL_STYLE_WEIGHTS,
 });
 
 export interface TurnPlannerOptions {
@@ -488,32 +496,49 @@ function pressureMight(
 }
 
 /**
- * Com peso de pressão, a maior unidade jogável e o maior ataque legal a cada
- * campo também são candidatos: o heurístico pode deixá-los fora dos K melhores.
+ * Com peso de pressão, risco ou defesa, a maior unidade jogável e o maior
+ * movimento legal de cada tipo a cada campo também são candidatos: o heurístico
+ * pode deixá-los fora dos K melhores.
  */
-function withPressure(
+function withStyle(
   candidates: readonly IntentInput[],
   view: GameState,
   legal: readonly IntentInput[],
   opts: NormalizedOptions,
   rules: EngineRules,
 ): readonly IntentInput[] {
-  if (opts.weights.pressure === 0) return candidates;
-  const best = new Map<string, { intent: IntentInput; might: number }>();
-  for (const intent of legal) {
-    const might = pressureMight(view, intent, opts, rules);
-    if (might <= 0) continue;
-    const slot =
-      intent.type === "standardMove" && intent.destination.kind === "battlefield"
-        ? intent.destination.id
-        : "play";
-    const current = best.get(slot);
-    if (current === undefined || might > current.might) best.set(slot, { intent, might });
-  }
+  const { weights, defs } = opts;
+  const readers = [
+    ...(weights.pressure === 0
+      ? []
+      : [(intent: IntentInput) => pressureMight(view, intent, opts, rules)]),
+    ...(weights.risk === 0 ? [] : [(intent: IntentInput) => riskMight(view, intent, defs, rules)]),
+    ...(weights.guard === 0
+      ? []
+      : [(intent: IntentInput) => guardMight(view, intent, defs, rules)]),
+  ];
+  if (readers.length === 0) return candidates;
   const taken = new Set(candidates.map(intentKey));
-  const extra = [...best.values()]
-    .map((entry) => entry.intent)
-    .filter((intent) => !taken.has(intentKey(intent)));
+  const extra: IntentInput[] = [];
+  for (const read of readers) {
+    const best = new Map<string, { intent: IntentInput; might: number }>();
+    for (const intent of legal) {
+      const might = read(intent);
+      if (might <= 0) continue;
+      const slot =
+        intent.type === "standardMove" && intent.destination.kind === "battlefield"
+          ? intent.destination.id
+          : "play";
+      const current = best.get(slot);
+      if (current === undefined || might > current.might) best.set(slot, { intent, might });
+    }
+    for (const { intent } of best.values()) {
+      const key = intentKey(intent);
+      if (taken.has(key)) continue;
+      taken.add(key);
+      extra.push(intent);
+    }
+  }
   return [...candidates, ...extra];
 }
 
@@ -811,6 +836,8 @@ interface PlanStep {
   readonly action: IntentInput;
   /** Pressão desta ação (só nossas; ver `pressureMight`). */
   readonly pressure?: number;
+  /** Might levada para uma luta (só nossas; ver `riskMight`). */
+  readonly risk?: number;
   /** Projeção prevista antes desta ação (para reaproveitar o plano). */
   readonly expectedView: GameState;
 }
@@ -839,10 +866,13 @@ interface PendingPlan {
   readonly steps: readonly PlanStep[];
 }
 
-/** Parcela de pressão de um plano (0 quando o peso é 0). */
-function pressureValue(steps: readonly PlanStep[], weights: TurnPlannerWeights): number {
-  if (weights.pressure === 0) return 0;
-  return weights.pressure * steps.reduce((sum, step) => sum + (step.pressure ?? 0), 0);
+/** Parcela das jogadas do plano na nota: pressão e risco (0 com os pesos em 0). */
+function driveValue(steps: readonly PlanStep[], weights: TurnPlannerWeights): number {
+  if (weights.pressure === 0 && weights.risk === 0) return 0;
+  return steps.reduce(
+    (sum, step) => sum + weights.pressure * (step.pressure ?? 0) + weights.risk * (step.risk ?? 0),
+    0,
+  );
 }
 
 /** Compara opções fora do turno próprio/chain/decisions com a mesma nota. */
@@ -1091,6 +1121,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           ? {
               action: intent,
               pressure: pressureMight(preState, intent, opts, rules),
+              risk: opts.weights.risk === 0 ? 0 : riskMight(preState, intent, opts.defs, rules),
               expectedView: steps.length === 0 ? view : picked.view,
             }
           : null;
@@ -1118,7 +1149,11 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         if (intent.type === "endTurn") {
           const baseline = evaluatePosition(preState, seat, opts.defs, rules, opts.weights);
           const wasted = opts.weights.unusedEnergy * unusedResources(preState, seat);
-          const ownScore = baseline - wasted + pressureValue(steps, opts.weights);
+          const ownScore =
+            baseline -
+            wasted +
+            driveValue(steps, opts.weights) +
+            styleValue(preState, seat, opts.defs, rules, opts.weights);
           const plan: Plan = {
             steps,
             ownEndState: preState,
@@ -1162,7 +1197,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
               rules,
               legal: legalAtNode,
             });
-        const candidates = withPressure(
+        const candidates = withStyle(
           rankedCandidates(baseInput, legalAtNode, opts),
           node.state,
           legalAtNode,
@@ -1186,6 +1221,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
             action: candidate,
             expectedView: nodeView,
             pressure: pressureMight(node.state, candidate, opts, rules),
+            risk: opts.weights.risk === 0 ? 0 : riskMight(node.state, candidate, opts.defs, rules),
           };
           const steps = [...node.steps, step];
           const childRng = node.rng;
@@ -1209,7 +1245,11 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
             const postEnd = applied.state;
             const baseline = evaluatePosition(ownEnd, seat, opts.defs, rules, opts.weights);
             const wasted = opts.weights.unusedEnergy * unusedResources(ownEnd, seat);
-            const ownScore = baseline - wasted + pressureValue(steps, opts.weights);
+            const ownScore =
+              baseline -
+              wasted +
+              driveValue(steps, opts.weights) +
+              styleValue(ownEnd, seat, opts.defs, rules, opts.weights);
             const finished = postEnd.status.kind === "finished";
             const finalScore = finished
               ? evaluatePosition(postEnd, seat, opts.defs, rules, opts.weights)
@@ -1275,14 +1315,11 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         active = [];
         continue;
       }
-      nextNodes.sort((a, b) => {
-        const ea = evaluatePosition(a.state, seat, opts.defs, rules, opts.weights);
-        const eb = evaluatePosition(b.state, seat, opts.defs, rules, opts.weights);
-        return (
-          eb + pressureValue(b.steps, opts.weights) - (ea + pressureValue(a.steps, opts.weights)) ||
-          a.order - b.order
-        );
-      });
+      const rank = (node: Node): number =>
+        evaluatePosition(node.state, seat, opts.defs, rules, opts.weights) +
+        driveValue(node.steps, opts.weights) +
+        styleValue(node.state, seat, opts.defs, rules, opts.weights);
+      nextNodes.sort((a, b) => rank(b) - rank(a) || a.order - b.order);
       active = nextNodes.slice(0, opts.beamWidth);
     }
 

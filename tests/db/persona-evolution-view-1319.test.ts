@@ -324,6 +324,31 @@ describe("#1319 versão que não muda jogada", () => {
   });
 });
 
+describe("#1476 pesos de estilo novos no histórico", () => {
+  it("aparecem com o nome em inglês, não com a chave", async () => {
+    const persona = findPersona("flickerfox")!;
+    const catalog = catalogVersion(persona);
+    const record = nextVersion(
+      persona,
+      catalog,
+      {
+        weights: {
+          ...catalog.weights,
+          reserve: catalog.weights.reserve + 0.2,
+          caution: catalog.weights.caution - 0.2,
+        },
+        reason: "learning: x",
+      },
+      JAN11,
+    );
+    expect(await appendPersonaVersion(testDb.db, record)).toBe(true);
+    await save(rows("flickerfox"));
+    const what = rowOf(await ready(), "flickerfox").detail.versions[0]!.what!;
+    // A ordem segue o jsonb.
+    expect(what.items.map((item) => item.name).sort()).toEqual(["Exposed units", "Held Energy"]);
+  });
+});
+
 describe("#1319 versão nova ainda sem medição", () => {
   it("não diz que joga igual ao começo", async () => {
     await deckChange("kuroz7");

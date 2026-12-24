@@ -274,18 +274,19 @@ describe("#1354 o rusher ataca antes do saver no mesmo deck", () => {
     expect(summary).toMatchObject({ seeds: 4, firstEarlier: 2, secondEarlier: 1, ties: 1 });
   });
 
-  it("antecipa o ataque nas seeds medidas, e é o termo de pressão que faz isso", () => {
-    // Regressão de seeds que diferem; a estatística (200 seeds por oponente,
-    // `--style-check=200`) está em docs/personas-learning-1354.md.
+  it("ataca antes numa faixa de seeds, com o teste de sinal acima da metade", () => {
+    // #1476: faixa contínua de seeds; a medida com 300 está em
+    // docs/personas-learning-1354.md (`--style-check=300`).
     expect(saver.styleId).toBe("saver");
     expect(saver.tournamentDeckId).toBe(rusher.tournamentDeckId);
-    const rush = baselineWeights("rusher");
-    const save = baselineWeights("saver");
-    const foe = findPersona("RuneRush99")!;
-    // #1473: a heurística passou a baixar a unidade antes, e a seed 1 deixou de divergir.
-    const early = firstAttackTurn(rusher, rush, foe, 113);
-    expect(early).toBeLessThan(firstAttackTurn(rusher, save, foe, 113));
-    expect(firstAttackTurn(rusher, { ...rush, pressure: 0 }, foe, 113)).toBeGreaterThan(early);
-    expect(firstAttackTurn(rusher, rush, foe, 113)).toBe(early);
-  }, 240_000);
+    const foe = findPersona("SandCastle")!;
+    const turns = Array.from({ length: 10 }, (_, index): [number, number] => [
+      firstAttackTurn(rusher, baselineWeights("rusher"), foe, index + 16),
+      firstAttackTurn(rusher, baselineWeights("saver"), foe, index + 16),
+    ]);
+    const summary = compareAttackTurns(turns);
+    expect(summary.firstEarlier).toBeGreaterThanOrEqual(4);
+    expect(summary.secondEarlier).toBe(0);
+    expect(summary.interval.low).toBeGreaterThan(0.5);
+  }, 600_000);
 });

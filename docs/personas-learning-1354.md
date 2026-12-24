@@ -9,30 +9,29 @@ seed.
 
 `kuroz7` com os pesos da versão 0 de `rusher` e de `saver` (mesmo id, mesma
 heurística, mesmo deck Kennen, sem erro), turno do primeiro ataque até o turno 10. Ataque é o primeiro Standard Move para um campo que a persona não controla.
-Teste de sinal: só contam as seeds em que os turnos diferem.
+Teste de sinal: só contam as seeds em que os turnos diferem. Medida de
+24/12/2026, com os termos de estilo da #1476.
 
 | Oponente     | Seeds | Rusher antes | Saver antes | Empate | IC95% de "rusher antes" |
 | ------------ | ----: | -----------: | ----------: | -----: | ----------------------- |
-| BrassBrawler |   400 |           13 |           1 |    386 | 68,5%–98,7%             |
-| SandCastle   |   400 |           24 |           3 |    373 | 71,9%–96,1%             |
-| Os dois      |   800 |           37 |           4 |    759 | 77,5%–96,1%             |
+| BrassBrawler |   300 |           41 |           2 |    257 | 84,5%–98,7%             |
+| SandCastle   |   300 |           57 |           1 |    242 | 90,9%–99,7%             |
+| Os dois      |   600 |           98 |           3 |    499 | 91,6%–99,0%             |
+
+A diferença pareada (seeds com o rusher antes menos seeds com o saver antes,
+sobre o total) é +15,8 pontos, IC95% +12,8 a +18,9.
 
 ```sh
-nice -n 10 pnpm personas:learn -- --style-check=400
+nice -n 10 pnpm personas:learn -- --style-check=300
 ```
 
-**O efeito é claro na direção e raro na frequência:** só 5% das seeds diferem.
-Neste deck o turno do primeiro ataque é quase sempre fixado por quando a primeira
-unidade pode entrar, e os dois estilos atacam assim que podem.
+O que separa os dois: o `rusher` paga a Might posta em jogo e movida para campo
+não controlado (`pressure`); o `saver` guarda Energy para uma carta [Action] ou
+[Reaction] (`reserve`) e não leva unidade para onde o oponente a toma
+(`caution`). Ver [`personas-styles-1476.md`](./personas-styles-1476.md).
 
-O tamanho da amostra foi fixado em 400 por oponente depois de uma primeira
-olhada em cerca de 150 seeds de BrassBrawler (4 a 1), que não era conclusiva.
-
-O que o termo `pressure` faz: paga, por Might, a unidade posta em jogo no turno e
-a movida para um campo não controlado. Só com o movimento, a seed 8 continuava
-com o rusher atacando depois, porque ele tinha baixado um Gear no lugar da
-unidade. Um mulligan guiado pelo mesmo peso foi testado em 24 seeds por
-oponente, não mostrou ganho e não entrou.
+Antes da #1476 a diferença tinha sumido: 2 seeds contra 1 em 300, depois que a
+#1473 passou a baixar a unidade antes de atacar.
 
 ## Controles da regra de aceite
 

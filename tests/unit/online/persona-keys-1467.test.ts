@@ -1,6 +1,7 @@
 /**
  * #1467: mexer no catálogo não pode mudar chaves nem decisões de medição. Os
- * valores esperados foram gravados antes da mudança.
+ * valores esperados foram gravados antes da mudança. #1476: as chaves levam os
+ * pesos da versão, que ganharam termos de estilo; os resultados não mudaram.
  */
 
 import { describe, expect, it } from "vitest";
@@ -35,7 +36,7 @@ describe("measurement keys and decisions (#1467)", () => {
       .toMatchInlineSnapshot(`
         [
           {
-            "key": "r1-fixed|7|kuroz7|0|kennen-heart-of-the-tempest|heuristic|-|b5e20440|facil|0|0|p1",
+            "key": "r1-fixed|7|kuroz7|0|kennen-heart-of-the-tempest|heuristic|-|3cc2b79|facil|0|0|p1",
             "result": {
               "botPoints": 5,
               "error": null,
@@ -45,7 +46,7 @@ describe("measurement keys and decisions (#1467)", () => {
             },
           },
           {
-            "key": "r1-fixed|7|SandCastle|0|reksai-void-burrower|heuristic|-|4c6e2867|facil|0|0|p1",
+            "key": "r1-fixed|7|SandCastle|0|reksai-void-burrower|heuristic|-|a029238c|facil|0|0|p1",
             "result": {
               "botPoints": 5,
               "error": null,
@@ -55,7 +56,7 @@ describe("measurement keys and decisions (#1467)", () => {
             },
           },
           {
-            "key": "r1-fixed|7|EclipseMain|0|diana-scorn-of-the-moon|heuristic|-|9852b9a1|facil|0|0|p1",
+            "key": "r1-fixed|7|EclipseMain|0|diana-scorn-of-the-moon|heuristic|-|7a2b652d|facil|0|0|p1",
             "result": {
               "botPoints": 8,
               "error": null,
