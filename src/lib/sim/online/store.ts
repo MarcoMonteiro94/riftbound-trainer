@@ -19,7 +19,7 @@ import {
 import type { CardArtMap } from "@/lib/sim/cards";
 import type { SeatCosmetics } from "@/lib/cosmetics";
 import type { DeckMeta } from "./decks";
-import type { RoomSeries } from "./series";
+import { isOpenSeries, type RoomSeries } from "./series";
 import {
   validateMatchHistoryInput,
   type MatchHistoryFilter,
@@ -214,6 +214,11 @@ export interface OnlineStore {
   recordMatchReplay?(matchId: string, replay: MatchReplay): Promise<boolean>;
   /** Liga um jogo à sua série (#1487); `false` sem a migration 0024. */
   recordSeriesGame?(link: SeriesGameLink): Promise<boolean>;
+  /**
+   * Expired rooms whose best of 3 is still open (#1487), so it can be closed
+   * before `sweep` drops it. `findRoomByCode` refuses them but keeps them.
+   */
+  listExpiredSeriesRooms?(now: number): Promise<RoomRecord[]>;
   /** Os passos prontos de um replay já gravado (#1440); `false` sem a coluna. */
   recordReplaySteps?(matchId: string, frozen: FrozenReplay): Promise<boolean>;
   /** Totals (and account W/L when filtered by account) for the matching matches. */
@@ -338,7 +343,8 @@ export class MemoryOnlineStore implements OnlineStore {
       return null;
     }
     if (room.expiresAt <= this.now()) {
-      this.deleteRoom(room);
+      // An open series waits for the sweep to close it.
+      if (!isOpenSeries(room.series)) this.deleteRoom(room);
       return null;
     }
     return room;
@@ -654,6 +660,12 @@ export class MemoryOnlineStore implements OnlineStore {
         return a.matchId < b.matchId ? 1 : a.matchId > b.matchId ? -1 : 0;
       })
       .slice(0, max);
+  }
+
+  async listExpiredSeriesRooms(now: number): Promise<RoomRecord[]> {
+    return [...this.rooms.values()].filter(
+      (room) => room.expiresAt <= now && isOpenSeries(room.series),
+    );
   }
 
   async recordSeriesGame(link: SeriesGameLink): Promise<boolean> {

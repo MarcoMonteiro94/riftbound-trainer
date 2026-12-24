@@ -64,7 +64,11 @@ Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem.
 - `bo1` não grava a chave `series`: a linha da sala é a mesma de hoje.
 - Replay e detalhes esperam o fim da série porque trazem as listas dos dois: gravados após o jogo
   2, mostrariam ao oponente as trocas antes do jogo 3. Em jogo de série, o replay sai sem o campo
-  `sideboard`. Série abandonada (sala expira sem vencedor) fica sem replay e sem detalhes.
+  `sideboard`.
+- Série abandonada (os dois saem e a sala expira): antes de a varredura apagar a sala, os jogos já
+  jogados ganham replay e detalhes, e na Ranked a série conta para quem estava na frente em jogos
+  (Tournament Rules 407.4); empatada, não conta, como um `bo1` abandonado hoje. Para isso a sala
+  expirada com série aberta só é apagada pela varredura, não por quem tenta retomá-la.
 - As trocas passam por `applySideboard` (#1486), que revalida a lista inteira do próximo jogo.
 - Os decks registrados ficam na série; a revanche abre uma série nova a partir deles.
 
@@ -124,12 +128,8 @@ jogo e de cada mudança:
 Jogam a série inteira. Entre jogos confirmam sem trocar cartas, depois de uma pausa de gente
 (`personaRematchDelayMs`). A escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas.
 Numa fila `bo3` a persona entra quando uma pessoa busca em `bo3`, com a mesma espera e cota do
-`bo1`. Mesas persona x persona continuam `bo1`.
-
-## Pendências (PR 2)
-
-- Série abandonada no meio (os dois saem e a sala expira): os jogos já jogados ficam sem replay e
-  sem detalhes no histórico, e a Ranked não conta a série.
+`bo1`. Mesas persona x persona continuam `bo1`. Numa série a persona registra o sideboard do deck
+de torneio (a quantidade é pública), mas não troca.
 
 ## Fora desta parte
 

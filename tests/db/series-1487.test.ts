@@ -6,7 +6,13 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createRoom, findRoomByCode, updateRoom } from "@/lib/db/online";
+import {
+  createRoom,
+  deleteExpiredRooms,
+  findRoomByCode,
+  listExpiredSeriesRooms,
+  updateRoom,
+} from "@/lib/db/online";
 import { listSeriesGames, recordSeriesGame } from "@/lib/db/series";
 import { newSeries, type RoomDeckSnapshot } from "@/lib/sim/online";
 import { createTestDatabase, type TestDatabase } from "./support/test-database";
@@ -80,6 +86,32 @@ describe("best of 3 in Postgres (#1487)", () => {
     const resumed = await findRoomByCode(test.db, "SERIES");
     expect(resumed!.series).toEqual({ bestOf: 3, state });
     expect(resumed!.seats).toEqual(seats);
+  });
+
+  it("keeps an expired open series until the sweep", async () => {
+    const state = newSeries(randomUUID(), { p1: snapshot, p2: snapshot });
+    const created = await createRoom(test.db, {
+      code: "LEFTOP",
+      hostSeat: "p1",
+      seats,
+      series: { bestOf: 3, state },
+    });
+    await createRoom(test.db, { code: "LEFTSG", hostSeat: "p1", seats });
+    const later = created.expiresAt + 1;
+
+    const expired = await listExpiredSeriesRooms(test.db, later);
+    expect(expired.map((room) => room.code)).toContain("LEFTOP");
+    expect(expired.map((room) => room.code)).not.toContain("LEFTSG");
+    await expect(findRoomByCode(test.db, "LEFTOP", later)).resolves.toBeNull();
+    await expect(rawSeats("LEFTOP")).resolves.toHaveProperty("series");
+
+    await updateRoom(test.db, {
+      ...created,
+      series: { bestOf: 3, state: { ...state, winner: "p1", endedBy: "games" } },
+    });
+    const open = await listExpiredSeriesRooms(test.db, later);
+    expect(open.map((room) => room.code)).not.toContain("LEFTOP");
+    await deleteExpiredRooms(test.db, later);
   });
 
   it("links a game to its series once", async () => {

@@ -526,11 +526,14 @@ export class QueueService {
    * O deck da próxima partida da persona. Ela só troca (#1318) entre partidas,
    * na preparação (`PersonaProfiles.prepare`), nunca numa sala já jogando.
    */
-  private resolvePersonaDeck(persona: Persona, deckId: string): Promise<ResolvedDeck> {
+  private resolvePersonaDeck(persona: Persona, deckId: string, bestOf?: 3): Promise<ResolvedDeck> {
+    const list = personaDeckList(persona, deckId);
+    // In a best of 3 the sideboard count is public, so a persona brings one (#1487).
+    const sideboard = personaTournamentDeck(persona, deckId).sideboard;
     return resolveDeckChoice(
       {
         kind: "list",
-        list: personaDeckList(persona, deckId),
+        list: bestOf === undefined || sideboard === undefined ? list : { ...list, sideboard },
         cosmetics: normalizeSeatCosmetics({ cardback: persona.cardBack }),
       },
       { deckName: personaDeckName(personaTournamentDeck(persona, deckId)) },
@@ -541,7 +544,11 @@ export class QueueService {
    * Banco e deck da persona, fora das filas do servidor (#1356). `null` sem
    * nick: a persona não joga.
    */
-  private async preparePersona(rt: RoomRuntime, persona: Persona): Promise<PreparedPersona | null> {
+  private async preparePersona(
+    rt: RoomRuntime,
+    persona: Persona,
+    bestOf?: 3,
+  ): Promise<PreparedPersona | null> {
     const preparation = await rt.personaProfiles.prepare(persona);
     const nick = rt.personaProfiles.nickOf(persona.id);
     if (nick === null) {
@@ -552,7 +559,7 @@ export class QueueService {
       persona,
       nick,
       ...preparation,
-      deck: await this.resolvePersonaDeck(persona, preparation.deckId),
+      deck: await this.resolvePersonaDeck(persona, preparation.deckId, bestOf),
     };
   }
 
@@ -797,7 +804,7 @@ export class QueueService {
     };
     const rating = ticket.mode === "ranked" ? this.personaRating(rt, persona) : undefined;
     rt.trackBackground(
-      Promise.all([this.preparePersona(rt, persona), rating])
+      Promise.all([this.preparePersona(rt, persona, ticket.bestOf), rating])
         .then(([prepared, personaRating]) =>
           rt.enqueue(async () => {
             done();

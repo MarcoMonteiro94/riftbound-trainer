@@ -274,6 +274,52 @@ describe("#1487 Ranked best of 3 switch", () => {
   });
 });
 
+describe("#1487 abandoned Ranked series", () => {
+  async function concede(f: Fixture, connection: TestConnection, seat: "p1" | "p2") {
+    const code = queueState(connection)!.roomCode!;
+    await f.manager.handleMessage(connection, {
+      type: "intent",
+      v: V,
+      intentId: `concede-${seat}`,
+      expectedSeq: f.manager.runtime.roomsByCode.get(code)!.session!.seq,
+      intent: { type: "concede", seat },
+    });
+  }
+
+  it("keeps the games played and counts the series for whoever was ahead", async () => {
+    const f = setup({ rankedBestOf3: true });
+    const a = new TestConnection("a");
+    const b = new TestConnection("b");
+    await join(f, a, { mode: "ranked" });
+    await join(f, b, { mode: "ranked", deck: GAREN });
+    const { roomCode, token } = queueState(a)!;
+    const matchId = roomOf(f, a)!.record.currentMatchId!;
+    await concede(f, b, "p2");
+    expect(await f.store.getRankedMatch(matchId)).toBeNull();
+    expect(await f.store.getMatchHistoryDetails(matchId)).toBeNull();
+
+    await f.manager.handleDisconnect(a);
+    await f.manager.handleDisconnect(b);
+    await f.advance(60_000);
+    // Coming back too late does not throw the series away before the sweep.
+    const late = new TestConnection("a");
+    await f.manager.handleMessage(late, {
+      type: "hello",
+      v: V,
+      action: "resume",
+      roomCode: roomCode!,
+      token: token!,
+    });
+    expect(errorText(late)).toBeDefined();
+    await f.manager.runtime.sweepExpired();
+
+    expect(await f.store.getRankedMatch(matchId)).toMatchObject({ winnerSeat: "p1" });
+    expect(await f.store.getMatchHistoryDetails(matchId)).not.toBeNull();
+    expect(await f.store.findRoomByCode(roomCode!)).toBeNull();
+    expect(await f.store.listExpiredSeriesRooms(Number.MAX_SAFE_INTEGER)).toEqual([]);
+  });
+});
+
 describe("#1487 personas in a best of 3", () => {
   const PEOPLE: Partial<PersonaSettings> = { enabled: true, maxConcurrentMatches: 3 };
 
@@ -287,8 +333,18 @@ describe("#1487 personas in a best of 3", () => {
       const room = roomOf(f, person);
       expect(room?.seats.p2?.personaId).toBeTruthy();
       expect(room?.record.series?.state?.games).toHaveLength(1);
+      // The sideboard count is public, so a persona brings one like a person does.
+      expect(room?.resolvedDecks.p2?.list.sideboard?.length).toBeGreaterThan(0);
     },
   );
+
+  it("leaves a persona's single game without a sideboard, as before", async () => {
+    const f = setup({ persona: PEOPLE });
+    const person = new TestConnection("person");
+    await join(f, person);
+    await f.advance(20_000);
+    expect(roomOf(f, person)?.resolvedDecks.p2?.list).not.toHaveProperty("sideboard");
+  });
 
   it("keeps persona tables as single games", async () => {
     const f = setup({ rankedBestOf3: true, persona: { enabled: true, tables: 2 } });

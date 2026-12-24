@@ -43,6 +43,11 @@ export interface RoomExtension {
   /** Best of 3 (#1487): a game ended, or something changed between games. */
   onSeriesChanged?(room: ActiveRoom): void;
   /** Best of 3 (#1487): the series has a winner; its last game already finished. */
+  /**
+   * Both players left an open best of 3 and its room expired (#1487). `room` is
+   * rebuilt from the record, with nobody in it; its matches are about to go.
+   */
+  onSeriesAbandoned?(room: ActiveRoom): Promise<void>;
   onSeriesFinished?(room: ActiveRoom, info: MatchFinishedInfo): void | Promise<void>;
   /** A room was rehydrated from the store (server restart / resume); extensions resync. */
   onRoomLoaded?(room: ActiveRoom): void | Promise<void>;

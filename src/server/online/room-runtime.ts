@@ -264,6 +264,7 @@ export class RoomRuntime {
       await this.setRoomExpiry(room, this.roomTtlMs);
     }
     if (this.store.sweep !== undefined) {
+      await this.closeAbandonedSeries(now);
       try {
         await this.store.sweep(now);
       } catch (error) {
@@ -275,6 +276,37 @@ export class RoomRuntime {
       if (room.status === "lobby" && !this.hasNoOccupants(room)) continue;
       this.discardRoom(code, room);
       this.shortenedIdleRooms.delete(code);
+    }
+  }
+
+  /** Lets extensions keep what an abandoned series played, before the sweep. */
+  private async closeAbandonedSeries(now: number): Promise<void> {
+    let records: RoomRecord[];
+    try {
+      records = (await this.store.listExpiredSeriesRooms?.(now)) ?? [];
+    } catch (error) {
+      this.onError(error);
+      return;
+    }
+    for (const record of records) {
+      const room: ActiveRoom = {
+        record,
+        seats: record.seats,
+        conns: {},
+        ready: {},
+        resolvedDecks: {},
+        invalidDecks: {},
+        seed: undefined,
+        status: "playing",
+        session: null,
+        sentDefs: {},
+        rematch: idleRematch(),
+      };
+      try {
+        for (const extension of this.extensions) await extension.onSeriesAbandoned?.(room);
+      } catch (error) {
+        this.onError(error);
+      }
     }
   }
 

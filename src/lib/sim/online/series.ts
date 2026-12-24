@@ -65,6 +65,25 @@ export interface RoomSeries {
 
 export type SeriesPhase = "game" | "between" | "over";
 
+/** A series that started and has no winner yet. */
+export function isOpenSeries(series: RoomSeries | undefined): boolean {
+  return series !== undefined && series.state !== null && series.state.winner === null;
+}
+
+/**
+ * How a series both players walked away from counts (Tournament Rules 407.4:
+ * the player ahead on games wins the match): the leader and the last finished
+ * game, or `null` when the games are level.
+ */
+export function abandonedSeriesResult(
+  series: SeriesState,
+): { readonly winner: Seat; readonly matchId: string } | null {
+  const wins = seriesWins(series);
+  const matchId = series.games.findLast((game) => game.result !== null)?.matchId;
+  if (series.winner !== null || wins.p1 === wins.p2 || matchId === undefined) return null;
+  return { winner: wins.p1 > wins.p2 ? "p1" : "p2", matchId };
+}
+
 export function newSeries(
   id: string,
   decks: Readonly<Record<Seat, RoomDeckSnapshot>>,
