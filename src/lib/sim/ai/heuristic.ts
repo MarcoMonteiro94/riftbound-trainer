@@ -16,12 +16,13 @@ import {
   type IntentInput,
   type ObjectFilter,
   type ObjectRef,
+  type Seat,
   type Step,
 } from "@/lib/sim/engine";
 import { evaluateCondition } from "@/lib/sim/engine/dsl/evaluate";
 import { MIGHT_EFFECTS } from "@/lib/sim/engine/effect-filters";
 import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
-import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
+import { actionOfBound, effectOfItem } from "@/lib/sim/engine/dsl/targets";
 import { canonicalPayment, runesOf } from "@/lib/sim/engine/payment";
 import { hasRestriction } from "@/lib/sim/engine/restrictions";
 import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
@@ -261,6 +262,17 @@ const SUPPORT_ACTIONS: ReadonlySet<string> = new Set([
   "addCounter",
   // #1405: a looked-at card revealed and drawn.
   "draw",
+  // #1504: Tornado Warrior.
+  "empower",
+]);
+
+/** #1504: escolher é abrir mão da carta. Fora disso, a carta própria fora do jogo vem. */
+const GIVE_UP_ACTIONS: ReadonlySet<string> = new Set([
+  "recycle",
+  "discard",
+  "kill",
+  "banish",
+  "putOnDeck",
 ]);
 
 /** The first step of `kind` in an effect, to know what happens to what is chosen. */
@@ -1117,6 +1129,36 @@ function wastedReady(input: BotInput): boolean {
   return Array.isArray(ids) && !ids.some((id) => input.view.cards[cardInstanceId(id)]?.exhausted);
 }
 
+/**
+ * #1504: o destino das cartas que a decisão pendente escolhe fora do jogo (Main Deck olhado,
+ * Trash, banimento, coleção, ou a mão quando o efeito joga de lá): jogá-las, ficar com elas ou
+ * abrir mão. A ação nomeada manda; sem ela, o efeito diz se joga a carta, e em "look" o passo que
+ * lê a escolha.
+ */
+function pickedFate(input: BotInput, effect: Step | undefined): "play" | "keep" | "giveUp" {
+  const named = input.view.pendingDecision!.params.action;
+  if (named === "play") return "play";
+  if (typeof named === "string") return GIVE_UP_ACTIONS.has(named) ? "giveUp" : "keep";
+  if (findStep(effect, "playCardFrom") !== undefined) return "play";
+  const looked = findStep(effect, "chooseFromLooked");
+  const action = looked && actionOfBound(effect, looked.bind);
+  return action !== undefined && GIVE_UP_ACTIONS.has(action) ? "giveUp" : "keep";
+}
+
+/** #1504: a carta que vai para a mão vale o que dá para pagar logo; fora de alcance, o mínimo. */
+function keptWorth(input: BotInput, def: CardDefinition): number {
+  // Neste turno ou no próximo, com as duas Runes que ele traz.
+  const reach = runesOf(input.view, input.seat, input.defs).length + 2;
+  const cost = def.energyCost <= reach ? 2 + def.energyCost : 1;
+  return cost + (def.type === "unit" ? 0.5 : 0);
+}
+
+function isOffBoard(input: BotInput, seat: Seat, id: CardInstanceId, withHand: boolean): boolean {
+  const { mainDeck, trash, banishment, collection, hand } = input.view.players[seat];
+  const zones = [mainDeck, trash, banishment, collection, withHand ? hand : undefined];
+  return zones.some((zone) => zone?.includes(id));
+}
+
 function decisionScore(
   input: BotInput,
   answer: unknown,
@@ -1163,6 +1205,7 @@ function decisionScore(
       const source = decision.params.source;
       const played = typeof source === "string" ? definition(input, source) : undefined;
       const attaches = findStep(played?.effect, "attach") !== undefined;
+      const fate = pickedFate(input, effect);
       return answer.reduce<number>((total, id) => {
         if (typeof id !== "string") return total;
         const card = input.view.cards[cardInstanceId(id)];
@@ -1171,7 +1214,15 @@ function decisionScore(
         // 820.2: what an earlier execution already kills is a wasted choice, below any other.
         if (doomed.has(id)) return total - DOOMED_CHOICE;
         const strength = def.type === "unit" ? readUnit(input, card.id).might + 1 : 0.5;
-        if (action === "play") return total + (canPayPlay(input, def) ? strength : -strength);
+        const mine = isOffBoard(input, input.seat, card.id, fate === "play");
+        const theirs = isOffBoard(input, opponentOf(input.seat), card.id, false);
+        if (fate !== "giveUp" && (mine || theirs)) {
+          // Trazer uma carta do oponente é dar a ele.
+          if (!mine) return total - strength;
+          if (fate === "keep") return total + keptWorth(input, def);
+          const worth = def.type === "unit" ? strength : strength + def.energyCost / 10;
+          return total + (canPayPlay(input, def) ? worth : -worth);
+        }
         const wanted = support || (attaches && def.type === "gear");
         return total + ((card.controller === input.seat) === wanted ? strength : -strength);
       }, 0);
