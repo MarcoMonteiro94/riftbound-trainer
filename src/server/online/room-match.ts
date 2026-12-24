@@ -24,7 +24,7 @@ import {
   type RoomRecord,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { SEATS } from "./room-support";
+import { SEATS, reconstructDefs } from "./room-support";
 import type { ActiveRoom } from "./room-types";
 import type { RoomRuntime } from "./room-runtime";
 
@@ -72,6 +72,31 @@ function restoreSession(session: MatchSession, saved: SavedSessionHistory): Matc
     },
     session.defs,
   );
+}
+
+/**
+ * Reloads the authoritative session from the store the same way a resumed
+ * room does (`reconstructDefs` + `MatchSession.fromPersisted`). Used when the
+ * store refuses a write with `false` (memory is stale and the database is the
+ * truth, #1477); `null` keeps the caller on today's `storage_error` path.
+ */
+async function reloadSessionFromStore(
+  rt: RoomRuntime,
+  room: ActiveRoom,
+  matchId: string,
+): Promise<MatchSession | null> {
+  try {
+    const match = await rt.store.getMatch(matchId);
+    if (match === null) return null;
+    const defs = reconstructDefs(match.deckLists);
+    const restored = MatchSession.fromPersisted(match, defs);
+    room.session = restored;
+    room.status = restored.state.status.kind === "finished" ? "finished" : "playing";
+    return restored;
+  } catch (error) {
+    rt.onError(error);
+    return null;
+  }
 }
 
 export interface StartMatchOptions {
@@ -228,16 +253,33 @@ export async function applyIntentEnvelope(
   };
   const applied = session.lastIntent();
   if (applied === undefined) throw new Error("Applied intent was not recorded");
-  let stored: boolean;
+  let stored = false;
+  let refused = false;
   try {
     stored = await rt.store.appendIntent(session.matchId, envelope.expectedSeq, applied, progress);
+    refused = !stored;
   } catch (error) {
     rt.onError(error);
-    stored = false;
+    refused = false;
   }
   if (!stored) {
-    // Write-through: roll the in-memory session back to the state before this intent.
-    if (room.session === session) room.session = restoreSession(session, saved);
+    if (refused) {
+      // The store refused the write with `false`: the database is ahead and is
+      // the truth (#1477). Reload the session like a room resume; when the
+      // database moved forward, broadcast the real state and resync extensions.
+      const reloaded = await reloadSessionFromStore(rt, room, session.matchId);
+      if (reloaded !== null) {
+        if (reloaded.seq > beforeSeq) {
+          await rt.broadcastStateSync(room);
+          return { ok: true, seq: reloaded.seq, duplicate: false };
+        }
+      } else if (room.session === session) {
+        room.session = restoreSession(session, saved);
+      }
+    } else if (room.session === session) {
+      // Write-through: roll the in-memory session back to the state before this intent.
+      room.session = restoreSession(session, saved);
+    }
     return {
       ok: false,
       code: "storage_error",
@@ -321,15 +363,29 @@ export async function applyHistoryEnvelope(
     intents: session.reconstructIntents(),
     undoneIntents: session.undoneIntents(),
   };
-  let stored: boolean;
+  let stored = false;
+  let refused = false;
   try {
     stored = await rt.store.replaceHistory(session.matchId, envelope.expectedSeq, progress);
+    refused = !stored;
   } catch (error) {
     rt.onError(error);
-    stored = false;
+    refused = false;
   }
   if (!stored) {
-    if (room.session === session) room.session = restoreSession(session, saved);
+    if (refused) {
+      const reloaded = await reloadSessionFromStore(rt, room, session.matchId);
+      if (reloaded !== null) {
+        if (reloaded.seq > saved.seq) {
+          await rt.broadcastStateSync(room);
+          return { ok: true, seq: reloaded.seq, duplicate: false };
+        }
+      } else if (room.session === session) {
+        room.session = restoreSession(session, saved);
+      }
+    } else if (room.session === session) {
+      room.session = restoreSession(session, saved);
+    }
     return {
       ok: false,
       code: "storage_error",

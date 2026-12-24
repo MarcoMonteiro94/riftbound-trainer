@@ -6,7 +6,12 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { Intent } from "@/lib/sim/engine";
-import { MemoryOnlineStore, type MatchProgress, type ServerMessage } from "@/lib/sim/online";
+import {
+  MemoryOnlineStore,
+  type MatchProgress,
+  type MatchSession,
+  type ServerMessage,
+} from "@/lib/sim/online";
 import {
   buildPersonaInput,
   choosePersonaIntent,
@@ -18,11 +23,17 @@ import {
 import { TEST_NICKS } from "./persona-test-nicks";
 import { harness, NOON, PERSONA, V } from "./personas-server-support";
 
+type FailureMode = "throw" | "writeThenThrow";
+
 class FlakyStore extends MemoryOnlineStore {
   failures = 0;
+  failureMode: FailureMode = "throw";
   onFail: (() => void) | null = null;
-  failNext(count: number): void {
+  readonly intentResults: Array<boolean | "throw" | "writeThenThrow"> = [];
+
+  failNext(count: number, mode: FailureMode = "throw"): void {
     this.failures = count;
+    this.failureMode = mode;
   }
 
   override async appendIntent(
@@ -34,9 +45,21 @@ class FlakyStore extends MemoryOnlineStore {
     if (this.failures > 0) {
       this.failures -= 1;
       this.onFail?.();
-      return false;
+      const mode = this.failureMode;
+      if (mode === "writeThenThrow") {
+        const written = await super.appendIntent(matchId, expectedSeq, intent, progress);
+        if (written) {
+          this.intentResults.push("writeThenThrow");
+          throw new Error("connection lost after write");
+        }
+      } else {
+        this.intentResults.push("throw");
+        throw new Error("database unavailable");
+      }
     }
-    return super.appendIntent(matchId, expectedSeq, intent, progress);
+    const written = await super.appendIntent(matchId, expectedSeq, intent, progress);
+    this.intentResults.push(written);
+    return written;
   }
 }
 
@@ -96,12 +119,73 @@ function noRejectionLogs(h: ReturnType<typeof harness>): void {
   expect(h.logs.filter((entry) => entry.event === "persona_safe_move_rejected")).toEqual([]);
 }
 
+function distinctLegal(session: MatchSession) {
+  const legal = session.legalFor("p1").filter((intent) => intent.type !== "concede");
+  const seen = new Set<string>();
+  const out: (typeof legal)[number][] = [];
+  for (const intent of legal) {
+    const key = JSON.stringify(intent);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(intent);
+    if (out.length === 2) break;
+  }
+  return out;
+}
+
+async function p1TwoChoices(h: ReturnType<typeof harness>, room: ReturnType<typeof personaTable>) {
+  for (let step = 0; step < 400; step += 1) {
+    const session = room.session;
+    if (session === null) break;
+    const legal = distinctLegal(session);
+    if (legal.length >= 2) {
+      return { expectedSeq: session.seq, first: legal[0]!, second: legal[1]! };
+    }
+    if (legal.length === 1) {
+      await h.manager.handleMessage(h.connection, {
+        type: "intent",
+        v: V,
+        intentId: `setup-p1-${step}`,
+        expectedSeq: session.seq,
+        intent: legal[0]!,
+      });
+    } else {
+      await h.advance(20);
+    }
+  }
+  throw new Error("p1 never got two distinct legal moves");
+}
+
+async function p1MainChoices(h: ReturnType<typeof harness>, room: ReturnType<typeof personaTable>) {
+  for (let step = 0; step < 800; step += 1) {
+    const session = room.session;
+    if (session === null) break;
+    const legal = distinctLegal(session);
+    if (session.state.status.kind === "playing" && legal.length >= 2) {
+      return { expectedSeq: session.seq, first: legal[0]!, second: legal[1]! };
+    }
+    if (legal.length >= 1) {
+      await h.manager.handleMessage(h.connection, {
+        type: "intent",
+        v: V,
+        intentId: `setup-main-p1-${step}`,
+        expectedSeq: session.seq,
+        intent: legal[0]!,
+      });
+    } else {
+      await h.advance(20);
+    }
+  }
+  throw new Error("p1 never reached the main phase with two legal moves");
+}
+
 describe("#1477 gravação das personas", () => {
   it("recovers from more than two storage failures and finishes a persona table", async () => {
     const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
     const h = harness(store, undefined, {
       tables: 1,
       personaCatalog: [PERSONA, active("flickerfox")],
+      onError: () => {},
     });
     await h.advance(0);
     const room = personaTable(h);
@@ -137,7 +221,7 @@ describe("#1477 gravação das personas", () => {
 
   it("recovers against a person and the match still reaches the end", async () => {
     const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
-    const h = harness(store);
+    const h = harness(store, undefined, { onError: () => {} });
     const room = await h.play();
     expect(room.seats.p2?.personaId).toBe(PERSONA.id);
     store.failNext(4);
@@ -158,7 +242,7 @@ describe("#1477 gravação das personas", () => {
 
   it("grows the wait 1 s, 2 s, 4 s up to 30 s and logs only the first failure and recovery", async () => {
     const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
-    const h = harness(store);
+    const h = harness(store, undefined, { onError: () => {} });
     const room = await h.play();
     const failTimes: number[] = [];
     store.onFail = () => failTimes.push(h.now());
@@ -224,7 +308,7 @@ describe("#1477 gravação das personas", () => {
 
   it("drops the wait when the room closes or the server stops", async () => {
     const closedStore = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
-    const closed = harness(closedStore);
+    const closed = harness(closedStore, undefined, { onError: () => {} });
     const closedRoom = await closed.play();
     closedStore.failNext(1);
     await closed.advance(10);
@@ -234,7 +318,7 @@ describe("#1477 gravação das personas", () => {
     expect(closedRetry!.cancelled).toBe(true);
 
     const stoppedStore = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
-    const stopped = harness(stoppedStore);
+    const stopped = harness(stoppedStore, undefined, { onError: () => {} });
     await stopped.play();
     stoppedStore.failNext(1);
     await stopped.advance(10);
@@ -242,5 +326,139 @@ describe("#1477 gravação das personas", () => {
     expect(stoppedRetry).toBeTruthy();
     stopped.manager.runtime.notifyServerStopped();
     expect(stoppedRetry!.cancelled).toBe(true);
+  }, 10_000);
+
+  it("recovers when the store wrote and then threw, without repeating the intent", async () => {
+    const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
+    const h = harness(store, undefined, {
+      tables: 1,
+      personaCatalog: [PERSONA, active("flickerfox")],
+      onError: () => {},
+    });
+    await h.advance(0);
+    const room = personaTable(h);
+    const matchId = room.session!.matchId;
+    store.failNext(1, "writeThenThrow");
+
+    await h.advance(10);
+    const retry = nextRetry(h);
+    expect(retry).toBeTruthy();
+    await h.advance(Math.max(0, retry!.at - h.now()));
+    expect(store.failures).toBe(0);
+    expect(room.session!.seq).toBeGreaterThan(0);
+    expect(store.intentResults).toContain("writeThenThrow");
+    expect(store.intentResults).toContain(true);
+
+    let waited = 0;
+    while (room.status === "playing" && waited < 120_000) {
+      await h.advance(1_000);
+      waited += 1_000;
+    }
+    expect(room.status).toBe("finished");
+    const record = (await store.getMatch(matchId))!;
+    expect(record.intents).toHaveLength(record.seq);
+    expect(record.intents).toEqual(room.session!.reconstructIntents());
+    expect(record.seq).toBe(room.session!.seq);
+  }, 60_000);
+
+  it("reloads the database state when a person's move hits a conflict after a lost reply", async () => {
+    const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
+    const h = harness(store, undefined, { onError: () => {} });
+    const room = await h.play();
+    expect(room.seats.p2?.personaId).toBe(PERSONA.id);
+    const choice = await p1TwoChoices(h, room);
+    const matchId = room.session!.matchId;
+
+    // A grava no banco e a resposta se perde: a memória volta ao seq anterior.
+    store.failNext(1, "writeThenThrow");
+    await h.manager.handleMessage(h.connection, {
+      type: "intent",
+      v: V,
+      intentId: "person-move-a",
+      expectedSeq: choice.expectedSeq,
+      intent: choice.first,
+    });
+    expect(room.session!.seq).toBe(choice.expectedSeq);
+    const storedA = (await store.getMatch(matchId))!;
+    expect(storedA.seq).toBe(choice.expectedSeq + 1);
+    const firstStored = storedA.intents.at(-1);
+    expect(firstStored).toEqual(expect.objectContaining({ type: choice.first.type }));
+
+    // A pessoa tenta OUTRA jogada no estado velho; o banco está à frente e é a verdade.
+    await h.manager.handleMessage(h.connection, {
+      type: "intent",
+      v: V,
+      intentId: "person-move-b",
+      expectedSeq: choice.expectedSeq,
+      intent: choice.second,
+    });
+    expect(store.intentResults).toContain(false);
+    expect(room.session!.seq).toBe(choice.expectedSeq + 1);
+    const stored = (await store.getMatch(matchId))!;
+    expect(stored.seq).toBe(choice.expectedSeq + 1);
+    expect(stored.intents).toEqual(room.session!.reconstructIntents());
+    expect(stored.intents.at(-1)).toEqual(firstStored);
+    const states = h.connection.messages.filter(
+      (message): message is Extract<ServerMessage, { type: "stateSync" }> =>
+        message.type === "stateSync" && message.snapshot.matchId === matchId,
+    );
+    expect(states.length).toBeGreaterThanOrEqual(1);
+    expect(states.at(-1)!.snapshot.seq).toBe(choice.expectedSeq + 1);
+    expect(states.at(-1)!.snapshot.view).toEqual(room.session!.snapshotFor("p1").view);
+
+    // A partida segue do estado do banco (o convite do oponente não trava a sala).
+    await playHumanToEnd(h, room);
+    expect(room.status).toBe("finished");
+    expect(room.session!.state.status.kind).toBe("finished");
+  }, 30_000);
+
+  it("reloads the database state when replaceHistory refuses with the store ahead", async () => {
+    const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
+    const h = harness(store, undefined, { onError: () => {} });
+    const room = await h.play();
+    room.record = { ...room.record, practice: true };
+    const matchId = room.session!.matchId;
+
+    const first = await p1MainChoices(h, room);
+    await h.manager.handleMessage(h.connection, {
+      type: "intent",
+      v: V,
+      intentId: "undo-setup-a",
+      expectedSeq: first.expectedSeq,
+      intent: first.first,
+    });
+    const second = await p1MainChoices(h, room);
+    const baseSeq = second.expectedSeq;
+
+    // O banco grava a próxima jogada e a resposta se perde: memória fica atrás.
+    store.failNext(1, "writeThenThrow");
+    await h.manager.handleMessage(h.connection, {
+      type: "intent",
+      v: V,
+      intentId: "undo-conflict-b",
+      expectedSeq: baseSeq,
+      intent: second.first,
+    });
+    expect(room.session!.seq).toBe(baseSeq);
+    const ahead = (await store.getMatch(matchId))!;
+    expect(ahead.seq).toBe(baseSeq + 1);
+
+    // Undo tenta gravar sobre um seq que o banco já passou: replaceHistory devolve false.
+    await h.manager.handleMessage(h.connection, {
+      type: "undo",
+      v: V,
+      intentId: "undo-conflict",
+      expectedSeq: baseSeq,
+    });
+    expect(room.session!.seq).toBe(baseSeq + 1);
+    const stored = (await store.getMatch(matchId))!;
+    expect(stored).toEqual(ahead);
+    expect(stored.intents).toEqual(room.session!.reconstructIntents());
+    const syncs = h.connection.messages.filter(
+      (message): message is Extract<ServerMessage, { type: "stateSync" }> =>
+        message.type === "stateSync" && message.snapshot.matchId === matchId,
+    );
+    expect(syncs.at(-1)!.snapshot.seq).toBe(baseSeq + 1);
+    expect(syncs.at(-1)!.snapshot.view).toEqual(room.session!.snapshotFor("p1").view);
   }, 10_000);
 });

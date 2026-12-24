@@ -91,6 +91,7 @@ function newMatchInput(id: string, roomId: string): NewMatchRecord {
 }
 
 const INTENT: Intent = { type: "mulligan", seat: "p1", cardIds: [] };
+const OTHER_INTENT: Intent = { type: "mulligan", seat: "p2", cardIds: [] };
 
 function progress(seq: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -227,10 +228,16 @@ describe("online persistence schema and repository", () => {
     const afterOne = await getMatch(db, id);
     expect(afterOne).toMatchObject({ seq: 1, intents: [INTENT], updatedAt: 3_000 });
 
+    // Repeating the same write after a lost reply is idempotent.
+    expect(await appendIntent(db, id, 0, INTENT, progress(1), 3_000)).toBe(true);
+    expect(await getMatch(db, id)).toEqual(afterOne);
+    expect(await appendIntent(db, id, 0, OTHER_INTENT, progress(1), 3_000)).toBe(false);
+    expect(await getMatch(db, id)).toEqual(afterOne);
+
     // Two writes racing on the same expectedSeq: exactly one wins and the log has no duplicate.
     const [first, second] = await Promise.all([
       appendIntent(db, id, 1, INTENT, progress(2), 3_100),
-      appendIntent(db, id, 1, INTENT, progress(2), 3_100),
+      appendIntent(db, id, 1, OTHER_INTENT, progress(2), 3_100),
     ]);
     expect([first, second].sort()).toEqual([false, true]);
     expect(await getMatch(db, id)).toMatchObject({ seq: 2, intents: [INTENT, INTENT] });

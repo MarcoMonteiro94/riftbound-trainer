@@ -32,6 +32,7 @@ function newMatch(id: string, roomId: string): NewMatchRecord {
 }
 
 const INTENT: Intent = { type: "mulligan", seat: "p1", cardIds: [] };
+const OTHER_INTENT: Intent = { type: "mulligan", seat: "p2", cardIds: [] };
 
 function progress(
   seq: number,
@@ -161,12 +162,15 @@ describe("MemoryOnlineStore", () => {
       updatedAt: 2100,
     });
 
-    expect(await store.appendIntent("match-1", 0, INTENT, progress(1))).toBe(false);
+    // Repeating the same write after a lost reply is idempotent.
+    expect(await store.appendIntent("match-1", 0, INTENT, progress(1))).toBe(true);
+    expect(await store.getMatch("match-1")).toEqual(afterOne);
+    expect(await store.appendIntent("match-1", 0, OTHER_INTENT, progress(1))).toBe(false);
     expect(await store.getMatch("match-1")).toEqual(afterOne);
 
     const [first, second] = await Promise.all([
       store.appendIntent("match-1", 1, INTENT, progress(2)),
-      store.appendIntent("match-1", 1, INTENT, progress(2)),
+      store.appendIntent("match-1", 1, OTHER_INTENT, progress(2)),
     ]);
     expect([first, second]).toEqual([true, false]);
     expect(await store.getMatch("match-1")).toMatchObject({
