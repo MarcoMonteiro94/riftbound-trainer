@@ -218,6 +218,30 @@ describe("best of 3 series rules (#1487)", () => {
     expect(spectator.deck).toBeUndefined();
   });
 
+  it("keeps the list the swaps apply to, for an owner who already sent", () => {
+    const state = end(series(), { winner: "p1" });
+    expect(seriesView(state, "p2").previousDeck).toBeUndefined();
+    const sent = submitSideboard(
+      state,
+      "p2",
+      { game: 2, swaps: [{ out: "p2 main", in: "p2 tech" }] },
+      apply,
+    );
+    if (!sent.ok) throw new Error(sent.message);
+    expect(seriesView(sent.series, "p2").previousDeck).toEqual(list("p2"));
+    expect(seriesView(sent.series, "p1").previousDeck).toBeUndefined();
+    expect(seriesView(sent.series, null).previousDeck).toBeUndefined();
+    expect(seriesView(nextGame(sent.series), "p2").previousDeck).toBeUndefined();
+  });
+
+  it("says how long is left when the caller passes its clock", () => {
+    const state = end(series(), { winner: "p1" });
+    const { deadlineAt } = seriesView(state, "p1").between!;
+    expect(seriesView(state, "p1").between!.remainingMs).toBeUndefined();
+    expect(seriesView(state, "p1", deadlineAt - 5_000).between!.remainingMs).toBe(5_000);
+    expect(seriesView(state, "p1", deadlineAt + 5_000).between!.remainingMs).toBe(0);
+  });
+
   it("lets a seat concede the whole series between games", () => {
     const state = concedeSeries(end(series(), { winner: "p1" }), "p1");
     expect(state).toMatchObject({ winner: "p2", endedBy: "concede", between: null });

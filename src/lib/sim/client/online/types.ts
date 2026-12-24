@@ -3,6 +3,7 @@
  * feature (F7 I4–I9). `online-controller.ts` re-exporta estes tipos.
  */
 
+import type { SideboardChanges } from "@/lib/sim/cards";
 import type { Intent, Seat } from "@/lib/sim/engine";
 import type {
   AltArtMap,
@@ -18,6 +19,7 @@ import type {
 import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
 import type { MatchController } from "../match-controller";
 import type { AutoResolveMemory } from "./auto-resolve-memory";
+import type { ClientSeries } from "./series-state";
 
 export interface RemoteMatchControllerOptions {
   readonly connection: OnlineConnection;
@@ -56,6 +58,11 @@ export interface RemoteMatchController extends MatchController {
   /** Player-safe error when the Ranked rating update failed (#1177). */
   getRankedResultError(): string | null;
   requestRematch(): void;
+  /** Melhor de 3 (#1488): null até o servidor mandar a série. */
+  getSeries(): ClientSeries | null;
+  /** Pronto para o próximo jogo, com as trocas. False quando nada foi enviado. */
+  sendSeriesReady(changes: SideboardChanges): boolean;
+  concedeSeries(): boolean;
 }
 
 export interface PendingRemoteIntent {

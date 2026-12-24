@@ -3,6 +3,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
+import {
+  DEFAULT_PRACTICE_DECKS,
+  createMatchController,
+  practiceMatchSetup,
+} from "@/lib/sim/client";
 import { createPracticeController } from "@/app/practice/practice-params";
 import { PracticeSession } from "@/app/practice/practice-session";
 import { ConcedeControl, endReason, MatchLifecycle } from "@/app/practice/match-lifecycle";
@@ -235,6 +240,35 @@ it("walks the interactive setup: battlefield pick, coin toss, turn order, mullig
   expect(container.querySelector('[data-testid="mulligan"]')).not.toBeNull();
   expect(container.textContent).toContain("Your mulligan");
 });
+
+it.each([
+  ["p1", "You choose who goes first", "You lost the last game. Choose who takes the first turn."],
+  ["p2", "Opponent chooses who goes first", "Waiting…"],
+] as const)(
+  "#1488: from game 2 on the loser chooses, with no coin toss (%s chooses)",
+  (chooser, title, line) => {
+    const { config, defs } = practiceMatchSetup(3, DEFAULT_PRACTICE_DECKS, []);
+    const controller = createMatchController({
+      config: { ...config, setup: "interactive", turnOrderChooser: chooser },
+      defs,
+      viewer: "p1",
+    });
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller}>
+          <MatchLifecycle />
+        </MatchProvider>,
+      ),
+    );
+    act(() => {
+      controller.dispatch({ type: "chooseBattlefield", seat: "p1", index: 0 });
+      controller.dispatch({ type: "chooseBattlefield", seat: "p2", index: 0 });
+    });
+    expect(container.querySelector("h2")?.textContent).toBe(title);
+    expect(container.textContent).toContain(line);
+    expect(container.textContent).not.toContain("coin toss");
+  },
+);
 
 it("#666: the finished board shows no turn indicator nor priority controls; the actions say what they do", () => {
   let newGames = 0;

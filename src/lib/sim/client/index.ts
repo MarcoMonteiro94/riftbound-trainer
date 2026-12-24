@@ -5,6 +5,8 @@
  */
 export * from "./match-controller";
 export * from "./online-controller";
+export * from "./online/series-state";
+export * from "./sideboard-draft";
 export * from "./scenarios";
 export * from "./auto-pay";
 export * from "./derive";

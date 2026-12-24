@@ -227,6 +227,8 @@ export interface SeriesView {
   readonly endedBy: "games" | "concede" | null;
   readonly between?: {
     readonly deadlineAt: number;
+    /** Time left when the message was sent, so a skewed client clock does not matter. */
+    readonly remainingMs?: number;
     readonly sideboarding: boolean;
     /** Who chooses the turn order in the next game; null after a draw. */
     readonly chooser: Seat | null;
@@ -236,6 +238,8 @@ export interface SeriesView {
   readonly sideboardCount: Readonly<Record<Seat, number>>;
   /** The viewer's own list for the current or next game; absent for spectators. */
   readonly deck?: DeckList;
+  /** The list `seriesReady` swaps apply to, once the viewer sent a different one. */
+  readonly previousDeck?: DeckList;
 }
 
 export type ClientMessage =
@@ -897,6 +901,7 @@ export const seriesMessageSchema = z.strictObject({
     between: z
       .strictObject({
         deadlineAt: deadlineSchema,
+        remainingMs: z.number().int().min(0).optional(),
         sideboarding: z.boolean(),
         chooser: seatSchema.nullable(),
         ready: seriesPair(z.boolean()),
@@ -904,6 +909,7 @@ export const seriesMessageSchema = z.strictObject({
       .optional(),
     sideboardCount: seriesPair(seriesCountSchema),
     deck: boundedDeckListSchema.optional(),
+    previousDeck: boundedDeckListSchema.optional(),
   }),
 });
 

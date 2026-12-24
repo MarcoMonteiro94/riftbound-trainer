@@ -72,7 +72,8 @@ export function sendSeries(
 ): void {
   const state = seriesOf(room);
   if (state === null || connection.series !== true) return;
-  rt.send(connection, { type: "series", v: PROTOCOL_VERSION, series: seriesView(state, viewer) });
+  const series = seriesView(state, viewer, rt.now());
+  rt.send(connection, { type: "series", v: PROTOCOL_VERSION, series });
 }
 
 export function broadcastSeries(rt: RoomRuntime, room: ActiveRoom): void {

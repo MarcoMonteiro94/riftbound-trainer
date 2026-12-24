@@ -70,6 +70,8 @@ describe("series setup options (#1487)", () => {
       const { state, events } = pickBoth(createGame(config, DECK_DEFS));
       expect(state.turn.phase).toBe("turnOrder");
       expect(state.setup!.coinWinner).toBe(chooser);
+      // Stays in the view so the table can say there was no toss (#1488).
+      expect(state.setup!.turnOrderChooser).toBe(chooser);
       expect(events.at(-1)).toEqual({ kind: "coinToss", winner: chooser, previousLoser: true });
       const chosen = apply(state, { type: "chooseTurnOrder", seat: chooser, order: "second" });
       expect(chosen.state.turn.firstPlayer).toBe(chooser === "p1" ? "p2" : "p1");
