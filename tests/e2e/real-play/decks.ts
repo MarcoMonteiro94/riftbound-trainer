@@ -629,3 +629,33 @@ export const PORTAL_DECK: DeckFile = (() => {
     runes: [{ name: "Body Rune", count: 12 }],
   };
 })();
+
+// #1474: Irelia só com runas Calm. O resto das cartas pede Power de Chaos, então o bot só tem
+// Clockwork Keeper e En Garde para jogar (e o jogador, Keeper e Playful Phantom).
+const UNPAYABLE_WITH_CALM = [
+  "Baron Nashor",
+  "Beast Below",
+  "Downwell",
+  "Maduli the Gatekeeper",
+  "Mindsplitter",
+  "Ocean Drake",
+  "Rebuke",
+  "Ride The Wind",
+  "Soulgorger",
+  "Star-Crossed",
+  "The Good Stuff",
+];
+
+function calmIrelia(cards: readonly string[]): DeckFile {
+  return {
+    legend: "Irelia - Blade Dancer",
+    champion: "Irelia - Fervent",
+    mainDeck: [...cards, ...UNPAYABLE_WITH_CALM].map((name) => ({ name, count: 3 })),
+    runes: [{ name: "Calm Rune", count: 12 }],
+    battlefields: ["Sunken Temple", "Minefield", "Aspirant's Climb"],
+  };
+}
+
+export const COMBAT_SPELL_DECK = calmIrelia(["Clockwork Keeper", "Playful Phantom"]);
+export const COMBAT_SPELL_BOT_DECK = calmIrelia(["Clockwork Keeper", "En Garde"]);
+export const BLOCK_BOT_DECK = calmIrelia(["Clockwork Keeper", "Block"]);

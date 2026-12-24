@@ -18,8 +18,8 @@ const SEED = 1;
 // #827: Azir - Ascendant ([Action], [calm]: swap locations with a friendly unit, maybe
 // attach its Equipment) activated during a Combat Showdown while Azir is the designated
 // attacker. Seed 1 + the Azir deck: Clockwork Keeper and Doran's Shield are in the opening
-// hand, Azir - Ascendant waits in the Champion Zone, and by turn 6 the bot's Garen - Commander
-// holds Altar to Unity. Moving Azir there opens the Combat Showdown; swapping him with the
+// hand, Azir - Ascendant waits in the Champion Zone, and by turn 6 the bot's First Mate holds
+// Altar to Unity (#1474 moved the bot's Garen - Commander to the other battlefield). Moving Azir there opens the Combat Showdown; swapping him with the
 // equipped Clockwork Keeper in the Base must not leave an orphan designation (no error
 // boundary / ConservationError) and the board shows the two units at the swapped locations.
 test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designation", async ({
@@ -81,12 +81,12 @@ test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designat
   await endTurn(page);
   await endTurn(page);
 
-  // Turn 6: the bot holds Altar to Unity with Garen - Commander. Moving Azir there opens a Combat
+  // Turn 6: the bot holds Altar to Unity with First Mate. Moving Azir there opens a Combat
   // Showdown with Azir as the designated Attacker.
   await expect
     .poll(async () =>
       (await regionCards(page, "Battlefield Altar to Unity")).some((label) =>
-        label.startsWith("Garen - Commander"),
+        label.startsWith("First Mate"),
       ),
     )
     .toBe(true);
