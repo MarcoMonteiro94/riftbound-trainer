@@ -152,8 +152,13 @@ export async function seedLosingStreak(store: MemoryOnlineStore): Promise<string
 export function harness(
   store: MemoryOnlineStore,
   onPersonaAction: () => void = () => {},
-  options: Partial<RoomManagerOptions> & { readonly tables?: number } = {},
+  options: Partial<RoomManagerOptions> & {
+    readonly tables?: number;
+    readonly personaCatalog?: readonly Persona[];
+  } = {},
 ) {
+  const { personaCatalog, ...managerOptions } = options;
+  const logs: { readonly event: string; readonly fields: Record<string, unknown> }[] = [];
   let now = NOON;
   let order = 0;
   const schedules: { at: number; order: number; callback: () => void; cancelled: boolean }[] = [];
@@ -176,7 +181,12 @@ export function harness(
     sweepIntervalMs: 0,
     personaPlayer: heuristicPersonaPlayer,
     onPersonaAction,
-    ...options,
+    ...managerOptions,
+    logger: managerOptions.logger ?? {
+      info: (event, fields) => logs.push({ event, fields: fields ?? {} }),
+      warn: (event, fields) => logs.push({ event, fields: fields ?? {} }),
+      error: (event, fields) => logs.push({ event, fields: fields ?? {} }),
+    },
     persona: {
       ...DEFAULT_PERSONA_SETTINGS,
       enabled: true,
@@ -187,11 +197,11 @@ export function harness(
       rematchRefuseRate: 0,
     },
   });
-  new QueueService(manager.runtime, {
+  const queue = new QueueService(manager.runtime, {
     now: () => now,
     schedule,
     personaRandom: () => 0.5,
-    personaCatalog: [PERSONA],
+    personaCatalog: personaCatalog ?? [PERSONA],
   });
   async function advance(ms: number): Promise<void> {
     const target = now + ms;
@@ -234,5 +244,16 @@ export function harness(
     const room = [...manager.runtime.roomsByCode.values()].at(-1)!;
     return room;
   }
-  return { manager, connection, advance, play, join, fireDue };
+  return {
+    manager,
+    connection,
+    queue,
+    schedules,
+    logs,
+    now: () => now,
+    advance,
+    play,
+    join,
+    fireDue,
+  };
 }

@@ -37,7 +37,7 @@ import {
   type PersonaMatchProfile,
 } from "../personas";
 import { PERSONA_SEARCH_DEADLINE_MS, type SearchOutcome } from "../search-queue";
-import { applyIntentEnvelope } from "../room-match";
+import { applyIntentEnvelope, type ApplyIntentOutcome } from "../room-match";
 import { castRematchVote } from "../handlers/rematch";
 import { SEATS } from "../room-support";
 import type { RoomRuntime } from "../room-runtime";
@@ -60,6 +60,35 @@ interface PendingRematch {
   readonly handle: RoomScheduleHandle;
 }
 
+/** Espera inicial e teto ao repetir a mesma jogada depois de falha de gravação (#1477). */
+export const PERSONA_STORAGE_RETRY_MIN_MS = 1_000;
+export const PERSONA_STORAGE_RETRY_MAX_MS = 30_000;
+
+function storageRetryDelayMs(failures: number): number {
+  return Math.min(
+    PERSONA_STORAGE_RETRY_MAX_MS,
+    PERSONA_STORAGE_RETRY_MIN_MS * 2 ** Math.max(0, failures - 1),
+  );
+}
+
+interface MoveInfo {
+  readonly matchId: string;
+  readonly seq: number;
+  readonly optionCount: number;
+  readonly delayMs: number;
+}
+
+interface MoveRequest {
+  readonly intentId: string;
+  readonly intent: IntentInput;
+  readonly safe: boolean;
+}
+
+interface PendingRetry extends MoveInfo, MoveRequest {
+  readonly failures: number;
+  readonly handle: RoomScheduleHandle;
+}
+
 interface RejectionState {
   readonly matchId: string;
   readonly seq: number;
@@ -68,6 +97,7 @@ interface RejectionState {
 
 interface PersonaRoomState {
   readonly moves: Map<Seat, PendingMove>;
+  readonly retries: Map<Seat, PendingRetry>;
   readonly rematches: Map<Seat, PendingRematch>;
   readonly rejections: Map<Seat, RejectionState>;
   /** A sessão do planejador de cada assento vale para uma partida. */
@@ -129,6 +159,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     if (state === undefined) {
       state = {
         moves: new Map(),
+        retries: new Map(),
         rematches: new Map(),
         rejections: new Map(),
         brains: new Map(),
@@ -139,7 +170,15 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     return state;
   };
 
+  const clearRetry = (state: PersonaRoomState, seat: Seat): void => {
+    const pending = state.retries.get(seat);
+    if (pending === undefined) return;
+    pending.handle.cancel();
+    state.retries.delete(seat);
+  };
+
   const clearMove = (state: PersonaRoomState, seat: Seat): void => {
+    clearRetry(state, seat);
     const pending = state.moves.get(seat);
     if (pending === undefined) return;
     pending.cancelled = true;
@@ -371,6 +410,234 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     return brain;
   }
 
+  function logStorageRecovered(
+    room: ActiveRoom,
+    seat: Seat,
+    personaId: string,
+    move: MoveInfo,
+    request: MoveRequest,
+    failures: number,
+    code?: string,
+  ): void {
+    rt.logger.info("persona_storage_recovered", {
+      roomCode: room.record.code,
+      matchId: move.matchId,
+      seat,
+      personaId,
+      seq: move.seq,
+      failures,
+      safe: request.safe,
+      ...(code === undefined ? {} : { code }),
+    });
+  }
+
+  function scheduleStorageRetry(
+    room: ActiveRoom,
+    state: PersonaRoomState,
+    seat: Seat,
+    personaId: string,
+    move: MoveInfo,
+    request: MoveRequest,
+    failures: number,
+  ): void {
+    const waitMs = storageRetryDelayMs(failures);
+    const previous = state.retries.get(seat);
+    if (previous !== undefined) {
+      previous.handle.cancel();
+      state.retries.delete(seat);
+    }
+    const retry: PendingRetry = {
+      ...move,
+      intentId: request.intentId,
+      intent: request.intent,
+      safe: request.safe,
+      failures,
+      handle: rt.schedule(() => {
+        void rt
+          .enqueueRoom(room, async () => {
+            if (state.retries.get(seat) !== retry) return;
+            state.retries.delete(seat);
+            if (rt.roomsByCode.get(room.record.code) !== room) return;
+            const session = room.session;
+            if (
+              room.status !== "playing" ||
+              session === null ||
+              session.matchId !== retry.matchId ||
+              session.seq !== retry.seq ||
+              session.state.status.kind === "finished"
+            ) {
+              sync(room);
+              return;
+            }
+            const startedAt = performance.now();
+            const cpuStartedAt = process.cpuUsage();
+            let ok = false;
+            try {
+              const outcome = await applyIntentEnvelope(rt, room, seat, {
+                intentId: retry.intentId,
+                expectedSeq: retry.seq,
+                intent: retry.intent,
+              });
+              ok = await settleIntent(
+                room,
+                state,
+                seat,
+                personaId,
+                retry,
+                retry,
+                outcome,
+                retry.failures,
+              );
+            } catch (error) {
+              rt.onError(error);
+              sync(room);
+            } finally {
+              const applyMs = Math.max(0, performance.now() - startedAt);
+              const cpu = process.cpuUsage(cpuStartedAt);
+              rt.onPersonaAction?.({
+                roomCode: room.record.code,
+                seat,
+                personaId,
+                matchId: retry.matchId,
+                seq: retry.seq,
+                optionCount: retry.optionCount,
+                delayMs: retry.delayMs,
+                thinkMs: 0,
+                blockMs: applyMs,
+                cpuMs: (cpu.user + cpu.system) / 1000,
+                ok,
+              });
+            }
+          })
+          .catch((error: unknown) => rt.onError(error));
+      }, waitMs),
+    };
+    state.retries.set(seat, retry);
+  }
+
+  async function settleIntent(
+    room: ActiveRoom,
+    state: PersonaRoomState,
+    seat: Seat,
+    personaId: string,
+    move: MoveInfo,
+    request: MoveRequest,
+    outcome: ApplyIntentOutcome,
+    failures: number,
+  ): Promise<boolean> {
+    if (outcome.ok) {
+      if (failures > 0) logStorageRecovered(room, seat, personaId, move, request, failures);
+      state.rejections.delete(seat);
+      if (outcome.duplicate) sync(room);
+      return true;
+    }
+    if (outcome.code === "storage_error") {
+      const nextFailures = failures + 1;
+      if (nextFailures === 1) {
+        rt.logger.warn("persona_storage_retry", {
+          roomCode: room.record.code,
+          matchId: move.matchId,
+          seat,
+          personaId,
+          seq: move.seq,
+          failures: nextFailures,
+          retryInMs: storageRetryDelayMs(nextFailures),
+          safe: request.safe,
+        });
+      }
+      scheduleStorageRetry(room, state, seat, personaId, move, request, nextFailures);
+      return false;
+    }
+    if (failures > 0) {
+      logStorageRecovered(room, seat, personaId, move, request, failures, outcome.code);
+    }
+    if (request.safe) {
+      rt.onError(
+        new Error(`Persona safe intent was rejected (${outcome.code}): ${outcome.message}`),
+      );
+      rt.logger.warn("persona_safe_move_rejected", {
+        roomCode: room.record.code,
+        matchId: move.matchId,
+        seat,
+        personaId,
+        seq: move.seq,
+        code: outcome.code,
+        message: outcome.message,
+      });
+      return false;
+    }
+    const previous = state.rejections.get(seat);
+    const attempt =
+      previous !== undefined && previous.matchId === move.matchId && previous.seq === move.seq
+        ? previous.count + 1
+        : 1;
+    state.rejections.set(seat, { matchId: move.matchId, seq: move.seq, count: attempt });
+    rt.onError(new Error(`Persona intent was rejected (${outcome.code}): ${outcome.message}`));
+    rt.logger.warn("persona_intent_rejected", {
+      roomCode: room.record.code,
+      matchId: move.matchId,
+      seat,
+      personaId,
+      seq: move.seq,
+      attempt,
+      code: outcome.code,
+      message: outcome.message,
+    });
+    if (attempt < 2) {
+      sync(room);
+      return false;
+    }
+    // Second engine refusal on the same seq: one safe legal move instead of
+    // looping the same deterministic choice forever. Read the authoritative
+    // session (rollback replaced it after a rejected storage write).
+    const safeSession = room.session;
+    if (
+      safeSession === null ||
+      safeSession.matchId !== move.matchId ||
+      safeSession.seq !== move.seq
+    ) {
+      return false;
+    }
+    const safeIntent = chooseTimeoutIntent(safeSession.state, seat, safeSession.defs);
+    if (safeIntent === null) {
+      rt.logger.warn("persona_safe_move_unavailable", {
+        roomCode: room.record.code,
+        matchId: move.matchId,
+        seat,
+        personaId,
+        seq: move.seq,
+      });
+      return false;
+    }
+    rt.logger.warn("persona_safe_move", {
+      roomCode: room.record.code,
+      matchId: move.matchId,
+      seat,
+      personaId,
+      seq: move.seq,
+      attempt,
+      intentType: safeIntent.type,
+    });
+    const safeRequest: MoveRequest = {
+      intentId: `persona-safe:${move.matchId}:${move.seq}:${seat}:${personaId}`,
+      intent: safeIntent,
+      safe: true,
+    };
+    let safeOutcome: ApplyIntentOutcome;
+    try {
+      safeOutcome = await applyIntentEnvelope(rt, room, seat, {
+        intentId: safeRequest.intentId,
+        expectedSeq: move.seq,
+        intent: safeIntent,
+      });
+    } catch (error) {
+      rt.onError(error);
+      sync(room);
+      return false;
+    }
+    return settleIntent(room, state, seat, personaId, move, safeRequest, safeOutcome, 0);
+  }
+
   async function runMove(
     room: ActiveRoom,
     state: PersonaRoomState,
@@ -401,100 +668,23 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         sync(room);
         return;
       }
-      const outcome = await applyIntentEnvelope(rt, room, seat, {
+      const move: MoveInfo = {
+        matchId: pending.matchId,
+        seq: pending.seq,
+        optionCount: pending.optionCount,
+        delayMs: pending.delayMs,
+      };
+      const request: MoveRequest = {
         intentId: `persona:${session.matchId}:${pending.seq}:${seat}:${persona.id}`,
+        intent,
+        safe: false,
+      };
+      const outcome = await applyIntentEnvelope(rt, room, seat, {
+        intentId: request.intentId,
         expectedSeq: pending.seq,
         intent,
       });
-      ok = outcome.ok;
-      if (!outcome.ok) {
-        const previous = state.rejections.get(seat);
-        const attempt =
-          previous !== undefined &&
-          previous.matchId === pending.matchId &&
-          previous.seq === pending.seq
-            ? previous.count + 1
-            : 1;
-        state.rejections.set(seat, {
-          matchId: pending.matchId,
-          seq: pending.seq,
-          count: attempt,
-        });
-        rt.onError(new Error(`Persona intent was rejected (${outcome.code}): ${outcome.message}`));
-        rt.logger.warn("persona_intent_rejected", {
-          roomCode: room.record.code,
-          matchId: pending.matchId,
-          seat,
-          personaId: persona.id,
-          seq: pending.seq,
-          attempt,
-          code: outcome.code,
-          message: outcome.message,
-        });
-        if (attempt < 2) {
-          sync(room);
-          return;
-        }
-        // Second refusal on the same seq: one safe legal move instead of
-        // looping the same deterministic choice forever. Read the authoritative
-        // session (rollback replaced it after the rejected storage write).
-        const safeSession = room.session;
-        if (
-          safeSession === null ||
-          safeSession.matchId !== pending.matchId ||
-          safeSession.seq !== pending.seq
-        ) {
-          return;
-        }
-        const safeIntent = chooseTimeoutIntent(safeSession.state, seat, safeSession.defs);
-        if (safeIntent === null) {
-          rt.logger.warn("persona_safe_move_unavailable", {
-            roomCode: room.record.code,
-            matchId: pending.matchId,
-            seat,
-            personaId: persona.id,
-            seq: pending.seq,
-          });
-          return;
-        }
-        rt.logger.warn("persona_safe_move", {
-          roomCode: room.record.code,
-          matchId: pending.matchId,
-          seat,
-          personaId: persona.id,
-          seq: pending.seq,
-          attempt,
-          intentType: safeIntent.type,
-        });
-        const safeOutcome = await applyIntentEnvelope(rt, room, seat, {
-          intentId: `persona-safe:${pending.matchId}:${pending.seq}:${seat}:${persona.id}`,
-          expectedSeq: pending.seq,
-          intent: safeIntent,
-        });
-        if (!safeOutcome.ok) {
-          rt.onError(
-            new Error(
-              `Persona safe intent was rejected (${safeOutcome.code}): ${safeOutcome.message}`,
-            ),
-          );
-          rt.logger.warn("persona_safe_move_rejected", {
-            roomCode: room.record.code,
-            matchId: pending.matchId,
-            seat,
-            personaId: persona.id,
-            seq: pending.seq,
-            code: safeOutcome.code,
-            message: safeOutcome.message,
-          });
-          return;
-        }
-        state.rejections.delete(seat);
-        ok = safeOutcome.ok;
-        if (safeOutcome.duplicate) sync(room);
-      } else {
-        state.rejections.delete(seat);
-        if (outcome.duplicate) sync(room);
-      }
+      ok = await settleIntent(room, state, seat, persona.id, move, request, outcome, 0);
     } catch (error) {
       rt.onError(error);
       sync(room);
@@ -572,6 +762,11 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       if (pending !== undefined) {
         if (pending.matchId === matchId && pending.seq === seq) continue;
         clearMove(state, seat);
+      }
+      const retry = state.retries.get(seat);
+      if (retry !== undefined) {
+        if (retry.matchId === matchId && retry.seq === seq) continue;
+        clearRetry(state, seat);
       }
       const persona = personaOfRoomSeat(room, seat);
       if (persona === null) continue;
@@ -727,6 +922,13 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     },
     onRematchBroadcast(room) {
       scheduleRematch(room, stateOf(room));
+    },
+    onServerStopped() {
+      for (const room of rt.roomsByCode.values()) {
+        const state = states.get(room);
+        if (state === undefined) continue;
+        clearMoves(state);
+      }
     },
     onRoomDiscarded(room) {
       syncPause();

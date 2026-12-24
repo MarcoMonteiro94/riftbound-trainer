@@ -468,20 +468,29 @@ describe("#1315 persona room behavior", () => {
     });
   });
 
-  it("retries once on a rejected intent, then takes a safe move and logs it", async () => {
+  it("retries once on an engine-rejected intent, then takes a safe move and logs it", async () => {
     const harness = makeHarness({ persona: { turnTimeScale: 0.01 } });
     const { connection, room } = await createPersonaMatch(harness);
-    const safeIntent = chooseTimeoutIntent(room.session!.state, "p2", room.session!.defs);
+    const session = room.session!;
+    const safeIntent = chooseTimeoutIntent(session.state, "p2", session.defs);
     expect(safeIntent).not.toBeNull();
-    const original = harness.store.appendIntent.bind(harness.store);
-    let remainingFailures = 2;
-    const spy = vi.spyOn(harness.store, "appendIntent").mockImplementation(async (...args) => {
-      if (remainingFailures > 0) {
-        remainingFailures -= 1;
-        return false;
+    const original = session.apply.bind(session);
+    let remainingRejections = 2;
+    const spy = vi.spyOn(session, "apply").mockImplementation((seat, envelope) => {
+      if (remainingRejections > 0) {
+        remainingRejections -= 1;
+        return { ok: false, code: "invalid_intent", message: "Invalid intent", seq: session.seq };
       }
-      return original(...args);
+      return original(seat, envelope);
     });
+    const appended: unknown[] = [];
+    const originalAppend = harness.store.appendIntent.bind(harness.store);
+    const appendSpy = vi
+      .spyOn(harness.store, "appendIntent")
+      .mockImplementation(async (...args) => {
+        appended.push(args[2]);
+        return originalAppend(...args);
+      });
 
     await advance(harness.clock, harness.schedules, harness.manager, 1_000);
 
@@ -491,16 +500,15 @@ describe("#1315 persona room behavior", () => {
     expect(safeLog, "safe fallback is logged").toBeTruthy();
     expect(safeLog!.fields.intentType).toBe(safeIntent!.type);
 
-    const appended = spy.mock.calls.map((call) => call[2]);
-    expect(appended.length).toBeGreaterThanOrEqual(3);
-    expect(appended[0]).toEqual(appended[1]);
-    expect(appended[2]).toMatchObject(safeIntent!);
+    expect(appended).toHaveLength(1);
+    expect(appended[0]).toMatchObject(safeIntent!);
     expect(room.session!.seq).toBe(1);
     expect(room.session!.reconstructIntents()[0]).toMatchObject(safeIntent!);
     expect(
       connection.messages.some((message) => message.type === "state" && message.seq === 1),
     ).toBe(true);
     spy.mockRestore();
+    appendSpy.mockRestore();
   });
 
   it("lets a spectator watch the persona match and lets the human leave", async () => {

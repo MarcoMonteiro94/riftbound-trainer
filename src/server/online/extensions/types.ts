@@ -31,6 +31,8 @@ export interface RoomExtension {
   readonly name: string;
   onRoomCreated?(room: ActiveRoom): void;
   onRoomDiscarded?(room: ActiveRoom): void;
+  /** Server shutting down: drop timers that belong to no live room (#1477). */
+  onServerStopped?(): void;
   onMatchStarted?(room: ActiveRoom, session: MatchSession): void | Promise<void>;
   onMatchFinished?(
     room: ActiveRoom,
