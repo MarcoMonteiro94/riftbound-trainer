@@ -21,7 +21,7 @@ import {
   type Persona,
 } from "@/server/online/personas";
 import { TEST_NICKS } from "./persona-test-nicks";
-import { harness, NOON, PERSONA, V } from "./personas-server-support";
+import { harness, NOON, PERSONA, TestConnection, V } from "./personas-server-support";
 
 type FailureMode = "throw" | "writeThenThrow";
 
@@ -460,5 +460,71 @@ describe("#1477 gravação das personas", () => {
     );
     expect(syncs.at(-1)!.snapshot.seq).toBe(baseSeq + 1);
     expect(syncs.at(-1)!.snapshot.view).toEqual(room.session!.snapshotFor("p1").view);
+  }, 10_000);
+
+  it("finishes the room and records history when the lost final move is followed by another intent", async () => {
+    const store = new FlakyStore({ personaNicks: TEST_NICKS, now: () => NOON });
+    const h = harness(store, undefined, { onError: () => {} });
+    const p1 = new TestConnection("Alice");
+    const p2 = new TestConnection("Bob");
+    await h.manager.handleMessage(p1, {
+      type: "hello",
+      v: V,
+      action: "create",
+      name: "Alice",
+      seed: 7,
+    });
+    const welcome = p1.messages.find(
+      (message): message is Extract<ServerMessage, { type: "welcome" }> =>
+        message.type === "welcome",
+    );
+    const code = welcome!.roomCode;
+    await h.manager.handleMessage(p2, {
+      type: "hello",
+      v: V,
+      action: "join",
+      roomCode: code,
+      name: "Bob",
+    });
+    await h.manager.handleMessage(p1, { type: "ready", v: V, ready: true });
+    await h.manager.handleMessage(p2, { type: "ready", v: V, ready: true });
+    const room = h.manager.runtime.roomsByCode.get(code)!;
+    expect(room.status).toBe("playing");
+    const matchId = room.session!.matchId;
+    const baseSeq = room.session!.seq;
+    const nextIntent = room.session!.legalFor("p1").find((intent) => intent.type !== "concede");
+    expect(nextIntent, "p1 has a setup move besides concede").toBeTruthy();
+
+    // A jogada final (conceder) grava no banco e a resposta se perde.
+    store.failNext(1, "writeThenThrow");
+    await h.manager.handleMessage(p1, {
+      type: "intent",
+      v: V,
+      intentId: "final-concede",
+      expectedSeq: baseSeq,
+      intent: { type: "concede", seat: "p1" },
+    });
+    expect(room.status).toBe("playing");
+    expect(room.session!.seq).toBe(baseSeq);
+    const written = (await store.getMatch(matchId))!;
+    expect(written.seq).toBe(baseSeq + 1);
+    expect(written.status).toBe("finished");
+
+    // Vem outra intent no estado velho: a sessão recarrega já encerrada.
+    await h.manager.handleMessage(p1, {
+      type: "intent",
+      v: V,
+      intentId: "after-final",
+      expectedSeq: baseSeq,
+      intent: nextIntent!,
+    });
+    expect(store.intentResults).toContain(false);
+    expect(room.status).toBe("finished");
+    expect(room.session!.seq).toBe(baseSeq + 1);
+    expect(room.session!.state.status.kind).toBe("finished");
+    expect(h.manager.runtime.roomView(room).status).toBe("finished");
+    const history = await store.listMatchHistory();
+    expect(history.filter((row) => row.matchId === matchId)).toHaveLength(1);
+    expect(room.historyAvailable).toBe(true);
   }, 10_000);
 });

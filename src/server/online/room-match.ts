@@ -99,6 +99,38 @@ async function reloadSessionFromStore(
   }
 }
 
+/** Finishes a room whose authoritative session ended (#1477 reuses it on reload). */
+async function finishRoom(rt: RoomRuntime, room: ActiveRoom, session: MatchSession): Promise<void> {
+  room.status = "finished";
+  room.historyAvailable = false;
+  await rt.syncFinishedRoomExpiry(room);
+  await rt.notifyMatchFinished(room, session);
+  rt.broadcastRoom(room);
+}
+
+/** Broadcasts a reloaded authoritative session and runs the matching hooks. */
+async function publishReloadedSession(
+  rt: RoomRuntime,
+  room: ActiveRoom,
+  session: MatchSession,
+): Promise<void> {
+  const finished = session.state.status.kind === "finished";
+  if (finished) await finishRoom(rt, room, session);
+  await rt.broadcastStateSync(room);
+  if (finished) {
+    const intent = session.lastIntent();
+    if (intent !== undefined) {
+      await rt.notifyStateCommitted(room, {
+        session,
+        seq: session.seq,
+        finished: true,
+        intent,
+      });
+    }
+    rt.releaseRoomIfEmpty(room);
+  }
+}
+
 export interface StartMatchOptions {
   /** New seed (rematch); omitted keeps the room seed or draws a random one. */
   readonly seed?: number;
@@ -270,7 +302,7 @@ export async function applyIntentEnvelope(
       const reloaded = await reloadSessionFromStore(rt, room, session.matchId);
       if (reloaded !== null) {
         if (reloaded.seq > beforeSeq) {
-          await rt.broadcastStateSync(room);
+          await publishReloadedSession(rt, room, reloaded);
           return { ok: true, seq: reloaded.seq, duplicate: false };
         }
       } else if (room.session === session) {
@@ -288,13 +320,7 @@ export async function applyIntentEnvelope(
     };
   }
 
-  if (finished) {
-    room.status = "finished";
-    room.historyAvailable = false;
-    await rt.syncFinishedRoomExpiry(room);
-    await rt.notifyMatchFinished(room, session);
-    rt.broadcastRoom(room);
-  }
+  if (finished) await finishRoom(rt, room, session);
   for (const viewer of SEATS) {
     const viewerConnection = room.conns[viewer];
     if (viewerConnection === undefined) continue;
@@ -377,7 +403,7 @@ export async function applyHistoryEnvelope(
       const reloaded = await reloadSessionFromStore(rt, room, session.matchId);
       if (reloaded !== null) {
         if (reloaded.seq > saved.seq) {
-          await rt.broadcastStateSync(room);
+          await publishReloadedSession(rt, room, reloaded);
           return { ok: true, seq: reloaded.seq, duplicate: false };
         }
       } else if (room.session === session) {
