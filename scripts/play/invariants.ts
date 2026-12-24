@@ -47,13 +47,19 @@ async function dropShownWhenMinimized(page: Page, found: Found[]): Promise<Found
         : violation.chooseTarget !== undefined
           ? page.getByRole("button", { name: violation.chooseTarget, exact: true })
           : null;
-      // `trial` faz as checagens de clique (inclusive quem recebe o ponteiro) sem clicar.
-      const shown =
-        target !== null &&
-        (await target.click({ timeout: 1_000, trial: true }).then(
-          () => true,
-          () => false,
-        ));
+      // Cartas de mesmo nome são comuns: todas precisam receber o clique (nenhuma = violação).
+      const count = target === null ? 0 : await target.count();
+      let shown = count > 0;
+      for (let index = 0; shown && index < count; index++) {
+        // `trial` faz as checagens de clique (inclusive quem recebe o ponteiro) sem clicar.
+        shown = await target!
+          .nth(index)
+          .click({ timeout: 1_000, trial: true })
+          .then(
+            () => true,
+            () => false,
+          );
+      }
       if (!shown) kept.push(violation);
     }
   } finally {
