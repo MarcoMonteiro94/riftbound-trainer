@@ -97,6 +97,31 @@ describe("server catalog pages", () => {
     expect(query.limit).toBe(DECK_PAGE_SIZE);
   });
 
+  it("offers the same Main Deck candidates and filters for the sideboard slot", () => {
+    const main = deckCatalogPage(
+      catalog,
+      parseDeckCatalogQuery(new URLSearchParams("legend=Annie - Dark Child&slot=main&limit=60")),
+    );
+    const sideboard = deckCatalogPage(
+      catalog,
+      parseDeckCatalogQuery(
+        new URLSearchParams("legend=Annie - Dark Child&slot=sideboard&limit=60"),
+      ),
+    );
+    expect(sideboard).toEqual(main);
+    const spell = parseDeckCatalogQuery(
+      new URLSearchParams("legend=Annie - Dark Child&slot=sideboard&type=spell&cost=2&limit=60"),
+    );
+    expect(spell.slot).toBe("sideboard");
+    expect(spell.type).toBe("spell");
+    expect(spell.cost).toBe(2);
+    const filtered = deckCatalogPage(catalog, spell);
+    expect(filtered.total).toBeGreaterThan(0);
+    expect(filtered.cards.every((card) => card.type === "spell" && card.energyCost === 2)).toBe(
+      true,
+    );
+  });
+
   it("filters deck-builder candidates by domain chips, including Colorless", () => {
     const fury = deckCatalogPage(
       catalog,

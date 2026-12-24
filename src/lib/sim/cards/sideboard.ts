@@ -70,7 +70,9 @@ export function applySideboard(
   swaps: readonly SideboardSwap[] | SideboardChanges = [],
   catalog: readonly CatalogSummary[] = getCardCatalog(),
 ): SideboardResult {
-  const changes: SideboardChanges = Array.isArray(swaps) ? { swaps } : swaps;
+  const changes: SideboardChanges = Array.isArray(swaps)
+    ? { swaps: swaps as readonly SideboardSwap[] }
+    : (swaps as SideboardChanges);
   const pairs = changes.swaps ?? [];
 
   const main = countsOf(list.mainDeck);

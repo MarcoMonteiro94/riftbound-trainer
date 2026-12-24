@@ -12,6 +12,10 @@
  * name (103.3.b.1). `DeckList.mainDeck` keeps it out, as `DeckConfig` does,
  * so a legal list has at least 39 cards in `mainDeck`.
  *
+ * Tournament Rules 403.3 and 403.4: the sideboard is optional, holds at most
+ * 10 cards legal in the Main Deck, and copies of a name count across the Main
+ * Deck, the sideboard and the Chosen Champion together.
+ *
  * Banlists and formats (103.3.e) are out of scope.
  */
 
@@ -69,7 +73,10 @@ export const DECK_ISSUE_CODES = [
   "main-deck-size",
   /** A Main Deck card that is not a unit, gear or spell, or is a token (103.3). */
   "main-deck-type",
-  /** More than 3 copies of a name, the Chosen Champion included (103.3.b, 103.3.b.1). */
+  /**
+   * More than 3 copies of a name across the Main Deck, the sideboard and the
+   * Chosen Champion (103.3.b, 103.3.b.1; Tournament Rules 403.4).
+   */
   "copy-limit",
   /** A card outside the legend's domain identity (103.2.b.1, 103.2.b.3–5, 103.3.c, 103.5.b). */
   "domain-identity",
@@ -77,6 +84,8 @@ export const DECK_ISSUE_CODES = [
   "signature-limit",
   /** A Signature card without the legend's champion tag (103.3.d, 103.3.d.2). */
   "signature-tag",
+  /** More than 10 cards in the sideboard (Tournament Rules 403.3). */
+  "sideboard-size",
   /** A Rune Deck that is not exactly 12 runes (103.4.a). */
   "rune-deck-size",
   /** A Rune Deck card that is not a rune (103.4.a). */
@@ -152,9 +161,10 @@ const distinct = (names: readonly string[]) => [...new Set(names)];
  * Checks that need the legend (domain identity, champion and signature tags)
  * are skipped when the legend is unknown or is not a legend.
  *
- * Rule 103 has no sideboard: its cards get the per-card checks (catalog,
- * type, identity, signature tag) but count toward no limit. Counts are
- * trusted; parse untrusted input with `deckListSchema` first.
+ * The sideboard (Tournament Rules 403.3, 403.4) gets the per-card Main Deck
+ * checks (catalog, type, identity, signature tag), holds at most 10 cards and
+ * counts toward the copy limit with the Main Deck and the Chosen Champion.
+ * Counts are trusted; parse untrusted input with `deckListSchema` first.
  */
 export function validateDeck(
   list: DeckList,
@@ -218,19 +228,21 @@ export function validateDeck(
       `The Main Deck has ${mainDeckSize} ${mainDeckSize === 1 ? "card" : "cards"} with the Chosen Champion; the minimum is ${MIN_MAIN_DECK_SIZE}.`,
     );
 
-  // copy-limit: up to 3 copies of a name, the Chosen Champion included (103.3.b, 103.3.b.1),
-  // except a card whose own text allows any number of copies ("any number of cards named", Spiderling).
+  // copy-limit: up to 3 copies of a name across the Main Deck, the sideboard and
+  // the Chosen Champion (103.3.b, 103.3.b.1; Tournament Rules 403.4), except a
+  // card whose own text allows any number of copies ("any number of cards named", Spiderling).
   const anyNumber = (name: string) =>
     Object.hasOwn(CARD_SCRIPTS, name) && CARD_SCRIPTS[name]!.anyNumberOfCopies === true;
   const copies = new Map<string, number>([[list.champion, 1]]);
   for (const { name, count } of list.mainDeck) copies.set(name, (copies.get(name) ?? 0) + count);
+  for (const { name, count } of sideboard) copies.set(name, (copies.get(name) ?? 0) + count);
   const overLimit = [...copies]
     .filter(([name, count]) => count > MAX_COPIES && !anyNumber(name))
     .map(([name]) => name);
   if (overLimit.length > 0)
     report(
       "copy-limit",
-      `More than ${MAX_COPIES} copies (the Chosen Champion counts): ${overLimit.join(", ")}.`,
+      `More than ${MAX_COPIES} copies (Main Deck, Sideboard and the Chosen Champion count): ${overLimit.join(", ")}.`,
       overLimit,
     );
 
@@ -295,6 +307,14 @@ export function validateDeck(
       "signature-limit",
       `The deck has ${signatureCount} Signature cards; the maximum is ${MAX_SIGNATURES}.`,
       distinct(signatures.map((entry) => entry.name)),
+    );
+
+  // sideboard-size: optional, at most 10 cards (Tournament Rules 403.3).
+  const sideboardSize = sum(sideboard);
+  if (sideboardSize > MAX_SIDEBOARD_SIZE)
+    report(
+      "sideboard-size",
+      `The Sideboard has ${sideboardSize} cards; the maximum is ${MAX_SIDEBOARD_SIZE}.`,
     );
 
   // rune-deck-size: exactly 12 runes (103.4.a).

@@ -6,6 +6,7 @@ import {
   candidatesFor,
   catalogDomains,
   championOptions,
+  copiesInDeck,
   copiesInMainDeck,
   costCurve,
   deckBreakdown,
@@ -61,7 +62,7 @@ describe("legend and champion pickers", () => {
 
   it("filters the catalog by the legend's domain identity", () => {
     const legend = card(annie.legend);
-    for (const slot of ["main", "rune", "battlefield"] as const) {
+    for (const slot of ["main", "rune", "battlefield", "sideboard"] as const) {
       const cards = candidatesFor(catalog, legend, slot);
       expect(cards.length).toBeGreaterThan(0);
       for (const c of cards) expect(c.domains.every((d) => legend.domains.includes(d))).toBe(true);
@@ -155,9 +156,22 @@ describe("adding and removing cards", () => {
 });
 
 describe("counters, curve and legality", () => {
-  it("counts the Main Deck with the Chosen Champion", () => {
-    expect(deckCounts(emptyDeckList())).toEqual({ main: 0, runes: 0, battlefields: 0 });
-    expect(deckCounts(withAnnie())).toEqual({ main: 1, runes: 0, battlefields: 0 });
+  it("counts the Main Deck with the Chosen Champion and the sideboard", () => {
+    expect(deckCounts(emptyDeckList())).toEqual({
+      main: 0,
+      runes: 0,
+      battlefields: 0,
+      sideboard: 0,
+    });
+    expect(deckCounts(withAnnie())).toEqual({
+      main: 1,
+      runes: 0,
+      battlefields: 0,
+      sideboard: 0,
+    });
+    expect(
+      deckCounts({ ...withAnnie(), sideboard: [{ name: "Abandon", count: 2 }] }).sideboard,
+    ).toBe(2);
   });
 
   it("shows the Main Deck counter as a minimum once past 40, never as an overflow", () => {
@@ -174,7 +188,7 @@ describe("counters, curve and legality", () => {
     for (const { name, count } of annie.runes)
       for (let i = 0; i < count; i++) list = addCard(list, card(name), "rune", catalog);
     for (const name of annie.battlefields) list = addCard(list, card(name), "battlefield", catalog);
-    expect(deckCounts(list)).toEqual({ main: 40, runes: 12, battlefields: 3 });
+    expect(deckCounts(list)).toEqual({ main: 40, runes: 12, battlefields: 3, sideboard: 0 });
     expect(validateDeck(list)).toEqual([]);
   });
 
@@ -249,6 +263,84 @@ describe("workspace filters and breakdown", () => {
     list = addCard(list, card("Gust"), "main", catalog);
     // Annie - Fiery costs 5; Incinerate 2; Gust 1.
     expect(averageEnergyCost(list, catalog)).toBeCloseTo(8 / 3, 5);
+  });
+});
+
+describe("sideboard editing", () => {
+  it("adds and removes sideboard copies, keeps entries sorted and omits an empty sideboard", () => {
+    let list = withAnnie();
+    list = addCard(list, card("Flash"), "sideboard", catalog);
+    list = addCard(list, card("Abandon"), "sideboard", catalog);
+    list = addCard(list, card("Flash"), "sideboard", catalog);
+    expect(list.sideboard).toEqual([
+      { name: "Abandon", count: 1 },
+      { name: "Flash", count: 2 },
+    ]);
+    list = removeCard(list, "Abandon", "sideboard");
+    list = removeCard(list, "Flash", "sideboard");
+    list = removeCard(list, "Flash", "sideboard");
+    expect(list).not.toHaveProperty("sideboard");
+    expect(deckCounts(list).sideboard).toBe(0);
+  });
+
+  it("caps the sideboard at 10 cards and explains why the 11th is blocked", () => {
+    const names = [
+      "Abandon",
+      "Acceptable Losses",
+      "Against the Odds",
+      "An Offer You Can't Refuse",
+      "Ancient Warmonger",
+      "Angle Shot",
+      "Angler Beast",
+      "Angler Wyrm",
+      "Antagonistic Apparatus",
+      "Arena Kingpin",
+      "Armed Assailant",
+    ];
+    let list = withAnnie();
+    for (const name of names.slice(0, 10)) list = addCard(list, card(name), "sideboard", catalog);
+    expect(deckCounts(list).sideboard).toBe(10);
+    const reason = addBlockReason(list, card(names[10]!), "sideboard", catalog);
+    expect(reason).toBe("The Sideboard is full: it holds at most 10 cards. Remove one first.");
+    expect(addCard(list, card(names[10]!), "sideboard", catalog)).toBe(list);
+  });
+
+  it("counts copies across Main Deck, sideboard and Chosen Champion", () => {
+    let list = withAnnie();
+    for (let i = 0; i < 2; i++) list = addCard(list, card("Flash"), "main", catalog);
+    expect(copiesInMainDeck(list, "Flash")).toBe(2);
+    expect(copiesInDeck(list, "Flash")).toBe(2);
+    list = addCard(list, card("Flash"), "sideboard", catalog);
+    expect(copiesInDeck(list, "Flash")).toBe(3);
+    expect(addBlockReason(list, card("Flash"), "sideboard", catalog)).toMatch(/at most 3 copies/);
+    expect(addBlockReason(list, card("Flash"), "main", catalog)).toMatch(/at most 3 copies/);
+
+    // Annie - Fiery: Chosen Champion + 1 Main Deck copy already; a sideboard copy is legal
+    // and a second one is not.
+    let fiery = withAnnie();
+    fiery = addCard(fiery, card(annie.champion), "main", catalog);
+    expect(copiesInDeck(fiery, annie.champion)).toBe(2);
+    fiery = addCard(fiery, card(annie.champion), "sideboard", catalog);
+    expect(copiesInDeck(fiery, annie.champion)).toBe(3);
+    expect(addBlockReason(fiery, card(annie.champion), "sideboard", catalog)).toMatch(
+      /Chosen Champion counts as one/,
+    );
+  });
+
+  it("blocks cards that cannot go in the sideboard and drops them when changing the Legend", () => {
+    let list = withAnnie();
+    expect(addBlockReason(list, card("Fury Rune"), "sideboard", catalog)).toMatch(
+      /cannot go in the Sideboard/,
+    );
+    const outside = catalog.find((c) => c.type === "unit" && c.domains.includes("order"))!;
+    expect(addBlockReason(list, outside, "sideboard", catalog)).toMatch(/domain identity/);
+    expect(addBlockReason(list, card("Spinning Axe"), "sideboard", catalog)).toMatch(
+      /Signature card of another champion/,
+    );
+    list = addCard(list, card("Abandon"), "sideboard", catalog);
+    list = addCard(list, card("Flash"), "sideboard", catalog);
+    const garen = setLegend(list, STARTER_DECKS[1]!.legend, catalog);
+    expect(garen).not.toHaveProperty("sideboard");
   });
 });
 

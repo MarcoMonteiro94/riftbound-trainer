@@ -13,13 +13,14 @@ import type { CatalogSummary } from "./catalog-schema";
 import {
   legendChampionTags,
   MAX_COPIES,
+  MAX_SIDEBOARD_SIZE,
   MAX_SIGNATURES,
   MIN_MAIN_DECK_SIZE,
   type DeckList,
   type DeckListEntry,
 } from "./deck-list";
 
-export { MAX_COPIES, MAX_SIGNATURES, MIN_MAIN_DECK_SIZE };
+export { MAX_COPIES, MAX_SIDEBOARD_SIZE, MAX_SIGNATURES, MIN_MAIN_DECK_SIZE };
 export const RUNE_COUNT = RUNE_DECK_SIZE;
 export const BATTLEFIELD_COUNT = DUEL_BATTLEFIELDS_PER_PLAYER;
 /** The cost curve groups every cost from here up in one bar. */
@@ -89,7 +90,7 @@ export function championOptions(
 }
 
 /** What the picker offers for each slot: the catalog filtered by domain identity. */
-export type DeckSlotKind = "main" | "rune" | "battlefield";
+export type DeckSlotKind = "main" | "rune" | "battlefield" | "sideboard";
 
 export function candidatesFor<T extends CatalogSummary>(
   catalog: readonly T[],
@@ -110,6 +111,12 @@ export function candidatesFor<T extends CatalogSummary>(
 export function copiesInMainDeck(list: DeckList, name: string): number {
   const listed = list.mainDeck.find((entry) => entry.name === name)?.count ?? 0;
   return listed + (list.champion === name ? 1 : 0);
+}
+
+/** Copies of a name in the Main Deck, sideboard and Chosen Champion together (403.4). */
+export function copiesInDeck(list: DeckList, name: string): number {
+  const sideboard = list.sideboard?.find((entry) => entry.name === name)?.count ?? 0;
+  return copiesInMainDeck(list, name) + sideboard;
 }
 
 const signaturesIn = (list: DeckList, catalog: readonly CatalogSummary[]) =>
@@ -153,16 +160,18 @@ export function addBlockReason(
       : null;
   }
   if (!MAIN_DECK_TYPES.has(card.type) || card.supertype === "token")
-    return `${card.name} cannot go in the Main Deck: only Units, Gear and Spells can.`;
-  const copies = copiesInMainDeck(list, card.name);
+    return `${card.name} cannot go in the ${slot === "sideboard" ? "Sideboard" : "Main Deck"}: only Units, Gear and Spells can.`;
+  const copies = copiesInDeck(list, card.name);
   if (copies >= MAX_COPIES) {
     const champion = list.champion === card.name ? " The Chosen Champion counts as one." : "";
     return `Can't add another ${card.name}: a deck holds at most ${MAX_COPIES} copies of a card.${champion}`;
   }
+  if (slot === "sideboard" && sum(list.sideboard ?? []) >= MAX_SIDEBOARD_SIZE)
+    return `The Sideboard is full: it holds at most ${MAX_SIDEBOARD_SIZE} cards. Remove one first.`;
   if (card.supertype === "signature") {
     if (!hasChampionTag(card, legend))
       return `${card.name} is a Signature card of another champion.`;
-    if (signaturesIn(list, catalog) >= MAX_SIGNATURES)
+    if (slot === "main" && signaturesIn(list, catalog) >= MAX_SIGNATURES)
       return `Can't add ${card.name}: a deck holds at most ${MAX_SIGNATURES} Signature cards.`;
   }
   return null;
@@ -173,6 +182,18 @@ function adjust(entries: readonly DeckListEntry[], name: string, delta: number):
   const count = (found?.count ?? 0) + delta;
   const rest = entries.filter((e) => e.name !== name);
   return [...rest, ...(count > 0 ? [{ name, count }] : [])].sort(byName);
+}
+
+/** Sets the sideboard entries, omitting the field when empty (the database shape). */
+function withSideboard(list: DeckList, entries: readonly DeckListEntry[]): DeckList {
+  if (entries.length > 0) return { ...list, sideboard: entries };
+  return {
+    legend: list.legend,
+    champion: list.champion,
+    mainDeck: list.mainDeck,
+    runes: list.runes,
+    battlefields: list.battlefields,
+  };
 }
 
 /** Adds one copy; the list comes back unchanged when `addBlockReason` blocks it. */
@@ -186,6 +207,7 @@ export function addCard(
   if (slot === "battlefield")
     return { ...list, battlefields: [...list.battlefields, card.name].sort() };
   if (slot === "rune") return { ...list, runes: adjust(list.runes, card.name, 1) };
+  if (slot === "sideboard") return withSideboard(list, adjust(list.sideboard ?? [], card.name, 1));
   return { ...list, mainDeck: adjust(list.mainDeck, card.name, 1) };
 }
 
@@ -194,6 +216,7 @@ export function removeCard(list: DeckList, name: string, slot: DeckSlotKind): De
   if (slot === "battlefield")
     return { ...list, battlefields: list.battlefields.filter((n) => n !== name) };
   if (slot === "rune") return { ...list, runes: adjust(list.runes, name, -1) };
+  if (slot === "sideboard") return withSideboard(list, adjust(list.sideboard ?? [], name, -1));
   return { ...list, mainDeck: adjust(list.mainDeck, name, -1) };
 }
 
@@ -215,7 +238,7 @@ export function setLegend(
   const champion = championOptions(catalog, legend).some((c) => c.name === list.champion)
     ? list.champion
     : "";
-  return {
+  const next: DeckList = {
     ...list,
     legend: legend.name,
     champion,
@@ -223,6 +246,11 @@ export function setLegend(
     runes: list.runes.filter((e) => keep(e.name)),
     battlefields: list.battlefields.filter(keep),
   };
+  if (list.sideboard === undefined) return next;
+  return withSideboard(
+    next,
+    list.sideboard.filter((e) => keep(e.name)),
+  );
 }
 
 export const setChampion = (list: DeckList, name: string): DeckList => ({
@@ -235,6 +263,8 @@ export interface DeckCounts {
   readonly main: number;
   readonly runes: number;
   readonly battlefields: number;
+  /** Sideboard cards (Tournament Rules 403.3). */
+  readonly sideboard: number;
 }
 
 /**
@@ -252,6 +282,7 @@ export function deckCounts(list: DeckList): DeckCounts {
     main: sum(list.mainDeck) + (list.champion === "" ? 0 : 1),
     runes: sum(list.runes),
     battlefields: list.battlefields.length,
+    sideboard: sum(list.sideboard ?? []),
   };
 }
 

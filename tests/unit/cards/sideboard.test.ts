@@ -122,8 +122,8 @@ describe("applySideboard: legal changes", () => {
   });
 
   it("omits the sideboard field when the input has none", () => {
-    const { sideboard: _drop, ...withoutSideboard } = annieWithSideboard() as DeckList;
-    const result = applySideboard(withoutSideboard, []);
+    expect(annie).not.toHaveProperty("sideboard");
+    const result = applySideboard(annie, []);
     if (!result.ok) throw new Error(result.reason);
     expect(result.list).not.toHaveProperty("sideboard");
   });

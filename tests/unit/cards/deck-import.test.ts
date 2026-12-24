@@ -41,7 +41,7 @@ describe("previewDeckImport cards (#734)", () => {
     expect(byId.mainDeck!.rows.every((r) => !r.landscape)).toBe(true);
   });
 
-  it("includes a sideboard section in list order without changing counters (#885)", () => {
+  it("includes a sideboard section in list order and counts it separately (#885)", () => {
     const text = readFileSync(
       "tests/unit/cards/fixtures/deck-text/vex-gloomist-rune-pool.txt",
       "utf8",
@@ -68,7 +68,7 @@ describe("previewDeckImport cards (#734)", () => {
       ["Hush", 1],
     ]);
     expect(sideboard.rows.every((r) => r.state === "recognized" && !r.landscape)).toBe(true);
-    expect(counts).toEqual({ main: 40, runes: 12, battlefields: 3 });
+    expect(counts).toEqual({ main: 40, runes: 12, battlefields: 3, sideboard: 10 });
     expect(issues).toEqual([]);
     expect(warnings).toEqual([]);
     expect(list.sideboard).toHaveLength(8);
@@ -121,7 +121,7 @@ describe("previewDeckImport", () => {
     expect(sorted(preview.list.mainDeck)).toEqual(sorted(annie.mainDeck));
     expect(sorted(preview.list.runes)).toEqual(sorted(annie.runes));
     expect(preview.list.battlefields).toEqual(annie.battlefields);
-    expect(preview.counts).toEqual({ main: 41, runes: 12, battlefields: 3 });
+    expect(preview.counts).toEqual({ main: 41, runes: 12, battlefields: 3, sideboard: 0 });
     expect(preview.unsupported).toEqual([]);
   });
 
