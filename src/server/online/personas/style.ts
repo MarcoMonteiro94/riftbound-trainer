@@ -7,6 +7,10 @@
  * campo (`holder`), guardar recurso (`saver`) e arriscar (`gambler`). Cada um
  * também diz com quais Legends combina (a troca de deck só sai dessa lista).
  *
+ * Cada estilo liga os próprios termos da nota (#1476, `turn-style.ts`):
+ * `pressure` (rusher), `guard` e `caution` (holder), `reserve` e `caution`
+ * (saver), `risk` (gambler). Reescalar só os outros pesos quase não muda jogada.
+ *
  * Os pesos da heurística (`Persona.style`) continuam fixos: são eles que
  * ordenam os candidatos e respondem às decisões pendentes do planejador.
  * Os bots de "Play vs Bot" não usam nada daqui.
@@ -26,6 +30,10 @@ export const PERSONA_WEIGHT_KEYS = [
   "unusedEnergy",
   "response",
   "pressure",
+  "reserve",
+  "caution",
+  "guard",
+  "risk",
 ] as const;
 export type PersonaWeightKey = (typeof PERSONA_WEIGHT_KEYS)[number];
 export type PersonaWeights = Readonly<Record<PersonaWeightKey, number>>;
@@ -64,6 +72,10 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       unusedEnergy: [0.25, 0.55],
       response: [0.5, 1],
       pressure: [0.5, 1.5],
+      reserve: [0, 0],
+      caution: [0, 0],
+      guard: [0, 0],
+      risk: [0, 0],
     },
     legends: [KENNEN, REKSAI, IRELIA, DIANA],
   },
@@ -78,6 +90,10 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       unusedEnergy: [0.15, 0.4],
       response: [0.9, 1.4],
       pressure: [0, 0],
+      reserve: [0, 0],
+      caution: [0.4, 1.2],
+      guard: [0.6, 1.4],
+      risk: [0, 0],
     },
     legends: [SETT, AZIR, NASUS, DIANA],
   },
@@ -92,6 +108,10 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       unusedEnergy: [0.02, 0.2],
       response: [1, 1.6],
       pressure: [0, 0],
+      reserve: [0.6, 1.2],
+      caution: [0.5, 1.5],
+      guard: [0, 0],
+      risk: [0, 0],
     },
     legends: [KENNEN, SETT, AZIR, NASUS, FIORA],
   },
@@ -106,6 +126,10 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       unusedEnergy: [0.2, 0.5],
       response: [0.2, 0.7],
       pressure: [0, 0],
+      reserve: [0, 0],
+      caution: [0, 0],
+      guard: [0, 0],
+      risk: [0.4, 1.2],
     },
     legends: [REKSAI, FIORA, IRELIA, DIANA],
   },

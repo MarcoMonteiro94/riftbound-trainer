@@ -59,6 +59,10 @@ const WEIGHT_NAMES: Readonly<Record<string, string>> = {
   unusedEnergy: "Unused Energy",
   response: "Opponent’s reply",
   pressure: "Pressure",
+  reserve: "Held Energy",
+  caution: "Exposed units",
+  guard: "Defense",
+  risk: "Fights",
 };
 
 const NO_EFFECT =

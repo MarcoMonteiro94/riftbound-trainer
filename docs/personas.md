@@ -286,12 +286,31 @@ heurística (`Persona.style`) ficam fixos.
 | saver   | guardar recurso | 3,5–5   | 3–5     | 0,55–0,95 | 0,15–0,5  | 0,02–0,2     | 1–1,6    | 0        |
 | gambler | arriscar        | 6–9     | 2,5–4,5 | 0,2–0,5   | 0–0,1     | 0,2–0,5      | 0,2–0,7  | 0        |
 
-`pressure` (#1354) paga, por Might, a unidade posta em jogo no turno e a movida
-para um campo que a persona não controla. O padrão do planejador é 0 (os bots e
-os outros estilos decidem como antes); com o peso ligado, a maior unidade
-jogável e o maior ataque a cada campo também viram candidatos da busca. A
-medida do turno do primeiro ataque está em
-[`personas-learning-1354.md`](./personas-learning-1354.md).
+### Termos de cada estilo (#1354, #1476)
+
+Reescalar os pesos da tabela acima quase não muda jogada: eles puxam todos para
+o mesmo lado (ponto, campo, unidade). O que distingue os estilos são termos que
+trocam uma coisa por outra. Todos valem 0 no padrão do planejador, e cada estilo
+liga só os seus (`src/lib/sim/ai/turn-style.ts`):
+
+| Peso       | O que paga (ou cobra) no fim do turno                                              | rusher  | holder  | saver   | gambler |
+| ---------- | ---------------------------------------------------------------------------------- | ------- | ------- | ------- | ------- |
+| `pressure` | por Might posta em jogo no turno ou movida para um campo não controlado            | 0,5–1,5 | 0       | 0       | 0       |
+| `guard`    | por Might inimiga que um campo nosso segura                                        | 0       | 0,6–1,4 | 0       | 0       |
+| `caution`  | cobra por Might nossa num campo que o oponente consegue tomar                      | 0       | 0,4–1,2 | 0,5–1,5 | 0       |
+| `reserve`  | por Energy guardada para uma carta [Action] ou [Reaction] da mão que dá para pagar | 0       | 0       | 0,6–1,2 | 0       |
+| `risk`     | por Might movida para um campo com unidades inimigas                               | 0       | 0       | 0       | 0,4–1,2 |
+
+Os termos são do planejador: com a heurística no servidor
+(`ONLINE_PERSONA_PLANNER=0`, o padrão) eles não mudam jogada.
+
+Com `pressure`, `guard` ou `risk` ligados, o maior movimento de cada tipo a cada
+campo também vira candidato da busca. Versão gravada antes destes pesos continua
+válida: o que falta vira o meio da faixa do estilo.
+
+A medida do turno do primeiro ataque está em
+[`personas-learning-1354.md`](./personas-learning-1354.md); a de jogadas mudadas
+e vitórias por estilo, em [`personas-styles-1476.md`](./personas-styles-1476.md).
 
 Legends compatíveis (a troca de deck só sai daqui):
 
@@ -361,7 +380,7 @@ Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior
   partidas terminadas dali em diante; a prática continua contando tudo. Avançar
   a data para o momento do deploy sempre que uma melhoria dos bots que muda o
   desempenho dos decks chegar à produção (senão as derrotas antigas mantêm um
-  deck abandonado).
+  deck abandonado). Valor atual: 2026-12-24 11:44 UTC, a publicação da #1474.
 - **Personas por deck** (#1479): de 2 a 5. Deck com 5 não recebe ninguém e
   ninguém sai de um deck que ficaria com menos de 2. Quem está fora do deck do
   catálogo volta a ele, sem esperar as 12 partidas, ao montar a próxima sala:
