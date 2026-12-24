@@ -303,6 +303,8 @@ export interface SeriesOverCardProps {
   readonly ranked?: ReactNode;
   /** Rematch, history and leave: the same actions as after a single game. */
   readonly actions: ReactNode;
+  /** Why the actions may not work any more. */
+  readonly error?: string | null;
   readonly onMinimize?: () => void;
 }
 
@@ -314,6 +316,7 @@ export function SeriesOverCard({
   conceded,
   ranked,
   actions,
+  error = null,
   onMinimize,
 }: SeriesOverCardProps) {
   return (
@@ -360,7 +363,14 @@ export function SeriesOverCard({
         )}
       </div>
       {ranked === undefined ? null : <div className={styles.ranked}>{ranked}</div>}
-      <div className={`${styles.rest} ${lifecycle.resultActions}`}>{actions}</div>
+      <div className={`${styles.rest} ${lifecycle.resultActions}`}>
+        {error === null ? null : (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+        {actions}
+      </div>
     </Shell>
   );
 }

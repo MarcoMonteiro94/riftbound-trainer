@@ -1170,11 +1170,14 @@ export function ConcedeControl({
   seat,
   disabled = false,
   onConcedeSeries,
+  onSeriesConceded,
 }: {
   readonly seat?: Seat;
   readonly disabled?: boolean;
   /** Opens "Concede the series?"; only in a best of 3. */
   readonly onConcedeSeries?: () => void;
+  /** The series was conceded in the desktop dialog, which already asked. */
+  readonly onSeriesConceded?: () => void;
 } = {}) {
   const viewer = useActiveSeat(seat);
   const opponentName = useOpponentName();
@@ -1259,7 +1262,7 @@ export function ConcedeControl({
           both
             ? () => {
                 setConfirming(false);
-                onConcedeSeries();
+                (onSeriesConceded ?? onConcedeSeries)();
               }
             : concede
         }

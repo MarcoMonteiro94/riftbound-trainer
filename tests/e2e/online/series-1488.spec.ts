@@ -324,3 +324,44 @@ test("a best of 3 goes through sideboarding to 2–1, on a desktop and a phone",
   await desktop.context().close();
   await phone.context().close();
 });
+
+test("either player can give the whole series up, from a desktop or from a phone", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  for (const quitter of ["desktop", "phone"] as const) {
+    const desktop = await seriesPlayer(browser, false);
+    const phone = await seriesPlayer(browser, true);
+    await Promise.all([desktop.goto("/online?mode=ranked"), phone.goto("/online?mode=ranked")]);
+    await desktop.getByTestId("play-go").click();
+    await expect(desktop.getByTestId("queue-status")).toBeVisible();
+    await phone.getByTestId("play-go").click();
+    await expect(desktop.getByTestId("match-table")).toBeVisible();
+    await expect(phone.getByTestId("match-table")).toBeVisible();
+    await playSetup(desktop, phone);
+
+    if (quitter === "desktop") {
+      // One question, one answer: the dialog already offers the game or the series.
+      await clickHeaderButton(desktop, "Concede");
+      await desktop
+        .getByTestId("concede-confirm")
+        .getByRole("button", { name: "Concede series" })
+        .click();
+    } else {
+      await clickHeaderButton(phone, "Concede series");
+      await phone
+        .getByTestId("concede-series-confirm")
+        .getByRole("button", { name: "Concede series" })
+        .click();
+    }
+
+    const [loser, winner] = quitter === "desktop" ? [desktop, phone] : [phone, desktop];
+    await expect(result(loser)).toHaveAttribute("data-kind", "over");
+    await expect(result(loser)).toContainText("You conceded the series.");
+    await expect(result(winner)).toContainText("You win the series");
+    await expect(result(winner)).toContainText("conceded the series.");
+
+    await desktop.context().close();
+    await phone.context().close();
+  }
+});

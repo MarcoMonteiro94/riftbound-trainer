@@ -58,6 +58,11 @@ export interface OnlineSeriesInput {
   readonly opponentName: string;
   /** Replays and history of this room's matches can be opened. */
   readonly history: boolean;
+  /**
+   * Why the room stopped ("This seat was opened in another tab."). The table has
+   * its own place for it; the screens that replace or cover the table say it too.
+   */
+  readonly roomError?: string | null;
 }
 
 export interface OnlineSeriesScreens {
@@ -75,6 +80,7 @@ export function useOnlineSeries({
   connection,
   opponentName,
   history,
+  roomError = null,
 }: OnlineSeriesInput): OnlineSeriesScreens {
   const controls = useSeries();
   const draft = useSideboardDraft();
@@ -103,6 +109,7 @@ export function useOnlineSeries({
   const offline = OFFLINE_TEXT[connection] ?? null;
   const sending = series?.pending === "ready" || series?.pending === "unready";
   const ready = between?.ready[seat] === true;
+  const error = roomError ?? series?.error ?? null;
   const concede = view !== undefined && view.phase !== "over" ? () => setConceding(view.id) : null;
 
   const confirm =
@@ -136,6 +143,11 @@ export function useOnlineSeries({
           data-kind="updating"
         >
           <p role="status">Updating the series…</p>
+          {roomError === null ? null : (
+            <p className={lifecycle.error} role="alert">
+              {roomError}
+            </p>
+          )}
           <button type="button" className={lifecycle.secondary} onClick={onLeaveRoom}>
             Leave room
           </button>
@@ -154,6 +166,7 @@ export function useOnlineSeries({
           conceded={view.endedBy === "concede" ? (won ? "opponent" : "you") : null}
           ranked={ranked}
           actions={actions}
+          error={roomError}
           onMinimize={onMinimize}
         />
       );
@@ -191,7 +204,7 @@ export function useOnlineSeries({
         canUnready={controls.canUnready}
         sending={sending}
         offline={offline}
-        error={series?.error ?? null}
+        error={error}
         notice={
           presence.seats[other].connected === false ? (
             <p className={lifecycle.muted} role="status">
@@ -214,7 +227,15 @@ export function useOnlineSeries({
     // Between games the board behind is still the one just played.
     game: view === undefined ? 1 : view.phase === "between" ? view.game - 1 : view.game,
     score,
-    ...(concede === null ? {} : { concede }),
+    ...(concede === null
+      ? {}
+      : {
+          concede,
+          // A refused send opens the confirmation, which shows why.
+          concedeNow: () => {
+            if (!controls.concede()) concede();
+          },
+        }),
     result: {
       render: renderResult,
       ...(view?.phase === "over"
@@ -245,7 +266,7 @@ export function useOnlineSeries({
         sending={sending}
         canUnready={controls.canUnready}
         offline={offline}
-        error={series?.error ?? null}
+        error={error}
         onReady={() => draft.send()}
         onUnready={() => controls.unready()}
         onConcede={concede ?? undefined}

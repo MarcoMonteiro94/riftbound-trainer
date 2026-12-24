@@ -104,6 +104,7 @@ function OnlineMatch({
     connection,
     opponentName,
     history: betaAccess && !room.practice && room.historyAvailable !== false,
+    roomError: error ?? null,
   });
   const plates = useOnlineSeatPlates({
     seat,

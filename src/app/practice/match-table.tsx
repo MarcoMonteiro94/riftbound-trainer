@@ -152,6 +152,8 @@ export interface OnlineSeriesChrome {
   readonly score: SeriesScore;
   /** Opens "Concede the series?"; absent once the series is over. */
   readonly concede?: () => void;
+  /** Gives the series up without asking: for a dialog that already asked. */
+  readonly concedeNow?: () => void;
   readonly result: SeriesLifecycle;
 }
 
@@ -1678,6 +1680,7 @@ function MatchHeader({
               seat={seat}
               disabled={deadConnection}
               onConcedeSeries={online?.series?.concede}
+              onSeriesConceded={online?.series?.concedeNow}
             />
           </div>
         ) : null}
