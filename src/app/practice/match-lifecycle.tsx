@@ -420,7 +420,10 @@ function Identities({ viewer }: { viewer: Seat }) {
   );
 }
 
-/** The coin toss result and, for the winner, the first-or-second choice. */
+/**
+ * Who chooses the turn order and, for that seat, the first-or-second choice: the
+ * coin toss winner, or from game 2 of a series the loser of the last game.
+ */
 function TurnOrderStep({
   viewer,
   botSeat,
@@ -438,6 +441,7 @@ function TurnOrderStep({
   const opponentName = useOpponentName();
   const [error, setError] = useState<string | null>(null);
   const winner = view.setup?.coinWinner ?? null;
+  const tossed = view.setup?.turnOrderChooser === undefined;
   const choose = (order: "first" | "second") => {
     const result = dispatch({ type: "chooseTurnOrder", seat: viewer, order });
     if (!result.ok) setError(`Couldn't choose the turn order: ${result.error.message}`);
@@ -451,7 +455,7 @@ function TurnOrderStep({
       >
         <p className={styles.promptKicker}>Setup · 2 of 3</p>
         <h2 id="toss-title" className={styles.title} ref={heading} tabIndex={-1}>
-          {opponentName} won the coin toss
+          {tossed ? `${opponentName} won the coin toss` : `${opponentName} chooses who goes first`}
         </h2>
         <p className={styles.muted} role="status">
           {botSeat
@@ -472,9 +476,11 @@ function TurnOrderStep({
     >
       <p className={styles.promptKicker}>Setup · 2 of 3</p>
       <h2 id="toss-title" className={styles.title} ref={heading} tabIndex={-1}>
-        You won the coin toss
+        {tossed ? "You won the coin toss" : "You choose who goes first"}
       </h2>
-      <p className={styles.muted}>Choose who takes the first turn.</p>
+      <p className={styles.muted}>
+        {tossed ? "" : "You lost the last game. "}Choose who takes the first turn.
+      </p>
       <div className={styles.promptChoices}>
         <button type="button" className={styles.primary} onClick={() => choose("first")}>
           Go first

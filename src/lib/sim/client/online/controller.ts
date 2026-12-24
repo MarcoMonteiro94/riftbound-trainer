@@ -19,6 +19,7 @@ import { createAutoResolveMemory } from "./auto-resolve-memory";
 import { DEFAULT_MATCH_COSMETICS, EMPTY_ALT_ART } from "../table-decor";
 import type { DispatchResult, HistoryStep, LogEntry, MatchHistory } from "../match-controller";
 import { createRemoteExtensions } from "./extensions";
+import { createSeriesExtension } from "./extensions/series";
 import type {
   LocalRemoteIntent,
   PendingRemoteIntent,
@@ -79,7 +80,8 @@ export function createRemoteMatchController(
   options: RemoteMatchControllerOptions,
 ): RemoteMatchController {
   const { connection, seat, onSnapshot } = options;
-  const extensions = createRemoteExtensions();
+  const series = createSeriesExtension();
+  const extensions = createRemoteExtensions(series);
   let snapshot = options.initial;
   let defs: CardDefinitionMap = { ...snapshot.defs };
   let version = 0;
@@ -533,6 +535,9 @@ export function createRemoteMatchController(
       if (connection.status !== "connected") return;
       connection.send({ type: "rematch", v: PROTOCOL_VERSION });
     },
+    getSeries: () => series.get(),
+    sendSeriesReady: (changes) => series.ready(changes, api),
+    concedeSeries: () => series.concede(api),
   };
   return controller;
 }

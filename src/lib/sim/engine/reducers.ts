@@ -142,6 +142,7 @@ export const chooseBattlefield: Reducer<"chooseBattlefield"> = (
     picks: { p1: null, p2: null },
     picked: { p1: true, p2: true },
     coinWinner: winner,
+    ...(loser ? { turnOrderChooser: loser } : {}),
   };
   draft.turn.phase = "turnOrder";
   events.push({ kind: "coinToss", winner, ...(loser ? { previousLoser: true as const } : {}) });

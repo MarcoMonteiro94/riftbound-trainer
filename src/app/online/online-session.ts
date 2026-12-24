@@ -156,10 +156,27 @@ function runtimeOnlineWsUrl(): string | undefined {
 }
 
 /**
+ * Melhor de 3 (#1488): `?series=1` diz ao servidor que a página sabe jogar série.
+ * Ligar só junto com as telas.
+ */
+export const ONLINE_SERIES_ENABLED: boolean = false;
+
+export function withSeriesCapability(url: string, enabled = ONLINE_SERIES_ENABLED): string {
+  if (!enabled) return url;
+  const parsed = new URL(url);
+  parsed.searchParams.set("series", "1");
+  return parsed.toString();
+}
+
+/**
  * Runtime override when present, else `NEXT_PUBLIC_ONLINE_WS_URL`, else ws(s)://<host>:3001/ws for
  * local play.
  */
 export function onlineWsUrl(): string {
+  return withSeriesCapability(baseOnlineWsUrl());
+}
+
+function baseOnlineWsUrl(): string {
   const runtime = runtimeOnlineWsUrl();
   if (runtime !== undefined) return withWsPath(runtime);
   const configured = process.env.NEXT_PUBLIC_ONLINE_WS_URL;

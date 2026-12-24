@@ -325,7 +325,7 @@ const sideboardCount = (list: DeckList): number =>
  * What one viewer learns about the series. `null` is a spectator. The only
  * thing about a sideboard that reaches the other side is how many cards it has.
  */
-export function seriesView(series: SeriesState, viewer: Seat | null): SeriesView {
+export function seriesView(series: SeriesState, viewer: Seat | null, now?: number): SeriesView {
   const between = series.between;
   const last = series.games.at(-1)?.result;
   return {
@@ -347,6 +347,9 @@ export function seriesView(series: SeriesState, viewer: Seat | null): SeriesView
       : {
           between: {
             deadlineAt: betweenDeadline(between),
+            ...(now === undefined
+              ? {}
+              : { remainingMs: Math.max(0, betweenDeadline(between) - now) }),
             sideboarding: between.sideboarding,
             chooser: last?.winner ? opponentOf(last.winner) : null,
             ready: { p1: between.ready.p1 === true, p2: between.ready.p2 === true },
@@ -358,5 +361,8 @@ export function seriesView(series: SeriesState, viewer: Seat | null): SeriesView
       p2: sideboardCount(series.lists.p2),
     },
     ...(viewer === null ? {} : { deck: between?.submitted[viewer] ?? series.lists[viewer] }),
+    ...(viewer === null || between?.submitted[viewer] === undefined
+      ? {}
+      : { previousDeck: series.lists[viewer] }),
   };
 }

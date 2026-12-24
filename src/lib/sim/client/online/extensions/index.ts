@@ -9,8 +9,12 @@ import { createRankedResultExtension } from "./ranked-result";
 import { createRematchExtension } from "./rematch";
 import { createRetryExtension } from "./retry";
 
-export function createRemoteExtensions(): readonly RemoteControllerExtension[] {
+/** `extra`: extensões que o controller também chama direto (a da série). */
+export function createRemoteExtensions(
+  ...extra: readonly RemoteControllerExtension[]
+): readonly RemoteControllerExtension[] {
   return [
+    ...extra,
     createRematchExtension(),
     createRetryExtension(),
     createQueueExtension(),

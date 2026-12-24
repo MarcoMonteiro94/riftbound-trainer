@@ -107,9 +107,10 @@ jogo e de cada mudança:
 | --------------------------------------------------------------------------------------- | ------------- | ----------------------------------------- |
 | `id`, `bestOf`, `game`, `wins`, `games[{matchId,winner}]`, `phase`, `winner`, `endedBy` | todos         | sim                                       |
 | `usedBattlefields`                                                                      | todos         | sim (já foram revelados)                  |
-| `between { deadlineAt, sideboarding, chooser, ready{p1,p2} }`                           | todos         | sim                                       |
+| `between { deadlineAt, remainingMs, sideboarding, chooser, ready{p1,p2} }`              | todos         | sim                                       |
 | `sideboardCount {p1,p2}`                                                                | todos         | sim: é a única coisa pública do sideboard |
 | `deck` (lista do próximo jogo, com sideboard)                                           | **só o dono** | não; espectador não recebe                |
+| `previousDeck` (base das trocas, só depois de enviar uma lista diferente)               | **só o dono** | não; espectador não recebe                |
 
 ## Queda, prazo e reinício
 
@@ -138,3 +139,23 @@ de torneio (a quantidade é pública), mas não troca.
 Telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
 2º jogo em diante, quem escolhe é o perdedor); persona trocar cartas; replay de jogo 2+ aberto num
 site publicado antes desta mudança (o motor antigo não conhece os dois campos).
+
+## Cliente (#1488)
+
+A página só recebe a série se abrir o WebSocket com `?series=1`, o que fica desligado em
+`ONLINE_SERIES_ENABLED` até existirem as telas.
+
+- O controller remoto guarda a última mensagem `series` (`getSeries()`); como o servidor a manda
+  depois de cada `welcome` e `matchStart`, um controller recriado não herda nada. No lobby não há
+  série.
+- O prazo entre jogos é contado no relógio do navegador a partir de `between.remainingMs`.
+- O rascunho das trocas parte de `previousDeck ?? deck`. Depois de reconectar já pronto,
+  `draftFrom(previousDeck, deck)` refaz os pares.
+
+O que as telas em estudo pedem e o protocolo ainda não tem:
+
+- Desfazer o "pronto" ("Change again"): reenviar `seriesReady` troca a lista, mas o assento continua
+  pronto e o jogo começa quando o outro confirma.
+- Escolher quem começa antes do jogo: o servidor só aceita a escolha dentro do jogo
+  (`chooseTurnOrder`).
+- Saber no lobby que a sala é `bo3`: `RoomView` não diz.

@@ -286,6 +286,12 @@ export function OnlineRoom({
           return;
         }
         case "error": {
+          // A recusa de um pedido da série é dela, não do banner de deck (#1488).
+          const current = controllerRef.current;
+          if (current?.getSeries()?.pending) {
+            current.applyServerMessage(message);
+            return;
+          }
           if (message.code === "invalid_deck") {
             setDeckError({ message: message.message, issues: message.issues ?? [] });
             setError(null);
@@ -327,7 +333,10 @@ export function OnlineRoom({
           return;
         }
         // Only sent to sockets that asked for series messages (#1487).
-        case "series":
+        case "series": {
+          controllerRef.current?.applyServerMessage(message);
+          return;
+        }
         case "queue":
         case "pong":
           return;
