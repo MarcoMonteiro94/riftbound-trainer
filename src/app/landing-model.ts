@@ -59,7 +59,7 @@ export const SPOTLIGHT_ROTATION = [
   "Incinerate",
   "Tibbers",
   "Firestorm",
-  "Vanguard Sergeant",
+  "Vanguard Captain",
   "Confront",
   "Gust",
   "Disintegrate",
