@@ -436,6 +436,50 @@ describe("best of 3 rooms (#1487)", () => {
     expect(match.deckMeta!.p2!.champion).toBe(champion);
   });
 
+  it.each([
+    ["p1", "p2"],
+    ["p2", "p1"],
+  ] as const)("does not make %s wait long for %s once they left", async (stays, leaves) => {
+    // Ready first, then the other one leaves; and the other way around.
+    for (const readyFirst of [true, false]) {
+      const t = await table();
+      await lose(t, "p2");
+      if (readyFirst) await ready(t, stays);
+      await t.manager.handleDisconnect(t[leaves]);
+      await t.manager.drain();
+      if (!readyFirst) await ready(t, stays);
+      expect(view(t[stays]).between!.deadlineAt).toBe(t.timers.now + 30_000);
+      await t.timers.advance(t.manager, 30_000 - 1);
+      expect(view(t[stays]).game).toBe(2);
+      expect(view(t[stays]).phase).toBe("between");
+      await t.timers.advance(t.manager, 1);
+      expect(view(t[stays]).phase).toBe("game");
+    }
+  });
+
+  it("gives the whole window back to whoever returns in time", async () => {
+    const t = await table();
+    await lose(t, "p2");
+    const deadline = view(t.p1).between!.deadlineAt;
+    await ready(t, "p1");
+    await t.manager.handleDisconnect(t.p2);
+    await t.manager.drain();
+    expect(view(t.p1).between!.deadlineAt).toBeLessThan(deadline);
+
+    await t.timers.advance(t.manager, 10_000);
+    const back = new TestConnection("p2");
+    await send(t, back, {
+      type: "hello",
+      v: V,
+      action: "resume",
+      roomCode: t.code,
+      token: t.token2,
+    });
+    expect(view(t.p1).between!.deadlineAt).toBe(deadline);
+    await t.timers.advance(t.manager, 60_000);
+    expect(view(t.p1).phase).toBe("between");
+  });
+
   it("refuses an impossible swap and a message for another game", async () => {
     const t = await table();
     await lose(t, "p2");

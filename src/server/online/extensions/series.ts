@@ -2,12 +2,14 @@
  * Extensão da melhor de 3 (#1487): o prazo entre jogos. Vencido, o próximo jogo
  * começa com o deck atual de quem não respondeu. Sem ninguém no assento o jogo
  * não começa (nada de série avançando sozinha depois de um restart); quem
- * voltar ganha um prazo novo.
+ * voltar ganha um prazo novo. Quem está pronto não espera mais de 30 s por
+ * quem saiu.
  */
 
 import { startNextSeriesGame } from "../room-match";
 import { SEATS } from "../room-support";
-import { extendSeriesDeadline, publishSeries, seriesOf } from "../series";
+import { betweenDeadline } from "@/lib/sim/online";
+import { extendSeriesDeadline, publishSeries, seriesOf, syncSeriesHurry } from "../series";
 import type { RoomRuntime } from "../room-runtime";
 import type { ActiveRoom, RoomScheduleHandle } from "../room-types";
 import type { RoomExtension } from "./types";
@@ -28,7 +30,7 @@ export function createSeriesExtension(rt: RoomRuntime): RoomExtension {
     if (rt.roomsByCode.get(room.record.code) !== room) return;
     const between = seriesOf(room)?.between;
     if (between === null || between === undefined) return;
-    if (rt.now() < between.deadlineAt) {
+    if (rt.now() < betweenDeadline(between)) {
       arm(room);
       return;
     }
@@ -40,13 +42,28 @@ export function createSeriesExtension(rt: RoomRuntime): RoomExtension {
     clear(room);
     const between = seriesOf(room)?.between;
     if (between === null || between === undefined) return;
-    const ms = Math.max(minimumMs, between.deadlineAt - rt.now());
+    const ms = Math.max(minimumMs, betweenDeadline(between) - rt.now());
     timers.set(
       room,
       rt.schedule(() => {
         void rt.enqueueRoom(room, () => expire(room)).catch((error: unknown) => rt.onError(error));
       }, ms),
     );
+  };
+
+  /** A seat came or went between games. */
+  const onPresence = (room: ActiveRoom): void => {
+    if (!seriesOf(room)?.between) return;
+    void rt
+      .enqueueRoom(room, async () => {
+        if (rt.roomsByCode.get(room.record.code) !== room || !seriesOf(room)?.between) return;
+        // Without a timer, the deadline passed with nobody here.
+        const late = !timers.has(room) && (await extendSeriesDeadline(rt, room));
+        const hurried = await syncSeriesHurry(rt, room);
+        if (late || hurried) await publishSeries(rt, room);
+        else if (!timers.has(room)) arm(room);
+      })
+      .catch((error: unknown) => rt.onError(error));
   };
 
   return {
@@ -60,17 +77,8 @@ export function createSeriesExtension(rt: RoomRuntime): RoomExtension {
     onRoomLoaded(room) {
       arm(room);
     },
-    onSeatConnected(room) {
-      if (timers.has(room) || !seriesOf(room)?.between) return;
-      // The deadline passed with nobody here.
-      void rt
-        .enqueueRoom(room, async () => {
-          if (timers.has(room) || rt.roomsByCode.get(room.record.code) !== room) return;
-          if (await extendSeriesDeadline(rt, room)) await publishSeries(rt, room);
-          else arm(room);
-        })
-        .catch((error: unknown) => rt.onError(error));
-    },
+    onSeatConnected: onPresence,
+    onSeatDisconnected: onPresence,
     onRoomDiscarded(room) {
       clear(room);
     },

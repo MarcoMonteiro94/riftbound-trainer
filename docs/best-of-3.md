@@ -47,7 +47,9 @@ Regras por transição:
 - Sideboard: trocas 1 por 1 sobre a lista do jogo anterior (acumulam na série). Quem não responde
   até o prazo segue com o deck atual. Reenviar antes do próximo jogo substitui o envio anterior.
 
-Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem.
+Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem. Com um assento pronto e o outro
+desconectado, o próximo jogo começa em no máximo 30 s (persona conta como presente); se o ausente
+voltar antes, vale o prazo original.
 
 ## O que é gravado e onde
 

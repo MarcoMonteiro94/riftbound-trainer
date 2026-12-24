@@ -38,6 +38,31 @@ export interface SeriesBetween {
   readonly ready: Partial<Record<Seat, boolean>>;
   /** Lists for the next game, only for seats that changed something. */
   readonly submitted: Partial<Record<Seat, DeckList>>;
+  /** An earlier start, while the only ready seat waits for one who left. */
+  readonly hurryAt?: number;
+}
+
+/** When the next game starts without waiting any longer. */
+export function betweenDeadline(between: SeriesBetween): number {
+  return Math.min(between.deadlineAt, between.hurryAt ?? between.deadlineAt);
+}
+
+/**
+ * Whoever stayed and is ready does not wait out the whole window for someone
+ * who left: the game starts at `hurryAt`, unless the other one comes back.
+ */
+export function hurrySeries(
+  series: SeriesState,
+  present: Readonly<Record<Seat, boolean>>,
+  hurryAt: number,
+): SeriesState {
+  const between = series.between;
+  if (between === null) return series;
+  const ready = SEATS.filter((seat) => between.ready[seat] === true);
+  const waiting = ready.length === 1 && present[ready[0]!] && !present[opponentOf(ready[0]!)];
+  if (waiting === (between.hurryAt !== undefined)) return series;
+  const { hurryAt: previous, ...rest } = between;
+  return { ...series, between: waiting ? { ...rest, hurryAt } : rest };
 }
 
 export interface SeriesState {
@@ -322,7 +347,7 @@ export function seriesView(series: SeriesState, viewer: Seat | null): SeriesView
       ? {}
       : {
           between: {
-            deadlineAt: between.deadlineAt,
+            deadlineAt: betweenDeadline(between),
             sideboarding: between.sideboarding,
             chooser: last?.winner ? opponentOf(last.winner) : null,
             ready: { p1: between.ready.p1 === true, p2: between.ready.p2 === true },

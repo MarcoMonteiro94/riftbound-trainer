@@ -162,6 +162,37 @@ describe("#1487 queue format", () => {
     expect(first.messages.some((message) => message.type === "series")).toBe(true);
   });
 
+  it.each(["casual", "ranked"] as const)(
+    "keeps a %s single game as before for pages that predate series",
+    async (mode) => {
+      const f = setup();
+      const a = new TestConnection("a", { series: false });
+      const b = new TestConnection("b", { series: false });
+      await join(f, a, { mode });
+      await join(f, b, { mode, deck: GAREN });
+      const room = roomOf(f, a)!;
+      expect(queueState(a)).toMatchObject({ state: "matched", mode });
+      expect(room.record).not.toHaveProperty("series");
+      const match = await f.store.getMatch(room.record.currentMatchId!);
+      expect(Object.keys(match!.config).sort()).toEqual(["mode", "players", "seed", "setup"]);
+
+      await f.manager.handleMessage(a, {
+        type: "intent",
+        v: V,
+        intentId: "concede",
+        expectedSeq: 0,
+        intent: { type: "concede", seat: "p1" },
+      });
+      expect(room.status).toBe("finished");
+      for (const connection of [a, b]) {
+        await f.manager.handleMessage(connection, { type: "rematch", v: V });
+        expect(connection.messages.some((message) => message.type === "series")).toBe(false);
+      }
+      expect(room.status).toBe("playing");
+      expect(room.record).not.toHaveProperty("series");
+    },
+  );
+
   it("keeps a single game as before when the ticket has no format", async () => {
     const f = setup();
     const old = new TestConnection("old", { series: false });
@@ -317,6 +348,43 @@ describe("#1487 abandoned Ranked series", () => {
     expect(await f.store.getMatchHistoryDetails(matchId)).not.toBeNull();
     expect(await f.store.findRoomByCode(roomCode!)).toBeNull();
     expect(await f.store.listExpiredSeriesRooms(Number.MAX_SAFE_INTEGER)).toEqual([]);
+  });
+});
+
+describe("#1487 a persona waiting between games", () => {
+  async function betweenGames() {
+    const f = setup({ persona: { enabled: true, maxConcurrentMatches: 3 } });
+    const person = new TestConnection("person");
+    await join(f, person, { bestOf: 3 });
+    await f.advance(20_000);
+    const room = roomOf(f, person)!;
+    await f.manager.handleMessage(person, {
+      type: "intent",
+      v: V,
+      intentId: "concede",
+      expectedSeq: room.session!.seq,
+      intent: { type: "concede", seat: "p1" },
+    });
+    return { f, person, room };
+  }
+  const games = (room: ReturnType<typeof roomOf>) => room!.record.series!.state!.games.length;
+
+  it("counts as present: a person still choosing keeps the whole window", async () => {
+    const { f, room } = await betweenGames();
+    await f.advance(60_000);
+    expect(room.record.series!.state!.between).toMatchObject({ ready: { p2: true } });
+    expect(room.record.series!.state!.between).not.toHaveProperty("hurryAt");
+    expect(games(room)).toBe(1);
+  });
+
+  it("does not wait more than 30 s for a person who left", async () => {
+    const { f, person, room } = await betweenGames();
+    await f.advance(15_000);
+    expect(room.record.series!.state!.between).toMatchObject({ ready: { p2: true } });
+    await f.manager.handleDisconnect(person);
+    await f.manager.drain();
+    await f.advance(30_000);
+    expect(games(room)).toBe(2);
   });
 });
 
