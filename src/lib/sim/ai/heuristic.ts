@@ -2,6 +2,7 @@ import {
   allEffects,
   cardInstanceId,
   getMight,
+  keywordsOf,
   ASSIGN_COMBAT_DAMAGE,
   nextInt,
   objectsMatching,
@@ -9,6 +10,7 @@ import {
   type BattlefieldState,
   type CardDefinition,
   type CardInstanceId,
+  type ChainItem,
   type ContinuousEffect,
   type EvalContext,
   type IntentInput,
@@ -16,6 +18,7 @@ import {
   type ObjectRef,
   type Step,
 } from "@/lib/sim/engine";
+import { evaluateCondition } from "@/lib/sim/engine/dsl/evaluate";
 import { MIGHT_EFFECTS } from "@/lib/sim/engine/effect-filters";
 import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
 import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
@@ -356,26 +359,31 @@ function targetFilter(target: ObjectRef, filters: StepFilters): ObjectFilter | u
   return target;
 }
 
+/** Contexto para ler filtros e condições do assento do bot. */
+function ownContext(input: BotInput): EvalContext {
+  return {
+    defs: input.defs,
+    rules: input.rules,
+    source: null,
+    sourceType: "spell",
+    controller: input.seat,
+    bindings: {},
+  };
+}
+
 function targetPresence(
   filter: ObjectFilter | undefined,
   input: BotInput,
+  among?: ReadonlySet<CardInstanceId>,
 ): { readonly friendly: boolean; readonly enemy: boolean } | undefined {
   if (filter === undefined) return undefined;
   try {
-    const ctx: EvalContext = {
-      defs: input.defs,
-      rules: input.rules,
-      source: null,
-      sourceType: "spell",
-      controller: input.seat,
-      bindings: {},
-    };
-    const ids = objectsMatching(input.view, filter, ctx);
+    const ids = objectsMatching(input.view, filter, ownContext(input));
     let friendly = false;
     let enemy = false;
     for (const id of ids) {
       const card = input.view.cards[id];
-      if (!card) continue;
+      if (!card || (among && !among.has(id))) continue;
       if (card.controller === input.seat) friendly = true;
       else enemy = true;
     }
@@ -786,16 +794,232 @@ function moveLocationScore(
   }, 0);
 }
 
+/*
+ * #1473: regras lidas da carta, da Legend ou do efeito (nunca do nome do deck).
+ */
+
+/** Jogar a carta que libera a habilidade da Legend sem gastar a energia dela. */
+const LEGEND_SETUP_BONUS = 6;
+/** Acima das jogadas que gastariam a energia da habilidade antes de ela ser ativada. */
+const LEGEND_ABILITY_SCORE = 20;
+/** Baixar unidade antes de gastar a energia com outra carta. */
+const UNIT_FIRST = 6;
+/** Qualquer unidade num campo recebe o Equipment antes das que estão na Base. */
+const FIELD_FIRST = 100;
+
+/**
+ * A habilidade ativada da própria Legend, pronta, que pede uma carta jogada no turno
+ * ("Use only if you've played an Equipment this turn").
+ */
+function gatedLegend(input: BotInput) {
+  const legend = input.view.players[input.seat].legendZone[0];
+  const card = legend === undefined ? undefined : input.view.cards[legend];
+  if (!card || card.exhausted) return undefined;
+  for (const ability of input.defs[card.defId]?.abilities ?? []) {
+    if (ability.kind !== "activated") continue;
+    const condition = ability.condition;
+    if (condition?.kind !== "playedThisTurn" || condition.whose !== "you") continue;
+    return {
+      id: card.id,
+      abilityId: ability.id,
+      energy: ability.cost.energy ?? 0,
+      condition,
+      met: evaluateCondition(input.view, condition, ownContext(input)),
+    };
+  }
+  return undefined;
+}
+
+/** O item da Chain que pergunta: o nomeado, o que resolve ou o Pending mais antigo (a ordem do motor). */
+function askingItem({ view }: BotInput): ChainItem | undefined {
+  const id = view.pendingDecision?.params.chainItem ?? view.chain.resolvingItem;
+  return view.chain.items.find((item) =>
+    typeof id === "string" ? item.id === id : item.status === "pending",
+  );
+}
+
+/**
+ * Para quem vai um Equipment: no Equip e no [Quick-Draw], a melhor unidade própria (a de um
+ * campo primeiro); no [Weaponmaster], um Equipment solto vale e tirar um já anexado não.
+ */
+function attachChoiceScore(
+  input: BotInput,
+  answer: readonly unknown[],
+  unitAt: (id: string) => Unit,
+): number | undefined {
+  const { view, seat } = input;
+  const params = view.pendingDecision!.params;
+  if (params.action !== undefined) return undefined;
+  const source = typeof params.source === "string" ? params.source : undefined;
+  const abilityId = source === undefined ? askingItem(input)?.abilityId : undefined;
+  const chosen = answer.flatMap((id) => {
+    const card = typeof id === "string" ? view.cards[cardInstanceId(id)] : undefined;
+    return card ? [card] : [];
+  });
+  if (abilityId?.startsWith("kw:weaponmaster")) {
+    return chosen.reduce(
+      (total, card) =>
+        total +
+        (card.attachedTo === undefined ? 1 + (definition(input, card.id)?.mightBonus ?? 0) : -1),
+      0,
+    );
+  }
+  // Ativar o [Equip] pergunta antes de o item entrar na Chain: a fonte é o gear já na mesa.
+  const equipping =
+    source !== undefined &&
+    definition(input, source)?.keywords?.some((keyword) => keyword.id === "equip") === true &&
+    view.players[seat].base.includes(cardInstanceId(source));
+  if (!equipping && !abilityId?.startsWith("kw:quickDraw")) return undefined;
+  return chosen.reduce((total, card) => {
+    const unit = unitAt(card.id);
+    if (!unit.friendly) return total - unit.might - 1;
+    const fielded = view.battlefields.some((field) => field.units.includes(card.id));
+    return total + unit.might + 1 + (fielded ? FIELD_FIRST : 0) + (card.token ? 0 : 0.5);
+  }, 0);
+}
+
+/** As escolhas que recebem Might num efeito, na ordem em que ele as pede, com o sinal de cada. */
+function mightChoices(step: Step | undefined) {
+  const parts = step?.kind === "sequence" ? step.steps : [];
+  return parts.flatMap((part) => {
+    if (part.kind !== "choose") return [];
+    const give = parts.find(
+      (other) =>
+        other.kind === "giveMight" &&
+        typeof other.target === "object" &&
+        "bound" in other.target &&
+        other.target.bound === part.bind,
+    );
+    if (give?.kind !== "giveMight") return [];
+    return [{ ...part, sign: isNegativeAmount(give.amount) ? -1 : 1 }];
+  });
+}
+
+/**
+ * Carta com bônus e penalidade de Might (Defiant Dance): o bônus vai na unidade própria e a
+ * penalidade na inimiga. A visão não numera a escolha (a jogada ainda não está na Chain): é a
+ * segunda quando uma candidata da primeira já não é opção. O [Deflect] de uma inimiga também
+ * tira a opção (o das próprias não se aplica), por isso ela não conta.
+ */
+function mightSwingScore(
+  input: BotInput,
+  answer: readonly unknown[],
+  unitAt: (id: string) => Unit,
+): number | undefined {
+  const { view, defs, rules } = input;
+  const { action, source } = view.pendingDecision!.params;
+  if (action !== "giveMight") return undefined;
+  const item = source === undefined ? askingItem(input) : undefined;
+  const card = typeof source === "string" ? source : item?.sourceId;
+  const choices = mightChoices(definition(input, card)?.effect);
+  const first = choices[0];
+  if (!first || !choices.some((c) => c.sign < 0) || !choices.some((c) => c.sign > 0)) {
+    return undefined;
+  }
+  const options = new Set<unknown>(view.pendingDecision!.options);
+  const second =
+    item?.frame?.targets[first.bind] !== undefined ||
+    objectsMatching(view, first.filter, ownContext(input), { targeting: true }).some(
+      (id) =>
+        !options.has(id) &&
+        (view.cards[id]!.controller === input.seat ||
+          !keywordsOf(view, defs, id, rules.effectProviders).some((k) => k.id === "deflect")),
+    );
+  const sign = choices[second ? 1 : 0]?.sign ?? 1;
+  return answer.reduce<number>((total, id) => {
+    if (typeof id !== "string" || !view.cards[cardInstanceId(id)]) return total;
+    const unit = unitAt(id);
+    return total + (unit.friendly === sign > 0 ? unit.might + 1 : -unit.might - 1);
+  }, 0);
+}
+
+/** De que lado um passo quer o alvo: ferir pede inimigo (-1), reforçar pede aliado (1). */
+function sideOf(step: Step): -1 | 1 | undefined {
+  switch (step.kind) {
+    case "kill":
+    case "banish":
+    case "stun":
+    case "deal":
+      return -1;
+    case "buff":
+      return 1;
+    case "giveMight":
+      return isNegativeAmount(step.amount) ? -1 : 1;
+    default:
+      return undefined;
+  }
+}
+
+/** Os passos de um efeito que sempre rodam ou só dependem de uma condição (sem "may" e modos). */
+function plainSteps(step: Step | undefined): Step[] {
+  switch (step?.kind) {
+    case undefined:
+      return [];
+    case "sequence":
+      return step.steps.flatMap(plainSteps);
+    case "if":
+    case "ifYouDid":
+      return [...plainSteps(step.then), ...plainSteps(step.else)];
+    default:
+      return [step!];
+  }
+}
+
+/**
+ * Remoção, atordoamento ou bônus cujo alvo obrigatório só existe do lado errado. Filtro que já
+ * fixa o lado ("kill a friendly unit") é a carta que manda.
+ */
+function onlyWrongSide(input: BotInput, effect: Step | undefined, cardId: CardInstanceId) {
+  const steps = plainSteps(effect);
+  // Uma carta virada para baixo só escolhe no campo onde está.
+  const hiddenAt = input.view.battlefields.find(
+    (field) => field.facedown === cardId || field.facedownExtra?.includes(cardId),
+  );
+  const among = hiddenAt && new Set(hiddenAt.units);
+  return steps.some((step) => {
+    const side = sideOf(step);
+    const target = "target" in step ? (step.target as ObjectRef) : undefined;
+    if (side === undefined || typeof target !== "object" || !("bound" in target)) return false;
+    const choice = steps.find((other) => other.kind === "choose" && other.bind === target.bound);
+    if (choice?.kind !== "choose" || typeof choice.count !== "object") return false;
+    if (!("exact" in choice.count) || choice.filter.controller !== undefined) return false;
+    if (choice.filter.zone !== undefined && choice.filter.zone !== "board") return false;
+    const presence = targetPresence(choice.filter, input, among);
+    return presence !== undefined && !(side > 0 ? presence.friendly : presence.enemy);
+  });
+}
+
+/** Uma Legend que desvira, sem nada virado para desvirar. */
+function wastedReady(input: BotInput): boolean {
+  const item = askingItem(input);
+  if (item?.sourceId === undefined) return false;
+  if (definition(input, item.sourceId)?.type !== "legend") return false;
+  const effect = effectOfItem(input.view, item, input.defs);
+  if (effect?.kind !== "ready") return false;
+  const { target } = effect;
+  const ids =
+    target === "self"
+      ? [item.sourceId]
+      : typeof target === "object" && "bound" in target
+        ? item.frame?.bindings[target.bound]
+        : undefined;
+  return Array.isArray(ids) && !ids.some((id) => input.view.cards[cardInstanceId(id)]?.exhausted);
+}
+
 function decisionScore(
   input: BotInput,
   answer: unknown,
   weights: HeuristicWeights,
   board: ReadonlyMap<CardInstanceId, readonly Unit[]>,
   unitAt: (id: string) => Unit,
-): number {
+): number | null {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
     case "yesNo": {
+      // #1473: não é candidata, para o ruído do nível não a sortear (como no #824).
+      if (answer === true && decision.params.keyword === undefined && wastedReady(input)) {
+        return null;
+      }
       const effect = topEffect(input);
       const step = effect?.kind === "may" || effect?.kind === "payToDo" ? effect.step : effect;
       const cost = decision.params.cost;
@@ -810,6 +1034,9 @@ function decisionScore(
     }
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
+      const known =
+        attachChoiceScore(input, answer, unitAt) ?? mightSwingScore(input, answer, unitAt);
+      if (known !== undefined) return known;
       const effect = topEffect(input);
       const action = decision.params.action;
       const support =
@@ -939,6 +1166,16 @@ export function createHeuristicBot(
         candidates.flatMap((intent) => (intent.type === "hide" ? [intent.cardId] : [])),
       );
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
+      const legend = gatedLegend(input);
+      /** Bônus da carta que libera a habilidade da Legend e deixa a energia dela. */
+      function legendSetup(def: CardDefinition): number {
+        if (!legend || legend.met) return 0;
+        const { type, tag } = legend.condition;
+        const matches =
+          (type === undefined || def.type === type) &&
+          (tag === undefined || def.tags.includes(tag));
+        return matches && spareEnergy - def.energyCost >= legend.energy ? LEGEND_SETUP_BONUS : 0;
+      }
       function score(intent: IntentInput): number | null {
         switch (intent.type) {
           case "standardMove": {
@@ -971,6 +1208,8 @@ export function createHeuristicBot(
               const destination =
                 intent.location?.kind === "battlefield" ? intent.location.id : undefined;
               return (
+                UNIT_FIRST +
+                legendSetup(def) +
                 (1 + might) * scoring.unit +
                 spent +
                 value +
@@ -978,7 +1217,14 @@ export function createHeuristicBot(
               );
             }
             if (hideable.has(intent.cardId) && !facingOpponent) return -1;
-            if (def.type === "gear") return gearValue(def, scoring) + spent;
+            if (def.type === "gear") return gearValue(def, scoring) + spent + legendSetup(def);
+            // #1473: não é candidata, para o ruído do nível não a sortear (como no #824).
+            if (
+              def.type === "spell" &&
+              onlyWrongSide(input, def.effect, cardInstanceId(intent.cardId))
+            ) {
+              return null;
+            }
             return value > 0
               ? value +
                   spent +
@@ -990,6 +1236,9 @@ export function createHeuristicBot(
           case "activateAbility": {
             const def = definition(input, intent.sourceId);
             if (!def) return -1;
+            if (intent.sourceId === legend?.id && intent.abilityId === legend.abilityId) {
+              return LEGEND_ABILITY_SCORE;
+            }
             if (intent.abilityId.startsWith("kw:equip:")) {
               const card = input.view.cards[cardInstanceId(intent.sourceId)];
               // Re-attaching an attached Equipment every turn just burns runes.

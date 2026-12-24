@@ -1,0 +1,24 @@
+{
+  "deck": "irelia-blade-dancer",
+  "opponent": "fiora-grand-duelist",
+  "seat": "p1",
+  "game": 1,
+  "seq": 6,
+  "mainChoice": {
+    "type": "playCard",
+    "seat": "p1",
+    "cardId": "c117",
+    "payWith": [
+      { "runeId": "c124", "ability": "exhaust" },
+      { "runeId": "c125", "ability": "exhaust" }
+    ]
+  },
+  "intents": [
+    { "type": "chooseBattlefield", "seat": "p1", "index": 2 },
+    { "type": "chooseBattlefield", "seat": "p2", "index": 2 },
+    { "type": "chooseTurnOrder", "seat": "p1", "order": "first" },
+    { "type": "mulligan", "seat": "p1", "cardIds": ["c108", "c110"] },
+    { "type": "mulligan", "seat": "p2", "cardIds": ["c112", "c114"] },
+    { "type": "startGame", "seat": "p1" }
+  ]
+}

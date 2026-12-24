@@ -1,0 +1,346 @@
+{
+  "deck": "azir-emperor-of-the-sands",
+  "opponent": "reksai-void-burrower",
+  "seat": "p1",
+  "game": 0,
+  "seq": 107,
+  "mainChoice": { "type": "decide", "seat": "p1", "decisionId": "dc292", "answer": [] },
+  "intents": [
+    { "type": "chooseBattlefield", "seat": "p1", "index": 0 },
+    { "type": "chooseBattlefield", "seat": "p2", "index": 1 },
+    { "type": "chooseTurnOrder", "seat": "p1", "order": "first" },
+    { "type": "mulligan", "seat": "p1", "cardIds": ["c109", "c111"] },
+    { "type": "mulligan", "seat": "p2", "cardIds": ["c112", "c113"] },
+    { "type": "startGame", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c110",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [
+        { "runeId": "c124", "ability": "exhaust" },
+        { "runeId": "c125", "ability": "exhaust" }
+      ]
+    },
+    { "type": "endTurn", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c133",
+      "location": { "kind": "base", "seat": "p2" },
+      "payWith": [
+        { "runeId": "c130", "ability": "exhaust" },
+        { "runeId": "c131", "ability": "exhaust" },
+        { "runeId": "c132", "ability": "exhaust" }
+      ]
+    },
+    { "type": "endTurn", "seat": "p2" },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c12",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [
+        { "runeId": "c124", "ability": "exhaust" },
+        { "runeId": "c125", "ability": "exhaust" },
+        { "runeId": "c137", "ability": "exhaust" },
+        { "runeId": "c138", "ability": "exhaust" }
+      ]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c129",
+      "abilityId": "kw:equip:0",
+      "payWith": [{ "runeId": "c124", "ability": "recycle" }]
+    },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "endTurn", "seat": "p1" },
+    {
+      "type": "standardMove",
+      "seat": "p2",
+      "unitIds": ["c136"],
+      "destination": { "kind": "battlefield", "id": "c106" }
+    },
+    { "type": "passFocus", "seat": "p2" },
+    { "type": "passFocus", "seat": "p1" },
+    { "type": "decide", "seat": "p2", "decisionId": "dc151", "answer": true },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "decide", "seat": "p2", "decisionId": "dc152", "answer": ["c14"] },
+    { "type": "decide", "seat": "p2", "decisionId": "dc154", "answer": "c106" },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c121",
+      "location": { "kind": "battlefield", "id": "c106" },
+      "payWith": [
+        { "runeId": "c145", "ability": "exhaust" },
+        { "runeId": "c146", "ability": "exhaust" }
+      ]
+    },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c147",
+      "location": { "kind": "battlefield", "id": "c107" }
+    },
+    { "type": "decide", "seat": "p2", "decisionId": "dc167", "answer": false },
+    { "type": "endTurn", "seat": "p2" },
+    {
+      "type": "standardMove",
+      "seat": "p1",
+      "unitIds": ["c142"],
+      "destination": { "kind": "battlefield", "id": "c107" }
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c117",
+      "location": { "kind": "battlefield", "id": "c107" },
+      "payWith": [
+        { "runeId": "c125", "ability": "exhaust" },
+        { "runeId": "c137", "ability": "exhaust" },
+        { "runeId": "c138", "ability": "exhaust" },
+        { "runeId": "c168", "ability": "exhaust" },
+        { "runeId": "c125", "ability": "recycle" }
+      ]
+    },
+    { "type": "passFocus", "seat": "p2" },
+    { "type": "passFocus", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c108",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [{ "runeId": "c169", "ability": "exhaust" }]
+    },
+    {
+      "type": "hide",
+      "seat": "p1",
+      "cardId": "c116",
+      "battlefieldId": "c107",
+      "payWith": [{ "runeId": "c138", "ability": "recycle" }]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c178",
+      "abilityId": "kw:equip:0",
+      "payWith": [{ "runeId": "c137", "ability": "recycle" }]
+    },
+    { "type": "decide", "seat": "p1", "decisionId": "dc181", "answer": ["c175"] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "endTurn", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c120",
+      "location": { "kind": "battlefield", "id": "c106" },
+      "payWith": [
+        { "runeId": "c130", "ability": "exhaust" },
+        { "runeId": "c131", "ability": "exhaust" },
+        { "runeId": "c132", "ability": "exhaust" },
+        { "runeId": "c145", "ability": "exhaust" },
+        { "runeId": "c146", "ability": "exhaust" },
+        { "runeId": "c184", "ability": "exhaust" },
+        { "runeId": "c130", "ability": "recycle" }
+      ]
+    },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "playCard", "seat": "p1", "cardId": "c180" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "decide", "seat": "p1", "decisionId": "dc202", "answer": [] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c186",
+      "payWith": [{ "runeId": "c185", "ability": "exhaust" }]
+    },
+    { "type": "decide", "seat": "p2", "decisionId": "dc203", "answer": ["c158"] },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "endTurn", "seat": "p2" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c126",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [
+        { "runeId": "c168", "ability": "exhaust" },
+        { "runeId": "c169", "ability": "exhaust" },
+        { "runeId": "c210", "ability": "exhaust" },
+        { "runeId": "c211", "ability": "exhaust" }
+      ]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c215",
+      "abilityId": "kw:equip:0",
+      "payWith": [{ "runeId": "c210", "ability": "recycle" }]
+    },
+    { "type": "decide", "seat": "p1", "decisionId": "dc216", "answer": ["c199"] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "endTurn", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c221",
+      "location": { "kind": "battlefield", "id": "c106" },
+      "payWith": [
+        { "runeId": "c131", "ability": "exhaust" },
+        { "runeId": "c132", "ability": "exhaust" },
+        { "runeId": "c145", "ability": "exhaust" },
+        { "runeId": "c146", "ability": "exhaust" },
+        { "runeId": "c184", "ability": "exhaust" },
+        { "runeId": "c219", "ability": "exhaust" },
+        { "runeId": "c146", "ability": "recycle" }
+      ]
+    },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "endTurn", "seat": "p2" },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c139",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [
+        { "runeId": "c168", "ability": "exhaust" },
+        { "runeId": "c169", "ability": "exhaust" }
+      ]
+    },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c212",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [
+        { "runeId": "c211", "ability": "exhaust" },
+        { "runeId": "c228", "ability": "exhaust" }
+      ]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c236",
+      "abilityId": "kw:equip:0",
+      "payWith": [{ "runeId": "c168", "ability": "recycle" }]
+    },
+    { "type": "decide", "seat": "p1", "decisionId": "dc237", "answer": ["c142"] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c233",
+      "abilityId": "kw:equip:0",
+      "payWith": [{ "runeId": "c169", "ability": "recycle" }]
+    },
+    { "type": "decide", "seat": "p1", "decisionId": "dc240", "answer": ["c199"] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c69",
+      "abilityId": "playSandSoldierAfterEquipment",
+      "payWith": [{ "runeId": "c229", "ability": "exhaust" }]
+    },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "decide", "seat": "p1", "decisionId": "dc249", "answer": [] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    {
+      "type": "hide",
+      "seat": "p1",
+      "cardId": "c230",
+      "battlefieldId": "c107",
+      "payWith": [{ "runeId": "c211", "ability": "recycle" }]
+    },
+    { "type": "endTurn", "seat": "p1" },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c4",
+      "location": { "kind": "base", "seat": "p2" },
+      "payWith": [
+        { "runeId": "c131", "ability": "exhaust" },
+        { "runeId": "c132", "ability": "exhaust" },
+        { "runeId": "c145", "ability": "exhaust" }
+      ]
+    },
+    { "type": "decide", "seat": "p2", "decisionId": "dc255", "answer": false },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c115",
+      "location": { "kind": "battlefield", "id": "c106" },
+      "payWith": [
+        { "runeId": "c184", "ability": "exhaust" },
+        { "runeId": "c185", "ability": "exhaust" },
+        { "runeId": "c219", "ability": "exhaust" }
+      ]
+    },
+    { "type": "decide", "seat": "p2", "decisionId": "dc264", "answer": ["c142", "c199"] },
+    {
+      "type": "playCard",
+      "seat": "p2",
+      "cardId": "c254",
+      "location": { "kind": "battlefield", "id": "c106" },
+      "payWith": [
+        { "runeId": "c220", "ability": "exhaust" },
+        { "runeId": "c252", "ability": "exhaust" }
+      ]
+    },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "playCard", "seat": "p1", "cardId": "c251" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "decide", "seat": "p1", "decisionId": "dc277", "answer": [] },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" },
+    {
+      "type": "decide",
+      "seat": "p1",
+      "decisionId": "dc278",
+      "answer": true,
+      "payWith": [{ "runeId": "c228", "ability": "recycle" }]
+    },
+    { "type": "passPriority", "seat": "p2" },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "endTurn", "seat": "p2" },
+    {
+      "type": "playCard",
+      "seat": "p1",
+      "cardId": "c282",
+      "location": { "kind": "base", "seat": "p1" },
+      "payWith": [{ "runeId": "c229", "ability": "exhaust" }]
+    },
+    {
+      "type": "activateAbility",
+      "seat": "p1",
+      "sourceId": "c69",
+      "abilityId": "playSandSoldierAfterEquipment",
+      "payWith": [{ "runeId": "c280", "ability": "exhaust" }]
+    },
+    { "type": "passPriority", "seat": "p1" },
+    { "type": "passPriority", "seat": "p2" }
+  ]
+}
