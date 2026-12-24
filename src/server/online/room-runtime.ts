@@ -28,7 +28,6 @@ import {
   rankedResultForSeat,
   resolveDeckChoice,
   seasonFor,
-  type ApplySideboard,
   type ClientMessage,
   type DeckChoice,
   type GetSavedDeck,
@@ -49,7 +48,7 @@ import {
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
 import { PersonaProfiles } from "./persona-profiles";
-import { DEFAULT_SERIES_SIDEBOARD_MS, reconcileLoadedSeries, sideboardUnavailable } from "./series";
+import { DEFAULT_SERIES_SIDEBOARD_MS, reconcileLoadedSeries } from "./series";
 import { processSearchQueue, type SearchQueue } from "./search-queue";
 import {
   DEFAULT_PERSONA_PLAYER,
@@ -105,9 +104,8 @@ export class RoomRuntime {
   readonly roomTtlMs: number;
   readonly finishedRoomTtlMs: number;
   readonly abandonedRoomTtlMs: number;
-  /** Best of 3 (#1487): sideboarding window between games and the swap rules. */
+  /** Best of 3 (#1487): sideboarding window between games. */
   readonly seriesSideboardMs: number;
-  readonly applySideboard: ApplySideboard;
   readonly getSavedDeck: GetSavedDeck | undefined;
   readonly verifyAccessToken: AccessTokenVerifier | undefined;
   readonly personaSettings: PersonaSettings;
@@ -142,7 +140,6 @@ export class RoomRuntime {
     this.finishedRoomTtlMs = options.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
     this.abandonedRoomTtlMs = options.abandonedRoomTtlMs ?? DEFAULT_ABANDONED_ROOM_TTL_MS;
     this.seriesSideboardMs = options.seriesSideboardMs ?? DEFAULT_SERIES_SIDEBOARD_MS;
-    this.applySideboard = options.applySideboard ?? sideboardUnavailable;
     this.getSavedDeck = options.getSavedDeck;
     this.verifyAccessToken = options.verifyAccessToken;
     this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };

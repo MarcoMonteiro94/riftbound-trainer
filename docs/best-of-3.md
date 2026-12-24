@@ -65,8 +65,7 @@ Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem.
 - Replay e detalhes esperam o fim da série porque trazem as listas dos dois: gravados após o jogo
   2, mostrariam ao oponente as trocas antes do jogo 3. Em jogo de série, o replay sai sem o campo
   `sideboard`. Série abandonada (sala expira sem vencedor) fica sem replay e sem detalhes.
-- Enquanto `applySideboard` (#1486) não estiver na main, o servidor recusa qualquer troca
-  ("Sideboarding is not available yet"); confirmar sem trocar funciona.
+- As trocas passam por `applySideboard` (#1486), que revalida a lista inteira do próximo jogo.
 - Os decks registrados ficam na série; a revanche abre uma série nova a partir deles.
 
 ## Protocolo

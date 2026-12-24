@@ -10,7 +10,6 @@ import type { PersonaMatchProfile, PersonaPlayer, PersonaSettings } from "./pers
 import type { SearchQueue } from "./search-queue";
 import type { OnlineLogger } from "./log";
 import type {
-  ApplySideboard,
   GetSavedDeck,
   MatchSession,
   OnlineStore,
@@ -47,8 +46,6 @@ export interface RoomManagerOptions {
   readonly store?: OnlineStore;
   /** Best of 3 (#1487): sideboarding window between games (default 180 s). */
   readonly seriesSideboardMs?: number;
-  /** Best of 3 (#1487): applies the swaps between games (#1486). */
-  readonly applySideboard?: ApplySideboard;
   readonly now?: () => number;
   readonly newToken?: () => string;
   readonly newCode?: () => string;

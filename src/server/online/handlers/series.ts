@@ -11,6 +11,7 @@ import {
   type ClientMessage,
   type SeriesState,
 } from "@/lib/sim/online";
+import { applySideboard } from "@/lib/sim/cards";
 import type { Seat } from "@/lib/sim/engine";
 import { applyIntentEnvelope, startNextSeriesGame } from "../room-match";
 import { publishSeries, saveSeries, seriesOf, withSeries } from "../series";
@@ -61,7 +62,7 @@ export async function readySeriesSeat(
   if (state === null) {
     return { ok: false, code: "not_allowed", message: "There is no series being played" };
   }
-  const result = submitSideboard(state, seat, request, rt.applySideboard);
+  const result = submitSideboard(state, seat, request, applySideboard);
   if (!result.ok) return result;
   const nextRecord = withSeries(room.record, result.series);
   try {

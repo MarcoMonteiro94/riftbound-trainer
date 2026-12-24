@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
+import { applySideboard, deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
 import type { Seat } from "@/lib/sim/engine";
 import {
   MemoryOnlineStore,
   resolveDeckChoice,
-  type ApplySideboard,
   type ClientMessage,
   type ServerMessage,
   type SeriesView,
@@ -80,23 +79,6 @@ class ReplayStore extends MemoryOnlineStore {
   }
 }
 
-/** One for one, like #1486, without its validation. */
-const swapCards: ApplySideboard = (list, { swaps }) => {
-  const main = new Map(list.mainDeck.map((entry) => [entry.name, entry.count]));
-  const side = new Map((list.sideboard ?? []).map((entry) => [entry.name, entry.count]));
-  for (const { out, in: into } of swaps) {
-    if (!main.get(out) || !side.get(into))
-      return { ok: false, reason: "That swap is not possible" };
-    main.set(out, main.get(out)! - 1);
-    main.set(into, (main.get(into) ?? 0) + 1);
-    side.set(into, side.get(into)! - 1);
-    side.set(out, (side.get(out) ?? 0) + 1);
-  }
-  const entries = (map: Map<string, number>) =>
-    [...map].filter(([, count]) => count > 0).map(([name, count]) => ({ name, count }));
-  return { ok: true, list: { ...list, mainDeck: entries(main), sideboard: entries(side) } };
-};
-
 interface Decks {
   readonly p1: DeckList;
   readonly p2: DeckList;
@@ -117,7 +99,7 @@ async function decks(): Promise<Decks> {
   for (const card of catalog) {
     if (used.has(card.name)) continue;
     const candidate: DeckList = { ...garen, sideboard: [{ name: card.name, count: 1 }] };
-    const swapped = swapCards(candidate, { swaps: [{ out, in: card.name }] });
+    const swapped = applySideboard(candidate, { swaps: [{ out, in: card.name }] });
     if (!swapped.ok) continue;
     try {
       deckListToConfig(swapped.list, catalog);
@@ -149,7 +131,6 @@ function managerFor(store: ReplayStore, timers: FakeTimers, extra: RoomManagerOp
     schedule: timers.schedule,
     actionTimeoutMs: TIMEOUT,
     disconnectGraceMs: GRACE,
-    applySideboard: swapCards,
     roomTtlMs: 24 * 60 * 60 * 1000,
     onError: (error) => {
       throw error;
@@ -174,7 +155,8 @@ const view = (connection: TestConnection): SeriesView => last(connection, "serie
 async function table({
   bestOf3 = true,
   extra = {},
-}: { bestOf3?: boolean; extra?: RoomManagerOptions } = {}): Promise<Table> {
+  p2Deck,
+}: { bestOf3?: boolean; extra?: RoomManagerOptions; p2Deck?: DeckList } = {}): Promise<Table> {
   const timers = new FakeTimers();
   const store = new ReplayStore({ now: () => timers.now });
   const { manager, options } = managerFor(store, timers, extra);
@@ -197,7 +179,7 @@ async function table({
     action: "join",
     roomCode: code,
     name: "Bob",
-    deck: { kind: "list", list: lists.p2 },
+    deck: { kind: "list", list: p2Deck ?? lists.p2 },
   });
   await manager.handleMessage(p1, { type: "ready", v: V, ready: true });
   await manager.handleMessage(p2, { type: "ready", v: V, ready: true });
@@ -428,13 +410,39 @@ describe("best of 3 rooms (#1487)", () => {
     expect(t.store.replays.size).toBe(3);
   });
 
+  it("brings a new Chosen Champion to the next game and its record", async () => {
+    const garen = (await decks()).p2;
+    const champion = getCardCatalog().find(
+      (card) =>
+        card.name !== garen.champion &&
+        applySideboard(
+          { ...garen, sideboard: [{ name: card.name, count: 1 }] },
+          { swaps: [{ out: garen.champion, in: card.name }], champion: card.name },
+        ).ok,
+    )!.name;
+    const t = await table({ p2Deck: { ...garen, sideboard: [{ name: champion, count: 1 }] } });
+    await lose(t, "p2");
+    await send(t, t.p2, {
+      type: "seriesReady",
+      v: V,
+      game: 2,
+      swaps: [{ out: garen.champion, in: champion }],
+      champion,
+    });
+    await ready(t, "p1");
+
+    const match = await matchOf(t);
+    expect(match.deckLists!.p2.champion).toBe(champion);
+    expect(match.deckMeta!.p2!.champion).toBe(champion);
+  });
+
   it("refuses an impossible swap and a message for another game", async () => {
     const t = await table();
     await lose(t, "p2");
     await ready(t, "p2", [{ out: "Nothing", in: "Nothing" }]);
     expect(last(t.p2, "error")).toMatchObject({
       code: "invalid_deck",
-      message: "That swap is not possible",
+      message: "Can't swap Nothing for itself: a sideboard exchange needs two cards.",
     });
     await send(t, t.p2, { type: "seriesReady", v: V, game: 3, swaps: [] });
     expect(last(t.p2, "error")).toMatchObject({ code: "not_allowed" });

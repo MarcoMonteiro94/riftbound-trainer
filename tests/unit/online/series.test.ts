@@ -40,7 +40,7 @@ const snapshot = (seat: Seat) => ({
 });
 
 /** Stand-in for #1486: records the changes in the main deck, one for one. */
-const apply: ApplySideboard = (current, { swaps }) => {
+const apply: ApplySideboard = (current, { swaps = [] }) => {
   if (swaps.some((swap) => swap.in === "banned")) return { ok: false, reason: "banned is banned" };
   return {
     ok: true,

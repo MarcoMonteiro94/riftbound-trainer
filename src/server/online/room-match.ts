@@ -203,8 +203,11 @@ function seriesForNextGame(rt: RoomRuntime, room: ActiveRoom): SeriesState | nul
 /** A seat's deck for a game: the registered one, or its list after sideboarding. */
 function gameDeck(series: SeriesState, seat: Seat, registered: ResolvedDeck): ResolvedDeck {
   const list = series.lists[seat];
-  if (list === series.decks[seat].list) return registered;
-  return resolvedFromSnapshot(seat, { ...series.decks[seat], list }, getCardCatalog());
+  const deck = series.decks[seat];
+  if (list === deck.list) return registered;
+  // Sideboarding may have changed the Chosen Champion.
+  const meta = deck.meta === undefined ? {} : { meta: { ...deck.meta, champion: list.champion } };
+  return resolvedFromSnapshot(seat, { ...deck, list, ...meta }, getCardCatalog());
 }
 
 /** Starts the next game of a series; false when it could not be saved. */

@@ -11,7 +11,6 @@ import {
   seriesView,
   usedBattlefields,
   withoutSeriesConcede,
-  type ApplySideboard,
   type MatchSession,
   type RoomRecord,
   type SeriesState,
@@ -28,12 +27,6 @@ export const DEFAULT_SERIES_SIDEBOARD_MS = 180_000;
 export const SERIES_DRAW_MS = 30_000;
 /** Least time left to whoever comes back to a room that was out of memory. */
 export const SERIES_RESUME_MS = 30_000;
-
-/** Until #1486 lands, a deck stays as it is between games. */
-export const sideboardUnavailable: ApplySideboard = () => ({
-  ok: false,
-  reason: "Sideboarding is not available yet",
-});
 
 export function seriesOf(room: ActiveRoom): SeriesState | null {
   return room.record.series?.state ?? null;

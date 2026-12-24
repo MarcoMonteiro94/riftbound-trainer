@@ -15,25 +15,15 @@ import {
   type IntentInput,
   type Seat,
 } from "@/lib/sim/engine";
-import type { DeckList } from "@/lib/sim/cards";
+import type { DeckList, SideboardChanges, SideboardResult } from "@/lib/sim/cards";
 import type { SeriesView } from "./protocol";
 import type { RoomDeckSnapshot } from "./store";
 
 export const SERIES_BEST_OF = 3;
 export const SERIES_WINS_NEEDED = 2;
 
-export interface SideboardChanges {
-  /** One for one: `out` leaves the Main Deck and `in` enters from the sideboard. */
-  readonly swaps: readonly { readonly out: string; readonly in: string }[];
-  /** The Chosen Champion for the next game; absent keeps the current one. */
-  readonly champion?: string;
-}
-
-export type ApplySideboard = (
-  list: DeckList,
-  changes: SideboardChanges,
-) =>
-  { readonly ok: true; readonly list: DeckList } | { readonly ok: false; readonly reason: string };
+/** `applySideboard` of #1486, passed in so these rules stay pure. */
+export type ApplySideboard = (list: DeckList, changes: SideboardChanges) => SideboardResult;
 
 export interface SeriesGame {
   readonly matchId: string;
@@ -242,12 +232,12 @@ export function submitSideboard(
     return refuse("Sideboarding is only open between games");
   }
   if (request.game !== series.games.length + 1) return refuse("That game is not the next one");
-  const changed = request.swaps.length > 0 || request.champion !== undefined;
+  const changed = (request.swaps?.length ?? 0) > 0 || request.champion !== undefined;
   if (changed && !between.sideboarding) return refuse("No sideboarding after a drawn game");
   const submitted = { ...between.submitted };
   if (changed) {
     const outcome = apply(series.lists[seat], {
-      swaps: request.swaps,
+      ...(request.swaps === undefined ? {} : { swaps: request.swaps }),
       ...(request.champion === undefined ? {} : { champion: request.champion }),
     });
     if (!outcome.ok) return { ok: false, code: "invalid_deck", message: outcome.reason };
