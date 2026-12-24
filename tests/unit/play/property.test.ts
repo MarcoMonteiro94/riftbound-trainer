@@ -164,7 +164,7 @@ describe("click helper (#1292)", () => {
         throw new Error("Locator.evaluate: Timeout 500ms exceeded.");
       },
     };
-    const target = { first: () => button };
+    const target = { count: async () => 1, first: () => button, nth: () => button };
     const hidden = { first: () => ({ isVisible: async () => false }) };
     const page = {
       getByRole: (role: string, options?: { name?: unknown }) =>

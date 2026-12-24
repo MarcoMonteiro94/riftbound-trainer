@@ -640,3 +640,88 @@ test.describe("target toast Cancel under the Decision bar (#1451)", () => {
     expect(await checkInvariants(page)).toHaveLength(1);
   });
 });
+
+// #1482: no celular o Decision cobre o alvo de um `Choose ...`; só é aceito se, minimizado, o
+// alvo receber o clique. Continua violação se o alvo seguir coberto com o Decision minimizado.
+const coveredChoose = (foldedStyle: string, extra = "") =>
+  html(
+    `
+    <div data-testid="match-table" data-seat="p1" data-decision="pending">
+      <button style="left:100px;top:200px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>
+      ${extra}
+      <section role="dialog" data-testid="decision" id="expanded"
+        style="position:fixed;left:60px;top:180px;width:300px;height:200px;z-index:10;background:#111">
+        <span>Chaos Rune 0 of 1 chosen</span>
+        <button style="left:200px;top:10px" onclick="expanded.style.display='none';folded.style.display=''">Minimize</button>
+      </section>
+      <section role="dialog" data-testid="decision" id="folded" style="display:none;${foldedStyle}">
+        <button style="left:200px;top:10px" aria-label="Show decision: Chaos Rune"
+          onclick="expanded.style.display='';folded.style.display='none'">Show decision</button>
+      </section>
+    </div>
+  `,
+  );
+
+test.describe("a Choose target under the Decision on phones (#1482)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("is accepted when minimizing the Decision receives the click and shows it", async ({
+    page,
+  }) => {
+    await page.setContent(
+      coveredChoose(
+        "position:fixed;left:60px;top:0;width:300px;height:60px;z-index:10;background:#111",
+      ),
+    );
+    expect(await checkInvariants(page)).toEqual([]);
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+
+  test("stays a violation when the target is still covered with the Decision minimized", async ({
+    page,
+  }) => {
+    await page.setContent(
+      coveredChoose(
+        "position:fixed;left:60px;top:180px;width:300px;height:100px;z-index:10;background:#111",
+      ),
+    );
+    const found = await checkInvariants(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("covered");
+    expect(found[0]!.detail).toContain("button[Choose Chaos Rune, exhausted]");
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+});
+
+test.describe("same-name Choose targets under the Decision (#1482)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const twin = (top: number) =>
+    `<button style="left:100px;top:${top}px" aria-label="Choose Chaos Rune, exhausted">Chaos Rune</button>`;
+  const folded =
+    "position:fixed;left:60px;top:0;width:300px;height:60px;z-index:10;background:#111";
+
+  test("are accepted when all of them receive the click once minimized", async ({ page }) => {
+    await page.setContent(coveredChoose(folded, twin(300)));
+    expect(await checkInvariants(page)).toEqual([]);
+  });
+
+  test("stay a violation when one of them is still covered once minimized", async ({ page }) => {
+    await page.setContent(coveredChoose(folded, twin(10)));
+    const found = await checkInvariants(page);
+    expect(found.map((v) => v.kind)).toContain("covered");
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+});
+
+test.describe("a Choose target under the Decision on desktop (#1482)", () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test("is not confirmed by minimizing", async ({ page }) => {
+    await page.setContent(
+      coveredChoose(
+        "position:fixed;left:60px;top:0;width:300px;height:60px;z-index:10;background:#111",
+      ),
+    );
+    expect(await checkInvariants(page)).toHaveLength(1);
+  });
+});

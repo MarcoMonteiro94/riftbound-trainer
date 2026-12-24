@@ -252,12 +252,25 @@ async function reachablePoint(button: Locator): Promise<{ x: number; y: number }
 }
 
 export async function click(page: Page, name: string): Promise<string | null> {
-  const button = page.getByRole("button", { name, exact: true }).first();
   // A prévia grande é só um visualizador (fecha com Esc): não deixa ela bloquear a próxima ação.
   const preview = page.locator('[aria-label*="large preview" i]').first();
   if (await preview.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  const matches = page.getByRole("button", { name, exact: true });
+  // #1482: duas cartas diferentes podem ter o mesmo nome (uma na Base coberta pelo espalhamento
+  // de runas e outra na mão à vista): usa a primeira que recebe o clique, como a pessoa faria.
+  let button = matches.first();
+  let point: { x: number; y: number } | null = null;
+  const count = await matches.count().catch(() => 0);
+  for (let index = 0; index < count; index++) {
+    const candidate = matches.nth(index);
+    const reachable = await reachablePoint(candidate);
+    if (reachable !== null) {
+      button = candidate;
+      point = reachable;
+      break;
+    }
+  }
   try {
-    const point = await reachablePoint(button);
     if (point === null) await button.click({ timeout: 2_500 });
     else await button.click({ timeout: 2_500, position: point });
     return null;

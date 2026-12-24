@@ -72,6 +72,40 @@ test.describe("property harness timeouts (#1292)", () => {
     await expect(page.locator("#target")).toHaveAttribute("data-clicked", "yes");
   });
 
+  test("click uses a reachable same-name button when the first duplicate is covered (#1482)", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <button id="base" style="position:absolute;left:100px;top:100px;width:44px;height:44px;z-index:1"
+        aria-label="Select Hand Hammer, gear, cost 2, ready, Equip, playable"
+        onclick="this.dataset.clicked='yes'">Base</button>
+      <button id="hand" style="position:absolute;left:200px;top:300px;width:49px;height:69px;z-index:2"
+        aria-label="Select Hand Hammer, gear, cost 2, ready, Equip, playable"
+        onclick="this.dataset.clicked='yes'">Hand</button>
+      <div style="position:absolute;left:80px;top:80px;width:500px;height:160px;z-index:5"></div>
+    `);
+    const started = Date.now();
+    const result = await click(page, "Select Hand Hammer, gear, cost 2, ready, Equip, playable");
+    expect(result).toBeNull();
+    expect(Date.now() - started).toBeLessThan(3_000);
+    await expect(page.locator("#hand")).toHaveAttribute("data-clicked", "yes");
+    await expect(page.locator("#base")).not.toHaveAttribute("data-clicked", "yes");
+  });
+
+  test("click stays click-blocked when every same-name duplicate is covered (#1482)", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <button style="position:absolute;left:100px;top:100px;width:44px;height:44px;z-index:1">Target</button>
+      <button style="position:absolute;left:200px;top:100px;width:44px;height:44px;z-index:1">Target</button>
+      <div style="position:absolute;left:80px;top:80px;width:500px;height:160px;z-index:5"></div>
+    `);
+    const started = Date.now();
+    const result = await click(page, "Target");
+    expect(result).not.toBeNull();
+    expect(Date.now() - started).toBeLessThan(6_000);
+  });
+
   test("click stays click-blocked when no grid point reaches the button", async ({ page }) => {
     await page.setContent(`
       <button style="position:absolute;left:100px;top:100px;width:200px;height:100px;z-index:1">Target</button>

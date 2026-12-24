@@ -19,49 +19,72 @@ export async function checkInvariants(page: Page): Promise<Violation[]> {
     await page.waitForTimeout(300);
     found = await page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
   }
-  if (found.some((v) => v.toastCancel) && (await cancelShowsWhenMinimized(page))) {
-    found = found.filter((v) => !v.toastCancel);
+  if (found.some((v) => v.toastCancel || v.chooseTarget !== undefined)) {
+    found = await dropShownWhenMinimized(page, found);
   }
   return found.map(({ kind, detail }) => ({ kind, detail }));
 }
 
 /**
- * #1451: minimiza o Decision, confere se o Cancel do aviso de alvo recebe o clique e reabre.
- * Qualquer passo que falhe deixa a violação de pé.
+ * #1451/#1482: controle coberto pelo Decision (Cancel do aviso de alvo; alvo de um `Choose ...`
+ * no celular) só é falso positivo se, com o Decision minimizado, ele recebe o clique. Qualquer
+ * passo que falhe deixa a violação de pé. Reabre o Decision no fim.
  */
-async function cancelShowsWhenMinimized(page: Page): Promise<boolean> {
-  const decision = page.getByTestId("decision");
+async function dropShownWhenMinimized(page: Page, found: Found[]): Promise<Found[]> {
   try {
-    await decision.getByRole("button", { name: "Minimize" }).click({ timeout: 1_000 });
-  } catch {
-    return false;
-  }
-  try {
-    // `trial` faz as checagens de clique (inclusive quem recebe o ponteiro) sem clicar.
     await page
-      .getByTestId("target-toast")
-      .getByRole("button", { name: "Cancel" })
-      .click({ timeout: 1_000, trial: true });
-    return true;
+      .getByTestId("decision")
+      .getByRole("button", { name: "Minimize" })
+      .click({ timeout: 1_000 });
   } catch {
-    return false;
+    return found;
+  }
+  const kept: Found[] = [];
+  try {
+    for (const violation of found) {
+      const target = violation.toastCancel
+        ? page.getByTestId("target-toast").getByRole("button", { name: "Cancel" })
+        : violation.chooseTarget !== undefined
+          ? page.getByRole("button", { name: violation.chooseTarget, exact: true })
+          : null;
+      // Cartas de mesmo nome são comuns: todas precisam receber o clique (nenhuma = violação).
+      const count = target === null ? 0 : await target.count();
+      let shown = count > 0;
+      for (let index = 0; shown && index < count; index++) {
+        // `trial` faz as checagens de clique (inclusive quem recebe o ponteiro) sem clicar.
+        shown = await target!
+          .nth(index)
+          .click({ timeout: 1_000, trial: true })
+          .then(
+            () => true,
+            () => false,
+          );
+      }
+      if (!shown) kept.push(violation);
+    }
   } finally {
     await page
       .getByRole("button", { name: /^Show decision/ })
+      .first()
       .click({ timeout: 1_000 })
       .catch(() => {});
   }
+  return kept;
 }
 
-interface Found extends Violation {
+interface ViolationMeta {
   /** O caso do #1451, a confirmar minimizando o Decision. */
   readonly toastCancel?: boolean;
+  /** #1482: nome do alvo `Choose ...` coberto pelo Decision, a confirmar do mesmo jeito. */
+  readonly chooseTarget?: string;
 }
+
+interface Found extends Violation, ViolationMeta {}
 
 export function collectViolations(arg: { rawText: string }): Found[] {
   const out: Found[] = [];
-  const add = (kind: string, detail: string, toastCancel?: boolean) => {
-    if (out.length < 12) out.push({ kind, detail, ...(toastCancel ? { toastCancel } : {}) });
+  const add = (kind: string, detail: string, meta: ViolationMeta = {}) => {
+    if (out.length < 12) out.push({ kind, detail, ...meta });
   };
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -357,11 +380,18 @@ export function collectViolations(arg: { rawText: string }): Found[] {
     add(
       "covered",
       `${nameOf(el)} is covered by ${coveredByFull} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
-      decisionCover &&
+      {
+        ...(decisionCover &&
         vw === 844 &&
         vh === 390 &&
         el.closest('[data-testid="target-toast"]') !== null &&
-        label === "Cancel",
+        label === "Cancel"
+          ? { toastCancel: true }
+          : {}),
+        ...(decisionCover && Math.min(vw, vh) <= 390 && /^Choose /.test(label)
+          ? { chooseTarget: label }
+          : {}),
+      },
     );
   }
 
