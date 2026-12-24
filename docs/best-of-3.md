@@ -74,7 +74,12 @@ O cliente valida com schema estrito e um cliente antigo descarta mensagem com ca
 servidor antigo recusa campo extra no `hello`. Por isso:
 
 - Quem sabe jogar série abre o WebSocket com `?series=1` (o servidor antigo ignora a query).
-- `hello create` aceita `bestOf: 3` só de conexão com `?series=1`. Sala de treino e fila: `bo1`.
+- `hello create` aceita `bestOf: 3` só de conexão com `?series=1`. Sala de treino: `bo1`.
+- `queue join` aceita `bestOf: 3` (ausente = `bo1`), também só com `?series=1`; um ticket só pareia
+  com ticket do mesmo modo e formato. Um servidor antigo recusa o campo.
+- `ONLINE_RANKED_BO3=1` (desligado por padrão; ligar junto com a tela da #1488): todo ticket Ranked
+  vira `bo3`, a página sem `?series=1` recebe "Reload the page to play Ranked" e uma sala Ranked
+  `bo1` anterior à chave não faz revanche.
 - Assento de sala `bo3` sem `?series=1` é recusado com `not_allowed` ("This room plays best of 3.
   Reload the page to join.").
 - Ninguém assiste a uma série em aberto ("This best of 3 can be watched after it ends"): a projeção
@@ -118,7 +123,8 @@ jogo e de cada mudança:
 
 Jogam a série inteira. Entre jogos confirmam sem trocar cartas, depois de uma pausa de gente
 (`personaRematchDelayMs`). A escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas.
-Fila e mesas de persona são `bo1`, então hoje nenhuma persona entra numa série em produção.
+Numa fila `bo3` a persona entra quando uma pessoa busca em `bo3`, com a mesma espera e cota do
+`bo1`. Mesas persona x persona continuam `bo1`.
 
 ## Pendências (PR 2)
 
@@ -127,6 +133,6 @@ Fila e mesas de persona são `bo1`, então hoje nenhuma persona entra numa séri
 
 ## Fora desta parte
 
-Fila em `bo3` e a chave que torna o Ranked `bo3` (segundo PR desta issue); telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
+Telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
 2º jogo em diante, quem escolhe é o perdedor); persona trocar cartas; replay de jogo 2+ aberto num
 site publicado antes desta mudança (o motor antigo não conhece os dois campos).

@@ -105,6 +105,8 @@ export interface OnlineServerOptions {
   readonly disconnectGraceMs?: number;
   /** Best of 3 (#1487): sideboarding window between games (default 180 s). */
   readonly seriesSideboardMs?: number;
+  /** Best of 3 (#1487): Ranked queue matches are series (default off). */
+  readonly rankedBestOf3?: boolean;
   /** Short TTL for a finished room with seats disconnected (default 30 s). */
   readonly finishedRoomTtlMs?: number;
   /** Short TTL after a playing room is abandoned by `leave` or disconnect (default 30 s). */
@@ -300,6 +302,7 @@ export async function startOnlineServer(
       ...(options.seriesSideboardMs === undefined
         ? {}
         : { seriesSideboardMs: options.seriesSideboardMs }),
+      ...(options.rankedBestOf3 === undefined ? {} : { rankedBestOf3: options.rankedBestOf3 }),
       ...(options.finishedRoomTtlMs === undefined
         ? {}
         : { finishedRoomTtlMs: options.finishedRoomTtlMs }),

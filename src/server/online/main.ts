@@ -53,6 +53,7 @@ async function main(): Promise<void> {
     actionTimeoutMs: config.actionTimeoutMs,
     disconnectGraceMs: config.disconnectGraceMs,
     seriesSideboardMs: config.seriesSideboardMs,
+    rankedBestOf3: config.rankedBestOf3,
     finishedRoomTtlMs: config.finishedRoomTtlMs,
     abandonedRoomTtlMs: config.abandonedRoomTtlMs,
     sweepIntervalMs: config.sweepIntervalMs,

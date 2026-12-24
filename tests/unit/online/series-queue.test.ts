@@ -1,0 +1,300 @@
+/** Fila em melhor de 3 (#1487): formato no ticket e a chave do Ranked. */
+
+import { describe, expect, it } from "vitest";
+import {
+  MemoryOnlineStore,
+  parseClientMessage,
+  type ClientMessage,
+  type DeckChoice,
+  type ServerMessage,
+} from "@/lib/sim/online";
+import { loadOnlineConfig } from "@/server/online/config";
+import { Matchmaker } from "@/server/online/matchmaker";
+import type { PersonaSettings } from "@/server/online/personas";
+import { QueueService } from "@/server/online/queue-service";
+import { RoomManager, type RoomConnection } from "@/server/online/rooms";
+import { TEST_NICKS } from "./persona-test-nicks";
+
+const V = 1 as const;
+const ANNIE: DeckChoice = { kind: "starter", id: "annie" };
+const GAREN: DeckChoice = { kind: "starter", id: "garen" };
+
+class TestConnection implements RoomConnection {
+  readonly messages: ServerMessage[] = [];
+  readonly accountId: string;
+  series?: boolean;
+
+  constructor(
+    readonly id: string,
+    { series = true }: { series?: boolean } = {},
+  ) {
+    this.accountId = `account-${id}`;
+    if (series) this.series = true;
+  }
+
+  send(message: ServerMessage): void {
+    this.messages.push(structuredClone(message));
+  }
+
+  close(): void {}
+}
+
+interface Setup {
+  readonly rankedBestOf3?: boolean;
+  readonly persona?: Partial<PersonaSettings>;
+  readonly store?: MemoryOnlineStore;
+}
+
+function setup(options: Setup = {}) {
+  let now = 1_000;
+  const tasks: { at: number; callback: () => void; done: boolean }[] = [];
+  const schedule = (callback: () => void, ms: number) => {
+    const task = { at: now + Math.max(0, ms), callback, done: false };
+    tasks.push(task);
+    return {
+      cancel: () => {
+        task.done = true;
+      },
+    };
+  };
+  const clock = () => now;
+  const store = options.store ?? new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: clock });
+  const manager = new RoomManager({
+    store,
+    now: clock,
+    schedule,
+    onError: (error) => {
+      throw error;
+    },
+    sweepIntervalMs: 0,
+    actionTimeoutMs: 10_000_000,
+    ...(options.rankedBestOf3 === undefined ? {} : { rankedBestOf3: options.rankedBestOf3 }),
+    persona: {
+      enabled: false,
+      tables: 0,
+      waitMinMs: 20_000,
+      waitMaxMs: 20_000,
+      ...options.persona,
+    },
+  });
+  const queue = new QueueService(manager.runtime, {
+    now: clock,
+    schedule,
+    personaRandom: () => 0.5,
+  });
+  const settle = async (): Promise<void> => {
+    await manager.drain();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await manager.drain();
+  };
+  const advance = async (ms: number): Promise<void> => {
+    const until = now + ms;
+    for (;;) {
+      const next = tasks
+        .filter((task) => !task.done && task.at <= until)
+        .sort((a, b) => a.at - b.at)[0];
+      if (next === undefined) break;
+      next.done = true;
+      now = Math.max(now, next.at);
+      next.callback();
+      await settle();
+    }
+    now = until;
+    await settle();
+  };
+  return { manager, queue, store, advance };
+}
+
+type Fixture = ReturnType<typeof setup>;
+
+type JoinFields = Partial<Omit<Extract<ClientMessage, { type: "queue" }>, "type" | "v" | "action">>;
+
+async function join(f: Fixture, connection: TestConnection, extra: JoinFields = {}) {
+  await f.manager.handleMessage(connection, {
+    type: "queue",
+    v: V,
+    action: "join",
+    deck: ANNIE,
+    name: connection.id,
+    ...extra,
+  });
+}
+
+const queueState = (connection: TestConnection) =>
+  connection.messages.findLast(
+    (message): message is Extract<ServerMessage, { type: "queue" }> => message.type === "queue",
+  );
+
+const errorText = (connection: TestConnection) =>
+  connection.messages.findLast(
+    (message): message is Extract<ServerMessage, { type: "error" }> => message.type === "error",
+  )?.message;
+
+function roomOf(f: Fixture, connection: TestConnection) {
+  const code = queueState(connection)?.roomCode;
+  return code === undefined ? undefined : f.manager.runtime.roomsByCode.get(code);
+}
+
+describe("#1487 queue format", () => {
+  it("accepts only bestOf 3 on the ticket", () => {
+    const message = { type: "queue", v: V, action: "join", bestOf: 3 };
+    expect(parseClientMessage(JSON.stringify(message))).toMatchObject({ ok: true });
+    expect(parseClientMessage(JSON.stringify({ ...message, bestOf: 1 }))).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("pairs only tickets of the same format", async () => {
+    const f = setup();
+    const single = new TestConnection("single");
+    const first = new TestConnection("first");
+    const second = new TestConnection("second");
+    await join(f, single);
+    await join(f, first, { bestOf: 3 });
+    expect(queueState(single)).toMatchObject({ state: "waiting" });
+    expect(queueState(first)).toMatchObject({ state: "waiting", position: 1 });
+
+    await join(f, second, { bestOf: 3, deck: GAREN });
+    expect(queueState(first)).toMatchObject({ state: "matched" });
+    expect(queueState(second)).toMatchObject({ state: "matched" });
+    expect(queueState(single)).toMatchObject({ state: "waiting" });
+    expect(roomOf(f, first)?.record.series?.state?.games).toHaveLength(1);
+    expect(first.messages.some((message) => message.type === "series")).toBe(true);
+  });
+
+  it("keeps a single game as before when the ticket has no format", async () => {
+    const f = setup();
+    const old = new TestConnection("old", { series: false });
+    const other = new TestConnection("other");
+    await join(f, old);
+    await join(f, other, { deck: GAREN });
+    expect(queueState(old)).toMatchObject({ state: "matched" });
+    expect(roomOf(f, old)?.record.series).toBeUndefined();
+    expect(old.messages.some((message) => message.type === "series")).toBe(false);
+  });
+
+  it("asks a page that cannot show a series to reload", async () => {
+    const f = setup();
+    const old = new TestConnection("old", { series: false });
+    await join(f, old, { bestOf: 3 });
+    expect(errorText(old)).toBe("Reload the page to play best of 3");
+    expect(f.queue.pendingCount).toBe(0);
+  });
+
+  it("does not let a waiting ticket change its format", async () => {
+    const f = setup();
+    const player = new TestConnection("player");
+    await join(f, player);
+    await join(f, player, { bestOf: 3 });
+    expect(errorText(player)).toBe("Leave the current queue before changing the format");
+  });
+
+  it("does not schedule a ranked pair across formats", async () => {
+    const matchmaker = new Matchmaker({ now: () => 0 });
+    const ticket = (playerId: string, rating: number, bestOf?: 3) =>
+      matchmaker.enqueue({
+        playerId,
+        accountId: playerId,
+        deck: ANNIE,
+        mode: "ranked",
+        rating,
+        ...(bestOf === undefined ? {} : { bestOf }),
+      });
+    await ticket("a", 1500);
+    await ticket("b", 1800, 3);
+    expect(matchmaker.nextPairAt(0)).toBeNull();
+  });
+});
+
+describe("#1487 Ranked best of 3 switch", () => {
+  it("is off unless ONLINE_RANKED_BO3 is set", () => {
+    expect(loadOnlineConfig({}).rankedBestOf3).toBe(false);
+    expect(loadOnlineConfig({ ONLINE_RANKED_BO3: "0" }).rankedBestOf3).toBe(false);
+    expect(loadOnlineConfig({ ONLINE_RANKED_BO3: "1" }).rankedBestOf3).toBe(true);
+  });
+
+  it("leaves Ranked as a single game when off", async () => {
+    const f = setup();
+    const a = new TestConnection("a", { series: false });
+    const b = new TestConnection("b", { series: false });
+    await join(f, a, { mode: "ranked" });
+    await join(f, b, { mode: "ranked", deck: GAREN });
+    expect(queueState(a)).toMatchObject({ state: "matched", mode: "ranked" });
+    expect(roomOf(f, a)?.record.series).toBeUndefined();
+  });
+
+  it("makes every Ranked ticket a series when on", async () => {
+    const f = setup({ rankedBestOf3: true });
+    const a = new TestConnection("a");
+    const b = new TestConnection("b");
+    await join(f, a, { mode: "ranked" });
+    await join(f, b, { mode: "ranked", bestOf: 3, deck: GAREN });
+    expect(queueState(a)).toMatchObject({ state: "matched" });
+    expect(roomOf(f, a)?.record.series?.state?.games).toHaveLength(1);
+  });
+
+  it("refuses Ranked from an old page when on, and leaves Casual alone", async () => {
+    const f = setup({ rankedBestOf3: true });
+    const old = new TestConnection("old", { series: false });
+    await join(f, old, { mode: "ranked" });
+    expect(errorText(old)).toBe("Reload the page to play Ranked");
+    await join(f, old);
+    expect(queueState(old)).toMatchObject({ state: "waiting", mode: "casual" });
+  });
+
+  it("does not rematch a single-game Ranked room from before the switch", async () => {
+    const before = setup();
+    const a = new TestConnection("a");
+    const b = new TestConnection("b");
+    await join(before, a, { mode: "ranked" });
+    await join(before, b, { mode: "ranked", deck: GAREN });
+    const matched = [a, b].map((connection) => queueState(connection)!);
+    await before.manager.handleMessage(a, {
+      type: "intent",
+      v: V,
+      intentId: "concede-a",
+      expectedSeq: 0,
+      intent: { type: "concede", seat: "p1" },
+    });
+    expect(roomOf(before, a)?.status).toBe("finished");
+
+    const after = setup({ rankedBestOf3: true, store: before.store as MemoryOnlineStore });
+    const back = [new TestConnection("a"), new TestConnection("b")] as const;
+    for (const [index, connection] of back.entries()) {
+      await after.manager.handleMessage(connection, {
+        type: "hello",
+        v: V,
+        action: "resume",
+        roomCode: matched[index]!.roomCode!,
+        token: matched[index]!.token!,
+      });
+    }
+    await after.manager.handleMessage(back[0], { type: "rematch", v: V });
+    expect(errorText(back[0])).toBe("Ranked is best of 3 now. Queue again to play.");
+  });
+});
+
+describe("#1487 personas in a best of 3", () => {
+  const PEOPLE: Partial<PersonaSettings> = { enabled: true, maxConcurrentMatches: 3 };
+
+  it.each(["casual", "ranked"] as const)(
+    "joins a person searching for a %s series",
+    async (mode) => {
+      const f = setup({ persona: { ...PEOPLE, rankedMatches: true } });
+      const person = new TestConnection("person");
+      await join(f, person, { mode, bestOf: 3 });
+      await f.advance(20_000);
+      const room = roomOf(f, person);
+      expect(room?.seats.p2?.personaId).toBeTruthy();
+      expect(room?.record.series?.state?.games).toHaveLength(1);
+    },
+  );
+
+  it("keeps persona tables as single games", async () => {
+    const f = setup({ rankedBestOf3: true, persona: { enabled: true, tables: 2 } });
+    await f.advance(1_000);
+    const rooms = [...f.manager.runtime.roomsByCode.values()];
+    expect(rooms.length).toBeGreaterThan(0);
+    for (const room of rooms) expect(room.record.series).toBeUndefined();
+  });
+});
