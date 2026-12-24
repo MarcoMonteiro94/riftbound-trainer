@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { answer, playFromHand, startMatch, turnNumber } from "../../scripts/play/driver";
 import { closeSetup, openSetup, waitForBoard } from "./helpers";
+import { IDLE_BOT_DECK } from "./real-play/decks";
 
 // #1295: the five main-button positions from the approved prototype on the
 // desktop and the phone: Center (band on desktop, card on phones), Side column,
@@ -305,7 +306,12 @@ for (const position of POSITIONS) {
     const desktop = testInfo.project.name === "desktop";
     if (desktop) await page.setViewportSize({ width: 1440, height: 900 });
     await setStoredPosition(page, position);
-    await startMatch(page, { deck: "akali", seed: 6, skipAnimation: true });
+    await startMatch(page, {
+      deck: "akali",
+      opponent: IDLE_BOT_DECK,
+      seed: 6,
+      skipAnimation: true,
+    });
     await expect(page.getByTestId("match-table")).toHaveAttribute("data-main-button", position);
     await expect(chainAction(page)).toHaveCount(1);
 

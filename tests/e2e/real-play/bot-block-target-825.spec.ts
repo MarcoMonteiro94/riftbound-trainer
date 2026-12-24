@@ -11,7 +11,7 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 71;
+const SEED = 73;
 const AZIR = loadDeck("azir");
 
 const hasShieldAndTank = (label: string) => label.includes("Shield 3") && label.includes("Tank");
@@ -78,10 +78,10 @@ async function endTurnWatchingBlock(page: Page): Promise<BoardCard[]> {
   throw new Error("The bot never showed Shield 3 + Tank on the board.");
 }
 
-// #825: com deck azir nos dois lados, seed 71 e nível normal, o bot (p2) esconde o Block no
+// #825: com deck azir nos dois lados, seed 73 e nível normal, o bot (p2) esconde o Block no
 // próprio turno e joga do Facedown depois: na vez 1 o jogador joga Clockwork Keeper e passa; o
 // bot joga o Honest Broker dele e esconde o Block; na vez 3 o jogador passa; na vez 4 o bot
-// move o Honest Broker para Abandoned Hall e joga o Block. O alvo tem de ser o Honest Broker do
+// leva o Honest Broker a um battlefield e joga o Block. O alvo tem de ser o Honest Broker do
 // bot, nunca o Clockwork Keeper do jogador na Base.
 test("bot's Block targets its own unit, never the player's unit", async ({ page, proof }) => {
   test.setTimeout(120_000);

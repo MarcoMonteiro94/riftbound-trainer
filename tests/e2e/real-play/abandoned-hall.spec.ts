@@ -8,6 +8,7 @@ import {
   regionCards,
   startMatch,
 } from "../../../scripts/play/driver";
+import { IDLE_BOT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
@@ -20,7 +21,7 @@ const SEED = 6;
 // Falling Star dispara o prompt. Tudo jogado da mão, sem estado montado.
 test("Abandoned Hall offers +1 Might as an optional prompt", async ({ page, proof }) => {
   proof.seed = SEED;
-  await startMatch(page, { deck: "akali", seed: SEED });
+  await startMatch(page, { deck: "akali", opponent: IDLE_BOT_DECK, seed: SEED });
   await playFromHand(page, "Entrenched Boar");
   await answer(page, false);
   await endTurn(page);

@@ -21,6 +21,8 @@ export interface MetaCardCase {
   readonly label?: string;
   /** Fluxo jogado à mão para casos com resposta/segundo alvo. */
   readonly custom?: "defy" | "hush" | "not-so-fast" | "switcheroo";
+  /** #1473: o bot só passa (`IDLE_BOT_DECK`); a prova não precisa de nada dele. */
+  readonly idleBot?: boolean;
   readonly note?: string;
 }
 
@@ -133,6 +135,7 @@ export const META_TOP_CASES: readonly MetaCardCase[] = [
     template: "meta-azir",
     helper: "Steel Paws",
     effect: "Steel Paws was stunned",
+    idleBot: true,
   },
   {
     name: "Rampage",
@@ -170,6 +173,7 @@ export const META_TOP_CASES: readonly MetaCardCase[] = [
     helper: "Determined Sentry",
     board: true,
     label: "6 Might",
+    idleBot: true,
   },
   {
     name: "Bedeviling Stranger",
@@ -405,6 +409,7 @@ export const META_TOP_CASES: readonly MetaCardCase[] = [
     template: "meta-nasus",
     helper: "Forecaster",
     effect: "Forecaster was banished",
+    idleBot: true,
   },
   {
     name: "Not So Fast",

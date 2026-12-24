@@ -7,7 +7,7 @@ import {
   startMatch,
 } from "../../../scripts/play/driver";
 import { checkInvariants } from "../../../scripts/play/invariants";
-import { PASSIVE_BOT_DECK } from "./decks";
+import { IDLE_BOT_DECK, PASSIVE_BOT_DECK } from "./decks";
 import { realPlayUse, test, type Proof } from "./support";
 
 test.use(realPlayUse);
@@ -416,7 +416,7 @@ test("Equipment labels leave the unit centre clickable in every board state (#12
   await page.addInitScript(() => window.localStorage.setItem("riftbound.skipBotAnimation", "true"));
   await startMatch(page, {
     deck: DECK,
-    opponent: PASSIVE_BOT_DECK,
+    opponent: IDLE_BOT_DECK,
     seed: SEED,
     skipAnimation: true,
   });

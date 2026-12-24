@@ -9,6 +9,7 @@ import {
   turnNumber,
 } from "../../scripts/play/driver";
 import { chooseAutoResolve, closeSetup, openSetup } from "./helpers";
+import { IDLE_BOT_DECK } from "./real-play/decks";
 
 // #1294: the primary action in the Center band on desktop, the Classic position
 // still available in Setup and remembered on the device, phones unchanged.
@@ -458,7 +459,7 @@ test("desktop real match: play a spell, resolve, pass Focus in a Showdown and en
   test.skip(testInfo.project.name !== "desktop", "desktop Center play");
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await startMatch(page, { deck: "akali", seed: 6, skipAnimation: true });
+  await startMatch(page, { deck: "akali", opponent: IDLE_BOT_DECK, seed: 6, skipAnimation: true });
   const band = page.locator(BAND);
   const action = band.locator(ACTION);
   await expect(band).toBeVisible();
@@ -499,7 +500,7 @@ test("desktop real match: switching to Classic mid-match survives a reload and c
   test.skip(testInfo.project.name !== "desktop", "desktop preference");
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await startMatch(page, { deck: "akali", seed: 6, skipAnimation: true });
+  await startMatch(page, { deck: "akali", opponent: IDLE_BOT_DECK, seed: 6, skipAnimation: true });
   await expect(page.locator(BAND)).toBeVisible();
   await openSetup(page);
   await page

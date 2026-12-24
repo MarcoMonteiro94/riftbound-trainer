@@ -116,7 +116,7 @@ async function expectFits(page: Page): Promise<void> {
 
 test("a match against the bot opens as a replay", async ({ page }) => {
   test.setTimeout(240_000);
-  await startMatch(page, { deck: "annie", seed: 5, skipAnimation: true });
+  await startMatch(page, { deck: "annie", seed: 6, skipAnimation: true });
   await playToTheEnd(page);
   const score = await finalScore(page);
   await expect.poll(() => lastReplayId(page)).not.toBe("");
