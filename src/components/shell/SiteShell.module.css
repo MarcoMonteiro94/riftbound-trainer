@@ -433,6 +433,21 @@
   min-height: 0;
 }
 
+/* #1488: the sideboard between games owns the viewport the same way. */
+.shell:has([data-testid="series-sideboard"]) {
+  display: block;
+}
+
+.shell:has([data-testid="series-sideboard"]) > :not(.main),
+.shell:has([data-testid="series-sideboard"]) .main > :not(.content) {
+  display: none;
+}
+
+.shell:has([data-testid="series-sideboard"]) .content {
+  padding: 0;
+  min-height: 0;
+}
+
 /* ---------- footer ---------- */
 .footer {
   border-top: 1px solid var(--color-border);

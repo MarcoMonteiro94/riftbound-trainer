@@ -1,13 +1,10 @@
 /**
- * Rascunho das trocas do sideboard entre os jogos de uma série (#1488).
+ * Rascunho do sideboard entre os jogos de uma série (#1488).
  *
- * Puro, sem UI: a tela escolhe a carta que entra e a que sai, desfaz, limpa e
- * troca o Chosen Champion; a validação é a do `applySideboard`. `list` é sempre
- * a lista do jogo anterior, a base das trocas que o servidor aplica.
- *
- * As trocas são sempre 1 por 1 e não se encadeiam (só sai o que já estava no
- * Main Deck, só entra o que já estava no sideboard), então qualquer uma pode ser
- * desfeita sozinha.
+ * Puro, sem UI: as cartas andam uma a uma entre o Main Deck e o sideboard, a
+ * conta pode ficar errada no meio, e as trocas 1 por 1 que o servidor aplica só
+ * são derivadas quando a conta fecha. `list` é sempre a lista do jogo anterior,
+ * a base dessas trocas.
  */
 
 import {
@@ -16,172 +13,191 @@ import {
   type DeckListEntry,
   type SideboardChanges,
   type SideboardResult,
+  type SideboardSwap,
 } from "@/lib/sim/cards";
 
-export interface DraftSwap {
-  readonly out: string;
-  readonly in: string;
-  /** A troca do próprio slot do Chosen Champion: `in` passa a ser o champion. */
-  readonly champion?: true;
-}
+export type Zone = "main" | "sideboard";
 
+/** O deck como está na tela. A cópia do Chosen Champion tem o próprio lugar. */
 export interface SideboardDraft {
-  readonly swaps: readonly DraftSwap[];
-  /** Champion escolhido entre cartas que já estão (ou entraram) no Main Deck. */
-  readonly champion?: string;
-}
-
-export type DraftOutcome =
-  | { readonly ok: true; readonly draft: SideboardDraft }
-  | { readonly ok: false; readonly reason: string };
-
-/** Cópias que ainda podem sair do Main Deck (fora o champion) e entrar do sideboard. */
-export interface CardsLeft {
+  readonly champion: string;
   readonly main: Readonly<Record<string, number>>;
   readonly sideboard: Readonly<Record<string, number>>;
 }
 
-export const EMPTY_SIDEBOARD_DRAFT: SideboardDraft = { swaps: [] };
+export interface DraftCounts {
+  /** Com a cópia do Chosen Champion. */
+  readonly main: number;
+  readonly mainTarget: number;
+  readonly sideboard: number;
+  readonly sideboardTarget: number;
+}
 
-const countsOf = (entries: readonly DeckListEntry[] | undefined): Map<string, number> => {
-  const counts = new Map<string, number>();
-  for (const { name, count } of entries ?? []) counts.set(name, (counts.get(name) ?? 0) + count);
+const countsOf = (entries: readonly DeckListEntry[] | undefined): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const { name, count } of entries ?? []) counts[name] = (counts[name] ?? 0) + count;
   return counts;
 };
 
-const bump = (counts: Map<string, number>, name: string, delta: number) =>
-  counts.set(name, (counts.get(name) ?? 0) + delta);
+const total = (counts: Readonly<Record<string, number>>): number =>
+  Object.values(counts).reduce((sum, count) => sum + count, 0);
 
-/** O Main Deck com a cópia do Chosen Champion. */
-function mainCounts(list: DeckList): Map<string, number> {
-  const counts = countsOf(list.mainDeck);
-  bump(counts, list.champion, 1);
-  return counts;
-}
-
-export function draftChampion(list: DeckList, draft: SideboardDraft): string {
-  return draft.swaps.find((swap) => swap.champion)?.in ?? draft.champion ?? list.champion;
-}
-
-/** Cópias de `name` no Main Deck depois das trocas. */
-function copiesInMain(list: DeckList, draft: SideboardDraft, name: string): number {
-  let copies = mainCounts(list).get(name) ?? 0;
-  for (const swap of draft.swaps) {
-    if (swap.out === name) copies -= 1;
-    if (swap.in === name) copies += 1;
-  }
-  return copies;
-}
-
-export function cardsLeft(list: DeckList, draft: SideboardDraft): CardsLeft {
-  const champion = draftChampion(list, draft);
-  const taken = (name: string) => draft.swaps.filter((swap) => swap.out === name).length;
-  const brought = (name: string) => draft.swaps.filter((swap) => swap.in === name).length;
-  const main = [...mainCounts(list)].map(([name, count]) => {
-    // Uma cópia do champion fica reservada; a que entrou numa troca também serve.
-    const free = copiesInMain(list, draft, name) - (name === champion ? 1 : 0);
-    return [name, Math.max(0, Math.min(count - taken(name), free))] as const;
-  });
-  const sideboard = [...countsOf(list.sideboard)].map(
-    ([name, count]) => [name, count - brought(name)] as const,
-  );
-  return { main: Object.fromEntries(main), sideboard: Object.fromEntries(sideboard) };
-}
-
-/** O que vai no `seriesReady`. */
-export function changesOf(list: DeckList, draft: SideboardDraft): SideboardChanges {
-  const champion = draftChampion(list, draft);
+export function draftOf(list: DeckList): SideboardDraft {
   return {
-    swaps: draft.swaps.map((swap) => ({ out: swap.out, in: swap.in })),
-    ...(champion !== list.champion ? { champion } : {}),
+    champion: list.champion,
+    main: countsOf(list.mainDeck),
+    sideboard: countsOf(list.sideboard),
   };
+}
+
+const otherZone = (zone: Zone): Zone => (zone === "main" ? "sideboard" : "main");
+
+const add = (counts: Readonly<Record<string, number>>, name: string, delta: number) => ({
+  ...counts,
+  [name]: (counts[name] ?? 0) + delta,
+});
+
+/** Uma cópia de `name` passa de `from` para o outro lado. Sem cópia, nada muda. */
+export function moveCard(draft: SideboardDraft, name: string, from: Zone): SideboardDraft {
+  if ((draft[from][name] ?? 0) < 1) return draft;
+  const to = otherZone(from);
+  return { ...draft, [from]: add(draft[from], name, -1), [to]: add(draft[to], name, 1) };
+}
+
+/**
+ * `name` passa a ser o Chosen Champion, saindo do sideboard quando há cópia lá;
+ * o anterior fica no lugar de onde o novo veio, então a conta não muda.
+ */
+export function chooseChampion(draft: SideboardDraft, name: string): SideboardDraft {
+  if (name === draft.champion) return draft;
+  const from: Zone = (draft.sideboard[name] ?? 0) > 0 ? "sideboard" : "main";
+  if ((draft[from][name] ?? 0) < 1) return draft;
+  return {
+    ...draft,
+    champion: name,
+    [from]: add(add(draft[from], name, -1), draft.champion, 1),
+  };
+}
+
+/** Todo nome da lista que as regras aceitam como Chosen Champion. */
+export function championChoices(list: DeckList): string[] {
+  const main = new Set([list.champion, ...list.mainDeck.map((entry) => entry.name)]);
+  const names = new Set([...main, ...(list.sideboard ?? []).map((entry) => entry.name)]);
+  return [...names]
+    .filter(
+      (name) =>
+        applySideboard(list, {
+          champion: name,
+          ...(main.has(name) ? {} : { swaps: [{ out: list.champion, in: name }] }),
+        }).ok,
+    )
+    .sort();
+}
+
+export function draftCounts(list: DeckList, draft: SideboardDraft): DraftCounts {
+  const base = draftOf(list);
+  return {
+    main: total(draft.main) + 1,
+    mainTarget: total(base.main) + 1,
+    sideboard: total(draft.sideboard),
+    sideboardTarget: total(base.sideboard),
+  };
+}
+
+const cards = (count: number) => (count === 1 ? "1 card" : `${count} cards`);
+
+/** O que falta para a conta fechar; null quando o deck está completo. */
+export function draftProblem(list: DeckList, draft: SideboardDraft): string | null {
+  const { main, mainTarget } = draftCounts(list, draft);
+  if (main === mainTarget) return null;
+  return main > mainTarget
+    ? `Take ${cards(main - mainTarget)} out`
+    : `Add ${cards(mainTarget - main)}`;
+}
+
+const entriesOf = (counts: Readonly<Record<string, number>>): DeckListEntry[] =>
+  Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([name, count]) => ({ name, count }));
+
+export function deckOf(list: DeckList, draft: SideboardDraft): DeckList {
+  const sideboard = entriesOf(draft.sideboard);
+  return {
+    legend: list.legend,
+    champion: draft.champion,
+    mainDeck: entriesOf(draft.main),
+    runes: list.runes,
+    battlefields: list.battlefields,
+    ...(sideboard.length > 0 ? { sideboard } : {}),
+  };
+}
+
+/** Cópias a mais ou a menos de cada lado, em relação à lista. */
+export function draftDeltas(
+  list: DeckList,
+  draft: SideboardDraft,
+): Record<Zone, Record<string, number>> {
+  const base = draftOf(list);
+  const of = (zone: Zone) => {
+    const deltas: Record<string, number> = {};
+    for (const name of new Set([...Object.keys(base[zone]), ...Object.keys(draft[zone])])) {
+      const delta = (draft[zone][name] ?? 0) - (base[zone][name] ?? 0);
+      if (delta !== 0) deltas[name] = delta;
+    }
+    return deltas;
+  };
+  return { main: of("main"), sideboard: of("sideboard") };
+}
+
+export function sameDraft(a: SideboardDraft, b: SideboardDraft): boolean {
+  const same = (zone: Zone) =>
+    [...new Set([...Object.keys(a[zone]), ...Object.keys(b[zone])])].every(
+      (name) => (a[zone][name] ?? 0) === (b[zone][name] ?? 0),
+    );
+  return a.champion === b.champion && same("main") && same("sideboard");
+}
+
+/**
+ * O que vai no `seriesReady`: os nomes que perderam cópias no Main Deck saem, os
+ * que ganharam entram, um por um. Só faz sentido com a conta certa.
+ */
+export function changesOf(list: DeckList, draft: SideboardDraft): SideboardChanges {
+  const withChampion = (of: SideboardDraft) => add(of.main, of.champion, 1);
+  const before = withChampion(draftOf(list));
+  const after = withChampion(draft);
+  const outs: string[] = [];
+  const ins: string[] = [];
+  for (const name of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
+    const delta = (after[name] ?? 0) - (before[name] ?? 0);
+    for (let copy = 0; copy < Math.abs(delta); copy += 1) (delta > 0 ? ins : outs).push(name);
+  }
+
+  const swaps: SideboardSwap[] = [];
+  const champion = draft.champion !== list.champion ? draft.champion : undefined;
+  // O slot do champion primeiro: quem sai dele é quem entrou no lugar.
+  const incoming = champion === undefined ? -1 : ins.indexOf(champion);
+  const old = outs.indexOf(list.champion);
+  if (incoming >= 0 && old >= 0) {
+    swaps.push({ out: list.champion, in: ins[incoming]! });
+    ins.splice(incoming, 1);
+    outs.splice(old, 1);
+  }
+  outs.slice(0, ins.length).forEach((out, at) => swaps.push({ out, in: ins[at]! }));
+
+  return { swaps, ...(champion === undefined ? {} : { champion }) };
+}
+
+/** Quantas cartas o jogador trocou, contando a troca de champion. */
+export function swapCount(list: DeckList, draft: SideboardDraft): number {
+  const { swaps = [], champion } = changesOf(list, draft);
+  const inSwaps = swaps.some((swap) => swap.in === champion);
+  return swaps.length + (champion !== undefined && !inSwaps ? 1 : 0);
 }
 
 /** A lista do próximo jogo, ou por que o rascunho ainda não pode ser enviado. */
 export function draftResult(list: DeckList, draft: SideboardDraft): SideboardResult {
+  const problem = draftProblem(list, draft);
+  if (problem !== null) return { ok: false, reason: problem };
   return applySideboard(list, changesOf(list, draft));
-}
-
-function accept(list: DeckList, draft: SideboardDraft): DraftOutcome {
-  const result = draftResult(list, draft);
-  return result.ok ? { ok: true, draft } : { ok: false, reason: result.reason };
-}
-
-const refused = (reason: string): DraftOutcome => ({ ok: false, reason });
-
-export function addSwap(
-  list: DeckList,
-  draft: SideboardDraft,
-  out: string,
-  incoming: string,
-): DraftOutcome {
-  const taken = draft.swaps.filter((swap) => swap.out === out).length;
-  if ((mainCounts(list).get(out) ?? 0) - taken < 1)
-    return refused(`Can't swap out ${out}: it is not in the Main Deck.`);
-  const brought = draft.swaps.filter((swap) => swap.in === incoming).length;
-  if ((countsOf(list.sideboard).get(incoming) ?? 0) - brought < 1)
-    return refused(`Can't swap in ${incoming}: it is not in the Sideboard.`);
-  return accept(list, { ...draft, swaps: [...draft.swaps, { out, in: incoming }] });
-}
-
-/** Sem a escolha de champion: nem a troca do slot, nem o nome escolhido. */
-const withoutChampion = (draft: SideboardDraft): SideboardDraft => ({
-  swaps: draft.swaps.filter((swap) => !swap.champion),
-});
-
-export function setChampion(list: DeckList, draft: SideboardDraft, name: string): DraftOutcome {
-  const plain = withoutChampion(draft);
-  const swappedOut = refused(`${list.champion} was swapped out: undo that swap first.`);
-  if (copiesInMain(list, plain, name) > 0)
-    return accept(list, name === list.champion ? plain : { ...plain, champion: name });
-  if (name === list.champion) return swappedOut;
-  const brought = plain.swaps.filter((swap) => swap.in === name).length;
-  if ((countsOf(list.sideboard).get(name) ?? 0) - brought < 1)
-    return refused(`${name} is not in the Main Deck, so it cannot be the Chosen Champion.`);
-  if (copiesInMain(list, plain, list.champion) < 1) return swappedOut;
-  const swap: DraftSwap = { out: list.champion, in: name, champion: true };
-  return accept(list, { swaps: [...plain.swaps, swap] });
-}
-
-/** Todo nome do Main Deck ou do sideboard que `setChampion` aceita agora. */
-export function championChoices(list: DeckList, draft: SideboardDraft): string[] {
-  const names = new Set([...mainCounts(list).keys(), ...countsOf(list.sideboard).keys()]);
-  return [...names].filter((name) => setChampion(list, draft, name).ok).sort();
-}
-
-/** Desfaz uma troca. O champion que dependia dela volta ao de `list`. */
-export function undoSwap(list: DeckList, draft: SideboardDraft, index: number): SideboardDraft {
-  if (draft.swaps[index] === undefined) return draft;
-  const swaps = draft.swaps.filter((_, at) => at !== index);
-  const champion = draft.champion;
-  const keeps = champion !== undefined && copiesInMain(list, { swaps }, champion) > 0;
-  return keeps ? { swaps, champion } : { swaps };
-}
-
-/**
- * O rascunho que leva de `list` a `next`, para quem reconecta depois de enviar:
- * o servidor só guarda a lista resultante, não os pares escolhidos.
- */
-export function draftFrom(list: DeckList, next: DeckList): SideboardDraft {
-  const delta = mainCounts(next);
-  for (const [name, count] of mainCounts(list)) bump(delta, name, -count);
-  const outs: string[] = [];
-  const ins: string[] = [];
-  for (const [name, count] of [...delta].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    for (let copy = 0; copy < Math.abs(count); copy += 1) (count > 0 ? ins : outs).push(name);
-  }
-
-  const swaps: DraftSwap[] = [];
-  const champion = next.champion;
-  const slot = ins.indexOf(champion);
-  const old = outs.indexOf(list.champion);
-  if (champion !== list.champion && slot >= 0 && old >= 0) {
-    swaps.push({ out: list.champion, in: champion, champion: true });
-    ins.splice(slot, 1);
-    outs.splice(old, 1);
-  }
-  outs.forEach((out, at) => swaps.push({ out, in: ins[at]! }));
-
-  const named = champion !== list.champion && !swaps.some((swap) => swap.champion);
-  return named ? { swaps, champion } : { swaps };
 }

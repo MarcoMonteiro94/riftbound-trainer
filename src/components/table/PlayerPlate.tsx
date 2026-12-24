@@ -1,6 +1,7 @@
 "use client";
 
 import { spectatorSeatName, type PlayerView } from "@/lib/sim/client";
+import { SeriesMarks } from "@/components/series/series-marks";
 import { useSeatPlate } from "./player-names";
 import styles from "./player-plate.module.css";
 import { useOpponentName } from "./opponent-name";
@@ -67,6 +68,13 @@ export function PlayerPlate({
           <span>{plate.clock}</span>
         </span>
       ) : null}
+      {plate?.wins === undefined ? null : (
+        <SeriesMarks
+          wins={plate.wins}
+          side={side === "you" ? "you" : "opponent"}
+          className={styles.marks}
+        />
+      )}
     </div>
   );
 }

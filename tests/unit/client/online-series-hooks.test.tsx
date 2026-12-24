@@ -151,24 +151,15 @@ describe("series hooks (#1488)", () => {
     expect(messages.at(-1)).toMatchObject({ type: "seriesConcede" });
   });
 
-  it("hold the sideboard draft and send it", () => {
+  it("move cards one at a time and only send once the count is right", () => {
     receive(between(90_000));
-    act(() => sideboard!.add("Pouty Poro", "Abandon"));
-    expect(sideboard!.draft.swaps).toEqual([{ out: "Pouty Poro", in: "Abandon" }]);
-    expect(sideboard!.left.main["Pouty Poro"]).toBe(2);
-    expect(sideboard!.champions).toContain("Annie - Stubborn");
+    act(() => sideboard!.move("Abandon", "sideboard"));
+    expect(sideboard!.problem).toBe("Take 1 card out");
+    act(() => void sideboard!.send());
+    expect(messages).toEqual([]);
 
-    act(() => sideboard!.add("Nope", "Abandon"));
-    expect(sideboard!.refusal).toBe("Can't swap out Nope: it is not in the Main Deck.");
-    expect(sideboard!.draft.swaps).toHaveLength(1);
-    act(() => sideboard!.setChampion("Annie - Stubborn"));
-    expect(sideboard!).toMatchObject({ champion: "Annie - Stubborn", refusal: null });
-    act(() => sideboard!.undo(0));
-    expect(sideboard!.draft.swaps).toEqual([]);
-    act(() => sideboard!.reset());
-    expect(sideboard!.champion).toBe(list.champion);
-
-    act(() => sideboard!.add("Pouty Poro", "Abandon"));
+    act(() => sideboard!.move("Pouty Poro", "main"));
+    expect(sideboard!.problem).toBeNull();
     act(() => void sideboard!.send());
     expect(messages.at(-1)).toMatchObject({
       type: "seriesReady",
@@ -176,17 +167,73 @@ describe("series hooks (#1488)", () => {
     });
   });
 
-  it("rebuild the draft from a list already sent, after a reconnect", () => {
-    receive({ ...between(90_000, true), deck: sent, previousDeck: list });
-    expect(sideboard!.list).toEqual(list);
-    expect(sideboard!.draft.swaps).toEqual([{ out: "Pouty Poro", in: "Abandon" }]);
+  it("choose a champion and reset to the list of the previous game", () => {
+    receive(between(90_000));
+    expect(sideboard!.champions).toContain("Annie - Stubborn");
+    act(() => sideboard!.chooseChampion("Annie - Stubborn"));
+    expect(sideboard!.draft.champion).toBe("Annie - Stubborn");
+    act(() => sideboard!.reset());
+    expect(sideboard!.draft.champion).toBe(list.champion);
   });
 
-  it("start the next window with an empty draft, and have none after a draw", () => {
+  it("show a list already sent after a reconnect, locked while ready", () => {
+    receive({ ...between(90_000, true), deck: sent, previousDeck: list });
+    expect(sideboard!.list).toEqual(list);
+    expect(sideboard!.ready).toBe(true);
+    expect(sideboard!.draft.sideboard).toMatchObject({ Abandon: 1, "Pouty Poro": 1 });
+    act(() => sideboard!.move("Abandon", "sideboard"));
+    expect(sideboard!.draft.sideboard).toMatchObject({ Abandon: 1 });
+  });
+
+  it("send the last complete deck before the window closes on a wrong count", () => {
+    receive(between(10_000));
+    act(() => sideboard!.move("Abandon", "sideboard"));
+    act(() => sideboard!.move("Pouty Poro", "main"));
+    act(() => sideboard!.move("Abandon", "sideboard"));
+    expect(sideboard!.problem).toBe("Take 1 card out");
+    act(() => void vi.advanceTimersByTime(6_000));
+    expect(messages).toEqual([]);
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(messages).toEqual([
+      {
+        type: "seriesReady",
+        v: 1,
+        game: 2,
+        swaps: [{ out: "Pouty Poro", in: "Abandon" }],
+      },
+    ]);
+    // The screen shows what was sent, and it is not sent twice.
+    expect(sideboard!.problem).toBeNull();
+    act(() => void vi.advanceTimersByTime(3_000));
+    expect(messages).toHaveLength(1);
+  });
+
+  it("send a complete draft that was never confirmed before the window closes", () => {
+    receive(between(5_000));
+    act(() => sideboard!.move("Abandon", "sideboard"));
+    act(() => sideboard!.move("Pouty Poro", "main"));
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(messages.at(-1)).toMatchObject({
+      type: "seriesReady",
+      swaps: [{ out: "Pouty Poro", in: "Abandon" }],
+    });
+  });
+
+  it("send nothing at the deadline when there is nothing to change or already ready", () => {
+    receive(between(5_000));
+    act(() => sideboard!.move("Abandon", "sideboard"));
+    act(() => void vi.advanceTimersByTime(6_000));
+    expect(messages).toEqual([]);
+    receive({ ...between(5_000, true), game: 3 });
+    act(() => void vi.advanceTimersByTime(6_000));
+    expect(messages).toEqual([]);
+  });
+
+  it("start the next window from its list, and have no draft after a draw", () => {
     receive(between(90_000));
-    act(() => sideboard!.add("Pouty Poro", "Abandon"));
+    act(() => sideboard!.move("Abandon", "sideboard"));
     receive({ ...between(90_000), game: 3 });
-    expect(sideboard!.draft.swaps).toEqual([]);
+    expect(sideboard!.draft.sideboard).toEqual({ Abandon: 2 });
     const drawn = between(30_000);
     receive({ ...drawn, between: { ...drawn.between!, sideboarding: false } });
     expect(sideboard).toBeNull();

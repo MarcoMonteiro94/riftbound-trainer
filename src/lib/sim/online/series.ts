@@ -28,7 +28,12 @@ export type ApplySideboard = (list: DeckList, changes: SideboardChanges) => Side
 export interface SeriesGame {
   readonly matchId: string;
   /** `null` while the game is being played; `winner: null` is a draw. */
-  readonly result: { readonly winner: Seat | null; readonly firstPlayer: Seat } | null;
+  readonly result: {
+    readonly winner: Seat | null;
+    readonly firstPlayer: Seat;
+    /** Final points (#1488); absent in a series stored before them. */
+    readonly points?: Readonly<Record<Seat, number>>;
+  } | null;
 }
 
 export interface SeriesBetween {
@@ -188,6 +193,7 @@ export interface GameOutcome {
   readonly firstPlayer: Seat;
   readonly reason: GameEndReason;
   readonly used: Partial<Record<Seat, string>>;
+  readonly points?: Readonly<Record<Seat, number>>;
 }
 
 export interface SeriesTiming {
@@ -214,7 +220,14 @@ export function endGame(
     ...rest,
     games: [
       ...series.games.slice(0, -1),
-      { matchId: current.matchId, result: { winner, firstPlayer: outcome.firstPlayer } },
+      {
+        matchId: current.matchId,
+        result: {
+          winner,
+          firstPlayer: outcome.firstPlayer,
+          ...(outcome.points === undefined ? {} : { points: outcome.points }),
+        },
+      },
     ],
     used: winner === null ? series.used : addUsed(series.used, outcome.used),
   };
@@ -354,6 +367,7 @@ export function seriesView(series: SeriesState, viewer: Seat | null, now?: numbe
       matchId,
       done: result !== null,
       winner: result?.winner ?? null,
+      ...(result?.points === undefined ? {} : { points: { ...result.points } }),
     })),
     usedBattlefields: { p1: [...series.used.p1], p2: [...series.used.p2] },
     winner: series.winner,

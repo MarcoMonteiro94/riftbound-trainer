@@ -74,6 +74,7 @@ import {
   ConcedeControl,
   MatchLifecycle,
   type OnlineLifecycle,
+  type SeriesLifecycle,
   type TrainingReplayLink,
 } from "./match-lifecycle";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
@@ -104,6 +105,8 @@ import {
   useOpponentName,
   type OpponentName,
 } from "@/components/table/opponent-name";
+import { SeriesMarks } from "@/components/series/series-marks";
+import { gameLabel, scoreText, type SeriesScore } from "./series/model";
 import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import styles from "./match-table.module.css";
 
@@ -139,6 +142,17 @@ export interface OnlineTableChrome {
   readonly replayHref?: string;
   readonly lobbyPanel: React.ReactNode;
   readonly slots?: OnlineTableSlots;
+  /** Set in a best of 3 (#1488). */
+  readonly series?: OnlineSeriesChrome;
+}
+
+export interface OnlineSeriesChrome {
+  /** The game being played; between games, the next one. */
+  readonly game: number;
+  readonly score: SeriesScore;
+  /** Opens "Concede the series?"; absent once the series is over. */
+  readonly concede?: () => void;
+  readonly result: SeriesLifecycle;
 }
 
 const FOCUSABLE =
@@ -1064,6 +1078,9 @@ export function MatchTable({
                                 ...(online.slots?.lifecycle === undefined
                                   ? {}
                                   : { slots: online.slots.lifecycle }),
+                                ...(online.series === undefined
+                                  ? {}
+                                  : { series: online.series.result }),
                               }
                         }
                         onRematch={guardedRematch}
@@ -1545,6 +1562,11 @@ function MatchHeader({
       <span className={styles.source} data-testid="match-source">
         {sourceLabel}
       </span>
+      {online?.series === undefined ? null : (
+        <span className={styles.seriesChip} data-testid="match-series">
+          {gameLabel(online.series.game)}
+        </span>
+      )}
       {botLevel && (
         <span className={styles.level} data-testid="match-level">
           Bot · {botLevelLabel(botLevel)}
@@ -1585,6 +1607,18 @@ function MatchHeader({
           onCloseMenu();
         }}
       >
+        {online?.series === undefined ? null : (
+          <div className={styles.seriesMenu} data-testid="series-menu">
+            <span>Best of 3, game {online.series.game}</span>
+            <p>
+              <b>You</b>
+              <SeriesMarks wins={online.series.score.you} side="you" />
+              <b className={styles.seriesMenuScore}>{scoreText(online.series.score)}</b>
+              <SeriesMarks wins={online.series.score.opponent} side="opponent" />
+              <b className={styles.seriesMenuName}>{opponentLabel}</b>
+            </p>
+          </div>
+        )}
         <div className={styles.headerActions}>
           {soundMenu}
           <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
@@ -1639,7 +1673,12 @@ function MatchHeader({
         {/* Keyed by seat: a confirmation never carries over to the other player. */}
         {concede ? (
           <div className={styles.concedeArea}>
-            <ConcedeControl key={seat} seat={seat} disabled={deadConnection} />
+            <ConcedeControl
+              key={seat}
+              seat={seat}
+              disabled={deadConnection}
+              onConcedeSeries={online?.series?.concede}
+            />
           </div>
         ) : null}
       </div>

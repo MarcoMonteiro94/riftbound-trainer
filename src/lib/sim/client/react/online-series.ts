@@ -5,8 +5,8 @@
  * jogos e o rascunho das trocas do sideboard, para qualquer das telas.
  */
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
-import type { DeckList, SideboardChanges, SideboardResult } from "@/lib/sim/cards";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import type { SideboardChanges } from "@/lib/sim/cards";
 import type { RemoteMatchController } from "../online-controller";
 import {
   canConcedeSeries,
@@ -15,23 +15,10 @@ import {
   seriesTimeLeft,
   type ClientSeries,
 } from "../online/series-state";
-import {
-  EMPTY_SIDEBOARD_DRAFT,
-  addSwap,
-  cardsLeft,
-  championChoices,
-  changesOf,
-  draftChampion,
-  draftFrom,
-  draftResult,
-  setChampion,
-  undoSwap,
-  type CardsLeft,
-  type DraftOutcome,
-  type SideboardDraft,
-} from "../sideboard-draft";
+import { changesOf, draftOf, draftResult, sameDraft } from "../sideboard-draft";
 import { useMatchController } from "./match-context";
 import { remoteOf, useRemoteRead } from "./online-remote-read";
+import { useLooseSideboard, type LooseSideboard } from "./sideboard";
 
 const readSeries = (remote: RemoteMatchController) => remote.getSeries();
 
@@ -82,80 +69,54 @@ export function useSeriesSecondsLeft(): number | null {
   return useSyncExternalStore(subscribe, read, () => null);
 }
 
-export interface SideboardDraftControls {
-  /** The list the swaps apply to: the previous game's. */
-  readonly list: DeckList;
-  readonly draft: SideboardDraft;
-  readonly champion: string;
-  readonly left: CardsLeft;
-  /** Every card that can be the Chosen Champion now. */
-  readonly champions: readonly string[];
-  /** The next game's list, or why the draft cannot be sent yet. */
-  readonly result: SideboardResult;
-  /** Why the last swap or champion was refused. */
-  readonly refusal: string | null;
-  add(out: string, incoming: string): void;
-  setChampion(name: string): void;
-  undo(index: number): void;
-  reset(): void;
+export interface SideboardDraftControls extends LooseSideboard {
+  /** This seat's ready, as the server knows it. */
+  readonly ready: boolean;
   /** Ready with this draft. False when it cannot be sent. */
   send(): boolean;
 }
 
-interface Kept {
-  /** Series and game: another window starts over. */
-  readonly key: string;
-  readonly draft: SideboardDraft;
-  readonly refusal: string | null;
-}
+/** The last complete deck goes by itself this long before the window closes. */
+export const SIDEBOARD_AUTO_SEND_SECONDS = 3;
 
 /** Null outside a window that allows sideboarding (ready alone is `useSeries`). */
 export function useSideboardDraft(): SideboardDraftControls | null {
   const { series, ready } = useSeries();
-  const [kept, setKept] = useState<Kept | null>(null);
+  const secondsLeft = useSeriesSecondsLeft();
+  const remote = remoteOf(useMatchController());
   const view = series?.view;
   const open = view?.phase === "between" && view.between?.sideboarding === true;
   const deck = open ? view.deck : undefined;
-  const list = open ? (view.previousDeck ?? deck) : undefined;
-  // What was already sent, so a reconnect shows it again.
-  const sent = useMemo(
-    () =>
-      list === undefined || deck === undefined || list === deck
-        ? EMPTY_SIDEBOARD_DRAFT
-        : draftFrom(list, deck),
-    [list, deck],
+  const isReady = open && remote !== null && view.between?.ready[remote.viewer] === true;
+  const loose = useLooseSideboard(
+    open ? (view.previousDeck ?? deck) : undefined,
+    deck,
+    view === undefined ? "" : `${view.id}:${view.game}`,
+    isReady,
   );
-  const key = view === undefined ? "" : `${view.id}:${view.game}`;
-  const current = kept?.key === key ? kept : null;
-  const draft = current?.draft ?? sent;
-  const champions = useMemo(
-    () => (list === undefined ? [] : championChoices(list, draft)),
-    [list, draft],
-  );
-  if (list === undefined) return null;
 
-  const change = (apply: (from: SideboardDraft) => DraftOutcome) =>
-    setKept((previous) => {
-      const from = previous?.key === key ? previous.draft : sent;
-      const outcome = apply(from);
-      return outcome.ok
-        ? { key, draft: outcome.draft, refusal: null }
-        : { key, draft: from, refusal: outcome.reason };
-    });
-  const result = draftResult(list, draft);
+  // A closing window keeps what the server has: send the last complete deck
+  // first, if it is not that one already. Tried again every second until ready.
+  const closing =
+    !isReady && secondsLeft !== null && secondsLeft <= SIDEBOARD_AUTO_SEND_SECONDS && open;
+  const sendLast = () => {
+    if (loose === null || deck === undefined) return;
+    if (sameDraft(loose.lastComplete, draftOf(deck))) return;
+    if (ready(changesOf(loose.list, loose.lastComplete))) loose.restore(loose.lastComplete);
+  };
+  const sendLastRef = useRef(sendLast);
+  useEffect(() => {
+    sendLastRef.current = sendLast;
+  });
+  useEffect(() => {
+    if (closing) sendLastRef.current();
+  }, [closing, secondsLeft]);
 
+  if (loose === null) return null;
   return {
-    list,
-    draft,
-    champion: draftChampion(list, draft),
-    left: cardsLeft(list, draft),
-    champions,
-    result,
-    refusal: current?.refusal ?? null,
-    add: (out, incoming) => change((from) => addSwap(list, from, out, incoming)),
-    setChampion: (name) => change((from) => setChampion(list, from, name)),
-    undo: (index) => change((from) => ({ ok: true, draft: undoSwap(list, from, index) })),
-    reset: () => change(() => ({ ok: true, draft: EMPTY_SIDEBOARD_DRAFT })),
-    send: () => result.ok && ready(changesOf(list, draft)),
+    ...loose,
+    ready: isReady,
+    send: () =>
+      draftResult(loose.list, loose.draft).ok && ready(changesOf(loose.list, loose.draft)),
   };
 }

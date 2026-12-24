@@ -58,6 +58,7 @@ interface End {
   readonly firstPlayer?: Seat;
   readonly reason?: "victory" | "concede";
   readonly used?: Partial<Record<Seat, string>>;
+  readonly points?: Record<Seat, number>;
 }
 
 function end(state: SeriesState, end: End, now = 1000): SeriesState {
@@ -69,6 +70,7 @@ function end(state: SeriesState, end: End, now = 1000): SeriesState {
       firstPlayer: end.firstPlayer ?? "p1",
       reason: end.reason ?? "victory",
       used: end.used ?? { p1: "a", p2: "b" },
+      ...(end.points === undefined ? {} : { points: end.points }),
     },
     now,
     TIMING,
@@ -86,6 +88,18 @@ describe("best of 3 series rules (#1487)", () => {
     expect(state.winner).toBe("p1");
     expect(state.endedBy).toBe("games");
     expect(seriesWins(state)).toEqual({ p1: 2, p2: 0 });
+  });
+
+  it("keeps the points of each game for the result screens (#1488)", () => {
+    let state = end(series(), { winner: "p1", points: { p1: 8, p2: 5 } });
+    state = end(nextGame(state), { winner: "p2" });
+    for (const viewer of ["p1", null] as const) {
+      expect(seriesView(state, viewer).games).toEqual([
+        { matchId: "g1", done: true, winner: "p1", points: { p1: 8, p2: 5 } },
+        // Stored before points existed, or ended without them.
+        { matchId: "g2", done: true, winner: "p2" },
+      ]);
+    }
   });
 
   it("goes to a third game at 1–1 and ends 2–1", () => {
