@@ -8,7 +8,7 @@ const SEED = 1;
 
 // #792: on a crowded phone battlefield the "Move here" destination must sit above the bot's
 // units, not under them. Seed 1 with the Azir deck: Clockwork Keeper stays ready in the Base
-// while the bot fills Trifarian War Camp (Vanguard Attendant and Crackshot Corsair) by turn 6.
+// while the bot fills Trifarian War Camp (First Mate and Vanguard Attendant) by turn 6.
 test("Move here stays above the bot's units on a crowded battlefield (#792)", async ({
   page,
   proof,
@@ -26,7 +26,7 @@ test("Move here stays above the bot's units on a crowded battlefield (#792)", as
   for (let turn = 2; turn <= 6; turn++) await endTurn(page);
 
   const field = page.getByRole("region", { name: "Battlefield Trifarian War Camp" });
-  const enemyUnits = field.getByRole("img", { name: /^(Vanguard Attendant|Crackshot Corsair),/ });
+  const enemyUnits = field.getByRole("img", { name: /^(First Mate|Vanguard Attendant),/ });
   await expect(enemyUnits).toHaveCount(2);
   await page
     .getByRole("button", { name: /^Move Clockwork Keeper/ })

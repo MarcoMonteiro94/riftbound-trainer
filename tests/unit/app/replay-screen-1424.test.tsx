@@ -18,7 +18,7 @@ let timeline: ReplayTimeline;
 let model: ReplayModel;
 
 beforeAll(async () => {
-  ({ replay, defs } = await recordedMatch(1, "heuristic"));
+  ({ replay, defs } = await recordedMatch(6, "heuristic"));
   timeline = loadReplayTimeline(replay, { viewer: "p1", defs });
   model = buildReplayModel(timeline, replay.intents.length + 1);
 }, 30_000);

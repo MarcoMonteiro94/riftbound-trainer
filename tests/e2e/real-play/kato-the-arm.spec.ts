@@ -8,6 +8,7 @@ import {
   regionCards,
   startMatch,
 } from "../../../scripts/play/driver";
+import { IDLE_BOT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
@@ -25,7 +26,12 @@ test("Kato the Arm grants only Deflect and no Weaponmaster", async ({ page, proo
     description: "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/830",
   });
   proof.seed = SEED;
-  await startMatch(page, { deck: "kato", seed: SEED, skipAnimation: true });
+  await startMatch(page, {
+    deck: "kato",
+    opponent: IDLE_BOT_DECK,
+    seed: SEED,
+    skipAnimation: true,
+  });
 
   // Turn 1: Daring Poro enters the Base.
   await playFromHand(page, "Daring Poro");

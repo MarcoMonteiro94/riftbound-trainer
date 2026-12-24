@@ -8,7 +8,7 @@ import {
   startMatch,
 } from "../../../scripts/play/driver";
 import { withMetaCards } from "../../../scripts/play/meta";
-import { loadMetaTemplate } from "./decks";
+import { IDLE_BOT_DECK, loadMetaTemplate } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
@@ -34,7 +34,7 @@ test("Hold stops the Chain, a Reaction answers it, and the Chain goes on", async
   const deck = withMetaCards(loadMetaTemplate("meta-azir"), "Discipline", "Steel Paws");
   await startMatch(page, {
     deck,
-    opponent: deck,
+    opponent: IDLE_BOT_DECK,
     seed: SEED,
     level: "facil",
     skipAnimation: true,

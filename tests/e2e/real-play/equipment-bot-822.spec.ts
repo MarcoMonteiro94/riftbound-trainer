@@ -1,11 +1,12 @@
 import { expect } from "@playwright/test";
 import { endTurn, regionCards, startMatch, turnNumber } from "../../../scripts/play/driver";
 import { openMenu } from "../helpers";
+import { IVERN_AZIR_BOT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 10;
+const SEED = 144;
 
 interface SeatInfo {
   readonly hand: readonly {
@@ -78,8 +79,8 @@ async function botTurnInfo(page: import("@playwright/test").Page): Promise<SeatI
 }
 
 // #822: Doran's Shield, Soul Sword, Hand Hammer and the other Equipment without an immediate
-// `effect` used to score -1, so the Master bot ended its turn instead of playing them. Azir × Azir,
-// seed 10, Master (no noise): on its turn 2 the bot plays Apprentice Smith; on turn 4 it plays
+// `effect` used to score -1, so the Master bot ended its turn instead of playing them. Azir × Azir
+// (bot with the Ivern Legend, #1473), seed 144, Master (no noise): on its turn 2 the bot plays Apprentice Smith; on turn 4 it plays
 // Brutalizer and Soul Sword and attaches both to Apprentice Smith (Might 2 → 4).
 test("the Master bot plays Equipment without effect and equips it (#822)", async ({
   page,
@@ -93,7 +94,7 @@ test("the Master bot plays Equipment without effect and equips it (#822)", async
   proof.seed = SEED;
   await startMatch(page, {
     deck: "azir",
-    opponent: "azir",
+    opponent: IVERN_AZIR_BOT_DECK,
     seed: SEED,
     level: "mestre",
     skipAnimation: true,

@@ -58,9 +58,9 @@ async function answerDecision(page: Page): Promise<boolean> {
 // #1137: Combat Cleanup step 3d (468.1.a.2) recalls the Attackers when Defenders are still
 // present. The recall is not a Move (459, 460), and Attached cards go with their Top-Most
 // Card (718.5.c). Fixed deck + seed 6: turn 1 plays Scuttle Crab (0 Might); on turn 5 Cull
-// (+1 Might) is equipped to it and Back Off stuns the bot's Garen - Commander (6 Might) at
+// (+1 Might) is equipped to it and Back Off stuns the bot's Faithful Manufactor (3 Might) at
 // Trifarian War Camp. Moving Scuttle Crab in opens a Combat Showdown where both units survive
-// (2 damage to Garen, 0 from the Stunned defender), so step 3d recalls the equipped attacker:
+// (2 damage to the Manufactor, 0 from the Stunned defender), so step 3d recalls the equipped attacker:
 // Cull must return to Your Base attached to Scuttle Crab, leaving no orphan gear at the camp.
 test("an equipped attacker recalled by Combat Cleanup takes its Attachment to the Base (718.5.c)", async ({
   page,
@@ -89,12 +89,12 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   await endTurn(page);
   await expect.poll(() => turnNumber(page)).toBe(5);
 
-  // Turn 5: the hand has Cull and Back Off; the bot holds Trifarian War Camp with Garen - Commander.
+  // Turn 5: the hand has Cull and Back Off; the bot holds Trifarian War Camp with Faithful Manufactor.
   await expect(handCard(page, "Cull")).toBeVisible();
   await expect(handCard(page, "Back Off")).toBeVisible();
   await expect
-    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Garen - Commander"))
-    .toContain("6 Might");
+    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Faithful Manufactor"))
+    .toContain("3 Might");
   proof.note(
     `Turn 5 before plays — ${CAMP}: ${(await regionCards(page, `Battlefield ${CAMP}`)).join(" | ")}`,
   );
@@ -119,13 +119,13 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   proof.note(`After Equip — Your Base: ${equippedInBase}`);
   await proof.shot("1-cull-equipped-in-base");
 
-  // Back Off from hand stuns Garen - Commander at Trifarian War Camp.
+  // Back Off from hand stuns Faithful Manufactor at Trifarian War Camp.
   await handCard(page, "Back Off").click();
   await payAndPlay(page, "Back Off");
-  await chooseTarget(page, "Garen - Commander");
+  await chooseTarget(page, "Faithful Manufactor");
   await passChain(page);
   await expect
-    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Garen - Commander"))
+    .poll(() => cardLabel(page, `Battlefield ${CAMP}`, "Faithful Manufactor"))
     .toContain("stunned");
 
   // Move Scuttle Crab to Trifarian War Camp: the Combat Showdown opens with you attacking.
@@ -179,7 +179,7 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
   const afterLog = await logText(page);
   proof.note(`After Combat — log: ${afterLog.slice(-420)}`);
   expect(afterLog).toContain("Scuttle Crab returned to your Base");
-  expect(afterLog).toContain("You assigned damage: 2 to Garen - Commander");
+  expect(afterLog).toContain("You assigned damage: 2 to Faithful Manufactor");
   expect(afterLog).toContain("Bot assigned damage: 0 to Scuttle Crab");
   expect(afterLog).toContain(`The Combat at ${CAMP} ended with no winner`);
 

@@ -3,7 +3,7 @@ import {
   findTournamentDeck,
   type TournamentDeck,
 } from "../../../src/lib/sim/cards";
-import type { DeckFile } from "../../../scripts/play/driver";
+import { loadDeck, type DeckFile } from "../../../scripts/play/driver";
 
 /**
  * Decks inline usados pelos E2E de jogo real. Ficam aqui (e não dentro dos specs) para o teste
@@ -168,6 +168,38 @@ export const PASSIVE_BOT_DECK: DeckFile = {
     { name: "Body Rune", count: 6 },
   ],
   battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
+};
+
+// #1473: bot que só passa, para o spec chegar à situação que testa sem depender da jogada dele.
+// Toda carta pede Power de Order e as runas são só de Body: ele nunca paga nada.
+export const IDLE_BOT_DECK: DeckFile = {
+  legend: "Garen - Might of Demacia",
+  champion: "Garen - Commander",
+  mainDeck: [
+    { name: "Ashe - Focused", count: 3 },
+    { name: "Atakhan", count: 3 },
+    { name: "Blast of Power", count: 3 },
+    { name: "Commander Ledros", count: 3 },
+    { name: "Corina Veraza", count: 3 },
+    { name: "Darius - Executioner", count: 3 },
+    { name: "Demacian Illuminators", count: 3 },
+    { name: "Grand Strategem", count: 3 },
+    { name: "Imperial Decree", count: 3 },
+    { name: "Rift Herald", count: 3 },
+    { name: "Trove Golem", count: 3 },
+    { name: "Undertitan", count: 3 },
+    { name: "Vengeance", count: 3 },
+  ],
+  runes: [{ name: "Body Rune", count: 12 }],
+  battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
+};
+
+// #822/#1473: o deck Azir com a Legend Ivern. Sem a habilidade do Azir (ficha Sand Soldier com
+// [Weaponmaster]), o Equipment do bot vai para as unidades do próprio deck.
+export const IVERN_AZIR_BOT_DECK: DeckFile = {
+  ...loadDeck("azir"),
+  legend: "Ivern - Green Father",
+  champion: "Ivern - Friend to All",
 };
 
 // #923: Irelia (calm/chaos) with Tideturner (2 Might) and Back Off (3): seed 290 brings both in

@@ -12,6 +12,7 @@ import {
   turnNumber,
   type DeckFile,
 } from "../../../scripts/play/driver";
+import { IDLE_BOT_DECK } from "../real-play/decks";
 
 /**
  * Decks fixos dos cenários reais da matriz de overlays (#1051). Ficam fora de
@@ -166,7 +167,12 @@ async function settleUntilLongOrder(page: Page, minimum: number): Promise<number
 
 /** Chega ao trashed com 5 cartas reais no turno 2 (Death Mark + Blood Rush). */
 export async function reachTrashWithFiveCards(page: Page): Promise<void> {
-  await startMatch(page, { deck: TRASH_DEATH_MARK_DECK, seed: 12, skipAnimation: true });
+  await startMatch(page, {
+    deck: TRASH_DEATH_MARK_DECK,
+    opponent: IDLE_BOT_DECK,
+    seed: 12,
+    skipAnimation: true,
+  });
   await playFromHand(page, "Death Mark");
   await page.waitForTimeout(400);
   await passChain(page);
@@ -225,7 +231,7 @@ async function reachGarenAttackReady(page: Page): Promise<void> {
   let ready = false;
   for (let step = 0; step < 8; step += 1) {
     const defenders = (await regionCards(page, "Battlefield Bandle Scouts' Academy")).filter(
-      (label) => /^(Vanguard Attendant|Daring Poro)/.test(label),
+      (label) => /^(Vanguard Attendant|Petty Officer)/.test(label),
     );
     const canMove = await page
       .getByRole("button", { name: /^Move Garen - Rugged/ })

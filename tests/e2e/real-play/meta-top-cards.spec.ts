@@ -11,7 +11,7 @@ import {
   turnNumber,
 } from "../../../scripts/play/driver";
 import { withMetaCards } from "../../../scripts/play/meta";
-import { loadMetaTemplate } from "./decks";
+import { IDLE_BOT_DECK, loadMetaTemplate } from "./decks";
 import { META_TOP_CASES, type MetaCardCase } from "./meta-cases";
 import { CUSTOM_FLOWS } from "./meta-flows";
 import { realPlayUse, test } from "./support";
@@ -417,7 +417,12 @@ async function runCase(
   proof.note(
     `deck ${testCase.template} (${deck.legend}) + ${testCase.name}, seed ${testCase.seed}`,
   );
-  await startMatch(page, { deck, seed: testCase.seed, skipAnimation: true });
+  await startMatch(page, {
+    deck,
+    seed: testCase.seed,
+    skipAnimation: true,
+    ...(testCase.idleBot === true ? { opponent: IDLE_BOT_DECK } : {}),
+  });
 
   if (testCase.battlefield === true) {
     const region = page.getByRole("region", { name: new RegExp(escapeRe(testCase.name)) }).first();
