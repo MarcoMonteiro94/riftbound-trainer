@@ -13,6 +13,7 @@ import { handleLeave } from "./leave";
 import { handleCreate, handleDeck, handleJoinOrResume, handlePing, handleReady } from "./lifecycle";
 import { handleRematch } from "./rematch";
 import { handleQueue } from "./queue";
+import { handleSeriesConcede, handleSeriesReady } from "./series";
 import { handleSpectate } from "./spectate";
 
 type HelloMessage = Extract<ClientMessage, { type: "hello" }>;
@@ -52,6 +53,8 @@ export function createRoomHandlers(): RoomHandlers {
       rematch: handleRematch,
       leave: handleLeave,
       queue: handleQueue,
+      seriesReady: handleSeriesReady,
+      seriesConcede: handleSeriesConcede,
     },
   };
 }

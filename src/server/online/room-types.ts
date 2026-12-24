@@ -10,6 +10,7 @@ import type { PersonaMatchProfile, PersonaPlayer, PersonaSettings } from "./pers
 import type { SearchQueue } from "./search-queue";
 import type { OnlineLogger } from "./log";
 import type {
+  ApplySideboard,
   GetSavedDeck,
   MatchSession,
   OnlineStore,
@@ -29,6 +30,8 @@ export interface RoomConnection {
   displayName?: string;
   /** Gate beta (#1209): false bloqueia Ranked; ausente em testes/conexões pré-autenticadas. */
   accountBeta?: boolean;
+  /** The socket was opened with `?series=1`: it understands best of 3 (#1487). */
+  series?: boolean;
   send(message: ServerMessage): void;
   close(code?: number, reason?: string): void;
 }
@@ -42,6 +45,10 @@ export type RoomScheduler = (callback: () => void, ms: number) => RoomScheduleHa
 
 export interface RoomManagerOptions {
   readonly store?: OnlineStore;
+  /** Best of 3 (#1487): sideboarding window between games (default 180 s). */
+  readonly seriesSideboardMs?: number;
+  /** Best of 3 (#1487): applies the swaps between games (#1486). */
+  readonly applySideboard?: ApplySideboard;
   readonly now?: () => number;
   readonly newToken?: () => string;
   readonly newCode?: () => string;

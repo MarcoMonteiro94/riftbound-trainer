@@ -65,6 +65,7 @@ describe("deploy:check comparison (#1229)", () => {
       "0021_match_replay_steps_1440",
       "0022_drop_guest_decks_1463",
       "0023_private_feedback_shots_1465",
+      "0024_match_series_games_1487",
     ]);
   });
 
@@ -132,9 +133,10 @@ describe("deploy:check comparison (#1229)", () => {
       "0021_match_replay_steps_1440",
       "0022_drop_guest_decks_1463",
       "0023_private_feedback_shots_1465",
+      "0024_match_series_games_1487",
     ])
       expect(text).toContain(tag);
-    expect(text).toContain("missing migrations (14 of 24)");
+    expect(text).toContain("missing migrations (15 of 25)");
     expect(out.join("\n")).not.toContain("deploy:check: OK");
   });
 

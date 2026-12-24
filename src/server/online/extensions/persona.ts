@@ -39,6 +39,8 @@ import {
 import { PERSONA_SEARCH_DEADLINE_MS, type SearchOutcome } from "../search-queue";
 import { applyIntentEnvelope, type ApplyIntentOutcome } from "../room-match";
 import { castRematchVote } from "../handlers/rematch";
+import { readySeriesSeat } from "../handlers/series";
+import { seriesOf } from "../series";
 import { SEATS } from "../room-support";
 import type { RoomRuntime } from "../room-runtime";
 import type { ActiveRoom, RoomScheduleHandle } from "../room-types";
@@ -103,6 +105,8 @@ interface PersonaRoomState {
   /** A sessão do planejador de cada assento vale para uma partida. */
   readonly brains: Map<Seat, { readonly matchId: string; readonly brain: PersonaBrain }>;
   loggedMatchId: string | null;
+  /** Confirmações de melhor de 3 agendadas, uma por janela entre jogos. */
+  readonly seriesReady: Map<string, RoomScheduleHandle>;
 }
 
 function personaOfRoomSeat(room: ActiveRoom, seat: Seat) {
@@ -161,6 +165,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
         moves: new Map(),
         retries: new Map(),
         rematches: new Map(),
+        seriesReady: new Map(),
         rejections: new Map(),
         brains: new Map(),
         loggedMatchId: null,
@@ -717,6 +722,52 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
    * partida com pessoa começa ou a última acaba. Parar cancela a jogada
    * pendente; retomar a agenda de novo do mesmo estado.
    */
+  /**
+   * Entre os jogos de uma melhor de 3 (#1487) a persona confirma, sem trocar
+   * cartas, depois da mesma pausa de gente de um Rematch.
+   */
+  function scheduleSeriesReady(room: ActiveRoom, state: PersonaRoomState): void {
+    const series = seriesOf(room);
+    for (const seat of SEATS) {
+      const persona = personaOfRoomSeat(room, seat);
+      const between = series?.between;
+      if (
+        !rt.personaSettings.enabled ||
+        persona === null ||
+        !between ||
+        between.ready[seat] === true
+      ) {
+        continue;
+      }
+      // Um agendamento de antes do jogo não vale para a próxima janela.
+      const game = series!.games.length + 1;
+      const key = `${series!.id}:${game}:${seat}`;
+      if (state.seriesReady.has(key)) continue;
+      const handle = rt.schedule(
+        () => {
+          void rt
+            .enqueueRoom(room, async () => {
+              state.seriesReady.delete(key);
+              if (rt.roomsByCode.get(room.record.code) !== room) return;
+              if (seriesOf(room)?.between === null) return;
+              const result = await readySeriesSeat(rt, room, seat, { game, swaps: [] });
+              if (!result.ok && result.code === "storage_error") {
+                rt.onError(new Error(`Persona could not ready for game ${game}`));
+              }
+            })
+            .catch((error: unknown) => rt.onError(error));
+        },
+        personaRematchDelayMs(persona, rt.personaSettings.turnTimeScale),
+      );
+      state.seriesReady.set(key, handle);
+    }
+  }
+
+  const clearSeriesReady = (state: PersonaRoomState): void => {
+    for (const handle of state.seriesReady.values()) handle.cancel();
+    state.seriesReady.clear();
+  };
+
   function syncPause(): void {
     const paused = rt.personaTablesPaused();
     if (paused === tablesPaused) return;
@@ -884,6 +935,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       const state = stateOf(room);
       clearMoves(state);
       clearRematches(state);
+      clearSeriesReady(state);
       clearRejections(state);
       state.brains.clear();
       state.loggedMatchId = null;
@@ -923,11 +975,15 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     onRematchBroadcast(room) {
       scheduleRematch(room, stateOf(room));
     },
+    onSeriesChanged(room) {
+      scheduleSeriesReady(room, stateOf(room));
+    },
     onServerStopped() {
       for (const room of rt.roomsByCode.values()) {
         const state = states.get(room);
         if (state === undefined) continue;
         clearMoves(state);
+        clearSeriesReady(state);
       }
     },
     onRoomDiscarded(room) {
@@ -936,6 +992,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       if (state === undefined) return;
       clearMoves(state);
       clearRematches(state);
+      clearSeriesReady(state);
       clearRejections(state);
       state.brains.clear();
       states.delete(room);

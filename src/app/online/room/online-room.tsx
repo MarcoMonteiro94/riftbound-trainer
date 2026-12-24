@@ -326,6 +326,8 @@ export function OnlineRoom({
           }
           return;
         }
+        // Only sent to sockets that asked for series messages (#1487).
+        case "series":
         case "queue":
         case "pong":
           return;

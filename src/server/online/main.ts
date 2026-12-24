@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     ...(verifyAccessToken === undefined ? {} : { verifyAccessToken }),
     actionTimeoutMs: config.actionTimeoutMs,
     disconnectGraceMs: config.disconnectGraceMs,
+    seriesSideboardMs: config.seriesSideboardMs,
     finishedRoomTtlMs: config.finishedRoomTtlMs,
     abandonedRoomTtlMs: config.abandonedRoomTtlMs,
     sweepIntervalMs: config.sweepIntervalMs,

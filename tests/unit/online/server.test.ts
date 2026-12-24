@@ -277,6 +277,19 @@ describe("online WebSocket server", () => {
     await server.close();
   });
 
+  it("opens a best of 3 only for a socket that asked with ?series=1 (#1487)", async () => {
+    const old = await openClient(server.wsUrl);
+    old.send(hello("create", { bestOf: 3 }));
+    expect((await waitForMessage(old, byType("error"))).code).toBe("not_allowed");
+    old.close();
+
+    const current = await openClient(`${server.wsUrl}?series=1`);
+    current.send(hello("create", { bestOf: 3 }));
+    const welcome = await waitForMessage(current, byType("welcome"));
+    expect(welcome.room.status).toBe("lobby");
+    current.close();
+  });
+
   it("serves health, creates/joins rooms, redacts per-seat frames and rejects bad handshakes", async () => {
     const health = await fetch(`${server.url}/health`);
     expect(health.status).toBe(200);

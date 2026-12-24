@@ -641,6 +641,8 @@ export interface SetupState {
   readonly coinWinner: Seat | null;
   /** Practice (`GameConfig.firstPlayer`): this seat opens, so there is no coin toss. */
   readonly forcedFirst?: Seat;
+  /** Series (#1487): the previous game's loser chooses the turn order. */
+  readonly turnOrderChooser?: Seat;
 }
 
 /**
@@ -1408,7 +1410,12 @@ export type GameEvent =
       readonly battlefields: readonly { readonly seat: Seat; readonly card: CardInstanceId }[];
     }
   /** The fair method of 115 picked `winner` to choose the turn order. Public. */
-  | { readonly kind: "coinToss"; readonly winner: Seat }
+  | {
+      readonly kind: "coinToss";
+      readonly winner: Seat;
+      /** Series (#1487): no toss, `winner` lost the previous game. */
+      readonly previousLoser?: true;
+    }
   /** `seat` (the coin toss winner) chose to go `order`; `firstPlayer` takes turn 1 (115). */
   | {
       readonly kind: "turnOrderChosen";

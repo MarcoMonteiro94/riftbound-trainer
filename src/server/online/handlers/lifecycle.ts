@@ -7,6 +7,7 @@
 import { idleRematch, PROTOCOL_VERSION, ReplayDriftError } from "@/lib/sim/online";
 import type { ClientMessage, ResolvedDeck, RoomRecord } from "@/lib/sim/online";
 import { startMatch } from "../room-match";
+import { sendSeries } from "../series";
 import { hashToken, messageOf, resolveSeatName, snapshotFromResolved } from "../room-support";
 import type { ActiveRoom, RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
@@ -16,11 +17,24 @@ type DeckMessage = Extract<ClientMessage, { type: "deck" }>;
 type ReadyMessage = Extract<ClientMessage, { type: "ready" }>;
 type PingMessage = Extract<ClientMessage, { type: "ping" }>;
 
+const RELOAD_FOR_SERIES = "This room plays best of 3. Reload the page to join.";
+
 export async function handleCreate(
   rt: RoomRuntime,
   connection: RoomConnection,
   message: HelloMessage,
 ): Promise<void> {
+  const bestOf3 = message.bestOf === 3;
+  if (bestOf3 && (connection.series !== true || message.practice === true)) {
+    rt.sendError(
+      connection,
+      "not_allowed",
+      message.practice === true
+        ? "Practice rooms are single games"
+        : "Reload the page to play best of 3",
+    );
+    return;
+  }
   let deck: ResolvedDeck | undefined;
   if (message.deck !== undefined) {
     const resolved = await rt.resolveDeck(message.deck, "p1", connection.accountId);
@@ -47,6 +61,7 @@ export async function handleCreate(
         ...(deck === undefined ? {} : { seatDecks: { p1: snapshotFromResolved(deck) } }),
         practice: message.practice === true,
         mode: "casual",
+        ...(bestOf3 ? { series: { bestOf: 3, state: null } as const } : {}),
       });
     } catch (error) {
       if (messageOf(error).includes("already exists")) continue;
@@ -114,6 +129,12 @@ export async function handleJoinOrResume(
   }
   if (room === null) {
     rt.sendError(connection, "room_not_found", `Room ${code} was not found`);
+    return;
+  }
+
+  // A player's page must be able to show the series; spectators only see games.
+  if (room.record.series !== undefined && connection.series !== true) {
+    rt.sendError(connection, "not_allowed", RELOAD_FOR_SERIES);
     return;
   }
 
@@ -275,6 +296,7 @@ async function resumeSeat(
     room: rt.roomView(room),
     ...(snapshot === undefined ? {} : { snapshot }),
   });
+  sendSeries(rt, room, connection, seat);
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);
   rt.broadcastClocks(room);

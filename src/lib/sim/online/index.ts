@@ -16,3 +16,4 @@ export * from "./ranks";
 export * from "./history";
 export * from "./history-details";
 export * from "./persona-versions";
+export * from "./series";

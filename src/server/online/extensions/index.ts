@@ -10,6 +10,7 @@ import { createPersonaExtension } from "./persona";
 import { createQueueExtension } from "./queue";
 import { createRankedExtension } from "./ranked";
 import { createRematchExtension } from "./rematch";
+import { createSeriesExtension } from "./series";
 import { createSpectatorExtension } from "./spectator";
 import { createStatsExtension } from "./stats";
 import type { RoomExtension } from "./types";
@@ -17,6 +18,7 @@ import type { RoomRuntime } from "../room-runtime";
 
 export function createRoomExtensions(rt: RoomRuntime): readonly RoomExtension[] {
   return [
+    createSeriesExtension(rt),
     createActionTimersExtension(rt),
     createDisconnectGraceExtension(rt),
     createPersonaExtension(rt),

@@ -22,6 +22,8 @@ const READ_ONLY_MESSAGES: ReadonlySet<MessageType> = new Set<MessageType>([
   "queue",
   "undo",
   "redo",
+  "seriesReady",
+  "seriesConcede",
 ]);
 
 export function createSpectatorExtension(rt: RoomRuntime): RoomExtension {

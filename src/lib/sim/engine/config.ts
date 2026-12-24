@@ -56,8 +56,26 @@ export const gameConfigSchema = z.object({
    * toss and the turn order choice are skipped: that seat opens.
    */
   setup: z.enum(["auto", "interactive"]).default("auto"),
+  /**
+   * Melhor de 3 (#1487, 488.5): battlefields que a série já usou e que este
+   * jogo não oferece. Ausente num jogo solto.
+   */
+  removedBattlefields: z
+    .object({ p1: z.array(defIdSchema).optional(), p2: z.array(defIdSchema).optional() })
+    .optional(),
+  /**
+   * Melhor de 3 (#1487): quem perdeu o jogo anterior escolhe a ordem de turno,
+   * no lugar do sorteio. Só muda o setup `interactive`.
+   */
+  turnOrderChooser: z.enum(["p1", "p2"]).optional(),
 });
 
 export type DeckConfig = z.infer<typeof deckConfigSchema>;
 export type GameConfig = z.infer<typeof gameConfigSchema>;
 export type GameConfigInput = z.input<typeof gameConfigSchema>;
+
+/** The battlefields `seat` may still bring to this game (488.5). */
+export function battlefieldOptions(config: GameConfigInput, seat: "p1" | "p2"): string[] {
+  const removed = config.removedBattlefields?.[seat] ?? [];
+  return config.players[seat].battlefields.filter((defId) => !removed.includes(defId));
+}

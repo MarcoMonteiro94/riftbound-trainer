@@ -209,6 +209,8 @@ export function OnlineWatch({ code, authToken: serverAuthToken, backLink }: Onli
               stopWatching(message.message);
               return;
             }
+            // Only sent to sockets that asked for series messages (#1487).
+            case "series":
             case "rejected":
             case "queue":
             case "rankedResult":

@@ -40,12 +40,24 @@ export interface CreateMatchOptions {
 type RoomRow = typeof onlineRooms.$inferSelect;
 type MatchRow = typeof onlineMatches.$inferSelect;
 
+/**
+ * A best of 3 (#1487) lives in the `seats` jsonb under `series`, so it needs no
+ * migration; a single game writes exactly the seats, as before.
+ */
+type SeatsColumn = RoomRecord["seats"] & { readonly series?: RoomRecord["series"] };
+
+function seatsColumn(room: Pick<RoomRecord, "seats" | "series">): SeatsColumn {
+  return room.series === undefined ? room.seats : { ...room.seats, series: room.series };
+}
+
 function roomFromRow(row: RoomRow): RoomRecord {
+  const { series, ...seats } = row.seats as SeatsColumn;
   return {
     id: row.id,
     code: row.code,
     hostSeat: row.hostSeat === "p2" ? "p2" : "p1",
-    seats: row.seats,
+    seats,
+    ...(series === undefined ? {} : { series }),
     ...(row.seatDecks === null || row.seatDecks === undefined ? {} : { seatDecks: row.seatDecks }),
     practice: row.practice === true,
     mode: row.mode === "ranked" ? "ranked" : "casual",
@@ -115,7 +127,7 @@ export async function createRoom(
         id,
         code: room.code,
         hostSeat: room.hostSeat,
-        seats: room.seats,
+        seats: seatsColumn(room),
         seatDecks: room.seatDecks ?? null,
         practice: room.practice ?? false,
         mode: room.mode ?? "casual",
@@ -165,7 +177,7 @@ export async function updateRoom(db: OnlineDb, room: RoomRecord): Promise<RoomRe
       .set({
         code: room.code,
         hostSeat: room.hostSeat,
-        seats: room.seats,
+        seats: seatsColumn(room),
         seatDecks: room.seatDecks ?? null,
         practice: room.practice,
         mode: room.mode,

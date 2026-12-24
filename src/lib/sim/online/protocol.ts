@@ -207,6 +207,37 @@ export interface SeatView {
   readonly deck?: { readonly name: string; readonly legend: string; readonly champion: string };
 }
 
+/** One seat's picture of a best-of-3 series (#1487, docs/best-of-3.md). */
+export interface SeriesView {
+  readonly id: string;
+  readonly bestOf: 3;
+  readonly phase: "game" | "between" | "over";
+  /** The game being played; between games, the next one. */
+  readonly game: number;
+  readonly wins: Readonly<Record<Seat, number>>;
+  readonly games: readonly {
+    readonly matchId: string;
+    readonly done: boolean;
+    /** Null while being played, or after a draw. */
+    readonly winner: Seat | null;
+  }[];
+  /** Battlefield definition ids each seat can no longer bring (488.5). */
+  readonly usedBattlefields: Readonly<Record<Seat, readonly string[]>>;
+  readonly winner: Seat | null;
+  readonly endedBy: "games" | "concede" | null;
+  readonly between?: {
+    readonly deadlineAt: number;
+    readonly sideboarding: boolean;
+    /** Who chooses the turn order in the next game; null after a draw. */
+    readonly chooser: Seat | null;
+    readonly ready: Readonly<Record<Seat, boolean>>;
+  };
+  /** The only public fact about a sideboard. */
+  readonly sideboardCount: Readonly<Record<Seat, number>>;
+  /** The viewer's own list for the current or next game; absent for spectators. */
+  readonly deck?: DeckList;
+}
+
 export type ClientMessage =
   | {
       readonly type: "hello";
@@ -221,7 +252,20 @@ export type ClientMessage =
       readonly practice?: boolean;
       /** Supabase Auth access token optional (#1003), verified server-side. */
       readonly authToken?: string;
+      /** Best of 3 on `create` (#1487); absent is a single game. */
+      readonly bestOf?: 3;
     }
+  | {
+      /** Ready for the next game of a series, with its sideboard changes (#1487). */
+      readonly type: "seriesReady";
+      readonly v: typeof PROTOCOL_VERSION;
+      /** The next game's number, so a late message never applies to a later one. */
+      readonly game: number;
+      readonly swaps: readonly { readonly out: string; readonly in: string }[];
+      readonly champion?: string;
+    }
+  /** Concede the whole series, during a game or between games (#1487). */
+  | { readonly type: "seriesConcede"; readonly v: typeof PROTOCOL_VERSION }
   | {
       readonly type: "deck";
       readonly v: typeof PROTOCOL_VERSION;
@@ -263,6 +307,8 @@ export type ClientMessage =
   | { readonly type: "ping"; readonly v: typeof PROTOCOL_VERSION; readonly nonce: number };
 
 export type ServerMessage =
+  /** Sent only to connections that opened the socket with `?series=1` (#1487). */
+  | { readonly type: "series"; readonly v: typeof PROTOCOL_VERSION; readonly series: SeriesView }
   | {
       readonly type: "welcome";
       readonly v: typeof PROTOCOL_VERSION;
@@ -627,6 +673,21 @@ export const clientHelloMessageSchema = z.strictObject({
   seed: seedSchema.optional(),
   practice: z.boolean().optional(),
   authToken: authTokenSchema.optional(),
+  bestOf: z.literal(3).optional(),
+});
+
+export const clientSeriesReadyMessageSchema = z.strictObject({
+  type: z.literal("seriesReady"),
+  v: z.literal(PROTOCOL_VERSION),
+  game: z.number().int().min(2).max(1000),
+  // A sideboard has at most 10 cards, each swap moves one of them.
+  swaps: z.array(z.strictObject({ out: deckCardNameSchema, in: deckCardNameSchema })).max(20),
+  champion: deckCardNameSchema.optional(),
+});
+
+export const clientSeriesConcedeMessageSchema = z.strictObject({
+  type: z.literal("seriesConcede"),
+  v: z.literal(PROTOCOL_VERSION),
 });
 
 export const clientDeckMessageSchema = z.strictObject({
@@ -707,6 +768,8 @@ export const clientMessageSchema = withMessageLimit(
     clientLeaveMessageSchema,
     clientQueueMessageSchema,
     clientPingMessageSchema,
+    clientSeriesReadyMessageSchema,
+    clientSeriesConcedeMessageSchema,
   ]),
   MAX_MESSAGE_BYTES,
 );
@@ -804,6 +867,43 @@ export const serverQueueMessageSchema = z.strictObject({
 
 export { matchModeSchema, rankedProfileViewSchema, seasonSchema };
 
+const seriesPair = <T extends z.ZodType>(schema: T) => z.strictObject({ p1: schema, p2: schema });
+const seriesCountSchema = z.number().int().min(0).max(1000);
+
+export const seriesMessageSchema = z.strictObject({
+  type: z.literal("series"),
+  v: z.literal(PROTOCOL_VERSION),
+  series: z.strictObject({
+    id: matchIdSchema,
+    bestOf: z.literal(3),
+    phase: z.enum(["game", "between", "over"]),
+    game: seriesCountSchema,
+    wins: seriesPair(seriesCountSchema),
+    games: z
+      .array(
+        z.strictObject({
+          matchId: matchIdSchema,
+          done: z.boolean(),
+          winner: seatSchema.nullable(),
+        }),
+      )
+      .max(1000),
+    usedBattlefields: seriesPair(z.array(z.string().min(1).max(128)).max(3)),
+    winner: seatSchema.nullable(),
+    endedBy: z.enum(["games", "concede"]).nullable(),
+    between: z
+      .strictObject({
+        deadlineAt: deadlineSchema,
+        sideboarding: z.boolean(),
+        chooser: seatSchema.nullable(),
+        ready: seriesPair(z.boolean()),
+      })
+      .optional(),
+    sideboardCount: seriesPair(seriesCountSchema),
+    deck: boundedDeckListSchema.optional(),
+  }),
+});
+
 export const rankedResultMessageSchema = z.strictObject({
   type: z.literal("rankedResult"),
   v: z.literal(PROTOCOL_VERSION),
@@ -848,6 +948,7 @@ export const serverMessageSchema = withMessageLimit(
     rankedResultMessageSchema,
     pongMessageSchema,
     errorMessageSchema,
+    seriesMessageSchema,
   ]),
   MAX_SERVER_MESSAGE_BYTES,
 );
