@@ -135,32 +135,38 @@ describe("CI pipeline (#882/#1074)", () => {
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards desktop smoke into four balanced shards and keeps mobile in two jobs (#915/#1226/#1395)", () => {
+  it("shards desktop smoke into five balanced shards and keeps mobile in two jobs (#915/#1226/#1395/#1495)", () => {
     const e2e = jobBlock(workflow, "e2e");
-    for (const shard of [1, 2, 3, 4]) {
-      expect(e2e).toContain(`--project=desktop --shard=${shard}/4`);
+    for (const shard of [1, 2, 3, 4, 5]) {
+      expect(e2e).toContain(`--project=desktop --shard=${shard}/5`);
       expect(e2e).toContain(`slug: desktop-${shard}`);
     }
-    // Mediana de 32 jobs de desktop: ~962-966 s de teste por shard (#1410).
-    expect(e2e.match(/weights: "208:323:229:225"/g)).toHaveLength(4);
+    // Mediana de 10 runs verdes de 24/12: 1.008 ativos/1.026 testes, ~4.052 s
+    // somados; cada shard fica com ~794-847 s de teste (~6 min de job com preparo) (#1495).
+    expect(e2e.match(/weights: "160:285:195:171:197"/g)).toHaveLength(5);
+    expect(e2e).not.toContain("208:323:229:225");
     expect(e2e).not.toContain("295:234:192:264");
+    expect(e2e).not.toContain("desktop 1/4");
     expect(e2e).not.toContain("desktop 1/3");
     expect(e2e).not.toContain("138:208:182");
     expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("args: --project=mobile --project=no-db --shard=1/2");
     expect(e2e).toContain("args: --project=mobile --project=no-db --shard=2/2");
+    expect(e2e.match(/weights: "490:350"/g)).toHaveLength(2);
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
   });
 
-  it("shards real play in two jobs combining desktop and mobile (#915/#1226)", () => {
+  it("shards real play in three jobs combining desktop and mobile (#915/#1226/#1495)", () => {
     const real = jobBlock(workflow, "e2e-real-play");
-    for (const shard of [1, 2]) {
+    for (const shard of [1, 2, 3]) {
       expect(real).toContain(`slug: combo-${shard}`);
-      expect(real).toContain(`args: --project=desktop --project=mobile --shard=${shard}/2`);
+      expect(real).toContain(`args: --project=desktop --project=mobile --shard=${shard}/3`);
     }
-    // Pesos da mediana de 6 runs: ~1.392 s × ~1.379 s; com os specs novos, ~1,40k s × ~1,42k s (#1409).
-    expect(real.match(/weights: "89:106"/g)).toHaveLength(2);
+    // Mediana de 10 runs verdes de 24/12: 219 testes, ~3.037 s somados, ~1.010-1.017 s
+    // de teste por shard (~5 min de job com preparo e 4 workers) (#1495).
+    expect(real.match(/weights: "69:78:72"/g)).toHaveLength(3);
+    expect(real).not.toContain("89:106");
     expect(real).not.toContain("33:67");
     expect(real).not.toContain("project: mobile");
     expect(real).not.toContain("--project=${{ matrix.project }}");
