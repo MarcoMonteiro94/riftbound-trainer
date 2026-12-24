@@ -188,7 +188,21 @@ const update = (connection: Captured, seats: RoomView["seats"]) =>
   receive(connection, { type: "room", v: PROTOCOL_VERSION, room: roomView(seats) });
 
 describe("creating and joining from the table", () => {
+  const oneGame = () => window.localStorage.setItem("riftbound.play.format", "bo1");
+
+  it("creates a best of 3 by default, which has no undo", () => {
+    table();
+    const box = byTestId("online-practice") as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    expect(box.checked).toBe(false);
+    expect(box.closest("label")!.textContent).toBe("Undo needs One game");
+    click("play-go");
+    expect(connections[0]!.hello()).toMatchObject({ action: "create", bestOf: 3 });
+    expect(connections[0]!.hello()).not.toHaveProperty("practice");
+  });
+
   it("creates the room with the account name, deck, undo and seed, then goes to it", () => {
+    oneGame();
     table({ seed: 7 });
     click("play-go");
     const [connection] = connections;
@@ -208,10 +222,12 @@ describe("creating and joining from the table", () => {
   });
 
   it("leaves undo off when unchecked", () => {
+    oneGame();
     table();
     click("online-practice");
     click("play-go");
     expect(connections[0]!.hello()).not.toHaveProperty("practice");
+    expect(connections[0]!.hello()).not.toHaveProperty("bestOf");
   });
 
   it("joins by code and keeps a wrong code on the field", () => {
@@ -478,5 +494,39 @@ describe("leaving and cancelling with a bad connection", () => {
     update(connection, { p1: seatView("p1"), p2: seatView("p2") });
     update(connection, { p1: seatView("p1", { ready: true }), p2: seatView("p2") });
     expect(byTestId("online-unready")).not.toBeNull();
+  });
+});
+
+describe("the format in the room (#1488)", () => {
+  const bestOf3 = (seats: RoomView["seats"]) => roomView(seats, { bestOf: 3, practice: false });
+  const seat = (connection: Captured, view: RoomView, mySeat: "p1" | "p2" = "p1") =>
+    receive(connection, {
+      type: "welcome",
+      v: PROTOCOL_VERSION,
+      role: "player",
+      seat: mySeat,
+      roomCode: CODE,
+      token: "seat-token",
+      room: view,
+    });
+
+  it("says it over the code, on the computer and on the phone", () => {
+    seat(room(), bestOf3({ p1: seatView("p1") }));
+    expect(document.body.textContent).toContain("Best of 3. Send this code to your friend.");
+    act(() => root.unmount());
+    root = createRoot(container);
+    viewport(false);
+    seat(room(), bestOf3({ p1: seatView("p1") }));
+    expect(text("online-seat-p2")).toContain("Best of 3");
+  });
+
+  it("says one game the same way", () => {
+    welcome(room(), { p1: seatView("p1") });
+    expect(document.body.textContent).toContain("One game. Send this code to your friend.");
+  });
+
+  it("tells who joins, before they get ready", () => {
+    seat(room("p2"), bestOf3({ p1: seatView("p1"), p2: seatView("p2") }), "p2");
+    expect(text("online-seat-p1")).toContain("Friend, best of 3");
   });
 });

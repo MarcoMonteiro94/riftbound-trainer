@@ -3534,6 +3534,15 @@ a.boardRailButton {
 }
 
 @media (min-width: 900px) and (min-height: 501px) {
+  /* "Game 2 of 3" takes the seat chip's place: the plates already say who you are,
+     and the room code keeps its width (#1488). */
+  .header:has(> .seriesChip) > .seat {
+    display: none;
+  }
+  .header > .seriesChip {
+    grid-area: seat;
+    align-self: center;
+  }
   .seriesChip {
     display: inline-block;
     padding: 2px var(--space-2);
@@ -3585,5 +3594,17 @@ a.boardRailButton {
   .headerMenu .concedeArea:has(> button + button) {
     flex-direction: column;
     gap: var(--space-1);
+  }
+  /* Red and aligned like the rows above: grey and centred they read as disabled. */
+  .headerMenu .concedeArea:has(> button + button) > button {
+    justify-content: flex-start;
+    padding: 0 var(--space-2);
+    border-color: var(--color-border);
+    background-color: var(--color-fill-1);
+    color: var(--color-danger-text);
+    font-size: var(--text-small);
+  }
+  .headerMenu .concedeArea:has(> button + button) > button:disabled {
+    color: var(--color-text-disabled);
   }
 }

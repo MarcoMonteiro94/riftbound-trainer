@@ -162,7 +162,7 @@ test("the host closing the room sends the friend back to Friend mode", async ({ 
 /** Repassa o socket ao servidor com atraso, para o "Creating room" durar; conta as aberturas. */
 async function slowSocket(page: Page, delayMs: number): Promise<{ opened: number }> {
   const sockets = { opened: 0 };
-  await page.routeWebSocket(/\/ws$/, (route) => {
+  await page.routeWebSocket(/\/ws(\?|$)/, (route) => {
     sockets.opened += 1;
     const server = route.connectToServer();
     server.onMessage((message) => setTimeout(() => route.send(message), delayMs));

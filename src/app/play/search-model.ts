@@ -41,6 +41,8 @@ export type Search =
   | {
       readonly phase: "searching";
       readonly mode: MatchMode;
+      /** Melhor de 3 (#1488); ausente é um jogo. */
+      readonly bestOf?: 3;
       readonly deckKey: string;
       /** `false` até o servidor confirmar o lugar na fila. */
       readonly joined: boolean;
@@ -55,6 +57,7 @@ export type Search =
   | {
       readonly phase: "found";
       readonly mode: MatchMode;
+      readonly bestOf?: 3;
       readonly deckKey: string;
       readonly roomCode: string;
       readonly seat: Seat;
@@ -69,6 +72,7 @@ export type SearchEvent =
   | {
       readonly type: "start";
       readonly mode: MatchMode;
+      readonly bestOf?: 3;
       readonly deckKey: string;
       /** Quem saiu antes do começo, quando a busca recomeça sozinha. */
       readonly left?: string | null;
@@ -104,6 +108,7 @@ export function searchReducer(state: Search, event: SearchEvent): Search {
       return {
         phase: "searching",
         mode: event.mode,
+        ...(event.bestOf === undefined ? {} : { bestOf: event.bestOf }),
         deckKey: event.deckKey,
         joined: false,
         paused: false,
@@ -144,6 +149,7 @@ export function searchReducer(state: Search, event: SearchEvent): Search {
       return {
         phase: "found",
         mode: state.mode,
+        ...(state.bestOf === undefined ? {} : { bestOf: state.bestOf }),
         deckKey: state.deckKey,
         roomCode: event.roomCode,
         seat: event.seat,

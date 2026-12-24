@@ -6,9 +6,8 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { AUTH_STATE_PATHS } from "../support/auth-state";
-import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
-import { passSetup } from "./setup";
+import { concedeSeries, passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -68,11 +67,6 @@ async function passRankedSetup(pageA: Page, pageB: Page): Promise<void> {
   );
   await expect(pageA.getByTestId("match-header")).toContainText(/Turn \d/);
   await expect(pageB.getByTestId("match-header")).toContainText(/Turn \d/);
-}
-
-async function concede(page: Page): Promise<void> {
-  await clickHeaderButton(page, "Concede");
-  await page.getByRole("button", { name: "Concede game" }).click();
 }
 
 interface ResultReading {
@@ -138,9 +132,9 @@ test("ranked rematch clears the previous rating until the new result arrives", a
     const firstMatchId = firstStart?.snapshot?.matchId;
     expect(firstMatchId).toBeTruthy();
 
-    await concede(pageA);
-    await expect(pageA.getByTestId("game-result")).toBeVisible();
-    await expect(pageB.getByTestId("game-result")).toBeVisible();
+    await concedeSeries(pageA);
+    await expect(pageA.getByTestId("series-result")).toBeVisible();
+    await expect(pageB.getByTestId("series-result")).toBeVisible();
     await pageA.waitForTimeout(900);
     const firstA = await waitReadyResult(pageA);
     const firstB = await waitReadyResult(pageB);
@@ -173,8 +167,8 @@ test("ranked rematch clears the previous rating until the new result arrives", a
     // Hold the second match's rankedResult so the loading panel is observable.
     delayRankedResult = true;
     await passRankedSetup(pageA, pageB);
-    await concede(pageA);
-    await expect(pageA.getByTestId("game-result")).toBeVisible({ timeout: 15_000 });
+    await concedeSeries(pageA);
+    await expect(pageA.getByTestId("series-result")).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => held.length, { timeout: 10_000 }).toBeGreaterThan(0);
 
     const rankedPanel = pageA.getByTestId("ranked-result");

@@ -98,7 +98,10 @@ for (const viewport of VIEWPORTS) {
     try {
       const page = await context.newPage();
       // O socket abre e ninguém responde: a mesa fica em "Connecting".
-      await page.routeWebSocket(fixture.wsUrl, () => {});
+      await page.routeWebSocket(
+        (url) => url.pathname === "/ws",
+        () => {},
+      );
       await page.goto("/play");
       await page.getByTestId("play-go").click();
       const connecting = page.getByTestId("queue-connecting");
@@ -136,14 +139,17 @@ test("a dropped connection pauses the search and it resumes alone", async ({ bro
     const page = await context.newPage();
     const sockets: WebSocketRoute[] = [];
     let down = false;
-    await page.routeWebSocket(fixture.wsUrl, (socket) => {
-      if (down) {
-        void socket.close();
-        return;
-      }
-      socket.connectToServer();
-      sockets.push(socket);
-    });
+    await page.routeWebSocket(
+      (url) => url.pathname === "/ws",
+      (socket) => {
+        if (down) {
+          void socket.close();
+          return;
+        }
+        socket.connectToServer();
+        sockets.push(socket);
+      },
+    );
     await page.goto("/online");
     await page.getByTestId("play-go").click();
     await expect(page.getByTestId("queue-cancel")).toHaveText("Cancel search");

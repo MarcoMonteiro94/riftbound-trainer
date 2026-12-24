@@ -48,7 +48,7 @@ export function onlineTableSlotsFor({
     banners: <PresenceNotice room={room} seat={seat} connection={connection} />,
     reopen: <ResponseReopenSlot connection={connection} />,
     lifecycle: {
-      result: <LifecycleResultNotice />,
+      result: <LifecycleResultNotice connection={connection} />,
       waiting: <LifecycleWaitingNotice />,
       ...(room.mode === "ranked" && showRankedResult
         ? { rankedResult: <OnlineRankedResult /> }

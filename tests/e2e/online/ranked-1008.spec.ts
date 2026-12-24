@@ -14,7 +14,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
-import { passSetup } from "./setup";
+import { concedeSeries, passSetup } from "./setup";
 
 const E2E_AUTH_SECRET = "e2e-ranked-local-secret";
 let fixture: OnlineFixture;
@@ -334,12 +334,11 @@ test("ranked accounts: cancel, pair, reconnect, concede and update own rating", 
     await screenshot(testInfo, "ranked-resumed", pageB2);
 
     // A concede (perde); B vence. O resultado aparece nos dois e o rating atualiza.
-    await clickHeaderButton(pageA, "Concede");
-    await pageA.getByRole("button", { name: "Concede game" }).click();
-    await expect(pageA.getByTestId("game-result")).toContainText("You conceded.");
-    await expect(pageA.getByTestId("game-result")).toHaveAttribute("data-outcome", "loss");
-    await expect(pageB2.getByTestId("game-result")).toContainText("Your opponent conceded.");
-    await expect(pageB2.getByTestId("game-result")).toHaveAttribute("data-outcome", "win");
+    await concedeSeries(pageA);
+    await expect(pageA.getByTestId("series-result")).toContainText("You conceded the series.");
+    await expect(pageA.getByTestId("series-result")).toHaveAttribute("data-outcome", "lost");
+    await expect(pageB2.getByTestId("series-result")).toContainText("conceded the series.");
+    await expect(pageB2.getByTestId("series-result")).toHaveAttribute("data-outcome", "won");
     await screenshot(testInfo, "ranked-result", pageA);
 
     const afterA = await fetchOwnProfile(tokenA);

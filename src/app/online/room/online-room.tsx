@@ -429,6 +429,7 @@ export function OnlineRoom({
       const opponentName = room?.seats[seat === "p1" ? "p2" : "p1"]?.name?.trim();
       writeRequeueRequest({
         mode: origin.mode,
+        ...(origin.bestOf === undefined ? {} : { bestOf: origin.bestOf }),
         ...(deckKey === undefined || deckKey === "" ? {} : { deckKey }),
         ...(opponentName ? { opponentName } : {}),
       });

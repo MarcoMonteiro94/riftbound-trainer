@@ -25,7 +25,7 @@ import {
 import { AUTH_STATE_PATHS } from "../support/auth-state";
 import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
-import { passSetup } from "./setup";
+import { concedeSeries, passSetup } from "./setup";
 
 // Serializa os testes do arquivo: o beforeAll semeia o mesmo deck/estado no Postgres (#1226).
 test.describe.configure({ mode: "serial" });
@@ -139,7 +139,7 @@ async function leaderboardRating(page: Page): Promise<number | null> {
 
 async function resultClipping(page: Page) {
   return page.evaluate(() => {
-    const root = document.querySelector<HTMLElement>('[data-testid="game-result"]');
+    const root = document.querySelector<HTMLElement>('[data-testid="series-result"]');
     const panel = root?.querySelector<HTMLElement>('[data-testid="ranked-result"]');
     if (!root || !panel) return { missing: true };
     const rr = root.getBoundingClientRect();
@@ -201,15 +201,14 @@ test("ranked result shows the winner's positive delta and the loser's negative d
     await pairRanked(pageA, pageB);
 
     // B concede: A vence e sobe, B perde e desce. Sempre o mesmo caminho.
-    await clickHeaderButton(pageB, "Concede");
-    await pageB.getByRole("button", { name: "Concede game" }).click();
+    await concedeSeries(pageB);
 
-    const resultA = pageA.getByTestId("game-result");
-    const resultB = pageB.getByTestId("game-result");
-    await expect(resultA).toHaveAttribute("data-outcome", "win");
-    await expect(resultB).toHaveAttribute("data-outcome", "loss");
-    await expect(resultA).toContainText("Your opponent conceded.");
-    await expect(resultB).toContainText("You conceded.");
+    const resultA = pageA.getByTestId("series-result");
+    const resultB = pageB.getByTestId("series-result");
+    await expect(resultA).toHaveAttribute("data-outcome", "won");
+    await expect(resultB).toHaveAttribute("data-outcome", "lost");
+    await expect(resultA).toContainText("conceded the series.");
+    await expect(resultB).toContainText("You conceded the series.");
 
     const [shownA, shownB] = await Promise.all([waitRankedResult(pageA), waitRankedResult(pageB)]);
     expect(shownA.delta, "winner delta").toBeGreaterThan(0);
@@ -256,8 +255,8 @@ test("ranked result shows the winner's positive delta and the loser's negative d
         await expect(pageA.getByTestId("ranked-result")).toHaveAttribute("data-state", "ready");
         const audit = await assertOverlay(pageA, {
           name: `Ranked result ${viewport.name} ${theme}`,
-          root: '[data-testid="game-result"]',
-          panel: '[data-testid="game-result"]',
+          root: '[data-testid="series-result"]',
+          panel: '[data-testid="series-result"]',
           actions: ["View board", "Rematch", "Leave room"],
           modal: true,
           requireDialogRole: true,
@@ -333,8 +332,7 @@ test("crossing a rank band promotes the result with the new emblem (seeded ratin
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     await pairRanked(pageA, pageB);
-    await clickHeaderButton(pageB, "Concede");
-    await pageB.getByRole("button", { name: "Concede game" }).click();
+    await concedeSeries(pageB);
     const shown = await waitRankedResult(pageA);
     expect(shown.previous).toBe(1495);
     expect(shown.after).toBeGreaterThanOrEqual(1500);

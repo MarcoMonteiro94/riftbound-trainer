@@ -157,9 +157,9 @@ function runtimeOnlineWsUrl(): string | undefined {
 
 /**
  * Melhor de 3 (#1488): `?series=1` diz ao servidor que a página sabe jogar série.
- * Ligar só junto com as telas.
+ * Com a chave desligada o Play não oferece formato e tudo é um jogo só.
  */
-export const ONLINE_SERIES_ENABLED: boolean = false;
+export const ONLINE_SERIES_ENABLED: boolean = true;
 
 export function withSeriesCapability(url: string, enabled = ONLINE_SERIES_ENABLED): string {
   if (!enabled) return url;
@@ -204,11 +204,13 @@ export interface OnlineMatchOrigin {
   readonly mode: "casual" | "ranked";
   readonly deckKey?: string;
   readonly ratings?: Partial<Record<"p1" | "p2", number>>;
+  readonly bestOf?: 3;
 }
 
 export interface OnlineRequeueRequest {
   readonly mode: "casual" | "ranked";
   readonly deckKey?: string;
+  readonly bestOf?: 3;
   /** Quem saiu antes do começo, para o aviso da mesa (#1302). */
   readonly opponentName?: string;
 }
@@ -241,11 +243,12 @@ export function readMatchOrigin(code: string): OnlineMatchOrigin | null {
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const { kind, mode, deckKey, ratings } = parsed as {
+    const { kind, mode, deckKey, ratings, bestOf } = parsed as {
       kind?: unknown;
       mode?: unknown;
       deckKey?: unknown;
       ratings?: unknown;
+      bestOf?: unknown;
     };
     if (kind !== "queue" || (mode !== "casual" && mode !== "ranked")) return null;
     let cleanRatings: Partial<Record<"p1" | "p2", number>> | undefined;
@@ -265,6 +268,7 @@ export function readMatchOrigin(code: string): OnlineMatchOrigin | null {
       mode,
       ...(typeof deckKey === "string" && deckKey !== "" ? { deckKey } : {}),
       ...(cleanRatings === undefined ? {} : { ratings: cleanRatings }),
+      ...(bestOf === 3 ? { bestOf } : {}),
     };
   } catch {
     return null;
@@ -325,16 +329,18 @@ export function takeRequeueRequest(): OnlineRequeueRequest | null {
     window.sessionStorage.removeItem(REQUEUE_KEY);
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const { mode, deckKey, opponentName } = parsed as {
+    const { mode, deckKey, opponentName, bestOf } = parsed as {
       mode?: unknown;
       deckKey?: unknown;
       opponentName?: unknown;
+      bestOf?: unknown;
     };
     if (mode !== "casual" && mode !== "ranked") return null;
     return {
       mode,
       ...(typeof deckKey === "string" && deckKey !== "" ? { deckKey } : {}),
       ...(typeof opponentName === "string" && opponentName !== "" ? { opponentName } : {}),
+      ...(bestOf === 3 ? { bestOf } : {}),
     };
   } catch {
     try {

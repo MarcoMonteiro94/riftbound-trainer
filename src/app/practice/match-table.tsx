@@ -695,6 +695,9 @@ export function MatchTable({
   }, []);
   const opponent = seat === "p1" ? "p2" : "p1";
   const side = turnSide(view, seat);
+  // The window between games and after a series says why it stopped (#1488): once is enough.
+  const roomErrorOnResult = online?.series !== undefined && !live && !resultMinimized;
+  const onlineError = roomErrorOnResult ? null : (online?.error ?? null);
   const onlineNotices =
     online === undefined ? null : (
       <div
@@ -706,7 +709,7 @@ export function MatchTable({
               : ""
         }`}
         data-testid="online-notice-rail"
-        data-error={online.error ? "true" : undefined}
+        data-error={onlineError ? "true" : undefined}
       >
         {online.connection !== "connected" ? (
           <div
@@ -722,9 +725,9 @@ export function MatchTable({
                 : "Offline"}
           </div>
         ) : null}
-        {online.error ? (
+        {onlineError ? (
           <p className={styles.onlineError} role="alert" data-testid="online-room-error">
-            {online.error}
+            {onlineError}
           </p>
         ) : null}
         {online.pendingIntent ? (
@@ -1071,6 +1074,7 @@ export function MatchTable({
                                 rematch: online.rematch,
                                 onRematch: online.onRematch,
                                 onLeaveRoom: online.onLeaveRoom,
+                                connection: online.connection,
                                 ...(online.historyHref === undefined
                                   ? {}
                                   : { historyHref: online.historyHref }),

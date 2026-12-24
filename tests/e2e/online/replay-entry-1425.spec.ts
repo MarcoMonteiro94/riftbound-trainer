@@ -15,7 +15,7 @@ import {
 } from "../support/replay-screen-1425";
 import { expectResultFits, measureResult } from "../support/result-fit";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture, createRoom } from "./fixture";
-import { passSetup } from "./setup";
+import { concedeSeries, passSetup } from "./setup";
 
 test.describe.configure({ mode: "serial" });
 let fixture: OnlineFixture;
@@ -105,7 +105,22 @@ async function waitReplayAvailable(page: Page, matchId: string): Promise<void> {
   expect(replay.status(), "replay payload").toBe(200);
 }
 
-async function matrix(page: Page, prefix: string, extra?: () => Promise<void>): Promise<void> {
+interface Card {
+  readonly testId: string;
+  /** Text of the replay link on it. */
+  readonly replay: string;
+}
+
+const GAME_CARD: Card = { testId: "game-result", replay: "Watch replay" };
+/** Ranked is a best of 3: its end lists one replay per game. */
+const SERIES_CARD: Card = { testId: "series-result", replay: "Replay" };
+
+async function matrix(
+  page: Page,
+  prefix: string,
+  extra?: () => Promise<void>,
+  card: Card = GAME_CARD,
+): Promise<void> {
   const folder = process.env.REPLAY_SHOTS_DIR;
   for (const viewport of OVERLAY_VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -113,9 +128,9 @@ async function matrix(page: Page, prefix: string, extra?: () => Promise<void>): 
       await setOverlayTheme(page, theme);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       if (extra !== undefined) await extra();
-      const metrics = await measureResult(page);
+      const metrics = await measureResult(page, card.testId);
       expectResultFits(metrics, `${prefix} ${viewport.name} ${theme}`);
-      expect(metrics.actions.map((action) => action.text)).toContain("Watch replay");
+      expect(metrics.actions.map((action) => action.text)).toContain(card.replay);
       if (folder !== undefined) {
         await page.screenshot({
           path: `${folder}/${prefix}-${viewport.width}x${viewport.height}-${theme}.png`,
@@ -199,21 +214,21 @@ test("online ranked result opens the replay and fits every screen", async ({ bro
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
     await startRanked([pageA, pageB]);
-    await concede(pageB);
-    const score = await resultScore(pageA);
-    const result = pageA.getByTestId("game-result");
-    await expect(result).toBeVisible();
+    await concedeSeries(pageB);
+    // Desistência no turno 1 do jogo 1: ninguém pontuou.
+    const score = { you: "0", opponent: "0" };
+    const result = pageA.getByTestId("series-result");
+    await expect(result).toHaveAttribute("data-kind", "over");
     await expect(pageA.getByTestId("ranked-result")).toHaveAttribute("data-state", "ready", {
       timeout: 20_000,
     });
-    const link = pageA.getByTestId("online-watch-replay");
-    await expect(link).toHaveText("Watch replay");
+    const link = result.getByRole("link", { name: "Watch replay of game 1" });
     await expect(link).toHaveAttribute("href", /^\/you\/matches\/[0-9a-f-]{36}\/replay$/i);
     const matchId = replayIdOf(await link.getAttribute("href"));
     await waitReplayAvailable(pageA, matchId);
-    await matrix(pageA, "online-ranked");
+    await matrix(pageA, "online-ranked", undefined, SERIES_CARD);
     await pageA.setViewportSize({ width: 1440, height: 900 });
-    await pageA.getByTestId("online-watch-replay").click();
+    await link.click();
     await expect(pageA).toHaveURL(new RegExp(`/you/matches/${escapeRe(matchId)}/replay$`));
     await expectReplayScreen(pageA, score);
     await backFromReplay(pageA, "/you");

@@ -145,15 +145,19 @@ export function useRoomEntry({
       deck,
       undo,
       seed,
+      bestOf,
     }: {
       readonly deck?: DeckChoice;
       readonly undo: boolean;
       readonly seed?: number;
+      /** Melhor de 3 (#1488): o servidor não aceita junto com undo. */
+      readonly bestOf?: 3;
     }) =>
       run("creating", {
         action: "create",
         ...(seed === undefined ? {} : { seed }),
-        ...(undo ? { practice: true } : {}),
+        ...(undo && bestOf === undefined ? { practice: true } : {}),
+        ...(bestOf === undefined ? {} : { bestOf }),
         ...(deck === undefined ? {} : { deck }),
       }),
     [run],

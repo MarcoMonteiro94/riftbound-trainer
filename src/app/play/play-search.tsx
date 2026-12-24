@@ -5,6 +5,7 @@
 
 import { Clock, RefreshCw, TriangleAlert, Users, WifiOff, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { formatName } from "./play-model";
 import {
   ENTER_SECONDS,
   elapsedSeconds,
@@ -25,6 +26,8 @@ export interface SearchView {
   readonly note: ReactNode;
   /** Título do meio da mesa, no desktop. */
   readonly title: string;
+  /** "Casual, best of 3" na partida encontrada (#1488); `null` fora dela. */
+  readonly format: string | null;
   /** Relógio da fila ou contagem da partida encontrada. */
   readonly clock: string | null;
   readonly clockLabel: string;
@@ -45,11 +48,13 @@ const lost = (text: string) => (
 export function searchView(search: Search, now: number): SearchView | null {
   if (search.phase === "idle") return null;
   const mode = MODE_LABELS[search.mode];
+  const format = `${mode}, ${formatName(search.bestOf).toLowerCase()}`;
   if (search.phase === "found") {
     const { name, legend, points } = search.opponent;
     const seconds = remainingSeconds(search, now);
     return {
       kicker: "Opponent",
+      format,
       name,
       note: search.connected
         ? [legend?.split(" - ")[0], points?.toLocaleString("en-US")].filter(Boolean).join(", ")
@@ -66,7 +71,7 @@ export function searchView(search: Search, now: number): SearchView | null {
   }
   const elapsed = formatElapsed(elapsedSeconds(search, now));
   const clockLabel = `Elapsed ${elapsed}${search.paused ? ", paused" : ""}`;
-  const base = { kicker: mode, clockLabel, quiet: false, stopped: search.paused };
+  const base = { kicker: format, format: null, clockLabel, quiet: false, stopped: search.paused };
   const searching = `Searching for a ${mode} opponent…`;
   if (!search.joined) {
     return {

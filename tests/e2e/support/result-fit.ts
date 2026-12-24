@@ -30,10 +30,11 @@ export interface ResultMetrics {
   readonly viewport: { readonly width: number; readonly height: number };
 }
 
-export async function measureResult(page: Page): Promise<ResultMetrics> {
-  return page.evaluate(() => {
-    const root = document.querySelector<HTMLElement>('[data-testid="game-result"]');
-    if (root === null) throw new Error("game-result missing");
+/** `testId` é o cartão: o de um jogo ou o da série (#1488). */
+export async function measureResult(page: Page, testId = "game-result"): Promise<ResultMetrics> {
+  return page.evaluate((id) => {
+    const root = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    if (root === null) throw new Error(`${id} missing`);
     const rr = root.getBoundingClientRect();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const actions: {
@@ -131,7 +132,7 @@ export async function measureResult(page: Page): Promise<ResultMetrics> {
       },
       viewport,
     };
-  });
+  }, testId);
 }
 
 export function expectResultFits(metrics: ResultMetrics, label: string): void {

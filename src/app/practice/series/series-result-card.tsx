@@ -328,7 +328,10 @@ export function SeriesOverCard({
         <>
           {outcome === "won" ? "You win the series" : `${opponentName} wins the series`}{" "}
           <span className={styles.final} data-testid="series-score">
-            {scoreText(score)}
+            {/* The sentence names the winner, so the winner's games come first. */}
+            {outcome === "won"
+              ? scoreText(score)
+              : scoreText({ you: score.opponent, opponent: score.you })}
           </span>
         </>
       }

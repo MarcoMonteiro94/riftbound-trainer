@@ -12,7 +12,7 @@ import { LoaderCircle, TriangleAlert, Users, WifiOff } from "lucide-react";
 import { CardImage } from "@/components/cards/CardImage";
 import { DeckWindow } from "@/app/play/deck-window";
 import type { PlayDeckView } from "@/app/play/play-decks";
-import { deckProblem, onlineDeckKey } from "@/app/play/play-model";
+import { deckProblem, formatName, onlineDeckKey } from "@/app/play/play-model";
 import { cx, domainColor, MySide, RecordLinks, TableHeader } from "@/app/play/table-parts";
 import styles from "@/app/play/play-screen.module.css";
 import { cardbackAssetUrl, DEFAULT_SEAT_COSMETICS } from "@/lib/cosmetics";
@@ -111,6 +111,8 @@ export function RoomTable({
   const problem = you === undefined ? null : deckProblem(you);
   const blocked = !connected || deckError !== null || problem !== null;
   const friendName = them?.name ?? "";
+  // Antes do `welcome` a página não sabe o formato da sala.
+  const format = room === null ? "" : formatName(room.bestOf);
   const friendLegend = them?.deck?.legend;
   const look = friendLegend === undefined ? undefined : legends[friendLegend];
   const undoNote = room?.practice === true && !host ? " Undo allowed." : "";
@@ -355,7 +357,7 @@ export function RoomTable({
                   <p className={cx(styles.midTitle, styles.deskOnly)}>{title}</p>
                 ) : waiting && wide ? (
                   <>
-                    <p className={styles.note}>Send this code to your friend.</p>
+                    <p className={styles.note}>{format}. Send this code to your friend.</p>
                     {invite}
                   </>
                 ) : null}
@@ -391,15 +393,20 @@ export function RoomTable({
               <div className={styles.text}>
                 {waiting && !wide ? (
                   <>
+                    <p className={styles.note}>{format}</p>
                     <h2>{opponentName}</h2>
                     {invite}
                   </>
                 ) : (
                   <>
                     {wide ? (
-                      <p className={styles.who}>Friend</p>
+                      <p className={styles.who}>
+                        {them === undefined || replaced
+                          ? "Friend"
+                          : `Friend, ${format.toLowerCase()}`}
+                      </p>
                     ) : them !== undefined && !replaced ? (
-                      <p className={styles.note}>Your friend</p>
+                      <p className={styles.note}>Your friend, {format.toLowerCase()}</p>
                     ) : null}
                     <h2>{opponentName}</h2>
                     <p className={styles.note}>{opponentNote}</p>

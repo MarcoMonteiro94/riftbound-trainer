@@ -190,6 +190,7 @@ describe("connecting and searching", () => {
       action: "join",
       name: "Player One",
       deck: { kind: "starter", id: "annie" },
+      bestOf: 3,
       authToken: "token-1",
     });
   });
@@ -513,5 +514,61 @@ describe("arriving from another route", () => {
     root = createRoot(container);
     render();
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("match format on the queue (#1488)", () => {
+  const joined = () => queue().send.mock.calls.at(-1)![0] as Record<string, unknown>;
+  const press = (id: string) => act(() => document.querySelector<HTMLElement>(id)!.click());
+  const formatButton = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Format"] button')].find(
+      (button) => button.textContent === name,
+    )!;
+  const caption = () => byTestId("format-caption")?.textContent ?? null;
+
+  it("starts at best of 3 and says how long it takes", () => {
+    render();
+    expect(formatButton("Best of 3").getAttribute("aria-pressed")).toBe("true");
+    expect(caption()).toBe("Best of 3, about 45 min.");
+  });
+
+  it("queues one game when asked, and remembers it", () => {
+    render();
+    act(() => formatButton("One game").click());
+    expect(caption()).toBe("One game, about 18 min.");
+    expect(window.localStorage.getItem("riftbound.play.format")).toBe("bo1");
+    click("play-go");
+    status("connected");
+    expect(joined()).not.toHaveProperty("bestOf");
+    queueMessage({ state: "waiting", mode: "casual", position: 1 });
+    expect(document.body.textContent).toContain("Casual, one game");
+  });
+
+  it("keeps Ranked at best of 3 whatever Casual was set to", () => {
+    window.localStorage.setItem("riftbound.play.format", "bo1");
+    render();
+    press('[data-testid="play-type-ranked"]');
+    expect(document.body.textContent).toContain("Always in Ranked");
+    expect(caption()).toBe("Best of 3, about 45 min.");
+    click("play-go");
+    status("connected");
+    expect(joined()).toMatchObject({ mode: "ranked", bestOf: 3 });
+  });
+
+  it("says the format while searching and when the match is found", () => {
+    search();
+    expect(document.body.textContent).toContain("Casual, best of 3");
+    matched();
+    welcome();
+    expect(byTestId("match-format")!.textContent).toBe("Casual, best of 3");
+    expect(readMatchOrigin("ROOM2345")).toMatchObject({ mode: "casual", bestOf: 3 });
+  });
+
+  it("asks for the same format when it searches again", () => {
+    window.localStorage.setItem("riftbound.play.format", "bo1");
+    writeRequeueRequest({ mode: "casual", deckKey: "starter:garen", bestOf: 3 });
+    render({ route: "online", notice: "opponent-left" });
+    status("connected");
+    expect(joined()).toMatchObject({ bestOf: 3 });
   });
 });

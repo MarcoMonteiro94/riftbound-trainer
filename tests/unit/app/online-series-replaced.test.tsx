@@ -136,4 +136,32 @@ describe("a replaced tab in a best of 3", () => {
     renderReplaced(true);
     expect(alerts("series-result")).toContain(REPLACED);
   });
+
+  it("says it once, not on the table behind too", () => {
+    renderReplaced(true);
+    expect(container.textContent!.split(REPLACED)).toHaveLength(2);
+  });
+
+  it("turns off Rematch and Watch room", () => {
+    window.history.replaceState(null, "", `/online/room/${ROOM.code}`);
+    renderReplaced(true);
+    const result = container.querySelector('[data-testid="series-result"]')!;
+    expect(
+      result.querySelector<HTMLButtonElement>('[data-testid="online-rematch"]')!.disabled,
+    ).toBe(true);
+    const watch = result.querySelector<HTMLButtonElement>('[data-testid="watch-link-result"]')!;
+    expect(watch.tagName).toBe("BUTTON");
+    expect(watch.disabled).toBe(true);
+  });
+
+  it("does not invite to a rematch it cannot send", () => {
+    renderReplaced(true);
+    expect(container.textContent).toContain("The result is final for both players.");
+    expect(container.textContent).not.toContain("Rematch or leave the room");
+  });
+
+  it("names the winner of a lost series with the winner's games first", () => {
+    renderReplaced(true);
+    expect(container.textContent).toContain("Player 2 wins the series 1–0");
+  });
 });
