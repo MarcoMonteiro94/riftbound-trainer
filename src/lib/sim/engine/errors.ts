@@ -95,7 +95,11 @@ export class ConservationError extends Error {
   }
 }
 
-export const GAME_CONFIG_ERROR_CODES = ["unknown_definition", "wrong_card_type"] as const;
+export const GAME_CONFIG_ERROR_CODES = [
+  "unknown_definition",
+  "wrong_card_type",
+  "no_battlefield_left",
+] as const;
 export type GameConfigErrorCode = (typeof GAME_CONFIG_ERROR_CODES)[number];
 
 /**

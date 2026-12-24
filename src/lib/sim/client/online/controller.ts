@@ -303,6 +303,7 @@ export function createRemoteMatchController(
       case "room":
       case "queue":
       case "rankedResult":
+      case "series":
       case "pong":
       case "error": {
         for (const extension of extensions) {

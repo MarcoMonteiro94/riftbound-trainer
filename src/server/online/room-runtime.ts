@@ -48,6 +48,7 @@ import {
 import { normalizeSeatCosmetics } from "@/lib/cosmetics";
 import { createRoomExtensions } from "./extensions";
 import { PersonaProfiles } from "./persona-profiles";
+import { DEFAULT_SERIES_SIDEBOARD_MS, reconcileLoadedSeries } from "./series";
 import { processSearchQueue, type SearchQueue } from "./search-queue";
 import {
   DEFAULT_PERSONA_PLAYER,
@@ -103,6 +104,8 @@ export class RoomRuntime {
   readonly roomTtlMs: number;
   readonly finishedRoomTtlMs: number;
   readonly abandonedRoomTtlMs: number;
+  /** Best of 3 (#1487): sideboarding window between games. */
+  readonly seriesSideboardMs: number;
   readonly getSavedDeck: GetSavedDeck | undefined;
   readonly verifyAccessToken: AccessTokenVerifier | undefined;
   readonly personaSettings: PersonaSettings;
@@ -136,6 +139,7 @@ export class RoomRuntime {
     this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
     this.finishedRoomTtlMs = options.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
     this.abandonedRoomTtlMs = options.abandonedRoomTtlMs ?? DEFAULT_ABANDONED_ROOM_TTL_MS;
+    this.seriesSideboardMs = options.seriesSideboardMs ?? DEFAULT_SERIES_SIDEBOARD_MS;
     this.getSavedDeck = options.getSavedDeck;
     this.verifyAccessToken = options.verifyAccessToken;
     this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };
@@ -797,6 +801,20 @@ export class RoomRuntime {
     }
   }
 
+  notifySeriesChanged(room: ActiveRoom): void {
+    for (const extension of this.extensions) extension.onSeriesChanged?.(room);
+  }
+
+  async notifySeriesFinished(room: ActiveRoom): Promise<void> {
+    const finishedAt = room.finishedAt ?? this.now();
+    room.finishedAt = finishedAt;
+    const info: MatchFinishedInfo = { finishedAt, season: seasonFor(finishedAt) };
+    for (const extension of this.extensions) {
+      const result = extension.onSeriesFinished?.(room, info);
+      if (result !== undefined) await result;
+    }
+  }
+
   async notifyStateCommitted(room: ActiveRoom, info: StateCommittedInfo): Promise<void> {
     for (const extension of this.extensions) {
       const result = extension.onStateCommitted?.(room, info);
@@ -873,6 +891,21 @@ export class RoomRuntime {
           throw new RoomRestoreError(`Stored match ${match.id} decks could not be restored`, error);
         }
       }
+    }
+
+    const series = record.series?.state ?? null;
+    if (series !== null) {
+      // The match lists carry the sideboard changes: a rematch starts over from
+      // the registered decks, and the room plays on while the series does.
+      const catalog = getCardCatalog();
+      for (const seat of SEATS) {
+        try {
+          resolvedDecks[seat] = resolvedFromSnapshot(seat, series.decks[seat], catalog);
+        } catch (error) {
+          throw new RoomRestoreError(`Series ${series.id} decks could not be restored`, error);
+        }
+      }
+      if (series.winner === null) status = "playing";
     }
 
     if (record.currentMatchId === null) {
@@ -956,6 +989,7 @@ export class RoomRuntime {
       ...(rankedResults === undefined ? {} : { rankedResults }),
       ...(rankedResultError === undefined ? {} : { rankedResultError }),
     };
+    await reconcileLoadedSeries(this, room);
     // Another queue may have loaded the same room while this one read the store.
     const loaded = this.roomsByCode.get(record.code);
     if (loaded !== undefined) return loaded;

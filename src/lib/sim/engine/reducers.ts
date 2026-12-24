@@ -131,9 +131,12 @@ export const chooseBattlefield: Reducer<"chooseBattlefield"> = (
   }
 
   // 115: a fair random method (the seeded rng) picks who chooses the turn order.
+  // In a series the previous game's loser chooses instead (#1487); the toss still
+  // runs so the rng stays aligned.
   const toss = nextInt(draft.rng, SEATS.length);
   draft.rng = toss.rng;
-  const winner = SEATS[toss.value]!;
+  const loser = setup!.turnOrderChooser;
+  const winner = loser ?? SEATS[toss.value]!;
   draft.setup = {
     options: { p1: [], p2: [] },
     picks: { p1: null, p2: null },
@@ -141,7 +144,7 @@ export const chooseBattlefield: Reducer<"chooseBattlefield"> = (
     coinWinner: winner,
   };
   draft.turn.phase = "turnOrder";
-  events.push({ kind: "coinToss", winner });
+  events.push({ kind: "coinToss", winner, ...(loser ? { previousLoser: true as const } : {}) });
   return events;
 };
 

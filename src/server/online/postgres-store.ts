@@ -30,6 +30,7 @@ import {
   recordReplaySteps as recordReplayStepsRow,
 } from "@/lib/db/match-replays";
 import { isMissingPersonaSchemaError } from "@/lib/db/schema-compat";
+import { recordSeriesGame as recordSeriesGameRow } from "@/lib/db/series";
 import {
   appendPersonaVersion as appendPersonaVersionRow,
   latestPersonaDecks as latestPersonaDeckRows,
@@ -76,6 +77,7 @@ import {
   type PersonaVersionRecord,
   type RankedMatchFilter,
   type RankedMatchInput,
+  type SeriesGameLink,
   type RankedMatchRecord,
   type RankedMatchResult,
   type RankedProfile,
@@ -242,6 +244,10 @@ export class PostgresOnlineStore implements OnlineStore {
 
   recordMatchReplay(matchId: string, replay: MatchReplay): Promise<boolean> {
     return this.run("recordMatchReplay", () => recordMatchReplayRow(this.db, matchId, replay));
+  }
+
+  recordSeriesGame(link: SeriesGameLink): Promise<boolean> {
+    return this.run("recordSeriesGame", () => recordSeriesGameRow(this.db, link));
   }
 
   getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null> {

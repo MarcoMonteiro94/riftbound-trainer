@@ -18,13 +18,23 @@ import {
   PROTOCOL_VERSION,
   deckMetaFromResolved,
   idleRematch,
+  newSeries,
+  nextGameSetup,
+  seriesPhase,
+  startGame,
   type HistoryProgress,
   type MatchProgress,
   type RejectionCode,
+  type ResolvedDeck,
   type RoomRecord,
+  type SeriesState,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { SEATS, reconstructDefs } from "./room-support";
+import { getCardCatalog } from "@/lib/sim/cards";
+import { nextRematchSeed } from "./extensions/rematch";
+import { spectatorHubFor } from "./spectator-hub";
+import { SEATS, reconstructDefs, resolvedFromSnapshot, snapshotFromResolved } from "./room-support";
+import { broadcastSeries, publishSeries, recordSeriesGame, seriesOf, withSeries } from "./series";
 import type { ActiveRoom } from "./room-types";
 import type { RoomRuntime } from "./room-runtime";
 
@@ -99,9 +109,13 @@ async function reloadSessionFromStore(
   }
 }
 
-/** Finishes a room whose authoritative session ended (#1477 reuses it on reload). */
+/**
+ * Finishes a room whose authoritative session ended (#1477 reuses it on
+ * reload). In a best of 3 the room keeps playing until the series is over.
+ */
 async function finishRoom(rt: RoomRuntime, room: ActiveRoom, session: MatchSession): Promise<void> {
-  room.status = "finished";
+  const series = await recordSeriesGame(rt, room, session);
+  room.status = series === "continues" ? "playing" : "finished";
   room.historyAvailable = false;
   await rt.syncFinishedRoomExpiry(room);
   await rt.notifyMatchFinished(room, session);
@@ -127,6 +141,7 @@ async function publishReloadedSession(
         intent,
       });
     }
+    await publishSeries(rt, room);
     rt.releaseRoomIfEmpty(room);
   }
 }
@@ -168,23 +183,72 @@ export function stateMessageFor(
   };
 }
 
+/**
+ * The series the next game belongs to: the running one, or a new one from the
+ * registered decks (first game, or a rematch after a series).
+ */
+function seriesForNextGame(rt: RoomRuntime, room: ActiveRoom): SeriesState | null {
+  if (room.record.series === undefined) return null;
+  const state = seriesOf(room);
+  if (state !== null && state.winner === null) return state;
+  const p1 = room.resolvedDecks.p1;
+  const p2 = room.resolvedDecks.p2;
+  if (p1 === undefined || p2 === undefined) throw new Error("Both seats need a deck to start");
+  return newSeries(rt.newMatchId(), {
+    p1: snapshotFromResolved(p1),
+    p2: snapshotFromResolved(p2),
+  });
+}
+
+/** A seat's deck for a game: the registered one, or its list after sideboarding. */
+function gameDeck(series: SeriesState, seat: Seat, registered: ResolvedDeck): ResolvedDeck {
+  const list = series.lists[seat];
+  const deck = series.decks[seat];
+  if (list === deck.list) return registered;
+  // Sideboarding may have changed the Chosen Champion.
+  const meta = deck.meta === undefined ? {} : { meta: { ...deck.meta, champion: list.champion } };
+  return resolvedFromSnapshot(seat, { ...deck, list, ...meta }, getCardCatalog());
+}
+
+/** Starts the next game of a series; false when it could not be saved. */
+export async function startNextSeriesGame(rt: RoomRuntime, room: ActiveRoom): Promise<boolean> {
+  const state = seriesOf(room);
+  if (state === null || seriesPhase(state) !== "between") return false;
+  try {
+    await startMatch(rt, room, { seed: nextRematchSeed(room.seed) });
+    return true;
+  } catch (error) {
+    rt.onError(error);
+    return false;
+  }
+}
+
 export async function startMatch(
   rt: RoomRuntime,
   room: ActiveRoom,
   options: StartMatchOptions = {},
 ): Promise<void> {
-  const p1 = room.resolvedDecks.p1;
-  const p2 = room.resolvedDecks.p2;
-  if (p1 === undefined || p2 === undefined) throw new Error("Both seats need a deck to start");
+  const registeredP1 = room.resolvedDecks.p1;
+  const registeredP2 = room.resolvedDecks.p2;
+  if (registeredP1 === undefined || registeredP2 === undefined) {
+    throw new Error("Both seats need a deck to start");
+  }
+  const matchId = rt.newMatchId();
+  const pending = seriesForNextGame(rt, room);
+  // Read before the game starts: it describes what the previous one left behind.
+  const gameSetup = pending === null ? {} : nextGameSetup(pending);
+  const series = pending === null ? null : startGame(pending, matchId);
+  const p1 = series === null ? registeredP1 : gameDeck(series, "p1", registeredP1);
+  const p2 = series === null ? registeredP2 : gameDeck(series, "p2", registeredP2);
   const seed = options.seed ?? room.seed ?? randomBytes(4).readUInt32BE(0);
   const config: GameConfigInput = {
     seed,
     mode: "duel",
     players: { p1: p1.config, p2: p2.config },
     setup: "interactive",
+    ...gameSetup,
   };
   const defs: CardDefinitionMap = { ...p1.defs, ...p2.defs };
-  const matchId = rt.newMatchId();
   const deckLists = structuredClone({ p1: p1.list, p2: p2.list });
   const frozenConfig = structuredClone(config);
   const cosmetics = { p1: p1.cosmetics, p2: p2.cosmetics };
@@ -207,14 +271,17 @@ export async function startMatch(
     defsHash: hashValue(defs),
     createdAt: rt.now(),
   });
-  const nextRecord: RoomRecord = {
+  const started: RoomRecord = {
     ...room.record,
     currentMatchId: matchId,
-    ...(options.rematchOf === undefined || options.rematchOf === null
+    ...((options.rematchOf === undefined || options.rematchOf === null) && series === null
       ? {}
       : { expiresAt: rt.now() + rt.roomTtlMs }),
   };
+  const nextRecord = series === null ? started : withSeries(started, series);
   await rt.store.updateRoom(nextRecord);
+  // Whoever watched the previous series must not see the next one's decks (#1487).
+  if (series !== null) spectatorHubFor(rt)?.discard(room);
   room.session = session;
   room.seed = seed;
   room.status = "playing";
@@ -236,6 +303,7 @@ export async function startMatch(
       snapshot,
     });
   }
+  broadcastSeries(rt, room);
   await rt.notifyMatchStarted(room, session);
 }
 
@@ -332,7 +400,10 @@ export async function applyIntentEnvelope(
     finished,
     intent: applied,
   });
-  if (finished) rt.releaseRoomIfEmpty(room);
+  if (finished) {
+    await publishSeries(rt, room);
+    rt.releaseRoomIfEmpty(room);
+  }
   return { ok: true, seq: result.seq, duplicate: false };
 }
 

@@ -100,6 +100,10 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     name: "disconnect-grace",
     onMatchStarted(room) {
       clearRoom(room);
+      // The next game of a series starts on its own: whoever is away is in grace.
+      if ((room.record.series?.state?.games.length ?? 0) > 1) {
+        for (const seat of SEATS) armGrace(room, seat);
+      }
     },
     onMatchFinished(room) {
       clearRoom(room);

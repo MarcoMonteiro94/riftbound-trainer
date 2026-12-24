@@ -103,6 +103,8 @@ export interface OnlineServerOptions {
   readonly verifyAccessToken?: AccessTokenVerifier;
   readonly actionTimeoutMs?: number;
   readonly disconnectGraceMs?: number;
+  /** Best of 3 (#1487): sideboarding window between games (default 180 s). */
+  readonly seriesSideboardMs?: number;
   /** Short TTL for a finished room with seats disconnected (default 30 s). */
   readonly finishedRoomTtlMs?: number;
   /** Short TTL after a playing room is abandoned by `leave` or disconnect (default 30 s). */
@@ -295,6 +297,9 @@ export async function startOnlineServer(
       ...(options.disconnectGraceMs === undefined
         ? {}
         : { disconnectGraceMs: options.disconnectGraceMs }),
+      ...(options.seriesSideboardMs === undefined
+        ? {}
+        : { seriesSideboardMs: options.seriesSideboardMs }),
       ...(options.finishedRoomTtlMs === undefined
         ? {}
         : { finishedRoomTtlMs: options.finishedRoomTtlMs }),
@@ -524,6 +529,10 @@ export async function startOnlineServer(
 
     const connection: RoomConnection = {
       id,
+      // #1487: the page says it can show a best of 3; older servers ignore the query.
+      ...(new URL(req.url ?? "/", "http://localhost").searchParams.get("series") === "1"
+        ? { series: true }
+        : {}),
       send(message: ServerMessage): void {
         if (pendingCreate) {
           if (message.type === "welcome") {

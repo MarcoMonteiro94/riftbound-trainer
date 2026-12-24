@@ -1,0 +1,132 @@
+# Melhor de 3 no servidor online e no motor (#1487)
+
+Sem tela. Uma sala é `bo1` (padrão, idêntica a hoje: mensagens, linhas no banco, hash) ou `bo3`.
+Regras: Core Rules 488 e Tournament Rules 403, 404, 407.4 e 410.
+
+## Onde fica cada coisa
+
+| Peça            | Arquivo                                                           | Papel                                                                                       |
+| --------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Regras da série | `src/lib/sim/online/series.ts`                                    | Puro: estado, transições, visão por assento. Tempo e troca de cartas entram como argumento. |
+| Trocas          | `src/lib/sim/cards/sideboard.ts` (`applySideboard`, #1486)        | Valida e devolve a lista do próximo jogo.                                                   |
+| Motor           | `engine/config.ts`, `engine/create-game.ts`, `engine/reducers.ts` | Dois campos opcionais no config.                                                            |
+| Servidor        | `src/server/online/series.ts` e `extensions/series.ts`            | Começa os jogos, prazo entre jogos, mensagens.                                              |
+
+### Motor
+
+- `removedBattlefields?: { p1?, p2? }`: ids que saem de `setup.options`. O deck continua com 3.
+- `turnOrderChooser?: Seat`: substitui o sorteio; o assento escolhe a ordem pelo mesmo intent
+  `chooseTurnOrder` de hoje (o bot, o timeout e a UI atual já sabem responder).
+- Ausentes no `bo1` e no 1º jogo, então config e hash não mudam.
+- Depois de um empate, o config leva `firstPlayer` (mantém quem começou, sem escolha).
+
+## Estado e transições
+
+```
+lobby ──ready+ready──> game 1 ──fim──> between ──ready+ready ou prazo──> game n+1 ──…──> over
+                          │               │                                  │
+                          └─ concede series (em qualquer fase) ──────────────┴──> over
+over ──rematch dos dois──> série nova (decks registrados)
+```
+
+- `game`: uma partida normal. `room.status` é `playing`.
+- `between`: a partida acabou e a série não. `room.status` continua `playing` (a sala está
+  ocupada: TTL ativo, persona ocupada, revanche recusada). Campos: `deadlineAt`, `ready`,
+  `sideboarding`, `chooser`.
+- `over`: alguém tem 2 vitórias ou desistiu. `room.status` vira `finished`; vale revanche.
+
+Regras por transição:
+
+- Vitória conta; empate não conta. Vence quem fizer 2.
+- Depois de jogo **com vencedor**: o battlefield que cada um usou sai das opções dele; o perdedor
+  escolhe a ordem do próximo; há sideboard.
+- Depois de **empate**: battlefields ficam, mesmo primeiro jogador, sem sideboard (a janela existe
+  só para os dois confirmarem, com prazo curto). O motor hoje não produz empate; a regra é coberta
+  no módulo puro.
+- Jogo concedido antes dos battlefields serem revelados não remove battlefield.
+- Sideboard: trocas 1 por 1 sobre a lista do jogo anterior (acumulam na série). Quem não responde
+  até o prazo segue com o deck atual. Reenviar antes do próximo jogo substitui o envio anterior.
+
+Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem.
+
+## O que é gravado e onde
+
+| Dado                                                                                                           | Onde                                                                             | Precisa de migration                                                   |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Estado da série (placar, jogos, battlefields usados, fase, prazo, decks registrados, listas atuais e enviadas) | chave `series` dentro do jsonb `online_rooms.seats`                              | não                                                                    |
+| Cada jogo (config, listas do jogo, intents, resultado)                                                         | `online_matches`, como hoje                                                      | não                                                                    |
+| Histórico e estatísticas                                                                                       | `match_history`, uma linha por jogo, como hoje                                   | não                                                                    |
+| Detalhes do histórico (cartas do deck e mão inicial)                                                           | como hoje, um por jogo, **gravados só quando a série acaba**                     | não                                                                    |
+| Replay                                                                                                         | `match_replays`, um por jogo, **gravado só quando a série acaba**                | não                                                                    |
+| Ligação jogo → série                                                                                           | tabela nova `match_series_games`                                                 | sim, opcional: sem ela a série roda igual e só o vínculo não é gravado |
+| Ranked                                                                                                         | `ranked_matches`, **uma linha por série** (id do último jogo, vencedor da série) | não                                                                    |
+
+- `bo1` não grava a chave `series`: a linha da sala é a mesma de hoje.
+- Replay e detalhes esperam o fim da série porque trazem as listas dos dois: gravados após o jogo
+  2, mostrariam ao oponente as trocas antes do jogo 3. Em jogo de série, o replay sai sem o campo
+  `sideboard`. Série abandonada (sala expira sem vencedor) fica sem replay e sem detalhes.
+- As trocas passam por `applySideboard` (#1486), que revalida a lista inteira do próximo jogo.
+- Os decks registrados ficam na série; a revanche abre uma série nova a partir deles.
+
+## Protocolo
+
+O cliente valida com schema estrito e um cliente antigo descarta mensagem com campo extra; o
+servidor antigo recusa campo extra no `hello`. Por isso:
+
+- Quem sabe jogar série abre o WebSocket com `?series=1` (o servidor antigo ignora a query).
+- `hello create` aceita `bestOf: 3` só de conexão com `?series=1`. Sala de treino e fila: `bo1`.
+- Assento de sala `bo3` sem `?series=1` é recusado com `not_allowed` ("This room plays best of 3.
+  Reload the page to join.").
+- Ninguém assiste a uma série em aberto ("This best of 3 can be watched after it ends"): a projeção
+  do espectador mostra os dois decks e mãos, o que entregaria as trocas. Quem já assistia à sala é
+  solto quando um jogo de série começa.
+- Nenhuma mensagem existente muda. A série vai numa mensagem nova, só para quem declarou.
+
+Cliente → servidor:
+
+- `seriesReady { game, swaps: [{out,in}], champion? }`: `game` é o número do próximo jogo (envio
+  atrasado é recusado). Vale só em `between`; troca inválida volta `invalid_deck` com o motivo.
+- `seriesConcede {}`: desiste da série, em jogo ou entre jogos. Desistir só do jogo continua sendo o
+  intent `concede`.
+
+Servidor → cliente, `series`, enviada depois de `welcome`, de cada `matchStart`, do fim de cada
+jogo e de cada mudança:
+
+| Campo                                                                                   | Assento       | Oponente vê o mesmo?                      |
+| --------------------------------------------------------------------------------------- | ------------- | ----------------------------------------- |
+| `id`, `bestOf`, `game`, `wins`, `games[{matchId,winner}]`, `phase`, `winner`, `endedBy` | todos         | sim                                       |
+| `usedBattlefields`                                                                      | todos         | sim (já foram revelados)                  |
+| `between { deadlineAt, sideboarding, chooser, ready{p1,p2} }`                           | todos         | sim                                       |
+| `sideboardCount {p1,p2}`                                                                | todos         | sim: é a única coisa pública do sideboard |
+| `deck` (lista do próximo jogo, com sideboard)                                           | **só o dono** | não; espectador não recebe                |
+
+## Queda, prazo e reinício
+
+| Fase    | Queda                                                                             | Prazo estourado                                                                                                    | Reinício do servidor                                                                                          |
+| ------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| lobby   | como hoje                                                                         | não há                                                                                                             | como hoje                                                                                                     |
+| game    | carência de hoje; expirada, concede **o jogo**. Resume recebe snapshot + `series` | timeout de ação de hoje                                                                                            | partida reidratada; a série vem da sala. Se a partida já acabou e a série não registrou, registra ao carregar |
+| between | nada expira além do prazo da janela                                               | começa o próximo jogo com o deck atual de quem não respondeu. No início dele, assento ausente já entra em carência | prazo vem gravado; ao carregar, sobram pelo menos 30 s                                                        |
+| over    | como `finished` hoje                                                              | não há                                                                                                             | como `finished` hoje                                                                                          |
+
+- Quem não volta perde o jogo atual e o seguinte pela mesma carência: a série termina 2 a x.
+- Os dois ausentes: a sala segue a regra de partida abandonada de hoje e expira.
+- Desistência de série durante um jogo: a intenção é gravada antes do `concede`; se o servidor cair
+  no meio, o jogo ainda vivo descarta a intenção (dá para desistir de novo).
+
+## Personas
+
+Jogam a série inteira. Entre jogos confirmam sem trocar cartas, depois de uma pausa de gente
+(`personaRematchDelayMs`). A escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas.
+Fila e mesas de persona são `bo1`, então hoje nenhuma persona entra numa série em produção.
+
+## Pendências (PR 2)
+
+- Série abandonada no meio (os dois saem e a sala expira): os jogos já jogados ficam sem replay e
+  sem detalhes no histórico, e a Ranked não conta a série.
+
+## Fora desta parte
+
+Fila em `bo3` e a chave que torna o Ranked `bo3` (segundo PR desta issue); telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
+2º jogo em diante, quem escolhe é o perdedor); persona trocar cartas; replay de jogo 2+ aberto num
+site publicado antes desta mudança (o motor antigo não conhece os dois campos).

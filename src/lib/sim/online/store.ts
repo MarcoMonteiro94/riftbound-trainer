@@ -19,6 +19,7 @@ import {
 import type { CardArtMap } from "@/lib/sim/cards";
 import type { SeatCosmetics } from "@/lib/cosmetics";
 import type { DeckMeta } from "./decks";
+import type { RoomSeries } from "./series";
 import {
   validateMatchHistoryInput,
   type MatchHistoryFilter,
@@ -103,6 +104,8 @@ export interface RoomRecord {
   readonly mode: MatchMode;
   /** Decks escolhidos no lobby por assento (#1119); ausente em salas antigas. */
   readonly seatDecks?: Partial<Record<Seat, RoomDeckSnapshot>>;
+  /** Best of 3 (#1487); absent for a single game. */
+  readonly series?: RoomSeries;
   readonly currentMatchId: string | null;
   readonly rematchVotes: readonly Seat[];
   readonly createdAt: number;
@@ -143,6 +146,13 @@ export type NewMatchRecord = Omit<
   MatchRecord,
   "seq" | "intents" | "undoneIntents" | "status" | "result" | "finalHash" | "updatedAt"
 >;
+
+/** A finished game's place in its best of 3 (#1487). */
+export interface SeriesGameLink {
+  readonly matchId: string;
+  readonly seriesId: string;
+  readonly game: number;
+}
 
 export type NewRoomRecord = Omit<
   RoomRecord,
@@ -202,6 +212,8 @@ export interface OnlineStore {
    * `matchId`. `false` sem a migration 0018. Sem o método, não há replay.
    */
   recordMatchReplay?(matchId: string, replay: MatchReplay): Promise<boolean>;
+  /** Liga um jogo à sua série (#1487); `false` sem a migration 0024. */
+  recordSeriesGame?(link: SeriesGameLink): Promise<boolean>;
   /** Os passos prontos de um replay já gravado (#1440); `false` sem a coluna. */
   recordReplaySteps?(matchId: string, frozen: FrozenReplay): Promise<boolean>;
   /** Totals (and account W/L when filtered by account) for the matching matches. */
@@ -282,6 +294,7 @@ export class MemoryOnlineStore implements OnlineStore {
   private readonly rankedMatches = new Map<string, RankedMatchRecord>();
   private readonly matchHistory = new Map<string, MatchHistoryRecord>();
   private readonly matchHistoryDetails = new Map<string, MatchHistoryDetailsRecord>();
+  private readonly seriesGames = new Map<string, SeriesGameLink>();
   private readonly personaVersions = new Map<string, PersonaVersionRecord[]>();
   private readonly now: () => number;
   private readonly newId: () => string;
@@ -641,6 +654,16 @@ export class MemoryOnlineStore implements OnlineStore {
         return a.matchId < b.matchId ? 1 : a.matchId > b.matchId ? -1 : 0;
       })
       .slice(0, max);
+  }
+
+  async recordSeriesGame(link: SeriesGameLink): Promise<boolean> {
+    if (!this.seriesGames.has(link.matchId)) this.seriesGames.set(link.matchId, { ...link });
+    return true;
+  }
+
+  /** Tests: the series a recorded game belongs to. */
+  seriesGameOf(matchId: string): SeriesGameLink | null {
+    return this.seriesGames.get(matchId) ?? null;
   }
 
   async getMatchHistory(matchId: string): Promise<MatchHistoryRecord | null> {

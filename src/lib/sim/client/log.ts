@@ -484,7 +484,9 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       }
       case "coinToss":
         seat = event.winner;
-        text = `${who(event.winner)} won the coin toss`;
+        text = event.previousLoser
+          ? `${who(event.winner)} got to choose the turn order`
+          : `${who(event.winner)} won the coin toss`;
         break;
       case "turnOrderChosen":
         seat = event.seat;

@@ -71,13 +71,26 @@ export class SpectatorHub {
     return this.rooms.get(room)?.size ?? 0;
   }
 
+  /** The spectator sockets attached to `room`. */
+  connections(room: ActiveRoom): RoomConnection[] {
+    return [...(this.rooms.get(room)?.keys() ?? [])];
+  }
+
   /** Whether `connection` is registered as a spectator in any room. */
   isSpectator(connection: RoomConnection): boolean {
     return this.bindings.has(connection);
   }
 
-  /** Whether a room accepts spectator sockets (`closed` rooms do not). */
+  /**
+   * Whether a room accepts spectator sockets: `closed` rooms do not, and
+   * neither does a best of 3 before it ends (#1487). A spectator sees both
+   * decks, which would show the opponent the sideboard changes of a series.
+   */
   canSpectate(room: ActiveRoom): boolean {
+    const series = room.record.series;
+    if (series !== undefined && (series.state === null || series.state.winner === null)) {
+      return false;
+    }
     return room.status !== "closed";
   }
 

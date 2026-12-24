@@ -8,19 +8,22 @@
  */
 
 import {
+  MatchSession,
   deckMetaFromResolved,
   deriveMatchHistoryDetails,
   type DeckMeta,
   type MatchHistoryInput,
   type MatchRecord,
-  type MatchSession,
   type ResolvedDeck,
+  type SeriesState,
 } from "@/lib/sim/online";
 import { createMatchReplay, type ReplayRecordInput } from "@/lib/sim/replay/record";
 import { replayPlayerName, type MatchReplay } from "@/lib/sim/replay/format";
 import { freezeReplay } from "@/lib/sim/replay/freeze";
 import type { CardDefinitionMap } from "@/lib/sim/engine";
+import type { DeckList } from "@/lib/sim/cards";
 import { errorSummary } from "../log";
+import { reconstructDefs } from "../room-support";
 import type { RoomRuntime } from "../room-runtime";
 import { onlineBuildVersion } from "../version";
 import type { ActiveRoom } from "../room-types";
@@ -128,10 +131,16 @@ async function recordReplay(
   personasOnly: boolean,
 ): Promise<void> {
   try {
-    const p1List = match?.deckLists?.p1 ?? room.resolvedDecks.p1?.list;
-    const p2List = match?.deckLists?.p2 ?? room.resolvedDecks.p2?.list;
+    let p1List = match?.deckLists?.p1 ?? room.resolvedDecks.p1?.list;
+    let p2List = match?.deckLists?.p2 ?? room.resolvedDecks.p2?.list;
     if (rt.store.recordMatchReplay === undefined) return;
     if (p1List === undefined || p2List === undefined) return;
+    // In a best of 3 only the sideboard count is public (#1487); the replay
+    // does not need the list to rebuild the game.
+    if (room.record.series !== undefined) {
+      p1List = withoutSideboard(p1List);
+      p2List = withoutSideboard(p2List);
+    }
     const input: ReplayRecordInput = {
       config: session.config,
       defs: session.defs,
@@ -159,6 +168,33 @@ async function recordReplay(
   }
 }
 
+function withoutSideboard(list: DeckList): DeckList {
+  return { ...list, sideboard: undefined };
+}
+
+/**
+ * The details and replays of a series (#1487) wait for its end: both carry the
+ * lists of each game, which would show the opponent the sideboard changes while
+ * they still matter. Only games that have a history row get them, as usual.
+ */
+async function recordSeriesRecords(rt: RoomRuntime, room: ActiveRoom): Promise<void> {
+  const games = room.record.series?.state?.games ?? [];
+  const personasOnly =
+    room.seats.p1?.personaId !== undefined && room.seats.p2?.personaId !== undefined;
+  for (const { matchId } of games) {
+    try {
+      if ((await rt.store.getMatchHistory(matchId)) === null) continue;
+      const match = await rt.store.getMatch(matchId);
+      if (match === null) continue;
+      const session = MatchSession.fromPersisted(match, reconstructDefs(match.deckLists));
+      await recordDetails(rt, room, session, match, matchId);
+      await recordReplay(rt, room, session, match, matchId, personasOnly);
+    } catch (error) {
+      rt.logger.warn("replay_failed", { matchId, error: errorSummary(error) });
+    }
+  }
+}
+
 function deckSnapshot(
   meta: DeckMeta | undefined,
   resolved: ResolvedDeck | undefined,
@@ -167,9 +203,31 @@ function deckSnapshot(
   return resolved === undefined ? null : deckMetaFromResolved(resolved);
 }
 
+/** Links a game's records to its series; skipped without the optional table. */
+async function recordSeriesGame(
+  rt: RoomRuntime,
+  series: SeriesState,
+  matchId: string,
+): Promise<void> {
+  const game = series.games.findIndex((candidate) => candidate.matchId === matchId) + 1;
+  if (game === 0) return;
+  try {
+    const stored = await rt.store.recordSeriesGame?.({ matchId, seriesId: series.id, game });
+    if (stored === false) {
+      rt.logger.info("series_link_skipped", { matchId, reason: "missing_schema" });
+    }
+  } catch (error) {
+    rt.logger.warn("series_link_failed", { matchId, error: errorSummary(error) });
+  }
+}
+
 export function createStatsExtension(rt: RoomRuntime): RoomExtension {
   return {
     name: "stats",
+    onSeriesFinished(room) {
+      // Detached, like the replay of a single game.
+      rt.trackBackground(recordSeriesRecords(rt, room));
+    },
     async onMatchFinished(room, session, info) {
       const matchId = session.matchId;
       const skip = (reason: string): void => {
@@ -258,9 +316,14 @@ export function createStatsExtension(rt: RoomRuntime): RoomExtension {
             mode: input.mode,
             season: input.season,
           });
-          const personasOnly = personaP1 !== null && personaP2 !== null;
-          void recordReplay(rt, room, session, match, matchId, personasOnly);
-          await recordDetails(rt, room, session, match, matchId);
+          const series = room.record.series?.state;
+          if (series) {
+            await recordSeriesGame(rt, series, matchId);
+          } else {
+            const personasOnly = personaP1 !== null && personaP2 !== null;
+            void recordReplay(rt, room, session, match, matchId, personasOnly);
+            await recordDetails(rt, room, session, match, matchId);
+          }
           return;
         } catch (error) {
           lastError = error;

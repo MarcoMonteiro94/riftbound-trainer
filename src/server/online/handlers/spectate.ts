@@ -7,6 +7,7 @@
  */
 
 import { ReplayDriftError, type ClientMessage } from "@/lib/sim/online";
+import { sendSeries } from "../series";
 import { ensureSpectatorHub, SPECTATOR_ROOM_FULL_MESSAGE } from "../spectator-hub";
 import type { ActiveRoom, RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
@@ -48,12 +49,17 @@ export async function handleSpectate(
     return;
   }
   const hub = ensureSpectatorHub(rt);
+  if (!hub.canSpectate(room)) {
+    rt.sendError(connection, "not_allowed", "This best of 3 can be watched after it ends");
+    return;
+  }
   const attached = hub.attach(rt, room, connection);
   if (!attached.ok) {
     rt.sendError(connection, "room_full", SPECTATOR_ROOM_FULL_MESSAGE);
     return;
   }
   hub.sendWelcome(rt, room, connection);
+  sendSeries(rt, room, connection, null);
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);
 }

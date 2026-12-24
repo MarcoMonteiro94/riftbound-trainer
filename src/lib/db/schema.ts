@@ -534,6 +534,26 @@ export const matchReplays = pgTable("match_replays", {
 });
 
 /**
+ * Jogo de uma melhor de 3 (#1487, 0024): liga a linha do histórico à série.
+ * Opcional, escrita só pelo servidor (RLS ligada, sem policy).
+ */
+export const matchSeriesGames = pgTable(
+  "match_series_games",
+  {
+    matchId: uuid("match_id")
+      .primaryKey()
+      .references(() => matchHistory.matchId, { onDelete: "cascade" }),
+    seriesId: uuid("series_id").notNull(),
+    game: integer("game").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("match_series_games_series_id_idx").on(t.seriesId),
+    check("match_series_games_game_check", sql`${t.game} >= 1`),
+  ],
+);
+
+/**
  * Perfil Ranked por conta e temporada UTC (`YYYY-MM`, F8 #1008). Cada mês tem
  * sua própria linha (reset para 1500 ao virar o mês, #1178) e as linhas anteriores
  * ficam preservadas para o registro/leaderboard da temporada. O servidor

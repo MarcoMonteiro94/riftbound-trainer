@@ -9,7 +9,7 @@
 
 import { produce } from "immer";
 import {
-  DUEL_BATTLEFIELDS_PER_PLAYER,
+  battlefieldOptions,
   DUEL_VICTORY_SCORE,
   OPENING_HAND_SIZE,
   gameConfigSchema,
@@ -103,12 +103,19 @@ export function createGame(
   // #606: an interactive setup leaves the battlefields, the First Player and the
   // opening draw to the players' intents (`chooseBattlefield`, `chooseTurnOrder`).
   const interactive = config.setup === "interactive";
+  // 488.5: a series removes the battlefields used in earlier games.
+  const options = {} as Record<Seat, string[]>;
+  for (const seat of SEATS) {
+    options[seat] = battlefieldOptions(config, seat);
+    if (options[seat].length === 0) {
+      throw new GameConfigError("no_battlefield_left", `${seat} has no battlefield left to choose`);
+    }
+  }
   // 487.4: each player puts in one of their battlefields, at random.
   const battlefieldDefs = {} as Record<Seat, string>;
   if (!interactive) {
     for (const seat of SEATS) {
-      battlefieldDefs[seat] =
-        config.players[seat].battlefields[draw(DUEL_BATTLEFIELDS_PER_PLAYER)]!;
+      battlefieldDefs[seat] = options[seat][draw(options[seat].length)]!;
     }
   }
   // 114: the Main Deck and the Rune Deck are shuffled separately.
@@ -253,14 +260,12 @@ export function createGame(
     ...(interactive
       ? {
           setup: {
-            options: {
-              p1: config.players.p1.battlefields,
-              p2: config.players.p2.battlefields,
-            },
+            options,
             picks: { p1: null, p2: null },
             picked: { p1: false, p2: false },
             coinWinner: null,
             ...(config.firstPlayer ? { forcedFirst: config.firstPlayer } : {}),
+            ...(config.turnOrderChooser ? { turnOrderChooser: config.turnOrderChooser } : {}),
           },
         }
       : {}),

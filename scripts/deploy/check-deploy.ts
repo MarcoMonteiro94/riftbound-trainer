@@ -102,6 +102,7 @@ export const SERVER_CODE_FILES = [
   "src/lib/db/ranked.ts",
   "src/lib/db/schema-compat.ts",
   "src/lib/db/schema.ts",
+  "src/lib/db/series.ts",
   // Os passos guardados do replay (#1440) são montados no servidor com o log e a mesa.
   "src/lib/sim/client/combat.ts",
   "src/lib/sim/client/log.ts",

@@ -175,6 +175,7 @@ export function createSpectatorMatchController(
       case "room":
       case "queue":
       case "rankedResult":
+      case "series":
       case "pong":
       case "error": {
         return;

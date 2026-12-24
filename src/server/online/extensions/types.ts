@@ -40,6 +40,10 @@ export interface RoomExtension {
     info: MatchFinishedInfo,
   ): void | Promise<void>;
   onStateCommitted?(room: ActiveRoom, info: StateCommittedInfo): void | Promise<void>;
+  /** Best of 3 (#1487): a game ended, or something changed between games. */
+  onSeriesChanged?(room: ActiveRoom): void;
+  /** Best of 3 (#1487): the series has a winner; its last game already finished. */
+  onSeriesFinished?(room: ActiveRoom, info: MatchFinishedInfo): void | Promise<void>;
   /** A room was rehydrated from the store (server restart / resume); extensions resync. */
   onRoomLoaded?(room: ActiveRoom): void | Promise<void>;
   /** Undo/Redo moved the shared history; resync timers and observer projections. */

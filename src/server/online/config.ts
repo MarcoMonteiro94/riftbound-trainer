@@ -5,6 +5,7 @@
  * (dev, E2E, túnel) e podem ser endurecidos por ambiente no deploy.
  */
 
+import { DEFAULT_SERIES_SIDEBOARD_MS } from "./series";
 import {
   DEFAULT_ABANDONED_ROOM_TTL_MS,
   DEFAULT_FINISHED_ROOM_TTL_MS,
@@ -41,6 +42,8 @@ export interface OnlineServerConfig {
   readonly httpRequestTimeoutMs: number;
   readonly actionTimeoutMs: number;
   readonly disconnectGraceMs: number;
+  /** Best of 3 (#1487): sideboarding window between games. */
+  readonly seriesSideboardMs: number;
   readonly finishedRoomTtlMs: number;
   /** Short TTL after a playing room is abandoned by `leave` or disconnect. */
   readonly abandonedRoomTtlMs: number;
@@ -86,6 +89,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   httpRequestTimeoutMs: 30_000,
   actionTimeoutMs: DEFAULT_TIMEOUT_POLICY.actionTimeoutMs,
   disconnectGraceMs: DEFAULT_TIMEOUT_POLICY.disconnectGraceMs,
+  seriesSideboardMs: DEFAULT_SERIES_SIDEBOARD_MS,
   finishedRoomTtlMs: DEFAULT_FINISHED_ROOM_TTL_MS,
   abandonedRoomTtlMs: DEFAULT_ABANDONED_ROOM_TTL_MS,
   sweepIntervalMs: DEFAULT_SWEEP_INTERVAL_MS,
@@ -301,6 +305,9 @@ export function loadOnlineConfig(
       min: 0,
     }),
     disconnectGraceMs: parseEnvInt(env, "ONLINE_DISCONNECT_GRACE_MS", defaults.disconnectGraceMs, {
+      min: 0,
+    }),
+    seriesSideboardMs: parseEnvInt(env, "ONLINE_SIDEBOARD_MS", defaults.seriesSideboardMs, {
       min: 0,
     }),
     finishedRoomTtlMs: parseEnvInt(env, "ONLINE_FINISHED_ROOM_TTL_MS", defaults.finishedRoomTtlMs, {
