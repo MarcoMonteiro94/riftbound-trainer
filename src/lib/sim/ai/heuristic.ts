@@ -897,18 +897,15 @@ function mightChoices(step: Step | undefined) {
 
 /**
  * Carta com bônus e penalidade de Might (Defiant Dance): o bônus vai na unidade própria e a
- * penalidade na inimiga. A visão não numera a escolha (a jogada ainda não está na Chain): é a
- * segunda quando uma candidata da primeira já não é opção. O [Deflect] de uma inimiga também
- * tira a opção (o das próprias não se aplica), por isso ela não conta.
+ * penalidade na inimiga. Devolve o sinal da escolha pendente, uma vez por decisão. A visão não
+ * numera a escolha (a jogada ainda não está na Chain): é a segunda quando uma candidata da
+ * primeira já não é opção. O [Deflect] de uma inimiga também tira a opção (o das próprias não se
+ * aplica), por isso ela não conta.
  */
-function mightSwingScore(
-  input: BotInput,
-  answer: readonly unknown[],
-  unitAt: (id: string) => Unit,
-): number | undefined {
+function mightSwingSign(input: BotInput): number | undefined {
   const { view, defs, rules } = input;
-  const { action, source } = view.pendingDecision!.params;
-  if (action !== "giveMight") return undefined;
+  if (view.pendingDecision?.params.action !== "giveMight") return undefined;
+  const { source } = view.pendingDecision.params;
   const item = source === undefined ? askingItem(input) : undefined;
   const card = typeof source === "string" ? source : item?.sourceId;
   const choices = mightChoices(definition(input, card)?.effect);
@@ -925,9 +922,18 @@ function mightSwingScore(
         (view.cards[id]!.controller === input.seat ||
           !keywordsOf(view, defs, id, rules.effectProviders).some((k) => k.id === "deflect")),
     );
-  const sign = choices[second ? 1 : 0]?.sign ?? 1;
+  return choices[second ? 1 : 0]?.sign ?? 1;
+}
+
+/** O valor de dar a uma unidade o bônus (sinal 1) ou a penalidade (-1) de Might. */
+function mightSwingScore(
+  input: BotInput,
+  answer: readonly unknown[],
+  unitAt: (id: string) => Unit,
+  sign: number,
+): number {
   return answer.reduce<number>((total, id) => {
-    if (typeof id !== "string" || !view.cards[cardInstanceId(id)]) return total;
+    if (typeof id !== "string" || !input.view.cards[cardInstanceId(id)]) return total;
     const unit = unitAt(id);
     return total + (unit.friendly === sign > 0 ? unit.might + 1 : -unit.might - 1);
   }, 0);
@@ -1012,6 +1018,7 @@ function decisionScore(
   weights: HeuristicWeights,
   board: ReadonlyMap<CardInstanceId, readonly Unit[]>,
   unitAt: (id: string) => Unit,
+  swing: number | undefined,
 ): number | null {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
@@ -1034,9 +1041,9 @@ function decisionScore(
     }
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
-      const known =
-        attachChoiceScore(input, answer, unitAt) ?? mightSwingScore(input, answer, unitAt);
-      if (known !== undefined) return known;
+      const attach = attachChoiceScore(input, answer, unitAt);
+      if (attach !== undefined) return attach;
+      if (swing !== undefined) return mightSwingScore(input, answer, unitAt, swing);
       const effect = topEffect(input);
       const action = decision.params.action;
       const support =
@@ -1167,6 +1174,7 @@ export function createHeuristicBot(
       );
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
       const legend = gatedLegend(input);
+      const swing = mightSwingSign(input);
       /** Bônus da carta que libera a habilidade da Legend e deixa a energia dela. */
       function legendSetup(def: CardDefinition): number {
         if (!legend || legend.met) return 0;
@@ -1175,6 +1183,16 @@ export function createHeuristicBot(
           (type === undefined || def.type === type) &&
           (tag === undefined || def.tags.includes(tag));
         return matches && spareEnergy - def.energyCost >= legend.energy ? LEGEND_SETUP_BONUS : 0;
+      }
+      // Uma mágica tem uma jogada legal por pagamento: os alvos são lidos uma vez por carta.
+      const wrongSide = new Map<string, boolean>();
+      function wrongSideOnly(def: CardDefinition, cardId: string): boolean {
+        let known = wrongSide.get(cardId);
+        if (known === undefined) {
+          known = onlyWrongSide(input, def.effect, cardInstanceId(cardId));
+          wrongSide.set(cardId, known);
+        }
+        return known;
       }
       function score(intent: IntentInput): number | null {
         switch (intent.type) {
@@ -1219,12 +1237,7 @@ export function createHeuristicBot(
             if (hideable.has(intent.cardId) && !facingOpponent) return -1;
             if (def.type === "gear") return gearValue(def, scoring) + spent + legendSetup(def);
             // #1473: não é candidata, para o ruído do nível não a sortear (como no #824).
-            if (
-              def.type === "spell" &&
-              onlyWrongSide(input, def.effect, cardInstanceId(intent.cardId))
-            ) {
-              return null;
-            }
+            if (def.type === "spell" && wrongSideOnly(def, intent.cardId)) return null;
             return value > 0
               ? value +
                   spent +
@@ -1322,7 +1335,7 @@ export function createHeuristicBot(
             return 0.5 + (defended ? 0.25 : 0);
           }
           case "decide":
-            return decisionScore(input, intent.answer, scoring, board, unitAt);
+            return decisionScore(input, intent.answer, scoring, board, unitAt, swing);
           default:
             return 0;
         }
