@@ -120,6 +120,11 @@ Jogam a série inteira. Entre jogos confirmam sem trocar cartas, depois de uma p
 (`personaRematchDelayMs`). A escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas.
 Fila e mesas de persona são `bo1`, então hoje nenhuma persona entra numa série em produção.
 
+## Pendências (PR 2)
+
+- Série abandonada no meio (os dois saem e a sala expira): os jogos já jogados ficam sem replay e
+  sem detalhes no histórico, e a Ranked não conta a série.
+
 ## Fora desta parte
 
 Fila em `bo3` e a chave que torna o Ranked `bo3` (segundo PR desta issue); telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
