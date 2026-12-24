@@ -746,6 +746,7 @@ export async function startOnlineServer(
       if (closed) return;
       closed = true;
       queue.close();
+      manager.runtime.notifyServerStopped();
       if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
       for (const ws of wss.clients) {
         try {
