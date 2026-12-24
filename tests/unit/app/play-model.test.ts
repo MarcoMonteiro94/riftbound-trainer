@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  bestOfFor,
   botDeck,
   deckOrigin,
   deckProblem,
+  formatCaption,
+  formatName,
   matchHref,
   onlineDeckKey,
+  parsePlayFormat,
   parsePlayMode,
   rankLines,
   SURPRISE_DECK,
@@ -171,5 +175,31 @@ describe("ranked line", () => {
 
   it("shows the starting points before the first Ranked game", () => {
     expect(rankLines(1500, 0).progress).toBe("Silver, 1,500");
+  });
+});
+
+describe("match format (#1488)", () => {
+  it("remembers One game and takes best of 3 for anything else", () => {
+    expect(parsePlayFormat("bo1")).toBe("bo1");
+    expect(parsePlayFormat("bo3")).toBe("bo3");
+    expect(parsePlayFormat(null)).toBe("bo3");
+    expect(parsePlayFormat("five")).toBe("bo3");
+  });
+
+  it("keeps Ranked at best of 3 and follows the choice only online with people", () => {
+    expect(bestOfFor("ranked", "bo1")).toBe(3);
+    expect(bestOfFor("casual", "bo3")).toBe(3);
+    expect(bestOfFor("casual", "bo1")).toBeUndefined();
+    expect(bestOfFor("friend", "bo3")).toBe(3);
+    expect(bestOfFor("friend", "bo1")).toBeUndefined();
+    expect(bestOfFor("bot", "bo3")).toBeUndefined();
+    expect(bestOfFor("seat", "bo3")).toBeUndefined();
+  });
+
+  it("names the format and how long it takes", () => {
+    expect(formatName(3)).toBe("Best of 3");
+    expect(formatName(undefined)).toBe("One game");
+    expect(formatCaption(3)).toBe("Best of 3, about 45 min.");
+    expect(formatCaption(undefined)).toBe("One game, about 18 min.");
   });
 });

@@ -14,6 +14,7 @@ import {
   deriveLifecycleResult,
   deriveLifecycleWaiting,
 } from "@/lib/sim/client/online/priority-state";
+import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import { useOpponentName } from "@/components/table/opponent-name";
 import styles from "../../practice/match-lifecycle.module.css";
 
@@ -36,7 +37,11 @@ export function LifecycleWaitingNotice() {
   );
 }
 
-export function LifecycleResultNotice() {
+export function LifecycleResultNotice({
+  connection = "connected",
+}: {
+  readonly connection?: ConnectionStatus;
+} = {}) {
   const controller = useMatchController();
   const viewer = controller.viewer;
   const view = useView(viewer);
@@ -75,9 +80,16 @@ export function LifecycleResultNotice() {
       >
         {opponentLeft
           ? "The result is final. Leave the room when you're ready."
-          : "The result is final for both players. Rematch or leave the room when you're ready."}
+          : connection === "closed"
+            ? "The result is final for both players."
+            : "The result is final for both players. Rematch or leave the room when you're ready."}
       </p>
-      {roomCode !== null ? (
+      {roomCode === null ? null : connection === "closed" ? (
+        // A aba perdeu o assento (#1488): daqui nada mais sai.
+        <button type="button" className={styles.secondary} data-testid="watch-link-result" disabled>
+          Watch room
+        </button>
+      ) : (
         <Link
           href={`/online/watch/${roomCode}`}
           className={styles.secondary}
@@ -85,7 +97,7 @@ export function LifecycleResultNotice() {
         >
           Watch room
         </Link>
-      ) : null}
+      )}
     </>
   );
 }

@@ -31,6 +31,8 @@ export interface QueueJoinOptions {
   readonly deck?: DeckChoice;
   /** Casual when omitted (keeps old Quick match clients byte-compatible). */
   readonly mode?: MatchMode;
+  /** Best of 3 (#1488); absent is a single game. Needs a socket opened with `?series=1`. */
+  readonly bestOf?: 3;
   /** Access token for account-backed queues (ranked); omitted for guests. */
   readonly authToken?: string;
 }
@@ -50,6 +52,7 @@ export function queueJoinMessage(
     v: PROTOCOL_VERSION,
     action: "join",
     ...(mode === "casual" ? {} : { mode }),
+    ...(options.bestOf === undefined ? {} : { bestOf: options.bestOf }),
     ...(options.name === undefined ? {} : { name: options.name }),
     ...(options.deck === undefined ? {} : { deck: options.deck }),
     ...(token === undefined || token === "" ? {} : { authToken: token }),

@@ -15,31 +15,29 @@ afterEach(() => {
 describe("onlineWsUrl runtime override", () => {
   it("uses the injected runtime URL and adds /ws to a bare origin", () => {
     (window as WindowWithOverride).__RIFTBOUND_ONLINE_WS_URL__ = "ws://127.0.0.1:3007";
-    expect(onlineWsUrl()).toBe("ws://127.0.0.1:3007/ws");
+    expect(onlineWsUrl()).toBe("ws://127.0.0.1:3007/ws?series=1");
   });
 
   it("keeps an explicit path and ignores empty/non-string overrides", () => {
     (window as WindowWithOverride).__RIFTBOUND_ONLINE_WS_URL__ = "ws://127.0.0.1:3007/custom";
-    expect(onlineWsUrl()).toBe("ws://127.0.0.1:3007/custom");
+    expect(onlineWsUrl()).toBe("ws://127.0.0.1:3007/custom?series=1");
     (window as WindowWithOverride).__RIFTBOUND_ONLINE_WS_URL__ = "";
-    expect(onlineWsUrl()).toBe("ws://localhost:3001/ws");
+    expect(onlineWsUrl()).toBe("ws://localhost:3001/ws?series=1");
     (window as WindowWithOverride).__RIFTBOUND_ONLINE_WS_URL__ = 123;
-    expect(onlineWsUrl()).toBe("ws://localhost:3001/ws");
+    expect(onlineWsUrl()).toBe("ws://localhost:3001/ws?series=1");
   });
 
   it("falls back to port 3001 on the page hostname", () => {
-    expect(onlineWsUrl()).toBe("ws://localhost:3001/ws");
+    expect(onlineWsUrl()).toBe("ws://localhost:3001/ws?series=1");
   });
 });
 
 describe("the best of 3 capability (#1488)", () => {
-  it("is off until the series screens exist, so the URL is today's", () => {
-    expect(ONLINE_SERIES_ENABLED).toBe(false);
-    (window as WindowWithOverride).__RIFTBOUND_ONLINE_WS_URL__ = "ws://127.0.0.1:3007";
-    expect(onlineWsUrl()).toBe("ws://127.0.0.1:3007/ws");
+  it("is on: the page tells the server it can play a best of 3", () => {
+    expect(ONLINE_SERIES_ENABLED).toBe(true);
   });
 
-  it("adds ?series=1 once on, keeping the rest of the URL", () => {
+  it("adds ?series=1 when on, keeping the rest of the URL", () => {
     expect(withSeriesCapability("ws://localhost:3001/ws", true)).toBe(
       "ws://localhost:3001/ws?series=1",
     );

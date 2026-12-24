@@ -204,7 +204,7 @@ test("bot level, who goes first and Surprise me carry into the match", async ({ 
 
 test("Find Casual match searches on the table without leaving /play", async ({ page }) => {
   // O socket abre e ninguém responde: a mesa fica em "Connecting", sem servidor online.
-  await page.routeWebSocket(/\/ws$/, () => {});
+  await page.routeWebSocket(/\/ws(\?|$)/, () => {});
   await openPlay(page);
   const go = page.getByRole("button", { name: "Find Casual match" });
   const box = (await go.boundingBox())!;

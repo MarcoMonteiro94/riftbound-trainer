@@ -10,14 +10,13 @@ import path from "node:path";
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import postgres from "postgres";
 import { AUTH_STATE_PATHS, E2E_EXTRA_ACCOUNTS } from "../support/auth-state";
-import { clickHeaderButton } from "../helpers";
 import {
   newAuthedContext,
   nextTestAuthState,
   startOnlineFixture,
   type OnlineFixture,
 } from "./fixture";
-import { passSetup } from "./setup";
+import { concedeSeries, passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -131,16 +130,17 @@ test("a real Ranked match shows up on You with its score, hand and the Leaderboa
     await proof(testInfo, "real-1-mulligan", a.page);
     await passSetup(seats, { steps: 80 });
 
-    await clickHeaderButton(b.page, "Concede");
-    await b.page.getByRole("button", { name: "Concede game" }).click();
-    const result = a.page.getByTestId("game-result");
-    await expect(result).toHaveAttribute("data-outcome", "win");
-    const finalScore = result.getByLabel("Final score");
-    const [you, opponent] = await finalScore.locator("dd").allTextContents();
-    const opponentName = (await finalScore.locator("dt").nth(1).textContent())!.trim();
-    const turns = Number(
-      await result.getByLabel("Match summary").locator("dd").nth(1).textContent(),
-    );
+    // Desistência no turno 1: ninguém pontuou ainda, e é isso que o You tem de mostrar.
+    const header = a.page.getByTestId("match-header");
+    await expect(header).toContainText("Turn 1");
+    const [you, opponent, turns] = ["0", "0", 1];
+    const opponentName = (await header
+      .getByRole("group", { name: /of \d+ points$/ })
+      .nth(1)
+      .locator("span")
+      .textContent())!.trim();
+    await concedeSeries(b.page);
+    await expect(a.page.getByTestId("series-result")).toHaveAttribute("data-outcome", "won");
     const ranked = a.page.getByTestId("ranked-result");
     await expect(ranked).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
     const before = Number(await a.page.getByTestId("ranked-result-previous").textContent());

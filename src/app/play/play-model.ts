@@ -14,11 +14,14 @@ export type PlayMode = "casual" | "ranked" | "friend" | "bot" | "seat";
 /** As quatro abas; Online junta Casual e Ranked. */
 export type PlayTab = "online" | "friend" | "bot" | "seat";
 export type FirstChoice = "random" | "you" | "them";
+/** Melhor de 3 ou jogo único (#1488): vale para Casual e para a sala com amigo. */
+export type MatchFormat = "bo3" | "bo1";
 
 export const PLAY_MODE_STORAGE_KEY = "riftbound.play.mode";
 export const PLAY_BOT_DECK_STORAGE_KEY = "riftbound.play.botDeck";
 export const PLAY_SEAT_DECK_STORAGE_KEY = "riftbound.play.seatDeck";
 export const PLAY_TUTORIAL_DISMISSED_KEY = "riftbound.play.tutorialDismissed";
+export const PLAY_FORMAT_STORAGE_KEY = "riftbound.play.format";
 export const SURPRISE_DECK = "surprise";
 export const MAIN_DECK_SIZE = 40;
 
@@ -32,6 +35,21 @@ export function parsePlayMode(stored: string | null, betaAccess: boolean): PlayM
 export function tabOf(mode: PlayMode): PlayTab {
   return mode === "casual" || mode === "ranked" ? "online" : mode;
 }
+
+export function parsePlayFormat(stored: string | null): MatchFormat {
+  return stored === "bo1" ? "bo1" : "bo3";
+}
+
+/** O que a mesa pede ao servidor: Ranked é sempre melhor de 3; sem gente do outro lado, um jogo. */
+export function bestOfFor(mode: PlayMode, format: MatchFormat): 3 | undefined {
+  if (mode === "ranked") return 3;
+  return (mode === "casual" || mode === "friend") && format === "bo3" ? 3 : undefined;
+}
+
+export const formatName = (bestOf: 3 | undefined) => (bestOf === 3 ? "Best of 3" : "One game");
+
+export const formatCaption = (bestOf: 3 | undefined) =>
+  `${formatName(bestOf)}, about ${bestOf === 3 ? 45 : 18} min.`;
 
 export type DeckProblem =
   | { readonly kind: "short"; readonly count: number; readonly missing: number }

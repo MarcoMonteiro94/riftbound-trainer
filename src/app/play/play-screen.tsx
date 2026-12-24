@@ -42,7 +42,11 @@ import { useIsOnline } from "@/components/offline/OfflineProvider";
 import { RankEmblem } from "@/components/ranks/RankEmblem";
 import { useLocalDecks, type LocalDeckRecord } from "@/app/decks/local-deck";
 import { deckChoiceOf, deckOptionKey, onlineDeckOptions } from "@/app/online/online-decks";
-import { takePendingMatch, takeRequeueRequest } from "@/app/online/online-session";
+import {
+  ONLINE_SERIES_ENABLED,
+  takePendingMatch,
+  takeRequeueRequest,
+} from "@/app/online/online-session";
 import {
   BOT_LEVEL_LABELS,
   DEFAULT_BOT_LEVEL,
@@ -72,6 +76,11 @@ import {
 } from "./equipped-deck";
 import { localPlayDecks, type PlayDeckView } from "./play-decks";
 import {
+  bestOfFor,
+  formatCaption,
+  parsePlayFormat,
+  PLAY_FORMAT_STORAGE_KEY,
+  type MatchFormat,
   botDeck,
   playDeckName,
   deckProblem,
@@ -145,6 +154,11 @@ const FIRST_OPTIONS: Readonly<Record<"bot" | "seat", readonly [FirstChoice, stri
 };
 
 const ROOM_CODE_LENGTH = 8;
+
+const FORMAT_OPTIONS: readonly (readonly [MatchFormat, string])[] = [
+  ["bo3", "Best of 3"],
+  ["bo1", "One game"],
+];
 
 /** "Garen - Might of Demacia" → "Garen". */
 const shortLegend = (name: string) => name.split(" - ")[0]!;
@@ -320,6 +334,14 @@ function PlayBoard({
     storeBotLevel(next);
   };
   const [first, setFirst] = useState<FirstChoice>("random");
+  const [format, setFormat] = useState<MatchFormat>(() =>
+    parsePlayFormat(readStored(PLAY_FORMAT_STORAGE_KEY)),
+  );
+  const chooseFormat = (next: MatchFormat) => {
+    setFormat(next);
+    store(PLAY_FORMAT_STORAGE_KEY, next);
+  };
+  const bestOf = ONLINE_SERIES_ENABLED ? bestOfFor(mode, format) : undefined;
   const [undo, setUndo] = useState(true);
   const [code, setCode] = useState(linkedCode ?? "");
 
@@ -384,7 +406,15 @@ function PlayBoard({
       writeEquippedDeck(wanted.id);
       setMode(next);
       setMatchType(next);
-      start(next, key, notice === "opponent-left" ? (request.opponentName ?? null) : undefined);
+      // A busca que recomeça pede o formato da partida que não aconteceu.
+      const asked = next === "ranked" ? 3 : request.bestOf;
+      setFormat(asked === 3 ? "bo3" : "bo1");
+      start(
+        next,
+        key,
+        ONLINE_SERIES_ENABLED ? asked : undefined,
+        notice === "opponent-left" ? (request.opponentName ?? null) : undefined,
+      );
       if (notice === "find-match") {
         window.history.replaceState(null, "", window.location.pathname);
       }
@@ -403,12 +433,13 @@ function PlayBoard({
   const findOnline = () => {
     if (deckKey === null) return;
     if (mode === "casual" || mode === "ranked") {
-      start(mode, deckKey);
+      start(mode, deckKey, bestOf);
     } else {
       const option = options.find((candidate) => deckOptionKey(candidate) === deckKey);
       dismiss();
       entry.create({
         undo,
+        ...(bestOf === undefined ? {} : { bestOf }),
         ...(seed === undefined ? {} : { seed }),
         ...(option?.isLegal === true
           ? { deck: deckChoiceOf(option, seatCosmetics ?? DEFAULT_SEAT_COSMETICS) }
@@ -569,16 +600,12 @@ function PlayBoard({
         Online play takes Starter and saved decks. Change deck to play online.
       </p>
     ) : (
-      <p className={cx(styles.note, styles.deskOnly)}>
-        {
-          {
-            casual: "You can cancel at any time.",
-            ranked: rank?.next ? `A win moves you toward ${rank.next}.` : "A win adds rank points.",
-            friend: "You get a code to share.",
-            bot: "Undo is always available.",
-            seat: "Pass the device each turn.",
-          }[mode]
-        }
+      <p className={cx(styles.note, styles.deskOnly)} data-testid="format-caption">
+        {mode === "bot"
+          ? "Undo is always available."
+          : mode === "seat"
+            ? "Pass the device each turn."
+            : formatCaption(bestOf)}
       </p>
     );
 
@@ -692,48 +719,97 @@ function PlayBoard({
     />
   );
 
+  const formatSwitch = (
+    <Segmented
+      label="Format"
+      options={FORMAT_OPTIONS}
+      value={format}
+      onChange={chooseFormat}
+      disabled={offline}
+    />
+  );
+  // Casual e Ranked ocupam o mesmo lugar, para trocar o tipo não mover nada.
+  // Sem beta não há Ranked: nem o texto dele pode estar na página.
+  const onlineFormat = (chosen: ReactNode, fixed: ReactNode) => {
+    if (!ONLINE_SERIES_ENABLED) return null;
+    if (!betaAccess) return chosen;
+    return (
+      <div className={styles.swap}>
+        <div data-off={mode === "ranked" || undefined}>{chosen}</div>
+        <div data-off={mode !== "ranked" || undefined}>{fixed}</div>
+      </div>
+    );
+  };
+  const desktopFormat = onlineFormat(
+    <Field label="Format" className={styles.format}>
+      {formatSwitch}
+    </Field>,
+    <Field label="Format" className={styles.format}>
+      <p className={styles.fixed}>
+        <Check aria-hidden="true" size={16} />
+        <span>
+          Best of 3<small>Always in Ranked</small>
+        </span>
+      </p>
+    </Field>,
+  );
+  const phoneFormat = onlineFormat(formatSwitch, <p className={styles.note}>{formatCaption(3)}</p>);
+  const friendUndo = bestOf === undefined;
+
   const desktopControls = {
     online: betaAccess ? (
-      <div className={styles.types} role="group" aria-label="Match type">
-        {(["casual", "ranked"] as const).map((type) => (
-          <button
-            key={type}
-            type="button"
-            className={styles.type}
-            aria-pressed={mode === type}
-            disabled={offline}
-            data-testid={`play-type-${type}`}
-            onClick={() => chooseMode(type)}
-          >
-            <b>{type === "casual" ? "Casual" : "Ranked"}</b>
-            <small>
-              {type === "casual" ? (
-                "No points at stake"
-              ) : rank ? (
-                <>
-                  {rankEmblem(14, rank)}
-                  {rank.points}
-                </>
-              ) : (
-                "Rank points at stake"
-              )}
-            </small>
-          </button>
-        ))}
-      </div>
+      <>
+        <div className={styles.types} role="group" aria-label="Match type">
+          {(["casual", "ranked"] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              className={styles.type}
+              aria-pressed={mode === type}
+              disabled={offline}
+              data-testid={`play-type-${type}`}
+              onClick={() => chooseMode(type)}
+            >
+              <b>{type === "casual" ? "Casual" : "Ranked"}</b>
+              <small>
+                {type === "casual" ? (
+                  "No points at stake"
+                ) : rank ? (
+                  <>
+                    {rankEmblem(14, rank)}
+                    {rank.points}
+                  </>
+                ) : (
+                  "Rank points at stake"
+                )}
+              </small>
+            </button>
+          ))}
+        </div>
+        {desktopFormat}
+      </>
     ) : (
-      <p className={styles.note}>{opponentLine}</p>
+      <>
+        <p className={styles.note}>{opponentLine}</p>
+        {desktopFormat}
+      </>
     ),
     friend: (
       <>
+        {ONLINE_SERIES_ENABLED ? (
+          <Field label="Format" className={styles.format}>
+            {formatSwitch}
+          </Field>
+        ) : null}
         <label className={styles.check}>
           <input
             type="checkbox"
-            checked={undo}
+            checked={undo && friendUndo}
+            disabled={!friendUndo}
             data-testid="online-practice"
             onChange={(event) => setUndo(event.target.checked)}
           />
-          <span>Both players can undo</span>
+          <span>{friendUndo ? "Both players can undo" : "Undo needs One game"}</span>
         </label>
         <form className={styles.join} onSubmit={join}>
           <label className={styles.joinField}>
@@ -795,41 +871,53 @@ function PlayBoard({
   );
   const phoneControls = {
     online: betaAccess ? (
-      <div className={styles.seg} role="group" aria-label="Match type">
-        {(["casual", "ranked"] as const).map((type) => (
-          <button
-            key={type}
-            type="button"
-            aria-pressed={mode === type}
-            disabled={offline}
-            onClick={() => chooseMode(type)}
-          >
-            {type === "casual" ? "Casual" : "Ranked"}
-          </button>
-        ))}
-      </div>
-    ) : null,
+      <>
+        <div className={styles.seg} role="group" aria-label="Match type">
+          {(["casual", "ranked"] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={mode === type}
+              disabled={offline}
+              onClick={() => chooseMode(type)}
+            >
+              {type === "casual" ? "Casual" : "Ranked"}
+            </button>
+          ))}
+        </div>
+        {phoneFormat}
+      </>
+    ) : (
+      phoneFormat
+    ),
     friend: (
       <>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={offline}
-          onClick={(event) => show("code", event.currentTarget)}
-        >
-          <KeyRound aria-hidden="true" size={16} />I have a code
-        </button>
-        <button
-          type="button"
-          className={cx("btn", "btn-secondary", styles.toggle)}
-          aria-pressed={undo}
-          disabled={offline}
-          onClick={() => setUndo(!undo)}
-          data-testid="online-practice-toggle"
-        >
-          {undo ? <Check aria-hidden="true" size={16} /> : <X aria-hidden="true" size={16} />}
-          {undo ? "Undo allowed" : "No undo"}
-        </button>
+        {ONLINE_SERIES_ENABLED ? formatSwitch : null}
+        <div className={styles.pair}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={offline}
+            onClick={(event) => show("code", event.currentTarget)}
+          >
+            <KeyRound aria-hidden="true" size={16} />I have a code
+          </button>
+          <button
+            type="button"
+            className={cx("btn", "btn-secondary", styles.toggle)}
+            aria-pressed={undo && friendUndo}
+            disabled={offline || !friendUndo}
+            onClick={() => setUndo(!undo)}
+            data-testid="online-practice-toggle"
+          >
+            {undo && friendUndo ? (
+              <Check aria-hidden="true" size={16} />
+            ) : (
+              <X aria-hidden="true" size={16} />
+            )}
+            {undo && friendUndo ? "Undo allowed" : "No undo"}
+          </button>
+        </div>
       </>
     ),
     bot: optionsButtons,
@@ -989,6 +1077,11 @@ function PlayBoard({
               ) : (
                 <>
                   <p className={cx(styles.midTitle, styles.deskOnly)}>{view.title}</p>
+                  {view.format === null ? null : (
+                    <p className={cx(styles.note, styles.deskOnly)} data-testid="match-format">
+                      {view.format}
+                    </p>
+                  )}
                   <p
                     className={cx("num", styles.big, styles.deskOnly, view.stopped && styles.dim)}
                     role="timer"
@@ -1056,7 +1149,10 @@ function PlayBoard({
               ) : view !== null ? (
                 <>
                   {found ? (
-                    <p className={cx(styles.hot, styles.phoneOnly)}>Match found</p>
+                    <>
+                      <p className={cx(styles.hot, styles.phoneOnly)}>Match found</p>
+                      <p className={cx(styles.note, styles.phoneOnly)}>{view.format}</p>
+                    </>
                   ) : view.clock !== null ? (
                     <p
                       className={cx(
@@ -1086,7 +1182,15 @@ function PlayBoard({
               ) : (
                 <>
                   <h2>{opponentName}</h2>
-                  <p className={cx(styles.note, styles.phoneOnly)}>{opponentLine}</p>
+                  <p
+                    className={cx(
+                      styles.note,
+                      styles.phoneOnly,
+                      (tab === "online" || tab === "friend") && styles.spare,
+                    )}
+                  >
+                    {opponentLine}
+                  </p>
                   {other && !surprise && other.unscriptedCount > 0 ? (
                     <p className={styles.note}>
                       <span className={styles.wn}>
@@ -1191,9 +1295,17 @@ function PlayBoard({
   );
 }
 
-function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+function Field({
+  label,
+  children,
+  className,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <div className={styles.field}>
+    <div className={cx(styles.field, className)}>
       <span className={styles.note} aria-hidden="true">
         {label}
       </span>
@@ -1208,6 +1320,7 @@ function Segmented<Value extends string>({
   value,
   onChange,
   two = false,
+  disabled = false,
 }: {
   readonly label: string;
   readonly options: readonly (readonly [Value, string])[];
@@ -1215,11 +1328,18 @@ function Segmented<Value extends string>({
   readonly onChange: (value: Value) => void;
   /** Quatro opções quebram em 2×2 na coluna estreita. */
   readonly two?: boolean;
+  readonly disabled?: boolean;
 }) {
   return (
     <div className={cx(styles.seg, two && styles.segFour)} role="group" aria-label={label}>
       {options.map(([id, text]) => (
-        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          disabled={disabled}
+          onClick={() => onChange(id)}
+        >
           {text}
         </button>
       ))}

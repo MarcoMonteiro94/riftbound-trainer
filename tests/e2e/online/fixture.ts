@@ -95,9 +95,21 @@ async function installAutoResolveOff(context: BrowserContext): Promise<void> {
   }, "riftbound.autoResolveTriggers");
 }
 
+/**
+ * O Play oferece melhor de 3 (#1488) e a maioria dos specs joga uma partida só: eles
+ * começam em "One game". Uma escolha já feita no aparelho não é sobrescrita.
+ */
+async function installSingleGame(context: BrowserContext): Promise<void> {
+  await context.addInitScript((key) => {
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, "bo1");
+  }, "riftbound.play.format");
+}
+
 export interface NewAuthedContextOptions extends BrowserContextOptions {
   /** `true` mantém o padrão do app (On) em vez de Off (#1439). */
   readonly appAutoResolve?: boolean;
+  /** `true` mantém o padrão do app (melhor de 3) em vez de "One game" (#1488). */
+  readonly appFormat?: boolean;
   /** `false` keeps the Match found modal on screen for specs that test it (#1164). */
   readonly autoEnterMatch?: boolean;
 }
@@ -107,12 +119,18 @@ export async function newAuthedContext(
   browser: Browser,
   options: NewAuthedContextOptions = {},
 ): Promise<BrowserContext> {
-  const { autoEnterMatch = true, appAutoResolve = false, ...contextOptions } = options;
+  const {
+    autoEnterMatch = true,
+    appAutoResolve = false,
+    appFormat = false,
+    ...contextOptions
+  } = options;
   const storageState = contextOptions.storageState ?? nextTestAuthState();
   const context = await browser.newContext({ ...contextOptions, storageState });
   await pointContextToFixture(context);
   await installGuestDeck(context);
   if (!appAutoResolve) await installAutoResolveOff(context);
+  if (!appFormat) await installSingleGame(context);
   if (autoEnterMatch) await installAutoEnterMatch(context);
   return context;
 }

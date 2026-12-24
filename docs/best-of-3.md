@@ -143,8 +143,24 @@ site publicado antes desta mudança (o motor antigo não conhece os dois campos)
 
 ## Cliente (#1488)
 
-A página só recebe a série se abrir o WebSocket com `?series=1`, o que fica desligado em
-`ONLINE_SERIES_ENABLED` até a tela Play e a sala oferecerem o formato.
+A página só recebe a série se abrir o WebSocket com `?series=1`, ligado em
+`ONLINE_SERIES_ENABLED` (`src/app/online/online-session.ts`). Com a chave desligada o Play não
+oferece formato e nenhum pedido leva `bestOf`.
+
+### Formato na tela Play e na sala
+
+- Ranked é sempre melhor de 3 ("Always in Ranked"): a página pede `bestOf: 3` na fila, com ou sem
+  `ONLINE_RANKED_BO3`. A chave do servidor faz a página antiga recarregar em vez de ficar numa fila
+  `bo1` que ninguém mais usa.
+- Casual e sala com amigo escolhem "Best of 3" (padrão) ou "One game"; a escolha é uma só e fica em
+  `riftbound.play.format`. Bot e mesmo aparelho seguem em um jogo (o bot é a #1498).
+- Sala de treino não existe em melhor de 3: com "Best of 3" o undo fica desligado ("Undo needs One
+  game").
+- A busca, a partida encontrada e o lobby dizem o formato. Voltar à fila depois de um oponente que
+  saiu antes do começo pede o mesmo formato (`bestOf` na origem da partida e no pedido de volta).
+- Quem tenta assistir a uma série em aberto vê a recusa do servidor na tela de espectador ("This
+  best of 3 can be watched after it ends"); o link "Watch room" não aparece enquanto
+  `room.canSpectate` é falso.
 
 - O controller remoto guarda a última mensagem `series` (`getSeries()`); como o servidor a manda
   depois de cada `welcome` e `matchStart`, um controller recriado não herda nada. No lobby não há
@@ -191,6 +207,7 @@ mesmas):
 
 | Tela                                  | Arquivo                                                               |
 | ------------------------------------- | --------------------------------------------------------------------- |
+| Formato no Play e na sala             | `src/app/play/play-screen.tsx` e `src/app/online/room/room-table.tsx` |
 | Sideboard em duas colunas             | `src/app/practice/series/sideboard-screen.tsx`                        |
 | Resultado do jogo e da série          | `src/app/practice/series/series-result-card.tsx`                      |
 | Losangos do placar (placas e Menu)    | `src/components/series/series-marks.tsx`                              |

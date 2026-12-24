@@ -66,6 +66,7 @@ export interface SearchSetup {
 interface Target {
   readonly mode: MatchMode;
   readonly deckKey: string;
+  readonly bestOf?: 3;
 }
 
 type QueueMessage = Extract<ServerMessage, { type: "queue" }>;
@@ -148,7 +149,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
   const flow = useRef<{
     join: () => void;
     drop: () => void;
-    start: (mode: MatchMode, deckKey: string, left?: string | null) => void;
+    start: (mode: MatchMode, deckKey: string, bestOf?: 3, left?: string | null) => void;
   }>({ join: () => {}, drop: () => {}, start: () => {} });
 
   const openRoom = useCallback(
@@ -165,7 +166,9 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
         room.current?.send({ type: "leave", v: PROTOCOL_VERSION });
         clearOnlineSession(code);
         clearPendingMatch();
-        if (current !== null) flow.current.start(current.mode, current.deckKey, name);
+        if (current !== null) {
+          flow.current.start(current.mode, current.deckKey, current.bestOf, name);
+        }
       };
       const read = () => {
         if (view === null) return;
@@ -279,6 +282,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
         writeMatchOrigin(roomCode, {
           kind: "queue",
           mode: current.mode,
+          ...(current.bestOf === undefined ? {} : { bestOf: current.bestOf }),
           ...(current.deckKey === "" ? {} : { deckKey: current.deckKey }),
           ...(ratings === undefined ? {} : { ratings }),
         });
@@ -314,6 +318,7 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
     const name = normalizeOnlineName(setup.accountName) ?? "Player";
     const message = queueJoinMessage({
       mode: current.mode,
+      ...(current.bestOf === undefined ? {} : { bestOf: current.bestOf }),
       name,
       ...(option === undefined ? {} : { deck: deckChoiceOf(option, setup.seatCosmetics) }),
       ...(authToken === undefined ? {} : { authToken }),
@@ -346,10 +351,17 @@ export function useMatchSearch(setup: SearchSetup, online: boolean) {
   }, [closeQueue, endCancel, fail, onQueue, setup, startTimer]);
 
   const start = useCallback(
-    (mode: MatchMode, deckKey: string, left?: string | null) => {
+    (mode: MatchMode, deckKey: string, bestOf?: 3, left?: string | null) => {
       reset();
-      target.current = { mode, deckKey };
-      dispatch({ type: "start", mode, deckKey, ...(left === undefined ? {} : { left }) });
+      const format = bestOf === undefined ? {} : { bestOf };
+      target.current = { mode, deckKey, ...format };
+      dispatch({
+        type: "start",
+        mode,
+        deckKey,
+        ...format,
+        ...(left === undefined ? {} : { left }),
+      });
       setNow(Date.now());
       flow.current.join();
     },

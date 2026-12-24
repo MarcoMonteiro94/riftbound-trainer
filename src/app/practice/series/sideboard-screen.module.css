@@ -631,6 +631,39 @@
   }
 }
 
+/* Short landscape with two columns: the champion is one line at the end of the
+   sideboard's scroll, so the sideboard itself shows more cards. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .side {
+    gap: var(--space-2);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .board {
+    flex: none;
+  }
+  .board .rows {
+    overflow: visible;
+  }
+  .board h2 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--color-surface);
+  }
+  .champion p {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .champion small {
+    flex: none;
+  }
+  .champion p b {
+    min-width: 0;
+  }
+}
+
 /* Short landscape: every line counts. */
 @media (max-height: 500px) {
   .head {
@@ -670,4 +703,13 @@
   .score {
     gap: var(--space-1);
   }
+}
+
+/* The border says which of the two works (#1488). */
+.foot .reset:not(:disabled) {
+  border-color: var(--color-border);
+}
+
+.foot .reset:disabled {
+  border-color: transparent;
 }

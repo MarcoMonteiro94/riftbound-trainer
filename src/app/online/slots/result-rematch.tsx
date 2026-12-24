@@ -11,6 +11,8 @@ export interface OnlineResultRematchProps {
   readonly opponentVoted: boolean;
   readonly status: RematchView["status"];
   readonly onRematch: () => void;
+  /** The socket is gone for good: nothing can be asked from here. */
+  readonly closed?: boolean;
 }
 
 export function OnlineResultRematch({
@@ -18,6 +20,7 @@ export function OnlineResultRematch({
   opponentVoted,
   status,
   onRematch,
+  closed = false,
 }: OnlineResultRematchProps) {
   const controller = useMatchController();
   const opponentSeat = controller.viewer === "p1" ? "p2" : "p1";
@@ -40,7 +43,7 @@ export function OnlineResultRematch({
           className={`${styles.primary} ${styles.resultPrimary}`}
           data-primary="true"
           data-testid="online-rematch"
-          disabled={youVoted}
+          disabled={youVoted || closed}
           onClick={onRematch}
         >
           {youVoted ? "Waiting for Opponent…" : "Rematch"}

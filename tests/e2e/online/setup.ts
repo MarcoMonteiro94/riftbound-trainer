@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { clickHeaderButton } from "../helpers";
 
 const SETUP_CONTROLS = [
   "battlefield-pick",
@@ -111,4 +112,13 @@ export async function passSetup(
     await players[0]!.page.waitForTimeout(100);
   }
   throw new Error(options.message ?? "Interactive setup did not finish");
+}
+
+/**
+ * Ranked é melhor de 3 (#1488): desistir da série encerra a disputa de uma vez, e é
+ * no fim da série que o rating muda. Desktop: a confirmação pergunta jogo ou série.
+ */
+export async function concedeSeries(page: Page): Promise<void> {
+  await clickHeaderButton(page, "Concede");
+  await page.getByRole("button", { name: "Concede series" }).click();
 }

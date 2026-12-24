@@ -56,7 +56,7 @@ test("home online teaser is available and opens /online with Quick match (#926)"
 
 test("/play Online is available and searches on the table (#926, #1302)", async ({ page }) => {
   // O socket abre e ninguém responde: a mesa fica em "Connecting", sem servidor online.
-  await page.routeWebSocket(/\/ws$/, () => {});
+  await page.routeWebSocket(/\/ws(\?|$)/, () => {});
   await page.goto("/play");
   await expect(page.getByTestId("play-hub")).not.toContainText("Coming soon");
   await expect(page.getByTestId("play-hub")).not.toContainText("Not available yet");

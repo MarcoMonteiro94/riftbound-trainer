@@ -6,9 +6,8 @@
  * 2–1. Cada tela é conferida nos cinco formatos, claro e escuro: sem rolagem
  * lateral e com todo botão clicável no lugar em que aparece.
  *
- * A página ainda não pede série (`ONLINE_SERIES_ENABLED` desligada), então o
- * harness põe `?series=1` na URL do socket e troca o deck da fila por uma lista
- * com sideboard (nenhum starter tem um).
+ * O harness troca o deck da fila por uma lista com sideboard (nenhum starter tem
+ * um). O socket só passa por essa troca porque a própria página pede `?series=1`.
  */
 
 import { mkdirSync } from "node:fs";
@@ -16,7 +15,13 @@ import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { TOURNAMENT_DECKS } from "../../../src/lib/sim/cards/decks/tournament-decks";
 import { clickHeaderButton } from "../helpers";
-import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
+import {
+  createRoom,
+  joinRoomByCode,
+  newAuthedContext,
+  startOnlineFixture,
+  type OnlineFixture,
+} from "./fixture";
 import { passSetup } from "./setup";
 
 /** Where to keep a picture of every state and shape; nothing is written without it. */
@@ -59,16 +64,12 @@ test.afterAll(async () => {
 test.use({ video: "on-first-retry", trace: "on-first-retry", screenshot: "only-on-failure" });
 
 async function seriesPlayer(browser: Browser, phone: boolean): Promise<Page> {
-  const context = await newAuthedContext(
-    browser,
-    phone
+  const context = await newAuthedContext(browser, {
+    appFormat: true,
+    ...(phone
       ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
-      : { viewport: { width: 1440, height: 900 } },
-  );
-  await context.addInitScript((wsUrl) => {
-    (window as unknown as { __RIFTBOUND_ONLINE_WS_URL__?: string }).__RIFTBOUND_ONLINE_WS_URL__ =
-      wsUrl;
-  }, `${fixture.wsUrl}?series=1`);
+      : { viewport: { width: 1440, height: 900 } }),
+  });
   await context.routeWebSocket(/series=1/, (socket) => {
     const server = socket.connectToServer();
     socket.onMessage((raw) => {
@@ -109,6 +110,8 @@ async function matrix(page: Page, name: string, root: string): Promise<void> {
           "button:not([disabled]), a[href]",
         )) {
           if (button.closest("[inert]") !== null || button.getClientRects().length === 0) continue;
+          // The format of the other match type keeps its place, hidden.
+          if (getComputedStyle(button).visibility === "hidden") continue;
           // A list that scrolls hides rows on purpose: bring the button in first.
           button.scrollIntoView({ block: "nearest", inline: "nearest" });
           const box = button.getBoundingClientRect();
@@ -308,7 +311,7 @@ test("a best of 3 goes through sideboarding to 2–1, on a desktop and a phone",
   await concedeGame(phone, true);
   await expect(result(desktop)).toHaveAttribute("data-kind", "over");
   await expect(result(desktop)).toContainText("You win the series 2–1");
-  await expect(result(phone)).toContainText("wins the series 1–2");
+  await expect(result(phone)).toContainText("wins the series 2–1");
   for (const page of [desktop, phone]) {
     await expect(result(page).getByRole("list", { name: "Games" }).locator("li")).toHaveCount(3);
     await expect(result(page).getByRole("button", { name: "Rematch" })).toBeVisible();
@@ -364,4 +367,43 @@ test("either player can give the whole series up, from a desktop or from a phone
     await desktop.context().close();
     await phone.context().close();
   }
+});
+
+test("Play says the format of each match type, and a friend room says it is a best of 3", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const desktop = await seriesPlayer(browser, false);
+  const phone = await seriesPlayer(browser, true);
+  const hub = '[data-testid="online-hub"]';
+
+  // Casual: best of 3 until the player says otherwise.
+  await desktop.goto("/online?mode=casual");
+  await expect(desktop.getByTestId("format-caption")).toHaveText("Best of 3, about 45 min.");
+  await matrix(desktop, "17-play-casual", hub);
+  await desktop.getByTestId("play-type-ranked").click();
+  await expect(desktop.getByText("Always in Ranked")).toBeVisible();
+  await matrix(desktop, "18-play-ranked", hub);
+
+  // Friend: no undo in a series.
+  await desktop.goto("/online?view=room");
+  await expect(desktop.getByTestId("online-practice")).toBeDisabled();
+  await expect(desktop.getByText("Undo needs One game")).toBeVisible();
+  await matrix(desktop, "19-play-friend", hub);
+
+  await createRoom(desktop);
+  await expect(desktop.getByTestId("online-lobby")).toContainText(
+    "Best of 3. Send this code to your friend.",
+  );
+  await matrix(desktop, "20-room-waiting", '[data-testid="online-lobby"]');
+
+  const code = (await desktop.getByTestId("online-room-code").textContent())!.trim();
+  await phone.goto("/online?view=room");
+  await joinRoomByCode(phone, code);
+  await expect(phone.getByTestId("online-lobby")).toContainText("Your friend, best of 3");
+  await expect(desktop.getByTestId("online-lobby")).toContainText("Friend, best of 3");
+  await matrix(phone, "21-room-joined", '[data-testid="online-lobby"]');
+
+  await desktop.context().close();
+  await phone.context().close();
 });

@@ -40,6 +40,9 @@ function modeLabel(room: RoomView): string {
   return room.mode === "ranked" ? "Ranked" : "Casual";
 }
 
+/** Só a melhor de 3 é dita (#1488); jogo único segue como sempre. */
+const formatSuffix = (room: RoomView) => (room.bestOf === 3 ? " Best of 3." : "");
+
 function seatDeck(room: RoomView, seat: Seat): { readonly legend: string; readonly name?: string } {
   const deck = room.seats[seat]?.deck;
   return {
@@ -258,7 +261,7 @@ export function MatchFoundModal({
               Match found
             </h2>
             <p id={descId} className={styles.description}>
-              {mode} match against <strong>{opponentName}</strong>.
+              {mode} match against <strong>{opponentName}</strong>.{formatSuffix(room)}
             </p>
           </div>
           <span
@@ -276,7 +279,7 @@ export function MatchFoundModal({
           aria-atomic="true"
           data-testid="match-found-announcement"
         >
-          Match found. {mode} match against {opponentName}. Entering in{" "}
+          Match found. {mode} match against {opponentName}.{formatSuffix(room)} Entering in{" "}
           {Math.max(0, Math.floor(seconds))} seconds.
         </p>
         <div className={styles.players}>

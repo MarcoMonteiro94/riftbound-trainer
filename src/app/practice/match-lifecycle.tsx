@@ -19,6 +19,7 @@ import {
   type RefObject,
 } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
+import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import type { RematchView } from "@/lib/sim/online";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
 import {
@@ -138,6 +139,8 @@ export interface OnlineLifecycle {
   readonly rematch: RematchView;
   readonly onRematch: () => void;
   readonly onLeaveRoom: () => void;
+  /** "closed" is a socket that will not come back (the seat moved to another tab). */
+  readonly connection?: ConnectionStatus;
   /** Link para o detalhe da partida online no histórico (/you/matches/[id]). */
   readonly historyHref?: string;
   /** Link para o replay da partida online (/you/matches/[id]/replay, #1425). */
@@ -1086,6 +1089,7 @@ function OnlineResultActions({
         opponentVoted={online.rematch.votes.includes(opponentOf(viewer))}
         status={online.rematch.status}
         onRematch={online.onRematch}
+        closed={online.connection === "closed"}
       />
       <div className={styles.resultSecondary} data-testid="result-secondary">
         <OnlineResultReplay href={replayHref} />

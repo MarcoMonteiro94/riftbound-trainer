@@ -23,9 +23,8 @@ import {
   setOverlayTheme,
 } from "../support/overlay-matrix";
 import { AUTH_STATE_PATHS } from "../support/auth-state";
-import { clickHeaderButton } from "../helpers";
 import { newAuthedContext, startOnlineFixture, type OnlineFixture } from "./fixture";
-import { passSetup } from "./setup";
+import { concedeSeries, passSetup } from "./setup";
 
 let fixture: OnlineFixture;
 
@@ -184,10 +183,9 @@ test("ranked win changes both players' points, promotes to Gold and the leaderbo
     await pairRanked(pageA, pageB);
 
     // B concede: A (1595) vence e passa de 1600; B (1590) perde pontos.
-    await clickHeaderButton(pageB, "Concede");
-    await pageB.getByRole("button", { name: "Concede game" }).click();
-    await expect(pageA.getByTestId("game-result")).toHaveAttribute("data-outcome", "win");
-    await expect(pageB.getByTestId("game-result")).toHaveAttribute("data-outcome", "loss");
+    await concedeSeries(pageB);
+    await expect(pageA.getByTestId("series-result")).toHaveAttribute("data-outcome", "won");
+    await expect(pageB.getByTestId("series-result")).toHaveAttribute("data-outcome", "lost");
 
     const [shownA, shownB] = await Promise.all([waitRankedResult(pageA), waitRankedResult(pageB)]);
     expect(shownA.previous, "winner previous points").toBe(1595);
@@ -240,8 +238,8 @@ test("ranked win changes both players' points, promotes to Gold and the leaderbo
         await expect(resultA).toHaveAttribute("data-state", "ready");
         const audit = await assertOverlay(pageA, {
           name: `Promoted result ${viewport.name} ${theme}`,
-          root: '[data-testid="game-result"]',
-          panel: '[data-testid="game-result"]',
+          root: '[data-testid="series-result"]',
+          panel: '[data-testid="series-result"]',
           actions: ["View board", "Rematch", "Leave room"],
           modal: true,
           requireDialogRole: true,

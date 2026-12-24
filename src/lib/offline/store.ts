@@ -29,6 +29,7 @@ export const PREFERENCE_KEYS = [
   "riftbound.autoResolveTriggers",
   "riftbound.play.equippedDeck",
   "riftbound.play.mode",
+  "riftbound.play.format",
   "riftbound.play.botDeck",
   "riftbound.play.seatDeck",
   "riftbound.play.tutorialDismissed",

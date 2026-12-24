@@ -32,6 +32,10 @@ export function onlineInitScripts(wsUrl: string): readonly string[] {
   window.setInterval(clickEnter, 25);
   clickEnter();
 })();`,
+    // O fluxo é de um jogo: o padrão do app é melhor de 3, que não se assiste em andamento (#1488).
+    `if (window.localStorage.getItem("riftbound.play.format") === null) {
+  window.localStorage.setItem("riftbound.play.format", "bo1");
+}`,
   ];
 }
 
