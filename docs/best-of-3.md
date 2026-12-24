@@ -97,6 +97,8 @@ Cliente → servidor:
 
 - `seriesReady { game, swaps: [{out,in}], champion? }`: `game` é o número do próximo jogo (envio
   atrasado é recusado). Vale só em `between`; troca inválida volta `invalid_deck` com o motivo.
+- `seriesUnready { game }` (#1488): volta atrás no pronto enquanto o próximo jogo não começou. A
+  lista enviada fica: um novo `seriesReady` a troca, e é ela que começa se a janela fechar antes.
 - `seriesConcede {}`: desiste da série, em jogo ou entre jogos. Desistir só do jogo continua sendo o
   intent `concede`.
 
@@ -107,7 +109,7 @@ jogo e de cada mudança:
 | --------------------------------------------------------------------------------------- | ------------- | ----------------------------------------- |
 | `id`, `bestOf`, `game`, `wins`, `games[{matchId,winner}]`, `phase`, `winner`, `endedBy` | todos         | sim                                       |
 | `usedBattlefields`                                                                      | todos         | sim (já foram revelados)                  |
-| `between { deadlineAt, remainingMs, sideboarding, chooser, ready{p1,p2} }`              | todos         | sim                                       |
+| `between { deadlineAt, remainingMs, sideboarding, chooser, ready{p1,p2}, canUnready }`  | todos         | sim                                       |
 | `sideboardCount {p1,p2}`                                                                | todos         | sim: é a única coisa pública do sideboard |
 | `deck` (lista do próximo jogo, com sideboard)                                           | **só o dono** | não; espectador não recebe                |
 | `previousDeck` (base das trocas, só depois de enviar uma lista diferente)               | **só o dono** | não; espectador não recebe                |
@@ -152,10 +154,29 @@ A página só recebe a série se abrir o WebSocket com `?series=1`, o que fica d
 - O rascunho das trocas parte de `previousDeck ?? deck`. Depois de reconectar já pronto,
   `draftFrom(previousDeck, deck)` refaz os pares.
 
-O que as telas em estudo pedem e o protocolo ainda não tem:
+### Para quem abriu com `?series=1` (#1488)
 
-- Desfazer o "pronto" ("Change again"): reenviar `seriesReady` troca a lista, mas o assento continua
-  pronto e o jogo começa quando o outro confirma.
-- Escolher quem começa antes do jogo: o servidor só aceita a escolha dentro do jogo
-  (`chooseTurnOrder`).
-- Saber no lobby que a sala é `bo3`: `RoomView` não diz.
+Os outros recebem exatamente as mensagens de antes.
+
+- `room` e `welcome` de uma sala de melhor de 3 trazem `room.bestOf: 3`; a mensagem `queue` de um
+  ticket de série traz `bestOf: 3` (também quando foi o Ranked que o fez série).
+- O `error` que recusa uma mensagem `series*` (inclusive por limite de mensagens) traz
+  `about: "series"`. Só esse mexe no pedido que o cliente espera; qualquer outro segue o caminho de
+  sempre.
+- `between.canUnready` diz que o servidor aceita `seriesUnready`.
+
+Publicar o servidor antes de ligar a chave: um servidor anterior não marca as recusas, e um pedido
+recusado ficaria esperando até a janela fechar ou a página recarregar.
+
+### Quem começa
+
+Do 2º jogo em diante escolhe quem perdeu (Tournament Rules 407.4), e a escolha é feita no passo
+"Determine Turn Order" do setup do próximo jogo (407.3, CR 115), depois das trocas e dos
+battlefields, não na janela entre jogos (603.7.c diz o mesmo para 2v2). É o intent
+`chooseTurnOrder` de sempre: o oponente vê na hora, a persona escolhe como qualquer jogador e, se o
+prazo estourar, quem perdeu começa. Depois de empate não há escolha.
+
+### Hooks
+
+`src/lib/sim/client/react/online-series.ts`: `useSeries`, `useSeriesSecondsLeft` e
+`useSideboardDraft`, sem nada de visual.

@@ -715,3 +715,196 @@ describe("best of 3 rooms (#1487)", () => {
     expect(view(t.p1)).toMatchObject({ phase: "game", game: 2 });
   });
 });
+
+const unready = (t: Table, seat: Seat, game = 2) =>
+  send(t, t[seat], { type: "seriesUnready", v: V, game });
+
+const rooms = (connection: TestConnection) =>
+  connection.messages.flatMap((message) =>
+    message.type === "welcome" || message.type === "room" ? [message.room] : [],
+  );
+
+/** A new socket on `seat`, as a reconnect makes. */
+async function comeBack(t: Table, seat: Seat, series = true): Promise<TestConnection> {
+  const connection = new TestConnection(seat, { series });
+  await send(t, connection, {
+    type: "hello",
+    v: V,
+    action: "resume",
+    roomCode: t.code,
+    token: seat === "p1" ? t.token1 : t.token2,
+  });
+  return connection;
+}
+
+describe("taking back ready (#1488)", () => {
+  it("unmarks the seat and keeps what it sent, until the other one is ready", async () => {
+    const t = await table();
+    const { swap, p2 } = await decks();
+    await lose(t, "p2");
+    expect(view(t.p2).between!.canUnready).toBe(true);
+    await ready(t, "p2", [swap]);
+    await unready(t, "p2");
+    expect(view(t.p1).between!.ready).toEqual({ p1: false, p2: false });
+    expect(view(t.p2).deck!.mainDeck.map(({ name }) => name)).toContain(swap.in);
+    expect(view(t.p2).previousDeck).toEqual(p2);
+
+    await ready(t, "p1");
+    expect(view(t.p1).phase).toBe("between");
+    // "Change again": back to the registered list, sent anew.
+    await ready(t, "p2");
+    expect(view(t.p1)).toMatchObject({ phase: "game", game: 2 });
+    expect((await matchOf(t)).deckLists.p2).toEqual(p2);
+  });
+
+  it("starts with the last list sent if the window closes while unready", async () => {
+    const t = await table();
+    const { swap } = await decks();
+    await lose(t, "p2");
+    await ready(t, "p2", [swap]);
+    await unready(t, "p2");
+    await t.timers.advance(t.manager, SIDEBOARD);
+    expect(view(t.p1).phase).toBe("game");
+    expect((await matchOf(t)).deckLists.p2.mainDeck.map(({ name }) => name)).toContain(swap.in);
+  });
+
+  it("is refused once the next game started, or for another game", async () => {
+    const t = await table();
+    await lose(t, "p2");
+    await ready(t, "p1");
+    await unready(t, "p1", 3);
+    expect(last(t.p1, "error")).toMatchObject({ code: "not_allowed", about: "series" });
+    expect(view(t.p1).between!.ready.p1).toBe(true);
+    await ready(t, "p2");
+    const match = roomOf(t).record.currentMatchId;
+    await unready(t, "p1");
+    expect(last(t.p1, "error")).toMatchObject({
+      code: "not_allowed",
+      message: "The next game has already started",
+      about: "series",
+    });
+    expect(view(t.p1)).toMatchObject({ phase: "game", game: 2 });
+    expect(roomOf(t).record.currentMatchId).toBe(match);
+  });
+
+  it("gives the window back to a player who left, when the one waiting unreadies", async () => {
+    const t = await table();
+    await lose(t, "p2");
+    const deadline = view(t.p1).between!.deadlineAt;
+    await ready(t, "p1");
+    await t.manager.handleDisconnect(t.p2);
+    await t.manager.drain();
+    expect(view(t.p1).between!.deadlineAt).toBe(t.timers.now + 30_000);
+    await unready(t, "p1");
+    expect(view(t.p1).between!.deadlineAt).toBe(deadline);
+    await t.timers.advance(t.manager, 60_000);
+    expect(view(t.p1).phase).toBe("between");
+  });
+
+  it("survives a restart of the server", async () => {
+    const t = await table();
+    const { swap } = await decks();
+    await lose(t, "p2");
+    await ready(t, "p2", [swap]);
+    await unready(t, "p2");
+
+    const timers = new FakeTimers();
+    timers.now = t.timers.now;
+    const after = { ...t, ...managerFor(t.store, timers), timers };
+    const back = await comeBack(after, "p2");
+    expect(view(back).between!.ready).toEqual({ p1: false, p2: false });
+    expect(view(back).deck!.mainDeck.map(({ name }) => name)).toContain(swap.in);
+  });
+
+  it("tells the opponent only that the seat is not ready", async () => {
+    const t = await table();
+    const { swap } = await decks();
+    await lose(t, "p2");
+    await ready(t, "p2", [swap]);
+    await unready(t, "p2");
+    expect(view(t.p1).previousDeck).toBeUndefined();
+    expect(JSON.stringify(t.p1.messages)).not.toContain(swap.in);
+  });
+});
+
+describe("refusals of series requests (#1488)", () => {
+  it("marks them, so the page can tell them from any other error", async () => {
+    const t = await table();
+    await send(t, t.p1, { type: "rematch", v: V });
+    expect(last(t.p1, "error")).not.toHaveProperty("about");
+    await lose(t, "p2");
+    await ready(t, "p2", [{ out: "Nothing", in: "Nothing" }]);
+    expect(last(t.p2, "error")).toMatchObject({ code: "invalid_deck", about: "series" });
+    await send(t, t.p1, { type: "rematch", v: V });
+    expect(last(t.p1, "error")).not.toHaveProperty("about");
+
+    const stranger = new TestConnection("stranger");
+    await send(t, stranger, { type: "seriesConcede", v: V });
+    expect(last(stranger, "error")).toMatchObject({ code: "unauthorized", about: "series" });
+  });
+
+  it("marks them in a single game room too, and never for an old page", async () => {
+    const t = await table({ bestOf3: false });
+    await send(t, t.p1, { type: "seriesConcede", v: V });
+    expect(last(t.p1, "error")).toMatchObject({ code: "not_allowed", about: "series" });
+    const old = new TestConnection("old", { series: false });
+    await send(t, old, { type: "seriesConcede", v: V });
+    expect(last(old, "error")).not.toHaveProperty("about");
+  });
+});
+
+describe("saying the room is best of 3 (#1488)", () => {
+  it("says it in the lobby, during the series and after a reconnect", async () => {
+    const t = await table();
+    for (const connection of [t.p1, t.p2]) {
+      expect(rooms(connection).length).toBeGreaterThan(1);
+      for (const room of rooms(connection)) expect(room.bestOf).toBe(3);
+    }
+    await lose(t, "p2");
+    expect(rooms(await comeBack(t, "p2")).at(-1)).toMatchObject({ bestOf: 3 });
+  });
+
+  it("never says it about a single game, nor to an old page", async () => {
+    const single = await table({ bestOf3: false });
+    for (const room of [...rooms(single.p1), ...rooms(single.p2)]) {
+      expect(room).not.toHaveProperty("bestOf");
+    }
+    const t = await table();
+    await lose(t, "p2");
+    await bothReady(t);
+    await lose(t, "p2");
+    // After the series a page that predates it may watch, told nothing new.
+    const old = new TestConnection("old", { series: false });
+    await send(t, old, { type: "hello", v: V, action: "spectate", roomCode: t.code });
+    expect(rooms(old).length).toBeGreaterThan(0);
+    for (const room of rooms(old)) expect(room).not.toHaveProperty("bestOf");
+    const watcher = new TestConnection("watcher");
+    await send(t, watcher, { type: "hello", v: V, action: "spectate", roomCode: t.code });
+    for (const room of rooms(watcher)) expect(room.bestOf).toBe(3);
+  });
+});
+
+describe("who starts from game 2 on (Tournament Rules 407.3 and 407.4)", () => {
+  async function gameTwo(extra: RoomManagerOptions = {}) {
+    const t = await table({ extra });
+    await lose(t, "p2");
+    await bothReady(t);
+    await pickBattlefields(t);
+    expect(roomOf(t).session!.state.turn.phase).toBe("turnOrder");
+    return t;
+  }
+
+  it("lets the loser choose after the battlefields, and tells the opponent at once", async () => {
+    const t = await gameTwo();
+    await intent(t, "p2", { type: "chooseTurnOrder", order: "second" });
+    const state = last(t.p1, "state")!;
+    expect(state.entry.intent).toMatchObject({ type: "chooseTurnOrder", seat: "p2" });
+    expect(state.view.turn.firstPlayer).toBe("p1");
+  });
+
+  it("has the loser start when they say nothing until the clock runs out", async () => {
+    const t = await gameTwo();
+    await t.timers.advance(t.manager, TIMEOUT);
+    expect(roomOf(t).session!.state.turn.firstPlayer).toBe("p2");
+  });
+});

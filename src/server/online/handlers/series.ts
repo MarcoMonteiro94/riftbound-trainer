@@ -1,12 +1,14 @@
 /**
  * Mensagens da melhor de 3 (#1487): confirmar o próximo jogo (com as trocas do
- * sideboard) e desistir da série inteira.
+ * sideboard), voltar atrás no pronto (#1488) e desistir da série inteira. Toda
+ * recusa vai marcada como da série, para a página não a confundir com outra.
  */
 
 import {
   concedeSeries,
   requestSeriesConcede,
   submitSideboard,
+  withdrawReady,
   withoutSeriesConcede,
   type ClientMessage,
   type SeriesState,
@@ -19,6 +21,7 @@ import type { ActiveRoom, RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
 
 type ReadyMessage = Extract<ClientMessage, { type: "seriesReady" }>;
+type UnreadyMessage = Extract<ClientMessage, { type: "seriesUnready" }>;
 
 interface SeriesPlayer {
   readonly room: ActiveRoom;
@@ -27,11 +30,14 @@ interface SeriesPlayer {
 }
 
 function seriesPlayer(rt: RoomRuntime, connection: RoomConnection): SeriesPlayer | null {
-  const binding = rt.requireBinding(connection);
-  if (binding === null) return null;
+  const binding = rt.bindingOf(connection);
+  if (binding === undefined) {
+    rt.sendSeriesError(connection, "unauthorized", "Join or resume a room first");
+    return null;
+  }
   const state = seriesOf(binding.room);
   if (state === null || state.winner !== null) {
-    rt.sendError(connection, "not_allowed", "There is no series being played");
+    rt.sendSeriesError(connection, "not_allowed", "There is no series being played");
     return null;
   }
   return { room: binding.room, seat: binding.seat, state };
@@ -88,7 +94,28 @@ export async function handleSeriesReady(
   const player = seriesPlayer(rt, connection);
   if (player === null) return;
   const result = await readySeriesSeat(rt, player.room, player.seat, message);
-  if (!result.ok) rt.sendError(connection, result.code, result.message);
+  if (!result.ok) rt.sendSeriesError(connection, result.code, result.message);
+}
+
+export async function handleSeriesUnready(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  message: UnreadyMessage,
+): Promise<void> {
+  const player = seriesPlayer(rt, connection);
+  if (player === null) return;
+  const { room, seat, state } = player;
+  const result = withdrawReady(state, seat, message.game);
+  if (!result.ok) {
+    rt.sendSeriesError(connection, result.code, result.message);
+    return;
+  }
+  if (!(await saveSeries(rt, room, result.series))) {
+    room.record = withSeries(room.record, state);
+    rt.sendSeriesError(connection, "storage_error", "Your changes could not be saved");
+    return;
+  }
+  await publishSeries(rt, room);
 }
 
 export async function handleSeriesConcede(
@@ -102,7 +129,7 @@ export async function handleSeriesConcede(
   if (state.between !== null) {
     if (!(await saveSeries(rt, room, concedeSeries(state, seat)))) {
       room.record = withSeries(room.record, state);
-      rt.sendError(connection, "storage_error", "The series could not be saved");
+      rt.sendSeriesError(connection, "storage_error", "The series could not be saved");
       return;
     }
     room.status = "finished";
@@ -117,12 +144,12 @@ export async function handleSeriesConcede(
   // saved first, so the result already knows the series is over.
   const session = room.session;
   if (session === null) {
-    rt.sendError(connection, "not_ready", "The match has not started");
+    rt.sendSeriesError(connection, "not_ready", "The match has not started");
     return;
   }
   if (!(await saveSeries(rt, room, requestSeriesConcede(state, seat)))) {
     room.record = withSeries(room.record, state);
-    rt.sendError(connection, "storage_error", "The series could not be saved");
+    rt.sendSeriesError(connection, "storage_error", "The series could not be saved");
     return;
   }
   const seq = session.seq;

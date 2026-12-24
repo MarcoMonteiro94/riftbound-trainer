@@ -308,6 +308,61 @@ describe("the series on the client (#1488)", () => {
     expect(p2.series!.error).toBeNull();
   });
 
+  it("takes ready back and sends another list, until the game starts", async () => {
+    const { p1, p2, decks } = await table();
+    await lose(p2);
+    expect(p2.controller!.sendSeriesUnready()).toBe(false);
+    p2.controller!.sendSeriesReady({ swaps: [{ out: decks.out, in: decks.in }] });
+    await p2.settle();
+
+    expect(p2.controller!.sendSeriesUnready()).toBe(true);
+    expect(p2.series!.pending).toBe("unready");
+    expect(p2.controller!.sendSeriesUnready()).toBe(false);
+    await p2.settle();
+    expect(p2.series).toMatchObject({ pending: null, error: null });
+    for (const page of [p1, p2]) {
+      expect(page.series!.view.between!.ready).toEqual({ p1: false, p2: false });
+    }
+
+    p2.controller!.sendSeriesReady({});
+    await p2.settle();
+    p1.controller!.sendSeriesReady({});
+    await p1.settle();
+    expect(p2.series!.view).toMatchObject({ phase: "game", game: 2 });
+    expect(p2.series!.view.deck).toEqual(decks.p2);
+    expect(p2.controller!.sendSeriesUnready()).toBe(false);
+  });
+
+  it("does not offer to take ready back on a server that cannot", async () => {
+    const { p2 } = await table();
+    await lose(p2);
+    const { canUnready, ...between } = p2.series!.view.between!;
+    expect(canUnready).toBe(true);
+    p2.controller!.applyServerMessage({
+      type: "series",
+      v: V,
+      series: { ...p2.series!.view, between: { ...between, ready: { p1: false, p2: true } } },
+    });
+    expect(p2.controller!.sendSeriesUnready()).toBe(false);
+    expect(p2.series!.pending).toBeNull();
+  });
+
+  it("leaves an error that is not about the series alone, with a request waiting", async () => {
+    const { p2 } = await table();
+    await lose(p2);
+    p2.controller!.sendSeriesReady({});
+    p2.controller!.applyServerMessage({
+      type: "error",
+      v: V,
+      code: "rate_limited",
+      message: "Too many room actions; slow down",
+    });
+    expect(p2.series).toMatchObject({ pending: "ready", error: null });
+    expect(p2.controller!.sendSeriesReady({})).toBe(false);
+    await p2.settle();
+    expect(p2.series).toMatchObject({ pending: null, error: null });
+  });
+
   it("does not send ready while disconnected or while a game is running", async () => {
     const { p1, p2 } = await table();
     expect(p1.controller!.sendSeriesReady({})).toBe(false);

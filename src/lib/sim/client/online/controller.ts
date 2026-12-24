@@ -537,6 +537,7 @@ export function createRemoteMatchController(
     },
     getSeries: () => series.get(),
     sendSeriesReady: (changes) => series.ready(changes, api),
+    sendSeriesUnready: () => series.unready(api),
     concedeSeries: () => series.concede(api),
   };
   return controller;

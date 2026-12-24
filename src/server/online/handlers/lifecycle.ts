@@ -99,7 +99,7 @@ export async function handleCreate(
     seat: "p1",
     roomCode: room.record.code,
     token,
-    room: rt.roomView(room),
+    room: rt.roomView(room, connection),
   });
   await rt.notifyRoomCreated(room);
   rt.notifySeatConnected(room, "p1");
@@ -211,7 +211,7 @@ export async function handleJoinOrResume(
     seat: "p2",
     roomCode: room.record.code,
     token,
-    room: rt.roomView(room),
+    room: rt.roomView(room, connection),
   });
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);
@@ -293,7 +293,7 @@ async function resumeSeat(
     seat,
     roomCode: room.record.code,
     token,
-    room: rt.roomView(room),
+    room: rt.roomView(room, connection),
     ...(snapshot === undefined ? {} : { snapshot }),
   });
   sendSeries(rt, room, connection, seat);

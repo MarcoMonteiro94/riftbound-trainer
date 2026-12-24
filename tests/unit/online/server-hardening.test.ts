@@ -316,6 +316,54 @@ describe("online server hardening", () => {
     expect(welcome.roomCode).toMatch(/^[A-Z2-9]{4,16}$/);
   });
 
+  it.each([
+    ["socket", { rateLimit: { maxMessages: 1, windowMs: 60_000 } }],
+    [
+      "account",
+      {
+        rateLimit: { maxMessages: 100, windowMs: 60_000 },
+        accountRateLimit: { maxMessages: 1, windowMs: 60_000 },
+      },
+    ],
+  ])("says when the %s limit refused a series request (#1488)", async (_, limits) => {
+    server = await startOnlineServer({
+      verifyAccessToken: async (token) =>
+        token === "test-token" ? { id: "acct-test", email: null, beta: true } : null,
+      port: 0,
+      heartbeatIntervalMs: 0,
+      logger: captureLogger([]),
+      ...limits,
+    });
+    for (const [url, about] of [
+      [`${server.wsUrl}?series=1`, "series"],
+      [server.wsUrl, undefined],
+    ] as const) {
+      const client = await openClient(url);
+      clients.push(client);
+      client.send({ type: "hello", v: V, authToken: "test-token", action: "create", name: "A" });
+      await client.waitMessage(
+        (message): message is Extract<ServerMessage, { type: "welcome" }> =>
+          message.type === "welcome",
+      );
+      // One more message spends what is left of either window.
+      const before = client.messages.length;
+      client.send({ type: "ready", v: V, ready: false });
+      await waitFor(() => client.messages.length > before || undefined, "reply to ready");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const limited = async (message: ClientMessage) => {
+        const from = client.messages.length;
+        client.send(message);
+        return client.waitMessage(
+          (reply): reply is Extract<ServerMessage, { type: "error" }> =>
+            reply.type === "error" && reply.code === "rate_limited",
+          from,
+        );
+      };
+      expect((await limited({ type: "seriesConcede", v: V })).about).toBe(about);
+      expect((await limited({ type: "ready", v: V, ready: true })).about).toBeUndefined();
+    }
+  });
+
   it("limits active rooms created and joined per IP", async () => {
     const lines: string[] = [];
     server = await startOnlineServer({

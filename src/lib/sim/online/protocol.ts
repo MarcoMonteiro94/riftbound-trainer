@@ -197,6 +197,8 @@ export interface RoomView {
   readonly cosmetics?: MatchCosmetics;
   /** Own and opponent Matchmaking rating for a ranked room (never stored or public elsewhere). */
   readonly ratings?: Partial<Record<Seat, number>>;
+  /** Best of 3 room, only told to sockets that opened with `?series=1` (#1488). */
+  readonly bestOf?: 3;
 }
 
 export interface SeatView {
@@ -233,6 +235,8 @@ export interface SeriesView {
     /** Who chooses the turn order in the next game; null after a draw. */
     readonly chooser: Seat | null;
     readonly ready: Readonly<Record<Seat, boolean>>;
+    /** This server takes `seriesUnready`; an older one does not send it. */
+    readonly canUnready?: true;
   };
   /** The only public fact about a sideboard. */
   readonly sideboardCount: Readonly<Record<Seat, number>>;
@@ -268,6 +272,8 @@ export type ClientMessage =
       readonly swaps: readonly { readonly out: string; readonly in: string }[];
       readonly champion?: string;
     }
+  /** Takes `seriesReady` back before the next game starts; the list sent is kept. */
+  | { readonly type: "seriesUnready"; readonly v: typeof PROTOCOL_VERSION; readonly game: number }
   /** Concede the whole series, during a game or between games (#1487). */
   | { readonly type: "seriesConcede"; readonly v: typeof PROTOCOL_VERSION }
   | {
@@ -391,6 +397,8 @@ export type ServerMessage =
       readonly token?: string;
       /** Ranked Matchmaking ratings per seat on matched (before rehydration). */
       readonly ratings?: Partial<Record<Seat, number>>;
+      /** The ticket is for a best of 3 (only sockets with `?series=1` hold one). */
+      readonly bestOf?: 3;
     }
   | {
       readonly type: "rankedResult";
@@ -414,7 +422,13 @@ export type ServerMessage =
       readonly message: string;
       /** Deck construction issues, present with `invalid_deck`. */
       readonly issues?: readonly DeckIssue[];
+      /** It refuses a `series*` message of this socket (only with `?series=1`). */
+      readonly about?: "series";
     };
+
+/** `series*` client messages, whose refusals say they are about the series. */
+export const isSeriesRequest = (type: ClientMessage["type"]): boolean =>
+  type === "seriesReady" || type === "seriesUnready" || type === "seriesConcede";
 
 export type MessageParseErrorCode = "invalid_message" | "message_too_large" | "unsupported_version";
 
@@ -647,6 +661,7 @@ export const roomViewSchema = z.strictObject({
       p2: z.number().int().min(0).max(1_000_000).optional(),
     })
     .optional(),
+  bestOf: z.literal(3).optional(),
 });
 
 export const matchSnapshotSchema = z.strictObject({
@@ -689,6 +704,12 @@ export const clientSeriesReadyMessageSchema = z.strictObject({
   // A sideboard has at most 10 cards, each swap moves one of them.
   swaps: z.array(z.strictObject({ out: deckCardNameSchema, in: deckCardNameSchema })).max(20),
   champion: deckCardNameSchema.optional(),
+});
+
+export const clientSeriesUnreadyMessageSchema = z.strictObject({
+  type: z.literal("seriesUnready"),
+  v: z.literal(PROTOCOL_VERSION),
+  game: z.number().int().min(2).max(1000),
 });
 
 export const clientSeriesConcedeMessageSchema = z.strictObject({
@@ -776,6 +797,7 @@ export const clientMessageSchema = withMessageLimit(
     clientQueueMessageSchema,
     clientPingMessageSchema,
     clientSeriesReadyMessageSchema,
+    clientSeriesUnreadyMessageSchema,
     clientSeriesConcedeMessageSchema,
   ]),
   MAX_MESSAGE_BYTES,
@@ -870,6 +892,7 @@ export const serverQueueMessageSchema = z.strictObject({
       p2: z.number().int().min(0).max(1_000_000).optional(),
     })
     .optional(),
+  bestOf: z.literal(3).optional(),
 });
 
 export { matchModeSchema, rankedProfileViewSchema, seasonSchema };
@@ -905,6 +928,7 @@ export const seriesMessageSchema = z.strictObject({
         sideboarding: z.boolean(),
         chooser: seatSchema.nullable(),
         ready: seriesPair(z.boolean()),
+        canUnready: z.literal(true).optional(),
       })
       .optional(),
     sideboardCount: seriesPair(seriesCountSchema),
@@ -940,6 +964,7 @@ export const errorMessageSchema = z.strictObject({
   code: rejectionCodeSchema,
   message: messageTextSchema,
   issues: z.array(deckIssueSchema).max(32).optional(),
+  about: z.literal("series").optional(),
 });
 
 export const serverMessageSchema = withMessageLimit(

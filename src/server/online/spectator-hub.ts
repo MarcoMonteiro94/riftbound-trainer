@@ -160,7 +160,7 @@ export class SpectatorHub {
       v: PROTOCOL_VERSION,
       role: "spectator",
       roomCode: room.record.code,
-      room: rt.roomView(room),
+      room: rt.roomView(room, connection),
       ...(snapshot === undefined ? {} : { snapshot }),
     });
   }
@@ -168,8 +168,8 @@ export class SpectatorHub {
   broadcastRoom(rt: RoomRuntime, room: ActiveRoom): void {
     const map = this.rooms.get(room);
     if (map === undefined) return;
-    const view = rt.roomView(room);
     for (const connection of [...map.keys()]) {
+      const view = rt.roomView(room, connection);
       rt.send(connection, { type: "room", v: PROTOCOL_VERSION, room: view });
     }
   }

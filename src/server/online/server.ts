@@ -25,6 +25,7 @@ import {
   PROTOCOL_VERSION,
   SEASON_PATTERN,
   freshRankedProfile,
+  isSeriesRequest,
   parseClientMessage,
   rankedProfileView,
   seasonFor,
@@ -143,6 +144,7 @@ function sendError(
   code: TransportErrorCode,
   message: string,
   maxBufferedBytes: number,
+  about?: "series",
 ): void {
   sendServerMessage(
     ws,
@@ -151,6 +153,7 @@ function sendError(
       v: PROTOCOL_VERSION,
       code,
       message,
+      ...(about === undefined ? {} : { about }),
     },
     maxBufferedBytes,
   );
@@ -580,6 +583,19 @@ export async function startOnlineServer(
       // The close event cleans the room binding; ws reports oversized frames here.
     });
 
+    /** A series page must know whether the refused message was its series request. */
+    const tooManyMessages = (request: ClientMessage | undefined): void => {
+      const series =
+        connection.series === true && request !== undefined && isSeriesRequest(request.type);
+      sendError(
+        ws,
+        "rate_limited",
+        "Too many messages; slow down",
+        maxBufferedBytes,
+        series ? "series" : undefined,
+      );
+    };
+
     ws.on("message", (data) => {
       if (closed) return;
       const timestamp = now();
@@ -587,7 +603,9 @@ export async function startOnlineServer(
         messageTimes.shift();
       }
       if (messageTimes.length >= rateMax) {
-        sendError(ws, "rate_limited", "Too many messages; slow down", maxBufferedBytes);
+        const refused =
+          connection.series === true ? parseClientMessage(rawToString(data)) : undefined;
+        tooManyMessages(refused?.ok === true ? refused.message : undefined);
         return;
       }
       messageTimes.push(timestamp);
@@ -605,7 +623,7 @@ export async function startOnlineServer(
       if (connection.accountId !== undefined) {
         if (!accountMessageLimiter.allow(connection.accountId, timestamp)) {
           logger.warn("account_rate_limited", { limit: "account" });
-          sendError(ws, "rate_limited", "Too many messages; slow down", maxBufferedBytes);
+          tooManyMessages(message);
           return;
         }
       }

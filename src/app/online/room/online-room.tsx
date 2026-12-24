@@ -287,8 +287,9 @@ export function OnlineRoom({
         }
         case "error": {
           // A recusa de um pedido da série é dela, não do banner de deck (#1488).
+          // Só a que o servidor marca: um erro alheio segue o caminho de sempre.
           const current = controllerRef.current;
-          if (current?.getSeries()?.pending) {
+          if (message.about === "series" && current?.getSeries()?.pending) {
             current.applyServerMessage(message);
             return;
           }

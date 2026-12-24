@@ -483,6 +483,17 @@ export class RoomRuntime {
     this.send(connection, { type: "error", v: PROTOCOL_VERSION, code, message });
   }
 
+  /** Refuses a `series*` message, saying so to a page that understands it (#1488). */
+  sendSeriesError(connection: RoomConnection, code: TransportErrorCode, message: string): void {
+    this.send(connection, {
+      type: "error",
+      v: PROTOCOL_VERSION,
+      code,
+      message,
+      ...(connection.series === true ? { about: "series" as const } : {}),
+    });
+  }
+
   sendDeckError(connection: RoomConnection, message: string, issues: readonly DeckIssue[]): void {
     const truncate = (text: string, max: number) =>
       text.length <= max ? text : `${text.slice(0, max - 1)}…`;
@@ -661,7 +672,8 @@ export class RoomRuntime {
     };
   }
 
-  roomView(room: ActiveRoom): RoomView {
+  /** `viewer`: the socket it goes to; only one with `?series=1` hears of a best of 3. */
+  roomView(room: ActiveRoom, viewer?: RoomConnection): RoomView {
     const seats: Partial<Record<Seat, SeatView>> = {};
     for (const seat of SEATS) {
       const view = this.seatView(room, seat);
@@ -685,6 +697,9 @@ export class RoomRuntime {
         p2: normalizeSeatCosmetics(room.resolvedDecks.p2?.cosmetics),
       },
       ...(room.ratings === undefined ? {} : { ratings: room.ratings }),
+      ...(viewer?.series === true && room.record.series !== undefined
+        ? { bestOf: 3 as const }
+        : {}),
     };
     for (const extension of this.extensions) {
       const next = extension.decorateRoomView?.(room, view);
@@ -742,7 +757,7 @@ export class RoomRuntime {
       this.send(connection, {
         type: "room",
         v: PROTOCOL_VERSION,
-        room: this.roomView(room),
+        room: this.roomView(room, connection),
       });
     }
     for (const extension of this.extensions) extension.onRoomBroadcast?.(room);

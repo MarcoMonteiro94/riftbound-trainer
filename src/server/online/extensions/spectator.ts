@@ -23,6 +23,7 @@ const READ_ONLY_MESSAGES: ReadonlySet<MessageType> = new Set<MessageType>([
   "undo",
   "redo",
   "seriesReady",
+  "seriesUnready",
   "seriesConcede",
 ]);
 
