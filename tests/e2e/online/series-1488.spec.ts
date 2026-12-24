@@ -260,6 +260,10 @@ test("a best of 3 goes through sideboarding to 2–1, on a desktop and a phone",
   await phone.getByTestId("battlefield-pick").locator("[data-battlefield-index]").first().tap();
   await expect(desktop.getByTestId("turn-order-pick")).toContainText("You lost the last game.");
   await playSetup(desktop, phone);
+  // A reload in the middle of a game keeps the series around the table.
+  await desktop.reload();
+  await phone.reload();
+  await expect(desktop.getByTestId("match-series")).toHaveText("Game 2 of 3");
   for (const page of [desktop, phone]) {
     await expect(
       page
@@ -311,6 +315,11 @@ test("a best of 3 goes through sideboarding to 2–1, on a desktop and a phone",
   }
   await matrix(desktop, "15-series-won", '[data-testid="series-result"]');
   await matrix(phone, "16-series-lost", '[data-testid="series-result"]');
+
+  // A reload after the last game still shows the series, not one game.
+  await desktop.reload();
+  await expect(result(desktop)).toHaveAttribute("data-kind", "over");
+  await expect(result(desktop)).toContainText("You win the series 2–1");
 
   await desktop.context().close();
   await phone.context().close();
