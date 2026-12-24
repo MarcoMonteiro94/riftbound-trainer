@@ -79,13 +79,14 @@ export function deckCatalogPage(
     query.legend === null
       ? undefined
       : catalog.find((card) => card.type === "legend" && card.name === query.legend);
+  const mainLike = query.slot === "main" || query.slot === "sideboard";
   const candidates = candidatesFor(catalog, legend, query.slot);
   const results = filterByDomain(
     filterCatalog(candidates, {
       q: query.q.trim(),
       domains: [],
-      type: query.slot === "main" ? query.type : null,
-      costs: query.slot === "main" && query.cost !== null ? [query.cost] : [],
+      type: mainLike ? query.type : null,
+      costs: mainLike && query.cost !== null ? [query.cost] : [],
       keyword: null,
       set: null,
       playable: false,
@@ -104,15 +105,17 @@ export function parseDeckCatalogQuery(params: {
 }): DeckCatalogQuery {
   const slotParam = params.get("slot");
   const slot: DeckSlotKind =
-    slotParam === "rune" || slotParam === "battlefield" ? slotParam : "main";
+    slotParam === "rune" || slotParam === "battlefield" || slotParam === "sideboard"
+      ? slotParam
+      : "main";
+  const mainLike = slot === "main" || slot === "sideboard";
   const typeParam = params.get("type");
   const type =
-    slot === "main" && (typeParam === "unit" || typeParam === "gear" || typeParam === "spell")
+    mainLike && (typeParam === "unit" || typeParam === "gear" || typeParam === "spell")
       ? typeParam
       : null;
   const rawCost = params.get("cost");
-  const cost =
-    slot === "main" && rawCost !== null && /^\d+$/.test(rawCost) ? Number(rawCost) : null;
+  const cost = mainLike && rawCost !== null && /^\d+$/.test(rawCost) ? Number(rawCost) : null;
   const rawDomain = params.get("domain");
   const domain: DomainFilter | null =
     rawDomain === "colorless" || (DOMAINS as readonly string[]).includes(rawDomain ?? "")

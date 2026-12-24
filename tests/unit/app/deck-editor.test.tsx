@@ -475,6 +475,77 @@ describe("DeckEditor workspace", () => {
     expect(editor.dataset.pane).toBe("cards");
   });
 
+  it("builds and edits the sideboard with n/10 and a Sideboard catalog tab (#1486)", async () => {
+    render(<DeckEditor initial={null} catalog={index} />);
+    chooseLegendAndChampion();
+    await settle();
+    expect(byId("counter-sideboard").textContent).toBe("0/10");
+    expect(byId("sideboard-count").textContent).toBe("0/10");
+    expect(byId("sideboard-group").textContent).toContain("No sideboard cards yet.");
+
+    const slotTabs = host.querySelector('[aria-label="Deck section"]')!;
+    const sideboardTab = [...slotTabs.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Sideboard",
+    )!;
+    await click(sideboardTab);
+    await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Abandon");
+    await settle();
+    const abandonTile = tile("Abandon")!;
+    await click(abandonTile.querySelector('[aria-label="Add Abandon"]') as HTMLElement);
+    expect(byId("counter-sideboard").textContent).toBe("1/10");
+    expect(byId("sideboard-count").textContent).toBe("1/10");
+    const row = host.querySelector('[data-testid="sideboard-entry"][data-card-name="Abandon"]')!;
+    expect(row.querySelector('[data-testid="entry-count"]')?.textContent).toBe("1");
+
+    await click(row.querySelector('[aria-label="Add one Abandon"]') as HTMLElement);
+    expect(byId("sideboard-count").textContent).toBe("2/10");
+    await click(row.querySelector('[aria-label="Remove one Abandon"]') as HTMLElement);
+    await click(row.querySelector('[aria-label="Remove one Abandon"]') as HTMLElement);
+    expect(byId("sideboard-count").textContent).toBe("0/10");
+    expect(byId("sideboard-group").textContent).toContain("No sideboard cards yet.");
+  });
+
+  it("opens a saved deck whose sideboard became invalid and says why (#1486)", async () => {
+    const names = [
+      "Abandon",
+      "Acceptable Losses",
+      "Against the Odds",
+      "An Offer You Can't Refuse",
+      "Ancient Warmonger",
+      "Angle Shot",
+      "Angler Beast",
+      "Angler Wyrm",
+      "Antagonistic Apparatus",
+      "Arena Kingpin",
+      "Armed Assailant",
+    ];
+    render(
+      <DeckEditor
+        initial={{
+          id: "deck-side",
+          name: "Big sideboard",
+          legend: annie.legend,
+          champion: annie.champion,
+          format: "duel",
+          isLegal: true,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          list: {
+            ...annie,
+            sideboard: names.map((name) => ({ name, count: 1 })),
+          },
+        }}
+        catalog={index}
+      />,
+    );
+    await settle();
+    expect(byId("legality").getAttribute("data-legal")).toBe("false");
+    expect(byId("legality-status").textContent).toContain("Draft");
+    expect(byId("issues").textContent).toContain("The Sideboard has 11 cards; the maximum is 10.");
+    expect(byId("counter-sideboard").textContent).toBe("11/10");
+    expect(all('[data-testid="sideboard-entry"]')).toHaveLength(11);
+  });
+
   it("opens a prefilled list from /stats in the Deck pane (#1290)", () => {
     const list = {
       legend: annie.legend,

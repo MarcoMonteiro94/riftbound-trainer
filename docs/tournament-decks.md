@@ -8,9 +8,10 @@ Default, a landing, o login, o online e o tutorial.
 
 Cada entrada guarda `id`, `name`, `event`, `date` (primeiro dia, ISO), `endDate`
 (opcional), `placement`, `players` e `sourceUrl`, além da lista (`legend`,
-`champion`, `mainDeck`, `runes`, `battlefields`). O sideboard não entra: o
-simulador joga Duel com 40 do Main Deck (o Chosen Champion incluído, fora de
-`mainDeck`), 12 runas e 3 battlefields.
+`champion`, `mainDeck`, `runes`, `battlefields`, `sideboard`). O sideboard (10
+cartas nas oito listas, #1486) veio do `deck.txt` do Riftwatch e da lista do
+Runes and Drift; o primeiro jogo continua jogando Duel só com o Main Deck de 40
+(o Chosen Champion incluído, fora de `mainDeck`), 12 runas e 3 battlefields.
 
 ## Listas atuais
 
@@ -117,7 +118,7 @@ foi aberto** (#1254 segue aberta); o ganho observado é compatível com ruído.
    texto no Import (`/decks/import`) ou chamar `previewDeckImport` num script:
    ele resolve aliases (`Rek'Sai, Void Burrower` → `Rek'sai - Void Burrower`),
    avisa linhas desconhecidas e mostra `counts` 40/12/3. No catálogo, o Champion
-   fica em `champion` (não em `mainDeck`) e o `Sideboard` é descartado.
+   fica em `champion` (não em `mainDeck`) e o `Sideboard` vai para `sideboard`.
 3. **Edite `TOURNAMENT_DECKS`** com a entrada nova (ou substitua a lista do
    deck). Mantenha `id` estável em kebab-case quando só a lista mudar; um deck
    novo ganha um `id` novo.
