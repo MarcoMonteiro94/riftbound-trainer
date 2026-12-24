@@ -351,7 +351,6 @@ export async function listPlayingRooms(db: OnlineDb, now = Date.now()): Promise<
   return rows.map((row) => roomFromRow(row.room));
 }
 
-/** Deletes rooms past `expiresAt` (matches in cascade) and returns how many went. */
 /** Expired rooms whose best of 3 is still open (#1487). */
 export async function listExpiredSeriesRooms(
   db: OnlineDb,
@@ -370,6 +369,7 @@ export async function listExpiredSeriesRooms(
   return rows.map(roomFromRow);
 }
 
+/** Deletes rooms past `expiresAt` (matches in cascade) and returns how many went. */
 export async function deleteExpiredRooms(db: OnlineDb, now = Date.now()): Promise<number> {
   const deleted = await db
     .delete(onlineRooms)
