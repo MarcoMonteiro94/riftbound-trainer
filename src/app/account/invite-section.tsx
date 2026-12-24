@@ -8,6 +8,7 @@ import {
   type InviteListItem,
   type InviteStatus,
 } from "@/lib/auth/invites";
+import { copyToClipboard } from "@/lib/clipboard";
 import styles from "./invite-section.module.css";
 
 export interface InviteSectionProps {
@@ -35,31 +36,6 @@ function formatExpiry(iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
-}
-
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to the legacy selection path.
-  }
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
 }
 
 function expiryLabel(invite: InviteListItem): string | null {

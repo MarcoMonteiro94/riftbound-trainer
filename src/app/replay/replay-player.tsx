@@ -44,7 +44,9 @@ import type { ReplayFrame } from "@/lib/sim/replay/table";
 import type { ReplayTimeline } from "@/lib/sim/replay/timeline";
 import matchStyles from "@/app/practice/match-table.module.css";
 import watchStyles from "@/app/online/online-watch.module.css";
+import { backLabel } from "./back-label";
 import { LineText, ReplayLog } from "./replay-log";
+import { ReplayShare } from "./replay-share";
 import { ReplayTimelineBar } from "./replay-timeline-bar";
 import styles from "./replay.module.css";
 
@@ -56,9 +58,11 @@ export interface ReplayPlayerProps {
   readonly names: SeatNames;
   /** O assento de baixo. */
   readonly viewer: Seat;
-  /** Quem assiste não jogou (admin). */
+  /** Quem assiste não jogou (link compartilhado ou admin). */
   readonly spectator: boolean;
   readonly backHref: string;
+  /** O link a compartilhar (#1471); só partida online. */
+  readonly sharePath?: string;
 }
 
 function usePageVisible(): boolean {
@@ -78,7 +82,7 @@ const previewIsOpen = () =>
   ) !== null;
 
 export function ReplayPlayer(props: ReplayPlayerProps) {
-  const { timeline, frameAt, model, names, viewer, spectator, backHref } = props;
+  const { timeline, frameAt, model, names, viewer, spectator, backHref, sharePath } = props;
   const last = model.plays.length - 1;
   const outdated = timeline.status === "outdated";
   const [index, setIndex] = useState(0);
@@ -212,10 +216,11 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
       data-play={index}
       data-step={current.step}
       data-done={done || undefined}
+      data-share={sharePath ? true : undefined}
       lang="en"
     >
       <h1 className={styles.srOnly}>Match replay</h1>
-      <Link href={backHref} className={styles.back} aria-label="Back to matches">
+      <Link href={backHref} className={styles.back} aria-label={backLabel(backHref)}>
         <ArrowLeft size={20} aria-hidden="true" />
       </Link>
 
@@ -296,7 +301,7 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
                 Watch again
               </button>
               <Link href={backHref} className={styles.button}>
-                Back to matches
+                {backLabel(backHref)}
               </Link>
             </div>
           </section>
@@ -425,6 +430,7 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
       >
         <List size={22} aria-hidden="true" />
       </button>
+      {sharePath ? <ReplayShare path={sharePath} /> : null}
 
       <aside
         id="replay-panel"
@@ -433,7 +439,7 @@ export function ReplayPlayer(props: ReplayPlayerProps) {
         data-open={logOpen || undefined}
       >
         <header className={styles.versus}>
-          <Link href={backHref} className={styles.icon} aria-label="Back to matches">
+          <Link href={backHref} className={styles.icon} aria-label={backLabel(backHref)}>
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>
           <p>

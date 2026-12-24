@@ -6,7 +6,7 @@
  * coluna, o replay continua sendo refeito pelas jogadas.
  */
 
-import { and, eq, or, sql, type SQL } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias, pgTable } from "drizzle-orm/pg-core";
 import { matchReplaySchema, type MatchReplay } from "../sim/replay/format";
@@ -194,9 +194,9 @@ export async function recordMatchReplay(
 
 export interface UserReplay {
   readonly matchId: string;
-  /** O assento de quem lê; `p1` para o admin que não jogou. */
+  /** O assento de quem lê; para quem não jogou, o de quem compartilhou. */
   readonly viewerSeat: "p1" | "p2";
-  /** Quem lê não jogou (admin): os passos usam o nome dos dois. */
+  /** Quem lê não jogou: os passos usam o nome dos dois. */
   readonly spectator: boolean;
   readonly replay: MatchReplay;
   /** Os passos prontos deste leitor, empacotados (`sim/replay/frozen.ts`). */
@@ -204,8 +204,10 @@ export interface UserReplay {
 }
 
 /**
- * O replay para quem jogou a partida (ou o admin). Inexistente, de outra conta
- * e sem a tabela devolvem o mesmo `null`. A resposta não leva conta nem persona.
+ * O replay para qualquer conta logada que tenha o id exato da partida (#1471:
+ * o id é um UUID aleatório, o link é a chave). Partida só entre personas, sem
+ * nenhuma conta, continua só do admin. Inexistente, restrita e sem a tabela
+ * devolvem o mesmo `null`. A resposta não leva conta nem persona.
  */
 export async function getMatchReplay(
   db: ReplayDb,
@@ -213,11 +215,15 @@ export async function getMatchReplay(
     matchId,
     accountId,
     admin,
-  }: { readonly matchId: string; readonly accountId: string; readonly admin: boolean },
+    from,
+  }: {
+    readonly matchId: string;
+    readonly accountId: string;
+    readonly admin: boolean;
+    /** O assento de quem compartilhou; só vale para quem não jogou. */
+    readonly from?: "p1" | "p2";
+  },
 ): Promise<UserReplay | null> {
-  const own: SQL | undefined = admin
-    ? undefined
-    : or(eq(matchHistory.p1AccountId, accountId), eq(matchHistory.p2AccountId, accountId));
   try {
     const [row] = await db
       .select({
@@ -227,13 +233,18 @@ export async function getMatchReplay(
       })
       .from(replayRows)
       .innerJoin(matchHistory, eq(matchHistory.matchId, replayRows.matchId))
-      .where(and(eq(replayRows.matchId, matchId), own));
+      .where(eq(replayRows.matchId, matchId));
     if (row === undefined) return null;
+    const spectator = row.p1AccountId !== accountId && row.p2AccountId !== accountId;
+    const hasPerson = row.p1AccountId !== null || row.p2AccountId !== null;
+    if (spectator && !hasPerson && !admin) return null;
     const { formatVersion, ...columns } = row.replay;
     const parsed = matchReplaySchema.safeParse({ ...columns, v: formatVersion });
     if (!parsed.success) return null;
-    const viewerSeat = row.p2AccountId === accountId ? "p2" : "p1";
-    const spectator = row.p1AccountId !== accountId && row.p2AccountId !== accountId;
+    // Sem `from`, quem não jogou senta do lado da pessoa (se só um lado é uma).
+    const personSeat = row.p1AccountId === null && row.p2AccountId !== null ? "p2" : "p1";
+    const ownSeat = row.p2AccountId === accountId ? "p2" : "p1";
+    const viewerSeat = spectator ? (from ?? personSeat) : ownSeat;
     const stored = parsed.data.players;
     const players = { ...stored, ...(await personaSeatNicks(db, matchId)) };
     const renames = seatRenames(stored, players);
