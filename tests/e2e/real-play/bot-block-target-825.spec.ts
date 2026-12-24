@@ -1,20 +1,18 @@
 import { expect, type Page } from "@playwright/test";
 import {
-  chainAction,
+  answer,
   endTurn,
-  loadDeck,
+  passChain,
   playFromHand,
   startMatch,
   turnNumber,
 } from "../../../scripts/play/driver";
+import { BLOCK_BOT_DECK, COMBAT_SPELL_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 73;
-const AZIR = loadDeck("azir");
-
-const hasShieldAndTank = (label: string) => label.includes("Shield 3") && label.includes("Tank");
+const SEED = 12;
 
 interface BoardCard {
   readonly region: string;
@@ -44,45 +42,16 @@ async function boardCards(page: Page): Promise<BoardCard[]> {
     );
 }
 
-/**
- * Clica End Turn e acompanha o turno do bot até o Block resolver: Shield 3 + Tank duram só
- * este turno, então a prova é lida da mesa antes de o turno do bot terminar.
- */
-async function endTurnWatchingBlock(page: Page): Promise<BoardCard[]> {
-  const header = page.locator("header");
-  const before = await turnNumber(page);
-  await expect(chainAction(page)).toHaveText("End Turn");
-  await chainAction(page).click();
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    const shielded = (await boardCards(page)).filter((card) => hasShieldAndTank(card.label));
-    if (shielded.length > 0) return shielded;
-    const mine =
-      (await header.getByText(/Your turn · Main/).isVisible()) && (await turnNumber(page)) > before;
-    const text =
-      (await chainAction(page)
-        .textContent()
-        .catch(() => "")) ?? "";
-    const enabled = await chainAction(page)
-      .isEnabled()
-      .catch(() => false);
-    if (mine && text === "End Turn") return shielded;
-    if (!mine && text !== "End Turn" && enabled) {
-      await chainAction(page)
-        .click({ timeout: 1_000 })
-        .catch(() => {});
-    } else {
-      await page.waitForTimeout(50);
-    }
-  }
-  throw new Error("The bot never showed Shield 3 + Tank on the board.");
+/** Joga o Clockwork Keeper sem pagar o custo opcional. */
+async function playKeeper(page: Page): Promise<void> {
+  await playFromHand(page, "Clockwork Keeper");
+  await answer(page, false);
 }
 
-// #825: com deck azir nos dois lados, seed 73 e nível normal, o bot (p2) esconde o Block no
-// próprio turno e joga do Facedown depois: na vez 1 o jogador joga Clockwork Keeper e passa; o
-// bot joga o Honest Broker dele e esconde o Block; na vez 3 o jogador passa; na vez 4 o bot
-// leva o Honest Broker a um battlefield e joga o Block. O alvo tem de ser o Honest Broker do
-// bot, nunca o Clockwork Keeper do jogador na Base.
+// #825: o alvo do Block do bot tem de ser a unidade dele, nunca a do jogador. Desde a #1474 o bot
+// só joga o Block num Combat em que ele muda algo: deck Irelia só com runas Calm nos dois lados,
+// seed 12, nível normal. No turno 3 o Keeper do jogador ataca o Keeper do bot (2 × 2); o Block
+// dá Shield 3 e Tank ao defensor, que mata o atacante e sobrevive.
 test("bot's Block targets its own unit, never the player's unit", async ({ page, proof }) => {
   test.setTimeout(120_000);
   test.info().annotations.push({
@@ -91,28 +60,53 @@ test("bot's Block targets its own unit, never the player's unit", async ({ page,
   });
   proof.seed = SEED;
   await startMatch(page, {
-    deck: "azir",
-    list: AZIR,
-    opponent: AZIR,
+    deck: COMBAT_SPELL_DECK,
+    opponent: BLOCK_BOT_DECK,
     seed: SEED,
     level: "normal",
+    skipAnimation: true,
   });
-
-  await playFromHand(page, "Clockwork Keeper");
-  const no = page.getByRole("button", { name: "No", exact: true });
-  if (await no.isVisible().catch(() => false)) await no.click();
+  await playKeeper(page);
   await endTurn(page);
+  await playKeeper(page);
+  await endTurn(page);
+  await expect.poll(() => turnNumber(page)).toBe(3);
 
-  const shielded = await endTurnWatchingBlock(page);
-  const shieldedRegions = shielded.map((card) => `${card.region}: ${card.label}`);
-  proof.note(`Shield 3 + Tank after Block: ${shieldedRegions.join(" | ")}`);
-  await proof.shot("1-after-block");
+  const field = (await boardCards(page)).find(
+    (card) => card.region.startsWith("Battlefield ") && card.label.startsWith("Clockwork Keeper"),
+  )!.region;
+  await page
+    .getByRole("button", { name: /^Move Clockwork Keeper/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: `Move here: ${field.replace(/^Battlefield /, "")}` })
+    .click();
+  await page.getByRole("button", { name: "Pass Focus", exact: true }).click();
+  await expect.poll(() => page.getByTestId("turn-log").innerText()).toContain("Bot played Block");
+  await passChain(page);
 
+  const shielded = () =>
+    boardCards(page).then((cards) =>
+      cards.filter((card) => card.label.includes("Shield 3") && card.label.includes("Tank")),
+    );
+  await expect.poll(async () => (await shielded()).length).toBe(1);
+  const target = (await shielded())[0]!;
   proof.note(
-    `Block target (expected: the bot's Honest Broker at a battlefield with Shield 3, Tank) | observed: ${shieldedRegions.join(" | ") || "none"}`,
+    `Block target (expected: the bot's Clockwork Keeper) | observed: ${target.region}: ${target.label}`,
   );
-  expect(shielded).toHaveLength(1);
-  expect(shielded[0]!.region).not.toBe("Your Base");
-  expect(shielded[0]!.label).toMatch(/^Honest Broker, .*Shield 3, Tank/);
-  expect(shielded.some((card) => card.label.startsWith("Clockwork Keeper"))).toBe(false);
+  await proof.shot("1-after-block");
+  expect(target.region).toBe(field);
+  expect(target.label).toMatch(/^Clockwork Keeper, .*Shield 3, Tank/);
+
+  // The defender took Block: it survives and the player's Keeper dies.
+  const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
+  if (await passFocus.isVisible().catch(() => false)) await passFocus.click();
+  await passChain(page);
+  await expect
+    .poll(() => page.getByTestId("turn-log").innerText())
+    .toContain("Bot won the Combat at");
+  expect((await shielded()).map((card) => card.region)).toEqual([field]);
+  proof.note(`After the Combat: ${(await shielded())[0]!.label}`);
+  await proof.shot("2-bot-unit-survives");
 });

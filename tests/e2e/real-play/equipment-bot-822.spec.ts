@@ -81,7 +81,8 @@ async function botTurnInfo(page: import("@playwright/test").Page): Promise<SeatI
 // #822: Doran's Shield, Soul Sword, Hand Hammer and the other Equipment without an immediate
 // `effect` used to score -1, so the Master bot ended its turn instead of playing them. Azir × Azir
 // (bot with the Ivern Legend, #1473), seed 144, Master (no noise): on its turn 2 the bot plays Apprentice Smith; on turn 4 it plays
-// Brutalizer and Soul Sword and attaches both to Apprentice Smith (Might 2 → 4).
+// B.F. Sword and Soul Sword and attaches both to Apprentice Smith (Might 2 → 6; Brutalizer before
+// #1474).
 test("the Master bot plays Equipment without effect and equips it (#822)", async ({
   page,
   proof,
@@ -119,7 +120,7 @@ test("the Master bot plays Equipment without effect and equips it (#822)", async
   await expect(equipped).toBeVisible();
   const label = (await equipped.getAttribute("aria-label")) ?? "";
   proof.note(`Apprentice Smith on board: ${label}`);
-  expect(label).toContain("Brutalizer");
+  expect(label).toContain("B.F. Sword");
   expect(label).toContain("Soul Sword");
 
   await openMenu(page);
@@ -128,9 +129,9 @@ test("the Master bot plays Equipment without effect and equips it (#822)", async
   if (await page.getByRole("button", { name: "Show earlier turns" }).count()) {
     await page.getByRole("button", { name: "Show earlier turns" }).first().click();
   }
-  await expect(page.getByText("Bot played Brutalizer").first()).toBeAttached();
+  await expect(page.getByText("Bot played B.F. Sword").first()).toBeAttached();
   await expect(
-    page.getByText("Bot attached Brutalizer to Apprentice Smith").first(),
+    page.getByText("Bot attached B.F. Sword to Apprentice Smith").first(),
   ).toBeAttached();
   await expect(
     page.getByText("Bot attached Soul Sword to Apprentice Smith").first(),
@@ -138,7 +139,7 @@ test("the Master bot plays Equipment without effect and equips it (#822)", async
   await proof.shot("2-bot-equipment-attached");
 
   await proof.check("Apprentice Smith with Equipment", equipped, {
-    expected: "Apprentice Smith … exhausted, with Brutalizer and Soul Sword attached",
+    expected: "Apprentice Smith … exhausted, with B.F. Sword and Soul Sword attached",
     observed: label,
   });
   expect(turn2Info).not.toBeNull();

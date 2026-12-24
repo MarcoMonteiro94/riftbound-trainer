@@ -25,6 +25,16 @@ import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
 import { canonicalPayment, runesOf } from "@/lib/sim/engine/payment";
 import { hasRestriction } from "@/lib/sim/engine/restrictions";
 import type { Bot, BotInput } from "./bot";
+import {
+  bestCombatValue,
+  candidatesFor,
+  combatField,
+  combatValue,
+  mightSpell,
+  playableInCombat,
+  withPendingSpells,
+  type MightSpell,
+} from "./combat-spells";
 
 export interface HeuristicWeights {
   readonly point: number;
@@ -806,6 +816,13 @@ const LEGEND_ABILITY_SCORE = 20;
 const UNIT_FIRST = 6;
 /** Qualquer unidade num campo recebe o Equipment antes das que estão na Base. */
 const FIELD_FIRST = 100;
+/**
+ * #1474: mágica segurada. Fica fora da escolha, mas gasta o sorteio do ruído como antes, para as
+ * outras jogadas não mudarem de nota.
+ */
+const HELD = "held";
+/** #1474: o alvo que muda o combate vem antes de qualquer outra preferência. */
+const COMBAT_CHOICE = 100;
 
 /**
  * A habilidade ativada da própria Legend, pronta, que pede uma carta jogada no turno
@@ -903,7 +920,7 @@ function mightChoices(step: Step | undefined) {
  * aplica), por isso ela não conta.
  */
 function mightSwingSign(input: BotInput): number | undefined {
-  const { view, defs, rules } = input;
+  const { view } = input;
   if (view.pendingDecision?.params.action !== "giveMight") return undefined;
   const { source } = view.pendingDecision.params;
   const item = source === undefined ? askingItem(input) : undefined;
@@ -913,16 +930,27 @@ function mightSwingSign(input: BotInput): number | undefined {
   if (!first || !choices.some((c) => c.sign < 0) || !choices.some((c) => c.sign > 0)) {
     return undefined;
   }
-  const options = new Set<unknown>(view.pendingDecision!.options);
   const second =
     item?.frame?.targets[first.bind] !== undefined ||
-    objectsMatching(view, first.filter, ownContext(input), { targeting: true }).some(
-      (id) =>
-        !options.has(id) &&
-        (view.cards[id]!.controller === input.seat ||
-          !keywordsOf(view, defs, id, rules.effectProviders).some((k) => k.id === "deflect")),
-    );
+    taken(input, objectsMatching(view, first.filter, ownContext(input), { targeting: true }))
+      .length > 0;
   return choices[second ? 1 : 0]?.sign ?? 1;
+}
+
+/**
+ * Das candidatas da primeira escolha, as que a pendente já não oferece: foram escolhidas. O
+ * [Deflect] de uma inimiga também tira a opção (o das próprias não se aplica), por isso ela não
+ * conta.
+ */
+function taken(input: BotInput, first: readonly CardInstanceId[]): CardInstanceId[] {
+  const { view, defs, rules } = input;
+  const options = new Set<unknown>(view.pendingDecision!.options);
+  return first.filter(
+    (id) =>
+      !options.has(id) &&
+      (view.cards[id]!.controller === input.seat ||
+        !keywordsOf(view, defs, id, rules.effectProviders).some((k) => k.id === "deflect")),
+  );
 }
 
 /** O valor de dar a uma unidade o bônus (sinal 1) ou a penalidade (-1) de Might. */
@@ -971,17 +999,21 @@ function plainSteps(step: Step | undefined): Step[] {
   }
 }
 
+/** Uma carta virada para baixo só escolhe no campo onde está: as unidades dele. */
+function hiddenUnits(input: BotInput, cardId: CardInstanceId) {
+  const field = input.view.battlefields.find(
+    (other) => other.facedown === cardId || other.facedownExtra?.includes(cardId),
+  );
+  return field && new Set(field.units);
+}
+
 /**
  * Remoção, atordoamento ou bônus cujo alvo obrigatório só existe do lado errado. Filtro que já
  * fixa o lado ("kill a friendly unit") é a carta que manda.
  */
 function onlyWrongSide(input: BotInput, effect: Step | undefined, cardId: CardInstanceId) {
   const steps = plainSteps(effect);
-  // Uma carta virada para baixo só escolhe no campo onde está.
-  const hiddenAt = input.view.battlefields.find(
-    (field) => field.facedown === cardId || field.facedownExtra?.includes(cardId),
-  );
-  const among = hiddenAt && new Set(hiddenAt.units);
+  const among = hiddenUnits(input, cardId);
   return steps.some((step) => {
     const side = sideOf(step);
     const target = "target" in step ? (step.target as ObjectRef) : undefined;
@@ -1184,6 +1216,99 @@ export function createHeuristicBot(
           (tag === undefined || def.tags.includes(tag));
         return matches && spareEnergy - def.energyCost >= legend.energy ? LEGEND_SETUP_BONUS : 0;
       }
+      /**
+       * #1474: quanto a mágica de Might muda o combate em andamento, pelas escolhas já feitas
+       * (`fixed`); undefined sem combate.
+       */
+      function combatGain(spell: MightSpell, cardId: CardInstanceId) {
+        // Um alvo que deixou de existir (token) chega como "?" e não soma nada.
+        const mightOutside = (id: CardInstanceId) => (view.cards[id] ? unitAt(id).might : 0);
+        const ongoing = combatField(input, mightOutside);
+        if (!ongoing) return undefined;
+        const combat = withPendingSpells(input, ongoing, cardId, mightOutside);
+        const field = view.battlefields.find((other) => other.card === combat.field)!;
+        const worth = {
+          trade: scoring.damageTrade,
+          capture: captureValue(input, field, scoring),
+          keep: scoring.hold + scoring.conquer + scoring.point,
+          lose: scoring.hold + scoring.conquer,
+        };
+        const value = (after: typeof combat) => combatValue(after, seat, worth);
+        const among = hiddenUnits(input, cardId);
+        const candidates = new Map(
+          spell.choices.map((choice) => [
+            choice.bind,
+            candidatesFor(choice, ownContext(input), input, among),
+          ]),
+        );
+        const before = value(combat);
+        const gain = (fixed: ReadonlyMap<string, readonly CardInstanceId[]> = new Map()) => {
+          const after = bestCombatValue(spell, combat, candidates, fixed, value, mightOutside);
+          return Number.isFinite(after) ? after - before : 0;
+        };
+        return { field: combat.field, candidates, gain };
+      }
+      /** O que uma escolha de alvo de uma mágica de Might própria muda no combate. */
+      let choiceSpell: ReturnType<typeof readChoiceSpell> | null = null;
+      function readChoiceSpell() {
+        const decision = view.pendingDecision;
+        const source = decision?.params.source;
+        if (decision?.kind !== "chooseObjects" || typeof source !== "string") return undefined;
+        const card = view.cards[cardInstanceId(source)];
+        if (card?.controller !== seat) return undefined;
+        const spell = mightSpell(input.defs[card.defId]);
+        const combat = spell && combatGain(spell, card.id);
+        if (!combat) return undefined;
+        const [first, second] = spell.choices;
+        const fixed = new Map<string, readonly CardInstanceId[]>();
+        let current = first;
+        const chosen = first && second ? taken(input, combat.candidates.get(first.bind)!) : [];
+        if (chosen.length > 0) {
+          fixed.set(first!.bind, chosen);
+          current = second;
+        }
+        return { combat, current, fixed };
+      }
+      function choiceGain(answer: unknown): number {
+        if (choiceSpell === null) choiceSpell = readChoiceSpell();
+        if (!choiceSpell || !Array.isArray(answer)) return 0;
+        const { combat, current, fixed } = choiceSpell;
+        const ids = answer.map((id) => cardInstanceId(String(id)));
+        // A escolha de um campo (Switcheroo) vem antes das unidades dele.
+        if (view.battlefields.some((field) => field.card === ids[0])) {
+          return ids[0] === combat.field ? combat.gain() : 0;
+        }
+        const allowed = current && combat.candidates.get(current.bind);
+        if (!allowed || !ids.every((id) => allowed.includes(id))) return 0;
+        return combat.gain(new Map([...fixed, [current.bind, ids]]));
+      }
+      /** O que a mágica de Might vale fora do combate: só o que não depende dele. */
+      function outsideValue(spell: MightSpell, cardId: CardInstanceId): number {
+        // Matar uma unidade própria para comprar uma carta não compensa.
+        if (spell.ops.some((op) => op.kind === "kill")) return 0;
+        const fromHand = view.players[seat].hand.includes(cardId);
+        return spell.extras
+          .filter((extra) => fromHand || !extra.fromHandOnly)
+          .reduce((total, extra) => total + effectValue(extra.step, input, scoring), 0);
+      }
+      let unitCosts: readonly number[] | undefined;
+      /** #1474: a mágica gastaria a energia de uma unidade que dá para jogar neste turno. */
+      function takesUnitEnergy(def: CardDefinition, cardId: CardInstanceId): boolean {
+        if (view.turn.turnPlayer !== seat || !playableInCombat(def)) return false;
+        // Virada para baixo, sai de graça.
+        if (hiddenUnits(input, cardId)) return false;
+        const { hand, championZone } = view.players[seat];
+        unitCosts ??= [...hand, ...championZone].flatMap((id) => {
+          const unit = definition(input, id);
+          if (unit?.type !== "unit") return [];
+          const cost = { energy: unit.energyCost, power: unit.powerCost };
+          return canonicalPayment(view, seat, cost, input.defs, unit.domains) === null
+            ? []
+            : [unit.energyCost];
+        });
+        const left = spareEnergy - def.energyCost;
+        return unitCosts.some((cost) => cost <= spareEnergy && cost > left);
+      }
       // Uma mágica tem uma jogada legal por pagamento: os alvos são lidos uma vez por carta.
       const wrongSide = new Map<string, boolean>();
       function wrongSideOnly(def: CardDefinition, cardId: string): boolean {
@@ -1194,7 +1319,22 @@ export function createHeuristicBot(
         }
         return known;
       }
-      function score(intent: IntentInput): number | null {
+      /** #1474: no combate, o que a mágica muda nele; fora, o que ela faz além disso. */
+      const mightScores = new Map<string, number | null>();
+      function mightScore(spell: MightSpell, cardId: CardInstanceId, spent: number) {
+        let known = mightScores.get(cardId);
+        if (known !== undefined) return known;
+        const combat = combatGain(spell, cardId);
+        const gain = combat?.gain();
+        const extra = outsideValue(spell, cardId);
+        if (gain === undefined) known = extra > 0 ? extra + spent : null;
+        else if (gain > 0) {
+          known = gain + extra + spent + (facingOpponent ? scoring.reaction : 0);
+        } else known = null;
+        mightScores.set(cardId, known);
+        return known;
+      }
+      function score(intent: IntentInput): number | null | typeof HELD {
         switch (intent.type) {
           case "standardMove": {
             const gain =
@@ -1234,10 +1374,19 @@ export function createHeuristicBot(
                 placement(input, board, [unit], destination, scoring)
               );
             }
-            if (hideable.has(intent.cardId) && !facingOpponent) return -1;
-            if (def.type === "gear") return gearValue(def, scoring) + spent + legendSetup(def);
+            const cardId = cardInstanceId(intent.cardId);
+            const hideFirst = hideable.has(intent.cardId) && !facingOpponent;
             // #1473: não é candidata, para o ruído do nível não a sortear (como no #824).
-            if (def.type === "spell" && wrongSideOnly(def, intent.cardId)) return null;
+            if (def.type === "spell" && !hideFirst && wrongSideOnly(def, cardId)) return null;
+            // #1474: idem para a energia guardada e a mágica que não muda o combate. Vem antes do
+            // #605 para a mágica segurada não virar um -1 que o ruído sorteia.
+            if (def.type === "spell" && takesUnitEnergy(def, cardId)) return HELD;
+            const spell = def.type === "spell" ? mightSpell(def) : undefined;
+            const rated = spell && mightScore(spell, cardId, spent);
+            if (rated === null) return HELD;
+            if (hideFirst) return -1;
+            if (def.type === "gear") return gearValue(def, scoring) + spent + legendSetup(def);
+            if (rated !== undefined) return rated;
             return value > 0
               ? value +
                   spent +
@@ -1334,8 +1483,10 @@ export function createHeuristicBot(
             const defended = (field?.units ?? []).some((id) => unitAt(id).friendly);
             return 0.5 + (defended ? 0.25 : 0);
           }
-          case "decide":
-            return decisionScore(input, intent.answer, scoring, board, unitAt, swing);
+          case "decide": {
+            const rating = decisionScore(input, intent.answer, scoring, board, unitAt, swing);
+            return rating === null ? null : rating + COMBAT_CHOICE * choiceGain(intent.answer);
+          }
           default:
             return 0;
         }
@@ -1346,12 +1497,14 @@ export function createHeuristicBot(
       for (const choice of candidates) {
         const base = score(choice);
         if (base === null) continue;
-        let rating = base;
+        let jitter = 0;
         if (noise > 0) {
           const draw = nextInt(rng, 1_000_000);
           rng = draw.rng;
-          rating += (draw.value / 1_000_000) * noise;
+          jitter = (draw.value / 1_000_000) * noise;
         }
+        if (base === HELD) continue;
+        const rating = base + jitter;
         if (rating > best) {
           best = rating;
           tied.length = 0;

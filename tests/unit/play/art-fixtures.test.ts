@@ -6,6 +6,9 @@ import { withMetaCards } from "../../../scripts/play/meta";
 import { ART_DIR, artFileName, DECKS_DIR, type DeckFile } from "../../../scripts/play/driver";
 import {
   BEWITCHING_SPIRIT_DECK,
+  BLOCK_BOT_DECK,
+  COMBAT_SPELL_BOT_DECK,
+  COMBAT_SPELL_DECK,
   FRIGID_JEWEL_DECK,
   FALLEN_FELINE_BOT_DECK,
   NO_SPELL_DECK,
@@ -76,6 +79,9 @@ function realPlayDecks(): DeckFile[] {
     FRIGID_JEWEL_DECK,
     FALLEN_FELINE_BOT_DECK,
     NO_SPELL_DECK,
+    COMBAT_SPELL_DECK,
+    COMBAT_SPELL_BOT_DECK,
+    BLOCK_BOT_DECK,
   ];
 }
 

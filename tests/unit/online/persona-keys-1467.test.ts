@@ -37,7 +37,7 @@ describe("measurement keys and decisions (#1467)", () => {
           {
             "key": "r1-fixed|7|kuroz7|0|kennen-heart-of-the-tempest|heuristic|-|b5e20440|facil|0|0|p1",
             "result": {
-              "botPoints": 6,
+              "botPoints": 5,
               "error": null,
               "points": 8,
               "turns": 13,
@@ -47,20 +47,20 @@ describe("measurement keys and decisions (#1467)", () => {
           {
             "key": "r1-fixed|7|SandCastle|0|reksai-void-burrower|heuristic|-|4c6e2867|facil|0|0|p1",
             "result": {
-              "botPoints": 8,
+              "botPoints": 5,
               "error": null,
-              "points": 6,
-              "turns": 15,
-              "won": false,
+              "points": 8,
+              "turns": 14,
+              "won": true,
             },
           },
           {
             "key": "r1-fixed|7|EclipseMain|0|diana-scorn-of-the-moon|heuristic|-|9852b9a1|facil|0|0|p1",
             "result": {
-              "botPoints": 7,
+              "botPoints": 8,
               "error": null,
-              "points": 0,
-              "turns": 11,
+              "points": 2,
+              "turns": 12,
               "won": false,
             },
           },

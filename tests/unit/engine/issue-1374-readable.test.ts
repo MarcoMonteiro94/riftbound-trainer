@@ -66,6 +66,6 @@ describe("issue #1374: readable matches current in generated matches", () => {
       expect(fast[i]!.steps, label).toBe(current[i]!.steps);
       expect(fast[i]!.hash, label).toBe(current[i]!.hash);
     }
-    expect(fast[0]!.steps, "seed 52006").toBe(122);
+    expect(fast[0]!.steps, "seed 52006").toBe(162);
   }, 120_000);
 });
