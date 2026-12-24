@@ -163,6 +163,7 @@ describe("turn planner: determinism and hidden information", () => {
     });
     const pool = poolOf(state, DECK_DEFS);
     const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(12, "p1", state.seq) });
+    // #1473: três níveis baixam a unidade antes; o movimento continua disponível depois.
     const expected = {
       "facil:1": {
         type: "playCard",
@@ -175,16 +176,24 @@ describe("turn planner: determinism and hidden information", () => {
         ],
       },
       "facil:3": {
-        type: "standardMove",
+        type: "playCard",
         seat: "p1",
-        unitIds: ["c5"],
-        destination: { kind: "battlefield", id: "c14" },
+        cardId: "c2",
+        location: { kind: "base", seat: "p1" },
+        payWith: [
+          { runeId: "c6", ability: "exhaust" },
+          { runeId: "c7", ability: "exhaust" },
+        ],
       },
       "normal:1": {
-        type: "standardMove",
+        type: "playCard",
         seat: "p1",
-        unitIds: ["c5"],
-        destination: { kind: "battlefield", id: "c14" },
+        cardId: "c2",
+        location: { kind: "base", seat: "p1" },
+        payWith: [
+          { runeId: "c6", ability: "exhaust" },
+          { runeId: "c7", ability: "exhaust" },
+        ],
       },
       "normal:3": {
         type: "standardMove",
@@ -193,10 +202,14 @@ describe("turn planner: determinism and hidden information", () => {
         destination: { kind: "battlefield", id: "c14" },
       },
       "dificil:1": {
-        type: "standardMove",
+        type: "playCard",
         seat: "p1",
-        unitIds: ["c5"],
-        destination: { kind: "battlefield", id: "c14" },
+        cardId: "c2",
+        location: { kind: "base", seat: "p1" },
+        payWith: [
+          { runeId: "c6", ability: "exhaust" },
+          { runeId: "c7", ability: "exhaust" },
+        ],
       },
       "dificil:3": {
         type: "standardMove",

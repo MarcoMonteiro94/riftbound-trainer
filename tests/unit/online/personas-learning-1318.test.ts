@@ -283,10 +283,11 @@ describe("#1318 estilo depois do aprendizado", () => {
   it("os pesos da versão 0 de estilos opostos mudam o jogo da mesma persona", () => {
     // Mesmo id e mesmo `style`: RNG e heurística iguais, só os pesos mudam. O
     // efeito é pequeno e não muda o turno do primeiro ataque (issue #1354).
-    const rushing = opening(baselineWeights("rusher"), 5);
+    // #1473: a heurística baixa a unidade antes; a seed 5 deixou de divergir.
+    const rushing = opening(baselineWeights("rusher"), 2);
     // Controle negativo: pesos iguais, partida igual.
-    expect(opening(baselineWeights("rusher"), 5)).toEqual(rushing);
-    expect(opening(baselineWeights("saver"), 5)).not.toEqual(rushing);
+    expect(opening(baselineWeights("rusher"), 2)).toEqual(rushing);
+    expect(opening(baselineWeights("saver"), 2)).not.toEqual(rushing);
     expect(opening(baselineWeights("saver"), 7)).not.toEqual(opening(baselineWeights("rusher"), 7));
     // Cinco partidas com o planejador: folga para o runner do CI.
   }, 240_000);

@@ -49,18 +49,18 @@ describe("measurement keys and decisions (#1467)", () => {
             "result": {
               "botPoints": 8,
               "error": null,
-              "points": 5,
-              "turns": 17,
+              "points": 6,
+              "turns": 15,
               "won": false,
             },
           },
           {
             "key": "r1-fixed|7|EclipseMain|0|diana-scorn-of-the-moon|heuristic|-|9852b9a1|facil|0|0|p1",
             "result": {
-              "botPoints": 8,
+              "botPoints": 7,
               "error": null,
-              "points": 5,
-              "turns": 18,
+              "points": 0,
+              "turns": 11,
               "won": false,
             },
           },
