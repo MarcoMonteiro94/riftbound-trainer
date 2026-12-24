@@ -9,7 +9,13 @@
 import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { FrozenReplay } from "../replay/frozen";
 import type { MatchReplay } from "@/lib/sim/replay/format";
-import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/engine";
+import {
+  canonicalJson,
+  type GameConfigInput,
+  type GameEndReason,
+  type Intent,
+  type Seat,
+} from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards";
 import type { SeatCosmetics } from "@/lib/cosmetics";
 import type { DeckMeta } from "./decks";
@@ -362,7 +368,15 @@ export class MemoryOnlineStore implements OnlineStore {
     progress: MatchProgress & { readonly seq: number },
   ): Promise<boolean> {
     const match = this.matches.get(matchId);
-    if (match === undefined || match.seq !== expectedSeq) return false;
+    if (match === undefined) return false;
+    if (match.seq !== expectedSeq) {
+      const last = match.intents.at(-1);
+      return (
+        match.seq === progress.seq &&
+        last !== undefined &&
+        canonicalJson(last) === canonicalJson(intent)
+      );
+    }
     this.matches.set(matchId, {
       ...match,
       intents: [...match.intents, intent],

@@ -12,7 +12,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, gt, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Intent } from "@/lib/sim/engine";
+import { canonicalJson, type Intent } from "@/lib/sim/engine";
 import {
   DEFAULT_ROOM_TTL_MS,
   type HistoryProgress,
@@ -254,7 +254,13 @@ export async function appendIntent(
     })
     .where(and(eq(onlineMatches.id, matchId), eq(onlineMatches.seq, expectedSeq)))
     .returning({ id: onlineMatches.id });
-  return updated.length > 0;
+  if (updated.length > 0) return true;
+  const [row] = await db.select().from(onlineMatches).where(eq(onlineMatches.id, matchId));
+  if (row === undefined) return false;
+  const stored = matchFromRow(row);
+  if (stored.seq !== progress.seq) return false;
+  const last = stored.intents.at(-1);
+  return last !== undefined && canonicalJson(last) === canonicalJson(intent);
 }
 
 /**

@@ -760,6 +760,11 @@ export class RoomRuntime {
     for (const extension of this.extensions) extension.onRoomDiscarded?.(room);
   }
 
+  /** API server stopping: extensions drop the timers still armed in memory. */
+  notifyServerStopped(): void {
+    for (const extension of this.extensions) extension.onServerStopped?.();
+  }
+
   async notifyMatchStarted(room: ActiveRoom, session: MatchSession): Promise<void> {
     for (const extension of this.extensions) {
       const result = extension.onMatchStarted?.(room, session);
