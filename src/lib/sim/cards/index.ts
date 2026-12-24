@@ -7,6 +7,7 @@ export * from "./catalog-page";
 export * from "./catalog";
 export * from "./to-card-definition";
 export * from "./deck-list";
+export * from "./sideboard";
 export * from "./deck-list-to-config";
 export * from "./decks/starters";
 export * from "./decks/tournament-decks";

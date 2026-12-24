@@ -51,6 +51,8 @@ export interface DeckList {
 export const MIN_MAIN_DECK_SIZE = 40;
 /** Copies of the same name in the Main Deck, the Chosen Champion included (103.3.b). */
 export const MAX_COPIES = 3;
+/** Cards in the sideboard, optional (Tournament Rules 403.3). */
+export const MAX_SIDEBOARD_SIZE = 10;
 /** Signature cards in a deck, regardless of name (103.3.d.1). */
 export const MAX_SIGNATURES = 3;
 
