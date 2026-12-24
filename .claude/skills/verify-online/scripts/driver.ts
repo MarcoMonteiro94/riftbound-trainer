@@ -279,6 +279,12 @@ async function openContext(
       window.localStorage.setItem("riftbound.autoResolveTriggers", "off");
     }
   });
+  // Os cenários são de um jogo (undo, espectador, fim de partida); o padrão é melhor de 3 (#1488).
+  await context.addInitScript(() => {
+    if (window.localStorage.getItem("riftbound.play.format") === null) {
+      window.localStorage.setItem("riftbound.play.format", "bo1");
+    }
+  });
   await context.addInitScript(() => {
     const clickEnter = () => {
       const enter = document.querySelector<HTMLButtonElement>('[data-testid="match-found-enter"]');

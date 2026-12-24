@@ -433,7 +433,7 @@ describe("flow report", () => {
 describe("onlineInitScripts (#1238)", () => {
   it("returns plain strings so tsx/esbuild never serializes __name into the browser", () => {
     const scripts = onlineInitScripts("ws://127.0.0.1:3001/ws");
-    expect(scripts).toHaveLength(2);
+    expect(scripts).toHaveLength(3);
     for (const script of scripts) {
       expect(typeof script).toBe("string");
       expect(script).not.toContain("__name");
@@ -441,5 +441,16 @@ describe("onlineInitScripts (#1238)", () => {
     expect(scripts[0]).toContain('"ws://127.0.0.1:3001/ws"');
     expect(scripts[1]).toContain("match-found-enter");
     expect(scripts[1]).toContain("setInterval");
+  });
+
+  it("keeps the harness on single games, so it can be watched and it ends (#1488)", () => {
+    const script = onlineInitScripts("ws://127.0.0.1:3001/ws")[2]!;
+    const stored = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    };
+    new Function("window", script)({ localStorage });
+    expect(stored.get("riftbound.play.format")).toBe("bo1");
   });
 });
