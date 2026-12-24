@@ -60,6 +60,23 @@ export function listPersonaVersions(
   });
 }
 
+/** Deck da última versão de cada persona; `null` sem a migration 0017. */
+export function latestPersonaDecks(db: PersonaVersionsDb): Promise<Record<string, string> | null> {
+  return unlessMissing<Record<string, string> | null>(null, async () => {
+    const result = await db.execute(sql`
+      select distinct on (persona_id) persona_id, deck_id
+      from persona_versions
+      order by persona_id, version desc
+    `);
+    return Object.fromEntries(
+      (result.rows as unknown as Pick<VersionRow, "persona_id" | "deck_id">[]).map((row) => [
+        row.persona_id,
+        row.deck_id,
+      ]),
+    );
+  });
+}
+
 /** `false` sem a migration 0017 ou quando o número de versão já existe. */
 export function appendPersonaVersion(
   db: PersonaVersionsDb,
@@ -117,13 +134,18 @@ export function personaRecentMatches(
  * Vitórias por Legend na temporada com o mesmo recorte das Estatísticas: dois
  * lados identificados (conta ou persona), não o mesmo, e sem espelhos.
  */
-export function legendResults(db: PersonaVersionsDb, season: string): Promise<LegendResult[]> {
+export function legendResults(
+  db: PersonaVersionsDb,
+  season: string,
+  since = 0,
+): Promise<LegendResult[]> {
   return unlessMissing<LegendResult[]>([], async () => {
     const result = await db.execute(sql`
       with played as materialized (
         select p1_legend, p2_legend, winner_seat
         from match_history
         where season = ${season}
+          and finished_at >= ${new Date(since).toISOString()}::timestamptz
           and p1_legend <> p2_legend
           and (p1_account_id is not null or p1_persona_id is not null)
           and (p2_account_id is not null or p2_persona_id is not null)

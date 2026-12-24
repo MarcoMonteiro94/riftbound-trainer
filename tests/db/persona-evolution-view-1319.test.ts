@@ -14,8 +14,8 @@ import {
   savePersonaMeasurements,
   type PersonaMeasurementInput,
 } from "@/lib/db/persona-measurements";
-import { appendPersonaVersion } from "@/lib/db/persona-versions";
-import { catalogVersion, findPersona, nextVersion } from "@/server/online/personas";
+import { appendPersonaVersion, listPersonaVersions } from "@/lib/db/persona-versions";
+import { catalogVersion, currentVersion, findPersona, nextVersion } from "@/server/online/personas";
 import { readPersonaEvolution } from "@/server/online/personas/evolution";
 import { createTestDatabase, requireDatabaseUrl, type TestDatabase } from "./support/test-database";
 
@@ -172,6 +172,31 @@ async function twoRounds(wins: number, difference: number, half: number): Promis
   );
   return ready();
 }
+
+describe("#1479 volta ao deck de origem", () => {
+  it("aparece no histórico como uma troca de deck, com o motivo", async () => {
+    await deckChange("kuroz7");
+    const persona = findPersona("kuroz7")!;
+    const [first] = (await listPersonaVersions(testDb.db, persona.id))!;
+    const reason =
+      "deck change: back to Kennen - Heart of the Tempest, which had fewer than 2 personas";
+    const back = nextVersion(
+      persona,
+      currentVersion(persona, [first!]),
+      { deckId: persona.tournamentDeckId, reason },
+      JAN11 + 1,
+    );
+    expect(await appendPersonaVersion(testDb.db, back)).toBe(true);
+    await save(rows("kuroz7"));
+
+    const [latest] = rowOf(await ready(), "kuroz7").detail.versions;
+    expect(latest).toMatchObject({
+      label: "v2",
+      note: `D${reason.slice(1)}`,
+      what: { kind: "deck", items: [{ from: "Rek'sai", to: "Kennen" }] },
+    });
+  });
+});
 
 describe("#1319 sem medição", () => {
   it("abre e explica sem a 0019 e sem a 0020", async () => {

@@ -10,6 +10,7 @@ import {
 } from "@/lib/sim/online";
 import {
   compatibleDecks,
+  countPersonaDecks,
   decideDeckSwitch,
   DECK_SWITCH_MIN_GAMES,
   DEFAULT_PERSONA_SETTINGS,
@@ -22,7 +23,8 @@ import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import type { RoomManagerOptions } from "@/server/online/room-types";
 
 export const V = 1 as const;
-export const NOON = Date.UTC(2026, 11, 22, 12, 0, 0);
+// Depois de `BOTS_IMPROVED_AT` (#1479): o histórico daqui conta para a troca.
+export const NOON = Date.UTC(2027, 0, 12, 12, 0, 0);
 /** Persona inquieta: troca quando perde e outra Legend compatível ganha mais. */
 export const PERSONA: Persona = {
   ...findPersona("IoniaOrBust")!,
@@ -130,6 +132,8 @@ export async function seedLosingStreak(store: MemoryOnlineStore): Promise<string
       finishedAt: newest - i * 1_000,
     }));
     const decision = decideDeckSwitch({
+      since: 0,
+      deckCounts: countPersonaDecks({}),
       persona: PERSONA,
       currentDeckId: START_DECK.id,
       samples,

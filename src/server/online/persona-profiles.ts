@@ -15,8 +15,10 @@
 import { seasonFor, type OnlineStore, type PersonaMatchSample } from "@/lib/sim/online";
 import { findTournamentDeck } from "@/lib/sim/cards";
 import {
+  BOTS_IMPROVED_AT,
   catalogProfile,
   catalogVersion,
+  countPersonaDecks,
   currentVersion,
   decideDeckSwitch,
   DECK_SWITCH_MIN_GAMES,
@@ -25,6 +27,8 @@ import {
   personaErrorRate,
   PRACTICE_GAMES,
   summarizeDeckRecord,
+  summarizeJudgedRecord,
+  type DeckCounts,
   type Persona,
   type PersonaMatchProfile,
   type PersonaVersion,
@@ -53,6 +57,12 @@ export class PersonaProfiles {
   private readonly reservations: string[] = [];
   /** Últimos nicks lidos com sucesso (#1467). */
   private nicks: ReadonlyMap<string, string> = new Map();
+  /**
+   * Fila das trocas de deck (#1479): contar, decidir e gravar uma persona de
+   * cada vez, para duas preparações não furarem o limite por deck. O servidor é
+   * um processo só.
+   */
+  private deckQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly host: PersonaProfilesHost) {}
 
@@ -157,9 +167,38 @@ export class PersonaProfiles {
     };
   }
 
+  private inDeckQueue<T>(task: () => Promise<T>): Promise<T> {
+    const turn = this.deckQueue.then(task);
+    this.deckQueue = turn.catch(() => {});
+    return turn;
+  }
+
+  /**
+   * Personas por deck, numa consulta só; `null` sem a contagem ou passado o
+   * prazo: uma leitura presa não pode segurar a fila.
+   */
+  private deckCounts(): Promise<DeckCounts | null> {
+    const read = this.host.store.latestPersonaDecks?.();
+    if (read === undefined) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+      const timer = this.host.schedule(() => resolve(null), PERSONA_PREPARE_TIMEOUT_MS);
+      read.then(
+        (latest) => {
+          timer.cancel();
+          resolve(latest === null ? null : countPersonaDecks(latest));
+        },
+        (error: unknown) => {
+          timer.cancel();
+          reject(error);
+        },
+      );
+    });
+  }
+
   /**
    * A versão com o deck da próxima partida. As Estatísticas só são lidas quando
-   * a troca é possível (partidas seguidas suficientes com o deck atual).
+   * a troca é possível (partidas seguidas suficientes com o deck atual), e a
+   * contagem por deck quando há troca ou volta a decidir.
    */
   private async switchDeck(
     persona: Persona,
@@ -169,34 +208,45 @@ export class PersonaProfiles {
   ): Promise<PersonaVersion> {
     const legend = findTournamentDeck(current.deckId)?.legend;
     if (legend === undefined) return current;
-    if (summarizeDeckRecord(samples, legend).streak < DECK_SWITCH_MIN_GAMES) return current;
+    const judged = summarizeJudgedRecord(samples, legend, BOTS_IMPROVED_AT);
+    const canSwitch = judged.streak >= DECK_SWITCH_MIN_GAMES;
+    if (!canSwitch && current.deckId === persona.tournamentDeckId) return current;
     try {
       const season = seasonFor(this.host.now());
-      const meta = (await this.host.store.legendResults?.(season)) ?? [];
-      const decision = decideDeckSwitch({
-        persona,
-        currentDeckId: current.deckId,
-        samples,
-        meta,
+      const meta = canSwitch
+        ? ((await this.host.store.legendResults?.(season, BOTS_IMPROVED_AT)) ?? [])
+        : [];
+      return await this.inDeckQueue(async () => {
+        if (expired()) return current;
+        const deckCounts = await this.deckCounts();
+        if (deckCounts === null) return current;
+        const decision = decideDeckSwitch({
+          persona,
+          currentDeckId: current.deckId,
+          samples,
+          meta,
+          deckCounts,
+          since: BOTS_IMPROVED_AT,
+        });
+        // Fora do prazo a partida já começou sem a troca: nada é gravado.
+        if (decision === null || expired()) return current;
+        const record = nextVersion(
+          persona,
+          current,
+          { deckId: decision.deckId, reason: decision.reason },
+          this.host.now(),
+        );
+        const saved = (await this.host.store.appendPersonaVersion?.(record)) ?? false;
+        if (!saved) return current;
+        this.host.logger.info("persona_deck_changed", {
+          personaId: persona.id,
+          version: record.version,
+          fromDeckId: current.deckId,
+          toDeckId: decision.deckId,
+          reason: decision.reason,
+        });
+        return record;
       });
-      // Fora do prazo a partida já começou com o catálogo: nada é gravado.
-      if (decision === null || expired()) return current;
-      const record = nextVersion(
-        persona,
-        current,
-        { deckId: decision.deckId, reason: decision.reason },
-        this.host.now(),
-      );
-      const saved = (await this.host.store.appendPersonaVersion?.(record)) ?? false;
-      if (!saved) return current;
-      this.host.logger.info("persona_deck_changed", {
-        personaId: persona.id,
-        version: record.version,
-        fromDeckId: current.deckId,
-        toDeckId: decision.deckId,
-        reason: decision.reason,
-      });
-      return record;
     } catch (error) {
       this.host.onError(error);
       return current;
@@ -213,6 +263,18 @@ export class PersonaProfiles {
       deckId: persona.tournamentDeckId,
       profile: catalogProfile(persona),
     });
+    const preparationOf = (
+      version: PersonaVersion,
+      samples: readonly PersonaMatchSample[],
+    ): PersonaPreparation => {
+      const legend = findTournamentDeck(version.deckId)?.legend ?? "";
+      return {
+        deckId: version.deckId,
+        profile: this.profileOf(persona, version, legend, samples),
+      };
+    };
+    // Lida a versão gravada, a demora na troca não devolve a persona ao catálogo.
+    let fallback = catalog;
     return this.withTimeout(
       persona.id,
       async (expired) => {
@@ -221,17 +283,11 @@ export class PersonaProfiles {
           this.recentMatches(persona),
           this.refreshNicks(),
         ]);
-        const version =
-          stored === null
-            ? catalogVersion(persona)
-            : await this.switchDeck(persona, stored, samples, expired);
-        const legend = findTournamentDeck(version.deckId)?.legend ?? "";
-        return {
-          deckId: version.deckId,
-          profile: this.profileOf(persona, version, legend, samples),
-        };
+        if (stored === null) return preparationOf(catalogVersion(persona), samples);
+        fallback = () => preparationOf(stored, samples);
+        return preparationOf(await this.switchDeck(persona, stored, samples, expired), samples);
       },
-      catalog,
+      () => fallback(),
     );
   }
 

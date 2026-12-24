@@ -9,6 +9,7 @@ import {
   catalogVersion,
   clampWeights,
   compatibleDecks,
+  countPersonaDecks,
   currentVersion,
   decideDeckSwitch,
   DECK_SWITCH_MIN_GAMES,
@@ -31,6 +32,9 @@ import {
 } from "@/server/online/personas";
 
 const NOW = Date.UTC(2026, 11, 22);
+
+/** Sem corte nem limite por deck (#1479): aqui vale só a regra da #1318. */
+const OPEN = { since: 0, deckCounts: countPersonaDecks({}) };
 
 /** Legend com que `persona` começa. */
 function catalogLegend(persona: Persona): string {
@@ -204,6 +208,7 @@ describe("#1318 troca de deck", () => {
   function firstSwitch(persona: Persona) {
     for (let n = DECK_SWITCH_MIN_GAMES; n < 80; n += 1) {
       const decision = decideDeckSwitch({
+        ...OPEN,
         persona,
         currentDeckId: persona.tournamentDeckId,
         samples: losses(catalogLegend(persona), n),
@@ -232,6 +237,7 @@ describe("#1318 troca de deck", () => {
     for (const persona of PERSONAS) {
       for (let n = DECK_SWITCH_MIN_GAMES; n < 60; n += 1) {
         const decision = decideDeckSwitch({
+          ...OPEN,
           persona,
           currentDeckId: persona.tournamentDeckId,
           samples: losses(catalogLegend(persona), n),
@@ -257,7 +263,13 @@ describe("#1318 troca de deck", () => {
         won: false,
         finishedAt: NOW + (played - i) * 60_000,
       }));
-      const input = { persona: restless, currentDeckId: restless.tournamentDeckId, samples, meta };
+      const input = {
+        ...OPEN,
+        persona: restless,
+        currentDeckId: restless.tournamentDeckId,
+        samples,
+        meta,
+      };
       if (decideDeckSwitch(input) !== null) switched += 1;
     }
     expect(switched).toBeGreaterThan(0);
@@ -266,6 +278,7 @@ describe("#1318 troca de deck", () => {
 
   it("não troca cedo, sem nada melhor nas Estatísticas, nem quem é fiel", () => {
     const base = {
+      ...OPEN,
       persona: restless,
       currentDeckId: restless.tournamentDeckId,
       samples: losses(catalogLegend(restless), DECK_SWITCH_MIN_GAMES - 1),
