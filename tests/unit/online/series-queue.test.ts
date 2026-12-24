@@ -12,6 +12,7 @@ import { loadOnlineConfig } from "@/server/online/config";
 import { Matchmaker } from "@/server/online/matchmaker";
 import type { PersonaSettings } from "@/server/online/personas";
 import { QueueService } from "@/server/online/queue-service";
+import { applyIntentEnvelope } from "@/server/online/room-match";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import { TEST_NICKS } from "./persona-test-nicks";
 
@@ -420,5 +421,78 @@ describe("#1487 personas in a best of 3", () => {
     const rooms = [...f.manager.runtime.roomsByCode.values()];
     expect(rooms.length).toBeGreaterThan(0);
     for (const room of rooms) expect(room.record.series).toBeUndefined();
+  });
+});
+
+describe("the format in the queue (#1488)", () => {
+  it("says a ticket and its match are best of 3, and nothing about a single game", async () => {
+    const f = setup();
+    const single = new TestConnection("single");
+    const first = new TestConnection("first");
+    const second = new TestConnection("second");
+    await join(f, single);
+    await join(f, first, { bestOf: 3 });
+    expect(queueState(single)).not.toHaveProperty("bestOf");
+    expect(queueState(first)).toMatchObject({ state: "waiting", bestOf: 3 });
+
+    await join(f, second, { bestOf: 3, deck: GAREN });
+    for (const connection of [first, second]) {
+      expect(queueState(connection)).toMatchObject({ state: "matched", bestOf: 3 });
+    }
+  });
+
+  it("tells a series page that Ranked made its ticket a series", async () => {
+    const f = setup({ rankedBestOf3: true });
+    const person = new TestConnection("person");
+    await join(f, person, { mode: "ranked" });
+    expect(queueState(person)).toMatchObject({ state: "waiting", bestOf: 3 });
+  });
+
+  it("says it when a persona takes the seat", async () => {
+    const f = setup({ persona: { enabled: true, maxConcurrentMatches: 3 } });
+    const person = new TestConnection("person");
+    await join(f, person, { bestOf: 3 });
+    await f.advance(20_000);
+    expect(queueState(person)).toMatchObject({ state: "matched", bestOf: 3 });
+  });
+});
+
+describe("a persona that lost a game of the series (#1488)", () => {
+  it("chooses who starts the next one, like any player", async () => {
+    const f = setup({ persona: { enabled: true, maxConcurrentMatches: 3 } });
+    const person = new TestConnection("person");
+    await join(f, person, { bestOf: 3 });
+    await f.advance(20_000);
+    const room = roomOf(f, person)!;
+    await f.manager.runtime.enqueueRoom(room, async () => {
+      await applyIntentEnvelope(f.manager.runtime, room, "p2", {
+        intentId: "persona-concedes",
+        expectedSeq: room.session!.seq,
+        intent: { type: "concede", seat: "p2" },
+      });
+    });
+    await f.manager.handleMessage(person, { type: "seriesReady", v: V, game: 2, swaps: [] });
+    await f.advance(30_000);
+    expect(room.record.series!.state!.games).toHaveLength(2);
+    await f.manager.handleMessage(person, {
+      type: "intent",
+      v: V,
+      intentId: "battlefield",
+      expectedSeq: room.session!.seq,
+      intent: { type: "chooseBattlefield", seat: "p1", index: 0 },
+    });
+    // Only the chooser may answer the turn order; the mulligan comes after it.
+    await f.advance(60_000);
+    expect(room.session!.state.turn.phase).toBe("mulligan");
+    const { log } = room.session!.snapshotFor("p1", {
+      clocks: f.manager.runtime.clocks(room),
+      presence: f.manager.runtime.presenceFor(room),
+      rematch: { status: "idle", votes: [] },
+      practice: false,
+      mode: "casual",
+    });
+    expect(log.map(({ intent }) => `${intent.type}:${intent.seat}`)).toContain(
+      "chooseTurnOrder:p2",
+    );
   });
 });

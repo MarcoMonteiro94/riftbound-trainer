@@ -297,6 +297,22 @@ export function submitSideboard(
   };
 }
 
+/**
+ * Takes a seat's ready back ("Change again"). The list it sent stays: it is
+ * what a new `seriesReady` replaces, and what starts if the window closes first.
+ */
+export function withdrawReady(series: SeriesState, seat: Seat, game: number): SubmitResult {
+  const refuse = (message: string): SubmitResult => ({ ok: false, code: "not_allowed", message });
+  const between = series.between;
+  if (series.winner !== null) return refuse("The series is over");
+  if (between === null) return refuse("The next game has already started");
+  if (game !== series.games.length + 1) return refuse("That game is not the next one");
+  return {
+    ok: true,
+    series: { ...series, between: { ...between, ready: { ...between.ready, [seat]: false } } },
+  };
+}
+
 /** Marks a series concede that will be settled by conceding the running game. */
 export function requestSeriesConcede(series: SeriesState, seat: Seat): SeriesState {
   return { ...series, concedeRequest: seat };
@@ -353,6 +369,7 @@ export function seriesView(series: SeriesState, viewer: Seat | null, now?: numbe
             sideboarding: between.sideboarding,
             chooser: last?.winner ? opponentOf(last.winner) : null,
             ready: { p1: between.ready.p1 === true, p2: between.ready.p2 === true },
+            canUnready: true,
           },
         }),
     // Counted on the previous game's list: swaps are one for one.

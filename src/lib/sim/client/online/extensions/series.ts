@@ -1,6 +1,6 @@
 /**
  * Extensão da melhor de 3 no controller remoto (#1488): guarda a mensagem
- * `series` e envia `seriesReady` e `seriesConcede`. O servidor manda a série de
+ * `series` e envia `seriesReady`, `seriesUnready` e `seriesConcede`. O servidor manda a série de
  * novo depois de cada `welcome` e `matchStart`, então um controller recriado não
  * precisa herdar nada.
  */
@@ -10,6 +10,7 @@ import { PROTOCOL_VERSION, type ClientMessage } from "@/lib/sim/online";
 import {
   canConcedeSeries,
   canSendReady,
+  canWithdrawReady,
   receiveSeries,
   requestRefused,
   requestSent,
@@ -21,6 +22,7 @@ import type { RemoteControllerExtension, RemoteControllerExtensionApi } from "..
 export interface SeriesExtension extends RemoteControllerExtension {
   get(): ClientSeries | null;
   ready(changes: SideboardChanges, api: RemoteControllerExtensionApi): boolean;
+  unready(api: RemoteControllerExtensionApi): boolean;
   concede(api: RemoteControllerExtensionApi): boolean;
 }
 
@@ -60,6 +62,14 @@ export function createSeriesExtension(): SeriesExtension {
         api,
       );
     },
+    unready(api) {
+      if (series === null || !canWithdrawReady(series, api.seat)) return false;
+      return request(
+        "unready",
+        { type: "seriesUnready", v: PROTOCOL_VERSION, game: series.view.game },
+        api,
+      );
+    },
     concede(api) {
       if (series === null || !canConcedeSeries(series)) return false;
       return request("concede", { type: "seriesConcede", v: PROTOCOL_VERSION }, api);
@@ -69,8 +79,8 @@ export function createSeriesExtension(): SeriesExtension {
         update(receiveSeries(series, message.series, api.seat, Date.now()), api);
         return true;
       }
-      // A recusa de um pedido da série chega como `error`.
-      if (message.type === "error" && series !== null && series.pending !== null) {
+      // Só o `error` que o servidor marca como da série mexe no pedido.
+      if (message.type === "error" && message.about === "series" && series?.pending) {
         update(requestRefused(series, message.message), api);
         return true;
       }

@@ -102,21 +102,16 @@ describe("OnlineRoom and the series (#1488)", () => {
     expect(controller.getSeries()?.view).toEqual(SERIES);
   });
 
-  it("gives the error of a refused series request to the series, only while one waits", () => {
+  it("gives the series only the errors the server marks as its own", () => {
     receive({ type: "series", v: 1, series: SERIES });
-    receive({ type: "error", v: 1, code: "not_allowed", message: "Something else" });
+    const refusal = { type: "error", v: 1, code: "storage_error", message: "Not saved" };
+    receive({ ...refusal, about: "series" });
     expect(controller.getSeries()?.error).toBeNull();
 
     act(() => void controller.concedeSeries());
-    receive({
-      type: "error",
-      v: 1,
-      code: "storage_error",
-      message: "The series could not be saved",
-    });
-    expect(controller.getSeries()).toMatchObject({
-      pending: null,
-      error: "The series could not be saved",
-    });
+    receive({ type: "error", v: 1, code: "rate_limited", message: "Too many messages" });
+    expect(controller.getSeries()).toMatchObject({ pending: "concede", error: null });
+    receive({ ...refusal, about: "series" });
+    expect(controller.getSeries()).toMatchObject({ pending: null, error: "Not saved" });
   });
 });

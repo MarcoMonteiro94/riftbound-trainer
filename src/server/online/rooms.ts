@@ -13,8 +13,8 @@
 import {
   DEFAULT_SWEEP_INTERVAL_MS,
   MAX_NAME_LENGTH,
-  PROTOCOL_VERSION,
   type ClientMessage,
+  isSeriesRequest,
 } from "@/lib/sim/online";
 import { dispatchRoomMessage, createRoomHandlers, type RoomHandlers } from "./handlers/registry";
 import { handleDisconnect } from "./handlers/presence";
@@ -108,12 +108,10 @@ export class RoomManager {
         await dispatchRoomMessage(this.runtime, connection, message, this.handlers);
       } catch (error) {
         this.runtime.onError(error);
-        this.runtime.send(connection, {
-          type: "error",
-          v: PROTOCOL_VERSION,
-          code: "internal_error",
-          message: "Something went wrong on the server",
-        });
+        const text = "Something went wrong on the server";
+        if (isSeriesRequest(message.type)) {
+          this.runtime.sendSeriesError(connection, "internal_error", text);
+        } else this.runtime.sendError(connection, "internal_error", text);
       }
     };
     const key = this.queueKeyFor(connection, message);

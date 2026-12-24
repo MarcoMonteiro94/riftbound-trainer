@@ -62,6 +62,8 @@ export interface RemoteMatchController extends MatchController {
   getSeries(): ClientSeries | null;
   /** Pronto para o próximo jogo, com as trocas. False quando nada foi enviado. */
   sendSeriesReady(changes: SideboardChanges): boolean;
+  /** Volta atrás no pronto; a lista enviada fica. False quando nada foi enviado. */
+  sendSeriesUnready(): boolean;
   concedeSeries(): boolean;
 }
 

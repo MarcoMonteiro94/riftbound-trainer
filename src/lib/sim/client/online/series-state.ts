@@ -7,14 +7,14 @@
 import type { Seat } from "@/lib/sim/engine";
 import type { SeriesView } from "@/lib/sim/online";
 
-export type SeriesRequest = "ready" | "concede";
+export type SeriesRequest = "ready" | "unready" | "concede";
 
 export interface ClientSeries {
   readonly view: SeriesView;
   /** Quando a janela entre jogos fecha, no relógio local (ms); null fora dela. */
   readonly deadlineAt: number | null;
   readonly pending: SeriesRequest | null;
-  /** Por que o último ready ou concede foi recusado. */
+  /** Por que o último pedido (ready, unready ou concede) foi recusado. */
   readonly error: string | null;
 }
 
@@ -34,12 +34,17 @@ export function receiveSeries(
         : now + between.remainingMs;
   const same =
     previous !== null && previous.view.game === view.game && previous.view.phase === view.phase;
-  const answered =
-    previous?.pending === "ready" ? !same || between?.ready[seat] === true : view.phase === "over";
+  const ready = between?.ready[seat] === true;
+  const answered: Record<SeriesRequest, boolean> = {
+    ready: !same || ready,
+    unready: !same || !ready,
+    concede: view.phase === "over",
+  };
+  const pending = previous?.pending ?? null;
   return {
     view,
     deadlineAt,
-    pending: answered ? null : (previous?.pending ?? null),
+    pending: pending === null || answered[pending] ? null : pending,
     error: same ? previous.error : null,
   };
 }
@@ -58,6 +63,12 @@ export const requestRefused = (series: ClientSeries, error: string): ClientSerie
 
 export const canSendReady = (series: ClientSeries): boolean =>
   series.view.phase === "between" && series.pending === null;
+
+/** "Change again": pronto, antes do próximo jogo, num servidor que aceita voltar. */
+export const canWithdrawReady = (series: ClientSeries, seat: Seat): boolean => {
+  const between = series.view.between;
+  return series.pending === null && between?.canUnready === true && between.ready[seat] === true;
+};
 
 export const canConcedeSeries = (series: ClientSeries): boolean =>
   series.view.phase !== "over" && series.pending === null;

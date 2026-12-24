@@ -109,6 +109,11 @@ function seriesRoom(bestOf: 3 | undefined): Pick<RoomRecord, "series"> {
   return bestOf === undefined ? {} : { series: { bestOf, state: null } };
 }
 
+/** Tells a socket that understands series that its ticket is a best of 3 (#1488). */
+function formatOf(connection: RoomConnection, bestOf: 3 | undefined): { readonly bestOf?: 3 } {
+  return connection.series === true && bestOf !== undefined ? { bestOf } : {};
+}
+
 /** Existing queue service for a runtime, if any (used by cleanup/shutdown). */
 export function queueServiceFor(rt: RoomRuntime): QueueService | undefined {
   return services.get(rt);
@@ -305,6 +310,7 @@ export class QueueService {
         mode: result.ticket.mode,
         position,
         ...(ownRating === undefined ? {} : { rating: ownRating }),
+        ...formatOf(connection, result.ticket.bestOf),
       });
       if (this.personaModeAllowed(result.ticket.mode)) {
         this.schedulePersonaTimer(rt, result.ticket);
@@ -955,6 +961,7 @@ export class QueueService {
       seat: "p1",
       token: humanToken,
       ...(ratings === undefined ? {} : { ratings }),
+      ...formatOf(entry.connection, ticket.bestOf),
     });
     this.personaTables.refresh();
   }
@@ -1145,6 +1152,7 @@ export class QueueService {
         seat: "p1",
         token: tokenP1,
         ...(matchedRatings === undefined ? {} : { ratings: matchedRatings }),
+        ...formatOf(p1Connection, match.p1.bestOf),
       });
     }
     if (p2Connection !== undefined) {
@@ -1158,6 +1166,7 @@ export class QueueService {
         seat: "p2",
         token: tokenP2,
         ...(matchedRatings === undefined ? {} : { ratings: matchedRatings }),
+        ...formatOf(p2Connection, match.p2.bestOf),
       });
     }
   }
