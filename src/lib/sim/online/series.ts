@@ -61,8 +61,7 @@ export function hurrySeries(
   const ready = SEATS.filter((seat) => between.ready[seat] === true);
   const waiting = ready.length === 1 && present[ready[0]!] && !present[opponentOf(ready[0]!)];
   if (waiting === (between.hurryAt !== undefined)) return series;
-  const { hurryAt: previous, ...rest } = between;
-  return { ...series, between: waiting ? { ...rest, hurryAt } : rest };
+  return { ...series, between: { ...between, hurryAt: waiting ? hurryAt : undefined } };
 }
 
 export interface SeriesState {
