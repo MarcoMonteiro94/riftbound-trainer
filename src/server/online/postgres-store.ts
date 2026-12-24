@@ -47,6 +47,7 @@ import {
   findRoomByCode,
   getMatch,
   listPlayingRooms as listPlayingRoomsRows,
+  listExpiredSeriesRooms as listExpiredSeriesRoomsRows,
   replaceHistory,
   setFinalHash,
   updateMatchStatus,
@@ -298,6 +299,10 @@ export class PostgresOnlineStore implements OnlineStore {
 
   legendResults(season: string, since?: number): Promise<LegendResult[]> {
     return this.run("legendResults", () => legendResultRows(this.db, season, since));
+  }
+
+  listExpiredSeriesRooms(now: number): Promise<RoomRecord[]> {
+    return this.run("listExpiredSeriesRooms", () => listExpiredSeriesRoomsRows(this.db, now));
   }
 
   sweep(now = this.now()): Promise<number> {

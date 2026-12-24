@@ -46,6 +46,7 @@ import {
 import {
   Matchmaker,
   MatchmakerError,
+  sameQueue,
   type MatchmakerMatch,
   type MatchmakerTicket,
 } from "./matchmaker";
@@ -102,6 +103,11 @@ export const RANKED_UNAVAILABLE_MESSAGE = "Ranked isn't available yet.";
 /** How often a waiting Casual ticket retries after a full persona quota. */
 export const PERSONA_RETRY_INTERVAL_MS = 10_000;
 const DEFAULT_ACCOUNT_ACTION_LIMIT: RateLimitConfig = { maxActions: 60, windowMs: 10_000 };
+
+/** The room fields of a ticket's format (#1487); nothing for a single game. */
+function seriesRoom(bestOf: 3 | undefined): Pick<RoomRecord, "series"> {
+  return bestOf === undefined ? {} : { series: { bestOf, state: null } };
+}
 
 /** Existing queue service for a runtime, if any (used by cleanup/shutdown). */
 export function queueServiceFor(rt: RoomRuntime): QueueService | undefined {
@@ -219,6 +225,18 @@ export class QueueService {
       rt.sendError(connection, "rate_limited", "Too many queue actions; slow down");
       return;
     }
+    // #1487: with the switch on, Ranked is best of 3 whatever the page asked for.
+    const bestOf = mode === "ranked" && rt.rankedBestOf3 ? 3 : message.bestOf;
+    if (bestOf === 3 && connection.series !== true) {
+      rt.sendError(
+        connection,
+        "not_allowed",
+        mode === "ranked" && rt.rankedBestOf3
+          ? "Reload the page to play Ranked"
+          : "Reload the page to play best of 3",
+      );
+      return;
+    }
 
     let ownRating: RankedProfileView | undefined;
     let ownRatingValue: number | undefined;
@@ -248,6 +266,7 @@ export class QueueService {
         ...(seatName === undefined ? {} : { name: seatName }),
         deck: message.deck ?? DEFAULT_DECK,
         mode,
+        ...(bestOf === undefined ? {} : { bestOf }),
         ...(ownRatingValue === undefined ? {} : { rating: ownRatingValue }),
       });
     } catch (error) {
@@ -507,11 +526,14 @@ export class QueueService {
    * O deck da próxima partida da persona. Ela só troca (#1318) entre partidas,
    * na preparação (`PersonaProfiles.prepare`), nunca numa sala já jogando.
    */
-  private resolvePersonaDeck(persona: Persona, deckId: string): Promise<ResolvedDeck> {
+  private resolvePersonaDeck(persona: Persona, deckId: string, bestOf?: 3): Promise<ResolvedDeck> {
+    const list = personaDeckList(persona, deckId);
+    // In a best of 3 the sideboard count is public, so a persona brings one (#1487).
+    const sideboard = personaTournamentDeck(persona, deckId).sideboard;
     return resolveDeckChoice(
       {
         kind: "list",
-        list: personaDeckList(persona, deckId),
+        list: bestOf === undefined || sideboard === undefined ? list : { ...list, sideboard },
         cosmetics: normalizeSeatCosmetics({ cardback: persona.cardBack }),
       },
       { deckName: personaDeckName(personaTournamentDeck(persona, deckId)) },
@@ -522,7 +544,11 @@ export class QueueService {
    * Banco e deck da persona, fora das filas do servidor (#1356). `null` sem
    * nick: a persona não joga.
    */
-  private async preparePersona(rt: RoomRuntime, persona: Persona): Promise<PreparedPersona | null> {
+  private async preparePersona(
+    rt: RoomRuntime,
+    persona: Persona,
+    bestOf?: 3,
+  ): Promise<PreparedPersona | null> {
     const preparation = await rt.personaProfiles.prepare(persona);
     const nick = rt.personaProfiles.nickOf(persona.id);
     if (nick === null) {
@@ -533,7 +559,7 @@ export class QueueService {
       persona,
       nick,
       ...preparation,
-      deck: await this.resolvePersonaDeck(persona, preparation.deckId),
+      deck: await this.resolvePersonaDeck(persona, preparation.deckId, bestOf),
     };
   }
 
@@ -713,9 +739,7 @@ export class QueueService {
     const now = rt.now();
     const waiting = this.matchmaker
       .tickets()
-      .some(
-        (other) => other.id !== ticket.id && other.mode === ticket.mode && other.expiresAt > now,
-      );
+      .some((other) => other.id !== ticket.id && sameQueue(other, ticket) && other.expiresAt > now);
     if (!waiting) return false;
     const match = this.matchmaker.takeMatch(now);
     if (match === null) {
@@ -780,7 +804,7 @@ export class QueueService {
     };
     const rating = ticket.mode === "ranked" ? this.personaRating(rt, persona) : undefined;
     rt.trackBackground(
-      Promise.all([this.preparePersona(rt, persona), rating])
+      Promise.all([this.preparePersona(rt, persona, ticket.bestOf), rating])
         .then(([prepared, personaRating]) =>
           rt.enqueue(async () => {
             done();
@@ -867,6 +891,7 @@ export class QueueService {
           hostSeat: "p1",
           seats,
           mode: ticket.mode,
+          ...seriesRoom(ticket.bestOf),
         });
       } catch (error) {
         if (messageOf(error).includes("already exists")) continue;
@@ -1033,6 +1058,7 @@ export class QueueService {
           hostSeat: "p1",
           seats,
           mode: match.mode,
+          ...seriesRoom(match.p1.bestOf),
         });
       } catch (error) {
         if (messageOf(error).includes("already exists")) continue;

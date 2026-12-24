@@ -106,6 +106,8 @@ export class RoomRuntime {
   readonly abandonedRoomTtlMs: number;
   /** Best of 3 (#1487): sideboarding window between games. */
   readonly seriesSideboardMs: number;
+  /** Best of 3 (#1487): every Ranked queue ticket is a series. Off by default. */
+  readonly rankedBestOf3: boolean;
   readonly getSavedDeck: GetSavedDeck | undefined;
   readonly verifyAccessToken: AccessTokenVerifier | undefined;
   readonly personaSettings: PersonaSettings;
@@ -140,6 +142,7 @@ export class RoomRuntime {
     this.finishedRoomTtlMs = options.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
     this.abandonedRoomTtlMs = options.abandonedRoomTtlMs ?? DEFAULT_ABANDONED_ROOM_TTL_MS;
     this.seriesSideboardMs = options.seriesSideboardMs ?? DEFAULT_SERIES_SIDEBOARD_MS;
+    this.rankedBestOf3 = options.rankedBestOf3 === true;
     this.getSavedDeck = options.getSavedDeck;
     this.verifyAccessToken = options.verifyAccessToken;
     this.personaSettings = { ...DEFAULT_PERSONA_SETTINGS, ...(options.persona ?? {}) };
@@ -261,6 +264,7 @@ export class RoomRuntime {
       await this.setRoomExpiry(room, this.roomTtlMs);
     }
     if (this.store.sweep !== undefined) {
+      await this.closeAbandonedSeries(now);
       try {
         await this.store.sweep(now);
       } catch (error) {
@@ -272,6 +276,37 @@ export class RoomRuntime {
       if (room.status === "lobby" && !this.hasNoOccupants(room)) continue;
       this.discardRoom(code, room);
       this.shortenedIdleRooms.delete(code);
+    }
+  }
+
+  /** Lets extensions keep what an abandoned series played, before the sweep. */
+  private async closeAbandonedSeries(now: number): Promise<void> {
+    let records: RoomRecord[];
+    try {
+      records = (await this.store.listExpiredSeriesRooms?.(now)) ?? [];
+    } catch (error) {
+      this.onError(error);
+      return;
+    }
+    for (const record of records) {
+      const room: ActiveRoom = {
+        record,
+        seats: record.seats,
+        conns: {},
+        ready: {},
+        resolvedDecks: {},
+        invalidDecks: {},
+        seed: undefined,
+        status: "playing",
+        session: null,
+        sentDefs: {},
+        rematch: idleRematch(),
+      };
+      try {
+        for (const extension of this.extensions) await extension.onSeriesAbandoned?.(room);
+      } catch (error) {
+        this.onError(error);
+      }
     }
   }
 

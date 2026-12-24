@@ -63,6 +63,8 @@ export interface MatchmakerEnqueueInput {
   readonly deck: DeckChoice;
   /** Matchmaking mode (default casual for old clients). */
   readonly mode?: MatchMode;
+  /** Best of 3 (#1487); absent is a single game. */
+  readonly bestOf?: 3;
   /** Current season rating for ranked tickets (default base rating). */
   readonly rating?: number;
 }
@@ -72,6 +74,8 @@ export interface MatchmakerTicket {
   readonly playerId: string;
   readonly accountId?: string;
   readonly mode: MatchMode;
+  /** Present only on best-of-3 tickets. */
+  readonly bestOf?: 3;
   readonly name: string;
   readonly deck: ResolvedDeck;
   /** Present only on ranked tickets. */
@@ -109,6 +113,11 @@ function sameAccount(a: MatchmakerTicket, b: MatchmakerTicket): boolean {
   return a.accountId !== undefined && b.accountId !== undefined && a.accountId === b.accountId;
 }
 
+/** Whether two tickets are in the same queue: same mode and same format (#1487). */
+export function sameQueue(a: MatchmakerTicket, b: MatchmakerTicket): boolean {
+  return a.mode === b.mode && a.bestOf === b.bestOf;
+}
+
 function distinctTickets(a: MatchmakerTicket, b: MatchmakerTicket): boolean {
   return a.playerId !== b.playerId && !sameAccount(a, b);
 }
@@ -142,14 +151,14 @@ export class Matchmaker {
     return this.queue.find((ticket) => ticket.playerId === playerId) ?? null;
   }
 
-  /** 1-based position among active waiting tickets of the same mode, or null if absent/expired. */
+  /** 1-based position among active waiting tickets of the same queue, or null if absent/expired. */
   positionFor(playerId: string, now = this.now()): number | null {
     const target = this.queue.find((ticket) => ticket.playerId === playerId);
     if (target === undefined) return null;
     if (target.expiresAt <= now) return null;
     let position = 0;
     for (const ticket of this.queue) {
-      if (ticket.mode !== target.mode) continue;
+      if (!sameQueue(ticket, target)) continue;
       if (ticket.expiresAt <= now) continue;
       position += 1;
       if (ticket === target) return position;
@@ -182,6 +191,12 @@ export class Matchmaker {
       throw new MatchmakerError(
         "not_allowed",
         "Leave the current queue before joining another mode",
+      );
+    }
+    if (existing !== undefined && existing.bestOf !== input.bestOf) {
+      throw new MatchmakerError(
+        "not_allowed",
+        "Leave the current queue before changing the format",
       );
     }
     if (input.accountId !== undefined) {
@@ -219,6 +234,7 @@ export class Matchmaker {
       playerId,
       ...(input.accountId === undefined ? {} : { accountId: input.accountId }),
       mode,
+      ...(input.bestOf === undefined ? {} : { bestOf: input.bestOf }),
       name: trimmedName === undefined || trimmedName === "" ? "Player" : trimmedName,
       deck,
       ...(rating === undefined ? {} : { rating }),
@@ -286,7 +302,7 @@ export class Matchmaker {
       const p1Index = this.queue.indexOf(p1);
       for (let newer = older + 1; newer < active.length; newer += 1) {
         const p2 = active[newer]!;
-        if (p1.mode !== p2.mode) continue;
+        if (!sameQueue(p1, p2)) continue;
         if (!distinctTickets(p1, p2)) continue;
         if (p1.mode === "casual") {
           const p2Index = this.queue.indexOf(p2);
@@ -345,7 +361,7 @@ export class Matchmaker {
       const a = ranked[i]!;
       for (let j = i + 1; j < ranked.length; j += 1) {
         const b = ranked[j]!;
-        if (!distinctTickets(a, b)) continue;
+        if (!sameQueue(a, b) || !distinctTickets(a, b)) continue;
         const diff = Math.abs((a.rating ?? BASE_RATING) - (b.rating ?? BASE_RATING));
         const olderEnqueuedAt = Math.min(a.enqueuedAt, b.enqueuedAt);
         const neededSeconds =

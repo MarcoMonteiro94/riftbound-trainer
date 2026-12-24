@@ -224,6 +224,10 @@ async function recordSeriesGame(
 export function createStatsExtension(rt: RoomRuntime): RoomExtension {
   return {
     name: "stats",
+    async onSeriesAbandoned(room) {
+      // Nothing left to hide from: the games played keep their records.
+      await recordSeriesRecords(rt, room);
+    },
     onSeriesFinished(room) {
       // Detached, like the replay of a single game.
       rt.trackBackground(recordSeriesRecords(rt, room));

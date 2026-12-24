@@ -13,6 +13,7 @@ import {
   startGame,
   submitSideboard,
   usedBattlefields,
+  abandonedSeriesResult,
   type ApplySideboard,
   type SeriesState,
 } from "@/lib/sim/online";
@@ -239,5 +240,28 @@ describe("best of 3 series rules (#1487)", () => {
   it("records each game result once", () => {
     const state = end(series(), { winner: "p1" });
     expect(end(state, { winner: "p2" })).toBe(state);
+  });
+});
+
+describe("an abandoned series (#1487)", () => {
+  const state = (...winners: (Seat | null | undefined)[]) =>
+    ({
+      winner: null,
+      games: winners.map((winner, index) => ({
+        matchId: `m${index + 1}`,
+        result: winner === undefined ? null : { winner, firstPlayer: "p1" },
+      })),
+    }) as unknown as SeriesState;
+
+  it("counts for whoever was ahead, on the last finished game", () => {
+    expect(abandonedSeriesResult(state("p2", null, undefined))).toEqual({
+      winner: "p2",
+      matchId: "m2",
+    });
+  });
+
+  it("counts for nobody when the games are level", () => {
+    expect(abandonedSeriesResult(state("p1", "p2", undefined))).toBeNull();
+    expect(abandonedSeriesResult(state(undefined))).toBeNull();
   });
 });

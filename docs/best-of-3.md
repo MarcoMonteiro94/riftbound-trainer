@@ -47,7 +47,9 @@ Regras por transição:
 - Sideboard: trocas 1 por 1 sobre a lista do jogo anterior (acumulam na série). Quem não responde
   até o prazo segue com o deck atual. Reenviar antes do próximo jogo substitui o envio anterior.
 
-Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem.
+Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem. Com um assento pronto e o outro
+desconectado, o próximo jogo começa em no máximo 30 s (persona conta como presente); se o ausente
+voltar antes, vale o prazo original.
 
 ## O que é gravado e onde
 
@@ -64,7 +66,11 @@ Prazos: 180 s com sideboard (`ONLINE_SIDEBOARD_MS`), 30 s sem.
 - `bo1` não grava a chave `series`: a linha da sala é a mesma de hoje.
 - Replay e detalhes esperam o fim da série porque trazem as listas dos dois: gravados após o jogo
   2, mostrariam ao oponente as trocas antes do jogo 3. Em jogo de série, o replay sai sem o campo
-  `sideboard`. Série abandonada (sala expira sem vencedor) fica sem replay e sem detalhes.
+  `sideboard`.
+- Série abandonada (os dois saem e a sala expira): antes de a varredura apagar a sala, os jogos já
+  jogados ganham replay e detalhes, e na Ranked a série conta para quem estava na frente em jogos
+  (Tournament Rules 407.4); empatada, não conta, como um `bo1` abandonado hoje. Para isso a sala
+  expirada com série aberta só é apagada pela varredura, não por quem tenta retomá-la.
 - As trocas passam por `applySideboard` (#1486), que revalida a lista inteira do próximo jogo.
 - Os decks registrados ficam na série; a revanche abre uma série nova a partir deles.
 
@@ -74,7 +80,12 @@ O cliente valida com schema estrito e um cliente antigo descarta mensagem com ca
 servidor antigo recusa campo extra no `hello`. Por isso:
 
 - Quem sabe jogar série abre o WebSocket com `?series=1` (o servidor antigo ignora a query).
-- `hello create` aceita `bestOf: 3` só de conexão com `?series=1`. Sala de treino e fila: `bo1`.
+- `hello create` aceita `bestOf: 3` só de conexão com `?series=1`. Sala de treino: `bo1`.
+- `queue join` aceita `bestOf: 3` (ausente = `bo1`), também só com `?series=1`; um ticket só pareia
+  com ticket do mesmo modo e formato. Um servidor antigo recusa o campo.
+- `ONLINE_RANKED_BO3=1` (desligado por padrão; ligar junto com a tela da #1488): todo ticket Ranked
+  vira `bo3`, a página sem `?series=1` recebe "Reload the page to play Ranked" e uma sala Ranked
+  `bo1` anterior à chave não faz revanche.
 - Assento de sala `bo3` sem `?series=1` é recusado com `not_allowed` ("This room plays best of 3.
   Reload the page to join.").
 - Ninguém assiste a uma série em aberto ("This best of 3 can be watched after it ends"): a projeção
@@ -118,15 +129,12 @@ jogo e de cada mudança:
 
 Jogam a série inteira. Entre jogos confirmam sem trocar cartas, depois de uma pausa de gente
 (`personaRematchDelayMs`). A escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas.
-Fila e mesas de persona são `bo1`, então hoje nenhuma persona entra numa série em produção.
-
-## Pendências (PR 2)
-
-- Série abandonada no meio (os dois saem e a sala expira): os jogos já jogados ficam sem replay e
-  sem detalhes no histórico, e a Ranked não conta a série.
+Numa fila `bo3` a persona entra quando uma pessoa busca em `bo3`, com a mesma espera e cota do
+`bo1`. Mesas persona x persona continuam `bo1`. Numa série a persona registra o sideboard do deck
+de torneio (a quantidade é pública), mas não troca.
 
 ## Fora desta parte
 
-Fila em `bo3` e a chave que torna o Ranked `bo3` (segundo PR desta issue); telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
+Telas; o texto do aviso de ordem de turno na UI (hoje diz "won the coin toss" e, do
 2º jogo em diante, quem escolhe é o perdedor); persona trocar cartas; replay de jogo 2+ aberto num
 site publicado antes desta mudança (o motor antigo não conhece os dois campos).

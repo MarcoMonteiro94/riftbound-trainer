@@ -22,6 +22,7 @@ import {
   type NewRoomRecord,
   type RoomRecord,
 } from "@/lib/sim/online/store";
+import { isOpenSeries } from "@/lib/sim/online/series";
 import { onlineMatches, onlineRooms } from "./schema";
 
 /** `NodePgDatabase` com ou sem o schema tipado (o teste usa sem). */
@@ -163,7 +164,10 @@ export async function findRoomByCode(
   const [row] = await db.select().from(onlineRooms).where(eq(onlineRooms.code, code));
   if (row === undefined) return null;
   if (row.expiresAt.getTime() <= now) {
-    await db.delete(onlineRooms).where(eq(onlineRooms.id, row.id));
+    // An open series waits for the sweep to close it (#1487).
+    if (!isOpenSeries(roomFromRow(row).series)) {
+      await db.delete(onlineRooms).where(eq(onlineRooms.id, row.id));
+    }
     return null;
   }
   return roomFromRow(row);
@@ -345,6 +349,24 @@ export async function listPlayingRooms(db: OnlineDb, now = Date.now()): Promise<
     .where(and(eq(onlineMatches.status, "playing"), gt(onlineRooms.expiresAt, new Date(now))))
     .orderBy(asc(onlineRooms.createdAt), asc(onlineRooms.id));
   return rows.map((row) => roomFromRow(row.room));
+}
+
+/** Expired rooms whose best of 3 is still open (#1487). */
+export async function listExpiredSeriesRooms(
+  db: OnlineDb,
+  now = Date.now(),
+): Promise<RoomRecord[]> {
+  const rows = await db
+    .select()
+    .from(onlineRooms)
+    .where(
+      and(
+        lte(onlineRooms.expiresAt, new Date(now)),
+        sql`${onlineRooms.seats} -> 'series' -> 'state' ->> 'id' is not null`,
+        sql`${onlineRooms.seats} -> 'series' -> 'state' ->> 'winner' is null`,
+      ),
+    );
+  return rows.map(roomFromRow);
 }
 
 /** Deletes rooms past `expiresAt` (matches in cascade) and returns how many went. */

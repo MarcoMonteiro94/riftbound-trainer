@@ -46,6 +46,8 @@ export interface RoomManagerOptions {
   readonly store?: OnlineStore;
   /** Best of 3 (#1487): sideboarding window between games (default 180 s). */
   readonly seriesSideboardMs?: number;
+  /** Best of 3 (#1487): Ranked queue matches are series (default off). */
+  readonly rankedBestOf3?: boolean;
   readonly now?: () => number;
   readonly newToken?: () => string;
   readonly newCode?: () => string;

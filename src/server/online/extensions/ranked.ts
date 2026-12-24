@@ -13,7 +13,12 @@
  */
 
 import type { GameEndReason, Seat } from "@/lib/sim/engine";
-import { PROTOCOL_VERSION, rankedResultForSeat, type RankedResultView } from "@/lib/sim/online";
+import {
+  PROTOCOL_VERSION,
+  abandonedSeriesResult,
+  rankedResultForSeat,
+  type RankedResultView,
+} from "@/lib/sim/online";
 import { PERSONA_RANKED_IDS } from "../personas";
 import type { ActiveRoom } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
@@ -106,6 +111,18 @@ export function createRankedExtension(rt: RoomRuntime): RoomExtension {
       if (!info.finished || room.record.mode !== "ranked") return;
       if (room.record.series !== undefined) return;
       sendResults(rt, room, info.session.matchId);
+    },
+    async onSeriesAbandoned(room) {
+      const series = room.record.series?.state;
+      if (room.record.mode !== "ranked" || !series) return;
+      const result = abandonedSeriesResult(series);
+      if (result === null) return;
+      await recordResult(rt, room, {
+        matchId: result.matchId,
+        winnerSeat: result.winner,
+        reason: "victory",
+        now: rt.now(),
+      });
     },
     async onSeriesFinished(room, info) {
       if (room.record.mode !== "ranked") return;

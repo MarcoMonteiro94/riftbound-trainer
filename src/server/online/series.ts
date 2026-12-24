@@ -8,6 +8,7 @@
 import {
   PROTOCOL_VERSION,
   endGame,
+  hurrySeries,
   seriesView,
   usedBattlefields,
   withoutSeriesConcede,
@@ -27,6 +28,8 @@ export const DEFAULT_SERIES_SIDEBOARD_MS = 180_000;
 export const SERIES_DRAW_MS = 30_000;
 /** Least time left to whoever comes back to a room that was out of memory. */
 export const SERIES_RESUME_MS = 30_000;
+/** Most a ready player waits for one who left before the next game. */
+export const SERIES_ABSENT_MS = 30_000;
 
 export function seriesOf(room: ActiveRoom): SeriesState | null {
   return room.record.series?.state ?? null;
@@ -136,15 +139,29 @@ export async function reconcileLoadedSeries(rt: RoomRuntime, room: ActiveRoom): 
   }
 }
 
+/** Shortens or restores the window as seats leave and return; true when saved. */
+export async function syncSeriesHurry(rt: RoomRuntime, room: ActiveRoom): Promise<boolean> {
+  const state = seriesOf(room);
+  if (state === null) return false;
+  // A persona has no socket and counts as present.
+  const present = { p1: rt.isSeatOccupied(room, "p1"), p2: rt.isSeatOccupied(room, "p2") };
+  const next = hurrySeries(state, present, rt.now() + SERIES_ABSENT_MS);
+  if (next === state) return false;
+  await saveSeries(rt, room, next);
+  return true;
+}
+
 /** Gives at least `SERIES_RESUME_MS` to answer; true when the deadline moved. */
 export async function extendSeriesDeadline(rt: RoomRuntime, room: ActiveRoom): Promise<boolean> {
   const state = seriesOf(room);
   if (state === null || state.between === null) return false;
   const earliest = rt.now() + SERIES_RESUME_MS;
-  if (state.between.deadlineAt >= earliest) return false;
+  // Who is present is judged again by the seats that come back.
+  const { hurryAt, ...between } = state.between;
+  if (hurryAt === undefined && between.deadlineAt >= earliest) return false;
   await saveSeries(rt, room, {
     ...state,
-    between: { ...state.between, deadlineAt: earliest },
+    between: { ...between, deadlineAt: Math.max(between.deadlineAt, earliest) },
   });
   return true;
 }
@@ -153,6 +170,7 @@ export async function extendSeriesDeadline(rt: RoomRuntime, room: ActiveRoom): P
 export async function publishSeries(rt: RoomRuntime, room: ActiveRoom): Promise<void> {
   const state = seriesOf(room);
   if (state === null) return;
+  await syncSeriesHurry(rt, room);
   broadcastSeries(rt, room);
   rt.notifySeriesChanged(room);
   if (state.winner !== null) await rt.notifySeriesFinished(room);

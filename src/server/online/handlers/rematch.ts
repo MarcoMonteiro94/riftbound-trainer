@@ -62,6 +62,21 @@ export async function castRematchVote(
   if (room.rematch.status === "starting" || room.rematch.votes.includes(seat)) {
     return { ok: true, started: room.rematch.status === "starting" };
   }
+  // #1487: a Ranked room from before the switch cannot rematch as a single game.
+  const personaTable =
+    room.seats.p1?.personaId !== undefined && room.seats.p2?.personaId !== undefined;
+  if (
+    rt.rankedBestOf3 &&
+    room.record.mode === "ranked" &&
+    room.record.series === undefined &&
+    !personaTable
+  ) {
+    return {
+      ok: false,
+      code: "not_allowed",
+      message: "Ranked is best of 3 now. Queue again to play.",
+    };
+  }
   const next = rematchViewWithVote(room.rematch, seat);
   const nextRecord = { ...room.record, rematchVotes: [...next.votes] };
   try {

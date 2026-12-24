@@ -44,6 +44,8 @@ export interface OnlineServerConfig {
   readonly disconnectGraceMs: number;
   /** Best of 3 (#1487): sideboarding window between games. */
   readonly seriesSideboardMs: number;
+  /** `ONLINE_RANKED_BO3` (#1487): Ranked queue matches are best of 3. */
+  readonly rankedBestOf3: boolean;
   readonly finishedRoomTtlMs: number;
   /** Short TTL after a playing room is abandoned by `leave` or disconnect. */
   readonly abandonedRoomTtlMs: number;
@@ -90,6 +92,7 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   actionTimeoutMs: DEFAULT_TIMEOUT_POLICY.actionTimeoutMs,
   disconnectGraceMs: DEFAULT_TIMEOUT_POLICY.disconnectGraceMs,
   seriesSideboardMs: DEFAULT_SERIES_SIDEBOARD_MS,
+  rankedBestOf3: false,
   finishedRoomTtlMs: DEFAULT_FINISHED_ROOM_TTL_MS,
   abandonedRoomTtlMs: DEFAULT_ABANDONED_ROOM_TTL_MS,
   sweepIntervalMs: DEFAULT_SWEEP_INTERVAL_MS,
@@ -325,6 +328,7 @@ export function loadOnlineConfig(
     shutdownTimeoutMs: parseEnvInt(env, "ONLINE_SHUTDOWN_TIMEOUT_MS", defaults.shutdownTimeoutMs, {
       min: 1,
     }),
+    rankedBestOf3: parseEnvBool(env.ONLINE_RANKED_BO3),
     personasEnabled: parseEnvBool(env.ONLINE_PERSONAS),
     personaMaxMatches: parseEnvInt(env, "ONLINE_PERSONA_MAX_MATCHES", defaults.personaMaxMatches, {
       min: 0,

@@ -301,6 +301,8 @@ export type ClientMessage =
       readonly name?: string;
       /** Casual when omitted (old clients keep the Quick match flow). */
       readonly mode?: MatchMode;
+      /** Best of 3 (#1487); only pairs with the same format. Absent is a single game. */
+      readonly bestOf?: 3;
       /** Supabase Auth access token optional (#1003), verified server-side. */
       readonly authToken?: string;
     }
@@ -741,6 +743,7 @@ export const clientQueueMessageSchema = z.strictObject({
   deck: deckChoiceSchema.optional(),
   name: nameSchema.optional(),
   mode: matchModeSchema.optional(),
+  bestOf: z.literal(3).optional(),
   authToken: authTokenSchema.optional(),
 });
 
