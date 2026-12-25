@@ -271,13 +271,19 @@ describe("determinize: the pool", () => {
     expect(copies(det, "p2", SCRIPTED_DEFS)).toEqual(copies(LAST, "p2", SCRIPTED_DEFS));
   });
 
-  it("throws when the opponent's pool cannot fill the hidden zones", () => {
-    const short: DeterminizePool = {
-      ...POOL,
-      p2: { ...POOL.p2, mainDeck: POOL.p2.mainDeck.slice(0, 5) },
-    };
+  // O pool do oponente é um palpite (#1521): curto, ele é repetido.
+  it("repeats an opponent's guess shorter than the hidden zones", () => {
+    const view = projectState(LAST, "p1");
+    const short = { ...POOL, p2: { ...POOL.p2, mainDeck: POOL.p2.mainDeck.slice(0, 5) } };
+    const det = determinize(view, "p1", SCRIPTED_DEFS, short, seedRng(1));
+    expect(projectState(det, "p1")).toEqual(view);
+    assertConservation(det);
+  });
+
+  it("throws when the opponent's pool is empty", () => {
+    const empty = { ...POOL, p2: { ...POOL.p2, mainDeck: [] } };
     expect(() =>
-      determinize(projectState(LAST, "p1"), "p1", SCRIPTED_DEFS, short, seedRng(1)),
+      determinize(projectState(LAST, "p1"), "p1", SCRIPTED_DEFS, empty, seedRng(1)),
     ).toThrow(DeterminizeError);
   });
 
@@ -354,6 +360,16 @@ describe("determinize: Facedown cards come from cards with Hidden", () => {
     const det = determinize(view, "p1", DEFS, pool, seedRng(1));
     expect(det.battlefields[0]!.facedown).toBe(facedown);
     expect(projectState(det, "p1")).toEqual(view);
+  });
+
+  it("draws a guessed Facedown from `hidden` when the guess has no card with Hidden", () => {
+    const { state } = withFacedown();
+    const view = projectState(state, "p1");
+    const guess = { ...POOL, p2: { ...POOL.p2, hidden: ["b-hider"] } };
+    const det = determinize(view, "p1", DEFS, guess, seedRng(1));
+    expect(det.cards[det.battlefields[0]!.facedown!]!.defId).toBe("b-hider");
+    expect(projectState(det, "p1")).toEqual(view);
+    assertConservation(det);
   });
 
   it("throws when no card with Hidden is left for the Facedown", () => {

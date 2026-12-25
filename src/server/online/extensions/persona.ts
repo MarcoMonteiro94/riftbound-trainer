@@ -425,6 +425,14 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
           personaId: persona.id,
           ...cut,
         }),
+      onFallback: (fallback) =>
+        rt.logger.info("persona_search_fallback", {
+          roomCode: room.record.code,
+          matchId,
+          seat,
+          personaId: persona.id,
+          ...fallback,
+        }),
       profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
       ownDeck: session.config.players[seat],
     };

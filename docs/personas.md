@@ -350,6 +350,17 @@ desenvolvimento, então 2 s lá valiam 0,77 s aqui, e a jogada que saía era a d
 linha curta, sem deixar rastro no log. Todo corte agora aparece como
 `persona_search_time_limit`, com a duração, as jogadas simuladas e o `seq`.
 
+A busca também não desiste em silêncio (#1521). Quando o planejador entrega a
+jogada à heurística sem ser por desenho (mulligan, decisão pendente e jogada
+única são), o servidor registra `persona_search_fallback` com `seq`, motivo
+(`determinize`, `engine`, `budget` ou `no_plan`) e a mensagem do erro, sem nick.
+O pool do oponente é um palpite pela Legend: sem carta com Hidden para uma
+Facedown, sorteia entre as que as cores da Legend permitem; com menos cartas que
+as ocultas (Main Deck acima de 40), repete a lista.
+Limite conhecido: contra uma Legend fora dos decks de torneio o palpite é a união
+das 8 listas, com cartas de cores que o oponente não joga (a busca roda, mas
+prevê pior).
+
 Três travas em `search-queue.ts` devolvem a jogada à
 heurística sem ruído, para a partida das outras pessoas não parar:
 

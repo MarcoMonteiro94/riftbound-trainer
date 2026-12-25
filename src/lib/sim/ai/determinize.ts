@@ -27,6 +27,9 @@
  *
  * - mão, deck e Facedown do oponente vêm do pool principal dele; cada Facedown
  *   vem de uma carta com Hidden (811);
+ * - o pool do oponente é um palpite e pode errar (#1521): sem carta com Hidden
+ *   para uma Facedown, sorteia de `hidden`; com menos cartas que as ocultas (um
+ *   Main Deck maior que o palpite), repete a lista;
  * - o Main Deck do próprio assento é embaralhado: ele sabe o conteúdo, não a
  *   ordem; o Rune Deck, idem.
  *
@@ -78,6 +81,8 @@ export interface SeatPool {
   /** Main Deck mais a Chosen Champion. */
   readonly mainDeck: readonly string[];
   readonly runeDeck: readonly string[];
+  /** Cartas com Hidden para uma Facedown que o `mainDeck` de um palpite não cobre. */
+  readonly hidden?: readonly string[];
 }
 
 export type DeterminizePool = Readonly<Record<Seat, SeatPool>>;
@@ -246,14 +251,27 @@ export function determinize(
     const runes = mine.filter((h) => h.zone === "runeDeck");
 
     let left = remainingPool(pool[owner].mainDeck, takenMain[owner]);
-    need(owner, "main deck", left.length, facedown.length + hand.length + main.length);
+    const wanted = facedown.length + hand.length + main.length;
+    while (!isOwn(owner) && left.length < wanted && pool[owner].mainDeck.length > 0) {
+      left = [...left, ...pool[owner].mainDeck];
+    }
+    need(owner, "main deck", left.length, wanted);
     // 811: uma carta Facedown tem Hidden.
+    const isHidden = (defId: string) => defs[defId]?.keywords?.some((k) => k.id === "hidden");
     for (const info of facedown) {
       const candidates = left
         .map((defId, at) => ({ defId, at }))
-        .filter(({ defId }) => defs[defId]?.keywords?.some((k) => k.id === "hidden"));
+        .filter(({ defId }) => isHidden(defId));
       if (candidates.length === 0) {
-        throw new DeterminizeError(`No card with Hidden left in ${owner}'s pool for ${info.zone}`);
+        // De fora do `mainDeck`: não gasta nenhuma das cartas dele.
+        const outside = isOwn(owner) ? [] : (pool[owner].hidden ?? []).filter(isHidden);
+        if (outside.length === 0) {
+          throw new DeterminizeError(
+            `No card with Hidden left in ${owner}'s pool for ${info.zone}`,
+          );
+        }
+        assign(info, outside[draw(outside.length)]!);
+        continue;
       }
       const picked = candidates[draw(candidates.length)]!;
       assign(info, picked.defId);

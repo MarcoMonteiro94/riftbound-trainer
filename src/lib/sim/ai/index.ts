@@ -51,6 +51,7 @@ export {
   TURN_PLANNER_BUDGETS,
   type TurnPlanner,
   type TurnPlannerDecision,
+  type TurnPlannerFallback,
   type TurnPlannerOptions,
   type TurnPlannerPause,
   type TurnPlannerWeights,
