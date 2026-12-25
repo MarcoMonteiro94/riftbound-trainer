@@ -135,7 +135,10 @@ Triagem contra o Master do #1500 nos 8 decks de torneio, deck espelhado,
 assentos trocados na mesma seed, 400 partidas (seed 3400000): 57,0%
 [52,7; 61,3] (IC95% pareado), com 5% a mais de CPU por partida.
 
-CONFIRMATION
+Confirmação em seed nova (9600000), 300 partidas: 54,0% [49,1; 58,9], CPU
+10,0 s × 9,6 s por partida. O piso fica abaixo de 50%; somando as 700 partidas
+das duas seeds, 55,7% [52,5; 58,9]. O ganho é pequeno e perto do limite do que
+essas amostras separam.
 
 A arena repete a comparação com o Master anterior sem a força:
 
