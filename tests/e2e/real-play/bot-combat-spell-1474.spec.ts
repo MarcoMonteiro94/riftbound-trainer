@@ -14,7 +14,7 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 12;
+const SEED = 9964;
 
 const logText = async (page: Page): Promise<string> =>
   (
@@ -30,7 +30,7 @@ async function playKeeper(page: Page): Promise<void> {
   await answer(page, false);
 }
 
-// #1474: deck Irelia só com runas Calm nos dois lados, seed 12, nível normal. O bot tem En Garde
+// #1474: deck Irelia só com runas Calm nos dois lados, seed 9964, nível normal. O bot tem En Garde
 // desde o segundo turno dele e runas prontas; na main anterior ele a jogava no próprio turno, sem combate.
 // Turno 3 do jogador: o Keeper dele ataca o Keeper do bot (2 × 2, os dois morreriam). Com En Garde o
 // Keeper do bot fica com 4, mata o atacante, sobrevive e segura o campo.

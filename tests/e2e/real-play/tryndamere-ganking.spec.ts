@@ -10,10 +10,10 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 1;
+const SEED = 182;
 
 // #831: Tryndamere - Wrathful prints [Ganking] ("I can move from battlefield to battlefield").
-// Seed 1 + tryndamere: Tryndamere is in the opening hand; played on turn 4, moved from Your Base
+// Seed 182 + tryndamere: Tryndamere is in hand by turn 4; played then, moved from Your Base
 // to Altar to Unity on turn 5, then on turn 6 it can Standard Move to another battlefield
 // (Trifarian War Camp) instead of only returning to Your Base. Everything is played from the hand.
 test("Tryndamere - Wrathful moves from one battlefield to another with Ganking (#831)", async ({

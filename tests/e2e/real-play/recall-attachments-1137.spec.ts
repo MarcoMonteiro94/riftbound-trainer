@@ -12,12 +12,12 @@ import {
   startMatch,
   turnNumber,
 } from "../../../scripts/play/driver";
-import { RECALL_ATTACHMENT_DECK } from "./decks";
+import { RECALL_ATTACHMENT_DECK, RECALL_BOT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 6;
+const SEED = 732;
 const CAMP = "Trifarian War Camp";
 
 const logText = async (page: Page): Promise<string> =>
@@ -57,7 +57,8 @@ async function answerDecision(page: Page): Promise<boolean> {
 
 // #1137: Combat Cleanup step 3d (468.1.a.2) recalls the Attackers when Defenders are still
 // present. The recall is not a Move (459, 460), and Attached cards go with their Top-Most
-// Card (718.5.c). Fixed deck + seed 6: turn 1 plays Scuttle Crab (0 Might); on turn 5 Cull
+// Card (718.5.c). Fixed decks + seed 732 (the bot deck can only pay for Faithful Manufactor):
+// turn 1 plays Scuttle Crab (0 Might); on turn 5 Cull
 // (+1 Might) is equipped to it and Back Off stuns the bot's Faithful Manufactor (3 Might) at
 // Trifarian War Camp. Moving Scuttle Crab in opens a Combat Showdown where both units survive
 // (2 damage to the Manufactor, 0 from the Stunned defender), so step 3d recalls the equipped attacker:
@@ -78,7 +79,12 @@ test("an equipped attacker recalled by Combat Cleanup takes its Attachment to th
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
   });
 
-  await startMatch(page, { deck: RECALL_ATTACHMENT_DECK, seed: SEED, skipAnimation: true });
+  await startMatch(page, {
+    deck: RECALL_ATTACHMENT_DECK,
+    opponent: RECALL_BOT_DECK,
+    seed: SEED,
+    skipAnimation: true,
+  });
 
   // Turn 1: Scuttle Crab into the Base (printed 0 Might, Deathknell).
   await playFromHand(page, "Scuttle Crab");

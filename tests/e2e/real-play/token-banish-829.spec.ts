@@ -69,13 +69,13 @@ async function expectCleanResolution(
 }
 
 test("Temporal Breach banishes a token without crashing", async ({ page, proof }) => {
-  proof.seed = 17;
+  proof.seed = 19;
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
   });
-  await startMatch(page, { deck: "ekko-breach", seed: 17, skipAnimation: true });
+  await startMatch(page, { deck: "ekko-breach", seed: 19, skipAnimation: true });
   await prepareMechOnBattlefield(page);
   proof.note("Mech token moved to a battlefield; Base shows no Mech");
   await proof.shot("1-token-on-battlefield");
