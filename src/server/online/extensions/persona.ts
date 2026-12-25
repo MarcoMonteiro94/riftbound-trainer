@@ -37,7 +37,7 @@ import {
   personaTurnDelayMs,
   type PersonaMatchProfile,
 } from "../personas";
-import { PERSONA_SEARCH_DEADLINE_MS, type SearchOutcome } from "../search-queue";
+import { PERSONA_SEARCH_DEADLINE_MS, type SearchDrop, type SearchOutcome } from "../search-queue";
 import { applyIntentEnvelope, type ApplyIntentOutcome } from "../room-match";
 import { castRematchVote } from "../handlers/rematch";
 import { readySeriesSeat } from "../handlers/series";
@@ -408,6 +408,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     return {
       againstPerson,
       matchId: session.matchId,
+      now: () => performance.now(),
       profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
       ownDeck: session.config.players[seat],
     };
@@ -866,6 +867,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       const againstPerson = !isTable(room);
       const brain = brainFor(room, state, seat, persona, againstPerson);
       const flag = { cancelled: false };
+      let dropped: SearchDrop | undefined;
       const search = rt.personaSearch.run(
         () => searchPersonaIntent(input, persona, matchId, brain, againstPerson),
         () => flag.cancelled,
@@ -877,6 +879,10 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
             rt.actionTimeoutMs > 0
               ? Math.min(PERSONA_SEARCH_DEADLINE_MS, rt.actionTimeoutMs / 2)
               : PERSONA_SEARCH_DEADLINE_MS,
+          heavy: brain.heavy === true,
+          onDrop: (reason) => {
+            dropped = reason;
+          },
         },
       );
       search.catch(() => {});
@@ -897,12 +903,14 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
               if (state.moves.get(seat) !== next) return;
               state.moves.delete(seat);
               if (outcome === null) {
-                rt.logger.info("persona_search_deadline", {
+                const late = dropped !== "busy" && dropped !== "stalled";
+                rt.logger.info(late ? "persona_search_deadline" : "persona_search_dropped", {
                   roomCode: room.record.code,
                   matchId,
                   seat,
                   seq,
                   personaId: persona.id,
+                  ...(late ? {} : { reason: dropped }),
                 });
               }
               await runMove(room, state, seat, next, outcome, () => {

@@ -62,12 +62,12 @@ describe("#1315 persona config", () => {
 });
 
 describe("#1356 planner switch", () => {
-  it("plays the heuristic unless ONLINE_PERSONA_PLANNER=1", () => {
+  it("plays the heuristic unless ONLINE_PERSONA_PLANNER asks for the planner", () => {
     for (const env of [{}, { ONLINE_PERSONA_PLANNER: "0" }]) {
       expect(serverPersonaPlayer(loadOnlineConfig(env))).toBe(heuristicPersonaPlayer);
     }
     const on = loadOnlineConfig({ ONLINE_PERSONA_PLANNER: "1" });
-    expect(serverPersonaPlayer(on)).toBe(plannerPersonaPlayer);
+    expect(serverPersonaPlayer(on).name).toBe(`planner-vs-people:${plannerPersonaPlayer.name}`);
   });
 });
 
