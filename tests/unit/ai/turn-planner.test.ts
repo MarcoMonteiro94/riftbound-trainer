@@ -489,3 +489,54 @@ describe("turn planner: plan reuse", () => {
     expect(planner.lastDecision()).toMatchObject({ source: "reuse", simulatedPlays: 0 });
   }, 30_000);
 });
+
+describe("turn planner: time limit for the host (#1500)", () => {
+  const state = buildState({
+    p1: {
+      hand: ["a-unit-1", "a-unit-2"],
+      base: ["a-unit-3"],
+      runes: ["a-rune-fury", "a-rune-calm", "a-rune-fury", "a-rune-calm"],
+      mainDeck: ["a-unit-5"],
+    },
+    p2: { base: ["b-unit-1"], mainDeck: ["b-unit-3", "b-unit-4"] },
+  });
+  const decide = (overrides: Partial<Parameters<typeof createTurnPlanner>[0]>) => {
+    const planner = plannerFor(state, DECK_DEFS, overrides);
+    const input = inputAt(state, "p1", DECK_DEFS, 7);
+    const intent = planner.choose(input);
+    expect(input.legal).toContainEqual(intent);
+    return planner.lastDecision()!;
+  };
+  /** Um relógio que anda `step` ms a cada leitura. */
+  const clock = (step: number) => {
+    let time = 0;
+    return () => (time += step);
+  };
+
+  it("stops simulating when the time is up and still answers a legal intent", () => {
+    const free = decide({});
+    const capped = decide({ now: clock(1), timeLimitMs: 12 });
+    expect(capped.simulatedPlays).toBeGreaterThan(0);
+    expect(capped.simulatedPlays).toBeLessThan(free.simulatedPlays);
+    expect(capped.budgetExhausted).toBe(true);
+  });
+
+  it("answers from the heuristic when there is no time to simulate anything", () => {
+    const decision = decide({ now: clock(1000), timeLimitMs: 1 });
+    expect(decision.simulatedPlays).toBe(0);
+    expect(decision.source).toBe("heuristic");
+  });
+
+  it("decides the same as without a clock while there is time left", () => {
+    const free = decide({});
+    const timed = decide({ now: () => 0, timeLimitMs: 1000 });
+    expect(timed.intent).toEqual(free.intent);
+    expect(timed.simulatedPlays).toBe(free.simulatedPlays);
+  });
+
+  it("rejects a time limit that is not a positive number", () => {
+    expect(() => plannerFor(state, DECK_DEFS, { now: () => 0, timeLimitMs: 0 })).toThrow(
+      /timeLimitMs/,
+    );
+  });
+});

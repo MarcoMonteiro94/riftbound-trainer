@@ -41,6 +41,12 @@
  * gerador (`search`). O host online pode pausar entre jogadas e não travar a
  * CPU dividida do servidor. `choose` apenas drena o gerador.
  *
+ * Quem precisa de resposta no prazo (o worker do Play vs Bot, #1500) injeta o
+ * relógio (`now`) e um teto por decisão (`timeLimitMs`): a busca no turno usa
+ * 60% do teto e a resposta do oponente o resto, como no orçamento de jogadas.
+ * Estourado o teto, vale o melhor visto ou o heurístico. Sem `now` a busca é
+ * determinista.
+ *
  * ## Reaproveitar o plano
  *
  * Depois de escolher, o plano continua guardado com o hash da projeção
@@ -151,6 +157,10 @@ export interface TurnPlannerOptions {
    * yield por jogada simulada.
    */
   readonly pauseInLegal?: boolean;
+  /** Relógio monotônico injetado pelo host, para `timeLimitMs`. */
+  readonly now?: () => number;
+  /** Teto de tempo por decisão (ms); só vale com `now`. */
+  readonly timeLimitMs?: number;
 }
 
 /** Três orçamentos medidos na arena para escolher o do servidor. */
@@ -194,6 +204,8 @@ interface NormalizedOptions {
   readonly name: string;
   readonly base: Bot;
   readonly pauseInLegal: boolean;
+  readonly now: (() => number) | null;
+  readonly timeLimitMs: number | null;
 }
 
 function normalize(options: TurnPlannerOptions): NormalizedOptions {
@@ -220,6 +232,10 @@ function normalize(options: TurnPlannerOptions): NormalizedOptions {
   if (!Number.isInteger(maxOwnPlays) || maxOwnPlays < 1) {
     throw new Error("createTurnPlanner: maxOwnPlays must be a positive integer");
   }
+  const timeLimitMs = options.timeLimitMs ?? null;
+  if (timeLimitMs !== null && !(Number.isFinite(timeLimitMs) && timeLimitMs > 0)) {
+    throw new Error("createTurnPlanner: timeLimitMs must be a finite number > 0");
+  }
   const weights: TurnPlannerWeights = { ...DEFAULT_TURN_PLANNER_WEIGHTS, ...options.weights };
   for (const [key, value] of Object.entries(weights)) {
     if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -238,6 +254,8 @@ function normalize(options: TurnPlannerOptions): NormalizedOptions {
     maxOwnPlays,
     name: options.name ?? "planner",
     pauseInLegal: options.pauseInLegal === true,
+    now: options.now ?? null,
+    timeLimitMs,
     base: options.heuristic ?? heuristicBot,
   };
 }
@@ -259,6 +277,14 @@ function intentKey(intent: IntentInput): string {
 interface Budget {
   used: number;
   limit: number;
+  /** Instante (do relógio do host) em que a fase atual acaba; infinito sem teto. */
+  deadline: number;
+  readonly now: (() => number) | null;
+}
+
+/** Acabaram as jogadas simuladas ou o tempo da fase. */
+function spent(budget: Budget): boolean {
+  return budget.used >= budget.limit || (budget.now !== null && budget.now() >= budget.deadline);
 }
 
 type SimApply =
@@ -272,7 +298,7 @@ function* applySim(
   rules: EngineRules,
   budget: Budget,
 ): Generator<TurnPlannerPause, SimApply, void> {
-  if (budget.used >= budget.limit) return { ok: false, reason: "budget" };
+  if (spent(budget)) return { ok: false, reason: "budget" };
   budget.used += 1;
   yield { simulatedPlays: budget.used, budget: budget.limit };
   try {
@@ -928,7 +954,7 @@ function* compareOptions(
     simulatedPlays: budget.used,
     plannedActions: [best.intent],
     score: best.score,
-    budgetExhausted: budget.used >= budget.limit,
+    budgetExhausted: spent(budget),
   };
 }
 
@@ -943,7 +969,7 @@ function heuristicChoice(
     simulatedPlays: budget.used,
     plannedActions: [],
     score: null,
-    budgetExhausted: budget.used >= budget.limit,
+    budgetExhausted: spent(budget),
   };
 }
 
@@ -1008,7 +1034,16 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
     }
     const totalLimit = opts.budget;
     const beamLimit = Math.max(1, Math.floor(totalLimit * 0.6));
-    const budget: Budget = { used: 0, limit: beamLimit };
+    const clock = opts.timeLimitMs === null ? null : opts.now;
+    const startedAt = clock === null ? 0 : clock();
+    const timeAfter = (share: number) =>
+      clock === null ? Number.POSITIVE_INFINITY : startedAt + opts.timeLimitMs! * share;
+    const budget: Budget = {
+      used: 0,
+      limit: beamLimit,
+      deadline: timeAfter(0.6),
+      now: clock,
+    };
     const setup = input.legal.some(
       (intent) =>
         intent.type === "mulligan" ||
@@ -1086,7 +1121,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       let current = world;
       let done = false;
       for (let count = 0; count < MAX_RESPONSE_STEPS && !done; count++) {
-        if (budget.used >= budget.limit) break;
+        if (spent(budget)) break;
         if (current.status.kind === "finished") {
           const score = evaluatePosition(current, seat, opts.defs, rules, opts.weights);
           const plan: Plan = {
@@ -1175,13 +1210,13 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
     }
 
     for (let depth = 0; depth < opts.maxOwnPlays && active.length > 0; depth++) {
-      if (budget.used >= budget.limit) {
+      if (spent(budget)) {
         exhausted = true;
         break;
       }
       const nextNodes: Node[] = [];
       for (const node of active) {
-        if (budget.used >= budget.limit) {
+        if (spent(budget)) {
           exhausted = true;
           break;
         }
@@ -1205,7 +1240,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           rules,
         );
         for (const candidate of candidates) {
-          if (budget.used >= budget.limit) {
+          if (spent(budget)) {
             exhausted = true;
             break;
           }
@@ -1336,6 +1371,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
     }
     if (top.length === 0) top.push(terminals[0]!);
     budget.limit = totalLimit;
+    budget.deadline = timeAfter(1);
     interface Track {
       readonly plan: Plan;
       state: GameState;
@@ -1357,11 +1393,11 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
     // Os planos avançam juntos: se o orçamento acabar, todos têm a mesma
     // quantidade de jogadas do oponente simulada (nenhum fica sem resposta).
     let anyProgress = true;
-    while (anyProgress && budget.used < budget.limit) {
+    while (anyProgress && !spent(budget)) {
       anyProgress = false;
       for (const track of tracks) {
         if (track.done) continue;
-        if (budget.used >= budget.limit) break;
+        if (spent(budget)) break;
         const current = track.state;
         if (current.status.kind === "finished") {
           track.done = true;
@@ -1444,7 +1480,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       simulatedPlays: budget.used,
       plannedActions: chosen.steps.map((step) => step.action),
       score: chosen.finalScore,
-      budgetExhausted: exhausted || budget.used >= totalLimit,
+      budgetExhausted: exhausted || spent(budget),
     };
   }
 

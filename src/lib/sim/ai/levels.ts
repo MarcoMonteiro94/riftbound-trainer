@@ -2,7 +2,15 @@
  * Níveis de dificuldade (#130, calibrados em decks reais na #602):
  * `createBot(level, seed, options)` monta o bot de cada nível.
  *
- * | nível     | bot                                                         |
+ * ## Play vs Bot (#1500)
+ *
+ * O jogo usa `createPracticeBot`: Easy, Normal e Hard são os de `createBot`; o
+ * Master é o planejador de turno (`turn-planner.ts`), com teto de tempo por
+ * decisão. `createBot` continua sendo a escada medida pela régua das personas,
+ * então o `mestre` dele é o Master anterior (heurística + MCTS); nas arenas
+ * (`createArenaBot`) ele se chama `mestre-classic`.
+ *
+ * | nível     | bot de `createBot`                                          |
  * | --------- | ----------------------------------------------------------- |
  * | `facil`   | heurístico com pesos ruins e ruído alto (`EASY_*`)           |
  * | `normal`  | heurístico com ruído moderado (`LEVEL_NOISE.normal`)        |
@@ -44,6 +52,7 @@ import { botRng, type Bot, type BotInput } from "./bot";
 import type { DeterminizePool } from "./determinize";
 import { createHeuristicBot, DEFAULT_HEURISTIC_WEIGHTS, heuristicBot } from "./heuristic";
 import { mctsBot } from "./mcts";
+import { createTurnPlanner, TURN_PLANNER_BUDGETS } from "./turn-planner";
 
 export const BOT_LEVELS = ["facil", "normal", "dificil", "mestre"] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
@@ -176,16 +185,81 @@ const SETUP_INTENTS: ReadonlySet<string> = new Set([
   "chooseTurnOrder",
 ]);
 
-export function createBot(level: BotLevel, seed: number, options: CreateBotOptions = {}): Bot {
+function assertLevel(level: BotLevel, seed: number): void {
   if (!isBotLevel(level)) throw new Error(`createBot: unknown level "${String(level)}"`);
   if (!Number.isInteger(seed)) throw new Error("createBot: seed must be an integer");
+}
+
+/** Mistura a seed do bot ao rng da decisão (que já depende do assento e do `seq`). */
+function seeded(input: BotInput, seed: number): BotInput {
+  return { ...input, rng: botRng(seed, input.seat, nextUint32(input.rng).value) };
+}
+
+export function createBot(level: BotLevel, seed: number, options: CreateBotOptions = {}): Bot {
+  assertLevel(level, seed);
   const bot = inner(level, options);
   return {
     name: level,
-    choose(input) {
-      // Mistura a seed do bot ao rng da decisão (que já depende do assento e do `seq`).
-      const mixed = botRng(seed, input.seat, nextUint32(input.rng).value);
-      return bot.choose({ ...input, rng: mixed });
-    },
+    choose: (input) => bot.choose(seeded(input, seed)),
   };
+}
+
+/**
+ * O Master do Play vs Bot (#1500): jogadas simuladas por decisão e teto de
+ * tempo (só com o relógio do host). O teto deixa o p95 por jogada em até 3 s
+ * no worker, também num processador 4x mais lento, longe dos 5 s do runner.
+ */
+export const PRACTICE_MASTER = Object.freeze({
+  budget: TURN_PLANNER_BUDGETS.medium,
+  timeLimitMs: 2_000,
+});
+
+/**
+ * O bot que o Play vs Bot joga. Guarde a instância durante a partida: o Master
+ * reaproveita o plano do turno entre as decisões.
+ */
+export function createPracticeBot(
+  level: BotLevel,
+  seed: number,
+  options: CreateBotOptions = {},
+): Bot {
+  assertLevel(level, seed);
+  if (level !== "mestre") return createBot(level, seed, options);
+  const { pool, defs, now } = options;
+  if (!pool || !defs) {
+    throw new Error(`createBot: level "${level}" needs a card pool and the card definitions`);
+  }
+  const planner = createTurnPlanner({
+    pool,
+    defs,
+    budget: PRACTICE_MASTER.budget,
+    name: level,
+    timeLimitMs: options.timeLimitMs ?? PRACTICE_MASTER.timeLimitMs,
+    ...(now === undefined ? {} : { now }),
+  });
+  const master = {
+    name: level,
+    choose: (input: BotInput) => planner.choose(seeded(input, seed)),
+    lastDecision: () => planner.lastDecision(),
+  };
+  return master;
+}
+
+/** Nome do Master anterior nas ferramentas de medição. */
+export const CLASSIC_MASTER = "mestre-classic";
+export type ArenaLevel = BotLevel | typeof CLASSIC_MASTER;
+
+export function isArenaLevel(value: unknown): value is ArenaLevel {
+  return value === CLASSIC_MASTER || isBotLevel(value);
+}
+
+/** O bot de uma arena: os níveis como o jogo os joga, mais o Master anterior. */
+export function createArenaBot(
+  level: ArenaLevel,
+  seed: number,
+  options: CreateBotOptions = {},
+): Bot {
+  if (level !== CLASSIC_MASTER) return createPracticeBot(level, seed, options);
+  const classic = createBot("mestre", seed, options);
+  return { name: CLASSIC_MASTER, choose: (input) => classic.choose(input) };
 }

@@ -3,12 +3,54 @@
 Os bots de prática (`src/lib/sim/ai/levels.ts`) são calibrados em decks legais
 gerados do catálogo (`--deck-pool=catalog`), não só nos decks sintéticos:
 
-| nível     | heurístico / busca                                |
+| nível     | heurístico / busca (`createBot`)                  |
 | --------- | ------------------------------------------------- |
 | `facil`   | `EASY_WEIGHTS` + ruído 20                         |
 | `normal`  | pesos padrão + ruído 8                            |
 | `dificil` | pesos padrão + ruído 4 + MCTS com teto de 800 ms  |
 | `mestre`  | pesos padrão + ruído 0 + MCTS com teto de 1500 ms |
+
+`createBot` é a escada que a régua das personas mede. O Play vs Bot usa
+`createPracticeBot` (#1500), que troca só o Master:
+
+| nível no jogo      | o que joga                                              |
+| ------------------ | ------------------------------------------------------- |
+| Easy, Normal, Hard | os de `createBot`                                       |
+| Master             | planejador de turno, orçamento 240 jogadas, teto de 2 s |
+
+Nas arenas (`createArenaBot`, `level:` de `pnpm ai:arena` e `--levels` do
+torneio) os nomes são os do jogo; `mestre-classic` é o Master anterior.
+
+### Medição do #1500 (Master)
+
+Decks de torneio, deck espelhado, assentos trocados na mesma seed, seeds que
+não serviram para ajustar, IC95% pareado:
+
+| par                                      | partidas | vitórias do primeiro |
+| ---------------------------------------- | -------- | -------------------- |
+| Master × `mestre-classic` (seed 9100000) | 400      | 57,8% [53,5; 62,0]   |
+| Normal × Easy (seed 8300000)             | 400      | 52,5% [48,3; 56,7]   |
+
+Por deck, o Master novo vai de 48% (Irelia, Kennen) a 68% (Azir, Sett), sem
+perda além do intervalo.
+
+Em decks de torneio o Normal não chega a 60% sobre o Easy; o ajuste do Easy
+fica para um PR próprio.
+
+Tempo por jogada do Master pelo caminho do worker (`createBotWorkerHost`, 8
+partidas entre decks diferentes, decisões com mais de uma opção):
+
+| processador   | média  | p95   | máximo |
+| ------------- | ------ | ----- | ------ |
+| normal        | 128 ms | 0,9 s | 2,0 s  |
+| 4x mais lento | 215 ms | 1,6 s | 2,0 s  |
+
+O "4x mais lento" é o processo preso a um núcleo dividido com três laços
+ocupados.
+
+No navegador (Chromium no build de produção, do pedido à resposta do worker,
+3 partidas, 93 jogadas), com o Chromium preso do mesmo jeito: p50 0,18 s, p95
+2,1 s, máximo 2,2 s, nenhuma jogada sem resposta.
 
 ## Meta de força
 
@@ -47,9 +89,8 @@ joga 24 decks reais (12 partidas) até o fim com `maxSteps`.
 
 `src/lib/sim/ai/turn-planner.ts` (`createTurnPlanner`) é um `Bot` que lê só o
 `BotInput` (projeção e intents legais), determiniza o próprio mundo com o pool
-público e planeja o turno inteiro antes de agir. Nesta issue ele só é ligado
-nas ferramentas de arena (`tools/ai-arena.ts`); os níveis atuais
-(`facil`/`normal`/`dificil`/`mestre`) continuam com as mesmas escolhas.
+público e planeja o turno inteiro antes de agir. Joga o Master do Play vs Bot
+(#1500), as personas quando `ONLINE_PERSONA_PLANNER` liga e as arenas.
 
 - **Turno próprio, chain vazia:** feixe os melhores K candidatos do heurístico
   (3 por padrão, feixe 4), mais `endTurn`/`passFocus`/`passPriority`, até
@@ -70,7 +111,8 @@ nas ferramentas de arena (`tools/ai-arena.ts`); os níveis atuais
   limite conhecido para a #1318.
 - **Orçamento por jogadas simuladas, não relógio:** `budget` é o limite; cada
   `applyIntent` é um yield do gerador `search`, então o host online pode
-  pausar entre jogadas. O plano é reaproveitado quando a projeção do estado
+  pausar entre jogadas. Quem precisa de prazo (o worker do Play vs Bot) passa
+  `now` e `timeLimitMs`. O plano é reaproveitado quando a projeção do estado
   bate com a prevista (ids de instância novos são traduzidos pelo caminho
   público); se mudou, replaneja.
 - **Determinismo e segredo:** seed e entrada iguais dão a mesma escolha; trocar
