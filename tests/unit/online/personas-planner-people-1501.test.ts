@@ -4,6 +4,8 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import * as ai from "@/lib/sim/ai";
+import { DECK_DEFS, duelConfigF2 } from "@/lib/sim/client/fixtures/decks";
+import { createGame, legalIntents } from "@/lib/sim/engine";
 import { MemoryOnlineStore } from "@/lib/sim/online";
 import { loadOnlineConfig, serverPersonaPlayer } from "@/server/online/config";
 import {
@@ -22,6 +24,7 @@ vi.mock("@/lib/sim/ai", async (importOriginal) => {
 });
 
 const planners = vi.mocked(ai.createTurnPlanner);
+const { botInput, botRng } = ai;
 
 const context = (againstPerson: boolean): PersonaSeatContext => ({
   matchId: "m1",
@@ -62,6 +65,28 @@ describe("#1501 ONLINE_PERSONA_PLANNER separa os casos", () => {
 
   it("off: the heuristic player itself", () => {
     expect(playerFor({})).toBe(heuristicPersonaPlayer);
+  });
+
+  it("#1499: the measured strength only against a person", () => {
+    const state = createGame(duelConfigF2(1), DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, {
+      rng: botRng(1, "p1", state.seq),
+      legal: legalIntents(state, "p1", DECK_DEFS),
+    });
+    const optionsFor = (againstPerson: boolean) => {
+      planners.mockClear();
+      const brain = openPersonaBrain(
+        playerFor({ ONLINE_PERSONA_PLANNER: "1" }),
+        PERSONA,
+        // Sem erro do perfil, que pularia a busca.
+        { ...context(againstPerson), profile: { ...catalogProfile(PERSONA), errorRate: 0 } },
+      );
+      // O planejador nasce na primeira busca.
+      brain.search(input).next();
+      return planners.mock.calls[0]![0];
+    };
+    expect(optionsFor(true)).toMatchObject(ai.PLANNER_STRENGTH);
+    expect(optionsFor(false).attackCandidates).toBeUndefined();
   });
 });
 

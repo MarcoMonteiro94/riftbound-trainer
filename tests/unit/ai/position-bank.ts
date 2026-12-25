@@ -69,7 +69,7 @@ export interface Position {
   readonly pending?: string;
 }
 
-const board = (p1: { base?: string[]; hand?: string[] }, p2: { base?: string[] } = {}) =>
+export const board = (p1: { base?: string[]; hand?: string[] }, p2: { base?: string[] } = {}) =>
   makeGame({ p1: { ...seat, ...p1 }, p2: { ...seat, ...p2 } }, defsOf(...CARDS));
 
 const mine = (game: Game): CardInstanceId[] =>

@@ -18,6 +18,8 @@ gerados do catálogo (`--deck-pool=catalog`), não só nos decks sintéticos:
 | Easy, Normal, Hard | os de `createBot`                                       |
 | Master             | planejador de turno, orçamento 240 jogadas, teto de 2 s |
 
+O Master soma ao planejador a força medida da seção "Força medida (#1499)".
+
 Nas arenas (`createArenaBot`, `level:` de `pnpm ai:arena` e `--levels` do
 torneio) os nomes são os do jogo; `mestre-classic` é o Master anterior.
 
@@ -119,6 +121,27 @@ público e planeja o turno inteiro antes de agir. Joga o Master do Play vs Bot
   a mão/deck ocultos do oponente não muda a escolha (o planejador só lê a
   projeção). Testes: `tests/unit/ai/turn-planner.test.ts` (tática, replay,
   pausa, orçamento, informação oculta e trava dos bots atuais).
+
+### Força medida (#1499)
+
+`PLANNER_STRENGTH` (`src/lib/sim/ai/levels.ts`) vale no Master do Play vs Bot e
+nas personas contra pessoas; mesas só de personas não mudam.
+
+**Ataques extras** (`attackMoves`): a cada campo que não controlamos, entram no
+feixe o movimento com mais Might e o menor grupo da Base que supera os
+defensores, que o engine não lista.
+
+Triagem contra o Master do #1500 nos 8 decks de torneio, deck espelhado,
+assentos trocados na mesma seed, 400 partidas (seed 3400000): 57,0%
+[52,7; 61,3] (IC95% pareado), com 5% a mais de CPU por partida.
+
+CONFIRMATION
+
+A arena repete a comparação com o Master anterior sem a força:
+
+```sh
+pnpm ai:arena --deck-pool=tournament --mirror --alternate --p1=level:mestre --p2=planner:240
+```
 
 ### Medição na arena (seeds de confirmação, não usadas no ajuste)
 
