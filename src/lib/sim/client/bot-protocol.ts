@@ -8,7 +8,7 @@
 
 import {
   BOT_LEVELS,
-  createBot,
+  createPracticeBot,
   isBotLevel,
   visibleDefs,
   type Bot,
@@ -23,7 +23,7 @@ export { BOT_LEVELS, isBotLevel, type BotLevel };
 
 /** O bot do nível pedido, com o seed e o contexto público de busca quando houver. */
 export function botForLevel(level: BotLevel, seed = 0, options: CreateBotOptions = {}): Bot {
-  return createBot(level, seed, options);
+  return createPracticeBot(level, seed, options);
 }
 
 /** O `BotInput` na forma que viaja: sem `rules` e, com `init`, sem `defs`. */

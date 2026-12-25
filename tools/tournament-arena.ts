@@ -10,6 +10,7 @@
  *   pnpm ai:tournament
  *   pnpm ai:tournament -- --levels=facil,normal --games=2
  *   pnpm ai:tournament -- --levels=mestre --json
+ *   pnpm ai:tournament -- --levels=mestre-classic  (o Master anterior à #1500)
  *   pnpm ai:tournament -- --levels=normal --games=13 --outcomes --matchups=starters
  *
  * `--outcomes` includes each match (seed, decks, seats, winner) in the JSON so
@@ -21,14 +22,16 @@ import { parseArgs } from "node:util";
 import { performance } from "node:perf_hooks";
 import {
   BOT_LEVELS,
+  CLASSIC_MASTER,
   LEVEL_TIME_BUDGETS,
+  PRACTICE_MASTER,
   botInput,
   botRng,
-  createBot,
-  isBotLevel,
+  createArenaBot,
+  isArenaLevel,
   poolFromConfig,
+  type ArenaLevel,
   type Bot,
-  type BotLevel,
 } from "@/lib/sim/ai";
 import {
   STARTER_DECKS,
@@ -69,9 +72,9 @@ const { values } = parseArgs({
     matchups: { type: "string", default: "all" },
   },
 });
-const levels = values.levels.split(",").map((value) => value.trim()) as BotLevel[];
-if (levels.some((level) => !isBotLevel(level))) {
-  throw new Error(`Unknown level. Known: ${BOT_LEVELS.join(", ")}`);
+const levels = values.levels.split(",").map((value) => value.trim()) as ArenaLevel[];
+if (levels.some((level) => !isArenaLevel(level))) {
+  throw new Error(`Unknown level. Known: ${[...BOT_LEVELS, CLASSIC_MASTER].join(", ")}`);
 }
 const gamesPerStarter = Number(values.games);
 const baseSeed = Number(values.seed);
@@ -124,7 +127,7 @@ function timedBot(bot: Bot, times: number[]): Bot {
 }
 
 function makeBot(
-  level: BotLevel,
+  level: ArenaLevel,
   seed: number,
   config: GameConfigInput,
   defs: CardDefinitionMap,
@@ -134,11 +137,11 @@ function makeBot(
     level === "facil" || level === "normal"
       ? {}
       : { pool: poolFromConfig(config), defs, now: () => performance.now() };
-  return timedBot(createBot(level, seed, options), times);
+  return timedBot(createArenaBot(level, seed, options), times);
 }
 
 function runMatch(
-  level: BotLevel,
+  level: ArenaLevel,
   config: GameConfigInput,
   defs: CardDefinitionMap,
   seed: number,
@@ -253,7 +256,7 @@ interface MatchOutcome {
 }
 
 interface LevelResult {
-  level: BotLevel;
+  level: ArenaLevel;
   decks: DeckResult[];
   tournamentWins: number;
   tournamentGames: number;
@@ -292,7 +295,7 @@ function tournamentMatchConfig(
   return { config: { seed, mode: "duel", players }, defs };
 }
 
-function runLevel(level: BotLevel, seedOffset: number): LevelResult {
+function runLevel(level: ArenaLevel, seedOffset: number): LevelResult {
   const results: DeckResult[] = TOURNAMENT_DECKS.map((deck) => ({
     deck,
     wins: 0,
@@ -481,7 +484,12 @@ const report = {
     p50Ms: quantile(result.times, 0.5),
     p95Ms: quantile(result.times, 0.95),
     maxMs: quantile(result.times, 1),
-    timeBudgetMs: (LEVEL_TIME_BUDGETS as Partial<Record<BotLevel, number>>)[result.level] ?? null,
+    timeBudgetMs:
+      result.level === "mestre"
+        ? PRACTICE_MASTER.timeLimitMs
+        : ((LEVEL_TIME_BUDGETS as Partial<Record<ArenaLevel, number>>)[
+            result.level === CLASSIC_MASTER ? "mestre" : result.level
+          ] ?? null),
     overHardLimit: result.times.filter((ms) => ms >= HARD_DECISION_LIMIT_MS).length,
     ...(values.outcomes ? { outcomes: result.outcomes } : {}),
     decks: result.decks.map((deck) => ({

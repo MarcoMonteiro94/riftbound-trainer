@@ -1,14 +1,15 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
-  createBot,
+  createArenaBot,
   createTurnPlanner,
   heuristicBot,
-  isBotLevel,
+  isArenaLevel,
   playMatch,
   poolFromConfig,
   randomBot,
   TURN_PLANNER_BUDGETS,
+  type ArenaLevel,
   type Bot,
 } from "@/lib/sim/ai";
 import {
@@ -29,8 +30,8 @@ const spec = z
       value === "random" ||
       value === "planner" ||
       (/^planner:\d+$/.test(value) && Number(value.slice(8)) >= 1) ||
-      (/^level:/.test(value) && isBotLevel(value.slice(6))),
-    "expected heuristic, random, planner[:budget] or level:<facil|normal|dificil|mestre>",
+      (/^level:/.test(value) && isArenaLevel(value.slice(6))),
+    "expected heuristic, random, planner[:budget] or level:<facil|normal|dificil|mestre|mestre-classic>",
   );
 const schema = z.object({
   p1: spec,
@@ -108,12 +109,15 @@ function makeBot(
     bot = planner;
     simulated = true;
   } else {
-    bot = createBot(name.slice(6) as Parameters<typeof createBot>[0], seed, {
+    // `level:mestre` é o Master do Play vs Bot (planejador); o anterior é
+    // `level:mestre-classic`.
+    bot = createArenaBot(name.slice(6) as ArenaLevel, seed, {
       pool: poolFromConfig(config),
       defs,
       // A arena mede o mesmo teto de tempo que o worker aplica em produção.
       now: () => performance.now(),
     });
+    simulated = "lastDecision" in bot;
   }
   return {
     name: bot.name,

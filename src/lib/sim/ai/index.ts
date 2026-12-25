@@ -9,8 +9,14 @@ export { randomBot } from "./random-bot";
 export { playMatch, type MatchResult, type PlayMatchOptions } from "./play-match";
 export {
   BOT_LEVELS,
+  CLASSIC_MASTER,
+  createArenaBot,
   createBot,
+  createPracticeBot,
+  isArenaLevel,
   isBotLevel,
+  PRACTICE_MASTER,
+  type ArenaLevel,
   LEVEL_BUDGETS,
   LEVEL_ROLLOUT_DEPTH,
   LEVEL_NOISE,
