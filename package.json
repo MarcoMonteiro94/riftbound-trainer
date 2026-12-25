@@ -45,7 +45,8 @@
     "personas:fast": "tsx tools/persona-arena.ts",
     "personas:learn": "tsx tools/persona-learn.ts",
     "personas:measure": "tsx tools/persona-measure.ts",
-    "personas:strength": "tsx tools/persona-strength.ts"
+    "personas:strength": "tsx tools/persona-strength.ts",
+    "personas:sideboard": "tsx tools/sideboard-measure.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
