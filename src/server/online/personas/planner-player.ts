@@ -20,6 +20,7 @@ import {
   createHeuristicBot,
   createTurnPlanner,
   heuristicBot,
+  PLANNER_STRENGTH,
   TURN_PLANNER_BUDGETS,
   type Bot,
   type BotInput,
@@ -229,6 +230,8 @@ export function createPlannerBrain(persona: Persona, context: PersonaSeatContext
       pool,
       defs,
       budget: context.budget ?? PERSONA_PLANNER_BUDGET,
+      // #1499: contra uma pessoa vale a força medida; as mesas de personas não mudam.
+      ...(context.againstPerson ? PLANNER_STRENGTH : {}),
       weights: plannerWeightsOf(context.profile.weights),
       heuristic: base,
       name: `persona:${persona.id}`,

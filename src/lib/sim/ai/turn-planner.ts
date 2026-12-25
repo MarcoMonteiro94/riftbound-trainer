@@ -137,6 +137,8 @@ export interface TurnPlannerOptions {
   readonly budget: number;
   /** Pesos parciais sobre `DEFAULT_TURN_PLANNER_WEIGHTS`. */
   readonly weights?: Partial<TurnPlannerWeights>;
+  /** Também candidata os ataques de `attackMoves` (#1499). Padrão `false`. */
+  readonly attackCandidates?: boolean;
   /** Candidatos por passo (K, os melhores do heurístico). Padrão 3. */
   readonly candidates?: number;
   /** Largura do feixe. Padrão `candidates + 1`. */
@@ -206,6 +208,7 @@ interface NormalizedOptions {
   readonly pauseInLegal: boolean;
   readonly now: (() => number) | null;
   readonly timeLimitMs: number | null;
+  readonly attackCandidates: boolean;
 }
 
 function normalize(options: TurnPlannerOptions): NormalizedOptions {
@@ -256,6 +259,7 @@ function normalize(options: TurnPlannerOptions): NormalizedOptions {
     pauseInLegal: options.pauseInLegal === true,
     now: options.now ?? null,
     timeLimitMs,
+    attackCandidates: options.attackCandidates === true,
     base: options.heuristic ?? heuristicBot,
   };
 }
@@ -566,6 +570,78 @@ function withStyle(
     }
   }
   return [...candidates, ...extra];
+}
+
+/**
+ * Os ataques que o heurístico pode ter deixado fora dos K melhores (#1499), a
+ * cada campo que não controlamos: o movimento legal com mais Might e o grupo da
+ * Base, com as maiores primeiro, que basta para superar os defensores. O engine
+ * só lista uma unidade ou todas; o grupo do meio vale no `applyIntent`.
+ */
+export function attackMoves(
+  view: GameState,
+  seat: Seat,
+  legal: readonly IntentInput[],
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): readonly IntentInput[] {
+  const mightOf = (id: CardInstanceId): number =>
+    Math.max(0, getMight(view, defs, id, rules.effectProviders));
+  const moves: IntentInput[] = [];
+  const base = new Set<CardInstanceId>(view.players[seat].base);
+  for (const field of view.battlefields) {
+    if (field.controller === seat) continue;
+    const defenders = field.units.reduce(
+      (sum, id) => (view.cards[id]!.controller === seat ? sum : sum + mightOf(id)),
+      0,
+    );
+    let largest: { intent: IntentInput; might: number } | null = null;
+    const free: { intent: IntentInput; unit: CardInstanceId; might: number }[] = [];
+    for (const intent of legal) {
+      if (intent.type !== "standardMove" || intent.destination.kind !== "battlefield") continue;
+      if (intent.destination.id !== field.card) continue;
+      const units = intent.unitIds.map((id) => cardInstanceId(id));
+      const might = units.reduce((sum, id) => sum + mightOf(id), 0);
+      if (largest === null || might > largest.might) largest = { intent, might };
+      if (units.length === 1 && base.has(units[0]!) && intent.payWith === undefined) {
+        free.push({ intent, unit: units[0]!, might });
+      }
+    }
+    if (largest !== null) moves.push(largest.intent);
+    free.sort((a, b) => b.might - a.might || (a.unit < b.unit ? -1 : 1));
+    const group: CardInstanceId[] = [];
+    let might = 0;
+    for (const single of free) {
+      if (might > defenders) break;
+      group.push(single.unit);
+      might += single.might;
+    }
+    const first = free[0]?.intent;
+    if (might > defenders && first?.type === "standardMove") {
+      moves.push({ ...first, unitIds: [...group].sort() });
+    }
+  }
+  return moves;
+}
+
+function withAttacks(
+  candidates: readonly IntentInput[],
+  view: GameState,
+  seat: Seat,
+  legal: readonly IntentInput[],
+  opts: NormalizedOptions,
+  rules: EngineRules,
+): readonly IntentInput[] {
+  if (!opts.attackCandidates) return candidates;
+  const taken = new Set(candidates.map(intentKey));
+  const extra: IntentInput[] = [];
+  for (const intent of attackMoves(view, seat, legal, opts.defs, rules)) {
+    const key = intentKey(intent);
+    if (taken.has(key)) continue;
+    taken.add(key);
+    extra.push(intent);
+  }
+  return extra.length === 0 ? candidates : [...candidates, ...extra];
 }
 
 /** Melhores K pelo heurístico, mais os intents que fecham turno/chain/showdown. */
@@ -1232,9 +1308,16 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
               rules,
               legal: legalAtNode,
             });
-        const candidates = withStyle(
-          rankedCandidates(baseInput, legalAtNode, opts),
+        const candidates = withAttacks(
+          withStyle(
+            rankedCandidates(baseInput, legalAtNode, opts),
+            node.state,
+            legalAtNode,
+            opts,
+            rules,
+          ),
           node.state,
+          seat,
           legalAtNode,
           opts,
           rules,

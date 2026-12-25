@@ -64,7 +64,7 @@ export interface Position {
   readonly solved: (before: GameState, after: GameState) => boolean;
 }
 
-const board = (p1: { base?: string[]; hand?: string[] }, p2: { base?: string[] } = {}) =>
+export const board = (p1: { base?: string[]; hand?: string[] }, p2: { base?: string[] } = {}) =>
   makeGame(
     { p1: { ...seat, ...p1 }, p2: { ...seat, ...p2 } },
     defsOf(skulker, sergeant, punch, rune),

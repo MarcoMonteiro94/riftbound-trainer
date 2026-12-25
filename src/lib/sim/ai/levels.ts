@@ -215,6 +215,14 @@ export const PRACTICE_MASTER = Object.freeze({
 });
 
 /**
+ * A força medida do planejador (#1499, `docs/ai-levels.md`), igual no Master e
+ * nas personas contra pessoas: os ataques que o heurístico deixa fora.
+ */
+export const PLANNER_STRENGTH = Object.freeze({
+  attackCandidates: true,
+});
+
+/**
  * O bot que o Play vs Bot joga. Guarde a instância durante a partida: o Master
  * reaproveita o plano do turno entre as decisões.
  */
@@ -233,6 +241,7 @@ export function createPracticeBot(
     pool,
     defs,
     budget: PRACTICE_MASTER.budget,
+    ...PLANNER_STRENGTH,
     name: level,
     timeLimitMs: options.timeLimitMs ?? PRACTICE_MASTER.timeLimitMs,
     ...(now === undefined ? {} : { now }),

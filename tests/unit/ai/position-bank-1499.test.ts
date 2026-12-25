@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createArenaBot, heuristicBot } from "@/lib/sim/ai";
 import { playTurn, poolOf, POSITION_DEFS, POSITIONS } from "./position-bank";
 
+// Sem `now` o planejador não usa relógio: o resultado não depende da velocidade da máquina.
 const SEEDS = [1, 2, 3];
 
 const solves = (
@@ -43,11 +44,9 @@ describe("position bank (#1499)", () => {
     60_000,
   );
 
-  it("reports the heuristic on the same bank", () => {
+  // Lista fixa do que o heurístico erra. Vazia: as posições simples ainda não o separam do Master.
+  it("knows which positions the heuristic misses", () => {
     const missed = POSITIONS.filter((position) => !solves(position, 1, "heuristic"));
-    console.log(
-      "heuristic misses:",
-      missed.map((position) => position.name),
-    );
+    expect(missed.map((position) => position.name)).toEqual([]);
   });
 });
