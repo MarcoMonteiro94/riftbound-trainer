@@ -12,7 +12,7 @@ trocarem de deck sem sair do estilo.
 ## Catálogo
 
 `src/server/online/personas/catalog.ts` versiona 24 personas (3 para cada um dos
-8 decks de torneio de `TOURNAMENT_DECKS`): id (código interno), card back, deck de
+9 decks de torneio de `TOURNAMENT_DECKS`, menos Diana, com 2, e Vex, com 1): id (código interno), card back, deck de
 torneio, estilo (`styleId`: faixa dos pesos do planejador; `style`: pesos fixos
 da heurística), fidelidade ao deck (`loyalty`, 0–1), habilidade (0–100, vira
 chance de erro), faixa de
@@ -25,7 +25,7 @@ joga. O nome de deck mostrado é o nome curto da Legend (ex.: "Fiora"). No
 histórico, no replay e nas Estatísticas, o nome de um assento de persona sai da
 tabela na leitura, também nas partidas antigas.
 
-Habilidades e horários são distribuídos de propósito: cada deck tem uma persona
+Habilidades e horários são distribuídos de propósito: cada deck de três tem uma persona
 forte (70+), uma média (55–69) e uma fraca (<55), e as janelas UTC de 10–14 h
 têm inícios diferentes (0–23) e se sobrepõem. Em qualquer hora do dia há 10+
 personas ativas e ao menos duas de cada nível, então nenhum horário entrega só
@@ -69,6 +69,25 @@ personas fortes ou só fracas (ver a tabela no fim).
   novo a mesma jogada (mesma seed) uma vez; na segunda recusa no mesmo seq usa
   `chooseTimeoutIntent` (jogada segura) e registra `persona_intent_rejected` /
   `persona_safe_move` no log, sem laço infinito.
+
+## Vex (#1524)
+
+A Vex é o 9º deck (31ª de 373 no Las Vegas Regional Championship 2026) e não
+ganhou persona nova, que exigiria gravar no banco de produção: a persona
+`holder` que começava de Diana, o deck mais fraco da medição, passa a começar de
+Vex (`formerDeckId` no catálogo). Nick, card back, horário e `ranked_id` não
+mudam. Versão já gravada no banco: os pesos aprendidos continuam valendo; se o
+deck gravado for Diana, ela joga de Vex mesmo assim (`usableDeckId`), e a troca
+de deck não a leva de volta. Versão com outro deck compatível com o estilo
+continua com ele até a troca de deck a devolver para a Vex (deck de origem com
+menos de 2 personas, o que vale enquanto o deck atual dela tiver 3 ou mais).
+
+Com isso a Vex fica com 1 persona e a Diana com 2, então o piso de 2 por deck não
+vale para as duas: se uma das duas da Diana estiver em outro deck com só 2
+personas, a Diana fica com 1.
+
+A régua dos bots fixos do admin (`RULER_DECKS`) segue com os 8 decks de antes,
+para o histórico das medições continuar comparável.
 
 ## Contra uma pessoa (#1501)
 
@@ -163,7 +182,7 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
 | IoniaOrBust  | Irelia – Blade Dancer         | gambler |       0.20 |         43 |       20–06 |               0.36 |
 | MoonlitTilt  | Diana – Scorn of the Moon     | gambler |       0.70 |         79 |       21–09 |               0.12 |
 | lunar_lynx   | Diana – Scorn of the Moon     | rusher  |       0.45 |         61 |       22–08 |               0.18 |
-| EclipseMain  | Diana – Scorn of the Moon     | holder  |       0.30 |         47 |       23–13 |               0.31 |
+| EclipseMain  | Vex – Gloomist                | holder  |       0.30 |         47 |       23–13 |               0.31 |
 
 ## Identidade, histórico e estatísticas (#1316)
 
@@ -425,6 +444,7 @@ Legends compatíveis (a troca de deck só sai daqui):
 | Fiora – Grand Duelist         |        |        |   x   |    x    |
 | Irelia – Blade Dancer         |   x    |        |       |    x    |
 | Diana – Scorn of the Moon     |   x    |   x    |       |    x    |
+| Vex – Gloomist                |        |   x    |       |         |
 
 ## Aprendizado, versões e troca de deck (#1318)
 

@@ -10,8 +10,11 @@ test.beforeEach(({ page }) => pinOneGame(page));
 // bot match with that legend and the bot plays cards from the chosen list,
 // on desktop (1440x900) and phone (390x844).
 
-const DECK = TOURNAMENT_DECKS.find((deck) => deck.id === "kennen-heart-of-the-tempest")!;
-const DECK_CARDS = new Set([DECK.champion, ...DECK.mainDeck.map((entry) => entry.name)]);
+// #1524: the Vex list is the ninth deck; the bot plays it like any other.
+const CASES = [
+  { id: "kennen-heart-of-the-tempest", tile: "Kennen, Heart of the Tempest", placing: "1st" },
+  { id: "vex-gloomist", tile: "Vex, Gloomist", placing: "31st" },
+] as const;
 
 const header = (page: Page) => page.getByTestId("match-header");
 const action = (page: Page) => page.getByTestId("chain-action");
@@ -60,10 +63,10 @@ async function readLog(page: Page): Promise<string> {
   return text;
 }
 
-function botPlayedDeckCard(log: string): string | null {
+function botPlayedDeckCard(log: string, cards: ReadonlySet<string>): string | null {
   for (const match of log.matchAll(/Bot played ([^\n]+)/g)) {
     const played = match[1]!.trim();
-    for (const name of DECK_CARDS) {
+    for (const name of cards) {
       if (played === name || played.startsWith(`${name} `) || played.startsWith(`${name},`)) {
         return name;
       }
@@ -72,89 +75,93 @@ function botPlayedDeckCard(log: string): string | null {
   return null;
 }
 
-test("a tournament deck chosen on /play is the bot's legend and the bot plays its cards", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(90_000);
-  await openPlay(page);
-  await chooseMode(page, "Bot");
-  const deckWindow = await openOpponentDeckWindow(page);
+for (const { id, tile, placing } of CASES) {
+  test(`a tournament deck chosen on /play (${tile}) is the bot's legend and the bot plays its cards`, async ({
+    page,
+  }, testInfo) => {
+    const DECK = TOURNAMENT_DECKS.find((deck) => deck.id === id)!;
+    const cards = new Set([DECK.champion, ...DECK.mainDeck.map((entry) => entry.name)]);
+    test.setTimeout(90_000);
+    await openPlay(page);
+    await chooseMode(page, "Bot");
+    const deckWindow = await openOpponentDeckWindow(page);
 
-  for (const name of ["All", "Yours", "Starter", "Tournament"]) {
-    await expect(deckWindow.getByRole("button", { name, exact: true })).toBeVisible();
-  }
-  await deckWindow.getByRole("button", { name: "Tournament", exact: true }).click();
-  const tile = deckTile(page, DECK.id);
-  await expect(tile).toContainText("Kennen, Heart of the Tempest");
-  await expect(tile).toContainText("1st, Las Vegas Regional");
-  await tile.click();
+    for (const name of ["All", "Yours", "Starter", "Tournament"]) {
+      await expect(deckWindow.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await deckWindow.getByRole("button", { name: "Tournament", exact: true }).click();
+    const deck = deckTile(page, DECK.id);
+    await expect(deck).toContainText(tile);
+    await expect(deck).toContainText(`${placing}, Las Vegas Regional`);
+    await deck.click();
 
-  await expect(page.getByTestId("play-opponent")).toContainText("Bot with Kennen");
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-  await testInfo.attach("play-tournament-opponent", {
-    body: await page.screenshot(),
-    contentType: "image/png",
+    await expect(page.getByTestId("play-opponent")).toContainText(`Bot with ${tile.split(",")[0]}`);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await testInfo.attach("play-tournament-opponent", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await page.getByRole("link", { name: "Play vs Bot" }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]p2=${DECK.id}`));
+    await expect(page.getByTestId("match-table")).toBeVisible();
+
+    await passSetup(page);
+    const keep = page.getByRole("button", { name: "Keep hand" });
+    await expect(keep).toBeVisible();
+    await keep.click();
+    const start = page.getByRole("button", { name: "Start game" });
+    const turn = header(page).getByText(/^Turn \d/);
+    await expect(start.or(turn)).toBeVisible();
+    if (await start.isVisible()) await start.click();
+    await expect(turn).toBeVisible();
+
+    // The opponent's Legend Zone is the tournament deck's legend.
+    const legend = page.getByRole("region", { name: "Bot's Legend" });
+    await expect(legend).toBeVisible();
+    const legendCards = await legend
+      .getByRole("img")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label") ?? ""));
+    expect(legendCards.join(" | ")).toContain(DECK.legend);
+
+    await page.getByLabel("Skip animation").check();
+    let played: string | null = null;
+    let log = "";
+    for (let turnIndex = 0; turnIndex < 4 && played === null; turnIndex++) {
+      await waitForMyTurn(page);
+      log = await readLog(page);
+      played = botPlayedDeckCard(log, cards);
+      if (played !== null) break;
+      if (
+        await page
+          .getByTestId("game-result")
+          .isVisible()
+          .catch(() => false)
+      )
+        break;
+      await endTurn(page);
+    }
+    expect(played, `Turn log:\n${log}`).not.toBeNull();
+    testInfo.annotations.push({
+      type: "observed",
+      description: `Opponent legend: ${DECK.legend}; Bot played ${played} from ${DECK.name}`,
+    });
+
+    // Reload resumes the match with the same opponent deck and legend.
+    await page.reload();
+    await expect(page.getByTestId("match-table")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]p2=${DECK.id}`));
+    const reloadedLegend = await page
+      .getByRole("region", { name: "Bot's Legend" })
+      .getByRole("img")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label") ?? ""));
+    expect(reloadedLegend.join(" | ")).toContain(DECK.legend);
+    await testInfo.attach("play-tournament-match", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
-
-  await page.getByRole("link", { name: "Play vs Bot" }).click();
-  await expect(page).toHaveURL(new RegExp(`[?&]p2=${DECK.id}`));
-  await expect(page.getByTestId("match-table")).toBeVisible();
-
-  await passSetup(page);
-  const keep = page.getByRole("button", { name: "Keep hand" });
-  await expect(keep).toBeVisible();
-  await keep.click();
-  const start = page.getByRole("button", { name: "Start game" });
-  const turn = header(page).getByText(/^Turn \d/);
-  await expect(start.or(turn)).toBeVisible();
-  if (await start.isVisible()) await start.click();
-  await expect(turn).toBeVisible();
-
-  // The opponent's Legend Zone is the tournament deck's legend.
-  const legend = page.getByRole("region", { name: "Bot's Legend" });
-  await expect(legend).toBeVisible();
-  const legendCards = await legend
-    .getByRole("img")
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label") ?? ""));
-  expect(legendCards.join(" | ")).toContain(DECK.legend);
-
-  await page.getByLabel("Skip animation").check();
-  let played: string | null = null;
-  let log = "";
-  for (let turnIndex = 0; turnIndex < 4 && played === null; turnIndex++) {
-    await waitForMyTurn(page);
-    log = await readLog(page);
-    played = botPlayedDeckCard(log);
-    if (played !== null) break;
-    if (
-      await page
-        .getByTestId("game-result")
-        .isVisible()
-        .catch(() => false)
-    )
-      break;
-    await endTurn(page);
-  }
-  expect(played, `Turn log:\n${log}`).not.toBeNull();
-  testInfo.annotations.push({
-    type: "observed",
-    description: `Opponent legend: ${DECK.legend}; Bot played ${played} from ${DECK.name}`,
-  });
-
-  // Reload resumes the match with the same opponent deck and legend.
-  await page.reload();
-  await expect(page.getByTestId("match-table")).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`[?&]p2=${DECK.id}`));
-  const reloadedLegend = await page
-    .getByRole("region", { name: "Bot's Legend" })
-    .getByRole("img")
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label") ?? ""));
-  expect(reloadedLegend.join(" | ")).toContain(DECK.legend);
-  await testInfo.attach("play-tournament-match", {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  });
-});
+}

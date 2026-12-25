@@ -223,8 +223,12 @@ describe("#1479 da distribuição da issue até 2–5 por deck", () => {
             moved = true;
           }
         }
-        const spread = [...countPersonaDecks(decks).values()];
-        if (moved || spread.some((n) => n < 2 || n > 5)) {
+        const spread = [...countPersonaDecks(decks)];
+        // #1524: a Vex tem uma persona só no catálogo e a Diana ficou com duas: a Diana
+        // que está fora pode não ter como voltar (o deck atual dela ficaria com 1).
+        const floor = (deckId: string): number =>
+          deckId === "vex-gloomist" || deckId === "diana-scorn-of-the-moon" ? 1 : 2;
+        if (moved || spread.some(([deckId, n]) => n < floor(deckId) || n > 5)) {
           bad.push(`distribution ${index}, order ${order}: ${spread.join(",")}`);
         }
       }
