@@ -423,7 +423,7 @@ Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior
   partidas terminadas dali em diante; a prática continua contando tudo. Avançar
   a data para o momento do deploy sempre que uma melhoria dos bots que muda o
   desempenho dos decks chegar à produção (senão as derrotas antigas mantêm um
-  deck abandonado). Valor atual: 2026-12-25 01:45 UTC, força contra pessoas (#1501).
+  deck abandonado). Valor atual: 2026-12-25 01:41 UTC, a publicação do #1503.
 - **Personas por deck** (#1479): de 2 a 5. Deck com 5 não recebe ninguém e
   ninguém sai de um deck que ficaria com menos de 2. Quem está fora do deck do
   catálogo volta a ele, sem esperar as 12 partidas, ao montar a próxima sala:

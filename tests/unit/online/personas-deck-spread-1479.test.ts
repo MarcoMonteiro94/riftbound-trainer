@@ -61,7 +61,7 @@ function counts(overrides: Record<string, number> = {}): Map<string, number> {
 
 describe("#1479 só conta depois da última melhoria", () => {
   it("usa a data da última melhoria dos bots em produção", () => {
-    expect(BOTS_IMPROVED_AT).toBe(Date.parse("2026-12-25T01:45:00Z"));
+    expect(BOTS_IMPROVED_AT).toBe(Date.parse("2026-12-25T01:41:00Z"));
   });
 
   const base = {
