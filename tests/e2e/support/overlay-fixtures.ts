@@ -49,7 +49,7 @@ export const TRASH_DEATH_MARK_DECK: DeckFile = {
 };
 
 // #1050 (copiado como fixture de layout real): Garen com Punch First leva 12 de Might
-// para o combate em Bandle Scouts' Academy (seed 5, turno 6).
+// para o combate em Bandle Scouts' Academy (seed 1329).
 export const PUNCH_COMBAT_DECK: DeckFile = {
   legend: "Garen - Might of Demacia",
   champion: "Garen - Commander",
@@ -201,9 +201,9 @@ export async function reachTrashWithFiveCards(page: Page): Promise<void> {
     .toContain("5 cards");
 }
 
-/** Garen - Rugged no Base e pronto para atacar Bandle Scouts' Academy (seed 5). */
+/** Garen - Rugged no Base e pronto para atacar Bandle Scouts' Academy (seed 1329). */
 async function reachGarenAttackReady(page: Page): Promise<void> {
-  await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 5, skipAnimation: true });
+  await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 1329, skipAnimation: true });
   const base = page.getByRole("region", { name: "Your Base" });
   const garenInBase = base.getByRole("img", { name: /^Garen - Rugged/ });
 
@@ -256,7 +256,7 @@ async function reachGarenAttackReady(page: Page): Promise<void> {
 
 /**
  * #1188: chega ao target toast real do Punch First (Garen em Bandle Scouts'
- * Academy, seed 5), com o toast aberto e o alvo ainda não escolhido.
+ * Academy, seed 1329), com o toast aberto e o alvo ainda não escolhido.
  */
 export async function reachGarenTargetToast(page: Page): Promise<void> {
   await reachGarenAttackReady(page);
@@ -265,7 +265,7 @@ export async function reachGarenTargetToast(page: Page): Promise<void> {
   await expect(page.getByTestId("target-toast")).toContainText("Choose target from Punch First");
 }
 
-/** Chega ao Assign 12 damage em Bandle Scouts' Academy (Garen + Punch First, seed 5). */
+/** Chega ao Assign 12 damage em Bandle Scouts' Academy (Garen + Punch First, seed 1329). */
 export async function reachCombatDamageAssignment(page: Page): Promise<void> {
   await reachGarenAttackReady(page);
   await playFromHand(page, "Punch First");

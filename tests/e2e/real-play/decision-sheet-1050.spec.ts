@@ -126,8 +126,8 @@ test("Combat damage of 12 at Bandle Scouts' Academy stays inside the sheet and r
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "the path runs once and measures every viewport");
   test.setTimeout(180_000);
-  proof.seed = 5;
-  await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 5, skipAnimation: true });
+  proof.seed = 1329;
+  await startMatch(page, { deck: PUNCH_COMBAT_DECK, seed: 1329, skipAnimation: true });
   const base = page.getByRole("region", { name: "Your Base" });
   const garenInBase = base.getByRole("img", { name: /^Garen - Rugged/ });
 

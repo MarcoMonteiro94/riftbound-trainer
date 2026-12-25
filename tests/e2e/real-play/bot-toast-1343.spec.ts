@@ -27,9 +27,9 @@ test("the bot toast stays off the opponent Base and the target toast (#1343)", a
     type: "issue",
     description: "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/1343",
   });
-  proof.seed = 3;
+  proof.seed = 4;
   await page.setViewportSize({ width: 844, height: 390 });
-  await startMatch(page, { deck: "annie", seed: 3, skipAnimation: true });
+  await startMatch(page, { deck: "annie", seed: 4, skipAnimation: true });
   // Turn 4: the bot has a card on its Base and Disintegrate is playable.
   await endTurn(page);
   await endTurn(page);

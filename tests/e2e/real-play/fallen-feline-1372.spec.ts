@@ -12,10 +12,10 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 13;
+const SEED = 3;
 
 // #1372: the bot (p2) plays Fallen Feline ("When you play me, name a spell") against a deck
-// with no spells. Seed 13: on turn 2 the bot plays Fallen Feline; the bot must answer the
+// with no spells. Seed 3: on turn 2 the bot plays Fallen Feline; the bot must answer the
 // name-a-spell choice and the match goes on (on a match whose definitions have no spell the
 // decision used to leave only Concede).
 test("the bot plays Fallen Feline against a deck with no spells and the match goes on", async ({
