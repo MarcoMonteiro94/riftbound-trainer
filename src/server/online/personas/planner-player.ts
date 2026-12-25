@@ -25,10 +25,14 @@ import {
   type BotInput,
   type DeterminizePool,
   type SeatPool,
+  type TurnPlannerFallback,
   type TurnPlannerPause,
 } from "@/lib/sim/ai";
 import {
   findTournamentDeck,
+  getCardCatalog,
+  hasRulesScript,
+  toCardDefinition,
   TOURNAMENT_DECKS,
   tournamentDeckConfig,
   tournamentDeckDefinitions,
@@ -80,6 +84,13 @@ export interface PersonaSeatContext {
   readonly searchDeadlineMs?: number;
   /** Avisado quando o teto de tempo cortou a busca de uma decisão (#1499). */
   readonly onTimeLimit?: (cut: SearchCut) => void;
+  /** Avisado quando a busca desistiu e a heurística jogou (#1521). */
+  readonly onFallback?: (fallback: SearchFallback) => void;
+}
+
+/** Uma decisão que o planejador entregou à heurística. */
+export interface SearchFallback extends TurnPlannerFallback {
+  readonly seq: number;
 }
 
 /** Uma decisão cortada pelo teto de tempo. */
@@ -146,6 +157,27 @@ function definitionsOf(deck: TournamentDeck): CardDefinitionMap {
     definitionsByDeck.set(deck.id, defs);
   }
   return defs;
+}
+
+const hiddenByIdentity = new Map<string, readonly CardDefinition[]>();
+
+/**
+ * As cartas com Hidden (e efeito implementado) que as cores da Legend permitem: o que pode
+ * estar numa Facedown quando o palpite não tem nenhuma (#1521).
+ */
+function hiddenCardsFor(legend: CardDefinition | undefined): readonly CardDefinition[] {
+  if (legend === undefined) return [];
+  const identity = [...legend.domains].sort().join();
+  let cards = hiddenByIdentity.get(identity);
+  if (cards === undefined) {
+    cards = getCardCatalog()
+      .filter((card) => ["unit", "gear", "spell"].includes(card.type) && hasRulesScript(card.name))
+      .filter((card) => card.domains.every((domain) => legend.domains.includes(domain)))
+      .map((card) => toCardDefinition(card))
+      .filter((def) => def.keywords?.some((keyword) => keyword.id === "hidden"));
+    hiddenByIdentity.set(identity, cards);
+  }
+  return cards;
 }
 
 interface PoolGuess {
@@ -225,18 +257,20 @@ export function createPlannerBrain(persona: Persona, context: PersonaSeatContext
     if (planner !== null) return planner;
     const opponentSeat = input.seat === "p1" ? "p2" : "p1";
     const legendId = input.view.players[opponentSeat].legendZone[0];
-    const guess = opponentPoolGuess(
-      legendId === undefined ? undefined : input.view.cards[legendId]?.defId,
-    );
+    const legend = legendId === undefined ? undefined : input.view.cards[legendId]?.defId;
+    const guess = opponentPoolGuess(legend);
     const ownDeck = TOURNAMENT_DECKS.find(
       (deck) => tournamentDeckConfig(deck).legend === own.legend,
     );
     for (const deck of ownDeck === undefined ? guess.decks : [...guess.decks, ownDeck]) {
       for (const [id, def] of Object.entries(definitionsOf(deck))) defs[id] ??= def;
     }
+    const hidden = hiddenCardsFor(legend === undefined ? undefined : defs[legend]);
+    for (const def of hidden) defs[def.id] ??= def;
     const mine = seatPoolOf(own);
+    const theirs: SeatPool = { ...guess.pool, hidden: hidden.map((def) => def.id) };
     const pool: DeterminizePool =
-      input.seat === "p1" ? { p1: mine, p2: guess.pool } : { p1: guess.pool, p2: mine };
+      input.seat === "p1" ? { p1: mine, p2: theirs } : { p1: theirs, p2: mine };
     planner = createTurnPlanner({
       pool,
       defs,
@@ -267,6 +301,9 @@ export function createPlannerBrain(persona: Persona, context: PersonaSeatContext
           ms: Math.round((context.now?.() ?? 0) - startedAt),
           simulatedPlays: decision.simulatedPlays,
         });
+      }
+      if (decision.fallback !== undefined) {
+        context.onFallback?.({ seq: input.view.seq, ...decision.fallback });
       }
       return decision.intent;
     },

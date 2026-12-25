@@ -175,6 +175,16 @@ export interface TurnPlannerPause {
   readonly budget: number;
 }
 
+/**
+ * Por que a busca desistiu e a heurística jogou (#1521). Mulligan, decisões
+ * pendentes e jogada única são da heurística por desenho e não entram.
+ */
+export interface TurnPlannerFallback {
+  readonly reason: "determinize" | "engine" | "budget" | "no_plan";
+  /** A mensagem do erro, quando houve um. */
+  readonly detail?: string;
+}
+
 export interface TurnPlannerDecision {
   readonly intent: IntentInput;
   readonly source: "plan" | "reuse" | "heuristic";
@@ -184,6 +194,8 @@ export interface TurnPlannerDecision {
   readonly budgetExhausted: boolean;
   /** O teto de tempo cortou uma fase da busca antes de o orçamento dela acabar (#1499). */
   readonly timeLimitHit: boolean;
+  /** Só quando a busca desistiu e a jogada é da heurística. */
+  readonly fallback?: TurnPlannerFallback;
 }
 
 export interface TurnPlanner extends Bot {
@@ -925,27 +937,27 @@ function* compareOptions(
     world = determinize(input.view, input.seat, opts.defs, opts.pool, seedRng(detDraw.value));
   } catch (error) {
     if (error instanceof DeterminizeError || error instanceof InternalEngineError) {
-      return heuristicChoice(input, opts, budget);
+      return heuristicChoice(input, opts, budget, failureOf(error));
     }
     throw error;
   }
   const fallback = input.legal.find(
     (intent) => intent.type !== "concede" && intent.seat === input.seat,
   );
-  if (fallback === undefined) return heuristicChoice(input, opts, budget);
+  if (fallback === undefined) return heuristicChoice(input, opts, budget, NO_PLAN);
   let best: { intent: IntentInput; score: number; order: number } | null = null;
   let order = 0;
   for (const candidate of candidates) {
     const applied = yield* applySim(world, candidate, opts.defs, rules, budget);
     if (!applied.ok) {
-      if (applied.reason === "budget") return heuristicChoice(input, opts, budget);
+      if (applied.reason === "budget") return heuristicChoice(input, opts, budget, NO_BUDGET);
       order += 1;
       continue;
     }
     const resolved = yield* resolveToStable(applied.state, opts, rules, budget, {
       rng: cursor.rng,
     });
-    if (resolved.status === "budget") return heuristicChoice(input, opts, budget);
+    if (resolved.status === "budget") return heuristicChoice(input, opts, budget, NO_BUDGET);
     if (resolved.status === "dead") {
       order += 1;
       continue;
@@ -954,7 +966,7 @@ function* compareOptions(
     if (best === null || score > best.score) best = { intent: candidate, score, order };
     order += 1;
   }
-  if (best === null) return heuristicChoice(input, opts, budget);
+  if (best === null) return heuristicChoice(input, opts, budget, NO_PLAN);
   return {
     intent: best.intent,
     source: "plan",
@@ -966,10 +978,21 @@ function* compareOptions(
   };
 }
 
+const NO_PLAN: TurnPlannerFallback = { reason: "no_plan" };
+const NO_BUDGET: TurnPlannerFallback = { reason: "budget" };
+
+function failureOf(error: DeterminizeError | InternalEngineError): TurnPlannerFallback {
+  return {
+    reason: error instanceof DeterminizeError ? "determinize" : "engine",
+    detail: error.message,
+  };
+}
+
 function heuristicChoice(
   input: BotInput,
   opts: NormalizedOptions,
   budget: Budget,
+  fallback?: TurnPlannerFallback,
 ): TurnPlannerDecision {
   return {
     intent: opts.base.choose(input),
@@ -979,6 +1002,7 @@ function heuristicChoice(
     score: null,
     timeLimitHit: budget.timedOut,
     budgetExhausted: spent(budget),
+    ...(fallback === undefined ? {} : { fallback }),
   };
 }
 
@@ -1100,7 +1124,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
     } catch (error) {
       if (error instanceof DeterminizeError || error instanceof InternalEngineError) {
         pending = null;
-        return heuristicChoice(input, opts, budget);
+        return heuristicChoice(input, opts, budget, failureOf(error));
       }
       throw error;
     }
@@ -1373,7 +1397,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
 
     if (terminals.length === 0) {
       pending = null;
-      return heuristicChoice(input, opts, budget);
+      return heuristicChoice(input, opts, budget, spent(budget) ? NO_BUDGET : NO_PLAN);
     }
 
     terminals.sort((a, b) => b.ownScore - a.ownScore || a.order - b.order);
@@ -1484,7 +1508,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
     const first = chosen.steps[0];
     if (first === undefined) {
       pending = null;
-      return heuristicChoice(input, opts, budget);
+      return heuristicChoice(input, opts, budget, NO_PLAN);
     }
     pending = chosen.steps.length > 1 ? { seat, steps: chosen.steps.slice(1) } : null;
     return {
