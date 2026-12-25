@@ -75,6 +75,8 @@ export interface StartOptions {
   readonly level?: "facil" | "normal" | "dificil" | "mestre";
   /** Liga "Skip animation": a vez do bot deixa de depender do relógio da página (cenários longos). */
   readonly skipAnimation?: boolean;
+  /** Same device: o teste joga os dois assentos da mão; `opponent` é o deck do Player 2. */
+  readonly hotSeat?: boolean;
 }
 
 const LOCAL_DECK_ID = "local-verify";
@@ -108,7 +110,7 @@ export async function startMatch(page: Page, options: StartOptions): Promise<voi
   );
   const query = new URLSearchParams({
     seed: String(options.seed),
-    vs: "bot",
+    vs: options.hotSeat ? "hotseat" : "bot",
     first: options.first ?? "p1",
     setup: "auto",
     level: options.level ?? "facil",
@@ -117,6 +119,8 @@ export async function startMatch(page: Page, options: StartOptions): Promise<voi
   if (opponent !== undefined) query.set("p2", LOCAL_BOT_DECK_ID);
   await page.goto(`/practice?${query.toString()}`);
   await page.getByRole("button", { name: "Keep hand" }).click();
+  // Hot-seat: a tela passa para o Player 2 escolher a mão dele.
+  if (options.hotSeat) await page.getByRole("button", { name: "Keep hand" }).click();
   const start = page.getByRole("button", { name: "Start game" });
   const turn = page.locator("header").getByText(/^Turn \d/);
   await expect(start.or(turn)).toBeVisible();

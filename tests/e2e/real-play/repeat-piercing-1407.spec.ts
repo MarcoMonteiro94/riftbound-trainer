@@ -6,14 +6,13 @@ import {
   passChain,
   playFromHand,
   startMatch,
-  turnNumber,
 } from "../../../scripts/play/driver";
 import { PIERCING_BOT_DECK, PIERCING_LIGHT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 9;
+const SEED = 619;
 const SHOTS = process.env.SHOTS_DIR;
 
 async function shot(page: Page, name: string) {
@@ -21,9 +20,11 @@ async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${size.width}x${size.height}.png` });
 }
 
-/** Ends the turn, confirming the Legend's "ready up to 2 runes", and waits for the next one. */
-async function passTurn(page: Page) {
-  const before = await turnNumber(page);
+/**
+ * Ends the turn of the seat on screen, confirming the Legend's "ready up to 2 runes", and waits
+ * until the screen hands the Main Phase to `next` (its plate reads "Your turn").
+ */
+async function passTurn(page: Page, next: "Player 1" | "Player 2") {
   await expect(chainAction(page)).toHaveText(/^End Turn/);
   await expect(chainAction(page)).not.toHaveAttribute("data-locked", "true");
   await chainAction(page).click();
@@ -31,13 +32,36 @@ async function passTurn(page: Page) {
   await expect(async () => {
     if (await confirm.isVisible()) await confirm.click();
     const action = (await chainAction(page).textContent({ timeout: 500 })) ?? "";
-    const mine = await page
-      .locator("header")
-      .getByText(/Your turn · Main/)
-      .isVisible();
-    if (!mine && !action.startsWith("End Turn")) await chainAction(page).click({ timeout: 500 });
-    expect(mine && (await turnNumber(page)) > before && action.startsWith("End Turn")).toBe(true);
+    if (!action.startsWith("End Turn")) await chainAction(page).click({ timeout: 500 });
+    await expect(
+      page.getByRole("group", { name: new RegExp(`^You: ${next},.*Your turn`) }),
+    ).toBeVisible({ timeout: 500 });
+    expect(action.startsWith("End Turn")).toBe(true);
   }).toPass({ timeout: 45_000 });
+}
+
+/** Moves a ready unit to an empty battlefield: a Showdown opens and both seats pass Focus. */
+async function conquer(page: Page, unit: string, battlefield: string) {
+  await page
+    .getByRole("button", { name: new RegExp(`^Move ${unit},`) })
+    .first()
+    .click();
+  await page.getByRole("button", { name: `Move here: ${battlefield}` }).click();
+  const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
+  await passFocus.click();
+  await passFocus.click();
+  await expect(chainAction(page)).toHaveText(/^End Turn/);
+}
+
+/** Plays a unit from the hand into the Base when a held battlefield is also offered. */
+async function playToBase(page: Page, name: string) {
+  await handCard(page, name).click();
+  await page.getByRole("button", { name: "Play here: Your Base" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Your Base" })
+      .getByRole("img", { name: new RegExp(`^${name},`) }),
+  ).toHaveCount(1);
 }
 
 /** Marks a target in the open decision panel, or on the table when there is none. */
@@ -51,13 +75,13 @@ async function pick(page: Page, name: string) {
   else await onTable.click();
 }
 
-// #1407: as escolhas da execução repetida do [Repeat] são feitas ao jogar (820.2). Seed 9 traz
-// Piercing Light e unidades baratas; tudo jogado da mão, sem estado montado.
+// #1407: as escolhas da execução repetida do [Repeat] são feitas ao jogar (820.2). Hot-seat: o
+// teste joga os dois assentos da mão, sem estado montado; a seed só dá as cartas às duas mãos.
 test("Piercing Light chooses both executions before it goes on the Chain", async ({
   page,
   proof,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   proof.seed = SEED;
   await page.addInitScript(() =>
     window.localStorage.setItem("riftbound.autoResolveTriggers", "off"),
@@ -66,18 +90,27 @@ test("Piercing Light chooses both executions before it goes on the Chain", async
     deck: PIERCING_LIGHT_DECK,
     opponent: PIERCING_BOT_DECK,
     seed: SEED,
-    skipAnimation: true,
+    hotSeat: true,
   });
-  await playFromHand(page, "Traveling Merchant");
-  await passTurn(page);
-  await passTurn(page);
-  await passTurn(page);
+  await passTurn(page, "Player 2");
 
-  // Turn 4: the bot's Crackshot Corsair holds Windswept Hillock; Deckhand takes the other one.
-  await handCard(page, "Sneaky Deckhand").click();
-  await page.getByRole("button", { name: "Play here: Trifarian War Camp" }).click();
-  await page.getByRole("button", { name: "Pass Focus" }).click();
-  await expect(chainAction(page)).toHaveText(/^End Turn/);
+  // Player 2 puts Crackshot Corsair on Windswept Hillock, Petty Officer on Trifarian War Camp and
+  // Garen - Commander in its Base, so the first target of each execution is a real choice.
+  // Player 1 only ends the turns.
+  await playFromHand(page, "Crackshot Corsair");
+  await passTurn(page, "Player 1");
+  await passTurn(page, "Player 2");
+  await conquer(page, "Crackshot Corsair", "Windswept Hillock");
+  await playToBase(page, "Petty Officer");
+  await passTurn(page, "Player 1");
+  await passTurn(page, "Player 2");
+  await conquer(page, "Petty Officer", "Trifarian War Camp");
+  await page
+    .getByRole("region", { name: "Your Champion Zone" })
+    .getByRole("button", { name: /^Select Garen - Commander/ })
+    .click();
+  await page.getByRole("button", { name: "Play here: Your Base" }).click();
+  await passTurn(page, "Player 1");
 
   await playFromHand(page, "Piercing Light");
   const decision = page.getByTestId("decision");

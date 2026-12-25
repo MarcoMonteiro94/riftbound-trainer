@@ -92,34 +92,6 @@ export const PIERCING_LIGHT_DECK: DeckFile = {
   battlefields: ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"],
 };
 
-// #1407: bot Garen sem magias de dano: as unidades dos dois lados chegam vivas ao turno 3.
-export const PIERCING_BOT_DECK: DeckFile = {
-  legend: "Garen - Might of Demacia",
-  champion: "Garen - Commander",
-  mainDeck: [
-    { name: "Garen - Rugged", count: 2 },
-    { name: "Garen - Commander", count: 1 },
-    { name: "Daring Poro", count: 3 },
-    { name: "Crackshot Corsair", count: 3 },
-    { name: "First Mate", count: 3 },
-    { name: "Faithful Manufactor", count: 3 },
-    { name: "Noxian Drummer", count: 3 },
-    { name: "Vanguard Sergeant", count: 3 },
-    { name: "Dune Drake", count: 2 },
-    { name: "Petty Officer", count: 3 },
-    { name: "Vanguard Attendant", count: 3 },
-    { name: "Confront", count: 3 },
-    { name: "Back to Back", count: 3 },
-    { name: "Decisive Strike", count: 2 },
-    { name: "Recruit the Vanguard", count: 3 },
-  ],
-  runes: [
-    { name: "Body Rune", count: 6 },
-    { name: "Order Rune", count: 6 },
-  ],
-  battlefields: ["Trifarian War Camp", "Altar to Unity", "Navori Fighting Pit"],
-};
-
 // #826: bot Fury/Chaos com Gust (3) e 12 cartas de custo 7+ (nunca pagáveis no 2º turno com 5 runas).
 export const GUST_BOT_DECK: DeckFile = {
   legend: "Draven - Glorious Executioner",
@@ -655,6 +627,43 @@ function calmIrelia(cards: readonly string[]): DeckFile {
     battlefields: ["Sunken Temple", "Minefield", "Aspirant's Climb"],
   };
 }
+
+// Body/Order de custo 8 ou mais, que o bot não chega a pagar antes do estado do spec.
+const TOO_EXPENSIVE_BODY_ORDER = [
+  "Elder Dragon",
+  "Volibear - Imposing",
+  "Corrupted Dragon",
+  "The Ruination",
+  "Mordekaiser - Dominating",
+  "Dazzling Aurora",
+  "Wrath of the Freljord",
+  "Mountain Drake",
+  "Cataclysmic Duel",
+  "Trove Golem",
+  "Remember the Fallen",
+  "Harnessed Dragon",
+];
+
+// Deck do bot estreito (#1489): só as cartas que o spec precisa são pagáveis com runas Body/Order,
+// então o estado não depende de como o bot escolhe entre muitas jogadas.
+function narrowGaren(cards: readonly string[]): DeckFile {
+  return {
+    legend: "Garen - Might of Demacia",
+    champion: "Garen - Commander",
+    mainDeck: [...cards, ...TOO_EXPENSIVE_BODY_ORDER.slice(cards.length - 1)].map((name) => ({
+      name,
+      count: 3,
+    })),
+    runes: [
+      { name: "Body Rune", count: 6 },
+      { name: "Order Rune", count: 6 },
+    ],
+    battlefields: ["Trifarian War Camp", "Altar to Unity", "Navori Fighting Pit"],
+  };
+}
+
+export const PIERCING_BOT_DECK = narrowGaren(["Crackshot Corsair", "Petty Officer"]);
+export const RECALL_BOT_DECK = narrowGaren(["Faithful Manufactor"]);
 
 export const COMBAT_SPELL_DECK = calmIrelia(["Clockwork Keeper", "Playful Phantom"]);
 export const COMBAT_SPELL_BOT_DECK = calmIrelia(["Clockwork Keeper", "En Garde"]);

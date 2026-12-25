@@ -36,6 +36,7 @@ import {
   PIERCING_LIGHT_DECK,
   PUNCH_COMBAT_DECK,
   RECALL_ATTACHMENT_DECK,
+  RECALL_BOT_DECK,
 } from "../../tests/e2e/real-play/decks";
 import { loadDeck, type DeckFile } from "./driver";
 
@@ -333,7 +334,7 @@ const feline: Scenario = async (seed) => {
 /** recall-attachments-1137 */
 const recall: Scenario = async (seed) => {
   const camp = "Trifarian War Camp";
-  const t = await Table.start({ deck: RECALL_ATTACHMENT_DECK, seed });
+  const t = await Table.start({ deck: RECALL_ATTACHMENT_DECK, opponent: RECALL_BOT_DECK, seed });
   await t.play("Scuttle Crab");
   for (let turn = 0; turn < 4; turn++) await t.endTurn();
   need(t.inHand("Cull") && t.inHand("Back Off"), "no Cull + Back Off on turn 5");
@@ -380,46 +381,48 @@ const recall: Scenario = async (seed) => {
   return "";
 };
 
-/** repeat-piercing-1407 */
+/** repeat-piercing-1407: hot-seat, o spec joga os dois assentos; a seed só precisa dar as cartas. */
 const piercing: Scenario = async (seed) => {
-  const t = await Table.start({
-    deck: PIERCING_LIGHT_DECK,
-    opponent: PIERCING_BOT_DECK,
-    seed,
-    autoResolve: "off",
+  const saved = [
+    savedDeck("local-verify", PIERCING_LIGHT_DECK),
+    savedDeck("local-verify-bot", PIERCING_BOT_DECK),
+  ];
+  const query = new URLSearchParams({
+    seed: String(seed),
+    vs: "hotseat",
+    first: ME,
+    setup: "auto",
+    p1: "local-verify",
+    p2: "local-verify-bot",
   });
-  const confirmDefault = async () => {
-    const all = t.legal().filter((i) => i.type === "decide");
-    need(all.length > 0, "decision without answers");
-    const size = (i: (typeof all)[number]) =>
-      i.type === "decide" && Array.isArray(i.answer) ? i.answer.length : 0;
-    t.dispatch(all.reduce((best, i) => (size(i) > size(best) ? i : best)));
-    await t.settle();
+  const setup = parsePracticeParams(query, saved);
+  if (setup.kind !== "seed") throw new Error(`bad setup: ${JSON.stringify(setup)}`);
+  const c = createPracticeController(setup, saved);
+  const named = (id: string) => c.defs[c.getState().cards[cardInstanceId(id)]!.defId]!.name;
+  const send = (seat: "p1" | "p2", what: string, match: (i: IntentInput) => boolean) => {
+    const intent = c.legalIntents(seat).find(match);
+    need(intent, `no legal ${what}`);
+    const result = c.dispatch(intent);
+    need(result.ok, `illegal ${what}`);
   };
-  await t.play("Traveling Merchant");
-  for (let turn = 0; turn < 3; turn++) {
-    // A descarta-e-compra do Traveling Merchant e a runa da Legend são confirmadas no padrão.
-    await t.endTurn(confirmDefault);
+  const handHas = (seat: "p1" | "p2", name: string) =>
+    c.getState().players[seat].hand.some((id) => named(id) === name);
+  for (const seat of [ME, BOT] as const) {
+    send(seat, "keep", (i) => i.type === "mulligan" && !i.cardIds.length);
   }
-  const hillock = t.battlefield("Windswept Hillock");
+  if (c.legalIntents(ME).some((i) => i.type === "startGame")) {
+    send(ME, "start", (i) => i.type === "startGame");
+  }
+  const fields = c.getState().battlefields.map((bf) => named(bf.card));
+  // Os dois sem efeito que mude o dano: o Void Gate somaria 1 e o Corsair morreria com um só.
   need(
-    hillock.units.some((id) => t.name(id) === "Crackshot Corsair"),
-    "no Crackshot Corsair at the Hillock",
+    fields.includes("Windswept Hillock") && fields.includes("Trifarian War Camp"),
+    "not the Hillock and the War Camp",
   );
-  need(t.inHand("Sneaky Deckhand") && t.inHand("Piercing Light"), "no Deckhand + Piercing Light");
-  await t.play("Sneaky Deckhand", "Trifarian War Camp");
-  await t.send("pass Focus", (i) => i.type === "passFocus");
-  await t.passChain();
-  need(t.myMain(), "not my Main after the Deckhand");
-  await t.play("Piercing Light");
-  await t.choose("Crackshot Corsair", "Petty Officer");
-  await t.answer(true);
-  await t.choose("Crackshot Corsair", "Garen - Commander");
-  await t.passChain();
-  need(
-    !t.state.battlefields.some((bf) => bf.units.some((id) => t.name(id) === "Crackshot Corsair")),
-    "the Corsair survived",
-  );
+  send(ME, "end turn", (i) => i.type === "endTurn");
+  need(handHas(BOT, "Crackshot Corsair"), "p2 has no Crackshot Corsair on its first turn");
+  need(handHas(BOT, "Petty Officer"), "p2 has no Petty Officer");
+  need(handHas(ME, "Piercing Light"), "p1 has no Piercing Light");
   return "";
 };
 
