@@ -51,7 +51,7 @@ const botLink = () =>
 describe("/play tournament decks (#1231)", () => {
   it("builds one tournament view per catalog deck with counts and event metadata", () => {
     const views = playTournamentDecks();
-    expect(views).toHaveLength(8);
+    expect(views).toHaveLength(9); // #1524: Vex
     expect(views.map((view) => view.id)).toEqual(TOURNAMENT_DECKS.map((deck) => deck.id));
     for (const [index, view] of views.entries()) {
       const deck = TOURNAMENT_DECKS[index]!;
@@ -73,7 +73,7 @@ describe("/play tournament decks (#1231)", () => {
     }
   });
 
-  it("lists the eight tournament decks under Tournament with their placing", () => {
+  it("lists the nine tournament decks under Tournament with their placing", () => {
     render();
     openBotDecks();
     press("Tournament", "deck-window");

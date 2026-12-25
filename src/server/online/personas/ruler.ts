@@ -56,8 +56,13 @@ export const RULER_SEED = 1365;
 /** Partidas por persona e bot = 8 decks × pares × 2 assentos. */
 export const RULER_DEFAULT_PAIRS = 4;
 export const RULER_MAX_STEPS = 2_000;
-/** Decks dos bots, em ordem fixa. */
-export const RULER_DECKS: readonly TournamentDeck[] = TOURNAMENT_DECKS;
+/**
+ * Decks dos bots, em ordem fixa: os 8 de quando a régua nasceu. A Vex (#1524)
+ * fica de fora para o histórico das medições continuar comparável e completo.
+ */
+export const RULER_DECKS: readonly TournamentDeck[] = TOURNAMENT_DECKS.filter(
+  (deck) => deck.id !== "vex-gloomist",
+);
 
 export const RULER_PLAYERS = ["heuristic", "planner"] as const;
 export type RulerPlayerName = (typeof RULER_PLAYERS)[number];

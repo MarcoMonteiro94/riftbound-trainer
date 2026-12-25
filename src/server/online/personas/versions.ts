@@ -39,6 +39,7 @@ export function catalogVersion(persona: Persona): PersonaVersion {
 /** O deck gravado, se for de torneio e compatível; senão o do catálogo. */
 export function usableDeckId(persona: Persona, deckId: string | undefined): string {
   return deckId !== undefined &&
+    deckId !== persona.formerDeckId &&
     findTournamentDeck(deckId) !== undefined &&
     isCompatibleDeck(persona.styleId, deckId)
     ? deckId

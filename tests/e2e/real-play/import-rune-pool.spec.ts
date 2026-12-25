@@ -33,10 +33,10 @@ test("Importing a list with a Rune Pool header fills Legend, Champion and Runes"
   });
 });
 
-// #781/#1231: os oito decks de torneio do catálogo importam completos, sem linhas
+// #781/#1231: os nove decks (#1524: Vex) de torneio do catálogo importam completos, sem linhas
 // ignoradas e legais para jogar.
-test("All eight tournament decks import complete and legal", async ({ page, proof }) => {
-  expect(TOURNAMENT_DECKS).toHaveLength(8);
+test("All nine tournament decks import complete and legal", async ({ page, proof }) => {
+  expect(TOURNAMENT_DECKS).toHaveLength(9);
   await page.goto("/decks/import");
   for (const deck of TOURNAMENT_DECKS) {
     await page.getByTestId("import-text").fill(formatDeckText(deck));

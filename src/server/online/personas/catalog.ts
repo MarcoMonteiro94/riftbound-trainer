@@ -2,15 +2,16 @@
  * Catálogo fixo das 24 personas do online (issue #1315, parte 1/5).
  *
  * Persona não é bot do "Play vs Bot": aqui ela é um jogador simulado das
- * filas, com card back, um dos 8 decks de torneio, estilo
+ * filas, com card back, um dos 9 decks de torneio, estilo
  * (pesos da heurística), habilidade e faixa de tempo por jogada. Três personas
- * por deck.
+ * por deck, menos Diana (duas) e Vex (uma): a Vex entrou sem persona nova
+ * (#1524), com uma que veio da Diana, o deck mais fraco da medição.
  *
  * O `id` é um código interno (chave em `match_history`, `persona_versions` e
  * `persona_measurements`) e nunca aparece para o jogador: o nick mora só na
  * tabela `personas`.
  * Os horários (`activeHours`, UTC) definem quando cada persona costuma jogar;
- * ao menos uma persona de cada deck fica ativa em qualquer hora do dia.
+ * ao menos uma persona de cada deck de três fica ativa em qualquer hora do dia.
  */
 
 import type { CardbackId } from "@/lib/cosmetics";
@@ -33,6 +34,11 @@ export interface Persona {
   readonly cardBack: CardbackId;
   /** Id do deck em `TOURNAMENT_DECKS` com que a persona começa (versão 0). */
   readonly tournamentDeckId: string;
+  /**
+   * Deck de catálogo que ela deixou (#1524): uma versão gravada com ele passa a
+   * jogar o do catálogo (os pesos continuam), e a troca de deck não volta a ele.
+   */
+  readonly formerDeckId?: string;
   /** Estilo fixo: faixa de cada peso do planejador e Legends compatíveis (`style.ts`). */
   readonly styleId: PersonaStyleId;
   /** Fidelidade ao deck (0..1): perto de 1 quase nunca troca. */
@@ -380,7 +386,8 @@ export const PERSONAS: readonly Persona[] = [
   {
     id: "EclipseMain",
     cardBack: "cardback-calm",
-    tournamentDeckId: "diana-scorn-of-the-moon",
+    tournamentDeckId: "vex-gloomist",
+    formerDeckId: "diana-scorn-of-the-moon",
     styleId: "holder",
     loyalty: 0.3,
     style: style({ point: 5.3, conquer: 5, hold: 5.5, damageTrade: 1.15, reaction: 1.8 }),

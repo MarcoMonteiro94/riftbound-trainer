@@ -59,6 +59,7 @@ const NASUS = "Nasus - Curator of the Sands";
 const FIORA = "Fiora - Grand Duelist";
 const IRELIA = "Irelia - Blade Dancer";
 const DIANA = "Diana - Scorn of the Moon";
+const VEX = "Vex - Gloomist";
 
 export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> = Object.freeze({
   rusher: {
@@ -95,7 +96,7 @@ export const PERSONA_STYLES: Readonly<Record<PersonaStyleId, PersonaStyleSpec>> 
       guard: [0.6, 1.4],
       risk: [0, 0],
     },
-    legends: [SETT, AZIR, NASUS, DIANA],
+    legends: [SETT, AZIR, NASUS, DIANA, VEX],
   },
   saver: {
     id: "saver",
