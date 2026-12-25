@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "commit": "d62a8506",
+  "measuredAt": "2026-12-25T01:34:14.126Z",
+  "opponent": "heuristic-clean",
+  "personas": [
+    {
+      "id": "flickerfox",
+      "deckId": "kennen-heart-of-the-tempest",
+      "games": 336,
+      "wins": 197,
+      "winRate": 0.5863,
+      "low": 0.533,
+      "high": 0.6377
+    },
+    {
+      "id": "kuroz7",
+      "deckId": "kennen-heart-of-the-tempest",
+      "games": 336,
+      "wins": 197,
+      "winRate": 0.5863,
+      "low": 0.533,
+      "high": 0.6377
+    },
+    {
+      "id": "RuneRush99",
+      "deckId": "kennen-heart-of-the-tempest",
+      "games": 336,
+      "wins": 197,
+      "winRate": 0.5863,
+      "low": 0.533,
+      "high": 0.6377
+    },
+    {
+      "id": "BrassBrawler",
+      "deckId": "sett-the-boss",
+      "games": 336,
+      "wins": 194,
+      "winRate": 0.5774,
+      "low": 0.524,
+      "high": 0.629
+    },
+    {
+      "id": "stack4ever",
+      "deckId": "sett-the-boss",
+      "games": 336,
+      "wins": 194,
+      "winRate": 0.5774,
+      "low": 0.524,
+      "high": 0.629
+    },
+    {
+      "id": "VoidMuncher",
+      "deckId": "sett-the-boss",
+      "games": 336,
+      "wins": 194,
+      "winRate": 0.5774,
+      "low": 0.524,
+      "high": 0.629
+    },
+    {
+      "id": "riposte_gg",
+      "deckId": "fiora-grand-duelist",
+      "games": 336,
+      "wins": 184,
+      "winRate": 0.5476,
+      "low": 0.4942,
+      "high": 0.6
+    },
+    {
+      "id": "SilverParry",
+      "deckId": "fiora-grand-duelist",
+      "games": 336,
+      "wins": 184,
+      "winRate": 0.5476,
+      "low": 0.4942,
+      "high": 0.6
+    },
+    {
+      "id": "TempoBlade",
+      "deckId": "fiora-grand-duelist",
+      "games": 336,
+      "wins": 184,
+      "winRate": 0.5476,
+      "low": 0.4942,
+      "high": 0.6
+    },
+    {
+      "id": "gildedpawn",
+      "deckId": "azir-emperor-of-the-sands",
+      "games": 336,
+      "wins": 182,
+      "winRate": 0.5417,
+      "low": 0.4882,
+      "high": 0.5942
+    },
+    {
+      "id": "Sunspire",
+      "deckId": "azir-emperor-of-the-sands",
+      "games": 336,
+      "wins": 182,
+      "winRate": 0.5417,
+      "low": 0.4882,
+      "high": 0.5942
+    },
+    {
+      "id": "Zapz1n",
+      "deckId": "azir-emperor-of-the-sands",
+      "games": 336,
+      "wins": 182,
+      "winRate": 0.5417,
+      "low": 0.4882,
+      "high": 0.5942
+    },
+    {
+      "id": "BladeCadence",
+      "deckId": "irelia-blade-dancer",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "id": "BorrowedTide",
+      "deckId": "reksai-void-burrower",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "id": "dancinblades",
+      "deckId": "irelia-blade-dancer",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "id": "GloomKnight",
+      "deckId": "reksai-void-burrower",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "id": "IoniaOrBust",
+      "deckId": "irelia-blade-dancer",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "id": "SandCastle",
+      "deckId": "reksai-void-burrower",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "id": "EclipseMain",
+      "deckId": "diana-scorn-of-the-moon",
+      "games": 336,
+      "wins": 132,
+      "winRate": 0.3929,
+      "low": 0.3421,
+      "high": 0.446
+    },
+    {
+      "id": "lunar_lynx",
+      "deckId": "diana-scorn-of-the-moon",
+      "games": 336,
+      "wins": 132,
+      "winRate": 0.3929,
+      "low": 0.3421,
+      "high": 0.446
+    },
+    {
+      "id": "MoonlitTilt",
+      "deckId": "diana-scorn-of-the-moon",
+      "games": 336,
+      "wins": 132,
+      "winRate": 0.3929,
+      "low": 0.3421,
+      "high": 0.446
+    },
+    {
+      "id": "CuratorKid",
+      "deckId": "nasus-curator-of-the-sands",
+      "games": 336,
+      "wins": 129,
+      "winRate": 0.3839,
+      "low": 0.3335,
+      "high": 0.437
+    },
+    {
+      "id": "DustJackal",
+      "deckId": "nasus-curator-of-the-sands",
+      "games": 336,
+      "wins": 129,
+      "winRate": 0.3839,
+      "low": 0.3335,
+      "high": 0.437
+    },
+    {
+      "id": "Nyxtral",
+      "deckId": "nasus-curator-of-the-sands",
+      "games": 336,
+      "wins": 129,
+      "winRate": 0.3839,
+      "low": 0.3335,
+      "high": 0.437
+    }
+  ],
+  "decks": [
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "games": 336,
+      "wins": 197,
+      "winRate": 0.5863,
+      "low": 0.533,
+      "high": 0.6377
+    },
+    {
+      "deckId": "sett-the-boss",
+      "games": 336,
+      "wins": 194,
+      "winRate": 0.5774,
+      "low": 0.524,
+      "high": 0.629
+    },
+    {
+      "deckId": "fiora-grand-duelist",
+      "games": 336,
+      "wins": 184,
+      "winRate": 0.5476,
+      "low": 0.4942,
+      "high": 0.6
+    },
+    {
+      "deckId": "azir-emperor-of-the-sands",
+      "games": 336,
+      "wins": 182,
+      "winRate": 0.5417,
+      "low": 0.4882,
+      "high": 0.5942
+    },
+    {
+      "deckId": "irelia-blade-dancer",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "deckId": "reksai-void-burrower",
+      "games": 336,
+      "wins": 163,
+      "winRate": 0.4851,
+      "low": 0.4322,
+      "high": 0.5384
+    },
+    {
+      "deckId": "diana-scorn-of-the-moon",
+      "games": 336,
+      "wins": 132,
+      "winRate": 0.3929,
+      "low": 0.3421,
+      "high": 0.446
+    },
+    {
+      "deckId": "nasus-curator-of-the-sands",
+      "games": 336,
+      "wins": 129,
+      "winRate": 0.3839,
+      "low": 0.3335,
+      "high": 0.437
+    }
+  ],
+  "strong": [
+    "flickerfox",
+    "kuroz7",
+    "RuneRush99",
+    "BrassBrawler",
+    "stack4ever",
+    "VoidMuncher",
+    "riposte_gg",
+    "SilverParry",
+    "TempoBlade",
+    "gildedpawn",
+    "Sunspire",
+    "Zapz1n"
+  ]
+}

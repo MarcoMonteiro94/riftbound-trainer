@@ -23,14 +23,14 @@ import { chooseTimeoutIntent, type RoomRecord } from "@/lib/sim/online";
 import {
   buildPersonaInput,
   catalogProfile,
-  choosePersonaIntent,
   findPersona,
   heuristicPersonaPlayer,
   openPersonaBrain,
   searchPersonaIntent,
-  strongPersonaPlayer,
   type Persona,
   type PersonaBrain,
+  type PersonaSeatContext,
+  drainSearch,
   personaAcceptsRematch,
   personaActionableCount,
   personaRematchDelayMs,
@@ -398,6 +398,21 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     }
   }
 
+  function seatContext(
+    room: ActiveRoom,
+    seat: Seat,
+    persona: Persona,
+    againstPerson: boolean,
+  ): PersonaSeatContext {
+    const session = room.session!;
+    return {
+      againstPerson,
+      matchId: session.matchId,
+      profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
+      ownDeck: session.config.players[seat],
+    };
+  }
+
   function brainFor(
     room: ActiveRoom,
     state: PersonaRoomState,
@@ -408,12 +423,8 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     const session = room.session!;
     const existing = state.brains.get(seat);
     if (existing !== undefined && existing.matchId === session.matchId) return existing.brain;
-    const brain = openPersonaBrain(rt.personaPlayer, persona, {
-      againstPerson,
-      matchId: session.matchId,
-      profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
-      ownDeck: session.config.players[seat],
-    });
+    const context = seatContext(room, seat, persona, againstPerson);
+    const brain = openPersonaBrain(rt.personaPlayer, persona, context);
     state.brains.set(seat, { matchId: session.matchId, brain });
     return brain;
   }
@@ -894,16 +905,14 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                   personaId: persona.id,
                 });
               }
-              await runMove(room, state, seat, next, outcome, () =>
+              await runMove(room, state, seat, next, outcome, () => {
                 // A busca falhou ou estourou o prazo: a heurística joga.
-                choosePersonaIntent(
-                  input,
-                  persona,
-                  matchId,
-                  againstPerson ? strongPersonaPlayer : heuristicPersonaPlayer,
-                  againstPerson,
-                ),
-              );
+                const context = seatContext(room, seat, persona, againstPerson);
+                const fallback = openPersonaBrain(heuristicPersonaPlayer, persona, context);
+                return drainSearch(
+                  searchPersonaIntent(input, persona, matchId, fallback, againstPerson),
+                );
+              });
             });
           rt.trackBackground(
             search.then(apply, (error: unknown) => {

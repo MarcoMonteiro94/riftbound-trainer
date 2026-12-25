@@ -3,13 +3,7 @@
  * desistir), e quem enfrenta pessoas sai dos decks mais fortes. Mesas de personas não mudam.
  */
 import { describe, expect, it } from "vitest";
-import {
-  botRng,
-  createHeuristicBot,
-  DEFAULT_HEURISTIC_WEIGHTS,
-  heuristicBot,
-  type BotInput,
-} from "@/lib/sim/ai";
+import { botRng, createHeuristicBot, heuristicBot, type BotInput } from "@/lib/sim/ai";
 import { TOURNAMENT_DECKS, tournamentDeckConfig, tournamentDeckDefinitions } from "@/lib/sim/cards";
 import {
   applyIntent,
@@ -27,23 +21,24 @@ import {
   compatibleDecks,
   createPersonaChooser,
   createPlannerBrain,
-  DECK_STRENGTH,
-  deckStrength,
+  createStrongBot,
   drainSearch,
   findPersona,
   heuristicPersonaPlayer,
   nextVersion,
   openPersonaBrain,
   personaActionableCount,
+  PERSONA_STRENGTH,
   PERSONAS,
   pickPersona,
+  searchPersonaIntent,
   STRONG_DECKS,
-  strongPersonaPlayer,
+  strengthOf,
+  strongestPersonas,
   type Persona,
 } from "@/server/online/personas";
 import { PersonaProfiles } from "@/server/online/persona-profiles";
 import type { ActiveRoom } from "@/server/online/room-types";
-import { playStrengthJob, scoreRows, strengthJobs } from "../../../tools/persona-deck-strength";
 import { harness, NOON, record, seedMeta, TestConnection, V } from "./personas-server-support";
 import { TEST_NICKS } from "./persona-test-nicks";
 
@@ -92,13 +87,18 @@ const context = (who: Persona, againstPerson: boolean, errorRate: number) => ({
 
 describe("#1501 sem erro contra pessoa", () => {
   const inputs = positions(WEAK, 60);
+  const clean = createHeuristicBot(WEAK.style);
 
-  it("plays the clean default heuristic against a person, whatever the skill", () => {
+  it("plays its style without noise on the measured deck, whatever the skill", () => {
     const brain = openPersonaBrain(heuristicPersonaPlayer, WEAK, context(WEAK, true, 0.9));
     for (const input of inputs) {
-      expect(drainSearch(brain.search(input))).toEqual(heuristicBot.choose(input));
+      expect(drainSearch(brain.search(input))).toEqual(clean.choose(input));
     }
-    expect(strongPersonaPlayer.choose(inputs[0]!, WEAK)).toEqual(heuristicBot.choose(inputs[0]!));
+  });
+
+  it("plays the default weights without noise on another deck", () => {
+    const other = TOURNAMENT_DECKS.find((deck) => deck.id !== WEAK.tournamentDeckId)!;
+    expect(createStrongBot(WEAK, tournamentDeckConfig(other))).toBe(heuristicBot);
   });
 
   it("keeps the style and the mistakes at persona tables", () => {
@@ -107,7 +107,6 @@ describe("#1501 sem erro contra pessoa", () => {
     for (const input of inputs) {
       expect(drainSearch(brain.search(input))).toEqual(today.choose(input));
     }
-    const clean = createHeuristicBot(DEFAULT_HEURISTIC_WEIGHTS);
     expect(
       inputs.some(
         (input) => JSON.stringify(today.choose(input)) !== JSON.stringify(clean.choose(input)),
@@ -139,8 +138,10 @@ describe("#1501 sem erro contra pessoa", () => {
         },
       },
     };
-    expect(choosePersonaIntent(behind, quitter, "m", strongPersonaPlayer).type).toBe("concede");
-    expect(choosePersonaIntent(behind, quitter, "m", strongPersonaPlayer, true).type).not.toBe(
+    const player = heuristicPersonaPlayer;
+    expect(choosePersonaIntent(behind, quitter, "m", player).type).toBe("concede");
+    const brain = openPersonaBrain(player, quitter, context(quitter, true, 0));
+    expect(drainSearch(searchPersonaIntent(behind, quitter, "m", brain, true)).type).not.toBe(
       "concede",
     );
   });
@@ -148,78 +149,86 @@ describe("#1501 sem erro contra pessoa", () => {
 
 describe("#1501 quem enfrenta pessoas", () => {
   const deckOf = (who: Persona) => who.tournamentDeckId;
-  const order = TOURNAMENT_DECKS.map((deck) => deck.id).sort(
-    (a, b) => deckStrength(b) - deckStrength(a),
-  );
-  const strong = new Set(order.slice(0, STRONG_DECKS));
-  const onDeck = (deckId: string) => PERSONAS.filter((who) => deckOf(who) === deckId);
-  const draws = (busy: readonly string[] = [], lastPersonaId?: string): Persona[] =>
+  const rate = (who: Persona) => strengthOf(who.id, deckOf(who));
+  const group = strongestPersonas(PERSONAS, deckOf, PERSONAS);
+  const ids = (list: readonly Persona[]) => new Set(list.map((who) => who.id));
+  const draws = (busy: readonly Persona[] = [], lastPersonaId?: string): Persona[] =>
     Array.from({ length: 24 * 40 }, (_, i) =>
       pickPersona({
         personas: PERSONAS,
         now: (i % 24) * 3_600_000,
         deckOf,
-        busyPersonaIds: busy,
+        busyPersonaIds: busy.map((who) => who.id),
         random: () => ((i * 7) % 40) / 40,
         ...(lastPersonaId === undefined ? {} : { lastPersonaId }),
       })!,
     );
-  const decksOf = (list: readonly Persona[]) => new Set(list.map(deckOf));
+  /** As de maior taxa entre as de fora do grupo. */
+  const next = (() => {
+    const rest = PERSONAS.filter((who) => !group.includes(who));
+    const top = Math.max(...rest.map(rate));
+    return ids(rest.filter((who) => rate(who) === top));
+  })();
 
-  it("has a measured strength for every tournament deck", () => {
-    expect(Object.keys(DECK_STRENGTH).sort()).toEqual([...order].sort());
-    expect(STRONG_DECKS).toBe(4);
+  it("measures every persona on its catalog deck and every tournament deck", () => {
+    expect(PERSONA_STRENGTH.personas.map((row) => `${row.id} ${row.deckId}`).sort()).toEqual(
+      PERSONAS.map((who) => `${who.id} ${who.tournamentDeckId}`).sort(),
+    );
+    expect(PERSONA_STRENGTH.decks.map((row) => row.deckId).sort()).toEqual(
+      TOURNAMENT_DECKS.map((deck) => deck.id).sort(),
+    );
   });
 
-  it("draws only from the strongest decks, covering all four", () => {
-    expect(decksOf(draws())).toEqual(strong);
+  it("forms the same group the table lists, over at least four decks", () => {
+    expect(ids(group)).toEqual(new Set(PERSONA_STRENGTH.strong));
+    expect(new Set(group.map(deckOf)).size).toBeGreaterThanOrEqual(STRONG_DECKS);
+    expect(group.length).toBeLessThan(PERSONAS.length);
+  });
+
+  it("draws only from the group, covering its decks", () => {
+    const drawn = draws();
+    expect(drawn.every((who) => group.includes(who))).toBe(true);
+    expect(new Set(drawn.map(deckOf))).toEqual(new Set(group.map(deckOf)));
   });
 
   it("never repeats the last persona faced", () => {
-    const last = draws()[0]!.id;
-    expect(draws([], last).map((who) => who.id)).not.toContain(last);
+    const last = group[0]!.id;
+    expect(ids(draws([], last))).not.toContain(last);
   });
 
   it("stays in the group while anyone of it is free", () => {
-    const busy = onDeck(order[0]!).map((who) => who.id);
-    expect(decksOf(draws(busy))).toEqual(new Set(order.slice(1, STRONG_DECKS)));
+    const [only, ...others] = group;
+    expect(ids(draws(others))).toEqual(ids([only!]));
   });
 
-  it("takes the next strongest deck when the whole group is busy", () => {
-    const busy = [...strong].flatMap(onDeck).map((who) => who.id);
-    expect(decksOf(draws(busy))).toEqual(new Set([order[STRONG_DECKS]]));
+  it("takes the next strongest when the whole group is busy", () => {
+    expect(ids(draws(group))).toEqual(next);
   });
 
   it("leaves the group before repeating the last persona", () => {
-    const group = [...strong].flatMap(onDeck);
-    const [only, ...rest] = group;
-    const chosen = draws(
-      rest.map((who) => who.id),
-      only!.id,
-    );
-    expect(decksOf(chosen)).toEqual(new Set([order[STRONG_DECKS]]));
+    const [only, ...others] = group;
+    expect(ids(draws(others, only!.id))).toEqual(next);
   });
 
   it("repeats the last persona only when nobody else is free", () => {
-    const busy = PERSONAS.slice(1).map((who) => who.id);
-    expect(draws(busy, PERSONAS[0]!.id)[0]).toBe(PERSONAS[0]);
+    const last = PERSONAS[0]!;
+    expect(ids(draws(PERSONAS.slice(1), last.id))).toEqual(ids([last]));
   });
 
   it("goes by the deck each persona plays now", () => {
-    const mover = onDeck(order[0]!)[0]!;
-    const moved = (who: Persona) => (who.id === mover.id ? order.at(-1)! : deckOf(who));
-    const chosen = Array.from({ length: 40 }, (_, i) =>
-      pickPersona({ personas: PERSONAS, now: 0, deckOf: moved, random: () => i / 40 }),
-    );
-    expect(chosen.map((who) => who!.id)).not.toContain(mover.id);
+    const mover = group[0]!;
+    const weakest = [...PERSONA_STRENGTH.decks].sort((a, b) => a.winRate - b.winRate)[0]!.deckId;
+    const moved = (who: Persona) => (who.id === mover.id ? weakest : deckOf(who));
+    expect(ids(strongestPersonas(PERSONAS, moved, PERSONAS))).not.toContain(mover.id);
   });
 
   it("does not move to a weaker deck on the way to a person", async () => {
-    const who = { ...onDeck(order[0]!)[0]!, loyalty: 0 };
+    const strongest = [...group].sort((a, b) => rate(b) - rate(a))[0]!;
+    const who = { ...strongest, loyalty: 0 };
     const home = TOURNAMENT_DECKS.find((deck) => deck.id === who.tournamentDeckId)!;
     const weaker = compatibleDecks(who.styleId)
-      .filter((deck) => deckStrength(deck.id) < deckStrength(home.id))
-      .sort((a, b) => deckStrength(a.id) - deckStrength(b.id))[0]!;
+      .filter((deck) => strengthOf(who.id, deck.id) < rate(who))
+      .sort((a, b) => strengthOf(who.id, a.id) - strengthOf(who.id, b.id))[0]!;
     const prepared = async (againstPerson: boolean) => {
       const store = new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: () => NOON });
       await store.appendPersonaVersion(
@@ -252,7 +261,7 @@ describe("#1501 quem enfrenta pessoas", () => {
 
 /**
  * Joga a sala até `moves` decisões da persona (p2); a pessoa (p1) joga pela heurística. Cada
- * jogada da persona tem de ser a da heurística limpa.
+ * jogada da persona tem de ser a do estilo dela sem ruído.
  */
 async function drive(
   h: ReturnType<typeof harness>,
@@ -261,6 +270,7 @@ async function drive(
   moves: number,
 ): Promise<{ readonly checked: number; readonly unlikeToday: number }> {
   const today = createPersonaChooser(WEAK);
+  const clean = createHeuristicBot(WEAK.style);
   const matchId = room.session!.matchId;
   let checked = 0;
   let unlikeToday = 0;
@@ -275,7 +285,7 @@ async function drive(
       });
       const played = session.reconstructIntents().length;
       await h.advance(100);
-      const expected = heuristicBot.choose(input);
+      const expected = clean.choose(input);
       expect(session.reconstructIntents()[played]).toMatchObject(expected);
       checked += 1;
       if (JSON.stringify(today.choose(input)) !== JSON.stringify(expected)) unlikeToday += 1;
@@ -341,28 +351,5 @@ describe("#1501 no servidor", () => {
     const { checked, unlikeToday } = await drive(h, person, room, 40);
     expect(checked).toBeGreaterThan(10);
     expect(unlikeToday).toBeGreaterThan(0);
-  }, 60_000);
-});
-
-describe("#1501 régua de força", () => {
-  it("plays each seed on both seats and scores both decks", () => {
-    const jobs = strengthJobs("decks", 1, 1501);
-    expect(jobs).toHaveLength(28 * 2);
-    expect(jobs[0]!.seed).toBe(jobs[1]!.seed);
-    expect([jobs[0]!.seatOfA, jobs[1]!.seatOfA]).toEqual(["p1", "p2"]);
-    const row = playStrengthJob("decks", jobs[0]!);
-    expect(row).toEqual(playStrengthJob("decks", jobs[0]!));
-    expect(scoreRows([{ ...row, aWon: true }])).toEqual([
-      { id: row.a, wins: 1, games: 1 },
-      { id: row.b, wins: 0, games: 1 },
-    ]);
-  }, 60_000);
-
-  it("compares the player against a person with the persona of today", () => {
-    const jobs = strengthJobs("today", 1, 1501);
-    expect(jobs).toHaveLength(PERSONAS.length * 2);
-    const row = playStrengthJob("today", jobs[0]!);
-    expect(typeof row.aWon).toBe("boolean");
-    expect(scoreRows([row])).toEqual([{ id: row.a, wins: row.aWon ? 1 : 0, games: 1 }]);
   }, 60_000);
 });

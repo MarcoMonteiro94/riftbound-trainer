@@ -21,7 +21,6 @@ import {
   countPersonaDecks,
   currentVersion,
   decideDeckSwitch,
-  deckStrength,
   DECK_SWITCH_MIN_GAMES,
   PERSONAS,
   nextVersion,
@@ -29,6 +28,7 @@ import {
   personaErrorRate,
   PRACTICE_GAMES,
   summarizeDeckRecord,
+  strengthOf,
   summarizeJudgedRecord,
   usableDeckId,
   type DeckCounts,
@@ -236,9 +236,9 @@ export class PersonaProfiles {
         if (decision === null || expired()) return current;
         // Quem vai enfrentar uma pessoa foi sorteada pelo deck (#1501): só troca para um
         // que não seja mais fraco.
-        if (againstPerson && deckStrength(decision.deckId) < deckStrength(current.deckId)) {
-          return current;
-        }
+        const weaker =
+          strengthOf(persona.id, decision.deckId) < strengthOf(persona.id, current.deckId);
+        if (againstPerson && weaker) return current;
         const record = nextVersion(
           persona,
           current,

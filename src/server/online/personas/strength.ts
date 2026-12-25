@@ -1,49 +1,73 @@
 /**
- * Quem enfrenta pessoas (#1501). Contra pessoa todas as personas jogam com o mesmo jogador
- * sem erro (`strongPersonaPlayer`), então a força medida de persona + deck é a do deck.
+ * Quem enfrenta pessoas (#1501), pela força medida contra a heurística padrão sem ruído.
  *
- * `DECK_STRENGTH` é a % de vitórias de cada deck de torneio com esse jogador nos dois lados,
- * contra os outros 7 decks (336 partidas por deck, seed 1501, IC95% de ±5,4 pontos). É
- * provisória: refazer com `pnpm personas:deck-strength` quando a heurística ou os decks mudarem.
+ * A tabela (`persona-strength.json`) sai de `pnpm personas:strength`: atualizar é trocar o
+ * arquivo. `personas` mede cada persona no deck do catálogo com os pesos do estilo sem ruído;
+ * `decks`, os pesos padrão em cada deck, para quem trocou de deck. O arquivo lista os ids, então
+ * só o servidor o importa: nunca o código que vai para o navegador.
  */
 
+import { z } from "zod";
+import table from "@/lib/sim/ai/data/persona-strength.json";
 import type { Persona } from "./catalog";
 
-export const DECK_STRENGTH: Readonly<Record<string, number>> = Object.freeze({
-  "kennen-heart-of-the-tempest": 58.6,
-  "sett-the-boss": 57.7,
-  "fiora-grand-duelist": 54.8,
-  "azir-emperor-of-the-sands": 54.2,
-  "irelia-blade-dancer": 48.5,
-  "reksai-void-burrower": 48.5,
-  "diana-scorn-of-the-moon": 39.3,
-  "nasus-curator-of-the-sands": 38.4,
+const score = {
+  games: z.number().int().nonnegative(),
+  wins: z.number().int().nonnegative(),
+  winRate: z.number().min(0).max(1),
+  low: z.number().min(0).max(1),
+  high: z.number().min(0).max(1),
+};
+
+const StrengthTableSchema = z.object({
+  version: z.literal(1),
+  commit: z.string(),
+  measuredAt: z.string(),
+  opponent: z.literal("heuristic-clean"),
+  personas: z.array(z.object({ id: z.string(), deckId: z.string(), ...score })),
+  decks: z.array(z.object({ deckId: z.string(), ...score })),
+  strong: z.array(z.string()),
 });
 
-/** Quantos decks formam o grupo que enfrenta pessoas. */
+export const PERSONA_STRENGTH = StrengthTableSchema.parse(table);
+
+const byPersona = new Map(PERSONA_STRENGTH.personas.map((row) => [row.id, row]));
+const byDeck = new Map(PERSONA_STRENGTH.decks.map((row) => [row.deckId, row.winRate]));
+
+/** Quantos decks o grupo que enfrenta pessoas cobre, no mínimo. */
 export const STRONG_DECKS = 4;
 
-export function deckStrength(deckId: string): number {
-  return DECK_STRENGTH[deckId] ?? 0;
+/** A persona foi medida (com o estilo dela) neste deck? */
+export function measuredOnDeck(personaId: string, deckId: string): boolean {
+  return byPersona.get(personaId)?.deckId === deckId;
+}
+
+/** Taxa medida da persona com o deck. */
+export function strengthOf(personaId: string, deckId: string): number {
+  const own = byPersona.get(personaId);
+  return own?.deckId === deckId ? own.winRate : (byDeck.get(deckId) ?? 0);
 }
 
 /**
- * Entre as `available`, as que jogam um dos `STRONG_DECKS` decks mais fortes de quem está no
- * `field`. Sem nenhuma do grupo, as do deck mais forte que sobrar: a pessoa nunca fica sem
- * adversário.
+ * Entre as `available`, as do grupo forte: taxa a partir da melhor do 4º deck mais forte de
+ * quem está no `field`, o que cobre 4 decks. Sem nenhuma do grupo, a mais forte que sobrar: a
+ * pessoa nunca fica sem adversário.
  */
 export function strongestPersonas(
   available: readonly Persona[],
   deckOf: (persona: Persona) => string,
   field: readonly Persona[],
 ): readonly Persona[] {
-  const decks = [...new Set(field.map(deckOf))].sort((a, b) => deckStrength(b) - deckStrength(a));
-  const group = new Set(decks.slice(0, STRONG_DECKS));
-  const strong = available.filter((persona) => group.has(deckOf(persona)));
-  if (strong.length > 0) return strong;
-  for (const deck of decks.slice(STRONG_DECKS)) {
-    const next = available.filter((persona) => deckOf(persona) === deck);
-    if (next.length > 0) return next;
+  const rate = (persona: Persona): number => strengthOf(persona.id, deckOf(persona));
+  const bestOfDeck = new Map<string, number>();
+  for (const persona of field) {
+    const deckId = deckOf(persona);
+    bestOfDeck.set(deckId, Math.max(bestOfDeck.get(deckId) ?? 0, rate(persona)));
   }
-  return available;
+  const best = [...bestOfDeck.values()].sort((a, b) => b - a);
+  const floor = best[Math.min(STRONG_DECKS, best.length) - 1] ?? 0;
+  const strong = available.filter((persona) => rate(persona) >= floor);
+  if (strong.length > 0) return strong;
+  const next = Math.max(...available.map(rate));
+  return available.filter((persona) => rate(persona) === next);
 }

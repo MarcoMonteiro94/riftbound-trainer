@@ -21,6 +21,7 @@ import {
   createTurnPlanner,
   heuristicBot,
   TURN_PLANNER_BUDGETS,
+  type Bot,
   type BotInput,
   type DeterminizePool,
   type SeatPool,
@@ -36,6 +37,7 @@ import {
 import type { CardDefinition, CardDefinitionMap, DeckConfig, IntentInput } from "@/lib/sim/engine";
 import type { Persona } from "./catalog";
 import { scatteredDraw } from "./hash";
+import { measuredOnDeck } from "./strength";
 import { MAX_PERSONA_NOISE, PRACTICE_GAMES, personaErrorRate } from "./practice";
 import { baselineWeights, plannerWeightsOf, type PersonaWeights } from "./style";
 
@@ -69,7 +71,7 @@ export interface PersonaSeatContext {
   /** Deck que a persona joga nesta partida; padrão: o do catálogo. */
   readonly ownDeck?: DeckConfig;
   readonly budget?: number;
-  /** #1501: o outro assento é de uma pessoa: sem erro e sem o estilo da heurística. */
+  /** #1501: o outro assento é de uma pessoa: sem erro proposital. */
   readonly againstPerson?: boolean;
 }
 
@@ -174,10 +176,24 @@ function errorStrikes(persona: Persona, context: PersonaSeatContext, input: BotI
   );
 }
 
+/**
+ * #1501: a heurística sem ruído de quem enfrenta uma pessoa, a mesma que a tabela de força
+ * mede: os pesos do estilo no deck medido, os pesos padrão em outro deck.
+ */
+export function createStrongBot(persona: Persona, ownDeck?: DeckConfig): Bot {
+  const deckId =
+    ownDeck === undefined
+      ? persona.tournamentDeckId
+      : TOURNAMENT_DECKS.find((deck) => tournamentDeckConfig(deck).legend === ownDeck.legend)?.id;
+  return deckId !== undefined && measuredOnDeck(persona.id, deckId)
+    ? createHeuristicBot(persona.style, { name: `persona:${persona.id}` })
+    : heuristicBot;
+}
+
 /** Sessão do planejador para um assento: pesos da versão e erro do perfil. */
 export function createPlannerBrain(persona: Persona, context: PersonaSeatContext): PersonaBrain {
   const base = context.againstPerson
-    ? heuristicBot
+    ? createStrongBot(persona, context.ownDeck)
     : createHeuristicBot(persona.style, { name: `persona:${persona.id}` });
   const slip = createHeuristicBot(persona.style, {
     noise: MAX_PERSONA_NOISE,

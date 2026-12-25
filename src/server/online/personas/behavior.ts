@@ -18,7 +18,6 @@ import {
   botInput,
   botRng,
   createHeuristicBot,
-  heuristicBot,
   type Bot,
   type BotInput,
   type HeuristicWeights,
@@ -27,6 +26,7 @@ import { findTournamentDeck, type DeckList, type TournamentDeck } from "@/lib/si
 import type { Persona } from "./catalog";
 import { deterministicDraw, stableHash32 } from "./hash";
 import {
+  createStrongBot,
   plannerPersonaPlayer,
   type PersonaBrain,
   type PersonaPlayer,
@@ -91,19 +91,8 @@ export function createPersonaChooser(persona: Persona): Bot {
 }
 
 /**
- * #1501: contra uma pessoa, o melhor jogador sem busca: a heurística de pesos padrão, sem
- * ruído. Estilo e habilidade ficam para as mesas de personas.
- */
-export const strongPersonaPlayer: PersonaPlayer = Object.freeze({
-  name: "strong",
-  choose(input: BotInput): IntentInput {
-    return heuristicBot.choose(input);
-  },
-});
-
-/**
  * O jogador só heurístico (estilo + ruído da habilidade), como as personas
- * jogavam antes do planejador (#1317). Contra pessoa vale `strongPersonaPlayer` (#1501).
+ * jogavam antes do planejador (#1317). Contra pessoa a sessão joga sem erro (#1501).
  */
 export const heuristicPersonaPlayer: PersonaPlayer = Object.freeze({
   name: "heuristic",
@@ -111,7 +100,9 @@ export const heuristicPersonaPlayer: PersonaPlayer = Object.freeze({
     return createPersonaChooser(persona).choose(input);
   },
   open(persona: Persona, context: PersonaSeatContext): PersonaBrain {
-    const bot = context.againstPerson ? heuristicBot : createPersonaChooser(persona);
+    const bot = context.againstPerson
+      ? createStrongBot(persona, context.ownDeck)
+      : createPersonaChooser(persona);
     return {
       *search(input) {
         return bot.choose(input);
@@ -206,9 +197,8 @@ export function choosePersonaIntent(
   persona: Persona,
   matchId = "match",
   player: PersonaPlayer = DEFAULT_PERSONA_PLAYER,
-  againstPerson = false,
 ): IntentInput {
-  return personaConcession(input, persona, matchId, againstPerson) ?? player.choose(input, persona);
+  return personaConcession(input, persona, matchId, false) ?? player.choose(input, persona);
 }
 
 /** A mesma escolha por uma sessão de assento, fatiável pelo gerador. */
