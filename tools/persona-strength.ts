@@ -105,9 +105,7 @@ export interface StrengthTable {
   readonly strong: readonly string[];
 }
 
-export function strengthEntrants(
-  player: StrengthPlayer = "heuristic",
-): readonly StrengthEntrant[] {
+export function strengthEntrants(player: StrengthPlayer = "heuristic"): readonly StrengthEntrant[] {
   const decks = (prefix: string): StrengthEntrant[] =>
     TOURNAMENT_DECKS.map((deck) => ({
       key: `${prefix}${deck.id}`,

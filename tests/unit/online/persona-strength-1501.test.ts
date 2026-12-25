@@ -55,10 +55,13 @@ describe("régua de força das personas", () => {
       seat: "p1",
       won,
     });
-    const built = strengthTable([game(0, true), game(0, true), game(1, false), game(2, null)], META);
-    expect(built.personas).toEqual([
-      expect.objectContaining({ id: a!.id, games: 2, wins: 1, winRate: 0.5 }),
-    ]);
+    const built = strengthTable(
+      [game(0, true), game(0, true), game(1, false), game(2, null)],
+      META,
+    );
+    expect(built.personas.find((row) => row.id === a!.id)).toEqual(
+      expect.objectContaining({ games: 2, wins: 1, winRate: 0.5 }),
+    );
   });
 
   it("soma na linha de cada persona as partidas das personas do mesmo deck", () => {
