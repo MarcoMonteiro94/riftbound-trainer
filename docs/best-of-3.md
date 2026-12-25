@@ -235,6 +235,9 @@ jogos. Não usa o servidor online nem a `ONLINE_SERIES_ENABLED`.
 - A seed do jogo 1 é a do link; a do jogo n deriva dela. Cada jogo entra no histórico com id
   `<série>-g<n>` e tem o seu replay, sem esperar a série acabar.
 - O bot não troca cartas. Quando perde, escolhe a ordem no setup, como qualquer jogador.
+- Sem relógio, o cartão entre os jogos não anda sozinho. Depois de uma derrota por pontos ele
+  oferece "Undo", que reabre o jogo (desistência é final). Indo para o sideboard ou para o próximo
+  jogo, não há volta.
 - "Rematch" no fim da série começa outra com seed nova.
 - Módulos: `src/lib/sim/client/local-series.ts` (registro e transições, puro fora as três funções de
   `localStorage`), `src/app/practice/series/bot-series.ts` (abre o jogo certo e guarda o registro),

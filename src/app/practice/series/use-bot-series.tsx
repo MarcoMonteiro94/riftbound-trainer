@@ -216,6 +216,13 @@ export function useBotSeries({
         sending={false}
         offline={null}
         error={error}
+        // Training, no clock: the table can be read, and a loss on points taken back.
+        autoContinue={false}
+        onUndo={
+          last.outcome === "lost" && game.controller.canUndo()
+            ? () => game.controller.undo()
+            : undefined
+        }
         onContinue={() => {
           if (between.sideboarding) game.store.set({ ...game.store.get(), sideboardOpen: true });
           else advance({ swaps: [] });

@@ -9,6 +9,10 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { createBot, playMatch, type Bot } from "../../src/lib/sim/ai";
+import { localSeriesMatch, newLocalSeries } from "../../src/lib/sim/client/local-series";
+import { practiceDeckList, practiceMatchSetup } from "../../src/lib/sim/client/practice-decks";
+import { hashState } from "../../src/lib/sim/engine";
 import { clickHeaderButton, openMenu } from "./helpers";
 import { passSetup } from "./online/setup";
 import { chooseMode, openPlay } from "./support/play";
@@ -90,6 +94,8 @@ test("a best of 3 against the bot, with a reload in every phase", async ({ page 
   await concedeGame(page);
   await expect(resultCard(page)).toHaveAttribute("data-kind", "game");
   await expect(resultCard(page)).toContainText("Bot wins game 1");
+  // Giving up is final: there is nothing to take back.
+  await expect(resultCard(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
   await expect(resultCard(page)).toContainText("You lost, so you choose who goes first in game 2.");
   await noSidewaysScroll(page);
   await shot(page, "between-result");
@@ -156,6 +162,86 @@ test("conceding the series ends it at once", async ({ page }) => {
   await page.getByRole("button", { name: "Concede series" }).last().click();
   await expect(resultCard(page)).toHaveAttribute("data-kind", "over");
   await expect(resultCard(page)).toContainText("You conceded the series.");
+});
+
+const LOST_LINK = "/practice?seed=7&p1=annie&p2=garen&vs=bot&level=facil&bestOf=3";
+
+/** A player who only passes, so the bot wins on points. */
+const passive: Bot = {
+  name: "passive",
+  choose({ legal }) {
+    const moves = legal.filter((intent) => intent.type !== "concede");
+    const wanted = ["endTurn", "passFocus", "passPriority"];
+    return (
+      wanted.map((type) => moves.find((intent) => intent.type === type)).find(Boolean) ?? moves[0]!
+    );
+  },
+};
+
+/** Game 1 of the series of `LOST_LINK` as saved once the bot reached the Victory Score. */
+function gameLostOnPoints() {
+  const key = "seed:7:bot:annie:garen::bo3";
+  const record = newLocalSeries(key, "lost", {
+    p1: practiceDeckList("annie"),
+    p2: practiceDeckList("garen"),
+  });
+  const { config, defs } = localSeriesMatch(
+    practiceMatchSetup(7, { p1: "annie", p2: "garen" }),
+    record,
+    { seed: 7 },
+  );
+  const { winner, reason, log, state } = playMatch(
+    config,
+    defs,
+    { p1: passive, p2: createBot("facil", 0, { defs }) },
+    { maxSteps: 2000 },
+  );
+  expect(winner).toBe("p2");
+  expect(reason).not.toBe("concede");
+  return {
+    v: 1,
+    key: `${key}:g1`,
+    href: LOST_LINK,
+    label: "Annie",
+    deck: "Annie",
+    vs: "bot",
+    level: "facil",
+    turn: state.turn.number,
+    intents: log,
+    applied: log.length,
+    hash: hashState(state),
+  };
+}
+
+test("no clock against the bot: the card waits, and a loss on points can be taken back", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const saved = gameLostOnPoints();
+  await openPlay(page);
+  await page.evaluate(
+    (match) => localStorage.setItem("riftbound.practice.activeMatch", JSON.stringify(match)),
+    saved,
+  );
+  await page.goto(LOST_LINK);
+
+  const card = resultCard(page);
+  await expect(card).toContainText("Bot wins game 1");
+  const next = page.getByTestId("series-continue");
+  await expect(next).toHaveText(/^(Go to sideboard|Play the next game)$/);
+  // Longer than the 12 s after which the online window goes on by itself.
+  await page.waitForTimeout(13_000);
+  await expect(card).toContainText("Bot wins game 1");
+  await expect(sideboard(page)).toHaveCount(0);
+  await shot(page, "lost-on-points");
+
+  await card.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("match-table")).toHaveAttribute("data-status", "playing");
+  // The game no longer counts: no result in the history.
+  expect(
+    await page.evaluate(() => localStorage.getItem("riftbound.practice.results") ?? "[]"),
+  ).toBe("[]");
 });
 
 test('Play offers Best of 3 against the bot and remembers "One game"', async ({ page }) => {

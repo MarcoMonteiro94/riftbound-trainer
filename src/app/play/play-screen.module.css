@@ -1426,6 +1426,28 @@
     width: 216px;
   }
 
+  /* Com o aviso, três controles empilhados não cabem (#1498): os dois botões dividem uma
+     linha, sem baixar dos 44px. A coluna para antes do botão de jogar, que sobra 108px. */
+  .screen[data-notice] .op .text:has(.pair) {
+    width: calc(100% - 108px);
+    padding-inline: var(--space-1) var(--space-2);
+  }
+
+  .screen[data-notice] .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+  }
+
+  .screen[data-notice] .controls .pair > :global(.btn) {
+    margin-top: 0;
+    padding-inline: var(--space-1);
+  }
+
+  .screen[data-notice] .pair svg {
+    display: none;
+  }
+
   .text h2 {
     font-size: 16px;
     line-height: 20px;
