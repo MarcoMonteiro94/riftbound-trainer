@@ -130,16 +130,56 @@ jogo e de cada mudança:
 
 ## Personas
 
-Jogam a série inteira. Entre jogos confirmam sem trocar cartas, depois de uma pausa de gente
-(`personaRematchDelayMs`). A escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas.
-Numa fila `bo3` a persona entra quando uma pessoa busca em `bo3`, com a mesma espera e cota do
-`bo1`. Mesas persona x persona continuam `bo1`. Numa série a persona registra o sideboard do deck
-de torneio (a quantidade é pública), mas não troca.
+Jogam a série inteira. Entre jogos confirmam depois de uma pausa de gente
+(`personaRematchDelayMs`); um reinício do servidor reagenda a confirmação ao carregar a sala. A
+escolha de ordem é o intent de sempre. Entre jogos continuam ocupadas. Numa fila `bo3` a persona
+entra quando uma pessoa busca em `bo3`, com a mesma espera e cota do `bo1`. Mesas persona x persona
+continuam `bo1`. Numa série a persona registra o sideboard do deck de torneio (a quantidade é
+pública).
+
+### Troca de sideboard (#1514)
+
+- Os planos ficam em `src/server/online/personas/data/sideboard-plans.json`, só no servidor: um por
+  deck da persona e Legend do oponente. `src/server/online/personas/sideboard.ts` escolhe.
+- A persona troca depois de um jogo com vencedor, pela `seriesReady` de qualquer jogador
+  (`submitSideboard` e `applySideboard`). A troca vale até o fim da série; a revanche parte da
+  lista registrada.
+- Entra na decisão só a Legend do oponente, que é pública. Sem troca: Legend fora dos 8 decks de
+  torneio, confronto sem plano, lista registrada diferente da do torneio, plano que o validador
+  recusa ou jogo empatado.
+- A pessoa vê o mesmo de sempre: o pronto, na mesma hora, e a quantidade do sideboard. O log
+  `persona_sideboard` tem sala, assento, id da persona, jogo e número de cartas, sem nick.
+
+Medição (`pnpm personas:sideboard`, pareada: mesma seed com e sem a troca, seeds separadas para
+escolher e confirmar). Ganho em pontos de vitória nos jogos confirmados:
+
+| Deck da persona | Oponente | Plano     | Heurística | Planejador |
+| --------------- | -------- | --------- | ---------: | ---------: |
+| Kennen          | Sett     | reanimate |       +2,3 |        0,0 |
+| Kennen          | Rek'Sai  | control   |       +6,3 |       +4,7 |
+| Kennen          | Fiora    | control   |       +7,0 |       +1,6 |
+| Kennen          | Irelia   | bodies    |       +3,1 |       +7,8 |
+| Kennen          | Diana    | control   |       +0,8 |       +1,6 |
+| Kennen          | Kennen   | control   |       +4,7 |       +6,3 |
+| Kennen          | Nasus    | control   |       +2,3 |       +3,1 |
+| Sett            | Sett     | bombs     |       +5,5 |       -1,6 |
+| Sett            | Fiora    | kill-gear |       +4,7 |       +1,6 |
+| Rek'Sai         | Fiora    | bodies    |       +5,5 |       +4,7 |
+| Rek'Sai         | Irelia   | bodies    |       +7,0 |       +1,6 |
+
+- Regra de entrada: o conjunto, não plano a plano, com média de pelo menos +2 e limite inferior do
+  IC95% acima de 0; sai só o plano com o intervalo inteiro abaixo de 0.
+- Heurística: média +2,2 ±1,3. Planejador (orçamento 240, sem teto de tempo, 64 jogos por plano):
+  média +2,8, IC95% de +0,2 a +5,5. Nenhum plano ficou com o intervalo abaixo de 0.
+- Cada plano sozinho tem intervalo largo (uns ±9 pontos): o número vale para o conjunto.
+- Fiora e os outros confrontos não têm plano que tenha passado.
+- Limites: jogos avulsos, não séries; o app joga hoje com orçamento 480 contra pessoa, e a medição
+  usou 240.
 
 ## Fora desta parte
 
-Persona trocar cartas; replay de jogo 2+ aberto num
-site publicado antes desta mudança (o motor antigo não conhece os dois campos).
+Replay de jogo 2+ aberto num site publicado antes desta mudança (o motor antigo não conhece os dois
+campos).
 
 ## Cliente (#1488)
 

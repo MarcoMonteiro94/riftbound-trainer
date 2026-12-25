@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "plans": [
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "sett-the-boss",
+      "plan": "reanimate",
+      "swaps": [
+        {
+          "out": "Ride The Wind",
+          "in": "Soulgorger"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Soulgorger"
+        }
+      ]
+    },
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "reksai-void-burrower",
+      "plan": "control",
+      "swaps": [
+        {
+          "out": "Ride The Wind",
+          "in": "Gust"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Vex - Apathetic"
+        }
+      ]
+    },
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "fiora-grand-duelist",
+      "plan": "control",
+      "swaps": [
+        {
+          "out": "Ride The Wind",
+          "in": "Gust"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Vex - Apathetic"
+        }
+      ]
+    },
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "irelia-blade-dancer",
+      "plan": "bodies",
+      "swaps": [
+        {
+          "out": "Switcheroo",
+          "in": "Kha'Zix - Mutating Horror"
+        },
+        {
+          "out": "Switcheroo",
+          "in": "Vex - Apathetic"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Ezreal - Prodigy"
+        }
+      ]
+    },
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "diana-scorn-of-the-moon",
+      "plan": "control",
+      "swaps": [
+        {
+          "out": "Ride The Wind",
+          "in": "Gust"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Vex - Apathetic"
+        }
+      ]
+    },
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "kennen-heart-of-the-tempest",
+      "plan": "control",
+      "swaps": [
+        {
+          "out": "Ride The Wind",
+          "in": "Gust"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Vex - Apathetic"
+        }
+      ]
+    },
+    {
+      "deckId": "kennen-heart-of-the-tempest",
+      "opponentDeckId": "nasus-curator-of-the-sands",
+      "plan": "control",
+      "swaps": [
+        {
+          "out": "Ride The Wind",
+          "in": "Gust"
+        },
+        {
+          "out": "Ride The Wind",
+          "in": "Vex - Apathetic"
+        }
+      ]
+    },
+    {
+      "deckId": "sett-the-boss",
+      "opponentDeckId": "sett-the-boss",
+      "plan": "bombs",
+      "swaps": [
+        {
+          "out": "Kayle - Justified",
+          "in": "Mordekaiser - Dominating"
+        },
+        {
+          "out": "Kayle - Justified",
+          "in": "Vi - Peacekeeper"
+        }
+      ]
+    },
+    {
+      "deckId": "sett-the-boss",
+      "opponentDeckId": "fiora-grand-duelist",
+      "plan": "kill-gear",
+      "swaps": [
+        {
+          "out": "Kinkou Initiate",
+          "in": "Stalwart Goatherd"
+        },
+        {
+          "out": "Nidalee - Cat Form",
+          "in": "Stalwart Goatherd"
+        }
+      ]
+    },
+    {
+      "deckId": "reksai-void-burrower",
+      "opponentDeckId": "fiora-grand-duelist",
+      "plan": "bodies",
+      "swaps": [
+        {
+          "out": "Lingering Animus",
+          "in": "Ferrous Forerunner"
+        },
+        {
+          "out": "Faithful Manufactor",
+          "in": "Ferrous Forerunner"
+        }
+      ]
+    },
+    {
+      "deckId": "reksai-void-burrower",
+      "opponentDeckId": "irelia-blade-dancer",
+      "plan": "bodies",
+      "swaps": [
+        {
+          "out": "Lingering Animus",
+          "in": "Ferrous Forerunner"
+        },
+        {
+          "out": "Faithful Manufactor",
+          "in": "Ferrous Forerunner"
+        }
+      ]
+    }
+  ]
+}
