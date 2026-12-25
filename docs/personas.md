@@ -87,10 +87,28 @@ mesas persona × persona.
   partida nunca vai para um deck de taxa menor.
 
 A tabela é `src/lib/sim/ai/data/persona-strength.json`, importada só pelo
-servidor (lista os ids): `personas` é a taxa de cada persona no deck do catálogo,
-`decks` a de cada deck com os pesos padrão, `strong` o grupo. A atual é
-**provisória**: cada persona leva a taxa do deck dela (heurística sem ruído nos
-dois lados, 336 partidas por deck, IC95% de ±5,4 pontos).
+servidor (lista os ids), e sai de `pnpm personas:strength`: `personas` é a taxa do
+deck do catálogo somando as três personas dele, `decks` a de cada deck com os
+pesos padrão, `strong` o grupo. Régua: heurística padrão sem ruído nos 8 decks de
+torneio, assentos trocados e seeds pareadas; 5.090 partidas sobre o #1503.
+
+| deck   | personas (± 4,5) | pesos padrão (± 8) | grupo |
+| ------ | ---------------- | ------------------ | ----- |
+| kennen | 71,5%            | 69,8%              | forte |
+| sett   | 58,4%            | 57,2%              | forte |
+| fiora  | 54,5%            | 55,4%              | forte |
+| reksai | 51,9%            | 48,4%              | forte |
+| azir   | 49,4%            | 47,2%              |       |
+| irelia | 49,3%            | 45,6%              |       |
+| nasus  | 42,4%            | 40,9%              |       |
+| diana  | 36,3%            | 37,3%              |       |
+
+O quarto lugar não está separado: os IC95% de reksai, azir e irelia se
+sobrepõem. Dentro do mesmo deck as personas empatam: em 24 diferenças pareadas só
+uma fica fora do zero, por pouco (diana, 4,4 ± 4,1 pontos), por isso a linha da
+persona soma as três. Os pesos padrão ficam perto dos estilos, até 4 pontos
+abaixo em reksai e irelia; a linha do deck continua só com eles porque é o que
+joga quem trocou de deck.
 
 Medição da #1501 sobre o #1503, decks espelhados e mesma seed nos dois assentos:
 

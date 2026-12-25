@@ -16,6 +16,7 @@ import {
   DEFAULT_PERSONA_SETTINGS,
   findPersona,
   heuristicPersonaPlayer,
+  strengthOf,
   type Persona,
 } from "@/server/online/personas";
 import { QueueService } from "@/server/online/queue-service";
@@ -120,7 +121,11 @@ export async function seedMeta(
 
 /** Derrotas suficientes para o sorteio decidir pela troca; devolve a Legend nova. */
 export async function seedLosingStreak(store: MemoryOnlineStore): Promise<string> {
-  const strong = compatibleDecks(PERSONA.styleId).find((deck) => deck.id !== START_DECK.id)!;
+  // Contra pessoa a persona só troca para um deck que não seja mais fraco na tabela (#1501).
+  const home = strengthOf(PERSONA.id, START_DECK.id);
+  const strong = compatibleDecks(PERSONA.styleId).find(
+    (deck) => deck.id !== START_DECK.id && strengthOf(PERSONA.id, deck.id) >= home,
+  )!;
   await seedMeta(store, strong.legend, START_DECK.legend);
   const legendResults = await store.legendResults(seasonFor(NOON));
   for (let games = DECK_SWITCH_MIN_GAMES; games < 80; games += 1) {
