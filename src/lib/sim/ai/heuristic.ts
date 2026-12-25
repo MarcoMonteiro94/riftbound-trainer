@@ -1112,6 +1112,28 @@ function onlyWrongSide(input: BotInput, effect: Step | undefined, cardId: CardIn
   });
 }
 
+/**
+ * "When you play me, ready another unit" (First Mate): o texto não diz "friendly", então sem
+ * unidade própria na mesa o único alvo é do oponente (#1499).
+ */
+function readiesAnother(def: CardDefinition): boolean {
+  return (def.abilities ?? []).some((ability) => {
+    if (ability.kind !== "triggered" || ability.trigger.event !== "cardPlayed") return false;
+    if (ability.trigger.filter?.self !== true) return false;
+    const steps = plainSteps(ability.effect);
+    return (
+      steps.some((step) => step.kind === "ready") &&
+      steps.some(
+        (step) =>
+          step.kind === "choose" &&
+          step.filter.type === "unit" &&
+          step.filter.self === false &&
+          step.filter.controller === undefined,
+      )
+    );
+  });
+}
+
 /** Uma Legend que desvira, sem nada virado para desvirar. */
 function wastedReady(input: BotInput): boolean {
   const item = askingItem(input);
@@ -1347,6 +1369,19 @@ export function createHeuristicBot(
       const legend = gatedLegend(input);
       const swing = mightSwingSign(input);
       /** Bônus da carta que libera a habilidade da Legend e deixa a energia dela. */
+      /** Quem prepara "another unit" espera ter uma própria para preparar. */
+      function waitsForAlly(def: CardDefinition, cardId: string): boolean {
+        if (!readiesAnother(def) || targetPresence({ type: "unit" }, input)?.friendly !== false) {
+          return false;
+        }
+        return candidates.some(
+          (other) =>
+            other.type === "playCard" &&
+            other.cardId !== cardId &&
+            definition(input, other.cardId)?.type === "unit",
+        );
+      }
+
       function legendSetup(def: CardDefinition): number {
         if (!legend || legend.met) return 0;
         const { type, tag } = legend.condition;
@@ -1504,14 +1539,15 @@ export function createHeuristicBot(
               };
               const destination =
                 intent.location?.kind === "battlefield" ? intent.location.id : undefined;
-              return (
+              const rank =
                 UNIT_FIRST +
                 legendSetup(def) +
                 (1 + might) * scoring.unit +
                 spent +
                 value +
-                placement(input, board, [unit], destination, scoring)
-              );
+                placement(input, board, [unit], destination, scoring);
+              // #1499: havendo outra unidade para baixar, ela vai antes e é ela a preparada.
+              return waitsForAlly(def, intent.cardId) ? rank - UNIT_FIRST : rank;
             }
             const cardId = cardInstanceId(intent.cardId);
             const tokens = countedTokens(input, def.effect);
