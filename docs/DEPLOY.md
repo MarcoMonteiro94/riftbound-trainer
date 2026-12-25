@@ -228,11 +228,11 @@ estado vive no Supabase.
    check HTTP da Fly bate em `/health`; `/readyz` é o readiness com `select 1`
    no banco. Detalhes do agendador em `docs/personas.md`.
    As mesas persona × persona pausam enquanto uma pessoa joga
-   (`ONLINE_PERSONA_PAUSE_TABLES=0` desliga). Nesta máquina o planejador não
-   cabe: ver `docs/personas-cpu-1356.md` antes de ligá-lo.
-   As personas jogam com a heurística; `ONLINE_PERSONA_PLANNER=1` liga o
-   planejador de turno da #1318 (mais CPU; medição em
-   `docs/personas-learning-1318.md`, pendências na #1356). Com a migration 0017
+   (`ONLINE_PERSONA_PAUSE_TABLES=0` desliga).
+   As personas jogam com a heurística por padrão. `ONLINE_PERSONA_PLANNER=people`
+   liga o planejador de turno só contra pessoas e cabe nesta máquina: sem saldo
+   de CPU ele cai sozinho para a heurística (#1501). `=1` (mesas também) não
+   cabe. Medição em `docs/personas-cpu-1356.md`. Com a migration 0017
    elas guardam versões e trocam de deck; sem a 0017 o servidor joga com o
    catálogo. Migration e servidor novo só com o OK do Marco.
 

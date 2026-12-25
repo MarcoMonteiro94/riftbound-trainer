@@ -2,6 +2,10 @@
 
 ## Resposta curta
 
+Desde a #1501 o planejador só contra pessoas (`ONLINE_PERSONA_PLANNER=people`)
+cabe no `shared-cpu-1x`, porque desiste quando falta CPU: ver a última seção. O
+resto deste documento é a medição da #1356, sem essa queda.
+
 No `shared-cpu-1x` atual, com a heurística e as mesas pausando enquanto uma
 pessoa joga, o atraso p99 do event loop fica em **10 ms** (meta: < 50 ms). O
 planejador não cabe nessa máquina: a persona que enfrenta uma pessoa sozinha já
@@ -78,3 +82,65 @@ O bench roda empacotado (como no deploy) num container com 1 núcleo; no
 - Partidas com store em memória: o custo do Postgres não entra.
 - O humano virtual joga a primeira ação legal.
 - As tabelas "sem pausa" foram medidas antes de a pausa entrar no código.
+
+## Planejador só contra pessoas (#1501)
+
+`ONLINE_PERSONA_PLANNER=people` **cabe no `shared-cpu-1x`**. Com saldo de CPU o
+planejador joga todas as decisões; sem saldo ele desiste cedo e a heurística sem
+erro joga, e a resposta e o event loop ficam dentro da variação entre execuções.
+`=1` (mesas também) continua não cabendo pelo que está acima. A meta de p99 do
+loop abaixo de 50 ms já não é cumprida sem saldo com duas pessoas contra
+personas, mesmo só com a heurística (73 ms).
+
+### Força
+
+Decks espelhados, mesma seed nos dois assentos, orçamento 240 e teto de 2 s.
+
+| Comparação                                         | Partidas | Vitórias | IC95%     |
+| -------------------------------------------------- | -------: | -------: | --------- |
+| planejador × persona de hoje (heurística com erro) |      240 |    63,3% | 58,2–68,5 |
+| planejador × heurística sem erro                   |      240 |    62,1% | 57,2–67,0 |
+| planejador, orçamento 480 × heurística sem erro    |      240 |    61,7% | 56,5–66,8 |
+| planejador, pesos padrão × heurística sem erro     |      240 |    62,9% | 57,5–68,3 |
+| heurística sem erro × persona de hoje              |      480 |    53,3% | 48,9–57,8 |
+
+Orçamento acima de 240 não rende: o 480 joga igual. Os pesos da persona ficam.
+
+CPU do planejador por partida, num núcleo inteiro: média 11 s, p95 22 s.
+Decisão: p50 2 ms, p95 1 s, p99 1,7 s, máximo 2,8 s.
+
+### Carga
+
+`--planner=off|people`, humano a cada 4 s, 120 s, 1 mesa (pausada) e sempre uma
+partida pessoa × pessoa ao lado. Mediana de 3 execuções; respostas em p50 / p99.
+"Heurística" é a fração das decisões que caiu nela (`stalled`). Nenhuma decisão
+venceu o prazo de 4 s.
+
+Sem saldo (6,25%, `QUOTA_US=5000`):
+
+| Cenário                    | Contra persona | Pessoa × pessoa | p99 do loop | CPU em 120 s | Heurística |
+| -------------------------- | -------------: | --------------: | ----------: | -----------: | ---------: |
+| 1 contra persona, sem      |  78 / 1.039 ms |   85 / 1.120 ms |        9 ms |        2,7 s |          — |
+| 1 contra persona, `people` |    81 / 959 ms |  116 / 1.520 ms |       10 ms |        3,0 s |        72% |
+| 1, `people`, orçamento 480 |    81 / 719 ms |  160 / 1.042 ms |        9 ms |        2,6 s |        75% |
+| 2 contra persona, sem      |    80 / 958 ms |  160 / 1.279 ms |       73 ms |        3,6 s |          — |
+| 2 contra persona, `people` |  83 / 1.044 ms |  239 / 1.197 ms |       80 ms |        4,3 s |        70% |
+
+Com saldo (núcleo inteiro, `QUOTA_US=80000`):
+
+| Cenário                    | Contra persona | Pessoa × pessoa | p99 do loop | CPU em 120 s | Heurística |
+| -------------------------- | -------------: | --------------: | ----------: | -----------: | ---------: |
+| 1 contra persona, sem      |      7 / 39 ms |      13 / 74 ms |        8 ms |        3,2 s |          — |
+| 1 contra persona, `people` |      9 / 50 ms |      12 / 78 ms |       15 ms |       11,1 s |         0% |
+| 1, `people`, orçamento 480 |      8 / 43 ms |      12 / 67 ms |       19 ms |       14,5 s |         0% |
+| 2 contra persona, sem      |      6 / 35 ms |      11 / 64 ms |        9 ms |        4,2 s |          — |
+| 2 contra persona, `people` |      7 / 31 ms |      11 / 62 ms |       22 ms |       19,2 s |         0% |
+
+Saldo: a máquina acumula 6,25% do tempo (7,5 s a cada 120 s, teto de 500 s). No
+bench, com o humano muito mais rápido que uma pessoa, `people` gasta do saldo
+3,6 s a cada 120 s com uma partida contra persona e 11,7 s com duas: 500 s de
+saldo dão mais de 4 h e cerca de 85 min seguidos. Uma partida custa 11 s de
+planejador contra os 37 s que 10 minutos acumulam.
+
+Sem worker thread: um passo da busca tem p99 de 12 ms (máximo 58 ms) e a fila já
+devolve o loop a cada 8 ms.
