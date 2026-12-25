@@ -5,7 +5,7 @@
  * salvos (são fixtures). Falha de storage degrada em silêncio.
  */
 
-import { hashState } from "@/lib/sim/engine";
+import { hashState, type CardDefinitionMap, type GameConfigInput } from "@/lib/sim/engine";
 import {
   DEFAULT_PRACTICE_DECKS,
   clearActiveMatch,
@@ -25,6 +25,7 @@ import { createMatchReplay } from "@/lib/sim/replay/record";
 import {
   createPracticeController,
   effectiveSetup,
+  isBotSeries,
   opponentOf,
   practiceDeckName,
   practiceSetupHref,
@@ -37,7 +38,8 @@ import {
 export function practiceMatchKey(setup: PracticeSetup): string {
   if (setup.kind === "scenario") return `scenario:${setup.id}:${opponentOf(setup)}`;
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
-  return `seed:${setup.seed}:${opponentOf(setup)}:${decks.p1}:${decks.p2}:${setup.first ?? ""}`;
+  const series = isBotSeries(setup) ? ":bo3" : "";
+  return `seed:${setup.seed}:${opponentOf(setup)}:${decks.p1}:${decks.p2}:${setup.first ?? ""}${series}`;
 }
 
 /**
@@ -79,6 +81,23 @@ export interface PersistOptions {
    * resultado é desfeito (o replay é apagado).
    */
   readonly onTrainingReplay?: (record: TrainingReplaySaving | null) => void;
+  /** Set in a best of 3: this controller plays one of its games (#1498). */
+  readonly series?: SeriesPersist;
+}
+
+export interface SeriesPersist {
+  /** This game's key in the match in progress. */
+  readonly key: string;
+  readonly config: GameConfigInput;
+  readonly defs: CardDefinitionMap;
+  /** The history id of this game: the same after a reload. */
+  readonly resultId: string;
+  /** The game came back already finished, with its result recorded. */
+  readonly recorded: boolean;
+  /** Scores the finished game; true while the series goes on. */
+  finished(): boolean;
+  /** The finished game was undone. */
+  reopened(): void;
 }
 
 export interface TrainingReplaySaving {
@@ -91,14 +110,20 @@ function trainingReplay(
   setup: Extract<PracticeSetup, { kind: "seed" }>,
   savedDecks: readonly SavedPracticeDeck[],
   controller: MatchController,
+  series?: SeriesPersist,
 ): () => Promise<MatchReplay> {
   // A partida é copiada agora: o controller pode andar antes da gravação.
   const { intents, applied } = controller.exportHistory();
   const finalHash = hashState(controller.getState());
   return () => {
     const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
-    const match = practiceMatchSetup(setup.seed, decks, savedDecks, setup.first);
-    const config = { ...match.config, setup: effectiveSetup(setup) };
+    let match: { config: GameConfigInput; defs: CardDefinitionMap };
+    if (series) match = series;
+    else {
+      const single = practiceMatchSetup(setup.seed, decks, savedDecks, setup.first);
+      match = { config: { ...single.config, setup: effectiveSetup(setup) }, defs: single.defs };
+    }
+    const { config } = match;
     return createMatchReplay({
       config,
       defs: match.defs,
@@ -118,14 +143,23 @@ function trainingReplay(
  */
 export function persistMatch(
   controller: MatchController,
-  { setup, savedDecks = [], store, now = () => new Date(), onTrainingReplay }: PersistOptions,
+  {
+    setup,
+    savedDecks = [],
+    store,
+    now = () => new Date(),
+    onTrainingReplay,
+    series,
+  }: PersistOptions,
 ): () => void {
   if (setup.kind === "scenario") return () => {};
-  const key = practiceMatchKey(setup);
+  const key = series?.key ?? practiceMatchKey(setup);
   const vs = opponentOf(setup);
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
   // Só na memória da sessão: o resultado já gravado de uma partida desfeita é retirado.
-  let resultId: string | undefined;
+  let resultId: string | undefined = series?.recorded ? series.resultId : undefined;
+  // A restored finished game is looked at, not played: it leaves another match alone.
+  const restored = series?.recorded === true;
 
   let lastSignature = "";
   const sync = () => {
@@ -143,7 +177,7 @@ export function persistMatch(
     }
     if (state.status.kind === "finished") {
       if (resultId === undefined) {
-        const id = `${now().getTime()}-${setup.seed}`;
+        const id = series?.resultId ?? `${now().getTime()}-${setup.seed}`;
         resultId = id;
         const saving = recordMatchResult(
           {
@@ -161,19 +195,36 @@ export function persistMatch(
             href: practiceSetupHref(setup),
           },
           store,
-          trainingReplay(setup, savedDecks, controller),
+          trainingReplay(setup, savedDecks, controller, series),
         );
         onTrainingReplay?.(saving === undefined ? null : { id, saving });
       }
+      const open = series?.finished() ?? false;
+      const mine = !restored || readActiveMatch(store)?.key === key;
       // Terminada: vira só o resultado; um Rematch ou um reload começa uma partida nova.
-      clearActiveMatch(store);
+      // Entre os jogos de uma série ela segue em andamento (#1498).
+      if (!open) {
+        if (mine) clearActiveMatch(store);
+        return;
+      }
+      if (mine) writeActive(state, intents, applied, auto);
       return;
     } else if (resultId !== undefined) {
       // Undid a finished match (a loss on points can be taken back): the result no longer stands.
       deleteMatchResult(resultId, store);
       resultId = undefined;
       onTrainingReplay?.(null);
+      series?.reopened();
     }
+    writeActive(state, intents, applied, auto);
+  };
+
+  const writeActive = (
+    state: ReturnType<MatchController["getState"]>,
+    intents: ReturnType<MatchController["exportHistory"]>["intents"],
+    applied: number,
+    auto: readonly number[],
+  ) => {
     const active: ActiveMatch = {
       v: 1,
       key,

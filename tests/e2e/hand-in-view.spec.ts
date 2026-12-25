@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pinOneGame } from "./helpers";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 // #669/#699: on a desktop every hand card is whole on screen (cost, name and
 // text), without scrolling: each card's box, rotation included, ends inside the

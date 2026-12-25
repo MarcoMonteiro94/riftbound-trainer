@@ -10,6 +10,7 @@ import type { SeatCosmetics } from "@/lib/cosmetics";
 import { isLocalDeckId, useLocalDecks } from "@/app/decks/local-deck";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
+import { PLAY_FORMAT_STORAGE_KEY, parsePlayFormat } from "@/app/play/play-model";
 import { navigateTo, replaceTo } from "@/lib/offline/navigation";
 import { PracticeSkeleton } from "@/components/states/Skeletons";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
@@ -112,6 +113,7 @@ function PracticeMatchClient({
             id: deck.id,
             name: deck.name,
             list: config,
+            source: deck.list,
             defs,
             unscriptedCount,
             ...(resolvedArts === undefined || Object.keys(resolvedArts).length === 0
@@ -217,6 +219,7 @@ function PracticeTable({
             level,
             setup.kind === "seed" ? setup.first : undefined,
             interactive,
+            setup.kind === "seed" ? setup.bestOf : undefined,
           ),
         )
       }
@@ -233,6 +236,7 @@ function PracticeTable({
                   setup.level,
                   setup.first,
                   setup.setup,
+                  setup.bestOf,
                 ),
               );
             }
@@ -244,6 +248,14 @@ function PracticeTable({
       onPrefsChange={onPrefsChange}
     />
   );
+}
+
+function storedFormat() {
+  try {
+    return parsePlayFormat(window.localStorage.getItem(PLAY_FORMAT_STORAGE_KEY));
+  } catch {
+    return parsePlayFormat(null);
+  }
 }
 
 /**
@@ -263,6 +275,10 @@ function PickSeed({ query }: { query: string }) {
     for (const [key, value] of new URLSearchParams(query)) {
       if (key !== "seed" && key !== NEW_MATCH_PARAM) params.append(key, value);
     }
+    // A new match against the bot is played as chosen on Play (#1498). A link
+    // with a seed says it itself, so shared and saved matches stay as they were.
+    const bot = !params.has("scenario") && (params.get("vs") ?? "bot") !== "hotseat";
+    if (bot && !params.has("bestOf") && storedFormat() === "bo3") params.set("bestOf", "3");
     replaceTo(router, `/practice?${params}`);
   }, [query, router]);
   return <PracticeSkeleton />;

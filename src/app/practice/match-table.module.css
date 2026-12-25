@@ -3543,6 +3543,11 @@ a.boardRailButton {
     grid-area: seat;
     align-self: center;
   }
+  /* Against the bot, the opponent's plate already says the level: the chip gives
+     its room to the seed, which would be squeezed to a few letters (#1498). */
+  .header:has(> .seriesChip) > .level {
+    display: none;
+  }
   .seriesChip {
     display: inline-block;
     padding: 2px var(--space-2);

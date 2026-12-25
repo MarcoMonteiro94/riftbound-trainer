@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { stayOffline } from "./helpers";
 import { dismissFirstTimeNotice, openDeckWindow } from "./support/play";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
@@ -121,6 +122,7 @@ test("offline /play keeps a saved deck from the snapshot instead of cached HTML 
   // saved deck comes from the IndexedDB snapshot and the snapshot must survive.
   await context.setOffline(true);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await stayOffline(context);
   await page.goto("/play", { waitUntil: "domcontentloaded" });
   await settlePage(page);
   await expect(page.getByTestId("play-hub")).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { openSetup, pinOneGame } from "./helpers";
 import {
   chooseDeck,
   chooseMatchOptions,
@@ -9,6 +9,8 @@ import {
   openPlay,
 } from "./support/play";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 // #816: whichever deck you pick on /play, the visible match setup (bot level, First
 // Player and the bot's deck) is carried into /practice (#1301 table).

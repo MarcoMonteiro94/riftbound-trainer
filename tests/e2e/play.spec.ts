@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickHeaderButton, openMenu, openSetup } from "./helpers";
+import { clickHeaderButton, openMenu, openSetup, pinOneGame } from "./helpers";
 import {
   chooseDeck,
   chooseMatchOptions,
@@ -13,6 +13,8 @@ import {
   openDeckWindow,
   openPlay,
 } from "./support/play";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 

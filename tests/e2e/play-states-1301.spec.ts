@@ -271,6 +271,12 @@ test("phone on its side: you on the left, the opponent on the right", async ({
   expect(you.x + you.width).toBeLessThanOrEqual(them.x + 1);
   expect(go.x).toBeGreaterThanOrEqual(you.x);
   expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+
+  // Ranked diz o formato mesmo com o aviso de primeira vez ocupando altura (#1488).
+  await page.getByRole("button", { name: "Ranked", exact: true }).click();
+  await expect(
+    page.getByTestId("play-opponent").getByText("Best of 3").filter({ visible: true }),
+  ).toBeInViewport({ ratio: 1 });
 });
 
 test.describe("non-beta account", () => {

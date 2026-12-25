@@ -195,6 +195,8 @@ export interface MatchLifecycleProps {
    * gravação em fila não termina; ausente no hot-seat e no online.
    */
   readonly trainingReplay?: TrainingReplayLink | null;
+  /** Melhor de 3 contra o bot (#1498); online ela vem em `online.series`. */
+  readonly series?: SeriesLifecycle;
   /**
    * #502: the result sits over the frozen final board and can fold into a chip
    * so the whole board shows. The table owns the flag (it also makes the board
@@ -218,6 +220,7 @@ export function MatchLifecycle({
   onRematch,
   onNewGame,
   trainingReplay,
+  series,
   resultMinimized,
   onResultMinimizedChange,
 }: MatchLifecycleProps) {
@@ -232,6 +235,7 @@ export function MatchLifecycle({
         onRematch={onRematch}
         onNewGame={onNewGame}
         trainingReplay={trainingReplay}
+        series={series}
         resultMinimized={resultMinimized}
         onResultMinimizedChange={onResultMinimizedChange}
       />
@@ -815,12 +819,14 @@ function GameResult({
   onRematch,
   onNewGame,
   trainingReplay,
+  series: localSeries,
   resultMinimized = false,
   onResultMinimizedChange,
 }: MatchLifecycleProps & { readonly seat: Seat }) {
   const view = useView(viewer);
   const log = useLog();
   const opponentName = useOpponentName();
+  const series = online?.series ?? localSeries;
   useEffect(() => {
     markFirstMatchCompleted();
   }, []);
@@ -835,20 +841,22 @@ function GameResult({
         won={won}
         you={you}
         opponent={them}
-        {...online?.series?.chip}
+        {...series?.chip}
         onOpen={() => onResultMinimizedChange(false)}
       />
     );
   }
   const onMinimize = onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined;
-  if (online?.series) {
-    return online.series.render({
+  if (series) {
+    // Against the bot the series card brings its own actions: there is no room.
+    return series.render({
       onMinimize,
-      onLeaveRoom: online.onLeaveRoom,
-      actions: (
-        <OnlineResultActions viewer={viewer} online={online} notice={online.slots?.result} />
-      ),
-      ranked: online.slots?.rankedResult,
+      onLeaveRoom: online?.onLeaveRoom ?? (() => {}),
+      actions:
+        online === undefined ? null : (
+          <OnlineResultActions viewer={viewer} online={online} notice={online.slots?.result} />
+        ),
+      ranked: online?.slots?.rankedResult,
     });
   }
   const reason =

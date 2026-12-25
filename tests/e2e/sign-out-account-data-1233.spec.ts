@@ -1,7 +1,9 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
-import { passSetup } from "./helpers";
+import { passSetup, pinOneGame } from "./helpers";
 import { chooseDeck, chooseMode, openDeckWindow, openHistory } from "./support/play";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",

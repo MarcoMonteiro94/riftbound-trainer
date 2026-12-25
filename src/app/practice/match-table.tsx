@@ -143,10 +143,10 @@ export interface OnlineTableChrome {
   readonly lobbyPanel: React.ReactNode;
   readonly slots?: OnlineTableSlots;
   /** Set in a best of 3 (#1488). */
-  readonly series?: OnlineSeriesChrome;
+  readonly series?: SeriesChrome;
 }
 
-export interface OnlineSeriesChrome {
+export interface SeriesChrome {
   /** The game being played; between games, the next one. */
   readonly game: number;
   readonly score: SeriesScore;
@@ -306,6 +306,8 @@ export interface MatchTableProps {
   readonly coach?: React.ReactNode;
   /** Replay do treino contra o bot (#1425): ausente no online; `null` segura o slot. */
   readonly trainingReplay?: TrainingReplayLink | null;
+  /** Melhor de 3 contra o bot (#1498); online ela vem em `online.series`. */
+  readonly series?: SeriesChrome;
 }
 
 /**
@@ -350,6 +352,7 @@ export function MatchTable({
   online,
   coach,
   trainingReplay,
+  series: botSeries,
 }: MatchTableProps) {
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
@@ -358,6 +361,7 @@ export function MatchTable({
   const mainButtonPosition = useMainButtonPosition();
   const desktopSetup = useDesktopSetup();
   const onlineMode = online !== undefined;
+  const series = online?.series ?? botSeries;
   const bot = !onlineMode && vs === "bot";
   const opponentLabel: OpponentName = onlineMode ? online.opponentName : bot ? "Bot" : "Opponent";
   const botSeat: Seat = viewer === "p1" ? "p2" : "p1";
@@ -887,6 +891,7 @@ export function MatchTable({
                   onReportBug={openBugReport}
                   concede={coach === undefined}
                   online={online}
+                  series={series}
                   notice={noticeSpot === "header" ? onlineNotices : undefined}
                   spotlight={headerSpotlight}
                   soundTop={soundTop}
@@ -1092,6 +1097,7 @@ export function MatchTable({
                         onRematch={guardedRematch}
                         onNewGame={guardedNewGame}
                         trainingReplay={trainingReplay}
+                        series={botSeries?.result}
                         resultMinimized={resultMinimized}
                         onResultMinimizedChange={setResultMinimized}
                       />
@@ -1429,6 +1435,7 @@ function MatchHeader({
   onReportBug,
   concede,
   online,
+  series,
   spotlight,
   soundTop,
   soundMenu,
@@ -1464,6 +1471,7 @@ function MatchHeader({
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
   online?: OnlineTableChrome;
+  series?: SeriesChrome;
   /** Spotlight (#988): chip do header e estado do foco. */
   spotlight: SpotlightState | null;
   soundTop?: React.ReactNode;
@@ -1568,9 +1576,9 @@ function MatchHeader({
       <span className={styles.source} data-testid="match-source">
         {sourceLabel}
       </span>
-      {online?.series === undefined ? null : (
+      {series === undefined ? null : (
         <span className={styles.seriesChip} data-testid="match-series">
-          {gameLabel(online.series.game)}
+          {gameLabel(series.game)}
         </span>
       )}
       {botLevel && (
@@ -1613,14 +1621,14 @@ function MatchHeader({
           onCloseMenu();
         }}
       >
-        {online?.series === undefined ? null : (
+        {series === undefined ? null : (
           <div className={styles.seriesMenu} data-testid="series-menu">
-            <span>Best of 3, game {online.series.game}</span>
+            <span>Best of 3, game {series.game}</span>
             <p>
               <b>You</b>
-              <SeriesMarks wins={online.series.score.you} side="you" />
-              <b className={styles.seriesMenuScore}>{scoreText(online.series.score)}</b>
-              <SeriesMarks wins={online.series.score.opponent} side="opponent" />
+              <SeriesMarks wins={series.score.you} side="you" />
+              <b className={styles.seriesMenuScore}>{scoreText(series.score)}</b>
+              <SeriesMarks wins={series.score.opponent} side="opponent" />
               <b className={styles.seriesMenuName}>{opponentLabel}</b>
             </p>
           </div>
@@ -1683,8 +1691,8 @@ function MatchHeader({
               key={seat}
               seat={seat}
               disabled={deadConnection}
-              onConcedeSeries={online?.series?.concede}
-              onSeriesConceded={online?.series?.concedeNow}
+              onConcedeSeries={series?.concede}
+              onSeriesConceded={series?.concedeNow}
             />
           </div>
         ) : null}

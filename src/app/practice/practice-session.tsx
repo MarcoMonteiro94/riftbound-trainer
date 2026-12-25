@@ -26,9 +26,12 @@ import { AutoResolver } from "./auto-resolver";
 import { MatchTable } from "./match-table";
 import type { HotSeatPrefs } from "./practice-controls";
 import { createPersistedController, persistMatch } from "./practice-persistence";
+import { openBotSeries, openNextGame, restartBotSeries, type BotGame } from "./series/bot-series";
+import { useBotSeries } from "./series/use-bot-series";
 import {
   botLevelLabel,
   createPracticeController,
+  isBotSeries,
   levelOf,
   opponentOf,
   practiceSetupHref,
@@ -70,10 +73,24 @@ export function PracticeSession({
   const level = levelOf(setup);
   const p1Deck = setup.kind === "seed" ? (setup.decks?.p1 ?? DEFAULT_PRACTICE_DECKS.p1) : null;
   // State, not a memo: the controller holds the match and must not be dropped.
-  const [match, setMatch] = useState(() => ({
-    round: 0,
-    controller: createPersistedController(setup, savedDecks),
-  }));
+  const [match, setMatch] = useState<{
+    readonly round: number;
+    readonly controller: MatchController;
+    /** Set in a best of 3 against the bot (#1498): the game on the table. */
+    readonly series: BotGame | null;
+  }>(() => {
+    const series =
+      setup.kind === "seed" && isBotSeries(setup) ? openBotSeries(setup, savedDecks) : null;
+    return {
+      round: 0,
+      controller: series?.controller ?? createPersistedController(setup, savedDecks),
+      series,
+    };
+  });
+  const showGame = (series: BotGame) =>
+    setMatch(({ round }) => ({ round: round + 1, controller: series.controller, series }));
+  /** Replays saved in this session: the series reads its links again. */
+  const [replaysSaved, setReplaysSaved] = useState(0);
   // Replay do treino (#1425): link do resultado só depois que a gravação em
   // fila terminar; até lá o slot fica reservado para nada mudar de lugar. O
   // controller guardado junto descarta na hora o estado de um match antigo.
@@ -94,6 +111,7 @@ export function PracticeSession({
     let live = true;
     const stop = persistMatch(controller, {
       ...latest.current,
+      series: match.series?.persist(),
       onTrainingReplay: (record) => {
         if (!live) return;
         if (record === null) {
@@ -102,6 +120,7 @@ export function PracticeSession({
         }
         setTrainingReplay({ controller, id: record.id, ready: false });
         void record.saving.then(async () => {
+          if (live) setReplaysSaved((count) => count + 1);
           const stored = await readTrainingReplay(record.id).catch(() => null);
           if (!live || stored === null) return;
           setTrainingReplay((current) =>
@@ -117,7 +136,7 @@ export function PracticeSession({
       stop();
     };
     // The saved level and deck names follow the link; `latest` holds the rest.
-  }, [controller, setupHref]);
+  }, [controller, setupHref, match.series]);
   useEffect(() => {
     // The deck played becomes the equipped one, so "Change deck" opens on it.
     if (p1Deck !== null) writeEquippedDeck(p1Deck);
@@ -136,18 +155,42 @@ export function PracticeSession({
     vs === "bot"
       ? { p1: { name: "You" }, p2: { name: `Bot · ${botLevelLabel(level)}` } }
       : { p1: { name: "Player 1" }, p2: { name: "Player 2" } };
-  const restart = () =>
+  const restart = () => {
+    if (match.series !== null && setup.kind === "seed") {
+      showGame(restartBotSeries(setup, savedDecks));
+      return;
+    }
     setMatch(({ round }) => ({
       round: round + 1,
       controller: createPracticeController(setup, savedDecks),
+      series: null,
     }));
+  };
+  const series = useBotSeries({
+    game: match.series,
+    replaysSaved,
+    onNextGame: () => {
+      if (match.series !== null && setup.kind === "seed") {
+        showGame(openNextGame(setup, savedDecks, match.series.store));
+      }
+    },
+    onRematch: onNewGame,
+  });
+  if (series !== null && series.sideboard !== null) {
+    return (
+      <>
+        {series.sideboard}
+        {series.confirm}
+      </>
+    );
+  }
   return (
     <MatchProvider key={match.round} controller={match.controller}>
       <AutoResolver controller={match.controller} skip={prefs?.skipBotDelay ?? false} />
       {vs === "bot" && (
         <BotPlayer
           controller={match.controller}
-          seed={setup.kind === "seed" ? setup.seed : 0}
+          seed={match.series?.seed ?? (setup.kind === "seed" ? setup.seed : 0)}
           level={level}
           skip={prefs?.skipBotDelay ?? false}
         />
@@ -171,6 +214,7 @@ export function PracticeSession({
                   seed: setup.seed,
                   decks: setup.decks ?? DEFAULT_PRACTICE_DECKS,
                   setup: setup.setup,
+                  ...(setup.bestOf === undefined ? {} : { bestOf: setup.bestOf }),
                   savedDecks,
                   savedDecksUnavailable,
                   first: setup.first,
@@ -182,12 +226,14 @@ export function PracticeSession({
           onPrefsChange={onPrefsChange}
           tableCosmetics={tableCosmetics}
           tableCardArts={tableCardArts}
+          series={series?.chrome}
           trainingReplay={
             trainingReplay === null || trainingReplay.controller !== controller
               ? null
               : { href: trainingReplayPath(trainingReplay.id), ready: trainingReplay.ready }
           }
         />
+        {series?.confirm}
       </PlayerNamesProvider>
     </MatchProvider>
   );

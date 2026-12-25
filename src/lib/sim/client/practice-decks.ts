@@ -7,6 +7,7 @@
 import { DEFAULT_RULES } from "@/lib/sim/engine";
 import type { CardDefinitionMap, EngineRules, GameConfigInput, Seat } from "@/lib/sim/engine";
 import type { CardArtMap } from "@/lib/sim/cards/printing-art";
+import { deckListsFromConfig } from "@/lib/sim/replay/definitions";
 import {
   STARTER_DECKS,
   TOURNAMENT_DECKS,
@@ -16,6 +17,7 @@ import {
   starterMatchSetup,
   tournamentDeckConfig,
   tournamentDeckDefinitions,
+  type DeckList as NamedDeckList,
 } from "@/lib/sim/cards";
 
 type DeckList = GameConfigInput["players"]["p1"];
@@ -34,6 +36,8 @@ export interface SavedPracticeDeck extends PracticeDeck {
   readonly unscriptedCount: number;
   /** Alt art do deck (#1019): nome → riftbound_id validado. */
   readonly cardArts?: CardArtMap;
+  /** A lista por nome, com o sideboard, para a melhor de 3 contra o bot (#1498). */
+  readonly source?: NamedDeckList;
 }
 
 function starterDeck(id: (typeof STARTER_DECK_IDS)[number]) {
@@ -80,6 +84,41 @@ export function practiceDeck(
     savedDecks.find((deck) => deck.id === id);
   if (!deck) throw new Error(`Unknown deck "${id}".`);
   return deck;
+}
+
+/**
+ * O deck escolhido como lista por nome, a forma que o sideboard troca (#1498).
+ * Só os decks de torneio e os salvos podem ter sideboard.
+ */
+export function practiceDeckList(
+  id: string,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): NamedDeckList {
+  const tournament = findTournamentDeck(id);
+  if (tournament) {
+    const { legend, champion, mainDeck, runes, battlefields, sideboard } = tournament;
+    return {
+      legend,
+      champion,
+      mainDeck,
+      runes,
+      battlefields,
+      ...(sideboard === undefined ? {} : { sideboard }),
+    };
+  }
+  const starter = STARTER_DECKS.find((deck) => deck.id === id);
+  if (starter) {
+    const { legend, champion, mainDeck, runes, battlefields } = starter;
+    return { legend, champion, mainDeck, runes, battlefields };
+  }
+  const saved = savedDecks.find((deck) => deck.id === id);
+  if (!saved) throw new Error(`Unknown deck "${id}".`);
+  if (saved.source) return saved.source;
+  // Sem a lista por nome: ela sai da config, sem sideboard.
+  return deckListsFromConfig(
+    { seed: 0, mode: "duel", players: { p1: saved.list, p2: saved.list } },
+    saved.defs,
+  ).p1;
 }
 
 /** Uma config de Duel com o deck escolhido para cada lado. */
