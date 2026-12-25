@@ -12,7 +12,9 @@
  *            o confronto (mais de 1 erro padrão) ou o pacote somado (IC95%);
  *   deepen   o melhor candidato de cada confronto ganha mais 32 pares;
  *   confirm  os escolhidos (ganho >= 2 pontos em 64 pares), em 64 pares de seeds novas
- *            (`--pairs=128` aprofunda os que vão para a tabela).
+ *            (`--pairs=128` aprofunda os que vão para a tabela). Com
+ *            `--player=planner` só os que ganharam na confirmação, em seeds que
+ *            a heurística não usou (32 pares por padrão).
  *
  * Uso:
  *   pnpm personas:sideboard -- --state=/tmp/sb --stage=screen1 --shard=0/2
@@ -26,12 +28,7 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } f
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  createHeuristicBot,
-  playMatch,
-  TURN_PLANNER_BUDGETS,
-  type Bot,
-} from "@/lib/sim/ai";
+import { createHeuristicBot, playMatch, TURN_PLANNER_BUDGETS, type Bot } from "@/lib/sim/ai";
 import {
   applySideboard,
   cardIdOf,
@@ -56,6 +53,7 @@ export const SCREEN_PAIRS = 32;
 export const HALF_SCREEN_PAIRS = SCREEN_PAIRS / 2;
 export const DEEPEN_PAIRS = 32;
 export const CONFIRM_PAIRS = 64;
+export const PLANNER_PAIRS = 32;
 /** Ganho mínimo na escolha para um plano ir à confirmação. */
 export const MIN_PICK_GAIN = 0.02;
 export const NO_PLAN = "none";
@@ -267,7 +265,10 @@ export function findPlan(deckId: string, planId: string): PlanCandidate {
 }
 
 /** O deck do jogo com a troca, cada carta que entra no lugar da que sai. */
-export function sideboardedConfig(deck: TournamentDeck, swaps: readonly SideboardSwap[]): DeckConfig {
+export function sideboardedConfig(
+  deck: TournamentDeck,
+  swaps: readonly SideboardSwap[],
+): DeckConfig {
   const legal = applySideboard(deck, swaps);
   if (!legal.ok) throw new Error(`${deck.id}: ${legal.reason}`);
   const config = tournamentDeckConfig(deck);
@@ -308,15 +309,11 @@ export function playSideboardGame(job: SideboardJob): SideboardGame {
   const config: GameConfigInput = {
     seed,
     mode: "duel",
-    players: first
-      ? { p1: mineConfig, p2: theirConfig }
-      : { p1: theirConfig, p2: mineConfig },
+    players: first ? { p1: mineConfig, p2: theirConfig } : { p1: theirConfig, p2: mineConfig },
     setup: "interactive",
   };
   const mine =
-    job.player === "planner"
-      ? plannerBot(job.deckId, mineConfig, seed)
-      : createHeuristicBot();
+    job.player === "planner" ? plannerBot(job.deckId, mineConfig, seed) : createHeuristicBot();
   const theirs = createHeuristicBot();
   const match = playMatch(
     config,
@@ -469,6 +466,20 @@ export function chosenPlans(games: ReadonlyMap<string, SideboardGame>): Gain[] {
     .filter((gain) => gain.gain >= MIN_PICK_GAIN);
 }
 
+/**
+ * O que o planejador confirma: os planos que ganharam na confirmação da
+ * heurística, em pares novos. Os pares vêm primeiro: uma parcial já cobre todos.
+ */
+export function plannerJobs(
+  games: ReadonlyMap<string, SideboardGame>,
+  pairs: number = PLANNER_PAIRS,
+): SideboardJob[] {
+  const winners = sideboardReport(games).confirmed.filter((gain) => gain.gain > 0);
+  return Array.from({ length: pairs }, (_, index) => CONFIRM_PAIRS + index).flatMap((pair) =>
+    winners.flatMap((winner) => jobsFor(winner, "confirm", "planner", pair, pair + 1)),
+  );
+}
+
 export interface SideboardReport {
   readonly player: MeasurePlayer;
   readonly confirmed: readonly (Gain & { readonly picked: number })[];
@@ -548,6 +559,8 @@ function main(): void {
             jobsFor(gain, "pick", "heuristic", SCREEN_PAIRS, SCREEN_PAIRS + DEEPEN_PAIRS),
           ),
       );
+    } else if (values.stage === "confirm" && player === "planner") {
+      jobs = plannerJobs(games, Number(values.pairs ?? PLANNER_PAIRS));
     } else if (values.stage === "confirm") {
       const pairs = Number(values.pairs ?? CONFIRM_PAIRS);
       jobs = unique(

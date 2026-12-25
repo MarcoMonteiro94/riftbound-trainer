@@ -1,12 +1,19 @@
 /** Medição dos planos de sideboard (#1514): pareamento, escolha e confirmação. */
 
 import { describe, expect, it } from "vitest";
-import { applySideboard, cardIdOf, findTournamentDeck, tournamentDeckConfig } from "@/lib/sim/cards";
+import {
+  applySideboard,
+  cardIdOf,
+  findTournamentDeck,
+  tournamentDeckConfig,
+} from "@/lib/sim/cards";
 import {
   bestPerMatchup,
   chosenPlans,
+  CONFIRM_PAIRS,
   NO_PLAN,
   PLAN_CANDIDATES,
+  plannerJobs,
   screenJobs,
   sideboardedConfig,
   sideboardReport,
@@ -113,6 +120,17 @@ describe("escolha e confirmação", () => {
     expect(kept(even)).toBe(true);
     expect(kept(worse)).toBe(false);
     expect(bestPerMatchup(state(base, worse))).toEqual([]);
+  });
+
+  it("leva ao planejador só o que ganhou na confirmação, em pares novos", () => {
+    const picked = games("pick", PLAN.id, SCREEN_PAIRS, () => true);
+    const confirmBase = games("confirm", NO_PLAN, 10, (pair) => pair < 5);
+    const lost = games("confirm", PLAN.id, 10, (pair) => pair < 4);
+    const won = games("confirm", PLAN.id, 10, (pair) => pair < 7);
+    expect(plannerJobs(state(base, picked, confirmBase, lost), 2)).toEqual([]);
+    const jobs = plannerJobs(state(base, picked, confirmBase, won), 2);
+    expect(jobs).toHaveLength(2 * 2 * 2);
+    expect(jobs.every((job) => job.player === "planner" && job.pair >= CONFIRM_PAIRS)).toBe(true);
   });
 
   it("mede o ganho do conjunto só nos jogos de confirmação", () => {
