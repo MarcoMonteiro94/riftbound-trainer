@@ -190,7 +190,7 @@ describe("#1501 no servidor, com o planejador contra pessoas", () => {
   it("gives the planner the larger budget and the time cap", async () => {
     const { actions } = await play(new SearchQueue());
     expect(actions.length).toBeGreaterThan(0);
-    expect(planners.mock.calls[0]![0]).toMatchObject({ budget: 240, timeLimitMs: 2_000 });
+    expect(planners.mock.calls[0]![0]).toMatchObject({ budget: 240, timeLimitMs: 8_000 });
     expect(planners.mock.calls[0]![0].now).toBeTypeOf("function");
   });
 

@@ -76,6 +76,18 @@ export interface PersonaSeatContext {
   /** Relógio monotônico do host, para o teto de tempo por decisão (#1501). */
   readonly now?: () => number;
   readonly timeLimitMs?: number;
+  /** Prazo da fila para uma decisão deste assento: o teto fica abaixo dele (#1499). */
+  readonly searchDeadlineMs?: number;
+  /** Avisado quando o teto de tempo cortou a busca de uma decisão (#1499). */
+  readonly onTimeLimit?: (cut: SearchCut) => void;
+}
+
+/** Uma decisão cortada pelo teto de tempo. */
+export interface SearchCut {
+  readonly seq: number;
+  /** Quanto a busca durou no relógio do host. */
+  readonly ms: number;
+  readonly simulatedPlays: number;
 }
 
 /** A persona num assento durante uma partida. */
@@ -246,7 +258,16 @@ export function createPlannerBrain(persona: Persona, context: PersonaSeatContext
       // O erro pula a busca: a persona joga "no impulso" (heurística com ruído).
       // O plano guardado cai sozinho quando o estado deixar de bater com ele.
       if (errorStrikes(persona, context, input)) return slip.choose(input);
-      const decision = yield* plannerFor(input).search(input);
+      const session = plannerFor(input);
+      const startedAt = context.now?.() ?? 0;
+      const decision = yield* session.search(input);
+      if (decision.timeLimitHit) {
+        context.onTimeLimit?.({
+          seq: input.view.seq,
+          ms: Math.round((context.now?.() ?? 0) - startedAt),
+          simulatedPlays: decision.simulatedPlays,
+        });
+      }
       return decision.intent;
     },
   };
@@ -274,8 +295,18 @@ export const plannerPersonaPlayer: PersonaPlayer = Object.freeze({
 
 /** Jogadas simuladas por decisão contra uma pessoa (#1501). */
 export const PERSONA_PEOPLE_BUDGET: number = TURN_PLANNER_BUDGETS.medium;
-/** Teto de tempo por decisão contra uma pessoa: vencido, vale o melhor visto (#1500). */
-export const PERSONA_PEOPLE_TIME_LIMIT_MS = 2_000;
+/**
+ * Teto de tempo por decisão contra uma pessoa: vencido, vale o melhor visto (#1500). É um
+ * freio, não o ritmo: cobre um turno cheio numa CPU 2,6 vezes mais lenta (#1499).
+ */
+export const PERSONA_PEOPLE_TIME_LIMIT_MS = 8_000;
+
+/** O teto deixa um terço do prazo para a espera na fila (relógio de ação curto). */
+function peopleTimeLimitMs(deadlineMs: number | undefined): number {
+  return deadlineMs === undefined
+    ? PERSONA_PEOPLE_TIME_LIMIT_MS
+    : Math.min(PERSONA_PEOPLE_TIME_LIMIT_MS, Math.floor((deadlineMs * 2) / 3));
+}
 
 /**
  * #1501: o planejador contra pessoas, com mais orçamento e teto de tempo; nas mesas de
@@ -294,7 +325,7 @@ export function serverPlannerPlayer(options: {
         ? createPlannerBrain(persona, {
             ...context,
             budget,
-            timeLimitMs: PERSONA_PEOPLE_TIME_LIMIT_MS,
+            timeLimitMs: peopleTimeLimitMs(context.searchDeadlineMs),
           })
         : openPersonaBrain(tables, persona, context),
   });

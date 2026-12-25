@@ -37,7 +37,12 @@ import {
   personaTurnDelayMs,
   type PersonaMatchProfile,
 } from "../personas";
-import { PERSONA_SEARCH_DEADLINE_MS, type SearchDrop, type SearchOutcome } from "../search-queue";
+import {
+  PERSONA_PEOPLE_SEARCH_DEADLINE_MS,
+  PERSONA_SEARCH_DEADLINE_MS,
+  type SearchDrop,
+  type SearchOutcome,
+} from "../search-queue";
 import { applyIntentEnvelope, type ApplyIntentOutcome } from "../room-match";
 import { castRematchVote } from "../handlers/rematch";
 import { readySeriesSeat } from "../handlers/series";
@@ -405,13 +410,29 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     againstPerson: boolean,
   ): PersonaSeatContext {
     const session = room.session!;
+    const matchId = session.matchId;
     return {
       againstPerson,
-      matchId: session.matchId,
+      matchId,
       now: () => performance.now(),
+      searchDeadlineMs: searchDeadlineMs(againstPerson),
+      onTimeLimit: (cut) =>
+        rt.logger.info("persona_search_time_limit", {
+          roomCode: room.record.code,
+          matchId,
+          seat,
+          personaId: persona.id,
+          ...cut,
+        }),
       profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
       ownDeck: session.config.players[seat],
     };
+  }
+
+  /** Prazo da busca: mais longo com pessoa, nunca mais que meio relógio de ação. */
+  function searchDeadlineMs(againstPerson: boolean): number {
+    const deadline = againstPerson ? PERSONA_PEOPLE_SEARCH_DEADLINE_MS : PERSONA_SEARCH_DEADLINE_MS;
+    return rt.actionTimeoutMs > 0 ? Math.min(deadline, rt.actionTimeoutMs / 2) : deadline;
   }
 
   function brainFor(
@@ -875,10 +896,7 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
           urgent: SEATS.some(
             (other) => room.seats[other] !== undefined && !personaSeats.includes(other),
           ),
-          deadlineMs:
-            rt.actionTimeoutMs > 0
-              ? Math.min(PERSONA_SEARCH_DEADLINE_MS, rt.actionTimeoutMs / 2)
-              : PERSONA_SEARCH_DEADLINE_MS,
+          deadlineMs: searchDeadlineMs(againstPerson),
           heavy: brain.heavy === true,
           onDrop: (reason) => {
             dropped = reason;

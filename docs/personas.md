@@ -328,9 +328,10 @@ Uma decisão do planejador pode levar mais de 1 s, então ela nunca roda de uma 
 `search-queue.ts` consome o gerador `search` em fatias de até ~8 ms, devolvendo
 o event loop entre elas, com **uma fatia por vez no processo**. Busca de sala
 com pessoa passa na frente (#1356), inclusive de uma busca de mesa já começada,
-que fica suspensa. Toda busca tem prazo de 4 s desde o pedido
-(`PERSONA_SEARCH_DEADLINE_MS`, ou metade do relógio de ação se for menor):
-vencido, ela é cancelada e a heurística do estilo joga (log
+que fica suspensa. Toda busca tem prazo desde o pedido: 4 s nas mesas
+(`PERSONA_SEARCH_DEADLINE_MS`) e 12 s em sala com pessoa
+(`PERSONA_PEOPLE_SEARCH_DEADLINE_MS`), ou metade do relógio de ação se for menor.
+Vencido, ela é cancelada e a heurística do estilo joga (log
 `persona_search_deadline`). A busca começa
 quando o estado chega e a jogada entra quando o tempo de gente vence (o que
 demorar mais); uma mudança de estado cancela a busca. O planejador pausa também
@@ -339,9 +340,17 @@ engine; mesma lista, mesma ordem), senão um único passo passava de 400 ms.
 
 ### Contra pessoa (#1501)
 
-Orçamento 240 (`ONLINE_PERSONA_PLANNER_BUDGET`) e teto de 2 s por decisão
-(#1500): vencido, vale a melhor jogada vista. O servidor injeta o relógio; o
-planejador continua puro. Três travas em `search-queue.ts` devolvem a jogada à
+Orçamento 240 (`ONLINE_PERSONA_PLANNER_BUDGET`) e teto de 8 s por decisão
+(`PERSONA_PEOPLE_TIME_LIMIT_MS`; no máximo dois terços do prazo): vencido, vale a
+melhor jogada vista. O servidor injeta o relógio; o planejador continua puro.
+
+O teto é um freio, não o ritmo (#1499). Com 2 s ele cortava justamente os turnos
+cheios: o servidor é cerca de 2,6 vezes mais lento que a máquina de
+desenvolvimento, então 2 s lá valiam 0,77 s aqui, e a jogada que saía era a da
+linha curta, sem deixar rastro no log. Todo corte agora aparece como
+`persona_search_time_limit`, com a duração, as jogadas simuladas e o `seq`.
+
+Três travas em `search-queue.ts` devolvem a jogada à
 heurística sem ruído, para a partida das outras pessoas não parar:
 
 - **limite**: com `ONLINE_PERSONA_MAX_SEARCHES` (2) buscas pendentes, a seguinte
@@ -350,7 +359,7 @@ heurística sem ruído, para a partida das outras pessoas não parar:
   (parede menos CPU do processo, o processo sem cota) ou a busca espera mais de
   100 ms pela vez no event loop (outro trabalho na frente), ela é cortada
   (`stalled`);
-- **prazo**: os mesmos 4 s de toda busca.
+- **prazo**: os 12 s acima.
 
 As duas primeiras aparecem no log como `persona_search_dropped` com o motivo.
 
