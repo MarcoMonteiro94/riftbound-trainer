@@ -153,7 +153,8 @@ oferece formato e nenhum pedido leva `bestOf`.
   `ONLINE_RANKED_BO3`. A chave do servidor faz a página antiga recarregar em vez de ficar numa fila
   `bo1` que ninguém mais usa.
 - Casual e sala com amigo escolhem "Best of 3" (padrão) ou "One game"; a escolha é uma só e fica em
-  `riftbound.play.format`. Bot e mesmo aparelho seguem em um jogo (o bot é a #1498).
+  `riftbound.play.format`. Contra o bot vale a mesma escolha (#1498, abaixo); mesmo aparelho segue
+  em um jogo.
 - Sala de treino não existe em melhor de 3: com "Best of 3" o undo fica desligado ("Undo needs One
   game").
 - A busca, a partida encontrada e o lobby dizem o formato. Voltar à fila depois de um oponente que
@@ -202,7 +203,7 @@ sem a série, para uma tela que não tem WebSocket.
 
 ### Telas
 
-Todas as de jogo recebem props e não sabem de onde a série vem (a série contra o bot, #1498, usa as
+Todas as de jogo recebem props e não sabem de onde a série vem (a série contra o bot usa as
 mesmas):
 
 | Tela                                  | Arquivo                                                               |
@@ -218,3 +219,31 @@ mesmas):
 - O resultado não pergunta quem começa: só avisa quem escolhe no próximo jogo.
 - No celular a mesa não muda: o placar fica no Menu, no resultado e no sideboard.
 - Não há "Watch replay" entre os jogos: o replay só é gravado quando a série acaba.
+
+## Contra o bot (#1498)
+
+A série contra o bot roda inteira no navegador, com as regras de `series.ts` e sem prazo entre os
+jogos. Não usa o servidor online nem a `ONLINE_SERIES_ENABLED`.
+
+- `bestOf=3` no link de `/practice` define a série. Uma partida nova contra o bot (sem `seed`) ganha
+  o parâmetro quando o formato lembrado em `riftbound.play.format` é "Best of 3"; link ou partida
+  salva que já traz `seed` e não traz `bestOf` segue um jogo só.
+- O registro fica em `localStorage` (`riftbound.practice.series`): a série em andamento, o último
+  jogo terminado e se a tela de sideboard está aberta. Cada jogo é um `MatchController` próprio com
+  a sua partida salva (`…:g2`), então o Undo não atravessa de um jogo para o outro. Desfazer a
+  jogada final reabre o jogo e tira o ponto do placar.
+- A seed do jogo 1 é a do link; a do jogo n deriva dela. Cada jogo entra no histórico com id
+  `<série>-g<n>` e tem o seu replay, sem esperar a série acabar.
+- O bot não troca cartas. Quando perde, escolhe a ordem no setup, como qualquer jogador.
+- Sem relógio, o cartão entre os jogos não anda sozinho. Depois de uma derrota por pontos ele
+  oferece "Undo", que reabre o jogo (desistência é final). Indo para o sideboard ou para o próximo
+  jogo, não há volta.
+- "Rematch" no fim da série começa outra com seed nova.
+- Módulos: `src/lib/sim/client/local-series.ts` (registro e transições, puro fora as três funções de
+  `localStorage`), `src/app/practice/series/bot-series.ts` (abre o jogo certo e guarda o registro),
+  `use-bot-series.tsx` (liga às telas) e `game-summary.ts` (motivo e battlefields do resultado,
+  também usado no online). Testes `tests/unit/client/local-series.test.ts`,
+  `tests/unit/app/practice-series-params.test.ts`,
+  `tests/unit/app/practice-series-persistence.test.ts` e `tests/e2e/series-bot-1498.spec.ts`
+  (`SERIES_SHOTS=<pasta>` grava as imagens).
+- E2E contra o bot que esperam um jogo fixam "One game" com `pinOneGame` (`tests/e2e/helpers.ts`).

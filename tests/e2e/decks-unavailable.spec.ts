@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS, TOURNAMENT_DECKS } from "../../src/lib/sim/cards";
-import { closeSetup, openSetup, passSetup } from "./helpers";
+import { closeSetup, openSetup, passSetup, pinOneGame } from "./helpers";
 import { chooseMatchOptions, chooseMode, deckTile, openDeckWindow, openPlay } from "./support/play";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const annie = STARTER_DECKS[0]!;
 const unavailableCopy =

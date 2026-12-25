@@ -529,6 +529,12 @@
   visibility: hidden;
 }
 
+/* A linha do Ranked no celular cabe no lugar que o formato do Casual já reserva,
+   então não some junto com as outras quando há aviso. */
+.rankedFormat {
+  text-align: center;
+}
+
 .fixed {
   display: flex;
   align-items: center;
@@ -1266,7 +1272,7 @@
     gap: var(--space-1);
   }
 
-  .screen[data-notice] .text .note:not(:has(button, a)) {
+  .screen[data-notice] .text .note:not(:has(button, a), .rankedFormat) {
     display: none;
   }
 
@@ -1404,7 +1410,7 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  .screen[data-notice] .text .note:not(:has(button, a)) {
+  .screen[data-notice] .text .note:not(:has(button, a), .rankedFormat) {
     display: none;
   }
 
@@ -1418,6 +1424,28 @@
     bottom: 12px;
     translate: -50% 0;
     width: 216px;
+  }
+
+  /* Com o aviso, três controles empilhados não cabem (#1498): os dois botões dividem uma
+     linha, sem baixar dos 44px. A coluna para antes do botão de jogar, que sobra 108px. */
+  .screen[data-notice] .op .text:has(.pair) {
+    width: calc(100% - 108px);
+    padding-inline: var(--space-1) var(--space-2);
+  }
+
+  .screen[data-notice] .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+  }
+
+  .screen[data-notice] .controls .pair > :global(.btn) {
+    margin-top: 0;
+    padding-inline: var(--space-1);
+  }
+
+  .screen[data-notice] .pair svg {
+    display: none;
   }
 
   .text h2 {

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { stayOffline } from "./helpers";
 import { chooseDeck, chooseMode, dismissFirstTimeNotice, goButton } from "./support/play";
 
 /** 1x1 PNG for the remote art origin so the offline pack test never depends on the internet. */
@@ -160,6 +161,7 @@ test("offline PWA: shell reload, catalog, deck builder, practice play and persis
 
   await context.setOffline(true);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await stayOffline(context);
 
   // Offline reload works from the cached app shell and shows the status banner.
   await page.reload({ waitUntil: "domcontentloaded" });

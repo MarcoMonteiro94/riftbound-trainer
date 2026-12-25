@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
-import { closeSetup, openSetup } from "./helpers";
+import { closeSetup, openSetup, pinOneGame } from "./helpers";
 import { chooseMode } from "./support/play";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const annie = STARTER_DECKS[0]!;
 const table = (page: Page) => page.getByTestId("match-table");

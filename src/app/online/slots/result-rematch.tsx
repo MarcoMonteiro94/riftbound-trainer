@@ -40,8 +40,9 @@ export function OnlineResultRematch({
       ) : opponentGone ? null : (
         <button
           type="button"
-          className={`${styles.primary} ${styles.resultPrimary}`}
-          data-primary="true"
+          // Nesta aba não dá mais para pedir: o botão fica como os vizinhos desligados.
+          className={`${closed ? styles.secondary : styles.primary} ${styles.resultPrimary}`}
+          data-primary={closed ? undefined : "true"}
           data-testid="online-rematch"
           disabled={youVoted || closed}
           onClick={onRematch}

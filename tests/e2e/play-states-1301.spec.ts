@@ -259,6 +259,33 @@ test("phone held upright: deck, opponent and button fit without scrolling", asyn
   }
 });
 
+test("phone on its side with the first time notice: the three controls fit", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "phone layout check");
+  for (const viewport of [
+    { width: 844, height: 390 },
+    { width: 740, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await openPlay(page);
+    await expect(page.getByText("First time?")).toBeVisible();
+    for (const mode of ["Bot", "Friend"] as const) {
+      await chooseMode(page, mode);
+      const panel = page.getByTestId("play-opponent");
+      const bottom = await panel.evaluate((el) => el.getBoundingClientRect().bottom);
+      for (const button of await panel.getByRole("button").filter({ visible: true }).all()) {
+        const label = `${viewport.width}x${viewport.height} ${mode} ${await button.textContent()}`;
+        const box = (await button.boundingBox())!;
+        expect(box.height, label).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height, label).toBeLessThanOrEqual(bottom - 6);
+        expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth), label).toBe(0);
+      }
+      expect(await crowded(page), `${viewport.width}x${viewport.height} ${mode}`).toEqual([]);
+    }
+  }
+});
+
 test("phone on its side: you on the left, the opponent on the right", async ({
   page,
 }, testInfo) => {
@@ -271,6 +298,12 @@ test("phone on its side: you on the left, the opponent on the right", async ({
   expect(you.x + you.width).toBeLessThanOrEqual(them.x + 1);
   expect(go.x).toBeGreaterThanOrEqual(you.x);
   expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+
+  // Ranked diz o formato mesmo com o aviso de primeira vez ocupando altura (#1488).
+  await page.getByRole("button", { name: "Ranked", exact: true }).click();
+  await expect(
+    page.getByTestId("play-opponent").getByText("Best of 3").filter({ visible: true }),
+  ).toBeInViewport({ ratio: 1 });
 });
 
 test.describe("non-beta account", () => {

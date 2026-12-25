@@ -45,6 +45,7 @@ async function SavedDeckPractice() {
           id,
           name,
           list: config,
+          source: list,
           defs,
           unscriptedCount,
           ...(resolvedArts === undefined || Object.keys(resolvedArts).length === 0

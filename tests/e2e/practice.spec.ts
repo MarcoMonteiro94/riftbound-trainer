@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openMenu } from "./helpers";
+import { openMenu, pinOneGame } from "./helpers";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const AREAS = ["opponent", "battlefields", "you", "hand", "panel"] as const;
 

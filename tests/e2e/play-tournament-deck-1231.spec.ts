@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOURNAMENT_DECKS } from "../../src/lib/sim/cards";
 import { endTurn } from "../../scripts/play/driver";
-import { passSetup } from "./helpers";
+import { passSetup, pinOneGame } from "./helpers";
 import { chooseMode, deckTile, openOpponentDeckWindow, openPlay } from "./support/play";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 // #1231: choosing a tournament deck as the Opponent deck on /play starts a real
 // bot match with that legend and the bot plays cards from the chosen list,

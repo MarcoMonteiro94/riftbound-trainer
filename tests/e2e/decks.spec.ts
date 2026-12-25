@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeSetup, openSetup, passSetup } from "./helpers";
+import { closeSetup, openSetup, passSetup, pinOneGame } from "./helpers";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const annie = STARTER_DECKS[0]!;
 const catalog = (page: Page) => page.getByTestId("catalog");

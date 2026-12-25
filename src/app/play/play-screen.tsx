@@ -725,7 +725,8 @@ function PlayBoard({
       options={FORMAT_OPTIONS}
       value={format}
       onChange={chooseFormat}
-      disabled={offline}
+      // A partida contra o bot roda no navegador: o formato vale sem rede (#1498).
+      disabled={offline && !local}
     />
   );
   // Casual e Ranked ocupam o mesmo lugar, para trocar o tipo não mover nada.
@@ -753,7 +754,10 @@ function PlayBoard({
       </p>
     </Field>,
   );
-  const phoneFormat = onlineFormat(formatSwitch, <p className={styles.note}>{formatCaption(3)}</p>);
+  const phoneFormat = onlineFormat(
+    formatSwitch,
+    <p className={cx(styles.note, styles.rankedFormat)}>{formatCaption(3)}</p>,
+  );
   const friendUndo = bestOf === undefined;
 
   const desktopControls = {
@@ -845,6 +849,9 @@ function PlayBoard({
       <>
         {levelChoice}
         {firstChoice("bot")}
+        <Field label="Format" className={styles.format}>
+          {formatSwitch}
+        </Field>
         {changeOther("Change bot’s deck")}
       </>
     ),
@@ -920,7 +927,14 @@ function PlayBoard({
         </div>
       </>
     ),
-    bot: optionsButtons,
+    bot: (
+      <>
+        {formatSwitch}
+        {/* Com o formato são três controles: nas telas baixas eles se arrumam como na
+            aba Friend. */}
+        <div className={styles.pair}>{optionsButtons}</div>
+      </>
+    ),
     seat: optionsButtons,
   }[tab];
 

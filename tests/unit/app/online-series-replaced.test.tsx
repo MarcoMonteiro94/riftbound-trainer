@@ -152,6 +152,11 @@ describe("a replaced tab in a best of 3", () => {
     const watch = result.querySelector<HTMLButtonElement>('[data-testid="watch-link-result"]')!;
     expect(watch.tagName).toBe("BUTTON");
     expect(watch.disabled).toBe(true);
+    // A disabled Rematch looks like its disabled neighbor, not like the gold action.
+    const rematch = result.querySelector<HTMLButtonElement>('[data-testid="online-rematch"]')!;
+    expect(rematch.dataset.primary).toBeUndefined();
+    expect(rematch.className).not.toMatch(/primary/);
+    expect(rematch.className).toMatch(/secondary/);
   });
 
   it("does not invite to a rematch it cannot send", () => {

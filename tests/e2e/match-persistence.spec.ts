@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickHeaderButton } from "./helpers";
+import { clickHeaderButton, pinOneGame } from "./helpers";
 import { openHistory, openPlay } from "./support/play";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 // #600: the match in progress survives a reload (and reopening a bare /practice
 // or "Continue match" in the /play History window, #1301), and a finished match becomes

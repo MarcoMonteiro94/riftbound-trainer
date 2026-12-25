@@ -61,6 +61,8 @@ export interface PracticeControlsProps {
     readonly decks: PracticeDecks;
     /** The explicit `?setup=` of the link, kept in Copy link (#606). */
     readonly setup?: "auto" | "interactive";
+    /** A best of 3 against the bot (#1498), kept in Copy link. */
+    readonly bestOf?: 3;
     readonly savedDecks?: readonly SavedPracticeDeck[];
     readonly savedDecksUnavailable?: boolean;
     /** The forced First Player from the pre-match panel, kept in the shared link. */
@@ -107,7 +109,7 @@ export function PracticeControls({
 
   const copyLink = async () => {
     if (!seeded) return;
-    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs, level, seeded.first, seeded.setup)}`;
+    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs, level, seeded.first, seeded.setup, seeded.bestOf)}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopy({ kind: "copied" });

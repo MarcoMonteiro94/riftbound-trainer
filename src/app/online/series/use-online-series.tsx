@@ -20,14 +20,13 @@ import {
   useSideboardDraft,
   useView,
 } from "@/lib/sim/client/react";
-import { findCatalogCard } from "@/lib/sim/cards";
 import { InlineConfirmDialog } from "@/components/InlineConfirmDialog";
 import { SideboardScreen } from "@/app/practice/series/sideboard-screen";
 import { SeriesGameCard, SeriesOverCard } from "@/app/practice/series/series-result-card";
 import type { SeriesGame, SeriesScore } from "@/app/practice/series/model";
-import { endReason } from "@/app/practice/match-lifecycle";
+import { gameBattlefields, gameReason } from "@/app/practice/series/game-summary";
 import lifecycle from "@/app/practice/match-lifecycle.module.css";
-import type { OnlineSeriesChrome } from "@/app/practice/match-table";
+import type { SeriesChrome } from "@/app/practice/match-table";
 import { matchReplayPath } from "@/app/you/you-data";
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
@@ -67,7 +66,7 @@ export interface OnlineSeriesInput {
 
 export interface OnlineSeriesScreens {
   /** Set in a best of 3: what the table shows of it. */
-  readonly chrome?: OnlineSeriesChrome;
+  readonly chrome?: SeriesChrome;
   /** The sideboard, which takes the place of the table. */
   readonly sideboard: React.ReactNode | null;
   /** The "Concede the series?" confirmation, when open. */
@@ -128,7 +127,7 @@ export function useOnlineSeries({
       />
     ) : null;
 
-  const renderResult: OnlineSeriesChrome["result"]["render"] = ({
+  const renderResult: SeriesChrome["result"]["render"] = ({
     onMinimize,
     onLeaveRoom,
     actions,
@@ -173,31 +172,16 @@ export function useOnlineSeries({
     }
     const last = games.at(-1);
     const outcome = last?.outcome ?? "draw";
-    const reason =
-      state.status.kind === "finished" && state.status.reason === "concede"
-        ? outcome === "won"
-          ? "Your opponent conceded."
-          : "You conceded."
-        : state.status.kind === "finished" && endReason(state, log) === "Victory Score reached"
-          ? `${outcome === "won" ? "You" : opponentName} reached ${state.victoryScore} points.`
-          : `${endReason(state, log)}.`;
-    const battlefields = state.battlefields.flatMap((battlefield) => {
-      const id = state.cards[battlefield.card]?.defId;
-      const name = id === undefined ? undefined : controller.defs[id]?.name;
-      return name === undefined
-        ? []
-        : [{ name, imageUrl: findCatalogCard(name)?.imageUrl ?? null }];
-    });
     return (
       <SeriesGameCard
         key={key}
         game={games.length}
         outcome={outcome}
         opponentName={opponentName}
-        reason={reason}
+        reason={gameReason(state, log, outcome, opponentName)}
         score={score}
         games={games}
-        battlefields={battlefields}
+        battlefields={gameBattlefields(state, controller.defs)}
         chooser={between?.chooser == null ? null : between.chooser === seat ? "you" : "opponent"}
         next={between?.sideboarding === true ? "sideboard" : "game"}
         ready={ready}
@@ -223,7 +207,7 @@ export function useOnlineSeries({
     );
   };
 
-  const chrome: OnlineSeriesChrome = {
+  const chrome: SeriesChrome = {
     // Between games the board behind is still the one just played.
     game: view === undefined ? 1 : view.phase === "between" ? view.game - 1 : view.game,
     score,

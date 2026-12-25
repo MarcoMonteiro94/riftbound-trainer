@@ -49,6 +49,10 @@ export interface SeriesGameCardProps {
   readonly offline: string | null;
   readonly error: string | null;
   readonly notice?: ReactNode;
+  /** False where there is no clock (against the bot): only the button goes on. */
+  readonly autoContinue?: boolean;
+  /** Takes the last move of the finished game back; only against the bot. */
+  readonly onUndo?: () => void;
   readonly onContinue: () => void;
   readonly onUnready: () => void;
   readonly onConcede?: () => void;
@@ -160,7 +164,11 @@ export function SeriesGameCard(props: SeriesGameCardProps) {
       : outcome === "won"
         ? `You win game ${game}`
         : `${opponentName} wins game ${game}`;
-  const left = useAutoContinue(ready || sending || offline !== null, props.onContinue);
+  const { autoContinue = true } = props;
+  const left = useAutoContinue(
+    !autoContinue || ready || sending || offline !== null,
+    props.onContinue,
+  );
   const action = next === "sideboard" ? "Go to sideboard" : "Play the next game";
   const cells = stripCells(props.games, score);
   return (
@@ -259,7 +267,7 @@ export function SeriesGameCard(props: SeriesGameCardProps) {
               onClick={props.onContinue}
             >
               {sending ? "Sending…" : action}
-              {sending || offline !== null ? null : (
+              {!autoContinue || sending || offline !== null ? null : (
                 <span className={styles.countdown} aria-hidden="true">
                   {left}
                 </span>
@@ -275,6 +283,11 @@ export function SeriesGameCard(props: SeriesGameCardProps) {
             <p className={styles.error} role="alert">
               {error}
             </p>
+          )}
+          {props.onUndo === undefined ? null : (
+            <button type="button" className={lifecycle.secondary} onClick={props.onUndo}>
+              Undo
+            </button>
           )}
           {props.onConcede === undefined ? null : (
             <button

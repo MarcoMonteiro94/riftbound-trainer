@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { stayOffline } from "./helpers";
 import { dismissFirstTimeNotice, openDeckWindow } from "./support/play";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
@@ -187,6 +188,7 @@ test("offline /play after an account switch shows only the new account's decks (
   // Offline: cached /play (which predates B's saved deck) is completed from B's snapshot only.
   await context.setOffline(true);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await stayOffline(context);
   await page.goto("/play", { waitUntil: "domcontentloaded" });
   await settlePage(page);
   await expect(page.getByTestId("play-hub")).toBeVisible();

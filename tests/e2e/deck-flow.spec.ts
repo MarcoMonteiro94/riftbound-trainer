@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
-import { clickHeaderButton, closeSetup, openSetup } from "./helpers";
+import { clickHeaderButton, closeSetup, openSetup, pinOneGame } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const annieList = {
@@ -19,6 +19,7 @@ const PIXEL = Buffer.from(
 );
 
 test.beforeEach(async ({ page }) => {
+  await pinOneGame(page);
   await page.route("**/_next/image*", (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
   );

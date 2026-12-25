@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { findCatalogCard } from "../../src/lib/sim/cards";
+import { pinOneGame } from "./helpers";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 // A 1x1 PNG: answer the browser's /_next/image request instead of the network
 // (the Next optimizer fetches the remote art server-side).

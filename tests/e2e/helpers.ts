@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type BrowserContext } from "@playwright/test";
 
 /** Phone: the header controls (Undo, Help, Log, Setup, Concede) live behind Menu. */
 export async function openMenu(page: Page): Promise<void> {
@@ -199,4 +199,26 @@ export async function chooseAutoResolve(page: Page, name: "Off" | "On" | "Hold")
   await expect(radio).toBeChecked();
   await closeSetup(page);
   await closeMenu(page);
+}
+
+/**
+ * Contra o bot a melhor de 3 é o padrão (#1498). Os fluxos de um jogo só fixam
+ * "One game", a não ser que o teste já tenha escolhido outro formato.
+ */
+export async function pinOneGame(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem("riftbound.play.format") === null) {
+      window.localStorage.setItem("riftbound.play.format", "bo1");
+    }
+  });
+}
+
+/**
+ * Há Chromium local que entrega o documento novo com `navigator.onLine = true`
+ * depois de `setOffline(true)`: daqui em diante toda página se vê sem rede.
+ */
+export async function stayOffline(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", { get: () => false });
+  });
 }

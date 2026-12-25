@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup, passSetup } from "./helpers";
+import { openSetup, passSetup, pinOneGame } from "./helpers";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+
+test.beforeEach(({ page }) => pinOneGame(page));
 
 const annie = STARTER_DECKS[0]!;
 const supported = "Unlicensed Armory";

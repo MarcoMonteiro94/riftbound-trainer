@@ -55,6 +55,8 @@ export type PracticeSetup =
        * First Player, automatic otherwise (`effectiveSetup`).
        */
       readonly setup?: "auto" | "interactive";
+      /** `?bestOf=3` (#1498): best of 3 against the bot; absent is one game. */
+      readonly bestOf?: 3;
     }
   | {
       readonly kind: "scenario";
@@ -280,6 +282,8 @@ export function parsePracticeParams(
     ...(explicitLevel ?? {}),
     ...(first ? { first } : {}),
     ...(rawSetup === "interactive" || rawSetup === "auto" ? { setup: rawSetup } : {}),
+    // Only the bot plays a series: hot-seat stays one game.
+    ...(params.get("bestOf") === "3" && explicitVs !== "hotseat" ? { bestOf: 3 as const } : {}),
   };
   if (picked) return { ...base, decks };
   return base;
@@ -297,10 +301,12 @@ export function practiceHref(
   level: BotLevel = DEFAULT_BOT_LEVEL,
   first?: Seat,
   setup?: "auto" | "interactive",
+  bestOf?: 3,
 ): string {
   const query = new URLSearchParams({ seed: String(seed) });
   if (first) query.set("first", first);
   if (setup) query.set("setup", setup);
+  if (bestOf !== undefined && vs === "bot") query.set("bestOf", String(bestOf));
   if (vs !== "bot") query.set("vs", vs);
   if (vs === "bot" && level !== DEFAULT_BOT_LEVEL) query.set("level", level);
   for (const seat of ["p1", "p2"] as const) {
@@ -368,6 +374,7 @@ export function practiceSetupHref(setup: PracticeSetup): string {
       setup.level ?? DEFAULT_BOT_LEVEL,
       setup.first,
       setup.setup,
+      setup.bestOf,
     );
   }
   const query = new URLSearchParams({ scenario: setup.id });
@@ -376,6 +383,11 @@ export function practiceSetupHref(setup: PracticeSetup): string {
     query.set("level", setup.level);
   }
   return `/practice?${query.toString()}`;
+}
+
+/** Whether the setup is a best of 3 against the bot (#1498). */
+export function isBotSeries(setup: PracticeSetup): boolean {
+  return setup.kind === "seed" && setup.bestOf === 3 && opponentOf(setup) === "bot";
 }
 
 /**
