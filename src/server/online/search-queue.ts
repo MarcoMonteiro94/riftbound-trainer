@@ -25,6 +25,8 @@ export const PERSONA_MAX_SEARCHES = 2;
  * CPU ou atrasado (#1501): na cota da Fly o freio dura até 75 ms.
  */
 export const PERSONA_SEARCH_STALL_MS = 40;
+/** Espera (ms) pela vez no event loop que mostra o servidor atrasado (#1501). */
+export const PERSONA_SEARCH_LAG_MS = 100;
 
 /** Por que uma busca terminou sem resultado. */
 export type SearchDrop = "cancelled" | "deadline" | "busy" | "stalled";
@@ -49,6 +51,7 @@ export interface SearchQueueOptions {
   readonly cpuMs?: () => number;
   readonly maxHeavy?: number;
   readonly stallMs?: number;
+  readonly lagMs?: number;
 }
 
 const processCpuMs = (): number => {
@@ -92,6 +95,7 @@ export class SearchQueue {
   private readonly cpuMs: () => number;
   private readonly maxHeavy: number;
   private readonly stallMs: number;
+  private readonly lagMs: number;
 
   constructor(options: SearchQueueOptions = {}) {
     this.sliceMs = options.sliceMs ?? PERSONA_SEARCH_SLICE_MS;
@@ -100,6 +104,7 @@ export class SearchQueue {
     this.cpuMs = options.cpuMs ?? processCpuMs;
     this.maxHeavy = options.maxHeavy ?? PERSONA_MAX_SEARCHES;
     this.stallMs = options.stallMs ?? PERSONA_SEARCH_STALL_MS;
+    this.lagMs = options.lagMs ?? PERSONA_SEARCH_LAG_MS;
   }
 
   /**
@@ -184,8 +189,11 @@ export class SearchQueue {
         this.jobs.splice(this.jobs.indexOf(job), 1);
         continue;
       }
-      // Tempo de parede sem CPU na volta: o processo está sem cota ou preterido.
-      const stalled = this.now() - startedAt - (this.cpuMs() - startedCpu) > this.stallMs;
+      // Espera longa pela vez: o servidor está atrasado. Parede sem CPU na volta:
+      // o processo está sem cota ou preterido.
+      const stalled =
+        now - startedAt > this.lagMs ||
+        this.now() - startedAt - (this.cpuMs() - startedCpu) > this.stallMs;
       if (job.heavy && stalled) {
         this.jobs.splice(this.jobs.indexOf(job), 1);
         job.abandon("stalled");

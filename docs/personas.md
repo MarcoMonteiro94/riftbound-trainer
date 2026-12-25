@@ -314,8 +314,11 @@ ruim nem joga resposta sem alvo que preste. A escala do ruído
 
 ## Planejador de turno no servidor (#1318)
 
+`ONLINE_PERSONA_PLANNER` diz onde o planejador entra: `0` (padrão) em lugar
+nenhum, `people` só contra pessoas, `1` em todas as partidas (#1501).
+
 A persona joga com `createTurnPlanner` (#1329), orçamento 120
-(`TURN_PLANNER_BUDGETS.small`), com os pesos da versão atual dela. Os níveis do
+(`TURN_PLANNER_BUDGETS.small`) nas mesas, com os pesos da versão atual dela. Os níveis do
 "Play vs Bot" não mudam. A habilidade vira **erro**: a cada jogada com 2+ opções,
 um sorteio determinístico por persona + partida + seq troca o planejador por uma
 jogada da heurística com ruído alto. O ritmo de gente (`personaTurnDelayMs`) não
@@ -333,6 +336,23 @@ quando o estado chega e a jogada entra quando o tempo de gente vence (o que
 demorar mais); uma mudança de estado cancela a busca. O planejador pausa também
 entre os dry runs dos intents legais (`pauseInLegal`, `legalIntentSteps` no
 engine; mesma lista, mesma ordem), senão um único passo passava de 400 ms.
+
+### Contra pessoa (#1501)
+
+Orçamento 240 (`ONLINE_PERSONA_PLANNER_BUDGET`) e teto de 2 s por decisão
+(#1500): vencido, vale a melhor jogada vista. O servidor injeta o relógio; o
+planejador continua puro. Três travas em `search-queue.ts` devolvem a jogada à
+heurística sem ruído, para a partida das outras pessoas não parar:
+
+- **limite**: com `ONLINE_PERSONA_MAX_SEARCHES` (2) buscas pendentes, a seguinte
+  nem começa (`busy`). A de sala com pessoa só conta outras de salas com pessoa;
+- **sem CPU ou atrasado**: se uma volta da fila passa mais de 40 ms parada
+  (parede menos CPU do processo, o processo sem cota) ou a busca espera mais de
+  100 ms pela vez no event loop (outro trabalho na frente), ela é cortada
+  (`stalled`);
+- **prazo**: os mesmos 4 s de toda busca.
+
+As duas primeiras aparecem no log como `persona_search_dropped` com o motivo.
 
 ## Estilo fixo (#1318)
 
@@ -459,7 +479,9 @@ servidor novo em produção aguardam o OK do Marco.
 | Variável                                 |           Default | Efeito                                                                                                       |
 | ---------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------ |
 | `ONLINE_PERSONAS`                        |               `0` | Ligar a simulação de personas (produção fica igual sem ela)                                                  |
-| `ONLINE_PERSONA_PLANNER`                 |               `0` | `1`: personas do servidor jogam com o planejador de turno; `0`: heurística                                   |
+| `ONLINE_PERSONA_PLANNER`                 |               `0` | Planejador de turno no servidor: `0` nunca (heurística), `people` só contra pessoas, `1` em todas (#1501)    |
+| `ONLINE_PERSONA_PLANNER_BUDGET`          |             `240` | Jogadas simuladas por decisão do planejador contra uma pessoa                                                |
+| `ONLINE_PERSONA_MAX_SEARCHES`            |               `2` | Buscas do planejador ao mesmo tempo; acima disso a heurística joga (`0`: sempre a heurística)                |
 | `ONLINE_PERSONA_MAX_MATCHES`             |               `3` | Cota de partidas simultâneas pessoa × persona (mesas persona × persona não contam)                           |
 | `ONLINE_PERSONA_TABLES`                  |               `2` | Mesas simultâneas persona × persona (0 desliga; alternam Casual/Ranked; exige migration 0016 para a Ranked)  |
 | `ONLINE_PERSONA_RANKED`                  |               `0` | Permitir Ranked entre pessoa e persona (default desligado até os pontos estabilizarem; exige migration 0016) |

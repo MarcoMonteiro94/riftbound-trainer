@@ -140,6 +140,32 @@ describe("#1501 limite de buscas e processo sem CPU", () => {
     expect((await run(5, { heavy: true })).outcome?.value).toBe("done");
   });
 
+  it("drops a heavy search when the event loop is behind with other work", async () => {
+    let time = 0;
+    const queue = new SearchQueue({
+      sliceMs: 8,
+      now: () => time,
+      cpuMs: () => time,
+      yieldToLoop: async () => {
+        time += 150;
+      },
+    });
+    function* work(): Generator<void, string, void> {
+      for (let step = 0; step < 5; step += 1) {
+        time += 8;
+        yield;
+      }
+      return "done";
+    }
+    const drops: SearchDrop[] = [];
+    const heavyRun = await queue.run(work, undefined, {
+      heavy: true,
+      onDrop: (reason) => drops.push(reason),
+    });
+    expect([heavyRun, drops]).toEqual([null, ["stalled"]]);
+    expect((await queue.run(work))?.value).toBe("done");
+  });
+
   it("tells a missed deadline from a cancellation", async () => {
     const { run } = fakeQueue();
     expect((await run(9, { deadlineMs: 16 })).drops).toEqual(["deadline"]);
