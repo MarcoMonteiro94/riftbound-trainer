@@ -41,6 +41,7 @@ import type { AccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary, type OnlineLogger } from "./log";
 import { RoomManager, type RoomConnection } from "./rooms";
 import type { PersonaPlayer, PersonaSettings } from "./personas";
+import type { SearchQueue } from "./search-queue";
 import { ensureQueueService, type QueueService } from "./queue-service";
 import { SlidingWindowLimiter, resolveClientIp, type ClientIpHeader } from "./security";
 import { onlineBuildVersion } from "./version";
@@ -118,6 +119,8 @@ export interface OnlineServerOptions {
   readonly persona?: Partial<PersonaSettings>;
   /** Persona move chooser (`serverPersonaPlayer`, #1356). */
   readonly personaPlayer?: PersonaPlayer;
+  /** Queue of the persona searches (default: the process queue). */
+  readonly personaSearch?: SearchQueue;
 }
 
 export interface RunningOnlineServer {
@@ -317,6 +320,7 @@ export async function startOnlineServer(
         : { sweepIntervalMs: options.sweepIntervalMs }),
       ...(options.persona === undefined ? {} : { persona: options.persona }),
       ...(options.personaPlayer === undefined ? {} : { personaPlayer: options.personaPlayer }),
+      ...(options.personaSearch === undefined ? {} : { personaSearch: options.personaSearch }),
       logger,
       onError: (error) => logger.error("room_error", { error: errorSummary(error) }),
     });

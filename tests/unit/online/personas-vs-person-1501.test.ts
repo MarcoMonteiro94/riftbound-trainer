@@ -2,7 +2,7 @@
  * #1501: contra uma pessoa a persona joga com força máxima (sem erro proposital e sem
  * desistir), e quem enfrenta pessoas sai dos decks mais fortes. Mesas de personas não mudam.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { botRng, createHeuristicBot, heuristicBot, type BotInput } from "@/lib/sim/ai";
 import { TOURNAMENT_DECKS, tournamentDeckConfig, tournamentDeckDefinitions } from "@/lib/sim/cards";
 import {
@@ -41,6 +41,20 @@ import { PersonaProfiles } from "@/server/online/persona-profiles";
 import type { ActiveRoom } from "@/server/online/room-types";
 import { harness, NOON, record, seedMeta, TestConnection, V } from "./personas-server-support";
 import { TEST_NICKS } from "./persona-test-nicks";
+
+// As seeds de partida (4 bytes) viram um contador: o que as partidas abaixo provam depende
+// dos estados por onde passam, e com seed sorteada o teste falhava por sorte na main.
+const seeds = vi.hoisted(() => ({ next: 1501 }));
+vi.mock("node:crypto", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:crypto")>();
+  const randomBytes = (size: number): Buffer => {
+    if (size !== 4) return actual.randomBytes(size);
+    const bytes = Buffer.alloc(4);
+    bytes.writeUInt32BE((seeds.next += 1));
+    return bytes;
+  };
+  return { ...actual, default: { ...actual, randomBytes }, randomBytes };
+});
 
 const persona = (id: string): Persona => findPersona(id)!;
 /** A de menor habilidade do catálogo: a que mais erra hoje. */
@@ -314,10 +328,20 @@ async function drive(
 
 describe("#1501 no servidor", () => {
   const store = () => new MemoryOnlineStore({ personaNicks: TEST_NICKS, now: () => NOON });
+  /** Partidas sempre iguais: seed fixada acima e ids em sequência (o erro sai do id). */
+  const server = () => {
+    seeds.next = 1501;
+    let matches = 0;
+    return harness(store(), () => {}, {
+      personaCatalog: [WEAK],
+      newMatchId: () => `00000000-0000-4000-8000-${String((matches += 1)).padStart(12, "0")}`,
+    });
+  };
 
   it("plays every move of a match against a person without mistakes", async () => {
-    const h = harness(store(), () => {}, { personaCatalog: [WEAK] });
+    const h = server();
     const room = await h.play();
+    expect(room.seed).toBe(1502);
     const { checked, unlikeToday } = await drive(h, h.connection, room, 60);
     expect(checked).toBeGreaterThan(20);
     // O teste só vale se a persona de hoje jogaria diferente em algum desses estados.
@@ -325,7 +349,7 @@ describe("#1501 no servidor", () => {
   }, 60_000);
 
   it("plays game 2 of a best of 3 the same way", async () => {
-    const h = harness(store(), () => {}, { personaCatalog: [WEAK] });
+    const h = server();
     const person = Object.assign(new TestConnection("series"), { series: true });
     await h.manager.handleMessage(person, {
       type: "queue",
@@ -348,6 +372,7 @@ describe("#1501 no servidor", () => {
     await h.manager.handleMessage(person, { type: "seriesReady", v: V, game: 2, swaps: [] });
     await h.advance(1_000);
     expect(room.session!.matchId).not.toBe(first);
+    expect(room.seed).toBe(1503);
     const { checked, unlikeToday } = await drive(h, person, room, 40);
     expect(checked).toBeGreaterThan(10);
     expect(unlikeToday).toBeGreaterThan(0);

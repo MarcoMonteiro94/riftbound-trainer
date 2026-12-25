@@ -5,6 +5,7 @@
  * (dev, E2E, túnel) e podem ser endurecidos por ambiente no deploy.
  */
 
+import { PERSONA_MAX_SEARCHES } from "./search-queue";
 import { DEFAULT_SERIES_SIDEBOARD_MS } from "./series";
 import {
   DEFAULT_ABANDONED_ROOM_TTL_MS,
@@ -17,7 +18,9 @@ import type { ClientIpHeader } from "./security";
 import {
   DEFAULT_PERSONA_SETTINGS,
   heuristicPersonaPlayer,
+  PERSONA_PEOPLE_BUDGET,
   plannerPersonaPlayer,
+  serverPlannerPlayer,
   type PersonaPlayer,
 } from "./personas";
 
@@ -56,8 +59,12 @@ export interface OnlineServerConfig {
   readonly personaMaxMatches: number;
   /** Persona x persona tables pause while a person plays (#1356); on unless "0". */
   readonly personaPauseTables: boolean;
-  /** Turn planner for persona moves (#1356); off: the heuristic plays. */
-  readonly personaPlanner: boolean;
+  /** Turn planner in the server: off (the heuristic plays), only against people, or in every match (#1356, #1501). */
+  readonly personaPlanner: "off" | "people" | "all";
+  /** Planner plays simulated per decision against a person (#1501). */
+  readonly personaPlannerBudget: number;
+  /** Planner searches at the same time; above it the heuristic plays (#1501). */
+  readonly personaMaxSearches: number;
   /** Max simultaneous persona x persona tables (#1317); 0 disables them. */
   readonly personaTables: number;
   /** Ranked between a person and a persona (#1317); off until persona points stabilize. */
@@ -99,7 +106,9 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
   shutdownTimeoutMs: 10_000,
   personasEnabled: DEFAULT_PERSONA_SETTINGS.enabled,
   personaMaxMatches: DEFAULT_PERSONA_SETTINGS.maxConcurrentMatches,
-  personaPlanner: false,
+  personaPlanner: "off",
+  personaPlannerBudget: PERSONA_PEOPLE_BUDGET,
+  personaMaxSearches: PERSONA_MAX_SEARCHES,
   personaTables: DEFAULT_PERSONA_SETTINGS.tables,
   personaPauseTables: DEFAULT_PERSONA_SETTINGS.pauseTables,
   personaRanked: DEFAULT_PERSONA_SETTINGS.rankedMatches,
@@ -112,7 +121,11 @@ export const DEFAULT_ONLINE_CONFIG: OnlineServerConfig = {
 
 /** Who chooses persona moves in the online server (#1356). */
 export function serverPersonaPlayer(config: OnlineServerConfig): PersonaPlayer {
-  return config.personaPlanner ? plannerPersonaPlayer : heuristicPersonaPlayer;
+  if (config.personaPlanner === "off") return heuristicPersonaPlayer;
+  return serverPlannerPlayer({
+    tables: config.personaPlanner === "all" ? plannerPersonaPlayer : heuristicPersonaPlayer,
+    budget: config.personaPlannerBudget,
+  });
 }
 
 /** Returns `scheme://host[:port]` normalized, or null when the input is not a bare origin. */
@@ -232,6 +245,11 @@ function parseEnvBool(raw: string | undefined): boolean {
   return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
 }
 
+function parsePlannerMode(raw: string | undefined): OnlineServerConfig["personaPlanner"] {
+  if (raw?.trim().toLowerCase() === "people") return "people";
+  return parseEnvBool(raw) ? "all" : "off";
+}
+
 /** Reads the transport/hardening config from env, falling back on malformed values. */
 export function loadOnlineConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -339,7 +357,19 @@ export function loadOnlineConfig(
       (env.ONLINE_PERSONA_PAUSE_TABLES?.trim() ?? "") === ""
         ? defaults.personaPauseTables
         : parseEnvBool(env.ONLINE_PERSONA_PAUSE_TABLES),
-    personaPlanner: parseEnvBool(env.ONLINE_PERSONA_PLANNER),
+    personaPlanner: parsePlannerMode(env.ONLINE_PERSONA_PLANNER),
+    personaPlannerBudget: parseEnvInt(
+      env,
+      "ONLINE_PERSONA_PLANNER_BUDGET",
+      defaults.personaPlannerBudget,
+      { min: 1 },
+    ),
+    personaMaxSearches: parseEnvInt(
+      env,
+      "ONLINE_PERSONA_MAX_SEARCHES",
+      defaults.personaMaxSearches,
+      { min: 0 },
+    ),
     ...personaWaitRange(env, defaults),
     personaTurnTimeScale: parseEnvFloat(
       env,

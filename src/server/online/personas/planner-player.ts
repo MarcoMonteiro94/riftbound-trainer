@@ -73,10 +73,15 @@ export interface PersonaSeatContext {
   readonly budget?: number;
   /** #1501: o outro assento é de uma pessoa: sem erro proposital. */
   readonly againstPerson?: boolean;
+  /** Relógio monotônico do host, para o teto de tempo por decisão (#1501). */
+  readonly now?: () => number;
+  readonly timeLimitMs?: number;
 }
 
 /** A persona num assento durante uma partida. */
 export interface PersonaBrain {
+  /** A decisão busca (planejador): cara o bastante para o limite do servidor. */
+  readonly heavy?: boolean;
   /** Uma decisão: um `yield` por jogada simulada (ponto de pausa do host). */
   search(input: BotInput): Generator<TurnPlannerPause | undefined, IntentInput, void>;
 }
@@ -229,11 +234,14 @@ export function createPlannerBrain(persona: Persona, context: PersonaSeatContext
       name: `persona:${persona.id}`,
       // No servidor a busca roda em fatias curtas (`search-queue.ts`).
       pauseInLegal: true,
+      ...(context.now === undefined ? {} : { now: context.now }),
+      ...(context.timeLimitMs === undefined ? {} : { timeLimitMs: context.timeLimitMs }),
     });
     return planner;
   };
 
   return {
+    heavy: true,
     *search(input) {
       // O erro pula a busca: a persona joga "no impulso" (heurística com ruído).
       // O plano guardado cai sozinho quando o estado deixar de bater com ele.
@@ -263,3 +271,31 @@ export const plannerPersonaPlayer: PersonaPlayer = Object.freeze({
   },
   open: createPlannerBrain,
 });
+
+/** Jogadas simuladas por decisão contra uma pessoa (#1501). */
+export const PERSONA_PEOPLE_BUDGET: number = TURN_PLANNER_BUDGETS.medium;
+/** Teto de tempo por decisão contra uma pessoa: vencido, vale o melhor visto (#1500). */
+export const PERSONA_PEOPLE_TIME_LIMIT_MS = 2_000;
+
+/**
+ * #1501: o planejador contra pessoas, com mais orçamento e teto de tempo; nas mesas de
+ * personas joga `tables`, como hoje.
+ */
+export function serverPlannerPlayer(options: {
+  readonly tables: PersonaPlayer;
+  readonly budget?: number;
+}): PersonaPlayer {
+  const { tables, budget = PERSONA_PEOPLE_BUDGET } = options;
+  return Object.freeze({
+    name: `planner-vs-people:${tables.name}`,
+    choose: (input: BotInput, persona: Persona) => tables.choose(input, persona),
+    open: (persona: Persona, context: PersonaSeatContext): PersonaBrain =>
+      context.againstPerson
+        ? createPlannerBrain(persona, {
+            ...context,
+            budget,
+            timeLimitMs: PERSONA_PEOPLE_TIME_LIMIT_MS,
+          })
+        : openPersonaBrain(tables, persona, context),
+  });
+}

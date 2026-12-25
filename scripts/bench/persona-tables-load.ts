@@ -31,6 +31,10 @@
  *   --table-budget=N        orçamento do planejador nas mesas (padrão 120)
  *   --pause-tables=1        mesas param com pessoa jogando (0: desliga)
  *   --persona-matches=0     partidas pessoa x persona além da entre pessoas
+ *   --planner=off|people|all  o `ONLINE_PERSONA_PLANNER` do servidor (#1501); troca
+ *                           --player e --table-player
+ *   --planner-budget=240    orçamento contra pessoa
+ *   --max-searches=2        buscas caras ao mesmo tempo
  *   --settle-ms=0           espera depois do setup (para o host aplicar a cota)
  *
  * O relatório sai em JSON no stdout (RSS/VmHWM em MiB, CPU em ms e % de 1 CPU).
@@ -54,6 +58,7 @@ import {
   type PersonaPlayer,
   PERSONA_IDS,
 } from "@/server/online/personas";
+import { loadOnlineConfig, serverPersonaPlayer } from "@/server/online/config";
 import {
   SearchQueue,
   type SearchOutcome,
@@ -78,6 +83,9 @@ const { values } = parseArgs({
     "persona-matches": { type: "string", default: "0" },
     "pause-tables": { type: "string", default: "1" },
     "settle-ms": { type: "string", default: "0" },
+    planner: { type: "string" },
+    "planner-budget": { type: "string", default: "240" },
+    "max-searches": { type: "string", default: "2" },
   },
 });
 const seconds = Math.max(1, Number(values.seconds));
@@ -102,6 +110,15 @@ for (const player of [values.player, tablePlayer]) {
 
 const playerNamed = (name: string | undefined): PersonaPlayer =>
   name === "heuristic" ? heuristicPersonaPlayer : plannerPersonaPlayer;
+
+const plannerConfig =
+  values.planner === undefined
+    ? null
+    : loadOnlineConfig({
+        ONLINE_PERSONA_PLANNER: values.planner,
+        ONLINE_PERSONA_PLANNER_BUDGET: values["planner-budget"],
+        ONLINE_PERSONA_MAX_SEARCHES: values["max-searches"],
+      });
 
 /** A fila de busca do servidor, guardando a fatia mais longa de cada busca. */
 class RecordingSearchQueue extends SearchQueue {
@@ -148,9 +165,13 @@ async function main(): Promise<void> {
     personaNicks: Object.fromEntries(PERSONA_IDS.map((id) => [id, id])),
   });
   const samples: PersonaActionSample[] = [];
-  const search = new RecordingSearchQueue();
+  const search = new RecordingSearchQueue(
+    plannerConfig === null ? {} : { maxHeavy: plannerConfig.personaMaxSearches },
+  );
   let searchDeadlines = 0;
+  const searchDrops: Record<string, number> = {};
   const humanLatencies: number[] = [];
+  const versusPersonaLatencies: number[] = [];
   // Mesas e partidas com pessoa podem ter jogadores diferentes: quem decide é a
   // sala em que a partida está.
   const isTableMatch = (matchId: string): boolean =>
@@ -160,7 +181,7 @@ async function main(): Promise<void> {
         room.seats.p1?.personaId !== undefined &&
         room.seats.p2?.personaId !== undefined,
     );
-  const personaPlayer: PersonaPlayer = {
+  const benchPlayer: PersonaPlayer = {
     name: `bench:${values.player}:${tablePlayer}`,
     choose: (input, persona) => playerNamed(values.player).choose(input, persona),
     open: (persona, context) => {
@@ -171,6 +192,7 @@ async function main(): Promise<void> {
       });
     },
   };
+  const personaPlayer = plannerConfig === null ? benchPlayer : serverPersonaPlayer(plannerConfig);
   const manager = new RoomManager({
     store,
     sweepIntervalMs: 0,
@@ -190,8 +212,12 @@ async function main(): Promise<void> {
     personaSearch: search,
     personaPlayer,
     logger: {
-      info: (event) => {
+      info: (event, fields) => {
         if (event === "persona_search_deadline") searchDeadlines += 1;
+        if (event === "persona_search_dropped") {
+          const reason = String(fields?.reason);
+          searchDrops[reason] = (searchDrops[reason] ?? 0) + 1;
+        }
       },
       warn: (event, fields) => {
         if (event.includes("failed") || event.includes("rejected")) {
@@ -248,7 +274,9 @@ async function main(): Promise<void> {
       send(message: ServerMessage): void {
         if (message.type === "state") {
           if (seat.sentAt !== null) {
-            humanLatencies.push(performance.now() - seat.sentAt);
+            // Assentos de partidas contra persona têm geração negativa.
+            const latencies = generation < 0 ? versusPersonaLatencies : humanLatencies;
+            latencies.push(performance.now() - seat.sentAt);
             seat.sentAt = null;
           }
           seat.latest = { seq: message.seq, legal: message.legal, view: message.view };
@@ -362,7 +390,9 @@ async function main(): Promise<void> {
   samples.length = 0;
   search.maxSlices.length = 0;
   humanLatencies.length = 0;
+  versusPersonaLatencies.length = 0;
   searchDeadlines = 0;
+  for (const reason of Object.keys(searchDrops)) delete searchDrops[reason];
   loopDelay.enable();
   const cpuStart = process.cpuUsage();
   const wallStart = performance.now();
@@ -430,6 +460,9 @@ async function main(): Promise<void> {
       pauseTables,
       personaMatches,
       humanMatches: 1,
+      planner: values.planner ?? null,
+      plannerBudget: plannerConfig?.personaPlannerBudget ?? null,
+      maxSearches: plannerConfig?.personaMaxSearches ?? null,
     },
     window: {
       wallMs: Math.round(wallMs),
@@ -454,6 +487,11 @@ async function main(): Promise<void> {
       humanActionsSent: [...humanSeats].reduce((sum, seat) => sum + seat.sentCount, 0),
       humanActionAnswerP50Ms: round(percentile(humanLatencies, 0.5)),
       humanActionAnswerP99Ms: round(percentile(humanLatencies, 0.99)),
+      versusPersonaActionsAnswered: versusPersonaLatencies.length,
+      versusPersonaAnswerP50Ms: round(percentile(versusPersonaLatencies, 0.5)),
+      versusPersonaAnswerP99Ms: round(percentile(versusPersonaLatencies, 0.99)),
+      personaSearchesDone: search.maxSlices.length,
+      personaSearchDrops: searchDrops,
       personaSearchDeadlines: searchDeadlines,
     },
     memory: {

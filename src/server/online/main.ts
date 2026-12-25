@@ -8,6 +8,7 @@
  */
 
 import { loadOnlineConfig, serverPersonaPlayer } from "./config";
+import { SearchQueue } from "./search-queue";
 import { createOnlineAccessTokenVerifier } from "./identity";
 import { createStructuredLogger, errorSummary } from "./log";
 import { startOnlineServer } from "./server";
@@ -70,6 +71,7 @@ async function main(): Promise<void> {
       rematchRefuseRate: config.personaRematchRefuseRate,
     },
     personaPlayer: serverPersonaPlayer(config),
+    personaSearch: new SearchQueue({ maxHeavy: config.personaMaxSearches }),
   });
 
   logger.info("online_server_started", {
