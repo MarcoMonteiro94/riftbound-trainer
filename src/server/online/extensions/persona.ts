@@ -23,13 +23,14 @@ import { chooseTimeoutIntent, type RoomRecord } from "@/lib/sim/online";
 import {
   buildPersonaInput,
   catalogProfile,
-  choosePersonaIntent,
   findPersona,
   heuristicPersonaPlayer,
   openPersonaBrain,
   searchPersonaIntent,
   type Persona,
   type PersonaBrain,
+  type PersonaSeatContext,
+  drainSearch,
   personaAcceptsRematch,
   personaActionableCount,
   personaRematchDelayMs,
@@ -397,20 +398,33 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     }
   }
 
+  function seatContext(
+    room: ActiveRoom,
+    seat: Seat,
+    persona: Persona,
+    againstPerson: boolean,
+  ): PersonaSeatContext {
+    const session = room.session!;
+    return {
+      againstPerson,
+      matchId: session.matchId,
+      profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
+      ownDeck: session.config.players[seat],
+    };
+  }
+
   function brainFor(
     room: ActiveRoom,
     state: PersonaRoomState,
     seat: Seat,
     persona: Persona,
+    againstPerson: boolean,
   ): PersonaBrain {
     const session = room.session!;
     const existing = state.brains.get(seat);
     if (existing !== undefined && existing.matchId === session.matchId) return existing.brain;
-    const brain = openPersonaBrain(rt.personaPlayer, persona, {
-      matchId: session.matchId,
-      profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
-      ownDeck: session.config.players[seat],
-    });
+    const context = seatContext(room, seat, persona, againstPerson);
+    const brain = openPersonaBrain(rt.personaPlayer, persona, context);
     state.brains.set(seat, { matchId: session.matchId, brain });
     return brain;
   }
@@ -848,10 +862,12 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       });
       // A busca começa já (em fatias, uma por vez); o tempo de gente corre
       // junto e a jogada só entra quando ele vence.
-      const brain = brainFor(room, state, seat, persona);
+      // Contra pessoa (#1501) joga sem erro e não desiste; vale em todo jogo de uma série.
+      const againstPerson = !isTable(room);
+      const brain = brainFor(room, state, seat, persona, againstPerson);
       const flag = { cancelled: false };
       const search = rt.personaSearch.run(
-        () => searchPersonaIntent(input, persona, matchId, brain),
+        () => searchPersonaIntent(input, persona, matchId, brain, againstPerson),
         () => flag.cancelled,
         {
           urgent: SEATS.some(
@@ -889,10 +905,14 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                   personaId: persona.id,
                 });
               }
-              await runMove(room, state, seat, next, outcome, () =>
-                // A busca falhou ou estourou o prazo: a heurística do estilo joga.
-                choosePersonaIntent(input, persona, matchId, heuristicPersonaPlayer),
-              );
+              await runMove(room, state, seat, next, outcome, () => {
+                // A busca falhou ou estourou o prazo: a heurística joga.
+                const context = seatContext(room, seat, persona, againstPerson);
+                const fallback = openPersonaBrain(heuristicPersonaPlayer, persona, context);
+                return drainSearch(
+                  searchPersonaIntent(input, persona, matchId, fallback, againstPerson),
+                );
+              });
             });
           rt.trackBackground(
             search.then(apply, (error: unknown) => {

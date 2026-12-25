@@ -25,8 +25,15 @@ import {
 import { findTournamentDeck, type DeckList, type TournamentDeck } from "@/lib/sim/cards";
 import type { Persona } from "./catalog";
 import { deterministicDraw, stableHash32 } from "./hash";
-import { plannerPersonaPlayer, type PersonaBrain, type PersonaPlayer } from "./planner-player";
+import {
+  createStrongBot,
+  plannerPersonaPlayer,
+  type PersonaBrain,
+  type PersonaPlayer,
+  type PersonaSeatContext,
+} from "./planner-player";
 import { MAX_PERSONA_NOISE } from "./practice";
+import { strongestPersonas } from "./strength";
 
 export { stableHash32 };
 export type { PersonaPlayer };
@@ -85,12 +92,22 @@ export function createPersonaChooser(persona: Persona): Bot {
 
 /**
  * O jogador só heurístico (estilo + ruído da habilidade), como as personas
- * jogavam antes do planejador (#1317). O padrão é `plannerPersonaPlayer`.
+ * jogavam antes do planejador (#1317). Contra pessoa a sessão joga sem erro (#1501).
  */
 export const heuristicPersonaPlayer: PersonaPlayer = Object.freeze({
   name: "heuristic",
   choose(input: BotInput, persona: Persona): IntentInput {
     return createPersonaChooser(persona).choose(input);
+  },
+  open(persona: Persona, context: PersonaSeatContext): PersonaBrain {
+    const bot = context.againstPerson
+      ? createStrongBot(persona, context.ownDeck)
+      : createPersonaChooser(persona);
+    return {
+      *search(input) {
+        return bot.choose(input);
+      },
+    };
   },
 });
 
@@ -157,14 +174,21 @@ export function shouldPersonaConcede(
   return personaSurrenders(persona, matchId);
 }
 
-/** Concede obrigatório ou desistência da partida perdida; senão `null`. */
-function personaConcession(input: BotInput, persona: Persona, matchId: string): IntentInput | null {
+/**
+ * Concede obrigatório ou desistência da partida perdida; senão `null`. Contra pessoa (#1501) a
+ * persona não desiste: a partida só está perdida de fato quando o engine a encerra.
+ */
+function personaConcession(
+  input: BotInput,
+  persona: Persona,
+  matchId: string,
+  againstPerson: boolean,
+): IntentInput | null {
   const concede = input.legal.find((intent) => intent.type === "concede");
   if (concede === undefined) return null;
-  const onlyConcede = input.legal.every((intent) => intent.type === "concede");
-  return onlyConcede || shouldPersonaConcede(input.view, input.seat, persona, matchId)
-    ? concede
-    : null;
+  if (input.legal.every((intent) => intent.type === "concede")) return concede;
+  if (againstPerson) return null;
+  return shouldPersonaConcede(input.view, input.seat, persona, matchId) ? concede : null;
 }
 
 /** Picks a legal intent for the persona from its own projected input. */
@@ -174,7 +198,7 @@ export function choosePersonaIntent(
   matchId = "match",
   player: PersonaPlayer = DEFAULT_PERSONA_PLAYER,
 ): IntentInput {
-  return personaConcession(input, persona, matchId) ?? player.choose(input, persona);
+  return personaConcession(input, persona, matchId, false) ?? player.choose(input, persona);
 }
 
 /** A mesma escolha por uma sessão de assento, fatiável pelo gerador. */
@@ -183,8 +207,9 @@ export function* searchPersonaIntent(
   persona: Persona,
   matchId: string,
   brain: PersonaBrain,
+  againstPerson = false,
 ): Generator<unknown, IntentInput, void> {
-  return personaConcession(input, persona, matchId) ?? (yield* brain.search(input));
+  return personaConcession(input, persona, matchId, againstPerson) ?? (yield* brain.search(input));
 }
 
 export function personaActionableCount(legal: readonly IntentInput[]): number {
@@ -282,6 +307,11 @@ export interface PersonaPickOptions {
   readonly lastPersonaId?: string;
   /** Personas already in a playing room (must not appear twice at once). */
   readonly busyPersonaIds?: ReadonlySet<string> | readonly string[];
+  /**
+   * #1501: o deck que cada persona joga hoje. Com ele o sorteio é para enfrentar uma pessoa;
+   * sem ele, para uma mesa de personas.
+   */
+  readonly deckOf?: (persona: Persona) => string;
   /** Deterministic 0..1 source (default Math.random; server only). */
   readonly random?: () => number;
 }
@@ -308,8 +338,9 @@ export function pickPersona(options: PersonaPickOptions): Persona | null {
   const random = options.random ?? Math.random;
   const free = all.filter((persona) => !isBusyPersona(options.busyPersonaIds, persona.id));
   if (free.length === 0) return null;
+  if (options.deckOf !== undefined) return pickOpponentOfPerson(free, options.deckOf, options);
   const activeFree = free.filter((persona) => isPersonaActiveAt(persona, options.now));
-  let pool = activeFree.length > 0 ? activeFree : free;
+  let pool: readonly Persona[] = activeFree.length > 0 ? activeFree : free;
   if (options.lastPersonaId !== undefined) {
     const withoutLast = pool.filter((persona) => persona.id !== options.lastPersonaId);
     if (withoutLast.length > 0) {
@@ -320,8 +351,28 @@ export function pickPersona(options: PersonaPickOptions): Persona | null {
       if (fallback.length > 0) pool = fallback;
     }
   }
+  return drawFrom(pool, random);
+}
+
+function drawFrom(pool: readonly Persona[], random: () => number): Persona | null {
   const index = Math.min(pool.length - 1, Math.max(0, Math.floor(random() * pool.length)));
   return pool[index] ?? null;
+}
+
+/**
+ * #1501: quem enfrenta uma pessoa. A força vem antes de tudo: fora a última enfrentada (se há
+ * outra livre), o grupo mais forte; o horário só vale quando não tira um deck do grupo.
+ */
+function pickOpponentOfPerson(
+  free: readonly Persona[],
+  deckOf: (persona: Persona) => string,
+  options: PersonaPickOptions,
+): Persona | null {
+  const others = free.filter((persona) => persona.id !== options.lastPersonaId);
+  const strong = strongestPersonas(others.length > 0 ? others : free, deckOf, options.personas);
+  const active = strong.filter((persona) => isPersonaActiveAt(persona, options.now));
+  const decks = (list: readonly Persona[]): number => new Set(list.map(deckOf)).size;
+  return drawFrom(decks(active) === decks(strong) ? active : strong, options.random ?? Math.random);
 }
 
 /** The tournament deck list behind a persona. */

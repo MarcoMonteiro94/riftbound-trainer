@@ -22,12 +22,15 @@ import {
   currentVersion,
   decideDeckSwitch,
   DECK_SWITCH_MIN_GAMES,
+  PERSONAS,
   nextVersion,
   PERSONA_HISTORY_LIMIT,
   personaErrorRate,
   PRACTICE_GAMES,
   summarizeDeckRecord,
+  strengthOf,
   summarizeJudgedRecord,
+  usableDeckId,
   type DeckCounts,
   type Persona,
   type PersonaMatchProfile,
@@ -205,6 +208,7 @@ export class PersonaProfiles {
     current: PersonaVersion,
     samples: readonly PersonaMatchSample[],
     expired: () => boolean,
+    againstPerson: boolean,
   ): Promise<PersonaVersion> {
     const legend = findTournamentDeck(current.deckId)?.legend;
     if (legend === undefined) return current;
@@ -230,6 +234,11 @@ export class PersonaProfiles {
         });
         // Fora do prazo a partida já começou sem a troca: nada é gravado.
         if (decision === null || expired()) return current;
+        // Quem vai enfrentar uma pessoa foi sorteada pelo deck (#1501): só troca para um
+        // que não seja mais fraco.
+        const weaker =
+          strengthOf(persona.id, decision.deckId) < strengthOf(persona.id, current.deckId);
+        if (againstPerson && weaker) return current;
         const record = nextVersion(
           persona,
           current,
@@ -254,11 +263,29 @@ export class PersonaProfiles {
   }
 
   /**
+   * O deck que cada persona joga hoje (#1501), numa consulta só; sem a contagem ou passado o
+   * prazo, o do catálogo.
+   */
+  async currentDecks(): Promise<Readonly<Record<string, string>>> {
+    const catalog = Object.fromEntries(PERSONAS.map((p) => [p.id, p.tournamentDeckId]));
+    return this.withTimeout(
+      "decks",
+      async () => {
+        const latest = (await this.host.store.latestPersonaDecks?.()) ?? {};
+        return Object.fromEntries(
+          PERSONAS.map((p) => [p.id, usableDeckId(p, latest[p.id])]),
+        ) as Record<string, string>;
+      },
+      () => catalog,
+    );
+  }
+
+  /**
    * Deck e perfil da próxima partida. Só quem está livre chega aqui (a escolha
    * de persona exclui quem está jogando ou reservado), então a troca nunca
    * acontece no meio de uma partida.
    */
-  prepare(persona: Persona): Promise<PersonaPreparation> {
+  prepare(persona: Persona, againstPerson = false): Promise<PersonaPreparation> {
     const catalog = (): PersonaPreparation => ({
       deckId: persona.tournamentDeckId,
       profile: catalogProfile(persona),
@@ -285,7 +312,8 @@ export class PersonaProfiles {
         ]);
         if (stored === null) return preparationOf(catalogVersion(persona), samples);
         fallback = () => preparationOf(stored, samples);
-        return preparationOf(await this.switchDeck(persona, stored, samples, expired), samples);
+        const version = await this.switchDeck(persona, stored, samples, expired, againstPerson);
+        return preparationOf(version, samples);
       },
       () => fallback(),
     );

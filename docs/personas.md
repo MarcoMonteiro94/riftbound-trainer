@@ -47,7 +47,8 @@ personas fortes ou só fracas (ver a tabela no fim).
 - Desiste só no turno da própria persona, com o oponente a 1 ponto da vitória
   (7 de 8) e 4+ pontos de vantagem (ex.: 7 x 3), e nem sempre: a chance é por
   persona (`surrenderChance`) com sorteio determinístico por persona + matchId.
-  6 x 3 continua jogando; usa só o que a projeção mostra.
+  6 x 3 continua jogando; usa só o que a projeção mostra. **Só nas mesas de
+  personas**: contra uma pessoa ela não desiste (ver abaixo).
 - Responde ao pedido de Rematch depois de um tempinho; às vezes recusa. Quem
   recusa sai da sala de verdade: a marca interna é removida, presença e sala
   mostram o assento desconectado, os votos são limpos e um novo pedido cai no
@@ -68,6 +69,37 @@ personas fortes ou só fracas (ver a tabela no fim).
   novo a mesma jogada (mesma seed) uma vez; na segunda recusa no mesmo seq usa
   `chooseTimeoutIntent` (jogada segura) e registra `persona_intent_rejected` /
   `persona_safe_move` no log, sem laço infinito.
+
+## Contra uma pessoa (#1501)
+
+Vale em Casual e Ranked, em todo jogo de uma melhor de 3, e não muda nada nas
+mesas persona × persona.
+
+- **Sem erro proposital**: com a heurística, joga sem ruído (`createStrongBot`):
+  os pesos do estilo no deck em que foi medida, os pesos padrão em outro deck.
+  Com o planejador, o sorteio do erro (habilidade e prática) não acontece e essa
+  é a heurística de base.
+- **Não desiste**: a partida perdida de fato é encerrada pelo engine.
+- **Quem entra** (`personas/strength.ts`): o grupo das taxas a partir da melhor
+  persona do 4º deck mais forte (o que cobre 4 decks), sem repetir a última
+  enfrentada. Se ninguém do grupo está livre, entra a mais forte que sobrar. O
+  horário só vale quando não tira um deck do grupo. A troca de deck antes dessa
+  partida nunca vai para um deck de taxa menor.
+
+A tabela é `src/lib/sim/ai/data/persona-strength.json`, importada só pelo
+servidor (lista os ids): `personas` é a taxa de cada persona no deck do catálogo,
+`decks` a de cada deck com os pesos padrão, `strong` o grupo. A atual é
+**provisória**: cada persona leva a taxa do deck dela (heurística sem ruído nos
+dois lados, 336 partidas por deck, IC95% de ±5,4 pontos).
+
+Medição da #1501 sobre o #1503, decks espelhados e mesma seed nos dois assentos:
+
+- sem erro (estilo sem ruído) contra a persona de hoje (estilo com o ruído da
+  habilidade): 53,3% de 480 partidas (IC95% 48,9–57,8). Desde o #1503 o erro só
+  escolhe entre jogadas plausíveis e custa pouco: antes dele, tirar o ruído
+  valia 62,3%;
+- pesos padrão contra o estilo sem ruído: 49,6% de 480 (IC95% 45,1–54,0). O
+  estilo não enfraquece.
 
 ## Fila
 
@@ -391,7 +423,7 @@ Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior
   partidas terminadas dali em diante; a prática continua contando tudo. Avançar
   a data para o momento do deploy sempre que uma melhoria dos bots que muda o
   desempenho dos decks chegar à produção (senão as derrotas antigas mantêm um
-  deck abandonado). Valor atual: 2026-12-24 11:44 UTC, a publicação da #1474.
+  deck abandonado). Valor atual: 2026-12-25 01:41 UTC, a publicação do #1503.
 - **Personas por deck** (#1479): de 2 a 5. Deck com 5 não recebe ninguém e
   ninguém sai de um deck que ficaria com menos de 2. Quem está fora do deck do
   catálogo volta a ele, sem esperar as 12 partidas, ao montar a próxima sala:

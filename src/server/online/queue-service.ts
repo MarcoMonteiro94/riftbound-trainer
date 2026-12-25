@@ -554,8 +554,9 @@ export class QueueService {
     rt: RoomRuntime,
     persona: Persona,
     bestOf?: 3,
+    againstPerson = false,
   ): Promise<PreparedPersona | null> {
-    const preparation = await rt.personaProfiles.prepare(persona);
+    const preparation = await rt.personaProfiles.prepare(persona, againstPerson);
     const nick = rt.personaProfiles.nickOf(persona.id);
     if (nick === null) {
       rt.logger.warn("persona_nick_unavailable", { personaId: persona.id });
@@ -788,39 +789,39 @@ export class QueueService {
       return;
     }
 
-    const playerKey = this.personaPlayerKey(ticket);
-    const lastPersonaId = this.lastPersonaByPlayer.get(playerKey);
-    const persona = pickPersona({
-      personas: this.personaCatalog,
-      now: rt.now(),
-      ...(lastPersonaId === undefined ? {} : { lastPersonaId }),
-      busyPersonaIds: this.busyPersonaIds(rt),
-      random: this.personaRandom,
-    });
-    if (persona === null) {
-      this.schedulePersonaRetry(rt, ticket);
-      return;
-    }
-
     this.preparingTickets.add(ticket.id);
-    const release = rt.personaProfiles.reserve(persona.id);
+    let release = (): void => {};
     const done = (): void => {
       this.preparingTickets.delete(ticket.id);
       release();
     };
-    const rating = ticket.mode === "ranked" ? this.personaRating(rt, persona) : undefined;
     rt.trackBackground(
-      Promise.all([this.preparePersona(rt, persona, ticket.bestOf), rating])
-        .then(([prepared, personaRating]) =>
-          rt.enqueue(async () => {
+      rt.personaProfiles
+        .currentDecks()
+        .then(async (decks) => {
+          // A escolha (#1501) volta à fila: quem está livre pode ter mudado.
+          const persona = await rt.enqueue(async () => {
+            const chosen = this.pickOpponent(rt, ticket, decks);
+            if (chosen !== null) release = rt.personaProfiles.reserve(chosen.id);
+            return chosen;
+          });
+          const rating =
+            persona !== null && ticket.mode === "ranked"
+              ? this.personaRating(rt, persona)
+              : undefined;
+          const [prepared, personaRating] = await Promise.all([
+            persona === null ? null : this.preparePersona(rt, persona, ticket.bestOf, true),
+            rating,
+          ]);
+          await rt.enqueue(async () => {
             done();
             if (prepared === null) {
               if (this.waitingEntry(ticket) !== null) this.schedulePersonaRetry(rt, ticket);
               return;
             }
             await this.startPersonaMatch(rt, ticket, prepared, personaRating);
-          }),
-        )
+          });
+        })
         .catch((error: unknown) => {
           done();
           rt.onError(error);
@@ -829,6 +830,23 @@ export class QueueService {
           }
         }),
     );
+  }
+
+  /** Quem enfrenta esta pessoa: uma das mais fortes livres (#1501). */
+  private pickOpponent(
+    rt: RoomRuntime,
+    ticket: MatchmakerTicket,
+    decks: Readonly<Record<string, string>>,
+  ): Persona | null {
+    const lastPersonaId = this.lastPersonaByPlayer.get(this.personaPlayerKey(ticket));
+    return pickPersona({
+      personas: this.personaCatalog,
+      now: rt.now(),
+      ...(lastPersonaId === undefined ? {} : { lastPersonaId }),
+      busyPersonaIds: this.busyPersonaIds(rt),
+      deckOf: (persona) => decks[persona.id] ?? persona.tournamentDeckId,
+      random: this.personaRandom,
+    });
   }
 
   /** `undefined` when the rating cannot be read in time: it is only shown. */
