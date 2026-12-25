@@ -164,3 +164,10 @@ da cota do container, porque a regra corta quando parede menos CPU passa de 40 m
 e, a 40% de cota, um passo de ~27 ms de CPU já dá isso. Numa CPU só mais lenta todo o tempo
 conta como CPU (o log de produção não tem `stalled`). A carga real é, portanto, um pouco
 maior que a medida aqui.
+
+Orçamento contra pessoa (#1499), teto de 8 s. Nas posições de fim de jogo das partidas, o
+turno de ordem First Mate foi acertado em 5 de 8 sementes com 240 jogadas e em 7 de 8 com 480
+e 960; 960 ainda bate no teto. Em força, 960 contra 240 deu 52,3% [47,9; 56,8] em 300 partidas
+pareadas (os dois lados com o teto num relógio de CPU × 2,6), sem perda. O padrão é 480; nas
+partidas a 40% de um núcleo ele custa o mesmo que 240 (12,8 contra 13,3 s de CPU por partida
+na máquina de desenvolvimento; 1,4% de decisões cortadas).

@@ -40,12 +40,12 @@ describe("#1501 ONLINE_PERSONA_PLANNER separa os casos", () => {
     expect(loadOnlineConfig({ ONLINE_PERSONA_PLANNER: "people" }).personaPlanner).toBe("people");
     expect(loadOnlineConfig({ ONLINE_PERSONA_PLANNER: "1" }).personaPlanner).toBe("all");
     const defaults = loadOnlineConfig({});
-    expect([defaults.personaPlannerBudget, defaults.personaMaxSearches]).toEqual([240, 2]);
+    expect([defaults.personaPlannerBudget, defaults.personaMaxSearches]).toEqual([480, 2]);
     const set = loadOnlineConfig({
-      ONLINE_PERSONA_PLANNER_BUDGET: "480",
+      ONLINE_PERSONA_PLANNER_BUDGET: "960",
       ONLINE_PERSONA_MAX_SEARCHES: "1",
     });
-    expect([set.personaPlannerBudget, set.personaMaxSearches]).toEqual([480, 1]);
+    expect([set.personaPlannerBudget, set.personaMaxSearches]).toEqual([960, 1]);
   });
 
   it("people: the planner only against a person", () => {
@@ -190,7 +190,7 @@ describe("#1501 no servidor, com o planejador contra pessoas", () => {
   it("gives the planner the larger budget and the time cap", async () => {
     const { actions } = await play(new SearchQueue());
     expect(actions.length).toBeGreaterThan(0);
-    expect(planners.mock.calls[0]![0]).toMatchObject({ budget: 240, timeLimitMs: 8_000 });
+    expect(planners.mock.calls[0]![0]).toMatchObject({ budget: 480, timeLimitMs: 8_000 });
     expect(planners.mock.calls[0]![0].now).toBeTypeOf("function");
   });
 

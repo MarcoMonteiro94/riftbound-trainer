@@ -293,8 +293,11 @@ export const plannerPersonaPlayer: PersonaPlayer = Object.freeze({
   open: createPlannerBrain,
 });
 
-/** Jogadas simuladas por decisão contra uma pessoa (#1501). */
-export const PERSONA_PEOPLE_BUDGET: number = TURN_PLANNER_BUDGETS.medium;
+/**
+ * Jogadas simuladas por decisão contra uma pessoa (#1501). Com 480 os turnos de muitas opções,
+ * como os de fim de jogo, deixam de ser cortados pelo orçamento (#1499).
+ */
+export const PERSONA_PEOPLE_BUDGET: number = TURN_PLANNER_BUDGETS.large;
 /**
  * Teto de tempo por decisão contra uma pessoa: vencido, vale o melhor visto (#1500). É um
  * freio, não o ritmo: cobre um turno cheio numa CPU 2,6 vezes mais lenta (#1499).

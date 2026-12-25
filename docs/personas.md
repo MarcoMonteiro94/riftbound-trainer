@@ -340,7 +340,7 @@ engine; mesma lista, mesma ordem), senão um único passo passava de 400 ms.
 
 ### Contra pessoa (#1501)
 
-Orçamento 240 (`ONLINE_PERSONA_PLANNER_BUDGET`) e teto de 8 s por decisão
+Orçamento 480 (`ONLINE_PERSONA_PLANNER_BUDGET`) e teto de 8 s por decisão
 (`PERSONA_PEOPLE_TIME_LIMIT_MS`; no máximo dois terços do prazo): vencido, vale a
 melhor jogada vista. O servidor injeta o relógio; o planejador continua puro.
 
@@ -489,7 +489,7 @@ servidor novo em produção aguardam o OK do Marco.
 | ---------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------ |
 | `ONLINE_PERSONAS`                        |               `0` | Ligar a simulação de personas (produção fica igual sem ela)                                                  |
 | `ONLINE_PERSONA_PLANNER`                 |               `0` | Planejador de turno no servidor: `0` nunca (heurística), `people` só contra pessoas, `1` em todas (#1501)    |
-| `ONLINE_PERSONA_PLANNER_BUDGET`          |             `240` | Jogadas simuladas por decisão do planejador contra uma pessoa                                                |
+| `ONLINE_PERSONA_PLANNER_BUDGET`          |             `480` | Jogadas simuladas por decisão do planejador contra uma pessoa                                                |
 | `ONLINE_PERSONA_MAX_SEARCHES`            |               `2` | Buscas do planejador ao mesmo tempo; acima disso a heurística joga (`0`: sempre a heurística)                |
 | `ONLINE_PERSONA_MAX_MATCHES`             |               `3` | Cota de partidas simultâneas pessoa × persona (mesas persona × persona não contam)                           |
 | `ONLINE_PERSONA_TABLES`                  |               `2` | Mesas simultâneas persona × persona (0 desliga; alternam Casual/Ranked; exige migration 0016 para a Ranked)  |
