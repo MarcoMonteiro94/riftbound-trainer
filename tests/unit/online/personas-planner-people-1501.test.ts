@@ -86,6 +86,7 @@ describe("#1501 ONLINE_PERSONA_PLANNER separa os casos", () => {
       return planners.mock.calls[0]![0];
     };
     expect(optionsFor(true)).toMatchObject(ai.PLANNER_STRENGTH);
+    expect(optionsFor(false).value).toBeUndefined();
     expect(optionsFor(false).attackCandidates).toBeUndefined();
   });
 });

@@ -307,7 +307,6 @@ export const POSITIONS: readonly Position[] = [
   {
     name: "keeps the Deploy gear while the only battlefield to use it is the opponent's",
     from: "gear deployed on the opponent's battlefield with no unit",
-    pending: "the hand-written score counts the gear on the battlefield as worth something",
     setup: () => {
       const game = defended({ hand: [portal.id, armory.id] });
       setPool(game, 3);

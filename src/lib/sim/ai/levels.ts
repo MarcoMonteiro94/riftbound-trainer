@@ -53,6 +53,7 @@ import type { DeterminizePool } from "./determinize";
 import { createHeuristicBot, DEFAULT_HEURISTIC_WEIGHTS, heuristicBot } from "./heuristic";
 import { mctsBot } from "./mcts";
 import { createTurnPlanner, TURN_PLANNER_BUDGETS } from "./turn-planner";
+import { DEFAULT_VALUE_MODEL } from "./value-weights";
 
 export const BOT_LEVELS = ["facil", "normal", "dificil", "mestre"] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
@@ -216,10 +217,14 @@ export const PRACTICE_MASTER = Object.freeze({
 
 /**
  * A força medida do planejador (#1499, `docs/ai-levels.md`), igual no Master e
- * nas personas contra pessoas: os ataques que o heurístico deixa fora.
+ * nas personas contra pessoas: a nota aprendida somada aos pesos à mão e os
+ * ataques que o heurístico deixa fora.
  */
 export const PLANNER_STRENGTH = Object.freeze({
+  value: DEFAULT_VALUE_MODEL,
+  valueWeight: 0.5,
   attackCandidates: true,
+  idleGear: 8,
 });
 
 /**
