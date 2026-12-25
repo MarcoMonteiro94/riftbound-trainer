@@ -17,7 +17,7 @@
  * sobrevive a restart/reidratação, spectators e Rematch.
  */
 
-import { TOURNAMENT_DECKS } from "@/lib/sim/cards";
+import { TOURNAMENT_DECKS, type SideboardSwap } from "@/lib/sim/cards";
 import type { IntentInput, Seat } from "@/lib/sim/engine";
 import { chooseTimeoutIntent, type RoomRecord } from "@/lib/sim/online";
 import {
@@ -37,6 +37,7 @@ import {
   personaTurnDelayMs,
   type PersonaMatchProfile,
 } from "../personas";
+import { personaSideboardSwaps } from "../personas/sideboard";
 import {
   PERSONA_PEOPLE_SEARCH_DEADLINE_MS,
   PERSONA_SEARCH_DEADLINE_MS,
@@ -759,8 +760,9 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
    * pendente; retomar a agenda de novo do mesmo estado.
    */
   /**
-   * Entre os jogos de uma melhor de 3 (#1487) a persona confirma, sem trocar
-   * cartas, depois da mesma pausa de gente de um Rematch.
+   * Entre os jogos de uma melhor de 3 (#1487) a persona confirma, com a troca
+   * de sideboard medida para a Legend do oponente (#1514), depois da mesma
+   * pausa de gente de um Rematch.
    */
   function scheduleSeriesReady(room: ActiveRoom, state: PersonaRoomState): void {
     const series = seriesOf(room);
@@ -786,9 +788,19 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
               state.seriesReady.delete(key);
               if (rt.roomsByCode.get(room.record.code) !== room) return;
               if (seriesOf(room)?.between === null) return;
-              const result = await readySeriesSeat(rt, room, seat, { game, swaps: [] });
+              const swaps = sideboardSwaps(room, seat);
+              const result = await readySeriesSeat(rt, room, seat, { game, swaps: [...swaps] });
               if (!result.ok && result.code === "storage_error") {
                 rt.onError(new Error(`Persona could not ready for game ${game}`));
+              }
+              if (result.ok && swaps.length > 0) {
+                rt.logger.info("persona_sideboard", {
+                  roomCode: room.record.code,
+                  seat,
+                  personaId: persona.id,
+                  game,
+                  swaps: swaps.length,
+                });
               }
             })
             .catch((error: unknown) => rt.onError(error));
@@ -797,6 +809,17 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       );
       state.seriesReady.set(key, handle);
     }
+  }
+
+  /** Nenhuma troca depois de um empate, que não abre o sideboard. */
+  function sideboardSwaps(room: ActiveRoom, seat: Seat): readonly SideboardSwap[] {
+    const series = seriesOf(room);
+    if (!series?.between?.sideboarding) return [];
+    return personaSideboardSwaps({
+      registered: series.decks[seat].list,
+      current: series.lists[seat],
+      opponentLegend: series.decks[seat === "p1" ? "p2" : "p1"].list.legend,
+    });
   }
 
   const clearSeriesReady = (state: PersonaRoomState): void => {
@@ -1008,6 +1031,8 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     onRoomLoaded(room) {
       syncPause();
       sync(room);
+      // Um restart entre jogos perde o agendamento da confirmação (#1514).
+      scheduleSeriesReady(room, stateOf(room));
     },
     onSeatConnected(room) {
       syncPause();
