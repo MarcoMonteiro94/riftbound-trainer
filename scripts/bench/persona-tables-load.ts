@@ -33,7 +33,7 @@
  *   --persona-matches=0     partidas pessoa x persona além da entre pessoas
  *   --planner=off|people|all  o `ONLINE_PERSONA_PLANNER` do servidor (#1501); troca
  *                           --player e --table-player
- *   --planner-budget=240    orçamento contra pessoa
+ *   --planner-budget=480    orçamento contra pessoa
  *   --max-searches=2        buscas caras ao mesmo tempo
  *   --settle-ms=0           espera depois do setup (para o host aplicar a cota)
  *
@@ -84,7 +84,7 @@ const { values } = parseArgs({
     "pause-tables": { type: "string", default: "1" },
     "settle-ms": { type: "string", default: "0" },
     planner: { type: "string" },
-    "planner-budget": { type: "string", default: "240" },
+    "planner-budget": { type: "string", default: "480" },
     "max-searches": { type: "string", default: "2" },
   },
 });

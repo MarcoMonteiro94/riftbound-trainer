@@ -1368,7 +1368,6 @@ export function createHeuristicBot(
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
       const legend = gatedLegend(input);
       const swing = mightSwingSign(input);
-      /** Bônus da carta que libera a habilidade da Legend e deixa a energia dela. */
       /** Quem prepara "another unit" espera ter uma própria para preparar. */
       function waitsForAlly(def: CardDefinition, cardId: string): boolean {
         if (!readiesAnother(def) || targetPresence({ type: "unit" }, input)?.friendly !== false) {
@@ -1382,6 +1381,7 @@ export function createHeuristicBot(
         );
       }
 
+      /** Bônus da carta que libera a habilidade da Legend e deixa a energia dela. */
       function legendSetup(def: CardDefinition): number {
         if (!legend || legend.met) return 0;
         const { type, tag } = legend.condition;
