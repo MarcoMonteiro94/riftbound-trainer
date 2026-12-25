@@ -182,6 +182,8 @@ export interface TurnPlannerDecision {
   readonly plannedActions: readonly IntentInput[];
   readonly score: number | null;
   readonly budgetExhausted: boolean;
+  /** O teto de tempo cortou uma fase da busca antes de o orçamento dela acabar (#1499). */
+  readonly timeLimitHit: boolean;
 }
 
 export interface TurnPlanner extends Bot {
@@ -280,11 +282,16 @@ interface Budget {
   /** Instante (do relógio do host) em que a fase atual acaba; infinito sem teto. */
   deadline: number;
   readonly now: (() => number) | null;
+  /** Uma fase parou pelo relógio. */
+  timedOut: boolean;
 }
 
 /** Acabaram as jogadas simuladas ou o tempo da fase. */
 function spent(budget: Budget): boolean {
-  return budget.used >= budget.limit || (budget.now !== null && budget.now() >= budget.deadline);
+  if (budget.used >= budget.limit) return true;
+  if (budget.now === null || budget.now() < budget.deadline) return false;
+  budget.timedOut = true;
+  return true;
 }
 
 type SimApply =
@@ -954,6 +961,7 @@ function* compareOptions(
     simulatedPlays: budget.used,
     plannedActions: [best.intent],
     score: best.score,
+    timeLimitHit: budget.timedOut,
     budgetExhausted: spent(budget),
   };
 }
@@ -969,6 +977,7 @@ function heuristicChoice(
     simulatedPlays: budget.used,
     plannedActions: [],
     score: null,
+    timeLimitHit: budget.timedOut,
     budgetExhausted: spent(budget),
   };
 }
@@ -1001,6 +1010,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       plannedActions: [legal],
       score: last?.score ?? null,
       budgetExhausted: false,
+      timeLimitHit: false,
     };
   }
 
@@ -1020,6 +1030,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         plannedActions: [],
         score: null,
         budgetExhausted: false,
+        timeLimitHit: false,
       };
     }
     if (legalOptions.length === 1) {
@@ -1030,6 +1041,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         plannedActions: [legalOptions[0]!],
         score: null,
         budgetExhausted: false,
+        timeLimitHit: false,
       };
     }
     const totalLimit = opts.budget;
@@ -1043,6 +1055,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       limit: beamLimit,
       deadline: timeAfter(0.6),
       now: clock,
+      timedOut: false,
     };
     const setup = input.legal.some(
       (intent) =>
@@ -1480,6 +1493,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       simulatedPlays: budget.used,
       plannedActions: chosen.steps.map((step) => step.action),
       score: chosen.finalScore,
+      timeLimitHit: budget.timedOut,
       budgetExhausted: exhausted || spent(budget),
     };
   }

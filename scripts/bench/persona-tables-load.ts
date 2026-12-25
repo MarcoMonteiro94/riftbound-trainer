@@ -169,6 +169,7 @@ async function main(): Promise<void> {
     plannerConfig === null ? {} : { maxHeavy: plannerConfig.personaMaxSearches },
   );
   let searchDeadlines = 0;
+  let searchTimeLimits = 0;
   const searchDrops: Record<string, number> = {};
   const humanLatencies: number[] = [];
   const versusPersonaLatencies: number[] = [];
@@ -214,6 +215,7 @@ async function main(): Promise<void> {
     logger: {
       info: (event, fields) => {
         if (event === "persona_search_deadline") searchDeadlines += 1;
+        if (event === "persona_search_time_limit") searchTimeLimits += 1;
         if (event === "persona_search_dropped") {
           const reason = String(fields?.reason);
           searchDrops[reason] = (searchDrops[reason] ?? 0) + 1;
@@ -392,6 +394,7 @@ async function main(): Promise<void> {
   humanLatencies.length = 0;
   versusPersonaLatencies.length = 0;
   searchDeadlines = 0;
+  searchTimeLimits = 0;
   for (const reason of Object.keys(searchDrops)) delete searchDrops[reason];
   loopDelay.enable();
   const cpuStart = process.cpuUsage();
@@ -474,6 +477,7 @@ async function main(): Promise<void> {
       personaMoveMaxBlockMs: round(percentile(blocks, 1)),
       personaSearchP50Ms: round(percentile(thinks, 0.5)),
       personaSearchP95Ms: round(percentile(thinks, 0.95)),
+      personaSearchP99Ms: round(percentile(thinks, 0.99)),
       personaSearchMaxMs: round(percentile(thinks, 1)),
       personaSliceP95Ms: round(percentile(search.maxSlices, 0.95)),
       personaSliceMaxMs: round(percentile(search.maxSlices, 1)),
@@ -493,6 +497,7 @@ async function main(): Promise<void> {
       personaSearchesDone: search.maxSlices.length,
       personaSearchDrops: searchDrops,
       personaSearchDeadlines: searchDeadlines,
+      personaSearchTimeLimits: searchTimeLimits,
     },
     memory: {
       rssMiB: Math.round((memory.rss / (1024 * 1024)) * 10) / 10,

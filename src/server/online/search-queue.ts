@@ -16,6 +16,11 @@ import { performance } from "node:perf_hooks";
  * de CPU da Fly uma decisão do planejador pode levar dezenas de segundos.
  */
 export const PERSONA_SEARCH_DEADLINE_MS = 4_000;
+/**
+ * O mesmo prazo em sala com pessoa (#1499): fica acima do teto do planejador
+ * (`PERSONA_PEOPLE_TIME_LIMIT_MS`) para cobrir também a espera na fila.
+ */
+export const PERSONA_PEOPLE_SEARCH_DEADLINE_MS = 12_000;
 /** Fatia máxima de uma busca antes de devolver o controle (ms). */
 export const PERSONA_SEARCH_SLICE_MS = 8;
 /** Buscas caras ao mesmo tempo, contando a que está rodando (#1501). */
