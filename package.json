@@ -43,6 +43,7 @@
     "ai:tournament": "tsx tools/tournament-arena.ts",
     "reset:matches": "tsx scripts/ops/reset-matches.ts",
     "personas:fast": "tsx tools/persona-arena.ts",
+    "personas:deck-strength": "tsx tools/persona-deck-strength.ts",
     "personas:learn": "tsx tools/persona-learn.ts",
     "personas:measure": "tsx tools/persona-measure.ts"
   },

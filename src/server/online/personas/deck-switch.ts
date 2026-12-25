@@ -28,7 +28,7 @@ import { usableDeckId } from "./versions";
  * o bot jogava o deck, não como joga hoje, e não contam para a troca. Avançar
  * quando uma melhoria que muda o desempenho dos decks chegar à produção.
  */
-export const BOTS_IMPROVED_AT = Date.UTC(2026, 11, 24, 11, 44);
+export const BOTS_IMPROVED_AT = Date.UTC(2026, 11, 25, 1, 40);
 /** Um deck com esse tanto de personas não recebe mais ninguém. */
 export const DECK_MAX_PERSONAS = 5;
 /** Ninguém sai de um deck que ficaria com menos que isso. */

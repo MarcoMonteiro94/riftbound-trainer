@@ -19,6 +19,7 @@
 import {
   createHeuristicBot,
   createTurnPlanner,
+  heuristicBot,
   TURN_PLANNER_BUDGETS,
   type BotInput,
   type DeterminizePool,
@@ -68,6 +69,8 @@ export interface PersonaSeatContext {
   /** Deck que a persona joga nesta partida; padrão: o do catálogo. */
   readonly ownDeck?: DeckConfig;
   readonly budget?: number;
+  /** #1501: o outro assento é de uma pessoa: sem erro e sem o estilo da heurística. */
+  readonly againstPerson?: boolean;
 }
 
 /** A persona num assento durante uma partida. */
@@ -160,7 +163,7 @@ export function personaSlips(
 }
 
 function errorStrikes(persona: Persona, context: PersonaSeatContext, input: BotInput): boolean {
-  if (context.profile.errorRate <= 0) return false;
+  if (context.againstPerson || context.profile.errorRate <= 0) return false;
   if (input.legal.filter((intent) => intent.type !== "concede").length < 2) return false;
   return personaSlips(
     persona.id,
@@ -173,7 +176,9 @@ function errorStrikes(persona: Persona, context: PersonaSeatContext, input: BotI
 
 /** Sessão do planejador para um assento: pesos da versão e erro do perfil. */
 export function createPlannerBrain(persona: Persona, context: PersonaSeatContext): PersonaBrain {
-  const base = createHeuristicBot(persona.style, { name: `persona:${persona.id}` });
+  const base = context.againstPerson
+    ? heuristicBot
+    : createHeuristicBot(persona.style, { name: `persona:${persona.id}` });
   const slip = createHeuristicBot(persona.style, {
     noise: MAX_PERSONA_NOISE,
     name: `persona:${persona.id}:slip`,

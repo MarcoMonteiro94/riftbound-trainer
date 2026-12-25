@@ -47,7 +47,8 @@ personas fortes ou só fracas (ver a tabela no fim).
 - Desiste só no turno da própria persona, com o oponente a 1 ponto da vitória
   (7 de 8) e 4+ pontos de vantagem (ex.: 7 x 3), e nem sempre: a chance é por
   persona (`surrenderChance`) com sorteio determinístico por persona + matchId.
-  6 x 3 continua jogando; usa só o que a projeção mostra.
+  6 x 3 continua jogando; usa só o que a projeção mostra. **Só nas mesas de
+  personas**: contra uma pessoa ela não desiste (ver abaixo).
 - Responde ao pedido de Rematch depois de um tempinho; às vezes recusa. Quem
   recusa sai da sala de verdade: a marca interna é removida, presença e sala
   mostram o assento desconectado, os votos são limpos e um novo pedido cai no
@@ -68,6 +69,30 @@ personas fortes ou só fracas (ver a tabela no fim).
   novo a mesma jogada (mesma seed) uma vez; na segunda recusa no mesmo seq usa
   `chooseTimeoutIntent` (jogada segura) e registra `persona_intent_rejected` /
   `persona_safe_move` no log, sem laço infinito.
+
+## Contra uma pessoa (#1501)
+
+Vale em Casual e Ranked, em todo jogo de uma melhor de 3, e não muda nada nas
+mesas persona × persona.
+
+- **Sem erro proposital**: com a heurística, joga a de pesos padrão e sem ruído
+  (`strongPersonaPlayer`); com o planejador, o sorteio do erro (habilidade e
+  prática) não acontece e a heurística de base é a mesma. Estilo medido sem
+  ruído empata com os pesos padrão (50,4% de 480 partidas), então contra pessoa
+  todas jogam igual.
+- **Não desiste**: a partida perdida de fato é encerrada pelo engine.
+- **Quem entra** (`personas/strength.ts`): só quem joga hoje um dos 4 decks
+  mais fortes (`DECK_STRENGTH`), sem repetir a última enfrentada. Se ninguém do
+  grupo está livre, entra o deck mais forte que sobrar. O horário só vale quando
+  não tira um deck do grupo. A troca de deck antes dessa partida nunca vai para
+  um deck mais fraco.
+
+A força é a do deck, porque o jogador é o mesmo. `pnpm personas:deck-strength`
+(`tools/persona-deck-strength.ts`) refaz a tabela; `--vs=today` compara com a
+persona de hoje (heurística com o erro da habilidade) e `--vs=style` compara
+pesos padrão com o estilo sem ruído, sempre com a mesma seed nos dois assentos.
+Medição da #1501, decks espelhados: sem erro vence a persona de hoje em 62,3% de
+480 partidas (IC95% 57,9–66,5). Refazer quando a heurística ou os decks mudarem.
 
 ## Fila
 
@@ -391,7 +416,7 @@ Rematch o perfil é lido antes do voto da persona; sem resposta, vale o anterior
   partidas terminadas dali em diante; a prática continua contando tudo. Avançar
   a data para o momento do deploy sempre que uma melhoria dos bots que muda o
   desempenho dos decks chegar à produção (senão as derrotas antigas mantêm um
-  deck abandonado). Valor atual: 2026-12-24 11:44 UTC, a publicação da #1474.
+  deck abandonado). Valor atual: 2026-12-25 01:40 UTC, força contra pessoas (#1501).
 - **Personas por deck** (#1479): de 2 a 5. Deck com 5 não recebe ninguém e
   ninguém sai de um deck que ficaria com menos de 2. Quem está fora do deck do
   catálogo volta a ele, sem esperar as 12 partidas, ao montar a próxima sala:

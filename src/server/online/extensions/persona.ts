@@ -28,6 +28,7 @@ import {
   heuristicPersonaPlayer,
   openPersonaBrain,
   searchPersonaIntent,
+  strongPersonaPlayer,
   type Persona,
   type PersonaBrain,
   personaAcceptsRematch,
@@ -402,11 +403,13 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
     state: PersonaRoomState,
     seat: Seat,
     persona: Persona,
+    againstPerson: boolean,
   ): PersonaBrain {
     const session = room.session!;
     const existing = state.brains.get(seat);
     if (existing !== undefined && existing.matchId === session.matchId) return existing.brain;
     const brain = openPersonaBrain(rt.personaPlayer, persona, {
+      againstPerson,
       matchId: session.matchId,
       profile: room.seats[seat]?.personaProfile ?? catalogProfile(persona),
       ownDeck: session.config.players[seat],
@@ -848,10 +851,12 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
       });
       // A busca começa já (em fatias, uma por vez); o tempo de gente corre
       // junto e a jogada só entra quando ele vence.
-      const brain = brainFor(room, state, seat, persona);
+      // Contra pessoa (#1501) joga sem erro e não desiste; vale em todo jogo de uma série.
+      const againstPerson = !isTable(room);
+      const brain = brainFor(room, state, seat, persona, againstPerson);
       const flag = { cancelled: false };
       const search = rt.personaSearch.run(
-        () => searchPersonaIntent(input, persona, matchId, brain),
+        () => searchPersonaIntent(input, persona, matchId, brain, againstPerson),
         () => flag.cancelled,
         {
           urgent: SEATS.some(
@@ -890,8 +895,14 @@ export function createPersonaExtension(rt: RoomRuntime): RoomExtension {
                 });
               }
               await runMove(room, state, seat, next, outcome, () =>
-                // A busca falhou ou estourou o prazo: a heurística do estilo joga.
-                choosePersonaIntent(input, persona, matchId, heuristicPersonaPlayer),
+                // A busca falhou ou estourou o prazo: a heurística joga.
+                choosePersonaIntent(
+                  input,
+                  persona,
+                  matchId,
+                  againstPerson ? strongPersonaPlayer : heuristicPersonaPlayer,
+                  againstPerson,
+                ),
               );
             });
           rt.trackBackground(
