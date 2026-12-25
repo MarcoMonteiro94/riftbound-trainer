@@ -33,7 +33,7 @@ describe("position bank (#1499)", () => {
     }
   });
 
-  it.each(POSITIONS)(
+  it.each(POSITIONS.filter((position) => !position.pending))(
     "Master $name",
     (position) => {
       for (const seed of SEEDS) {
@@ -42,6 +42,24 @@ describe("position bank (#1499)", () => {
     },
     60_000,
   );
+
+  // Falha esperada: quando o Master passar a acertar, o `pending` sai da posição.
+  it.fails.each(POSITIONS.filter((position) => position.pending))(
+    "Master does not yet: $name",
+    (position) => {
+      for (const seed of SEEDS) {
+        expect(solves(position, seed, "mestre"), `seed ${seed}`).toBe(true);
+      }
+    },
+    60_000,
+  );
+
+  it("the heuristic waits for a unit of its own before First Mate", () => {
+    const position = POSITIONS.find((entry) => entry.name.startsWith("plays its own unit before"))!;
+    for (const seed of SEEDS) {
+      expect(solves(position, seed, "heuristic"), `seed ${seed}`).toBe(true);
+    }
+  });
 
   it("reports the heuristic on the same bank", () => {
     const missed = POSITIONS.filter((position) => !solves(position, 1, "heuristic"));

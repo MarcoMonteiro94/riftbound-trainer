@@ -144,3 +144,23 @@ planejador contra os 37 s que 10 minutos acumulam.
 
 Sem worker thread: um passo da busca tem p99 de 12 ms (máximo 58 ms) e a fila já
 devolve o loop a cada 8 ms.
+
+## Teto de tempo contra pessoa (#1499)
+
+Com saldo, a CPU da Fly é só mais lenta que a de desenvolvimento (~40%), e não freada:
+`PERIOD_US=10000 QUOTA_US=4000`. Partidas persona × heurística a 40% de um núcleo, 16 por
+linha, orçamento 240:
+
+| Teto | Decisões cortadas | p95 / p99 da decisão | CPU por partida (máquina de dev) |
+| ---: | ----------------: | -------------------: | -------------------------------: |
+|  2 s |              8,7% |        1,9 s / 2,0 s |                            6,9 s |
+|  8 s |              0,8% |        3,4 s / 5,9 s |                           13,3 s |
+
+Pessoa × pessoa ao lado (p99, 1 partida contra persona, 3 repetições): 268, 299 e 278 ms com
+o teto de 2 s; 262, 323 e 269 ms com 8 s. Nenhuma busca caiu por prazo.
+
+Nesse bench cerca de um terço das buscas cai como `stalled`, com qualquer teto: é artefato
+da cota do container, porque a regra corta quando parede menos CPU passa de 40 ms numa volta
+e, a 40% de cota, um passo de ~27 ms de CPU já dá isso. Numa CPU só mais lenta todo o tempo
+conta como CPU (o log de produção não tem `stalled`). A carga real é, portanto, um pouco
+maior que a medida aqui.
