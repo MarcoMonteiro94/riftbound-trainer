@@ -251,6 +251,24 @@ async function reachablePoint(button: Locator): Promise<{ x: number; y: number }
     .catch(() => null);
 }
 
+/**
+ * #1525: pagando com runas a fileira se espalha sobre a Base de propósito (#640/#1336, a mesma
+ * exceção da invariante "covered"); o Cancel da jogada devolve a carta, então não é defeito.
+ */
+async function underRuneSpread(button: Locator): Promise<boolean> {
+  return button
+    .evaluate(
+      (el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return el.closest("[data-spread]") === null && !!hit?.closest("[data-spread]");
+      },
+      undefined,
+      { timeout: 500 },
+    )
+    .catch(() => false);
+}
+
 export async function click(page: Page, name: string): Promise<string | null> {
   // A prévia grande é só um visualizador (fecha com Esc): não deixa ela bloquear a próxima ação.
   const preview = page.locator('[aria-label*="large preview" i]').first();
@@ -293,6 +311,7 @@ export async function click(page: Page, name: string): Promise<string | null> {
       .isVisible()
       .catch(() => false);
     if (setupOpen && !/^Close setup/i.test(name)) return null;
+    if (await underRuneSpread(button)) return null;
     if (modal && !/^(Confirm|Yes|No|Resolve|Pass|End Turn|Auto pay|Hide|Equip)/.test(name))
       return null;
     return stillThere ? ((failure as Error).message.split("\n")[0] ?? "click failed") : null;
