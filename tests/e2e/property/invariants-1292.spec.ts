@@ -713,6 +713,43 @@ test.describe("same-name Choose targets under the Decision (#1482)", () => {
   });
 });
 
+// #1525: a mesma regra para o "Play here" do destino, que o painel "Choose a location" cobre.
+const coveredPlayHere = (foldedStyle: string) =>
+  coveredChoose(foldedStyle).replace(
+    'aria-label="Choose Chaos Rune, exhausted">Chaos Rune',
+    'aria-label="Play here: Altar to Unity">Play here',
+  );
+
+test.describe("a Play here destination under the Decision on phones (#1525)", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("is accepted when minimizing the Decision receives the click and shows it", async ({
+    page,
+  }) => {
+    await page.setContent(
+      coveredPlayHere(
+        "position:fixed;left:60px;top:0;width:300px;height:60px;z-index:10;background:#111",
+      ),
+    );
+    expect(await checkInvariants(page)).toEqual([]);
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+
+  test("stays a violation when it is still covered with the Decision minimized", async ({
+    page,
+  }) => {
+    await page.setContent(
+      coveredPlayHere(
+        "position:fixed;left:60px;top:180px;width:300px;height:100px;z-index:10;background:#111",
+      ),
+    );
+    const found = await checkInvariants(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toContain("button[Play here: Altar to Unity]");
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+});
+
 test.describe("a Choose target under the Decision on desktop (#1482)", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
