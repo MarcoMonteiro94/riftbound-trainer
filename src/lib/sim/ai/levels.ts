@@ -224,6 +224,7 @@ export const PLANNER_STRENGTH = Object.freeze({
   value: DEFAULT_VALUE_MODEL,
   valueWeight: 0.5,
   attackCandidates: true,
+  empowerCandidates: true,
   idleGear: 8,
 });
 

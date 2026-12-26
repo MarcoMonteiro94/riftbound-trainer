@@ -141,6 +141,8 @@ export interface TurnPlannerOptions {
   readonly weights?: Partial<TurnPlannerWeights>;
   /** Também candidata os ataques de `attackMoves` (#1499). Padrão `false`. */
   readonly attackCandidates?: boolean;
+  /** Também candidata todo `[Empower]` legal, que o heurístico nota abaixo do fim do turno (#1529). Padrão `false`. */
+  readonly empowerCandidates?: boolean;
   /** Candidatos por passo (K, os melhores do heurístico). Padrão 3. */
   readonly candidates?: number;
   /** Largura do feixe. Padrão `candidates + 1`. */
@@ -238,6 +240,7 @@ interface NormalizedOptions {
   readonly valueWeight: number;
   readonly idleGear: number;
   readonly attackCandidates: boolean;
+  readonly empowerCandidates: boolean;
 }
 
 function normalize(options: TurnPlannerOptions): NormalizedOptions {
@@ -292,6 +295,7 @@ function normalize(options: TurnPlannerOptions): NormalizedOptions {
     valueWeight: options.valueWeight ?? 1,
     idleGear: options.idleGear ?? 0,
     attackCandidates: options.attackCandidates === true,
+    empowerCandidates: options.empowerCandidates === true,
     base: options.heuristic ?? heuristicBot,
   };
 }
@@ -678,6 +682,33 @@ function withAttacks(
     taken.add(key);
     extra.push(intent);
   }
+  return extra.length === 0 ? candidates : [...candidates, ...extra];
+}
+
+const isEmpower = (intent: IntentInput): boolean =>
+  intent.type === "activateAbility" && intent.abilityId.startsWith("kw:empower:");
+
+/**
+ * O `[Empower]` paga agora e só rende no resto do turno: pela nota parcial o
+ * feixe o corta antes do fim. A melhor linha que o usou fica, além da largura.
+ */
+function beamOf(ranked: readonly Node[], opts: NormalizedOptions): Node[] {
+  const kept = ranked.slice(0, opts.beamWidth);
+  if (!opts.empowerCandidates) return kept;
+  const empowered = (node: Node) => node.steps.some((step) => isEmpower(step.action));
+  if (kept.some(empowered)) return kept;
+  const best = ranked.find(empowered);
+  return best === undefined ? kept : [...kept, best];
+}
+
+function withEmpower(
+  candidates: readonly IntentInput[],
+  legal: readonly IntentInput[],
+  opts: NormalizedOptions,
+): readonly IntentInput[] {
+  if (!opts.empowerCandidates) return candidates;
+  const taken = new Set(candidates.map(intentKey));
+  const extra = legal.filter((intent) => isEmpower(intent) && !taken.has(intentKey(intent)));
   return extra.length === 0 ? candidates : [...candidates, ...extra];
 }
 
@@ -1388,7 +1419,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
               rules,
               legal: legalAtNode,
             });
-        const candidates = withAttacks(
+        const ranked = withAttacks(
           withStyle(
             rankedCandidates(baseInput, legalAtNode, opts),
             node.state,
@@ -1402,6 +1433,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           opts,
           rules,
         );
+        const candidates = withEmpower(ranked, legalAtNode, opts);
         for (const candidate of candidates) {
           if (spent(budget)) {
             exhausted = true;
@@ -1516,7 +1548,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         driveValue(node.steps, opts.weights) +
         styleValue(node.state, seat, opts.defs, rules, opts.weights);
       nextNodes.sort((a, b) => rank(b) - rank(a) || a.order - b.order);
-      active = nextNodes.slice(0, opts.beamWidth);
+      active = beamOf(nextNodes, opts);
     }
 
     if (terminals.length === 0) {

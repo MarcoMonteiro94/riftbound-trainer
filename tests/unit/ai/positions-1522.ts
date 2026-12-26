@@ -772,7 +772,6 @@ export const POSITIONS_1522: readonly PlannerPosition[] = [
     },
     solved: (before, after) => after.players.p1.points > before.players.p1.points,
     done: myTurnEnded,
-    pending: "keyword [Empower] ranks below endTurn in the heuristic, so it is not a candidate",
   },
   {
     name: "sends the two expensive cards back in the opening hand",
@@ -820,6 +819,5 @@ export const POSITIONS_1522: readonly PlannerPosition[] = [
     wrong: (game) => game.apply({ type: "endTurn", seat: "p1" }),
     solved: (before, after) => empoweredKayle(after) && runesOf(after) > runesOf(before),
     done: myTurnEnded,
-    pending: "keyword [Empower] ranks below endTurn in the heuristic, so it is not a candidate",
   },
 ];
