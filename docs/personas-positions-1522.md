@@ -55,7 +55,8 @@ fixa não bastou para resolver as posições: a correção precisa também garan
 `[Empower]` entre os candidatos.
 
 Corrigido no #1529 (`empowerCandidates`, números em `docs/ai-levels.md`). As
-contagens acima são de antes da correção.
+contagens acima são de antes da correção. Depois dela, ao repetir as 58 partidas
+da Vex em que houve ativação, o Steel Paws foi ativado 62 vezes e o Kharox 3.
 
 Nem todo turno sem uso é erro: o `[Empower]` custa 7 de energia no Steel Paws e
 6 mais 2 de chaos no Kharox, quase todas as runas do turno. Na maior parte das
