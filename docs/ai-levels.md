@@ -125,20 +125,49 @@ público e planeja o turno inteiro antes de agir. Joga o Master do Play vs Bot
 ### Força medida (#1499)
 
 `PLANNER_STRENGTH` (`src/lib/sim/ai/levels.ts`) vale no Master do Play vs Bot e
-nas personas contra pessoas; mesas só de personas não mudam.
+nas personas contra pessoas; mesas só de personas não mudam. São três peças, que
+valem juntas:
 
-**Ataques extras** (`attackMoves`): a cada campo que não controlamos, entram no
-feixe o movimento com mais Might e o menor grupo da Base que supera os
-defensores, que o engine não lista.
+- **Ataques extras** (`attackMoves`): a cada campo que não controlamos, entram no
+  feixe o movimento com mais Might e o menor grupo da Base que supera os
+  defensores, que o engine não lista.
+- **Nota aprendida** (`src/lib/sim/ai/value.ts`, peso 0,5 sobre os pesos à mão):
+  um modelo pequeno estima a chance de vencer a partir do que o assento vê (do
+  oponente, só contagens). Traços incluem runa pronta, gear solto e anexado,
+  Equipment pagável na mão e Reaction na mão que as runas prontas ainda pagam.
+  Pesos em `src/lib/sim/ai/value-weights.ts`, treinados com 196.212 posições de
+  4.500 partidas de auto-jogo do heurístico (`pnpm ai:value gen` e `train`).
+- **Desconto de Equipment parado** (`idleGear: 8`): cada Equipment da mão que as
+  runas prontas ainda pagam no fim do turno desconta da nota (#822).
 
-Triagem contra o Master do #1500 nos 8 decks de torneio, deck espelhado,
-assentos trocados na mesma seed, 400 partidas (seed 3400000): 57,0%
-[52,7; 61,3] (IC95% pareado), com 5% a mais de CPU por partida.
+**O treino sozinho não resolveu o Equipment parado.** Com os traços de
+Equipment e de runa no modelo, o peso aprendido de Equipment pagável parado saiu
+positivo, e o planejador guardava a carta: em 60 seeds Azir × Ivern, 18 turnos 2
+e 38 turnos 4 terminaram com Equipment pagável na mão, sem nenhum anexado (sem a
+nota: 3 e 0). Por isso o desconto é à mão; com 4 ainda sobrava um caso em 60.
+Com 8 não sobra nenhum nas 60 seeds de Azir × Ivern, Fiora e Sett, e o spec de
+jogo real do #822 passa com a mesma seed.
 
-Confirmação em seed nova (9600000), 300 partidas: 54,0% [49,1; 58,9], CPU
-10,0 s × 9,6 s por partida. O piso fica abaixo de 50%; somando as 700 partidas
-das duas seeds, 55,7% [52,5; 58,9]. O ganho é pequeno e perto do limite do que
-essas amostras separam.
+No banco de posições, o Master passou a guardar o gear de Deploy enquanto o
+único campo para usá-lo é do oponente; o plano de dois turnos segue pendente.
+
+Força contra o que estava no ar (planejador sem as três peças, orçamento 480),
+8 decks de torneio, deck espelhado, assentos trocados na mesma seed, teto de
+8 s num relógio de CPU × 2,6, IC95% pareado:
+
+| medição                                          | partidas | vitórias           |
+| ------------------------------------------------ | -------- | ------------------ |
+| triagem, nota sem os ataques (seed 9900000)      | 402      | 61,2% [56,7; 65,7] |
+| triagem, as três peças (seed 9900000)            | 402      | 67,2% [62,9; 71,4] |
+| confirmação, as três peças (seed nova, 10000000) | 600      | 62,7% [59,5; 65,8] |
+
+Na confirmação os 4 decks fortes (Kennen, Sett, Fiora, Rek'Sai) somam 62,3%
+[57,7; 66,9]; Fiora fica em 50,0% [41,5; 58,5], sem ganho medido. CPU por
+partida: 11,0 s contra 10,0 s. Decisão no relógio do servidor, sob carga: p95
+2,1 s, p99 5,4 s, máximo 9,5 s (prazo da fila contra pessoas: 12 s).
+
+Ataques sozinhos (sem a nota nem o desconto), contra o que estava no ar, ficaram
+em 53,0% [49,8; 56,2] em 900 partidas e não entraram antes por isso.
 
 A arena repete a comparação com o Master anterior sem a força:
 
