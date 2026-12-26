@@ -598,30 +598,6 @@ function empowerPawsBoard(variant: number): Game {
   return game;
 }
 
-/** O [Empower] do Kharox queima 3 do oponente e joga uma unidade do trash dele. */
-function empowerKharoxBoard(variant: number): Game {
-  const other = [card.discipline.id, card.crab.id, card.stranger.id, card.paws.id][variant]!;
-  const game = board(
-    {
-      legend: card.vexLegend.id,
-      base: [card.kharox.id],
-      hand: [card.crab.id, card.stranger.id, other],
-      runes: [...deck(card.chaosRune.id, 5), ...deck(card.calmRune.id, 3)],
-    },
-    { legend: card.settLegend.id, base: [card.runner.id], spent: deck(card.orderRune.id, 6) },
-    11,
-  );
-  becomeField(game, 0, "Zaun Warrens");
-  becomeField(game, 1, "Amateur Recital");
-  game.edit((draft) => {
-    const [runner] = draft.players.p2.base.filter(
-      (id) => draft.cards[id]!.defId === card.runner.id,
-    );
-    moveCard(draft, runner!, { zone: "trash", seat: "p2" });
-  });
-  return game;
-}
-
 function empower(game: Game, defId: string) {
   const [id] = namedIn(game, "p1", "base", defId);
   const intent = legalIntents(game.state, "p1", game.defs).find(
@@ -630,11 +606,6 @@ function empower(game: Game, defId: string) {
   if (intent === undefined) throw new Error(`cannot empower ${defId}`);
   game.apply(intent);
 }
-
-const holdsEnemyUnit = (state: GameState) =>
-  [...state.players.p1.base, ...state.battlefields.flatMap((bf) => bf.units)].some(
-    (id) => state.cards[id]!.owner === "p2" && state.cards[id]!.controller === "p1",
-  );
 
 const fioraDeck = findTournamentDeck("fiora-grand-duelist")!;
 
@@ -800,21 +771,6 @@ export const POSITIONS_1522: readonly PlannerPosition[] = [
       game.apply({ type: "endTurn", seat: "p1" });
     },
     solved: (before, after) => after.players.p1.points > before.players.p1.points,
-    done: myTurnEnded,
-    pending: "keyword [Empower] ranks below endTurn in the heuristic, so it is not a candidate",
-  },
-  {
-    name: "activates Kharox's [Empower] to play a unit from the opponent's trash",
-    from: "Vex never activated [Empower] in the measured games",
-    variants: 4,
-    setup: empowerKharoxBoard,
-    right: (game) => {
-      empower(game, card.kharox.id);
-      settle(game, (options) => (options.length === 0 ? true : undefined));
-      game.apply({ type: "endTurn", seat: "p1" });
-    },
-    wrong: (game) => game.apply({ type: "endTurn", seat: "p1" }),
-    solved: (_, after) => holdsEnemyUnit(after),
     done: myTurnEnded,
     pending: "keyword [Empower] ranks below endTurn in the heuristic, so it is not a candidate",
   },

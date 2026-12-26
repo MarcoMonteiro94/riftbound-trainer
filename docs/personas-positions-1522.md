@@ -54,10 +54,11 @@ jogadas. O mesmo vale para o Kayle - Justified (Fiora e Sett). Dar nota positiva
 fixa não bastou para resolver as posições: a correção precisa também garantir o
 `[Empower]` entre os candidatos.
 
-Nem todo turno sem uso é erro: o `[Empower]` do Kharox custa 7 e toma as runas
-do turno. Na maior parte das vezes as runas foram para outra coisa (só 5 e 2
-turnos acabaram com a ativação ainda pagável na Vex). No Sett, o Kayle - Justified
-foi usado em 27 de 218 turnos e 44 acabaram com ela pagável, 20 sem magia na mão.
+Nem todo turno sem uso é erro: o `[Empower]` custa 7 de energia no Steel Paws e
+6 mais 2 de chaos no Kharox, quase todas as runas do turno. Na maior parte das
+vezes elas foram para outra coisa (só 5 e 2 turnos acabaram com a ativação ainda
+pagável na Vex). No Sett, o Kayle - Justified foi usado em 27 de 218 turnos e 44
+acabaram com ela pagável, 20 sem magia na mão.
 
 ## Kennen e as três lições
 
@@ -97,7 +98,9 @@ acerta fica marcada em `pending` e roda como falha esperada.
 | Aceitar a troca do Tideturner                                 | erra       |
 | `[Empower]` do Kayle para canalizar com a Grand Duelist       | erra       |
 | `[Empower]` do Steel Paws para tomar o campo                  | erra       |
-| `[Empower]` do Kharox para jogar do trash do oponente         | erra       |
+
+O Kharox não tem posição: com ele no tabuleiro, ativar e jogar as unidades da mão
+disputam as mesmas runas, e nada no motor separa a jogada certa.
 
 No letal o p2 do teste é o melhor defensor (revela o Facedown e troca), porque a
 heurística recusa a troca.
