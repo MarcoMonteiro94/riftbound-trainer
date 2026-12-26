@@ -35,6 +35,8 @@ import {
 } from "../../../tools/persona-review";
 
 const OPTIONS: ReviewOptions = { seat: "p1", games: 12, seed: 1, budget: 20, longBudget: 60 };
+/** A primeira seed em que o p1 chega a um ataque vencedor: achá-la de novo estoura o CI. */
+const PLANTED_SEED = 15324;
 
 const config: GameConfigInput = {
   seed: 15310,
@@ -108,7 +110,7 @@ describe("persona review (#1531)", () => {
   beforeAll(async () => {
     // Primeira partida em que o p1 chega a ter um ataque vencedor; ali ele
     // encerra o turno em vez de atacar.
-    for (let seed = 15310; seed < 15330; seed += 1) {
+    for (let seed = PLANTED_SEED; seed < PLANTED_SEED + 20; seed += 1) {
       const seeded = { ...config, seed };
       let found: IntentInput[] | null = null;
       const run = record(seeded, heuristicP1, (state, legal) => {
