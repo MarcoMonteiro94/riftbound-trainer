@@ -188,7 +188,7 @@ export function playPosition(position: PlannerPosition, game: Game, bot: Bot, se
   const before = game.state;
   for (let step = 0; step < 100; step++) {
     const state = game.state;
-    if (state.status.kind !== "playing" || position.done(before, state)) break;
+    if (state.status.kind === "finished" || position.done(before, state)) break;
     const legal = {
       p1: legalIntents(state, "p1", game.defs),
       p2: legalIntents(state, "p2", game.defs),
@@ -611,7 +611,7 @@ const fioraDeck = findTournamentDeck("fiora-grand-duelist")!;
 
 /** Mãos iniciais do motor com duas cartas de custo 7+ e nenhuma unidade barata. */
 function fioraOpening(variant: number): Game {
-  const seed = [9, 79, 84, 87][variant]!;
+  const seed = [9, 79, 87, 100][variant]!;
   const config = tournamentDeckConfig(fioraDeck);
   const game = makeGame({}, tournamentDeckDefinitions(fioraDeck));
   const opening = createGame(
