@@ -69,7 +69,7 @@ export interface Position {
   readonly pending?: string;
 }
 
-const board = (p1: { base?: string[]; hand?: string[] }, p2: { base?: string[] } = {}) =>
+export const board = (p1: { base?: string[]; hand?: string[] }, p2: { base?: string[] } = {}) =>
   makeGame({ p1: { ...seat, ...p1 }, p2: { ...seat, ...p2 } }, defsOf(...CARDS));
 
 const mine = (game: Game): CardInstanceId[] =>
@@ -307,7 +307,6 @@ export const POSITIONS: readonly Position[] = [
   {
     name: "keeps the Deploy gear while the only battlefield to use it is the opponent's",
     from: "gear deployed on the opponent's battlefield with no unit",
-    pending: "the hand-written score counts the gear on the battlefield as worth something",
     setup: () => {
       const game = defended({ hand: [portal.id, armory.id] });
       setPool(game, 3);

@@ -33,6 +33,7 @@
     "cards:import": "tsx tools/import-rifthunt.ts",
     "cards:coverage": "tsx tools/dsl-coverage.ts",
     "ai:arena": "tsx tools/ai-arena.ts",
+    "ai:value": "tsx tools/ai-value.ts",
     "bench:legal": "vitest bench --run tests/bench/legal-intents.bench.ts",
     "bench:combat": "vitest bench --run tests/bench/combat-large.bench.ts",
     "online:server": "tsx src/server/online/main.ts",

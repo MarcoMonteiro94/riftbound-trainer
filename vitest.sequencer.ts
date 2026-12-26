@@ -60,6 +60,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/ai/fuzz-legal-intents-regressions.test.ts": 9.6,
   "tests/unit/online/personas-occupancy-1360.test.ts": 8.6,
   "tests/unit/app/replay-screen-1424.test.tsx": 8.2,
+  "tests/unit/ai/value-1499.test.ts": 8,
   "tests/unit/ai/determinize.test.ts": 6.6,
   "tests/unit/online/persona-cpu-1453.test.ts": 6.6,
   "tests/unit/scripts/issue-1387.test.ts": 6,

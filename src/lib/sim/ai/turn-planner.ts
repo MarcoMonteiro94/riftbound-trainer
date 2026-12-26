@@ -57,6 +57,7 @@
 
 import {
   applyIntent,
+  canonicalPayment,
   cardInstanceId,
   getMight,
   hashState,
@@ -88,6 +89,7 @@ import {
   styleValue,
   type StyleWeights,
 } from "./turn-style";
+import { valueFeatures, valueLogit, type ValueModel } from "./value";
 
 const TRUSTED = { trusted: true } as const;
 const MAX_AUTO_STEPS = 400;
@@ -137,6 +139,8 @@ export interface TurnPlannerOptions {
   readonly budget: number;
   /** Pesos parciais sobre `DEFAULT_TURN_PLANNER_WEIGHTS`. */
   readonly weights?: Partial<TurnPlannerWeights>;
+  /** Também candidata os ataques de `attackMoves` (#1499). Padrão `false`. */
+  readonly attackCandidates?: boolean;
   /** Candidatos por passo (K, os melhores do heurístico). Padrão 3. */
   readonly candidates?: number;
   /** Largura do feixe. Padrão `candidates + 1`. */
@@ -161,6 +165,16 @@ export interface TurnPlannerOptions {
   readonly now?: () => number;
   /** Teto de tempo por decisão (ms); só vale com `now`. */
   readonly timeLimitMs?: number;
+  /** Nota aprendida por auto-jogo (#1499), somada aos pesos à mão. */
+  readonly value?: ValueModel;
+  /** Quanto a nota aprendida pesa na soma. Padrão 1. */
+  readonly valueWeight?: number;
+  /**
+   * Desconto, na nota de fim de turno, por Equipment da mão que ainda dava para
+   * pagar (#822): a nota aprendida sozinha prefere guardar a carta e as runas,
+   * mesmo depois de treinada com esse traço. Padrão 0.
+   */
+  readonly idleGear?: number;
 }
 
 /** Três orçamentos medidos na arena para escolher o do servidor. */
@@ -220,6 +234,10 @@ interface NormalizedOptions {
   readonly pauseInLegal: boolean;
   readonly now: (() => number) | null;
   readonly timeLimitMs: number | null;
+  readonly value: ValueModel | null;
+  readonly valueWeight: number;
+  readonly idleGear: number;
+  readonly attackCandidates: boolean;
 }
 
 function normalize(options: TurnPlannerOptions): NormalizedOptions {
@@ -270,6 +288,10 @@ function normalize(options: TurnPlannerOptions): NormalizedOptions {
     pauseInLegal: options.pauseInLegal === true,
     now: options.now ?? null,
     timeLimitMs,
+    value: options.value ?? null,
+    valueWeight: options.valueWeight ?? 1,
+    idleGear: options.idleGear ?? 0,
+    attackCandidates: options.attackCandidates === true,
     base: options.heuristic ?? heuristicBot,
   };
 }
@@ -587,6 +609,78 @@ function withStyle(
   return [...candidates, ...extra];
 }
 
+/**
+ * Os ataques que o heurístico pode ter deixado fora dos K melhores (#1499), a
+ * cada campo que não controlamos: o movimento legal com mais Might e o grupo da
+ * Base, com as maiores primeiro, que basta para superar os defensores. O engine
+ * só lista uma unidade ou todas; o grupo do meio vale no `applyIntent`.
+ */
+export function attackMoves(
+  view: GameState,
+  seat: Seat,
+  legal: readonly IntentInput[],
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): readonly IntentInput[] {
+  const mightOf = (id: CardInstanceId): number =>
+    Math.max(0, getMight(view, defs, id, rules.effectProviders));
+  const moves: IntentInput[] = [];
+  const base = new Set<CardInstanceId>(view.players[seat].base);
+  for (const field of view.battlefields) {
+    if (field.controller === seat) continue;
+    const defenders = field.units.reduce(
+      (sum, id) => (view.cards[id]!.controller === seat ? sum : sum + mightOf(id)),
+      0,
+    );
+    let largest: { intent: IntentInput; might: number } | null = null;
+    const free: { intent: IntentInput; unit: CardInstanceId; might: number }[] = [];
+    for (const intent of legal) {
+      if (intent.type !== "standardMove" || intent.destination.kind !== "battlefield") continue;
+      if (intent.destination.id !== field.card) continue;
+      const units = intent.unitIds.map((id) => cardInstanceId(id));
+      const might = units.reduce((sum, id) => sum + mightOf(id), 0);
+      if (largest === null || might > largest.might) largest = { intent, might };
+      if (units.length === 1 && base.has(units[0]!) && intent.payWith === undefined) {
+        free.push({ intent, unit: units[0]!, might });
+      }
+    }
+    if (largest !== null) moves.push(largest.intent);
+    free.sort((a, b) => b.might - a.might || (a.unit < b.unit ? -1 : 1));
+    const group: CardInstanceId[] = [];
+    let might = 0;
+    for (const single of free) {
+      if (might > defenders) break;
+      group.push(single.unit);
+      might += single.might;
+    }
+    const first = free[0]?.intent;
+    if (might > defenders && first?.type === "standardMove") {
+      moves.push({ ...first, unitIds: [...group].sort() });
+    }
+  }
+  return moves;
+}
+
+function withAttacks(
+  candidates: readonly IntentInput[],
+  view: GameState,
+  seat: Seat,
+  legal: readonly IntentInput[],
+  opts: NormalizedOptions,
+  rules: EngineRules,
+): readonly IntentInput[] {
+  if (!opts.attackCandidates) return candidates;
+  const taken = new Set(candidates.map(intentKey));
+  const extra: IntentInput[] = [];
+  for (const intent of attackMoves(view, seat, legal, opts.defs, rules)) {
+    const key = intentKey(intent);
+    if (taken.has(key)) continue;
+    taken.add(key);
+    extra.push(intent);
+  }
+  return extra.length === 0 ? candidates : [...candidates, ...extra];
+}
+
 /** Melhores K pelo heurístico, mais os intents que fecham turno/chain/showdown. */
 function rankedCandidates(
   baseInput: BotInput,
@@ -699,14 +793,17 @@ function survivingValue(
   return survivors(ours, theirs) - survivors(theirs, ours);
 }
 
+/** Converte o logit do modelo para a escala dos pesos (um ponto ≈ 5). */
+const VALUE_SCALE = 10;
+
 /** Nota de posição para `seat` (sem a penalidade de energia não usada). */
 function evaluatePosition(
   state: GameState,
   seat: Seat,
-  defs: CardDefinitionMap,
+  opts: NormalizedOptions,
   rules: EngineRules,
-  weights: TurnPlannerWeights,
 ): number {
+  const { weights, defs, value } = opts;
   if (state.status.kind === "finished") {
     return state.status.winner === seat ? weights.win : -weights.win;
   }
@@ -715,11 +812,16 @@ function evaluatePosition(
   const ours = state.battlefields.filter((field) => field.controller === seat).length;
   const theirs = state.battlefields.filter((field) => field.controller === foe).length;
   const hand = state.players[seat].hand.length;
+  const learned =
+    value === null
+      ? 0
+      : opts.valueWeight * VALUE_SCALE * valueLogit(valueFeatures(state, seat, defs, rules), value);
   return (
     weights.point * points +
     weights.hold * (ours - theirs) +
     weights.unit * survivingValue(state, seat, defs, rules) +
-    weights.hand * hand
+    weights.hand * hand +
+    learned
   );
 }
 
@@ -728,6 +830,23 @@ function unusedResources(state: GameState, seat: Seat): number {
   if (!pool) return 0;
   const power = Object.values(pool.power ?? {}).reduce((sum, value) => sum + (value ?? 0), 0);
   return (pool.energy ?? 0) + (pool.universal ?? 0) + power;
+}
+
+/** O que ficou parado no fim do turno: recursos no pool e Equipment pagável na mão. */
+function wastedTurn(state: GameState, seat: Seat, opts: NormalizedOptions): number {
+  const resources = opts.weights.unusedEnergy * unusedResources(state, seat);
+  if (opts.idleGear === 0) return resources;
+  return resources + opts.idleGear * payableGear(state, seat, opts.defs);
+}
+
+/** Equipment na mão que as runas prontas e o pool ainda pagam. */
+function payableGear(state: GameState, seat: Seat, defs: CardDefinitionMap): number {
+  return state.players[seat].hand.filter((id) => {
+    const def = defs[state.cards[id]!.defId];
+    if (def?.keywords?.some((keyword) => keyword.id === "equip") !== true) return false;
+    const cost = { energy: def.energyCost, power: def.powerCost };
+    return canonicalPayment(state, seat, cost, defs, def.domains) !== null;
+  }).length;
 }
 
 const ID_TOKEN = /(?<![A-Za-z0-9])(?:c|ch|tr|dl|dc|pv)\d+(?!\d)/g;
@@ -962,7 +1081,7 @@ function* compareOptions(
       order += 1;
       continue;
     }
-    const score = evaluatePosition(resolved.state, input.seat, opts.defs, rules, opts.weights);
+    const score = evaluatePosition(resolved.state, input.seat, opts, rules);
     if (best === null || score > best.score) best = { intent: candidate, score, order };
     order += 1;
   }
@@ -1160,7 +1279,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       for (let count = 0; count < MAX_RESPONSE_STEPS && !done; count++) {
         if (spent(budget)) break;
         if (current.status.kind === "finished") {
-          const score = evaluatePosition(current, seat, opts.defs, rules, opts.weights);
+          const score = evaluatePosition(current, seat, opts, rules);
           const plan: Plan = {
             steps,
             ownEndState: null,
@@ -1201,7 +1320,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         if (!applied.ok) break;
         if (step !== null) steps.push(step);
         if (applied.state.status.kind === "finished") {
-          const score = evaluatePosition(applied.state, seat, opts.defs, rules, opts.weights);
+          const score = evaluatePosition(applied.state, seat, opts, rules);
           const plan: Plan = {
             steps,
             ownEndState: null,
@@ -1219,8 +1338,8 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           break;
         }
         if (intent.type === "endTurn") {
-          const baseline = evaluatePosition(preState, seat, opts.defs, rules, opts.weights);
-          const wasted = opts.weights.unusedEnergy * unusedResources(preState, seat);
+          const baseline = evaluatePosition(preState, seat, opts, rules);
+          const wasted = wastedTurn(preState, seat, opts);
           const ownScore =
             baseline -
             wasted +
@@ -1269,9 +1388,16 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
               rules,
               legal: legalAtNode,
             });
-        const candidates = withStyle(
-          rankedCandidates(baseInput, legalAtNode, opts),
+        const candidates = withAttacks(
+          withStyle(
+            rankedCandidates(baseInput, legalAtNode, opts),
+            node.state,
+            legalAtNode,
+            opts,
+            rules,
+          ),
           node.state,
+          seat,
           legalAtNode,
           opts,
           rules,
@@ -1298,7 +1424,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           const steps = [...node.steps, step];
           const childRng = node.rng;
           if (applied.state.status.kind === "finished") {
-            const score = evaluatePosition(applied.state, seat, opts.defs, rules, opts.weights);
+            const score = evaluatePosition(applied.state, seat, opts, rules);
             pushTerminal({
               steps,
               ownEndState: null,
@@ -1315,17 +1441,15 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           if (candidate.type === "endTurn") {
             const ownEnd = node.state;
             const postEnd = applied.state;
-            const baseline = evaluatePosition(ownEnd, seat, opts.defs, rules, opts.weights);
-            const wasted = opts.weights.unusedEnergy * unusedResources(ownEnd, seat);
+            const baseline = evaluatePosition(ownEnd, seat, opts, rules);
+            const wasted = wastedTurn(ownEnd, seat, opts);
             const ownScore =
               baseline -
               wasted +
               driveValue(steps, opts.weights) +
               styleValue(ownEnd, seat, opts.defs, rules, opts.weights);
             const finished = postEnd.status.kind === "finished";
-            const finalScore = finished
-              ? evaluatePosition(postEnd, seat, opts.defs, rules, opts.weights)
-              : ownScore;
+            const finalScore = finished ? evaluatePosition(postEnd, seat, opts, rules) : ownScore;
             pushTerminal({
               steps,
               ownEndState: ownEnd,
@@ -1357,7 +1481,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
           if (advanced.status === "dead") continue;
           const fullSteps = [...steps, ...autoSteps];
           if (advanced.status === "finished") {
-            const score = evaluatePosition(advanced.state, seat, opts.defs, rules, opts.weights);
+            const score = evaluatePosition(advanced.state, seat, opts, rules);
             pushTerminal({
               steps: fullSteps,
               ownEndState: null,
@@ -1388,7 +1512,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
         continue;
       }
       const rank = (node: Node): number =>
-        evaluatePosition(node.state, seat, opts.defs, rules, opts.weights) +
+        evaluatePosition(node.state, seat, opts, rules) +
         driveValue(node.steps, opts.weights) +
         styleValue(node.state, seat, opts.defs, rules, opts.weights);
       nextNodes.sort((a, b) => rank(b) - rank(a) || a.order - b.order);
@@ -1477,7 +1601,7 @@ export function createTurnPlanner(options: TurnPlannerOptions): TurnPlanner {
       }
     }
     for (const track of tracks) {
-      const endEval = evaluatePosition(track.state, seat, opts.defs, rules, opts.weights);
+      const endEval = evaluatePosition(track.state, seat, opts, rules);
       track.plan.finalScore =
         track.plan.ownScore + opts.weights.response * (endEval - track.plan.baselineEval);
     }
