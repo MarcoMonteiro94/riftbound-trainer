@@ -194,6 +194,19 @@ A arena repete a comparação com o Master anterior sem a força:
 pnpm ai:arena --deck-pool=tournament --mirror --alternate --p1=level:mestre --p2=planner:240
 ```
 
+### Mulligan da mão inicial (#1536, não ligado)
+
+O planejador contra pessoas não olha o mulligan: usa a regra da heurística
+(guarda unidade de custo até 2 e devolve até duas das outras, no sorteio).
+Foi medida uma regra própria: devolver primeiro as cartas de custo 7+, depois as
+magias de custo até 3, no máximo duas. Em 599 mãos iniciais jogadas com cada
+devolução possível e continuadas pela heurística, ela ganhava cerca de 3 pontos
+por mão. Triagem contra a força atual, espelho de Vex, Kennen, Sett e Fiora, seed
+24000000, 200 partidas pareadas: **48,0% [41,3; 54,7]**, sem erros (Fiora 36%,
+Kennen 50%, Sett 64%, Vex 42%; 50 cada). É inconclusivo: o ganho previsto é
+pequeno demais para 200 partidas verem. A confirmação de 600 não rodou e a regra
+não entrou; a posição das duas cartas caras da Fiora segue pendente.
+
 ### Medição na arena (seeds de confirmação, não usadas no ajuste)
 
 `tools/ai-arena.ts --p1=planner:120 --p2=level:<normal|dificil|mestre>
