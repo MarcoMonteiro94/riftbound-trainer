@@ -21,13 +21,25 @@ describe("learned position value (#1499)", () => {
 
   it("does not read the opponent's hidden cards, only how many there are", () => {
     const game = POSITIONS[1]!.setup();
-    const sergeant = game.state.players.p2.base[0] ?? game.state.battlefields[0]!.units[0]!;
-    const other = game.state.cards[sergeant]!.defId;
-    const seen = features(game.state, "p1");
     game.edit((draft) => {
-      for (const id of [...draft.players.p2.mainDeck, ...draft.players.p2.runeDeck]) {
-        draft.cards[id]!.defId = other;
-      }
+      const [held, hidden] = draft.players.p2.mainDeck.splice(0, 2);
+      draft.players.p2.hand.push(held!);
+      draft.battlefields[0]!.facedown = hidden!;
+    });
+    const unit = game.state.players.p2.base[0] ?? game.state.battlefields[0]!.units[0]!;
+    const other = game.state.cards[unit]!.defId;
+    const hiddenCards = [
+      ...game.state.players.p2.hand,
+      game.state.battlefields[0]!.facedown!,
+      ...game.state.players.p2.mainDeck,
+      ...game.state.players.p2.runeDeck,
+    ];
+    const seen = features(game.state, "p1");
+    expect(seen[VALUE_FEATURES.indexOf("foeHand")]).toBeGreaterThan(0);
+    expect(seen[VALUE_FEATURES.indexOf("foeFacedown")]).toBeGreaterThan(0);
+    expect(hiddenCards.slice(0, 2).map((id) => game.state.cards[id]!.defId)).not.toContain(other);
+    game.edit((draft) => {
+      for (const id of hiddenCards) draft.cards[id]!.defId = other;
     });
     expect(features(game.state, "p1")).toEqual(seen);
   });

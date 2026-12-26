@@ -166,6 +166,11 @@ Na confirmação os 4 decks fortes (Kennen, Sett, Fiora, Rek'Sai) somam 62,3%
 partida: 11,0 s contra 10,0 s. Decisão no relógio do servidor, sob carga: p95
 2,1 s, p99 5,4 s, máximo 9,5 s (prazo da fila contra pessoas: 12 s).
 
+Para o ganho não ser só saber vencer a versão anterior, os dois também jogaram
+contra o heurístico (mesma seed 11000000, 204 partidas cada): com as três peças,
+82,4% [77,7; 87,0]; o que estava no ar, 61,8% [56,1; 67,4]; diferença nas mesmas
+partidas +20,6 [14,0; 27,2].
+
 Ataques sozinhos (sem a nota nem o desconto), contra o que estava no ar, ficaram
 em 53,0% [49,8; 56,2] em 900 partidas e não entraram antes por isso.
 
