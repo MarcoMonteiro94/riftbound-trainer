@@ -47,10 +47,10 @@ function typeOf(name: string): CardType {
 }
 
 describe("TOURNAMENT_DECKS (#1231)", () => {
-  it("has eight tournament lists with unique ids and legends, separate from the starters", () => {
-    expect(TOURNAMENT_DECKS).toHaveLength(8);
-    expect(new Set(TOURNAMENT_DECKS.map((deck) => deck.id)).size).toBe(8);
-    expect(new Set(TOURNAMENT_DECKS.map((deck) => deck.legend)).size).toBe(8);
+  it("has nine tournament lists (#1524 adds Vex) with unique ids and legends, separate from the starters", () => {
+    expect(TOURNAMENT_DECKS).toHaveLength(9);
+    expect(new Set(TOURNAMENT_DECKS.map((deck) => deck.id)).size).toBe(9);
+    expect(new Set(TOURNAMENT_DECKS.map((deck) => deck.legend)).size).toBe(9);
     const starterIds = new Set(STARTER_DECKS.map((deck) => deck.id));
     const starterLegends = new Set(STARTER_DECKS.map((deck) => deck.legend));
     for (const deck of TOURNAMENT_DECKS) {
@@ -74,7 +74,7 @@ describe("TOURNAMENT_DECKS (#1231)", () => {
     const qingdao = TOURNAMENT_DECKS.filter((deck) =>
       deck.event.includes("Qingdao Regional Open 2026"),
     );
-    expect(lasVegas).toHaveLength(7);
+    expect(lasVegas).toHaveLength(8);
     expect(qingdao).toHaveLength(1);
     expect(lasVegas.every((deck) => deck.players === 373 && deck.date === "2026-12-11")).toBe(true);
     expect(qingdao[0]!.players).toBe(1240);
@@ -84,6 +84,25 @@ describe("TOURNAMENT_DECKS (#1231)", () => {
     const fiora = TOURNAMENT_DECKS.find((deck) => deck.legend === "Fiora - Grand Duelist");
     expect(fiora?.placement).toBe(8);
     expect(fiora?.sourceUrl).toBe("https://riftwatch.gg/decks/rc-las-vegas-2026-asiptofu/");
+  });
+
+  it("has the Vex list of the Las Vegas Regional (#1524)", () => {
+    const vex = findTournamentDeck("vex-gloomist")!;
+    expect(vex.name).toBe("Vex – Gloomist");
+    expect(vex.legend).toBe("Vex - Gloomist");
+    expect(vex.champion).toBe("Vex - Apathetic");
+    expect(vex.placement).toBe(31);
+    expect(vex.sourceUrl).toBe("https://riftwatch.gg/decks/rc-las-vegas-2026-tcr-ch0b1/");
+    expect(total(vex.mainDeck)).toBe(39);
+    expect(vex.runes).toEqual([
+      { name: "Calm Rune", count: 5 },
+      { name: "Chaos Rune", count: 7 },
+    ]);
+    expect(vex.battlefields).toEqual([
+      "Bandle Scouts' Academy",
+      "Hunters' Circle",
+      "Startipped Peak",
+    ]);
   });
 
   it("formats placements and event dates in English", () => {
@@ -109,7 +128,7 @@ describe("TOURNAMENT_DECKS (#1231)", () => {
     expect(tournamentDateLabel({ date: "2026-12-05" })).toBe("Dec 5, 2026");
   });
 
-  it("brings the sideboard of all eight lists: 10 cards each (#1486)", () => {
+  it("brings the sideboard of all nine lists: 10 cards each (#1486)", () => {
     for (const deck of TOURNAMENT_DECKS) {
       expect(deck.sideboard, deck.id).toBeDefined();
       expect(total(deck.sideboard ?? []), deck.id).toBe(10);

@@ -222,6 +222,7 @@ const META_TEMPLATE_IDS: Readonly<Record<string, string>> = {
   "meta-irelia": "irelia-blade-dancer",
   "meta-fiora": "fiora-grand-duelist",
   "meta-diana": "diana-scorn-of-the-moon",
+  "meta-vex": "vex-gloomist",
 };
 
 export function tournamentDeckFile(deck: TournamentDeck): DeckFile {

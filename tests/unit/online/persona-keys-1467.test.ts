@@ -3,6 +3,7 @@
  * valores esperados foram gravados antes da mudança. #1476: as chaves levam os
  * pesos da versão, que ganharam termos de estilo; os resultados não mudaram.
  * #1489: os resultados mudaram com a heurística (erro plausível, Equip, Arise!); as chaves não.
+ * #1524: a terceira persona passou de Diana para Vex: muda o deck na chave e o resultado.
  */
 
 import { describe, expect, it } from "vitest";
@@ -57,11 +58,11 @@ describe("measurement keys and decisions (#1467)", () => {
             },
           },
           {
-            "key": "r1-fixed|7|EclipseMain|0|diana-scorn-of-the-moon|heuristic|-|7a2b652d|facil|0|0|p1",
+            "key": "r1-fixed|7|EclipseMain|0|vex-gloomist|heuristic|-|7a2b652d|facil|0|0|p1",
             "result": {
               "botPoints": 8,
               "error": null,
-              "points": 5,
+              "points": 7,
               "turns": 16,
               "won": false,
             },

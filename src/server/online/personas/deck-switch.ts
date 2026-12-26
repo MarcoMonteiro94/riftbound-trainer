@@ -138,7 +138,7 @@ function bestCandidate(
 ): { readonly deck: TournamentDeck; readonly winRate: number } | null {
   let best: { deck: TournamentDeck; winRate: number } | null = null;
   for (const deck of compatibleDecks(input.persona.styleId)) {
-    if (deck.id === current.id) continue;
+    if (deck.id === current.id || deck.id === input.persona.formerDeckId) continue;
     if ((input.deckCounts.get(deck.id) ?? 0) >= DECK_MAX_PERSONAS) continue;
     const winRate = metaOf(input.meta, deck.legend);
     if (winRate === null || winRate < reference + DECK_SWITCH_META_MARGIN) continue;

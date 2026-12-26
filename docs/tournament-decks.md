@@ -9,7 +9,7 @@ Default, a landing, o login, o online e o tutorial.
 Cada entrada guarda `id`, `name`, `event`, `date` (primeiro dia, ISO), `endDate`
 (opcional), `placement`, `players` e `sourceUrl`, além da lista (`legend`,
 `champion`, `mainDeck`, `runes`, `battlefields`, `sideboard`). O sideboard (10
-cartas nas oito listas, #1486) veio do `deck.txt` do Riftwatch e da lista do
+cartas nas nove listas, #1486) veio do `deck.txt` do Riftwatch e da lista do
 Runes and Drift; o primeiro jogo continua jogando Duel só com o Main Deck de 40
 (o Chosen Champion incluído, fora de `mainDeck`), 12 runas e 3 battlefields.
 
@@ -24,6 +24,7 @@ Runes and Drift; o primeiro jogo continua jogando Duel só com o Main Deck de 40
 | Nasus – Curator of the Sands  | Las Vegas Regional Championship 2026 | 11–13/12/2026 |        6º |       373 | https://riftwatch.gg/decks/rc-las-vegas-2026-asc-weiseguy/           |
 | Fiora – Grand Duelist         | Las Vegas Regional Championship 2026 | 11–13/12/2026 |        8º |       373 | https://riftwatch.gg/decks/rc-las-vegas-2026-asiptofu/               |
 | Irelia – Blade Dancer         | Las Vegas Regional Championship 2026 | 11–13/12/2026 |        9º |       373 | https://riftwatch.gg/decks/rc-las-vegas-2026-lets-see-lol/           |
+| Vex – Gloomist                | Las Vegas Regional Championship 2026 | 11–13/12/2026 |       31º |       373 | https://riftwatch.gg/decks/rc-las-vegas-2026-tcr-ch0b1/              |
 | Diana – Scorn of the Moon     | Qingdao Regional Open 2026           | 05–06/12/2026 |        2º |     1.240 | https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/ |
 
 As seis primeiras listas de Las Vegas (Kennen, Sett, Rek'sai, Azir, Nasus e
@@ -126,7 +127,7 @@ foi aberto** (#1254 segue aberta); o ganho observado é compatível com ruído.
    ```bash
    pnpm exec vitest run tests/unit/cards/tournament-decks.test.ts
    ```
-   Eles exigem 8 decks (atualize a contagem se adicionar/remover), ids e lendas
+   Eles exigem 9 decks (atualize a contagem se adicionar/remover), ids e lendas
    únicos, metadados preenchidos, `validateDeck` sem problemas, 40/12/3,
    `unsupportedCards` vazio e `createGame` chegando ao mulligan.
 5. **Se a lista for usada por E2E de carta real** (`tests/e2e/real-play/`),

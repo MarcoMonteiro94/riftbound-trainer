@@ -12,7 +12,7 @@ trocarem de deck sem sair do estilo.
 ## Catálogo
 
 `src/server/online/personas/catalog.ts` versiona 24 personas (3 para cada um dos
-8 decks de torneio de `TOURNAMENT_DECKS`): id (código interno), card back, deck de
+9 decks de torneio de `TOURNAMENT_DECKS`, menos Diana, com 2, e Vex, com 1): id (código interno), card back, deck de
 torneio, estilo (`styleId`: faixa dos pesos do planejador; `style`: pesos fixos
 da heurística), fidelidade ao deck (`loyalty`, 0–1), habilidade (0–100, vira
 chance de erro), faixa de
@@ -25,7 +25,7 @@ joga. O nome de deck mostrado é o nome curto da Legend (ex.: "Fiora"). No
 histórico, no replay e nas Estatísticas, o nome de um assento de persona sai da
 tabela na leitura, também nas partidas antigas.
 
-Habilidades e horários são distribuídos de propósito: cada deck tem uma persona
+Habilidades e horários são distribuídos de propósito: cada deck de três tem uma persona
 forte (70+), uma média (55–69) e uma fraca (<55), e as janelas UTC de 10–14 h
 têm inícios diferentes (0–23) e se sobrepõem. Em qualquer hora do dia há 10+
 personas ativas e ao menos duas de cada nível, então nenhum horário entrega só
@@ -70,6 +70,32 @@ personas fortes ou só fracas (ver a tabela no fim).
   `chooseTimeoutIntent` (jogada segura) e registra `persona_intent_rejected` /
   `persona_safe_move` no log, sem laço infinito.
 
+## Vex (#1524)
+
+A Vex é o 9º deck (31ª de 373 no Las Vegas Regional Championship 2026) e não
+ganhou persona nova, que exigiria gravar no banco de produção: a persona
+`holder` que começava de Diana, o deck mais fraco da medição, passa a começar de
+Vex (`formerDeckId` no catálogo). Nick, card back, horário e `ranked_id` não
+mudam. Versão já gravada no banco: os pesos aprendidos continuam valendo; se o
+deck gravado for Diana, ela joga de Vex mesmo assim (`usableDeckId`), e a troca
+de deck não a leva de volta. Versão com outro deck compatível com o estilo
+continua com ele até a troca de deck a devolver para a Vex (deck de origem com
+menos de 2 personas, o que vale enquanto o deck atual dela tiver 3 ou mais).
+
+Com isso a Vex fica com 1 persona e a Diana com 2, então o piso de 2 por deck não
+vale para as duas: se uma das duas da Diana estiver em outro deck com só 2
+personas, a Diana fica com 1.
+
+A régua dos bots fixos do admin (`RULER_DECKS`) segue com os 8 decks de antes,
+para o histórico das medições continuar comparável.
+
+Uso das cartas pela heurística (72 partidas, seeds da régua, 0 travadas e 0
+jogadas ilegais): Astral Heron em campo teve uma segunda carta no mesmo turno em
+80 de 95 turnos, Switcheroo melhorou a troca em 16 de 17, Boots of Swiftness deu
+27 Moves com [Ganking] e Orianna não atacou nenhuma vez sem gear. Limite
+conhecido: o bot nunca ativa o [Empower] de Steel Paws nem de Kharox, mesmo
+sendo jogada legal (ex.: Vex em p1 contra Sett, par 0, `seq` 182).
+
 ## Contra uma pessoa (#1501)
 
 Vale em Casual e Ranked, em todo jogo de uma melhor de 3, e não muda nada nas
@@ -88,27 +114,31 @@ mesas persona × persona.
 
 A tabela é `src/lib/sim/ai/data/persona-strength.json`, importada só pelo
 servidor (lista os ids), e sai de `pnpm personas:strength`: `personas` é a taxa do
-deck do catálogo somando as três personas dele, `decks` a de cada deck com os
-pesos padrão, `strong` o grupo. Régua: heurística padrão sem ruído nos 8 decks de
-torneio, assentos trocados e seeds pareadas; 5.090 partidas sobre o #1503.
+deck do catálogo somando as personas dele, `decks` a de cada deck com os pesos
+padrão, `strong` o grupo. Régua: heurística padrão sem ruído nos 9 decks de
+torneio, assentos trocados e seeds pareadas; 8.190 partidas com a Vex (#1524),
+nenhuma travada. A persona da Vex e o deck dela jogaram o dobro de pares.
 
-| deck   | personas (± 4,5) | pesos padrão (± 8) | grupo |
-| ------ | ---------------- | ------------------ | ----- |
-| kennen | 71,5%            | 69,8%              | forte |
-| sett   | 58,4%            | 57,2%              | forte |
-| fiora  | 54,5%            | 55,4%              | forte |
-| reksai | 51,9%            | 48,4%              | forte |
-| azir   | 49,4%            | 47,2%              |       |
-| irelia | 49,3%            | 45,6%              |       |
-| nasus  | 42,4%            | 40,9%              |       |
-| diana  | 36,3%            | 37,3%              |       |
+| deck   | personas (IC95%)  | partidas | pesos padrão (IC95%) | grupo |
+| ------ | ----------------- | -------: | -------------------- | ----- |
+| vex    | 68,2% (63,8–72,2) |      468 | 67,1% (62,7–71,2)    | forte |
+| kennen | 67,2% (63,7–70,6) |      702 | 65,4% (59,1–71,2)    | forte |
+| sett   | 54,6% (50,9–58,2) |      702 | 52,6% (46,2–58,9)    | forte |
+| fiora  | 50,4% (46,7–54,1) |      702 | 50,4% (44,1–56,8)    | forte |
+| azir   | 47,3% (43,6–51,0) |      702 | 44,0% (37,8–50,4)    |       |
+| reksai | 46,6% (42,9–50,3) |      702 | 43,6% (37,4–50,0)    |       |
+| irelia | 46,0% (42,4–49,7) |      702 | 43,6% (37,4–50,0)    |       |
+| nasus  | 39,0% (35,5–42,7) |      702 | 39,7% (33,7–46,1)    |       |
+| diana  | 35,7% (31,5–40,1) |      468 | 36,3% (30,4–42,7)    |       |
 
-O quarto lugar não está separado: os IC95% de reksai, azir e irelia se
-sobrepõem. Dentro do mesmo deck as personas empatam: em 24 diferenças pareadas só
-uma fica fora do zero, por pouco (diana, 4,4 ± 4,1 pontos), por isso a linha da
-persona soma as três. Os pesos padrão ficam perto dos estilos, até 4 pontos
-abaixo em reksai e irelia; a linha do deck continua só com eles porque é o que
-joga quem trocou de deck.
+Com a Vex, o Rek'sai saiu do grupo. O quarto lugar não está separado: os IC95%
+de fiora, azir, reksai e irelia se sobrepõem. A persona da Vex venceu de 57,7%
+(Kennen) a 78,8% (Rek'sai) contra os outros decks, 52 partidas cada. A medição é
+com a heurística, contra a heurística: não diz como o planejador joga a Vex.
+Dentro do mesmo deck as personas empatam: em 22 diferenças pareadas só uma fica
+fora do zero, no limite (azir, 1,7 ± 1,7 ponto), por isso a linha da persona
+soma as do deck. Os pesos padrão ficam perto dos estilos, até 4 pontos abaixo;
+a linha do deck continua só com eles porque é o que joga quem trocou de deck.
 
 Medição da #1501 sobre o #1503, decks espelhados e mesma seed nos dois assentos:
 
@@ -163,7 +193,7 @@ humano encerra as tentativas. As mesas persona × persona têm cota própria
 | IoniaOrBust  | Irelia – Blade Dancer         | gambler |       0.20 |         43 |       20–06 |               0.36 |
 | MoonlitTilt  | Diana – Scorn of the Moon     | gambler |       0.70 |         79 |       21–09 |               0.12 |
 | lunar_lynx   | Diana – Scorn of the Moon     | rusher  |       0.45 |         61 |       22–08 |               0.18 |
-| EclipseMain  | Diana – Scorn of the Moon     | holder  |       0.30 |         47 |       23–13 |               0.31 |
+| EclipseMain  | Vex – Gloomist                | holder  |       0.30 |         47 |       23–13 |               0.31 |
 
 ## Identidade, histórico e estatísticas (#1316)
 
@@ -425,6 +455,7 @@ Legends compatíveis (a troca de deck só sai daqui):
 | Fiora – Grand Duelist         |        |        |   x   |    x    |
 | Irelia – Blade Dancer         |   x    |        |       |    x    |
 | Diana – Scorn of the Moon     |   x    |   x    |       |    x    |
+| Vex – Gloomist                |        |   x    |       |         |
 
 ## Aprendizado, versões e troca de deck (#1318)
 

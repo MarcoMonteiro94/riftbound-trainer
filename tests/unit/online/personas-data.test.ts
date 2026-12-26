@@ -54,14 +54,17 @@ describe("#1315 persona catalog", () => {
     expect(new Set(Object.values(PERSONA_RANKED_IDS)).size).toBe(24);
   });
 
-  it("has 24 personas, 3 for each of the 8 tournament decks", () => {
+  // #1524: o 9º deck (Vex) não ganha persona nova (exigiria gravar no banco de
+  // produção); uma do deck mais fraco (Diana) passa a jogar com ele.
+  it("has 24 personas, 3 per deck except Diana (2) and Vex (1)", () => {
     expect(PERSONAS).toHaveLength(24);
-    expect(TOURNAMENT_DECKS).toHaveLength(8);
+    expect(TOURNAMENT_DECKS).toHaveLength(9);
     const ids = new Set(PERSONAS.map((persona) => persona.id));
     expect(ids.size).toBe(24);
     for (const deck of TOURNAMENT_DECKS) {
       const group = personasByDeck(deck.id);
-      expect(group, `deck ${deck.id}`).toHaveLength(3);
+      const size = { "diana-scorn-of-the-moon": 2, "vex-gloomist": 1 }[deck.id] ?? 3;
+      expect(group, `deck ${deck.id}`).toHaveLength(size);
     }
   });
 
