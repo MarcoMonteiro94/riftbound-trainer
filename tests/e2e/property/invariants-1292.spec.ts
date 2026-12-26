@@ -789,6 +789,26 @@ test.describe("a Choose target under the touched card of its fan (#1525)", () =>
     expect(await checkInvariants(page)).toEqual([]);
   });
 
+  // A mesma regra no grupo de Move: a unidade selecionada sobe e cobre a vizinha.
+  const movePair = (cover: string) => raisedFan(cover).replaceAll('="Choose ', '="Move ');
+
+  test("is accepted for a Move target too", async ({ page }) => {
+    await page.setContent(movePair(""));
+    await page.locator("#chosen button").focus();
+    expect(await checkInvariants(page)).toEqual([]);
+  });
+
+  test("keeps a Move target a violation when something else covers it", async ({ page }) => {
+    await page.setContent(
+      movePair(
+        `<div style="position:absolute;left:115px;top:100px;width:40px;height:57px;z-index:5"></div>`,
+      ),
+    );
+    await page.locator("#chosen button").focus();
+    const found = await checkInvariants(page);
+    expect(found.map((v) => v.detail).join()).toContain("button[Move Honest Broker]");
+  });
+
   test("is accepted when the covered one is disabled because the pick is full", async ({
     page,
   }) => {

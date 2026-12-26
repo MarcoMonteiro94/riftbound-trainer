@@ -95,7 +95,7 @@ interface ViolationMeta {
   readonly toastCancel?: boolean;
   /** #1482/#1525: alvo `Choose ...` ou `Play here` coberto pelo Decision, idem. */
   readonly chooseTarget?: string;
-  /** #1525: alvo `Choose ...` sob a carta tocada do mesmo leque. */
+  /** #1525: alvo `Choose ...` ou `Move ...` sob a carta tocada do mesmo leque. */
   readonly underRaised?: boolean;
 }
 
@@ -392,7 +392,7 @@ export function collectViolations(arg: { rawText: string }): Found[] {
     }
     const slot = el.closest("ul[aria-label*='units' i] > li");
     const underRaised =
-      /^Choose /.test(label) &&
+      /^(Choose|Move) /.test(label) &&
       slot !== null &&
       outsideHits.some((hit) => {
         const other = hit.closest("li");
