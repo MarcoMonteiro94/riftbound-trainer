@@ -567,6 +567,33 @@ que nomeiam persona chegam na resposta (`pnpm check:bundle`).
 
 A linha de cada persona mostra deck, arte e número da versão medida; uma versão mais nova sem medição aparece como `vN not measured`. Nas tabelas e gráficos por bot, a rodada que não mediu o bot fica vazia (`–`), sem deslocar as datas.
 
+## Revisar as jogadas de uma partida (#1531)
+
+`pnpm personas:review -- --replay=<arquivo.json> --seat=p1|p2 [--json]` lê um replay
+(`matchReplaySchema`), refaz a partida e aponta as jogadas suspeitas do assento. É local: sem
+banco e sem rede. Numa Bo3, cada jogo é um replay.
+
+Em cada decisão com mais de uma opção, o planejador contra pessoas é perguntado só com a
+projeção do assento, no orçamento de produção (480) e com 10x, sem teto de tempo. Se a jogada
+feita difere da busca longa, as duas são jogadas até o fim em continuações pareadas (heurística
+nos dois lados) e sai a diferença de vitórias em pontos percentuais, com IC95% (Agresti e Min).
+Sem busca, são marcados: turno encerrado com carta ou habilidade pagável (Add não conta),
+Standard Move que vencia a partida e não foi feito, e Reaction guardada num Showdown de um campo
+que o assento perdeu em seguida. A lista traz primeiro as perdas com o intervalo acima de zero,
+depois a diferença.
+
+Limites do método:
+
+- Cada decisão é buscada do zero, com os pesos do catálogo (não os aprendidos, que ficam no
+  banco) e sem o plano guardado do turno: a produção pode ter seguido um plano anterior.
+- Mulligan e decisões pendentes são da heurística nos dois orçamentos (limite do planejador).
+- As continuações re-sorteiam só o que o assento não viu (mão, decks e Facedown), com as cartas
+  que de fato sobraram nas listas do replay; o planejador não vê esse estado.
+- Para caber em 10 minutos, uma comparação em que a jogada da busca não está ganhando na metade
+  das continuações para ali, e as continuações validam só a jogada escolhida pela heurística.
+- `--persona=<id>` escolhe o estilo; sem ele, vale a primeira persona do catálogo com o deck.
+- A saída não tem nome de jogador.
+
 ## Fora desta parte
 
 Limite conhecido do planejador

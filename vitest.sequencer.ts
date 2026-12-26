@@ -23,6 +23,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/online/persona-ruler-1365.test.ts": 275.1,
   "tests/unit/replay/table-1384.test.ts": 156.9,
   "tests/unit/ai/decision-invariant.test.ts": 149.3,
+  "tests/unit/tools/persona-review-1531.test.ts": 142,
   "tests/unit/ai/mass-invariants.test.ts": 108.7,
   "tests/unit/replay/replay.test.ts": 98.9,
   "tests/unit/ai/issue-1407-repeat-matches.test.ts": 90,

@@ -47,6 +47,7 @@
     "personas:learn": "tsx tools/persona-learn.ts",
     "personas:measure": "tsx tools/persona-measure.ts",
     "personas:strength": "tsx tools/persona-strength.ts",
+    "personas:review": "tsx tools/persona-review.ts",
     "personas:sideboard": "tsx tools/sideboard-measure.ts"
   },
   "dependencies": {

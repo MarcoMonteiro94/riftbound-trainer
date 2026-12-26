@@ -82,6 +82,30 @@ export function legalIntents(
 }
 
 /**
+ * O que `legalIntents` confere, ainda sem dry run: parte pode ser ilegal. Para
+ * quem valida só a jogada que escolher (continuações do revisor, #1531).
+ */
+export function candidateIntents(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
+): IntentInput[] {
+  const concede: IntentInput = { type: "concede", seat };
+  if (state.status.kind === "finished") return [];
+  if (state.pendingDecision !== null) {
+    return [...decideCandidates(state, seat, defs, rules), concede];
+  }
+  return [
+    ...setupCandidates(state, seat),
+    ...mulliganCandidates(state, seat),
+    ...startGameCandidates(state, seat),
+    ...priorityCandidates(state, seat, defs, rules),
+    concede,
+  ];
+}
+
+/**
  * `legalIntents` em passos: um `yield` depois de cada dry run, que num estado
  * com muitas opções de uma decisão pendente passa de centenas de ms no total.
  * Quem divide o processo com outras partidas (o planejador das personas, #1318)
@@ -119,13 +143,7 @@ export function* legalIntentSteps(
     if (check(concede)) answers.push(concede);
     return answers;
   }
-  const candidates: IntentInput[] = [
-    ...setupCandidates(state, seat),
-    ...mulliganCandidates(state, seat),
-    ...startGameCandidates(state, seat),
-    ...priorityCandidates(state, seat, defs, rules),
-    concede,
-  ];
+  const candidates = candidateIntents(state, seat, defs, rules);
   const offeredAbilities = new Set<string>();
   const runeVerdict = runeVerdicts(state, check);
   const legal: IntentInput[] = [];
