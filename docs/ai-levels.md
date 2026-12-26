@@ -162,7 +162,10 @@ Força contra o que estava no ar (planejador sem as três peças, orçamento 480
 | confirmação, as três peças (seed nova, 10000000) | 600      | 62,7% [59,5; 65,8] |
 
 Na confirmação os 4 decks fortes (Kennen, Sett, Fiora, Rek'Sai) somam 62,3%
-[57,7; 66,9]; Fiora fica em 50,0% [41,5; 58,5], sem ganho medido. CPU por
+[57,7; 66,9]. Fiora ficou em 50,0% [41,5; 58,5] nas 74 partidas dela nessa
+confirmação; medida depois só no espelho (#1522, seed nova 13000000, 300
+partidas, o mesmo par de planejadores), fez 61,3% [56,7; 66,0]: tem o ganho dos
+outros decks, e os 50,0% eram amostra pequena. CPU por
 partida: 11,0 s contra 10,0 s. Decisão no relógio do servidor, sob carga: p95
 2,1 s, p99 5,4 s, máximo 9,5 s (prazo da fila contra pessoas: 12 s).
 

@@ -32,6 +32,8 @@ Sett 73 (36,5%).
 | Mão inicial com carta de custo 5+ e nenhuma unidade de custo ≤2 | 50 de 200 (25%)          |
 | ... em que dava para devolver a carta cara                      | 49                       |
 | `[Empower]` do Kayle - Justified usado nos turnos em que valia  | 57 de 364 (16%)          |
+| ... turnos que acabaram com o `[Empower]` ainda pagável         | 49                       |
+| ...... desses, sem magia na mão para guardar as runas           | 32                       |
 
 "Havia como" é uma jogada legal num momento de mesa aberta que, resolvida com
 alguma sequência de escolhas, leva uma unidade que já estava no tabuleiro de
@@ -40,10 +42,10 @@ não dispara).
 
 ## Vex
 
-| `[Empower]` | Turnos em que era legal | Turnos em que usou |
-| ----------- | ----------------------- | ------------------ |
-| Steel Paws  | 212                     | 8                  |
-| Kharox      | 77                      | 0                  |
+| `[Empower]` | Turnos em que era legal | Turnos em que usou | Acabou ainda pagável (sem magia na mão) |
+| ----------- | ----------------------- | ------------------ | --------------------------------------- |
+| Steel Paws  | 212                     | 8                  | 5 (3)                                   |
+| Kharox      | 77                      | 0                  | 2 (1)                                   |
 
 Causa: a heurística procura a habilidade ativada só em `def.abilities`, e o
 `[Empower]` é uma habilidade de keyword. A ativação leva nota -1, fica abaixo de
@@ -51,6 +53,11 @@ Causa: a heurística procura a habilidade ativada só em `def.abilities`, e o
 jogadas. O mesmo vale para o Kayle - Justified (Fiora e Sett). Dar nota positiva
 fixa não bastou para resolver as posições: a correção precisa também garantir o
 `[Empower]` entre os candidatos.
+
+Nem todo turno sem uso é erro: o `[Empower]` do Kharox custa 7 e toma as runas
+do turno. Na maior parte das vezes as runas foram para outra coisa (só 5 e 2
+turnos acabaram com a ativação ainda pagável na Vex). No Sett, o Kayle - Justified
+foi usado em 27 de 218 turnos e 44 acabaram com ela pagável, 20 sem magia na mão.
 
 ## Kennen e as três lições
 
