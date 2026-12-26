@@ -125,8 +125,8 @@ público e planeja o turno inteiro antes de agir. Joga o Master do Play vs Bot
 ### Força medida (#1499)
 
 `PLANNER_STRENGTH` (`src/lib/sim/ai/levels.ts`) vale no Master do Play vs Bot e
-nas personas contra pessoas; mesas só de personas não mudam. São três peças, que
-valem juntas:
+nas personas contra pessoas; mesas só de personas não mudam. São quatro peças; as
+três do #1499 valem juntas, e a do `[Empower]` veio depois (#1529):
 
 - **Ataques extras** (`attackMoves`): a cada campo que não controlamos, entram no
   feixe o movimento com mais Might e o menor grupo da Base que supera os
@@ -139,6 +139,11 @@ valem juntas:
   4.500 partidas de auto-jogo do heurístico (`pnpm ai:value gen` e `train`).
 - **Desconto de Equipment parado** (`idleGear: 8`): cada Equipment da mão que as
   runas prontas ainda pagam no fim do turno desconta da nota (#822).
+
+- **`[Empower]`** (`empowerCandidates`, #1529): a heurística nota a ativação
+  abaixo do fim do turno, então todo `[Empower]` legal vira candidato, e o feixe
+  guarda, além da largura, a melhor linha que o usou. Sem essa vaga a linha saía
+  pela nota parcial, antes de o turno terminar.
 
 **O treino sozinho não resolveu o Equipment parado.** Com os traços de
 Equipment e de runa no modelo, o peso aprendido de Equipment pagável parado saiu
@@ -176,6 +181,12 @@ partidas +20,6 [14,0; 27,2].
 
 Ataques sozinhos (sem a nota nem o desconto), contra o que estava no ar, ficaram
 em 53,0% [49,8; 56,2] em 900 partidas e não entraram antes por isso.
+
+O `[Empower]` foi medido à parte (#1529): a força com ele contra a força sem ele,
+espelho de Fiora, Sett e Vex, seed nova 14000000, 600 partidas pareadas: 53,7%
+[50,1; 57,2], sem erros (Fiora 51,0% [44,6; 57,4]; Sett 54,5% [48,1; 60,9]; Vex
+55,5% [49,8; 61,2]). Ativações da força com e sem: Fiora 164 e 112, Sett 95 e 53,
+Vex 69 e 5. CPU por partida e por lado: 9,0 s contra 8,8 s.
 
 A arena repete a comparação com o Master anterior sem a força:
 

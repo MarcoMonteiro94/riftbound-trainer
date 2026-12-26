@@ -54,6 +54,9 @@ jogadas. O mesmo vale para o Kayle - Justified (Fiora e Sett). Dar nota positiva
 fixa não bastou para resolver as posições: a correção precisa também garantir o
 `[Empower]` entre os candidatos.
 
+Corrigido no #1529 (`empowerCandidates`, números em `docs/ai-levels.md`). As
+contagens acima são de antes da correção.
+
 Nem todo turno sem uso é erro: o `[Empower]` custa 7 de energia no Steel Paws e
 6 mais 2 de chaos no Kharox, quase todas as runas do turno. Na maior parte das
 vezes elas foram para outra coisa (só 5 e 2 turnos acabaram com a ativação ainda
@@ -96,8 +99,8 @@ acerta fica marcada em `pending` e roda como falha esperada.
 | Gastar as 7 runas com o oponente sem nenhuma, e conquistar    | acerta     |
 | Devolver as duas cartas caras da mão inicial da Fiora         | erra       |
 | Aceitar a troca do Tideturner                                 | erra       |
-| `[Empower]` do Kayle para canalizar com a Grand Duelist       | erra       |
-| `[Empower]` do Steel Paws para tomar o campo                  | erra       |
+| `[Empower]` do Kayle para canalizar com a Grand Duelist       | acerta     |
+| `[Empower]` do Steel Paws para tomar o campo                  | acerta     |
 
 O Kharox não tem posição: com ele no tabuleiro, ativar e jogar as unidades da mão
 disputam as mesmas runas, e nada no motor separa a jogada certa.
