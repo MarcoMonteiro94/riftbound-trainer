@@ -19,10 +19,28 @@ export async function checkInvariants(page: Page): Promise<Violation[]> {
     await page.waitForTimeout(300);
     found = await page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
   }
+  if (found.some((v) => v.underRaised)) {
+    found = await dropShownWhenUnraised(page, found);
+  }
   if (found.some((v) => v.toastCancel || v.chooseTarget !== undefined)) {
     found = await dropShownWhenMinimized(page, found);
   }
   return found.map(({ kind, detail }) => ({ kind, detail }));
+}
+
+/**
+ * #1525: a carta tocada sobe no leque (hover/foco, #540) e deixa só um filete da vizinha. É falso
+ * positivo se, tocando fora (sem foco nem hover), a vizinha deixa de estar coberta. Relê a
+ * invariante em vez de tentar o clique: com a escolha completa a vizinha fica desabilitada.
+ */
+async function dropShownWhenUnraised(page: Page, found: Found[]): Promise<Found[]> {
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
+  const subject = ({ detail }: Violation) => detail.split(" is covered by ")[0];
+  const still = new Set(after.filter((v) => v.kind === "covered").map(subject));
+  return found.filter((v) => !v.underRaised || still.has(subject(v)));
 }
 
 /**
@@ -77,6 +95,8 @@ interface ViolationMeta {
   readonly toastCancel?: boolean;
   /** #1482: nome do alvo `Choose ...` coberto pelo Decision, a confirmar do mesmo jeito. */
   readonly chooseTarget?: string;
+  /** #1525: alvo `Choose ...` sob a carta tocada do mesmo leque. */
+  readonly underRaised?: boolean;
 }
 
 interface Found extends Violation, ViolationMeta {}
@@ -370,6 +390,19 @@ export function collectViolations(arg: { rawText: string }): Found[] {
         }
       }
     }
+    const slot = el.closest("ul[aria-label*='units' i] > li");
+    const underRaised =
+      /^Choose /.test(label) &&
+      slot !== null &&
+      outsideHits.some((hit) => {
+        const other = hit.closest("li");
+        return (
+          other !== null &&
+          other !== slot &&
+          other.parentElement === slot.parentElement &&
+          other.matches(":hover, :focus-within")
+        );
+      });
     const coveredBy = centerHit ? nameOf(centerHit) : "nothing";
     // O contêiner da barra flutuante no detalhe permite reconhecer o #1308 sem aceitar
     // qualquer svg/botão do mesmo rótulo em outro lugar da mesa.
@@ -391,6 +424,7 @@ export function collectViolations(arg: { rawText: string }): Found[] {
         ...(decisionCover && Math.min(vw, vh) <= 390 && /^Choose /.test(label)
           ? { chooseTarget: label }
           : {}),
+        ...(underRaised ? { underRaised } : {}),
       },
     );
   }

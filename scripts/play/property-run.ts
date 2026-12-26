@@ -213,8 +213,13 @@ async function waitForActions(
  * Primeiro ponto de uma grade 7x7 (como a invariante) que realmente recebe o clique no
  * elemento. O centro pode estar coberto por outra carta/etiqueta e ainda sobrar uma faixa
  * clicável (#844x390 Recruit em leque); devolve null quando nenhum ponto alcança o alvo.
+ * #1525: devolve "spread" quando quem cobre o centro é a fileira de runas espalhada sobre a Base
+ * para o pagamento (#640/#1336, a mesma exceção da invariante "covered"): o Cancel da jogada
+ * devolve a carta, então não é defeito.
  */
-async function reachablePoint(button: Locator): Promise<{ x: number; y: number } | null> {
+async function reachablePoint(
+  button: Locator,
+): Promise<{ x: number; y: number } | "spread" | null> {
   return button
     .evaluate(
       (el) => {
@@ -238,7 +243,11 @@ async function reachablePoint(button: Locator): Promise<{ x: number; y: number }
             points.push({ x, y, d: dx * dx + dy * dy });
           }
         }
-        if (points.length === 0) return null;
+        if (points.length === 0) {
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const spread = el.closest("[data-spread]") === null && !!hit?.closest("[data-spread]");
+          return spread ? ("spread" as const) : null;
+        }
         points.sort((a, b) => a.d - b.d);
         const best = points[0]!;
         const borderLeft = "clientLeft" in el ? el.clientLeft : 0;
@@ -260,13 +269,16 @@ export async function click(page: Page, name: string): Promise<string | null> {
   // de runas e outra na mão à vista): usa a primeira que recebe o clique, como a pessoa faria.
   let button = matches.first();
   let point: { x: number; y: number } | null = null;
+  let underSpread = false;
   const count = await matches.count().catch(() => 0);
   for (let index = 0; index < count; index++) {
     const candidate = matches.nth(index);
     const reachable = await reachablePoint(candidate);
-    if (reachable !== null) {
+    if (index === 0) underSpread = reachable === "spread";
+    if (reachable !== null && reachable !== "spread") {
       button = candidate;
       point = reachable;
+      underSpread = false;
       break;
     }
   }
@@ -295,7 +307,8 @@ export async function click(page: Page, name: string): Promise<string | null> {
     if (setupOpen && !/^Close setup/i.test(name)) return null;
     if (modal && !/^(Confirm|Yes|No|Resolve|Pass|End Turn|Auto pay|Hide|Equip)/.test(name))
       return null;
-    return stillThere ? ((failure as Error).message.split("\n")[0] ?? "click failed") : null;
+    if (!stillThere || underSpread) return null;
+    return (failure as Error).message.split("\n")[0] ?? "click failed";
   }
 }
 

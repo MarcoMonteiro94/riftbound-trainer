@@ -106,6 +106,29 @@ test.describe("property harness timeouts (#1292)", () => {
     expect(Date.now() - started).toBeLessThan(6_000);
   });
 
+  // #1525: pagando com runas, a fileira se espalha sobre a Base de propósito (#640/#1336);
+  // o Cancel da própria jogada devolve a Base, então o robô não conta como defeito.
+  const underRunes = (spread: string) => `
+    <button style="position:absolute;left:100px;top:100px;width:44px;height:44px"
+      aria-label="Select Brutalizer, gear, cost 2, ready, Equip, playable">Base gear</button>
+    <section ${spread} style="position:absolute;left:80px;top:80px;width:400px;height:120px;z-index:10">
+      <button style="width:400px;height:120px">Recycle Order Rune</button>
+    </section>`;
+
+  test("click accepts a Base card under the spread rune row (#1525)", async ({ page }) => {
+    await page.setContent(underRunes("data-spread"));
+    const name = "Select Brutalizer, gear, cost 2, ready, Equip, playable";
+    expect(await click(page, name)).toBeNull();
+  });
+
+  test("click stays click-blocked when the cover is not a spread rune row (#1525)", async ({
+    page,
+  }) => {
+    await page.setContent(underRunes(""));
+    const name = "Select Brutalizer, gear, cost 2, ready, Equip, playable";
+    expect(await click(page, name)).not.toBeNull();
+  });
+
   test("click stays click-blocked when no grid point reaches the button", async ({ page }) => {
     await page.setContent(`
       <button style="position:absolute;left:100px;top:100px;width:200px;height:100px;z-index:1">Target</button>

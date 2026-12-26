@@ -725,3 +725,52 @@ test.describe("a Choose target under the Decision on desktop (#1482)", () => {
     expect(await checkInvariants(page)).toHaveLength(1);
   });
 });
+
+// #1525: a carta tocada sobe no leque (hover/foco, #540) e deixa só um filete da vizinha;
+// tocar fora devolve a faixa. Só é aceito se, sem foco nem hover, a vizinha recebe o clique.
+const raisedFan = (cover: string) =>
+  html(
+    `
+    <div data-testid="match-table" data-seat="p1">
+      <ul aria-label="Your units at Navori Fighting Pit" style="margin:0">
+        <li id="chosen"><button style="left:100px;width:44px" aria-label="Choose Disciple of Shen">Disciple</button></li>
+        <li><button style="left:106px;width:44px" aria-label="Choose Honest Broker">Broker</button></li>
+      </ul>
+      ${cover}
+    </div>`,
+    `li > button { top: 100px; height: 57px; z-index: 1; }
+     li:hover > button, li:focus-within > button { z-index: 2; }
+     li:not(:hover):not(:focus-within) > button[aria-label="Choose Disciple of Shen"] { z-index: 0; }`,
+  );
+
+test.describe("a Choose target under the touched card of its fan (#1525)", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("is accepted when tapping away gives it the click back", async ({ page }) => {
+    await page.setContent(raisedFan(""));
+    await page.getByRole("button", { name: "Choose Disciple of Shen" }).focus();
+    expect(await checkInvariants(page)).toEqual([]);
+  });
+
+  test("is accepted when the covered one is disabled because the pick is full", async ({
+    page,
+  }) => {
+    await page.setContent(raisedFan(""));
+    await page.getByRole("button", { name: "Choose Honest Broker" }).evaluate((el) => {
+      (el as HTMLButtonElement).disabled = true;
+    });
+    await page.getByRole("button", { name: "Choose Disciple of Shen" }).focus();
+    expect(await checkInvariants(page)).toEqual([]);
+  });
+
+  test("stays a violation when something else still covers it", async ({ page }) => {
+    await page.setContent(
+      raisedFan(
+        `<div style="position:absolute;left:115px;top:100px;width:40px;height:57px;z-index:5"></div>`,
+      ),
+    );
+    await page.getByRole("button", { name: "Choose Disciple of Shen" }).focus();
+    const found = await checkInvariants(page);
+    expect(found.map((v) => v.detail).join()).toContain("button[Choose Honest Broker]");
+  });
+});
