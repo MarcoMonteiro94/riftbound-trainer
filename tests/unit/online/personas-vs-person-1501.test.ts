@@ -237,7 +237,11 @@ describe("#1501 quem enfrenta pessoas", () => {
   });
 
   it("does not move to a weaker deck on the way to a person", async () => {
-    const strongest = [...group].sort((a, b) => rate(b) - rate(a))[0]!;
+    // #1524: a da Vex é a única do deck dela e por isso não troca: vale a mais forte de um
+    // deck com três.
+    const strongest = [...group]
+      .filter((p) => PERSONAS.filter((o) => o.tournamentDeckId === p.tournamentDeckId).length >= 3)
+      .sort((a, b) => rate(b) - rate(a))[0]!;
     const who = { ...strongest, loyalty: 0 };
     const home = TOURNAMENT_DECKS.find((deck) => deck.id === who.tournamentDeckId)!;
     const weaker = compatibleDecks(who.styleId)
