@@ -713,6 +713,43 @@ test.describe("same-name Choose targets under the Decision (#1482)", () => {
   });
 });
 
+// #1525: a mesma regra para o "Play here" do destino, que o painel "Choose a location" cobre.
+const coveredPlayHere = (foldedStyle: string) =>
+  coveredChoose(foldedStyle).replace(
+    'aria-label="Choose Chaos Rune, exhausted">Chaos Rune',
+    'aria-label="Play here: Altar to Unity">Play here',
+  );
+
+test.describe("a Play here destination under the Decision on phones (#1525)", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("is accepted when minimizing the Decision receives the click and shows it", async ({
+    page,
+  }) => {
+    await page.setContent(
+      coveredPlayHere(
+        "position:fixed;left:60px;top:0;width:300px;height:60px;z-index:10;background:#111",
+      ),
+    );
+    expect(await checkInvariants(page)).toEqual([]);
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+
+  test("stays a violation when it is still covered with the Decision minimized", async ({
+    page,
+  }) => {
+    await page.setContent(
+      coveredPlayHere(
+        "position:fixed;left:60px;top:180px;width:300px;height:100px;z-index:10;background:#111",
+      ),
+    );
+    const found = await checkInvariants(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toContain("button[Play here: Altar to Unity]");
+    await expect(page.locator("#expanded")).toBeVisible();
+  });
+});
+
 test.describe("a Choose target under the Decision on desktop (#1482)", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -750,6 +787,26 @@ test.describe("a Choose target under the touched card of its fan (#1525)", () =>
     await page.setContent(raisedFan(""));
     await page.getByRole("button", { name: "Choose Disciple of Shen" }).focus();
     expect(await checkInvariants(page)).toEqual([]);
+  });
+
+  // A mesma regra no grupo de Move: a unidade selecionada sobe e cobre a vizinha.
+  const movePair = (cover: string) => raisedFan(cover).replaceAll('="Choose ', '="Move ');
+
+  test("is accepted for a Move target too", async ({ page }) => {
+    await page.setContent(movePair(""));
+    await page.locator("#chosen button").focus();
+    expect(await checkInvariants(page)).toEqual([]);
+  });
+
+  test("keeps a Move target a violation when something else covers it", async ({ page }) => {
+    await page.setContent(
+      movePair(
+        `<div style="position:absolute;left:115px;top:100px;width:40px;height:57px;z-index:5"></div>`,
+      ),
+    );
+    await page.locator("#chosen button").focus();
+    const found = await checkInvariants(page);
+    expect(found.map((v) => v.detail).join()).toContain("button[Move Honest Broker]");
   });
 
   test("is accepted when the covered one is disabled because the pick is full", async ({

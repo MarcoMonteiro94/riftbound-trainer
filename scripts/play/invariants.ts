@@ -45,8 +45,8 @@ async function dropShownWhenUnraised(page: Page, found: Found[]): Promise<Found[
 
 /**
  * #1451/#1482: controle coberto pelo Decision (Cancel do aviso de alvo; alvo de um `Choose ...`
- * no celular) só é falso positivo se, com o Decision minimizado, ele recebe o clique. Qualquer
- * passo que falhe deixa a violação de pé. Reabre o Decision no fim.
+ * ou `Play here` (#1525) no celular) só é falso positivo se, com o Decision minimizado, ele
+ * recebe o clique. Qualquer passo que falhe deixa a violação de pé. Reabre o Decision no fim.
  */
 async function dropShownWhenMinimized(page: Page, found: Found[]): Promise<Found[]> {
   try {
@@ -93,9 +93,9 @@ async function dropShownWhenMinimized(page: Page, found: Found[]): Promise<Found
 interface ViolationMeta {
   /** O caso do #1451, a confirmar minimizando o Decision. */
   readonly toastCancel?: boolean;
-  /** #1482: nome do alvo `Choose ...` coberto pelo Decision, a confirmar do mesmo jeito. */
+  /** #1482/#1525: alvo `Choose ...` ou `Play here` coberto pelo Decision, idem. */
   readonly chooseTarget?: string;
-  /** #1525: alvo `Choose ...` sob a carta tocada do mesmo leque. */
+  /** #1525: alvo `Choose ...` ou `Move ...` sob a carta tocada do mesmo leque. */
   readonly underRaised?: boolean;
 }
 
@@ -392,7 +392,7 @@ export function collectViolations(arg: { rawText: string }): Found[] {
     }
     const slot = el.closest("ul[aria-label*='units' i] > li");
     const underRaised =
-      /^Choose /.test(label) &&
+      /^(Choose|Move) /.test(label) &&
       slot !== null &&
       outsideHits.some((hit) => {
         const other = hit.closest("li");
@@ -421,7 +421,7 @@ export function collectViolations(arg: { rawText: string }): Found[] {
         label === "Cancel"
           ? { toastCancel: true }
           : {}),
-        ...(decisionCover && Math.min(vw, vh) <= 390 && /^Choose /.test(label)
+        ...(decisionCover && Math.min(vw, vh) <= 390 && /^(Choose |Play here)/.test(label)
           ? { chooseTarget: label }
           : {}),
         ...(underRaised ? { underRaised } : {}),
