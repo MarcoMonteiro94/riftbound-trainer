@@ -15,25 +15,18 @@ import {
   responseWindowKey,
 } from "@/lib/sim/client/online/response-window";
 
-/** p1's Discipline + Abandoned Hall trigger on the Chain, p2 holding Priority with Defy legal. */
+/** p1's Discipline on the Chain; p2 holds Priority with Defy legal (420.4.a: no trigger yet). */
 function p2ResponseState() {
-  const controller = createScenarioController("hall-discipline-defy");
-  const decision = controller.getState().pendingDecision!;
-  controller.dispatch({
-    type: "decide",
-    seat: decision.seat,
-    decisionId: decision.id,
-    answer: true,
-  });
-  controller.dispatch({ type: "passPriority", seat: "p1" });
+  const controller = createScenarioController("discipline-response");
   const view = controller.getView("p2");
   const legalIntents = controller.legalIntents("p2");
   expect(view.chain.priority).toBe("p2");
-  return { controller, view, legalIntents, defs: SCENARIOS["hall-discipline-defy"].defs };
+  expect(controller.getState().pendingDecision).toBeNull();
+  return { controller, view, legalIntents, defs: SCENARIOS["discipline-response"].defs };
 }
 
 describe("deriveResponseWindow", () => {
-  it("opens when the opponent's Chain item is on top and the seat has a legal playable response", () => {
+  it("opens when the opponent's spell is on top and the seat has a legal playable response", () => {
     const { view, legalIntents, defs } = p2ResponseState();
     const window = deriveResponseWindow({
       seat: "p2",
@@ -43,11 +36,11 @@ describe("deriveResponseWindow", () => {
     });
     expect(window).not.toBeNull();
     expect(window?.top).toMatchObject({
-      kind: "ability",
+      kind: "card",
       controller: "p1",
-      name: "Abandoned Hall",
-      type: "battlefield",
-      abilityOrigin: "triggered",
+      name: "Discipline",
+      type: "spell",
+      abilityOrigin: null,
     });
     expect(window?.topItemId).toBe(view.chain.items[view.chain.items.length - 1]!.id);
     expect(window?.priority).toBe("p2");
@@ -220,7 +213,7 @@ describe("deriveResponseWindow", () => {
 
 describe("response labels and metadata helpers", () => {
   it("formats costs and timing from the printed definition", () => {
-    const defy = SCENARIOS["hall-discipline-defy"].defs["b-reaction"]!;
+    const defy = SCENARIOS["discipline-response"].defs["b-reaction"]!;
     expect(responseTimingOf(defy)).toBe("Reaction");
     expect(responseCostLabel(defy)).toBe("1 Energy + Calm Power");
     expect(responseTypeLine("spell")).toBe("Spell");
@@ -233,10 +226,10 @@ describe("response labels and metadata helpers", () => {
     const { view, legalIntents, defs } = p2ResponseState();
     const window = deriveResponseWindow({ seat: "p2", view, legalIntents, defs })!;
     expect(responseRespondLabel(window.responses[0]!.name)).toBe("Respond with Defy");
-    expect(responsePassLabel(window.top)).toBe("Pass — let Abandoned Hall resolve");
-    expect(responsePassHint(window.top)).toBe("Abandoned Hall resolves without a response.");
-    expect(responseReopenLabel(window.top)).toBe("Respond to Abandoned Hall");
-    expect(responseTopNoun(window.top)).toBe("triggered ability");
-    expect(responseSubject(window.top)).toBe("Abandoned Hall");
+    expect(responsePassLabel(window.top)).toBe("Pass — let Discipline resolve");
+    expect(responsePassHint(window.top)).toBe("Discipline resolves without a response.");
+    expect(responseReopenLabel(window.top)).toBe("Respond to Discipline");
+    expect(responseTopNoun(window.top)).toBe("spell");
+    expect(responseSubject(window.top)).toBe("Discipline");
   });
 });

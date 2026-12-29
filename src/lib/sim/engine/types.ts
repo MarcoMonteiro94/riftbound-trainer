@@ -575,6 +575,12 @@ export interface ChainItem {
   readonly afterPlay?: "recycle" | "banish";
   /** 356, 357: the total cost paid when the item was played (Energy and Power). Public. */
   readonly paidCost?: Cost;
+  /**
+   * 420.4.a: card-play counts of the seat just before this card was counted
+   * (first/nth triggers read the ordinal of their own play when they trigger at
+   * resolution). Public, like the item.
+   */
+  readonly playCountsBefore?: TurnCardPlayCounts;
 }
 
 /** How a card was played from outside the hand (`ChainItem.playedVia`). */
@@ -1353,6 +1359,26 @@ export type GameEvent =
       readonly kind: "cardPlayed";
       readonly seat: Seat;
       readonly card: CardInstanceId;
+      readonly defId: string;
+      readonly item: ChainItemId;
+      /** Set when it was played from the Trash or the Banishment (`ChainItem.playedVia`). */
+      readonly playedVia?: PlayedVia;
+      /** Where the card was played from (355.9.a, 811.1); absent for a token. */
+      readonly origin?: PlayOrigin;
+    }
+  | {
+      /**
+       * 420.4.a: the act of playing `card` was completed by its resolution. This is
+       * the event the triggered abilities on a card being played see, emitted only
+       * after the card resolved (never for a Countered card, 420.4.a.1/426.1.b).
+       * Engine-internal: the triggers are queued at that moment; the event is not
+       * part of the public event stream.
+       */
+      readonly kind: "cardResolved";
+      readonly seat: Seat;
+      /** The card's id where it is once its resolution ended (a new object, 124). */
+      readonly card: CardInstanceId;
+      /** The definition it had when played (a token may become a copy, 124). */
       readonly defId: string;
       readonly item: ChainItemId;
       /** Set when it was played from the Trash or the Banishment (`ChainItem.playedVia`). */

@@ -12,6 +12,7 @@ import type { TurnCounterEvent } from "./dsl/condition";
 import {
   isPrintedUnitGear,
   opponentOf,
+  type CardDefinition,
   type CardDefinitionMap,
   type GameEvent,
   type GameState,
@@ -58,6 +59,59 @@ const zeroCardPlays = (): TurnCardPlayCounts => ({
   nonTokenUnit: 0,
   nonTokenGear: 0,
 });
+
+/**
+ * The card-play counts after one play of `def` (token or not): the same
+ * increments `applyTurnEvent` does for a `cardPlayed` event (420.4.b).
+ */
+export function cardPlayCountsAfter(
+  before: TurnCardPlayCounts,
+  definition: CardDefinition | undefined,
+  token: boolean,
+): TurnCardPlayCounts {
+  const played = { ...before };
+  const type = definition?.type;
+  played.total += 1;
+  if (token) played.token += 1;
+  const unitGear = isPrintedUnitGear(definition);
+  if (type === "unit" || unitGear) {
+    played.unit += 1;
+    if (token) played.tokenUnit += 1;
+    else played.nonTokenUnit += 1;
+  }
+  if (type === "gear") {
+    played.gear += 1;
+    if (token) played.tokenGear += 1;
+    else played.nonTokenGear += 1;
+  }
+  if (type === "spell") played.spell += 1;
+  return played;
+}
+
+/**
+ * The card-play counts of `seat` before the play event now being built: the
+ * state's recorded counts plus the `cardPlayed` events of this same batch that
+ * were emitted but not yet recorded by `recordTurnEvents`. `excludeItem` skips
+ * the event of the play being built (a token emits it during its resolution).
+ */
+export function cardPlayCountsBefore(
+  state: Pick<GameState, "turnCounters" | "cards">,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  events: readonly GameEvent[] | undefined,
+  recordedEvents: number | undefined,
+  excludeItem?: string,
+): TurnCardPlayCounts {
+  let counts: TurnCardPlayCounts = { ...state.turnCounters.cardPlayed[seat] };
+  const start = recordedEvents ?? 0;
+  for (const event of events?.slice(start) ?? []) {
+    if (event.kind !== "cardPlayed" || event.seat !== seat) continue;
+    if (excludeItem !== undefined && event.item === excludeItem) continue;
+    const token = state.cards[event.card]?.token === true;
+    counts = cardPlayCountsAfter(counts, defs[event.defId], token);
+  }
+  return counts;
+}
 
 export function emptyTurnCounters(): TurnCounters {
   return {
@@ -179,6 +233,9 @@ export function applyTurnEvent(
   event: GameEvent,
   info: TurnEventInfo,
 ): void {
+  // 420.4.a: the trigger event is not a rule event; `cardPlayed` counted the
+  // play at finalization (420.4.b).
+  if (event.kind === "cardResolved") return;
   const seat = rawEventSeat(event);
   if (seat !== null) {
     const byKind = (counters.events[event.kind] ??= { p1: 0, p2: 0 });
@@ -186,31 +243,16 @@ export function applyTurnEvent(
   }
   switch (event.kind) {
     case "cardPlayed": {
-      const played = counters.cardPlayed[event.seat];
       const definition = info.defs[event.defId];
-      const type = definition?.type;
       const token = info.state.cards[event.card]?.token === true;
       for (const tag of definition?.tags ?? []) {
         const key = `playedTag:${tag}`;
         const bySeat = (counters.events[key] ??= { p1: 0, p2: 0 });
         bySeat[event.seat] += 1;
       }
-      played.total += 1;
-      if (token) played.token += 1;
-      const unitGear = isPrintedUnitGear(definition);
-      if (type === "unit" || unitGear) {
-        played.unit += 1;
-        if (token) played.tokenUnit += 1;
-        else played.nonTokenUnit += 1;
-      }
-      if (type === "gear") {
-        played.gear += 1;
-        if (token) played.tokenGear += 1;
-        else played.nonTokenGear += 1;
-      }
-      if (type === "spell") {
-        played.spell += 1;
-      }
+      counters.cardPlayed[event.seat] = {
+        ...cardPlayCountsAfter(counters.cardPlayed[event.seat], definition, token),
+      };
       return;
     }
     case "targeted": {
@@ -367,6 +409,27 @@ export function turnCounterValue(
   }
 }
 
+/** The `cardPlayed` occurrence count a `first`/`nth` trigger reads from `plays`. */
+export function cardPlayedCountForTrigger(
+  plays: TurnCardPlayCounts,
+  trigger: TriggerCondition,
+): number {
+  const type = trigger.filter?.type;
+  if (type === "unit" || type === "gear" || type === "spell") {
+    if (trigger.filter?.token === true) {
+      if (type === "unit") return plays.tokenUnit;
+      if (type === "gear") return plays.tokenGear;
+      return 0;
+    }
+    if (trigger.filter?.token === false) {
+      if (type === "unit") return plays.nonTokenUnit;
+      if (type === "gear") return plays.nonTokenGear;
+    }
+    return plays[type];
+  }
+  return plays.total;
+}
+
 /**
  * The running count a `first`/`nth` trigger reads for its event: only events
  * matching its player and basic filter (card type, target controller) count.
@@ -384,24 +447,8 @@ export function countForTriggerOrdinal(
         ? opponentOf(controller)
         : null;
   switch (event.kind) {
-    case "cardPlayed": {
-      const seat = relative ?? event.seat;
-      const plays = counters.cardPlayed[seat];
-      const type = trigger.filter?.type;
-      if (type === "unit" || type === "gear" || type === "spell") {
-        if (trigger.filter?.token === true) {
-          if (type === "unit") return plays.tokenUnit;
-          if (type === "gear") return plays.tokenGear;
-          return 0;
-        }
-        if (trigger.filter?.token === false) {
-          if (type === "unit") return plays.nonTokenUnit;
-          if (type === "gear") return plays.nonTokenGear;
-        }
-        return plays[type];
-      }
-      return plays.total;
-    }
+    case "cardPlayed":
+      return cardPlayedCountForTrigger(counters.cardPlayed[relative ?? event.seat], trigger);
     case "drew":
     case "cardsDrawn":
       return counters.drawn[relative ?? event.seat];

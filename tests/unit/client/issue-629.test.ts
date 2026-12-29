@@ -122,15 +122,14 @@ describe("hidden-astral-heron scenario (#629.2)", () => {
     expect(reveal(c, face)).toBeDefined();
   });
 
-  it("bounce on the Heron in response: its trigger still resolves, and the next card is discounted", () => {
-    // 383.2.a.1 (Sona example): the "if I'm at a battlefield" is part of the Trigger Condition.
-    // It was true when the Hidden card was played, so the ability went on the Chain and still
-    // resolves after the Heron is removed in reaction to it.
+  it("bounce on the Heron in response: the source is read at resolution (420.4.a), so no trigger and no discount", () => {
+    // 420.4.a: the Heron's Play Effect triggers only when the spell finishes resolving. By then
+    // Star-Crossed has already returned the Heron to hand, so the source is no longer at a
+    // battlefield and the ability does not trigger.
     const { c, heron, face } = start();
     must(c, reveal(c, face));
     if (c.getState().pendingDecision) pick(c, [heron]);
-    const abilities = c.getState().chain.items.filter((i) => i.kind === "ability");
-    expect(abilities).toHaveLength(1);
+    expect(c.getState().chain.items.some((i) => i.kind === "ability")).toBe(false);
     must(c, { type: "passPriority", seat: c.getState().chain.priority! });
     must(c, play(c, "p2", "Star-Crossed"));
     while (c.getState().pendingDecision) {
@@ -142,13 +141,17 @@ describe("hidden-astral-heron scenario (#629.2)", () => {
     expect(s.chain.items).toHaveLength(0);
     expect(handNames(c, "p1")).toContain("Astral Heron");
     expect(s.battlefields[1]!.units).not.toContain(heron);
-    expect(s.delayed.length).toBe(1);
+    expect(s.delayed.length).toBe(0);
   });
 
-  it("playing from the Facedown Zone counts as playing a card (811.1.c.3), so the Heron triggers", () => {
+  it("playing from the Facedown Zone counts as playing a card (811.1.c.3), so the Heron triggers after resolution", () => {
     const { c, face } = start();
     must(c, reveal(c, face));
     if (c.getState().pendingDecision) pick(c, [c.getState().battlefields[1]!.units[0]!]);
+    expect(c.getState().chain.items.some((i) => i.kind === "ability")).toBe(false);
+    // 420.4.a: both pass to resolve the spell; only then the Heron's trigger goes on the Chain.
+    must(c, { type: "passPriority", seat: c.getState().chain.priority! });
+    must(c, { type: "passPriority", seat: c.getState().chain.priority! });
     expect(c.getState().chain.items.some((i) => i.kind === "ability")).toBe(true);
   });
 
@@ -164,48 +167,55 @@ describe("hidden-astral-heron scenario (#629.2)", () => {
   });
 });
 
-describe("hall-discipline-defy scenario (#629.3)", () => {
-  const start = () => createScenarioController("hall-discipline-defy");
+describe("hall-discipline-defy scenario (#629.3, 420.4.a)", () => {
+  const start = () => createScenarioController("discipline-response");
   const unitOf = (c: Controller) => c.getState().battlefields[1]!.units[0]!;
-
-  /** p1 accepts the Hall, passes, p2 plays Defy; the Hall also asks p2, who declines (no unit there). */
-  function defyDiscipline(c: Controller) {
-    pick(c, true);
+  const pass = (c: Controller) =>
     must(c, { type: "passPriority", seat: c.getState().chain.priority! });
-    must(c, play(c, "p2", "Defy"));
-    expect(c.getState().pendingDecision).toMatchObject({ kind: "yesNo", seat: "p2" });
-    pick(c, false);
-    settle(c);
-  }
+  const resolveDiscipline = (c: Controller) => {
+    pass(c); // p2 completes the passes (p1 already passed): Discipline resolves, then the Hall asks p1
+  };
 
-  it("starts with Discipline on the Chain and the Hall asking its controller", () => {
+  it("starts before resolution: Discipline is on the Chain and the opponent holds Priority with Defy legal", () => {
     const c = start();
-    expect(c.getState().pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
-    expect(c.getState().chain.items.map((i) => i.kind)).toEqual(["card", "ability"]);
+    const s = c.getState();
+    expect(s.pendingDecision).toBeNull();
+    expect(s.chain.items).toHaveLength(1);
+    expect(s.chain.items[0]).toMatchObject({ kind: "card", controller: "p1" });
+    expect(s.chain.priority).toBe("p2");
+    expect(
+      c.legalIntents("p2").some((i) => i.type === "playCard" && nameOf(c, i.cardId) === "Defy"),
+    ).toBe(true);
     expect(mightOf(c, unitOf(c))).toBe(2);
   });
 
-  it("Defy on Discipline: the Hall trigger is already on the Chain and still gives +1 Might; Discipline does nothing", () => {
-    // 383.3: the Hall's trigger was placed on the Chain when Discipline was played, before Defy.
-    // 426.1.a: a countered card does nothing and goes to the Trash (no +2, no draw). 426.1.b only
-    // stops *later* "was played" checks, so it does not pull back a trigger already on the Chain.
-    // No ruling covers this exact pair: we keep the trigger.
+  it("Defy on Discipline: the Countered spell does nothing and triggers no Hall ability of its own (426.1.b, 420.4.a.1)", () => {
     const c = start();
     const handBefore = c.getState().players.p1.hand.length;
     const unit = unitOf(c);
-    defyDiscipline(c);
+    must(c, play(c, "p2", "Defy"));
+    settle(c);
+    // Defy itself is a spell: its resolution triggers the Hall once, asking p2 (the spell's player).
+    expect(c.getState().pendingDecision).toMatchObject({ kind: "yesNo", seat: "p2" });
+    pick(c, false);
+    settle(c);
     const s = c.getState();
     expect(s.chain.items).toHaveLength(0);
+    expect(s.pendingDecision).toBeNull();
     expect(s.players.p1.trash.some((id) => nameOf(c, id) === "Discipline")).toBe(true);
     expect(s.players.p2.trash.some((id) => nameOf(c, id) === "Defy")).toBe(true);
     expect(s.players.p1.hand.length).toBe(handBefore);
-    expect(mightOf(c, unit)).toBe(3);
+    expect(mightOf(c, unit)).toBe(2);
   });
 
-  it("without Defy, Discipline resolves too: +2 Might on top of the Hall's +1, and draws 1", () => {
+  it("without Defy, Discipline resolves first and then the Hall asks; accepting gives +2 then +1", () => {
     const c = start();
     const handBefore = c.getState().players.p1.hand.length;
     const unit = unitOf(c);
+    expect(c.getState().pendingDecision).toBeNull();
+    resolveDiscipline(c);
+    expect(c.getState().pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
+    expect(c.getState().chain.items.map((i) => i.kind)).toEqual(["ability"]);
     pick(c, true);
     settle(c);
     expect(c.getState().players.p1.hand.length).toBe(handBefore + 1);
@@ -215,15 +225,25 @@ describe("hall-discipline-defy scenario (#629.3)", () => {
   it("declining the Hall leaves only Discipline's +2", () => {
     const c = start();
     const unit = unitOf(c);
+    resolveDiscipline(c);
     pick(c, false);
     settle(c);
     expect(mightOf(c, unit)).toBe(4);
   });
 
+  it("the hall-discipline-defy fixture starts after Discipline resolved, with the Hall prompt", () => {
+    const c = createScenarioController("hall-discipline-defy");
+    const s = c.getState();
+    expect(s.turn).toMatchObject({ number: 3, turnPlayer: "p1", phase: "main" });
+    expect(s.chain.items.map((i) => i.kind)).toEqual(["ability"]);
+    expect(s.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
+  });
+
   it("replays deterministically", () => {
     const run = () => {
       const c = start();
-      defyDiscipline(c);
+      must(c, play(c, "p2", "Defy"));
+      settle(c);
       return hashState(c.getState());
     };
     expect(run()).toBe(run());

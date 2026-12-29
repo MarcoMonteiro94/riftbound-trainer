@@ -713,6 +713,7 @@ function projectEventsForVisible(
       case "runeActivated":
         return { ...event, rune: mapId(event.rune) };
       case "cardPlayed":
+      case "cardResolved":
         return { ...event, card: mapId(event.card) };
       case "playedCardEntered":
         return { ...event, source: mapId(event.source), card: mapId(event.card) };

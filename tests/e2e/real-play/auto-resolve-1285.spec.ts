@@ -54,10 +54,11 @@ async function confirmOrder(page: Page): Promise<void> {
 // #1285: Auto resolve resolves the whole Chain of the player, not only one lone trigger.
 // Seed 40 with the HUNT_FIORA_DECK: two Ravenbloom Students leave the hand on turns 1 and 2,
 // Abandoned Hall is one of the battlefields, and Dredge Up is in hand on turn 3. Moving one
-// Student to the Hall and playing Dredge Up puts four items on the Chain (the spell, the Hall
-// trigger and both Student triggers). Nothing clicks Resolve: the order prompt is the first
-// decision, then the Chain resolves by itself until the Hall's optional prompt, and again
-// after the answer. The proof reads both Students' Might from the board before and after.
+// Student to the Hall and playing Dredge Up resolves the spell first (420.4.a), then puts the
+// three triggers on the Chain (the Hall trigger and both Student triggers). Nothing clicks
+// Resolve: the order prompt is the first decision, then the Chain resolves by itself until the
+// Hall's optional prompt, and again after the answer. The proof reads both Students' Might from
+// the board before and after.
 test("a spell with two own triggers resolves its whole Chain without Resolve, stopping at decisions", async ({
   page,
   proof,
@@ -125,7 +126,7 @@ test("a spell with two own triggers resolves its whole Chain without Resolve, st
   expect(log.replace(/\s+/g, " ")).not.toContain("Resolved");
   proof.note("Watched the Chain resolve to the Abandoned Hall optional prompt without Resolve.");
   await proof.shot("2-hall-decision");
-  // Os 4 itens ficam na Chain só 350 ms (AUTO_RESOLVE_DELAY_MS) antes de o primeiro sair: um
+  // Os 3 gatilhos ficam na Chain só 350 ms (AUTO_RESOLVE_DELAY_MS) antes de o primeiro sair: um
   // observador guarda o que ela mostrar, em vez de contar com a leitura chegar a tempo.
   await page.evaluate(() => {
     const seen: { title: string; body: string }[] = [];
@@ -150,15 +151,15 @@ test("a spell with two own triggers resolves its whole Chain without Resolve, st
   await expect.poll(async () => mightOf(await ravenbloomAt(page, "Your Base"))).toBe(3);
   await expect.poll(async () => mightOf(await ravenbloomAt(page, /Abandoned Hall/))).toBe(4);
   // Sem Skip animation, o jogador vê os itens na Chain antes de eles saírem.
-  const withFour = await page.evaluate(
+  const withThree = await page.evaluate(
     () =>
       (window as unknown as { chainSeen: { title: string; body: string }[] }).chainSeen.find(
-        ({ title }) => title === "Chain 4",
+        ({ title }) => title === "Chain 3",
       )?.body ?? "",
   );
-  expect(withFour).toContain("Ravenbloom Student");
+  expect(withThree).toContain("Ravenbloom Student");
   proof.note(
-    "Chain showed 4 items (Dredge Up, Abandoned Hall and both Ravenbloom triggers) before resolving.",
+    "Chain showed 3 items (Abandoned Hall and both Ravenbloom triggers) after Dredge Up resolved (420.4.a).",
   );
   const baseAfter = mightOf(await ravenbloomAt(page, "Your Base"));
   const hallAfter = mightOf(await ravenbloomAt(page, /Abandoned Hall/));

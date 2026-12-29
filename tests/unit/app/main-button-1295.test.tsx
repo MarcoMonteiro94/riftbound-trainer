@@ -321,18 +321,9 @@ const ROOM: RoomView = {
   mode: "casual",
 };
 
-/** p1's Discipline + Hall trigger on the Chain; p2 holds Priority with Defy legal. */
+/** p1's Discipline on the Chain; p2 holds Priority with Defy legal (420.4.a). */
 function responseController(): MatchController {
-  const base = createScenarioController("hall-discipline-defy");
-  const decision = base.getState().pendingDecision!;
-  base.dispatch({
-    type: "decide",
-    seat: decision.seat,
-    decisionId: decision.id,
-    answer: true,
-  });
-  base.dispatch({ type: "passPriority", seat: "p1" });
-  return base;
+  return createScenarioController("discipline-response");
 }
 
 describe("the online response window stays on top in every position (#1295)", () => {

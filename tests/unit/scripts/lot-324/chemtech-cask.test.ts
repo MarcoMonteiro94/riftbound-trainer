@@ -9,6 +9,14 @@ const unit = free("Vanguard Sergeant");
 const reactionUnit = free("Janna - Savior");
 const defs = defsOf(cask, spell, unit, reactionUnit);
 const goldId = tokenDefinitionId("Gold");
+const newGame = (p1: object) =>
+  makeGame(
+    {
+      p1: { base: [cask.id], hand: [spell.id], mainDeck: Array(12).fill(unit.id), ...p1 },
+      p2: { mainDeck: Array(12).fill(unit.id) },
+    },
+    defs,
+  );
 
 function playSpellOnOpponentTurn(game: Game, answer: boolean) {
   opponentsTurn(game);
@@ -51,7 +59,7 @@ describe("Chemtech Cask: When you play a spell on an opponent's turn, you may ex
   });
 
   it("accepting exhausts the Cask and plays an exhausted Gold token", () => {
-    const game = makeGame({ p1: { base: [cask.id], hand: [spell.id] }, p2: {} }, defs);
+    const game = newGame({});
     const [caskId] = namedIn(game, "p1", "base", cask.id);
     expect(playSpellOnOpponentTurn(game, true)).toBe(true);
     expect(game.state.cards[caskId!]!.exhausted).toBe(true);
@@ -61,7 +69,7 @@ describe("Chemtech Cask: When you play a spell on an opponent's turn, you may ex
   });
 
   it("declining leaves the Cask ready and plays no Gold token", () => {
-    const game = makeGame({ p1: { base: [cask.id], hand: [spell.id] }, p2: {} }, defs);
+    const game = newGame({});
     const [caskId] = namedIn(game, "p1", "base", cask.id);
     expect(playSpellOnOpponentTurn(game, false)).toBe(true);
     expect(game.state.cards[caskId!]!.exhausted).toBe(false);
@@ -69,20 +77,20 @@ describe("Chemtech Cask: When you play a spell on an opponent's turn, you may ex
   });
 
   it("does not trigger on your own turn, for a unit or when already exhausted", () => {
-    const own = makeGame({ p1: { base: [cask.id], hand: [spell.id] }, p2: {} }, defs);
+    const own = newGame({});
     own.play(spell.id);
     resolveAll(own);
     expect(namedIn(own, "p1", "base", goldId)).toHaveLength(0);
     expect(own.state.cards[namedIn(own, "p1", "base", cask.id)[0]!]!.exhausted).toBe(false);
 
-    const nonSpell = makeGame({ p1: { base: [cask.id], hand: [reactionUnit.id] }, p2: {} }, defs);
+    const nonSpell = newGame({ hand: [reactionUnit.id] });
     opponentsTurn(nonSpell);
     nonSpell.play(reactionUnit.id, { seat: "p1" });
     resolveAll(nonSpell);
     expect(nonSpell.state.pendingDecision).toBeNull();
     expect(namedIn(nonSpell, "p1", "base", goldId)).toHaveLength(0);
 
-    const exhausted = makeGame({ p1: { base: [cask.id], hand: [spell.id] }, p2: {} }, defs);
+    const exhausted = newGame({});
     const [spent] = namedIn(exhausted, "p1", "base", cask.id);
     exhausted.edit((draft) => {
       draft.cards[spent!]!.exhausted = true;

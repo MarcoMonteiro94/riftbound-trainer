@@ -109,6 +109,7 @@ import {
   validPlayLocations,
 } from "./locations";
 import { playSourceOf, type PlaySource } from "./play-from";
+import { cardPlayCountsBefore } from "./turn-counters";
 import { hiddenOnTurnOf, locateCard, moveCard } from "./zones";
 import { perform, type ExecutedEvent } from "./replacement";
 import {
@@ -1357,6 +1358,16 @@ function playWithAnswers(
   );
   if ("asked" in outcome) return outcome.asked;
   const { itemId, item, events } = outcome.done;
+  const chained = draft.chain.items.find((candidate) => candidate.id === itemId);
+  if (chained !== undefined) {
+    chained.playCountsBefore = cardPlayCountsBefore(
+      draft as GameState,
+      seat,
+      defs,
+      undefined,
+      undefined,
+    );
+  }
   return [
     {
       kind: "cardPlayed",

@@ -333,19 +333,27 @@ describe("a spell with modes (355.3)", () => {
     expect(points(resolveNewest(chosen))).toBe(2);
   });
 
-  it("a triggered ability chooses its mode when it is finalized (402)", () => {
+  it("a triggered ability chooses its mode when it is finalized (402), after the spell resolves (420.4.a)", () => {
     const { state, ids } = setup([
       { defId: "modalTrigger", seat: "p1", zone: "base" },
       { defId: "dealThenDraw", seat: "p1", zone: "hand" },
     ]);
-    const asked = play(state, ids[1]!);
-    expect(asked.pendingDecision).toMatchObject({ kind: "chooseMode", options: ["0", "1"] });
-    const trigger = asked.chain.items.at(-1)!;
+    const played = play(state, ids[1]!);
+    // 420.4.a: no trigger on the play yet; the spell is finalized and waits to resolve.
+    expect(played.pendingDecision).toBeNull();
+    expect(played.chain.items.map((item) => item.status)).toEqual(["finalized"]);
+    expect(played.pendingTriggers).toEqual([]);
+    const resolved = resolveNewest(played);
+    expect(resolved.players.p1.points).toBe(1);
+    expect(resolved.pendingDecision).toMatchObject({ kind: "chooseMode", options: ["0", "1"] });
+    const trigger = resolved.chain.items.at(-1)!;
     expect(trigger).toMatchObject({ origin: "triggered", status: "pending" });
-    const chosen = decide(asked, ["1"]);
+    const chosen = decide(resolved, ["1"]);
     expect(chosen.chain.items.at(-1)).toMatchObject({ status: "finalized", frame: { modes: [1] } });
-    // The trigger (2) resolves before the spell (1, then its reflexive 2).
-    expect(points(resolveNewest(chosen))).toBe(2);
+    // The spell resolved first (1); the trigger (2) and its reflexive 2 follow.
+    const afterTrigger = resolveNewest(chosen);
+    expect(afterTrigger.players.p1.points).toBe(12);
+    expect(resolveNewest(afterTrigger).players.p1.points).toBe(122);
   });
 });
 

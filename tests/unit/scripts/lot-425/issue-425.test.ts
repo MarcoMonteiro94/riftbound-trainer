@@ -230,6 +230,9 @@ describe("Abandoned Hall: when a player plays a spell, they may give a unit they
   it("the spell's player decides and chooses one of their own units here", () => {
     const { game, mine, theirs } = stage("p2");
     game.play(testSpell.id, { seat: "p2" });
+    // 420.4.a: the trigger waits for the spell's resolution before going on the chain.
+    expect(game.state.pendingDecision).toBeNull();
+    settle(game);
     expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p2" });
     answer(game, true);
     settle(game);
@@ -246,6 +249,8 @@ describe("Abandoned Hall: when a player plays a spell, they may give a unit they
   it("declining leaves every unit unchanged", () => {
     const { game, mine, theirs } = stage("p1");
     game.play(testSpell.id, { seat: "p1" });
+    expect(game.state.pendingDecision).toBeNull();
+    settle(game);
     expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
     answer(game, false);
     resolveAll(game);
@@ -268,6 +273,8 @@ describe("Abandoned Hall: when a player plays a spell, they may give a unit they
     placeAt(game, 0, "p2", [enemy!]);
     giveTurn(game, "p1");
     game.play(testSpell.id, { seat: "p1" });
+    expect(game.state.pendingDecision).toBeNull();
+    settle(game);
     expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo", seat: "p1" });
     answer(game, true);
     resolveAll(game);

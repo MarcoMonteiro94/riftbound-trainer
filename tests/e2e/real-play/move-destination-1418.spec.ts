@@ -61,23 +61,24 @@ test("Ride The Wind asks the destination while it is played", async ({ page, pro
   await decision.getByRole("button", { name: "Minimize" }).click();
   await page.getByRole("button", { name: "Move here: Your Base" }).click();
 
-  // The Chain tells the destination next to the target until the spell resolves.
+  // The Chain tells the destination next to the target while the spell is on top.
   const items = page.getByRole("list", { name: "Chain items", includeHidden: true });
   await expect(items).toContainText("Ravenbloom Student to Base");
   const action = page.getByTestId("chain-action").first();
   await expect(action).toHaveText("Resolve");
-  // Not moved yet: the destination is known before anyone lets it resolve. The Student's
-  // "when you play a spell" trigger sits on top and resolves first.
-  expect(await studentIn(page, /Sandswept Tomb/)).not.toBe("");
-  await action.click();
   // Desktop: the central band says where the top spell moves the unit.
-  if (test.info().project.name === "desktop") {
+  if (project === "desktop") {
     await expect(page.getByTitle("Ravenbloom Student to Base")).toBeVisible();
   } else {
     await page.getByRole("button", { name: "Show chain" }).click();
     await expect(items.getByText("Ravenbloom Student to Base")).toBeVisible();
   }
-  await shot(page, `${test.info().project.name}-3-on-the-chain`);
+  // Not moved yet: the destination is known before anyone lets it resolve. By 420.4.a the
+  // spell resolves first; the Student's "when you play a spell" trigger goes on the Chain after.
+  expect(await studentIn(page, /Sandswept Tomb/)).not.toBe("");
+  await shot(page, `${project}-3-on-the-chain`);
+  await action.click();
+  await expect(action).toHaveText("Resolve");
   await action.click();
 
   // It moves without a second question and is readied.

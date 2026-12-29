@@ -532,7 +532,13 @@ function performIntent(
       }
       draft.seq = state.seq + 1;
     });
-    return { intent, state: next, events: [...decided, ...events] };
+    // `cardResolved` is engine-internal: the trigger event is consumed inside
+    // settleChain and never leaves the engine's public event stream.
+    return {
+      intent,
+      state: next,
+      events: [...decided, ...events].filter((event) => event.kind !== "cardResolved"),
+    };
   } catch (error) {
     if (!(error instanceof AwaitReplacementChoice)) throw error;
     const events = [...decided];

@@ -433,6 +433,12 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
           event.playedVia === "flow" ? " with Flow" : ""
         }`;
         break;
+      case "cardResolved":
+        // Engine-internal trigger event (420.4.a), not shown in the public log.
+        seat = event.seat;
+        minor = true;
+        text = `${card(event.card, "A card")} finished resolving`;
+        break;
       case "playedCardEntered":
         seat = event.seat;
         minor = true;

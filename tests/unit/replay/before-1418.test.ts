@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MatchSession } from "@/lib/sim/online/session";
+import { MatchSession, ReplayDriftError } from "@/lib/sim/online/session";
 import { replayDefinitions } from "@/lib/sim/replay/definitions";
 import { matchReplaySchema } from "@/lib/sim/replay/format";
 import { loadReplayTimeline } from "@/lib/sim/replay/timeline";
@@ -22,18 +22,21 @@ describe("a match recorded before #1418", () => {
     if (last !== null) expect(() => timeline.stateAt(last)).not.toThrow();
   });
 
-  it("is rebuilt from the stored log and keeps asking the old way", () => {
-    const session = MatchSession.fromPersisted(
-      {
-        id: "before-1418",
-        config: recorded.config,
-        intents: recorded.intents as never,
-        seq: undefined,
-        status: "finished",
-        finalHash: recorded.finalHash,
-      } as never,
-      replayDefinitions(recorded.config),
-    );
-    expect(session.state.status.kind).toBe("finished");
+  it("no longer rebuilds after #1540 moved card-played triggers to after resolution (420.4.a)", () => {
+    // #1540: o gatilho de Windsinger deixa de ocupar um id antes da carta entrar em jogo,
+    // então o registro antigo pede c149 quando o motor novo criou c148.
+    expect(() =>
+      MatchSession.fromPersisted(
+        {
+          id: "before-1418",
+          config: recorded.config,
+          intents: recorded.intents as never,
+          seq: undefined,
+          status: "finished",
+          finalHash: recorded.finalHash,
+        } as never,
+        replayDefinitions(recorded.config),
+      ),
+    ).toThrow(ReplayDriftError);
   });
 });

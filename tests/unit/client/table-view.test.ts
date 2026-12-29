@@ -269,8 +269,8 @@ describe("gear attached to a unit (#618)", () => {
     const view = gearCombat();
     const pit = view.battlefields.find((b) => b.yourUnits.some((u) => u.id === "c83"))!;
     const unit = pit.yourUnits.find((u) => u.id === "c83")!;
-    expect(unit.equipped?.map((g) => [g.id, g.name])).toEqual([["c113", "Long Sword"]]);
-    expect(pit.gear.map((g) => g.id)).not.toContain("c113");
+    expect(unit.equipped?.map((g) => [g.id, g.name])).toEqual([["c112", "Long Sword"]]);
+    expect(pit.gear.map((g) => g.id)).not.toContain("c112");
     expect(unit.label).toMatch(/, with Long Sword attached$/);
   });
 

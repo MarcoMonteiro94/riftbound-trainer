@@ -71,7 +71,6 @@ import {
   type CardDefinitionMap,
   type CardInstanceId,
   type ChainItem,
-  type ChainItemId,
   type ContinuousEffect,
   type Cost,
   type DecisionValue,
@@ -79,7 +78,9 @@ import {
   type GameState,
   type Location,
   type PendingTrigger,
+  type PlayOrigin,
   type Seat,
+  type TurnCardPlayCounts,
 } from "../types";
 import { readable } from "../readable";
 import { trashZoneFor } from "../trash";
@@ -98,6 +99,7 @@ import {
   matchesFilter,
   MIGHTY_THRESHOLD,
   objectsMatching,
+  type BoundValue,
   type EvalContext,
 } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
@@ -118,11 +120,52 @@ import {
   markAbilityUsed,
 } from "./passives";
 import { pushCarriedTrigger } from "./reflexive";
-import { applyTurnEvent, cloneTurnCounters, countForTriggerOrdinal } from "../turn-counters";
+import {
+  applyTurnEvent,
+  cardPlayCountsAfter,
+  cardPlayedCountForTrigger,
+  cloneTurnCounters,
+  countForTriggerOrdinal,
+} from "../turn-counters";
 import type { TurnCounters } from "../types";
 
 /** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
 const PLAY_ABILITY = "playAbility";
+
+/**
+ * 420.4.a: what the triggers of a card resolved need to keep reading about
+ * the played card once it has left the Chain (cost paid, chosen targets, play
+ * location, play-time bindings, the ordinal of its play). Carried privately on
+ * the internal `cardResolved` event; never serialized to clients.
+ */
+export interface PlayedCardMeta {
+  readonly card: CardInstanceId;
+  readonly defId: string;
+  readonly token: boolean;
+  readonly origin?: PlayOrigin;
+  readonly location?: Location;
+  readonly hiddenAt?: CardInstanceId;
+  readonly paidCost?: Cost;
+  readonly chosen: readonly CardInstanceId[];
+  readonly frameBindings?: Readonly<Record<string, BoundValue>>;
+  readonly paidAdditional?: readonly string[];
+  readonly playCountsBefore?: TurnCardPlayCounts;
+}
+
+const PLAYED_META = Symbol("rb.playedCardMeta");
+
+export function attachPlayedMeta<E extends GameEvent>(event: E, meta: PlayedCardMeta): E {
+  Object.defineProperty(event, PLAYED_META, {
+    value: meta,
+    enumerable: false,
+    configurable: true,
+  });
+  return event;
+}
+
+export function playedMetaOf(event: GameEvent): PlayedCardMeta | undefined {
+  return (event as unknown as Record<symbol, PlayedCardMeta | undefined>)[PLAYED_META];
+}
 
 /** The decision continuation that orders a player's triggers (383.3.d). */
 export const TRIGGER_ORDER_CONTINUATION = "triggerOrder";
@@ -235,7 +278,12 @@ function eventFacts(event: GameEvent, state: GameState): Partial<EvalContext> {
     ]?: EvalContext[K];
   };
   const facts: MutableFacts = {};
-  if (event.kind === "cardPlayed" && event.origin !== undefined) facts.eventOrigin = event.origin;
+  if (
+    (event.kind === "cardResolved" || event.kind === "cardPlayed") &&
+    event.origin !== undefined
+  ) {
+    facts.eventOrigin = event.origin;
+  }
   if (event.kind === "drew" || event.kind === "cardsDrawn") {
     facts.eventCardCount = event.cards.length;
   }
@@ -268,6 +316,7 @@ function eventFacts(event: GameEvent, state: GameState): Partial<EvalContext> {
 /** The objects `event` concerns, which a trigger's `filter` and `role` look at. */
 function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId[] {
   switch (event.kind) {
+    case "cardResolved":
     case "cardPlayed":
       return [event.card];
     case "attached":
@@ -442,7 +491,11 @@ function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[]
  * the item carries no Location.
  */
 function playedLocation(state: GameState, event: GameEvent): Location | null {
-  if (event.kind !== "cardPlayed") return null;
+  if (event.kind === "cardResolved") {
+    const meta = playedMetaOf(event);
+    if (meta !== undefined) return meta.location ?? null;
+  }
+  if (event.kind !== "cardResolved" && event.kind !== "cardPlayed") return null;
   const item = state.chain.items.find((candidate) => candidate.id === event.item);
   if (!item) return null;
   const location = (item.payload as { readonly location?: unknown }).location;
@@ -483,7 +536,9 @@ function playedBattlefield(state: GameState, event: GameEvent): CardInstanceId |
 
 /** The battlefield `event` names (including the Location a `cardPlayed` was played to), or null. */
 function eventBattlefieldOf(event: GameEvent, state: GameState): CardInstanceId | null {
-  if (event.kind === "cardPlayed") return playedBattlefield(state, event);
+  if (event.kind === "cardResolved" || event.kind === "cardPlayed") {
+    return playedBattlefield(state, event);
+  }
   return battlefieldOf(event);
 }
 
@@ -603,8 +658,8 @@ export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
 interface Source {
   readonly id: CardInstanceId;
   readonly state: GameState;
-  /** The card is being played: only its own Play Effects work (383.4.a). */
-  readonly playedAs?: ChainItemId;
+  /** 420.4.a: this is the card whose play just completed its resolution. */
+  readonly playedSelf?: true;
 }
 
 /**
@@ -619,7 +674,7 @@ function keywordCandidate(
   locate: Locate,
 ): boolean {
   if (!KEYWORD_TRIGGER_EVENTS.has(event.kind)) return false;
-  if (event.kind === "cardPlayed") return id === event.card;
+  if (event.kind === "cardResolved" || event.kind === "cardPlayed") return id === event.card;
   return onBoard(locate(state, id));
 }
 
@@ -643,7 +698,7 @@ function sourcesFor(
       where?.zone === "banishment" ||
       where?.zone === "championZone" ||
       (where?.zone === "mainDeck" && lookedInDeck(event, id)) ||
-      (event.kind === "cardPlayed" && event.card === id)
+      ((event.kind === "cardResolved" || event.kind === "cardPlayed") && event.card === id)
     );
   };
   const sources: Source[] = (Object.keys(after.cards) as CardInstanceId[])
@@ -657,10 +712,8 @@ function sourcesFor(
     }
   }
   return sources.map((source) =>
-    event.kind === "cardPlayed" &&
-    source.id === event.card &&
-    locate(source.state, source.id)?.zone === "chain"
-      ? { ...source, playedAs: event.item }
+    (event.kind === "cardResolved" || event.kind === "cardPlayed") && source.id === event.card
+      ? { ...source, playedSelf: true as const }
       : source,
   );
 }
@@ -697,6 +750,8 @@ function designationOf(
  */
 function namesEvent(trigger: TriggerCondition, kind: GameEvent["kind"]): boolean {
   const named = trigger.event;
+  // 420.4.a: "when a card is played" is the act completed by its resolution.
+  if (named === "cardPlayed") return kind === "cardResolved";
   if (named === kind || (named === "drew" && kind === "cardsDrawn")) return true;
   // 383.4.e–f: an Attack or Defend Trigger also sees the unit that gains the designation
   // after the Combat opened (`unitDesignated`), not only the ones there when it opens.
@@ -846,7 +901,12 @@ function triggersOn(
   }
   if (trigger.playedTo !== undefined) {
     const location = playedLocation(after, event);
-    if (event.kind !== "cardPlayed" || location?.kind !== trigger.playedTo) return null;
+    if (
+      (event.kind !== "cardResolved" && event.kind !== "cardPlayed") ||
+      location?.kind !== trigger.playedTo
+    ) {
+      return null;
+    }
   }
   if (trigger.destination !== undefined) {
     if (event.kind !== "unitMoved" || event.to.kind !== "battlefield") return null;
@@ -940,6 +1000,12 @@ function readsPlayOrigin(value: unknown): boolean {
   return Object.values(record).some(readsPlayOrigin);
 }
 
+/** The play-time frame pieces a Play Effect reads (`showedOff`, paid additional costs). */
+interface PlayedFrameFacts {
+  readonly bindings?: Readonly<Record<string, BoundValue>>;
+  readonly paidAdditional?: readonly string[];
+}
+
 /** Whether a step program reads a `{ bound }` named `name`. */
 function readsBinding(value: unknown, name: string): boolean {
   if (Array.isArray(value)) return value.some((child) => readsBinding(child, name));
@@ -947,48 +1013,6 @@ function readsBinding(value: unknown, name: string): boolean {
   return Object.entries(value).some(([key, child]) =>
     key === "bound" && typeof child === "string" ? child === name : readsBinding(child, name),
   );
-}
-
-/**
- * The state a played permanent will be in once it enters the board: its
- * Play Effects read keywords granted by passives ("other friendly units have
- * [Vision]") while the card is still on the Chain (383.4.a).
- */
-function playedOnBoardState(state: GameState, cardId: CardInstanceId): GameState {
-  if (!Object.hasOwn(state.cards, cardId)) return state;
-  const item = state.chain.items.find(
-    (candidate) => candidate.kind === "card" && candidate.sourceId === cardId,
-  );
-  if (item === undefined) return state;
-  const payload = item.payload as { readonly type?: unknown; readonly location?: unknown };
-  const location = payload.location as Location | undefined;
-  if (location === undefined || location === null) return state;
-  if (location.kind === "base") {
-    if (state.players[location.seat].base.includes(cardId)) return state;
-    return {
-      ...state,
-      players: {
-        ...state.players,
-        [location.seat]: {
-          ...state.players[location.seat],
-          base: [...state.players[location.seat].base, cardId],
-        },
-      },
-    };
-  }
-  if (location.kind !== "battlefield") return state;
-  const index = state.battlefields.findIndex((bf) => bf.card === location.id);
-  if (index < 0) return state;
-  const battlefield = state.battlefields[index]!;
-  if (battlefield.units.includes(cardId) || battlefield.gear.includes(cardId)) return state;
-  const unit = payload.type === "playUnit";
-  const battlefields = state.battlefields.map((candidate, at) => {
-    if (at !== index) return candidate;
-    return unit
-      ? { ...candidate, units: [...candidate.units, cardId] }
-      : { ...candidate, gear: [...candidate.gear, cardId] };
-  });
-  return { ...state, battlefields };
 }
 
 /** A Play Effect: "when you play me" (383.4.a). */
@@ -1001,11 +1025,9 @@ function isPlayEffect(ability: TriggeredAbility): boolean {
  * Play Effects of that card (they read them as `showedOff`).
  */
 function playBindings(
-  state: GameState,
-  playedAs: ChainItemId | undefined,
+  frame: PlayedFrameFacts | undefined,
   keywords: readonly KeywordInstance[],
 ): Pick<PendingTrigger, "bindings" | "paidAdditional"> | Record<string, never> {
-  const frame = state.chain.items.find((item) => item.id === playedAs)?.frame;
   const defaults = Object.fromEntries(
     keywords
       .filter((keyword) => keyword.id === "showOff")
@@ -1026,6 +1048,20 @@ function playBindings(
       : { bindings: Object.fromEntries(Object.entries(shown)) }),
     ...(hasPaid ? { paidAdditional: [...paid!] } : {}),
   };
+}
+
+/** The play-time frame facts of a Play Effect (from its `cardResolved` metadata). */
+function playedFrameOf(
+  event: GameEvent,
+  source: Source,
+  state: GameState,
+): PlayedFrameFacts | undefined {
+  if (source.playedSelf !== true) return undefined;
+  const meta = event.kind === "cardResolved" ? playedMetaOf(event) : undefined;
+  if (meta !== undefined)
+    return { bindings: meta.frameBindings, paidAdditional: meta.paidAdditional };
+  if (event.kind !== "cardResolved" && event.kind !== "cardPlayed") return undefined;
+  return state.chain.items.find((item) => item.id === event.item)?.frame;
 }
 
 /** Within its limit (383.3.e, 386.3), counting what triggered earlier in this batch. */
@@ -1114,6 +1150,9 @@ export function collectTriggers(
   const runningCounters = needsOrdinal ? cloneTurnCounters((before ?? after).turnCounters) : null;
   for (const event of events) {
     if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
+    // The finalization event counts for 420.4.b but is not a trigger (420.4.a).
+    if (event.kind === "cardPlayed") continue;
+    const playMeta = event.kind === "cardResolved" ? playedMetaOf(event) : undefined;
     let previousCounters: ReturnType<typeof cloneTurnCounters> | null = null;
     if (runningCounters !== null) {
       previousCounters = cloneTurnCounters(runningCounters as unknown as TurnCounters);
@@ -1130,6 +1169,14 @@ export function collectTriggers(
     ): boolean => {
       const nth = trigger.nth ?? (trigger.first === true ? 1 : undefined);
       if (nth === undefined || already) return true;
+      if (event.kind === "cardResolved") {
+        const playBefore = playMeta?.playCountsBefore;
+        if (playBefore === undefined) return true;
+        const playAfter = cardPlayCountsAfter(playBefore, defs[event.defId], playMeta!.token);
+        const previous = cardPlayedCountForTrigger(playBefore, trigger);
+        const current = cardPlayedCountForTrigger(playAfter, trigger);
+        return previous < nth && current >= nth;
+      }
       if (previousCounters === null || runningCounters === null) return true;
       const previous = countForTriggerOrdinal(
         previousCounters as unknown as TurnCounters,
@@ -1147,9 +1194,9 @@ export function collectTriggers(
     };
     // A token can become a copy after it was played. Play Effects see the
     // definition it had at play time, including when matching other sources.
-    const played = event.kind === "cardPlayed" ? after.cards[event.card] : undefined;
+    const played = event.kind === "cardResolved" ? after.cards[event.card] : undefined;
     const state =
-      event.kind === "cardPlayed" && played?.token && played.defId !== event.defId
+      event.kind === "cardResolved" && played?.token && played.defId !== event.defId
         ? { ...after, cards: { ...after.cards, [event.card]: { ...played, defId: event.defId } } }
         : after;
     const lookBack = lookBackOf(event, before);
@@ -1159,6 +1206,18 @@ export function collectTriggers(
       event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {};
     const facts = eventFacts(event, state);
     const actor = playerOf(event, after, lookBack);
+    const playedCardFact: EvalContext["playedCard"] =
+      event.kind === "cardResolved"
+        ? {
+            id: event.card,
+            controller: event.seat,
+            chosen: playMeta?.chosen ?? [],
+            ...(playMeta?.paidCost === undefined ? {} : { paidCost: playMeta.paidCost }),
+            ...((playMeta?.origin ?? event.origin) === undefined
+              ? {}
+              : { origin: playMeta?.origin ?? event.origin }),
+          }
+        : undefined;
     for (const source of sourcesFor(event, state, defs, locate, lookBack)) {
       if (options.onlySources !== undefined && !options.onlySources.has(source.id)) continue;
       const instance = source.state.cards[source.id]!;
@@ -1181,29 +1240,21 @@ export function collectTriggers(
         ...eventBattlefield,
         ...movedLocations,
         ...facts,
+        ...(playedCardFact === undefined ? {} : { playedCard: playedCardFact }),
       };
-      const playedFrame =
-        source.playedAs === undefined
-          ? undefined
-          : state.chain.items.find((item) => item.id === source.playedAs)?.frame;
+      const playedFrame = playedFrameOf(event, source, state);
       const abilityEvalCtx: EvalContext =
         playedFrame === undefined
           ? evalCtx
           : {
               ...evalCtx,
-              bindings: { ...evalCtx.bindings, ...playedFrame.bindings },
+              bindings: { ...evalCtx.bindings, ...(playedFrame.bindings ?? {}) },
               ...(playedFrame.paidAdditional === undefined
                 ? {}
                 : { paidAdditional: playedFrame.paidAdditional }),
             };
       // Vision and Temporary: the abilities of its keywords that name this event.
-      // A played permanent reads keywords as it will be on the board (a passive
-      // like "other friendly units have [Vision]" reaches it while still on the Chain).
-      const keywordState =
-        event.kind === "cardPlayed" && source.playedAs !== undefined
-          ? playedOnBoardState(source.state, source.id)
-          : source.state;
-      const sourceKeywords = keywordsFor(keywordState, source.id);
+      const sourceKeywords = keywordsFor(source.state, source.id);
       const derived =
         keywordCandidate(event, source.state, source.id, locate) &&
         Object.hasOwn(defs, instance.defId)
@@ -1216,10 +1267,11 @@ export function collectTriggers(
         (ability) => ability.kind === "triggered",
       );
       const equipment =
-        // 420.4.a: um token jogado já está no board quando `cardPlayed` sai, então
-        // não tem `playedAs`; ele também qualifica para os Play Effects (#753).
-        event.kind === "cardPlayed" &&
-        (source.playedAs !== undefined || (instance.token === true && event.card === source.id))
+        // 420.4.a: um token jogado já está no board quando `cardPlayed` sai; ele
+        // também qualifica para os Play Effects (#753).
+        event.kind === "cardResolved" &&
+        source.playedSelf === true &&
+        (source.id === event.card || (instance.token === true && event.card === source.id))
           ? equipmentPlayEffects(sourceKeywords)
           : [];
       const dependent = Object.hasOwn(defs, instance.defId)
@@ -1252,7 +1304,7 @@ export function collectTriggers(
         ) {
           continue;
         }
-        if (source.playedAs !== undefined) {
+        if (source.playedSelf === true) {
           if (!isPlayEffect(ability)) continue;
         } else if (!worksAt(where, ability)) {
           continue;
@@ -1272,7 +1324,7 @@ export function collectTriggers(
           controller,
           event,
           state,
-          source.playedAs === undefined ? evalCtx : abilityEvalCtx,
+          source.playedSelf === true ? abilityEvalCtx : evalCtx,
           lookBack,
           () =>
             effectsFor(state).some(
@@ -1317,7 +1369,7 @@ export function collectTriggers(
             const key = abilityUseKey(source.id, ability.id, limitSeat);
             counted.set(key, (counted.get(key) ?? 0) + 1);
           }
-          const play = playBindings(state, source.playedAs, sourceKeywords);
+          const play = playBindings(playedFrame, sourceKeywords);
           const bindings =
             subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
               ? play.bindings
@@ -1346,12 +1398,11 @@ export function collectTriggers(
             abilityId: ability.id,
             ...(ability.printedLine === undefined ? {} : { printedLine: ability.printedLine }),
             ...(printed.includes(ability) ? {} : { ability }),
-            ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
             ...(bindings === undefined ? {} : { bindings }),
             ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
             ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
             ...(named === null ? {} : { eventBattlefield: named }),
-            ...(event.kind === "cardPlayed" &&
+            ...(event.kind === "cardResolved" &&
             event.card === source.id &&
             event.origin === "facedown" &&
             named !== null
@@ -1362,7 +1413,7 @@ export function collectTriggers(
               ? { eventPlayer: actor }
               : {}),
             ...(limitSeat === undefined ? {} : { limitSeat }),
-            ...(event.kind === "cardPlayed" &&
+            ...(event.kind === "cardResolved" &&
             event.origin !== undefined &&
             readsPlayOrigin(ability.effect)
               ? { eventOrigin: event.origin }
@@ -1375,7 +1426,11 @@ export function collectTriggers(
     if (options.skipDelayed === true) continue;
     for (const delayed of delayedTriggers(state, true)) {
       if (delayed.once && counted.has(delayed.id)) continue;
-      const evalCtx = { ...delayedEvalContext(delayed, defs, rules), ...facts };
+      const evalCtx = {
+        ...delayedEvalContext(delayed, defs, rules),
+        ...facts,
+        ...(playedCardFact === undefined ? {} : { playedCard: playedCardFact }),
+      };
       const source: Source = { id: delayed.sourceId, state };
       const { ability } = delayed;
       const limitSeat = ability.limit?.perPlayer === true ? delayed.controller : undefined;

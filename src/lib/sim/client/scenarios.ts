@@ -420,7 +420,7 @@ const INCINERATE_INTENTS: readonly IntentInput[] = [
   {
     type: "standardMove",
     seat: "p2",
-    unitIds: ["c134"],
+    unitIds: ["c133"],
     destination: { kind: "battlefield", id: "c33" },
   },
   { type: "passFocus", seat: "p2" },
@@ -641,6 +641,7 @@ export const SCENARIO_IDS = [
   "tideturner-gust",
   "hidden-astral-heron",
   "hall-discipline-defy",
+  "discipline-response",
   "guardian-angel",
   "base-gear-1337",
   "unit-gear-1342",
@@ -714,7 +715,7 @@ const LONG_SWORD: CardDefinition = {
 /**
  * Turn 5 of `OPPONENT_HOLDS_A_BATTLEFIELD`, with p1's spells swapped for Long
  * Sword: p1 plays Doran's Shield (c109, left unattached at the Base), attaches
- * a Long Sword (c113) to c83 by Quick-Draw and attacks p2's battlefield c5
+ * a Long Sword (c112) to c83 by Quick-Draw and attacks p2's battlefield c5
  * with it. Combat, p1 holds Focus.
  */
 const GEAR_COMBAT_INTENTS: readonly IntentInput[] = [
@@ -1827,6 +1828,9 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passFocus", seat: "p1" },
       { type: "passFocus", seat: "p2" },
       { type: "playCard", seat: "p1", cardId: "c73", payWith: [...PAY_C78_C79] },
+      // 420.4.a: the spell resolves first; the Hall trigger goes on the chain after it.
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
     ],
   },
   "tideturner-gust": {
@@ -1876,7 +1880,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   "hall-discipline-defy": {
     description:
-      "Turn 3 (#629): you hold Abandoned Hall with a unit there and play Discipline; answer the Hall's prompt, and the opponent can Defy Discipline.",
+      "Turn 3 (#629, 420.4.a): you hold Abandoned Hall with a unit there and play Discipline; the opponent passes (they could Defy it before it resolves), and once it resolves the Hall asks its optional prompt.",
     config: P2_CALM_RUNES,
     defs: {
       ...DECK_DEFS,
@@ -1888,6 +1892,26 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     intents: [
       ...HOLD_BATTLEFIELD_T3,
       { type: "playCard", seat: "p1", cardId: "c72", payWith: [...PAY_C78_C79] },
+      // 420.4.a: Discipline resolves first; only then does the Hall trigger ask.
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "discipline-response": {
+    description:
+      "Turn 3 (#629, #992): you played Discipline; before it resolves (420.4.a) it is on the Chain and the opponent holds Priority with Defy legal.",
+    config: P2_CALM_RUNES,
+    defs: {
+      ...DECK_DEFS,
+      "b-bf-3": realCard("Abandoned Hall", "b-bf-3"),
+      "a-reaction": realCard("Discipline", "a-reaction"),
+      "b-reaction": realCard("Defy", "b-reaction"),
+    },
+    viewer: "p1",
+    intents: [
+      ...HOLD_BATTLEFIELD_T3,
+      { type: "playCard", seat: "p1", cardId: "c72", payWith: [...PAY_C78_C79] },
+      { type: "passPriority", seat: "p1" },
     ],
   },
   "guardian-angel": {
