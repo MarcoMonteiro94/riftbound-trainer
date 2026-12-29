@@ -662,6 +662,7 @@ export function chooseOptionalKeywords(
       if (request === null) continue;
       // The objects a non-pool cost pays with are chosen before the yes/no,
       // so "yes" completes the play (as printed additional costs do).
+      const earlierAwaits = env.hasAwaitingChoice?.() === true;
       if (
         choice.cost !== undefined &&
         item.sourceId !== undefined &&
@@ -676,11 +677,16 @@ export function chooseOptionalKeywords(
           taken,
         ) === "waiting"
       ) {
+        if (choice.cost !== undefined && earlierAwaits) env.markPendingCostChoice?.();
         break;
       }
+      const earlierAwaitsYes = env.hasAwaitingChoice?.() === true;
       const yes = choose(optionalChoiceKey(choice.choiceKey ?? choice.id), seat, request);
       // Awaiting the answer: the questions after it are asked once it is known.
-      if (yes === undefined) break;
+      if (yes === undefined) {
+        if (choice.cost !== undefined && earlierAwaitsYes) env.markPendingCostChoice?.();
+        break;
+      }
       if (yes !== true) {
         if (choice.cost !== undefined) {
           const choices = costChoiceMapOf(item as ChainItem);

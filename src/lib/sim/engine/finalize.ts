@@ -91,6 +91,10 @@ export interface FinalizationEnv {
   readonly assumeChoosesSource?: true;
   /** Objects the play could choose as targets now (pricing before the choice, 356.4). */
   readonly possibleTargets?: readonly CardInstanceId[];
+  /** Step 2: an optional cost choice was left for later (an earlier choice awaits). */
+  readonly markPendingCostChoice?: () => void;
+  /** Step 2: whether a choice is already awaiting the player in this run. */
+  readonly hasAwaitingChoice?: () => boolean;
 }
 
 /**
@@ -177,6 +181,8 @@ export interface FinalizationResult {
    * with the answer in `answers`.
    */
   readonly awaiting?: AwaitedChoice;
+  /** An optional choice that can change the total was left undecided (an earlier answer awaits). */
+  readonly costChoicePending?: true;
 }
 
 /** The item `id` on the chain, as a draft. */
@@ -284,10 +290,15 @@ export function runFinalization(
   baseEnv: FinalizationEnv,
 ): FinalizationResult {
   let awaiting: AwaitedChoice | undefined;
+  let costChoicePending = false;
   const choiceEvents: GameEvent[] = [];
   const env: FinalizationEnv = {
     ...baseEnv,
     events: choiceEvents,
+    markPendingCostChoice: () => {
+      costChoicePending = true;
+    },
+    hasAwaitingChoice: () => awaiting !== undefined,
     choose: (key, seat, choice) => {
       const given = request.answers?.[key];
       if (given !== undefined) {
@@ -323,7 +334,8 @@ export function runFinalization(
   // play before the first question (358.5).
   const affectsCost =
     awaiting !== undefined &&
-    (awaiting.key.startsWith("cost:component:") ||
+    (costChoicePending ||
+      awaiting.key.startsWith("cost:component:") ||
       awaiting.key.startsWith("addcost:") ||
       awaiting.key.startsWith("optionalcost:") ||
       // A "yes" that pays (an optional additional cost, maybe with a discount
@@ -366,6 +378,7 @@ export function runFinalization(
     cost,
     events: [...choiceEvents, ...events],
     ...(awaiting === undefined ? {} : { awaiting }),
+    ...(costChoicePending ? { costChoicePending: true as const } : {}),
   };
 }
 
@@ -785,7 +798,10 @@ export function finalizeOrAsk(
     const awaiting = trial!.awaiting;
     if (awaiting !== undefined) {
       const trialState = readable(draft as Draft<GameState>) as GameState;
-      if (costMayDependOnTargets(trialState, trial!.item, env.defs, env.rules.effectProviders)) {
+      if (
+        trial!.costChoicePending === true ||
+        costMayDependOnTargets(trialState, trial!.item, env.defs, env.rules.effectProviders)
+      ) {
         const completion = findCompletion(baseState, request, hooks, env);
         if (!completion.ok) {
           env.reject(
@@ -833,6 +849,7 @@ export function finalizeOrAsk(
         // of answers is legal and payable; otherwise the play is rejected now.
         let offered = awaiting.request;
         if (
+          trial!.costChoicePending === true ||
           costMayDependOnTargets(
             trialState ?? baseState,
             trial!.item,

@@ -996,10 +996,14 @@ export const chooseCostComponents: ChooseHook = (draft, item, env) => {
   }
   for (const effect of effects) {
     if (chosen[effect.id] !== undefined) continue;
+    const earlierAwaits = env.hasAwaitingChoice?.() === true;
     const answer = env.choose(costComponentKey(effect.id), item.controller, {
       kind: "chooseCostComponent",
     });
-    if (answer === undefined) return;
+    if (answer === undefined) {
+      if (earlierAwaits) env.markPendingCostChoice?.();
+      return;
+    }
     if (answer !== "Energy" && answer !== "Power") {
       throw new InternalEngineError(`Unexpected cost component answer ${String(answer)}`);
     }
@@ -1196,10 +1200,14 @@ export const chooseOptionalAdditionalComponents: ChooseHook = (draft, item, env)
       ? { ...(raw as Record<string, unknown>) }
       : {};
   for (const key of keys) {
+    const earlierAwaits = env.hasAwaitingChoice?.() === true;
     const answer = env.choose(costComponentKey(key), item.controller, {
       kind: "chooseCostComponent",
     });
-    if (answer === undefined) return;
+    if (answer === undefined) {
+      if (earlierAwaits) env.markPendingCostChoice?.();
+      return;
+    }
     if (answer !== "Energy" && answer !== "Power") {
       throw new InternalEngineError(`Unexpected cost component answer ${String(answer)}`);
     }

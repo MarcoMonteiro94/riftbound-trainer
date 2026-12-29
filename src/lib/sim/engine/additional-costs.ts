@@ -598,7 +598,13 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
       }
       const before = { ...(choices[spec.id] ?? {}) };
       const beforeLocations = [...(locations[spec.id] ?? [])];
-      if (select(spec, parts, firstOptions) === "waiting") return;
+      const earlierAwaits = env.hasAwaitingChoice?.() === true;
+      if (select(spec, parts, firstOptions) === "waiting") {
+        // An earlier choice awaits: this cost's yes/no is still undecided and
+        // the total may change; the caller tests the completions (358.5).
+        if (earlierAwaits) env.markPendingCostChoice?.();
+        return;
+      }
       const total = affordableTotal(choices);
       if (total === null) {
         if (Object.keys(before).length === 0) delete choices[spec.id];
@@ -615,6 +621,7 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
       // Mark it paid while asking: the trial run continues through the total
       // and payment (a `fromPaid` discount makes the play affordable only after
       // this yes, e.g. Atakhan). A "no" restores the item.
+      const answeringEarlier = env.hasAwaitingChoice?.() === true;
       optionalIds.push(choiceId);
       paidIds.push(spec.id);
       item.payload = { ...item.payload, optionalCosts: [...optionalIds] };
@@ -628,7 +635,25 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
           use: { kind: "playCard" as const, cardType: def.type },
         },
       });
-      if (yes === undefined) return;
+      if (yes === undefined) {
+        // An earlier choice awaits: undo the trial payment marker and let the
+        // caller test the completions before asking anything (358.5, #1539).
+        if (answeringEarlier) env.markPendingCostChoice?.();
+        optionalIds.pop();
+        paidIds.pop();
+        if (Object.keys(before).length === 0) delete choices[spec.id];
+        else choices[spec.id] = before;
+        if (beforeLocations.length === 0) delete locations[spec.id];
+        else locations[spec.id] = beforeLocations;
+        item.payload = {
+          ...item.payload,
+          optionalCosts: [...optionalIds],
+          additionalChoices: { ...choices },
+          additionalCostLocations: { ...locations },
+        };
+        syncPaid(item, paidIds);
+        return;
+      }
       if (yes !== true) {
         optionalIds.pop();
         paidIds.pop();
