@@ -19,7 +19,7 @@ test.describe("Rules scenarios (#629)", () => {
     await expect(page.getByText("Astral Heron").first()).toBeVisible();
   });
 
-  test("Abandoned Hall + Discipline + Defy: the Hall asks before Defy can answer", async ({
+  test("Abandoned Hall + Discipline + Defy: the Hall asks after Discipline resolves (420.4.a)", async ({
     page,
   }) => {
     await page.goto("/practice?scenario=hall-discipline-defy");

@@ -13,11 +13,12 @@ import {
 } from "./support/starter-coverage";
 
 // Recorded with match seeds 1–3 and the separate bot seed 0xb07. #1388: a trigger that
-// chooses Pouty Poro now pays its Deflect (seed 1).
+// chooses Pouty Poro now pays its Deflect (seed 1). #1540 (420.4.a): "when you play" triggers
+// wait for the spell to resolve (seeds 1 and 3 re-pinned; seed 2 ends before a difference).
 const PINNED: Readonly<Record<number, string>> = {
-  1: "0ee798cb2202ed73",
+  1: "0d3d415a8dec13b4",
   2: "e96c561320aa3159",
-  3: "540363e04b02035f",
+  3: "31b75499a195670a",
 };
 
 describe("starter matches: Annie × Garen with the real cards (#106)", () => {

@@ -38,6 +38,7 @@ import {
   type Seat,
 } from "../../types";
 import type { PlayCostOverride } from "../../costs";
+import { cardPlayCountsBefore } from "../../turn-counters";
 import type { FixedAmount, BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
 import type { PoolCostExpr } from "../effect-ops";
@@ -522,6 +523,16 @@ function advance(
     throw new InternalEngineError("playCardFrom: an already-answered choice appeared awaiting");
   }
   const card = done.item.sourceId!;
+  const pendingItem = draft.chain.items.find((candidate) => candidate.id === done.itemId);
+  if (pendingItem !== undefined) {
+    pendingItem.playCountsBefore = cardPlayCountsBefore(
+      draft as GameState,
+      playSeat,
+      env.ctx.defs,
+      env.ctx.events,
+      env.ctx.recordedEvents,
+    );
+  }
   const events: GameEvent[] = [
     {
       kind: "cardPlayed",

@@ -40,6 +40,7 @@ import {
   type CardType,
   type ContinuousEffect,
   type CombatResult,
+  type Cost,
   type GameEvent,
   type GameState,
   type Location,
@@ -100,6 +101,18 @@ export interface EvalContext {
   readonly eventAttacker?: Seat;
   /** Where the triggering card was played from (`cardPlayed.origin`), read by `playOrigin`. */
   readonly eventOrigin?: PlayOrigin;
+  /**
+   * 420.4.a: the card whose play completed its resolution, when it already left
+   * the Chain: filters that read the played card (paid cost, chosen targets,
+   * play origin, default zone for a spell) read it here.
+   */
+  readonly playedCard?: {
+    readonly id: CardInstanceId;
+    readonly controller: Seat;
+    readonly origin?: PlayOrigin;
+    readonly paidCost?: Cost;
+    readonly chosen: readonly CardInstanceId[];
+  };
   /** The Combat Result of the triggering `combatEnded`, read by `combatResult`. */
   readonly eventCombatResult?: CombatResult;
   /** Excess Combat Damage of the triggering Combat, read by `excessDamageAssigned`. */
@@ -739,12 +752,19 @@ export function matchesFilter(
     // The branches of `anyOf` name their own types/zones: each branch applies
     // the usual zone of 355.9.a (a facedown card can match a branch with an
     // explicit `zone: "facedown"` even though its type is `unit`).
-  } else if (!options.anyZone && !inDefaultZone(state, objectId, def.type, where)) {
+  } else if (
+    !options.anyZone &&
+    !inDefaultZone(state, objectId, def.type, where) &&
+    ctx.playedCard?.id !== objectId
+  ) {
     return false;
   }
 
   if (filter.controller !== undefined) {
-    const controller = controllerOfObject(state, instance, where);
+    const controller =
+      ctx.playedCard?.id === objectId
+        ? ctx.playedCard.controller
+        : controllerOfObject(state, instance, where);
     if (controller === null) return false;
     const friendly = controller === ctx.controller;
     if (friendly !== (filter.controller === "friendly")) return false;
@@ -985,18 +1005,19 @@ export function matchesFilter(
     const conquered = state.conqueredThisTurn[ctx.controller].includes(objectId);
     if (conquered !== filter.conqueredThisTurn) return false;
   }
+  const playedOrigin =
+    ctx.playedCard?.id === objectId
+      ? (ctx.playedCard.origin ?? null)
+      : playOriginOf(state, objectId);
   if (filter.playedFromHand !== undefined) {
-    const origin = playOriginOf(state, objectId);
-    if (origin === null) return false;
-    if ((origin === "hand") !== filter.playedFromHand) return false;
+    if (playedOrigin === null) return false;
+    if ((playedOrigin === "hand") !== filter.playedFromHand) return false;
   }
   if (filter.playedFrom !== undefined) {
-    const origin = playOriginOf(state, objectId);
-    if (origin === null || origin !== filter.playedFrom) return false;
+    if (playedOrigin === null || playedOrigin !== filter.playedFrom) return false;
   }
   if (filter.playOrigin !== undefined) {
-    const origin = playOriginOf(state, objectId);
-    if (origin === null || origin !== filter.playOrigin) return false;
+    if (playedOrigin === null || playedOrigin !== filter.playOrigin) return false;
   }
   // Printed, granted and removed keywords (801.3, layer 3).
   if (
@@ -1076,12 +1097,27 @@ export function matchesFilter(
     }
   }
   if (filter.chosen !== undefined) {
-    const item = cardItemOf(state, objectId);
-    if (item === undefined || !hasChosenMatching(state, item, filter.chosen, ctx)) return false;
+    if (ctx.playedCard?.id === objectId) {
+      if (!ctx.playedCard.chosen.some((id) => matchesFilter(state, id, filter.chosen!, ctx))) {
+        return false;
+      }
+    } else {
+      const item = cardItemOf(state, objectId);
+      if (item === undefined || !hasChosenMatching(state, item, filter.chosen, ctx)) return false;
+    }
   }
   if (filter.paidCost !== undefined || filter.paidPowerCost !== undefined) {
-    const item = cardItemOf(state, objectId);
-    if (item === undefined || !paidCostMatches(item, filter)) return false;
+    if (ctx.playedCard?.id === objectId) {
+      const paid = ctx.playedCard.paidCost;
+      if (paid === undefined) return false;
+      if (filter.paidCost !== undefined && !compare(paid.energy, filter.paidCost)) return false;
+      if (filter.paidPowerCost !== undefined && !compare(paid.power.length, filter.paidPowerCost)) {
+        return false;
+      }
+    } else {
+      const item = cardItemOf(state, objectId);
+      if (item === undefined || !paidCostMatches(item, filter)) return false;
+    }
   }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
   if (filter.stunned !== undefined && (instance.stunned === true) !== filter.stunned) {

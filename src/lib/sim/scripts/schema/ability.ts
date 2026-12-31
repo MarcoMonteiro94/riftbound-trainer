@@ -261,9 +261,10 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
       ...base(),
       kind: z.literal("triggered"),
       trigger: triggerConditionSchema.refine(
-        (trigger) => !UNTRIGGERABLE_EVENTS.has(trigger.event),
+        (trigger) => !UNTRIGGERABLE_EVENTS.has(trigger.event) && trigger.event !== "cardResolved",
         {
-          message: "the engine's own events (cleanup, decisions) do not trigger abilities",
+          message:
+            "the engine's own events (cleanup, decisions, cardResolved) do not trigger abilities",
         },
       ),
       optional: z.literal(true).optional(),

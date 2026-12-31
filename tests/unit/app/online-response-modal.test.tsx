@@ -51,17 +51,9 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** p1's Discipline + Hall trigger on the Chain; p2 holds Priority with Defy legal. */
+/** p1's Discipline on the Chain; p2 holds Priority with Defy legal (420.4.a). */
 function p2ResponseController(options: { extraFlash?: boolean } = {}): MatchController {
-  const base = createScenarioController("hall-discipline-defy");
-  const decision = base.getState().pendingDecision!;
-  base.dispatch({
-    type: "decide",
-    seat: decision.seat,
-    decisionId: decision.id,
-    answer: true,
-  });
-  base.dispatch({ type: "passPriority", seat: "p1" });
+  const base = createScenarioController("discipline-response");
   if (options.extraFlash !== true) return base;
   const state = base.getState();
   const extraCardId = state.players.p2.hand.find((id) => id !== "c87")!;
@@ -142,9 +134,9 @@ describe("Online response dialog (Option A #992)", () => {
     expect(modal?.getAttribute("aria-modal")).toBe("true");
     const title = document.getElementById(modal!.getAttribute("aria-labelledby")!);
     const desc = document.getElementById(modal!.getAttribute("aria-describedby")!);
-    expect(title?.textContent).toBe("Abandoned Hall");
+    expect(title?.textContent).toBe("Discipline");
     expect(desc?.textContent?.length ?? 0).toBeGreaterThan(0);
-    expect(modal?.textContent).toContain("Respond to Bia's triggered ability");
+    expect(modal?.textContent).toContain("Respond to Bia's spell");
     expect(modal?.textContent).toContain("Bia has the Chain");
     expect(modal?.textContent).toContain("You can respond with");
     expect(modal?.textContent).toContain("Defy");
@@ -152,9 +144,9 @@ describe("Online response dialog (Option A #992)", () => {
     expect(modal?.textContent).toContain("1 Energy + Calm Power");
     expect(byTestId("response-primary")?.textContent).toContain("Respond with Defy");
     expect(byTestId("response-primary")?.tagName).toBe("BUTTON");
-    expect(byTestId("response-pass")?.textContent).toBe("Pass — let Abandoned Hall resolve");
+    expect(byTestId("response-pass")?.textContent).toBe("Pass — let Discipline resolve");
     expect(byTestId("response-pass-hint")?.textContent).toBe(
-      "Abandoned Hall resolves without a response.",
+      "Discipline resolves without a response.",
     );
     expect(byTestId("response-timer")?.textContent).toContain("No timer");
 
@@ -211,9 +203,9 @@ describe("Online response dialog (Option A #992)", () => {
     expect(byTestId("match-table")?.hasAttribute("aria-hidden")).toBe(false);
     const pill = byTestId<HTMLButtonElement>("response-pill");
     expect(pill).not.toBeNull();
-    expect(pill?.textContent).toContain("Respond to Abandoned Hall");
+    expect(pill?.textContent).toContain("Respond to Discipline");
     expect(document.activeElement).toBe(pill);
-    expect(byTestId("response-reopen-bar")?.textContent).toContain("Your Priority · Chain 2");
+    expect(byTestId("response-reopen-bar")?.textContent).toContain("Your Priority · Chain 1");
     expect(document.body.querySelector('[data-testid="response-pass"]')).toBeNull();
 
     // Pill reopens and focuses the selected legal response.
@@ -256,7 +248,7 @@ describe("Online response dialog (Option A #992)", () => {
           controller.defs[state.cards[item.sourceId]!.defId]?.name === "Defy",
       ),
     ).toBe(true);
-    expect(state.pendingDecision).not.toBeNull();
+    expect(state.pendingDecision).toBeNull();
     expect(dialog()).toBeNull();
   });
 
@@ -280,11 +272,11 @@ describe("Online response dialog (Option A #992)", () => {
 
     // Opponent card zoom: keyboard-style activation (detail 0, no pointer).
     const topCard = byTestId<HTMLButtonElement>("response-top-card")!;
-    expect(topCard.getAttribute("aria-label")).toBe("Zoom Abandoned Hall");
+    expect(topCard.getAttribute("aria-label")).toBe("Zoom Discipline");
     act(() => topCard.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
     let preview = document.body.querySelector<HTMLElement>('[aria-label*="large preview"]');
-    expect(preview?.getAttribute("aria-label")).toBe("Abandoned Hall, large preview");
-    expect(preview?.textContent).toContain("Abandoned");
+    expect(preview?.getAttribute("aria-label")).toBe("Discipline, large preview");
+    expect(preview?.textContent).toContain("Discipline");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Close preview");
     expect(dialog()).not.toBeNull();
     // Escape only closes the zoom; the modal and selection stay, nothing is dispatched.
@@ -386,12 +378,8 @@ describe("Online response dialog (Option A #992)", () => {
     renderResponse(controller, { extra: <PriorityNotice room={ROOM} seat="p2" /> });
     const notice = byTestId("online-priority-notice");
     expect(notice?.getAttribute("data-focus")).toBe("hero");
-    expect(byTestId("online-priority-hint")?.textContent).toBe(
-      "Respond to Abandoned Hall or Pass.",
-    );
+    expect(byTestId("online-priority-hint")?.textContent).toBe("Respond to Discipline or Pass.");
     act(() => byTestId<HTMLButtonElement>("response-minimize")!.click());
-    expect(byTestId("online-priority-hint")?.textContent).toBe(
-      "Respond to Abandoned Hall or Pass.",
-    );
+    expect(byTestId("online-priority-hint")?.textContent).toBe("Respond to Discipline or Pass.");
   });
 });

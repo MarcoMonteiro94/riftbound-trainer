@@ -111,7 +111,7 @@ type TriggeredKeyword = (typeof TRIGGERED_KEYWORDS)[number];
 
 /** The events whose triggers `collectTriggers` reads from keywords (Vision, Temporary, Deploy). */
 export const KEYWORD_TRIGGER_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
-  "cardPlayed",
+  "cardResolved",
   "stepStarted",
   "scored",
   "combatStarted",

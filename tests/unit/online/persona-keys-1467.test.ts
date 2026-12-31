@@ -4,6 +4,8 @@
  * pesos da versão, que ganharam termos de estilo; os resultados não mudaram.
  * #1489: os resultados mudaram com a heurística (erro plausível, Equip, Arise!); as chaves não.
  * #1524: a terceira persona passou de Diana para Vex: muda o deck na chave e o resultado.
+ * #1540: gatilhos de "quando você joga" entram na Chain depois da resolução (420.4.a); os
+ * resultados de kuroz7 e EclipseMain mudaram, as chaves não.
  */
 
 import { describe, expect, it } from "vitest";
@@ -40,10 +42,10 @@ describe("measurement keys and decisions (#1467)", () => {
           {
             "key": "r1-fixed|7|kuroz7|0|kennen-heart-of-the-tempest|heuristic|-|3cc2b79|facil|0|0|p1",
             "result": {
-              "botPoints": 7,
+              "botPoints": 3,
               "error": null,
               "points": 8,
-              "turns": 13,
+              "turns": 11,
               "won": true,
             },
           },
@@ -60,11 +62,11 @@ describe("measurement keys and decisions (#1467)", () => {
           {
             "key": "r1-fixed|7|EclipseMain|0|vex-gloomist|heuristic|-|7a2b652d|facil|0|0|p1",
             "result": {
-              "botPoints": 8,
+              "botPoints": 6,
               "error": null,
-              "points": 7,
-              "turns": 16,
-              "won": false,
+              "points": 8,
+              "turns": 15,
+              "won": true,
             },
           },
         ]

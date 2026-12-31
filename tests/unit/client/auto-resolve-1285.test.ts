@@ -247,7 +247,7 @@ function fakeTimers() {
 const lastLog = (controller: MatchController) => controller.getLog().at(-1)!;
 
 describe("Auto resolve rules (#1285)", () => {
-  it("passes for your own spell on top of a multi-item chain, then for your trigger", () => {
+  it("passes for your own spell, then for the trigger its resolution creates (420.4.a)", () => {
     const c = controllerFor(mix("trigger-unit", "p1-spell"), six("p2-unit"));
     reachMain(c, "p1");
     playAndResolve(c, "p1", "trigger-unit");
@@ -255,18 +255,23 @@ describe("Auto resolve rules (#1285)", () => {
 
     dispatch(c, playCardOf(c, "p1", "p1-spell"));
     let { chain } = c.getState();
-    expect(chain.items).toHaveLength(2);
-    expect(chain.items.at(-1)).toMatchObject({ origin: "triggered", controller: "p1" });
+    // 420.4.a: the spell alone is on the Chain; its trigger waits for the resolution.
+    expect(chain.items).toHaveLength(1);
+    expect(chain.items[0]).toMatchObject({ kind: "card", controller: "p1" });
     expect(chain.priority).toBe("p2");
     expect(chain.passes).toEqual(["p1"]);
     expect(lastLog(c)).toMatchObject({ intent: { type: "passPriority", seat: "p1" } });
     expect(c.exportHistory().auto?.at(-1)).toBe(c.exportHistory().intents.length - 1);
 
-    // O p2 passa, o gatilho resolve e o feitiço fica no topo: o p1 passa sozinho de novo.
+    // p2 passes: the spell resolves, the trigger goes on the Chain and p1 passes it alone.
     dispatch(c, { type: "passPriority", seat: "p2" });
     ({ chain } = c.getState());
     expect(chain.items).toHaveLength(1);
-    expect(chain.items[0]).toMatchObject({ kind: "card", controller: "p1" });
+    expect(chain.items[0]).toMatchObject({
+      kind: "ability",
+      origin: "triggered",
+      controller: "p1",
+    });
     expect(chain.priority).toBe("p2");
     expect(chain.passes).toEqual(["p1"]);
     expect(c.getLog().at(-2)).toMatchObject({ intent: { type: "passPriority", seat: "p2" } });
@@ -448,7 +453,9 @@ describe("Auto resolve rules (#1285)", () => {
     reachMain(own, "p1");
     playAndResolve(own, "p1", "trigger-unit");
     dispatch(own, playCardOf(own, "p1", "p1-spell"));
-    expect(own.getState().chain.items).toHaveLength(2);
+    // 420.4.a: only the spell is on the Chain until it resolves.
+    expect(own.getState().chain.items).toHaveLength(1);
+    expect(own.getState().chain.items[0]).toMatchObject({ kind: "card", controller: "p1" });
     expect(own.getState().chain.priority).toBe("p1");
     expect(own.getState().chain.passes).toEqual([]);
     expect(own.exportHistory().auto).toEqual([]);

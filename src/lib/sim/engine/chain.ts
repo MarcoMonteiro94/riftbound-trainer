@@ -33,10 +33,12 @@ import type { CostPayer, ExecutorFrame, StepEnv, StepHandler } from "./dsl/inter
 import { consumeOncePassives, delayedTriggers } from "./dsl/delayed";
 import type { FinalizationHooks } from "./finalize";
 import {
+  attachPlayedMeta,
   flushTriggers,
   hasTriggeredAbilities,
   queueTriggers,
   releasePlayEffects,
+  type PlayedCardMeta,
 } from "./dsl/triggers";
 import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
@@ -47,6 +49,7 @@ import type { ShowdownRules } from "./showdown";
 import type { StandardMoveRule } from "./standard-move";
 import { passFocusOn } from "./showdown";
 import { advanceTurnWalk, noteFinalizedDuringWalk } from "./turn";
+import { cardPlayCountsBefore } from "./turn-counters";
 import { recordTurnEvents } from "./turn-counters";
 import {
   opponentOf,
@@ -59,6 +62,8 @@ import {
   type ChainItemPayload,
   type GameEvent,
   type GameState,
+  type Location,
+  type PlayOrigin,
   type PlayedVia,
   type Seat,
 } from "./types";
@@ -154,6 +159,12 @@ export interface ChainContext {
   readonly rules: EngineRules;
   /** Where finalizing and resolving push the events they produce. */
   readonly events: GameEvent[];
+  /**
+   * How many events at the start of `events` `settleChain` already recorded
+   * into the turn counters. Used to know the unrecorded `cardPlayed` events of
+   * the current batch when snapshotting a play's ordinal (420.4.a).
+   */
+  recordedEvents?: number;
 }
 
 /** How the engine finalizes and resolves one type of Chain Item. */
@@ -419,12 +430,29 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
     throw new InternalEngineError(`resolveItem: ${id} is not a Finalized item on the chain`);
   }
   const resolved = snapshot(item);
+  const sourceCard =
+    item.kind === "card" && item.sourceId !== undefined ? draft.cards[item.sourceId] : undefined;
+  const eventStart = ctx.events.length;
   draft.resolving = true;
   draft.chain.resolvingItem = id;
   handlerFor(resolved, ctx).resolve(draft, resolved, ctx);
   if (draft.pendingDecision !== null && draft.status.kind !== "finished") return false;
-  finishResolution(draft, ctx);
+  finishResolution(draft, ctx, {
+    item: resolved,
+    ...(sourceCard === undefined ? {} : { defId: sourceCard.defId }),
+    token: sourceCard?.token === true,
+    eventStart,
+  });
   return true;
+}
+
+/** What finishing a resolution keeps to emit its `cardResolved` event (420.4.a). */
+interface FinishingPlay {
+  readonly item: ChainItem;
+  readonly defId?: string;
+  readonly token: boolean;
+  /** Index in `ctx.events` where this resolution's own events begin. */
+  readonly eventStart: number;
 }
 
 /**
@@ -440,18 +468,35 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
 function finishResolution(
   draft: Draft<GameState>,
   ctx: ChainContext,
+  finishing?: FinishingPlay,
 ): ChainItem["addRestore"] | undefined {
   const id = draft.chain.resolvingItem;
   if (id === undefined) throw new InternalEngineError("finishResolution: nothing is resolving");
+  const workingItem = draft.chain.items.find((candidate) => candidate.id === id);
+  if (finishing === undefined && workingItem?.kind === "card") {
+    const sourceCard =
+      workingItem.sourceId === undefined ? undefined : draft.cards[workingItem.sourceId];
+    if (sourceCard !== undefined) {
+      finishing = {
+        item: snapshot(workingItem),
+        defId: sourceCard.defId,
+        token: sourceCard.token === true,
+        eventStart: ctx.events.length,
+      };
+    }
+  }
   draft.resolving = false;
   delete draft.chain.resolvingItem;
 
   // A unit or gear already left the chain with its card (359.2).
-  const item = draft.chain.items.find((candidate) => candidate.id === id);
-  if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
-    const old = item.sourceId!;
+  let exitCardId: CardInstanceId | undefined;
+  if (
+    workingItem?.kind === "card" &&
+    locateCard(draft as GameState, workingItem.sourceId!)?.zone === "chain"
+  ) {
+    const old = workingItem.sourceId!;
     const card = draft.cards[old]!;
-    const baseTo = chainExitZone(item, card.owner);
+    const baseTo = chainExitZone(workingItem, card.owner);
     const to: ZoneRef =
       baseTo.zone === "trash" &&
       trashZoneFor(draft as GameState, ctx.defs, ctx.rules.effectProviders, card.owner) ===
@@ -468,14 +513,16 @@ function finishResolution(
                 card: old,
                 owner: card.owner,
                 banishedId,
-                by: item.controller,
+                by: workingItem.controller,
               }),
           }
         : {}),
     });
+    exitCardId = moved;
     followSource(draft, old, moved);
   }
-  const restore = item?.addRestore === undefined ? undefined : snapshot(item).addRestore;
+  const restore =
+    workingItem?.addRestore === undefined ? undefined : snapshot(workingItem).addRestore;
   const index = draft.chain.items.findIndex((candidate) => candidate.id === id);
   if (index >= 0) draft.chain.items.splice(index, 1);
 
@@ -486,7 +533,115 @@ function finishResolution(
     delete draft.chain.openedBy;
     if (draft.showdown?.focus != null && openedBy === undefined) passFocusOn(draft, ctx.events);
   }
+  if (finishing !== undefined && finishing.item.kind === "card" && finishing.defId !== undefined) {
+    emitCardResolved(draft, ctx, finishing, finishing.defId, exitCardId);
+  }
   return restore;
+}
+
+/** The card's id after its resolution (a play makes a new object when it changes zones, 124). */
+function playedCardIdAfter(
+  events: readonly GameEvent[],
+  from: number,
+  oldId: CardInstanceId,
+  state: GameState,
+): CardInstanceId {
+  for (let index = events.length - 1; index >= from; index -= 1) {
+    const event = events[index]!;
+    if (event.kind === "playedCardEntered" && event.source === oldId) return event.card;
+  }
+  for (let index = events.length - 1; index >= from; index -= 1) {
+    const event = events[index]!;
+    if (event.kind === "banished" && event.card === oldId) return event.banishedId;
+    if (event.kind === "returnedToHand" && event.card === oldId) return event.handId;
+    if (event.kind === "unitKilled" && event.unit === oldId) return event.trashId;
+  }
+  if (Object.hasOwn(state.cards, oldId)) return oldId;
+  return oldId;
+}
+
+function playedOriginOf(payload: unknown): PlayOrigin | undefined {
+  if (typeof payload !== "object" || payload === null) return undefined;
+  const value = (payload as { readonly playedFrom?: unknown }).playedFrom;
+  return value === "hand" ||
+    value === "championZone" ||
+    value === "facedown" ||
+    value === "trash" ||
+    value === "banishment" ||
+    value === "mainDeck"
+    ? value
+    : undefined;
+}
+
+function playedLocationOf(payload: unknown): Location | undefined {
+  if (typeof payload !== "object" || payload === null) return undefined;
+  const value = (payload as { readonly location?: unknown }).location;
+  if (typeof value !== "object" || value === null || !("kind" in value)) return undefined;
+  const location = value as { kind?: unknown; seat?: unknown; id?: unknown };
+  if (location.kind === "base" && (location.seat === "p1" || location.seat === "p2")) {
+    return { kind: "base", seat: location.seat };
+  }
+  if (location.kind === "battlefield" && typeof location.id === "string") {
+    return { kind: "battlefield", id: location.id as CardInstanceId };
+  }
+  return undefined;
+}
+
+/** 420.4.a: emit the internal trigger-timing event once the card resolved (never if Countered). */
+function emitCardResolved(
+  draft: Draft<GameState>,
+  ctx: ChainContext,
+  finishing: FinishingPlay,
+  defId: string,
+  exitCardId: CardInstanceId | undefined,
+): void {
+  const item = finishing.item;
+  const oldId = item.sourceId;
+  if (oldId === undefined) return;
+  const cardId =
+    exitCardId ?? playedCardIdAfter(ctx.events, finishing.eventStart, oldId, draft as GameState);
+  const payload = item.payload as unknown;
+  const origin = playedOriginOf(payload);
+  const location = playedLocationOf(payload);
+  const hiddenAtValue =
+    typeof payload === "object" && payload !== null
+      ? (payload as { readonly hiddenAt?: unknown }).hiddenAt
+      : undefined;
+  const frame = item.frame;
+  const chosen = Object.values(frame?.targets ?? {}).flat() as CardInstanceId[];
+  const playCountsBefore =
+    item.playCountsBefore ??
+    cardPlayCountsBefore(
+      draft as GameState,
+      item.controller,
+      ctx.defs,
+      ctx.events,
+      ctx.recordedEvents,
+      item.id,
+    );
+  const meta: PlayedCardMeta = {
+    card: cardId,
+    defId,
+    token: finishing.token,
+    ...(origin === undefined ? {} : { origin }),
+    ...(location === undefined ? {} : { location }),
+    ...(typeof hiddenAtValue === "string" ? { hiddenAt: hiddenAtValue as CardInstanceId } : {}),
+    ...(item.paidCost === undefined ? {} : { paidCost: item.paidCost }),
+    chosen,
+    ...(frame?.bindings === undefined ? {} : { frameBindings: frame.bindings }),
+    ...(frame?.paidAdditional === undefined ? {} : { paidAdditional: [...frame.paidAdditional] }),
+    playCountsBefore,
+  };
+  const event: GameEvent = {
+    kind: "cardResolved",
+    seat: item.controller,
+    card: cardId,
+    defId,
+    item: item.id,
+    ...(item.playedVia === undefined ? {} : { playedVia: item.playedVia }),
+    ...(origin === undefined ? {} : { origin }),
+  };
+  ctx.events.push(attachPlayedMeta(event, meta));
 }
 
 /**
@@ -584,7 +739,7 @@ export function settleChain(
   { defs, rules, prior }: SettleContext,
 ): GameEvent[] {
   const events: GameEvent[] = [];
-  const ctx: ChainContext = { defs, rules, events };
+  const ctx: ChainContext = { defs, rules, events, recordedEvents: 0 };
   // A Delayed Trigger may be created on the way, so this is asked again each step.
   const printed = hasTriggeredAbilities(defs);
   const watching = () => printed || delayedTriggers(draft as GameState).length > 0;
@@ -595,6 +750,7 @@ export function settleChain(
     if (watching() || delayedTriggers(prior.before).length > 0) {
       queueTriggers(draft, priorEvents, prior.before, ctx);
     }
+    ctx.recordedEvents = events.length;
   }
   for (let iterations = 1; ; iterations += 1) {
     if (iterations > MAX_SETTLE_ITERATIONS) {
@@ -610,6 +766,7 @@ export function settleChain(
     const progressed = settleStep(draft, ctx);
     const stepEvents = unsettledEvents(events.slice(from));
     recordTurnEvents(draft, stepEvents, defs, before);
+    ctx.recordedEvents = events.length;
     consumeOncePassives(draft, stepEvents, defs, rules);
     const triggered =
       watchedBefore || watching() ? queueTriggers(draft, stepEvents, before, ctx) : 0;
@@ -617,7 +774,8 @@ export function settleChain(
   }
   // Nobody has Priority while an item resolves (321, 335).
   awardPriority(draft);
-  return events;
+  // `cardResolved` is an internal trigger-timing event, not part of the public stream.
+  return events.filter((event) => event.kind !== "cardResolved");
 }
 
 /** One step of `settleChain`; false when there is nothing left to do now. */

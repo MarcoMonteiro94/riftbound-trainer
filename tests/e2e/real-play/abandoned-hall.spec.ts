@@ -13,13 +13,17 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 6;
+const SEED = 18;
 
 // Abandoned Hall: "When a player plays a spell, they may give a unit they control here +1 Might
-// this turn." A habilidade é opcional (Yes/No). Seed 6 + akali: o Hall é um battlefield da mesa,
-// Entrenched Boar e Falling Star estão na mão. Boar entra na vez 1, vai ao Hall na vez 2, e a
-// Falling Star dispara o prompt. Tudo jogado da mão, sem estado montado.
-test("Abandoned Hall offers +1 Might as an optional prompt", async ({ page, proof }) => {
+// this turn." A habilidade é opcional (Yes/No) e, pela 420.4.a, dispara quando a mágica termina
+// de resolver. Seed 18 + akali: o Hall é um battlefield da mesa, Entrenched Boar e Block estão na
+// mão. Boar entra na vez 1, vai ao Hall na vez 2, e Block (que não mata o Boar) resolve antes do
+// prompt. Tudo jogado da mão, sem estado montado.
+test("Abandoned Hall offers +1 Might after the spell resolves (420.4.a)", async ({
+  page,
+  proof,
+}) => {
   proof.seed = SEED;
   await startMatch(page, { deck: "akali", opponent: IDLE_BOT_DECK, seed: SEED });
   await playFromHand(page, "Entrenched Boar");
@@ -38,7 +42,7 @@ test("Abandoned Hall offers +1 Might as an optional prompt", async ({ page, proo
   const before = mightOf(await boarAtHall());
   proof.note(`Boar at Abandoned Hall before the spell: ${await boarAtHall()}`);
 
-  await playFromHand(page, "Falling Star");
+  await playFromHand(page, "Block");
   const decision = page.getByTestId("decision");
   await expect(decision).toContainText("give a unit they control here +1 Might this turn?");
   await expect(decision.getByRole("button", { name: "No" })).toBeVisible();
@@ -49,8 +53,8 @@ test("Abandoned Hall offers +1 Might as an optional prompt", async ({ page, proo
   });
 
   await answer(page, true);
-  // Auto resolve (#1285): o gatilho do Hall e a Falling Star resolvem sozinhos, sem clique
-  // em Resolve; o Hall dá +1 Might ao Boar antes da Falling Star matá-lo.
+  // Auto resolve (#1285): Block já resolveu antes do gatilho do Hall (420.4.a), que agora dá
+  // +1 Might ao Boar. O Boar continua no Hall; o texto do log confirma o efeito.
   await expect(chainAction(page)).toHaveText("End Turn", { timeout: 20_000 });
   const hallLine = page
     .getByTestId("turn-log")
@@ -58,10 +62,10 @@ test("Abandoned Hall offers +1 Might as an optional prompt", async ({ page, proo
     .first();
   await expect(hallLine).toBeVisible();
   proof.note(
-    `Boar at Abandoned Hall before the spell: ${await boarAtHall()}; after Yes: ${before} Might then lethal to Falling Star`,
+    `Boar at Abandoned Hall before the spell: ${await boarAtHall()}; after Yes: ${before} Might -> ${mightOf(await boarAtHall())} Might`,
   );
   proof.note(`Log line: ${(await hallLine.textContent())?.replace(/\s+/g, " ").trim() ?? ""}`);
-  await expect.poll(boarAtHall).toBe("");
+  await expect.poll(async () => mightOf(await boarAtHall())).toBe(3);
   await proof.check("Abandoned Hall trigger in the turn log", hallLine, {
     expected: "Abandoned Hall gave +1 Might to Entrenched Boar this turn",
     observed: (await hallLine.textContent())?.replace(/\s+/g, " ").trim() ?? "",

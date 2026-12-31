@@ -23,6 +23,7 @@ const GAME_EVENT_KINDS = [
   "gameEnded",
   "runeActivated",
   "cardPlayed",
+  "cardResolved",
   "attached",
   "abilityActivated",
   "cardsDrawn",

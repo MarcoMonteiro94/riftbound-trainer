@@ -38,7 +38,8 @@ const SLOW_SEARCH_MS = 2_600;
 
 const fiora = personasByDeck("fiora-grand-duelist")[0]!;
 
-/** O começo do turno 14 da Fiora contra a Diana, um turno cheio de opções. */
+/** O começo do último turno da Fiora contra a Diana, um turno cheio de opções (#1540 o
+ * deixou no turno 12: os gatilhos de "quando você joga" resolvem depois da magia, 420.4.a). */
 function crowdedTurn(): BotInput {
   const deck = (id: string) => TOURNAMENT_DECKS.find((entry) => entry.id === id)!;
   const own = deck("fiora-grand-duelist");
@@ -58,7 +59,7 @@ function crowdedTurn(): BotInput {
         choose: (input) => {
           const { turn, pendingDecision } = input.view;
           const ownMain = turn.turnPlayer === "p2" && turn.phase === "main";
-          if (found === null && turn.number === 14 && ownMain && pendingDecision === null) {
+          if (found === null && turn.number === 12 && ownMain && pendingDecision === null) {
             found = input;
           }
           return heuristicBot.choose(input);

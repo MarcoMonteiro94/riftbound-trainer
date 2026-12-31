@@ -223,7 +223,7 @@ test("Back Off stuns a unit gear when Gangplank - Naval is in the match", async 
   await castWithAutoPay(page, "Back Off");
   await chooseTarget(page, "Patched Porobot");
   await page.waitForTimeout(300);
-  // Abandoned Hall's "when a player plays a spell" trigger asks first; decline it so Back Off resolves.
+  // By 420.4.a Back Off resolves before the trigger; the Hall then asks its optional prompt, declined.
   const no = page.getByRole("button", { name: "No", exact: true });
   if ((await no.isVisible().catch(() => false)) && (await no.isEnabled().catch(() => false))) {
     await no.click();

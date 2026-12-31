@@ -45,6 +45,12 @@ export interface DecisionContext {
   readonly events: GameEvent[];
   /** The rules of this call: the decision kinds and battlefield choices among them. */
   readonly rules: EngineRules;
+  /**
+   * How many events at the start of `events` were already recorded into the
+   * turn counters (settleChain records each step in batches). Absent: all of
+   * them are new in this call.
+   */
+  readonly recordedEvents?: number;
 }
 
 export interface ResumeContext extends DecisionContext {
